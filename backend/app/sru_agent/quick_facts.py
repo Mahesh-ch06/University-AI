@@ -281,9 +281,18 @@ def _duration(message: str) -> QuickAnswer | None:
                        ["Fees", "Eligibility", "Placements"])
 
 
-def _pg_research(message: str) -> QuickAnswer:
+# v4.18.1: "PhD" / "M.Tech" in a question about something else (the library's plagiarism software, Shodhganga
+# theses, journals, labs, hostels...) is not a question about the programme; leave it to the model and the knowledge.
+_PG_OTHER_TOPIC = re.compile(r"librar|plagiar|shodh|thes[ie]s|dissertation|journal|repositor|software|e-?resources?|"
+                             r"\bieee\b|delnet|j-?gate|publication|\bpapers?\b|supervisor|\bguides?\b|hostel|placement|"
+                             r"\blabs?\b|laborator", re.I)
+
+
+def _pg_research(message: str) -> QuickAnswer | None:
     d = _data()
     low = (message or "").lower()
+    if _PG_OTHER_TOPIC.search(low):
+        return None
     if "phd" in low or "ph.d" in low or "doctor" in low:
         return QuickAnswer(f"Yes, SR University offers the **Ph.D.**; the 2027-28 fee circular lists **{fees.inr(d['charges']['phd_fee']['amount'])} "
                            "a year**. Admission dates and the entrance process aren't on the fee circular; the Admissions "
@@ -732,15 +741,19 @@ def _ragging(message: str) -> QuickAnswer | None:
 
 
 def _library(message: str) -> QuickAnswer | None:
-    hours = " ".join(_lines("01_campus_life_and_facilities.md", "Central Library: Monday")[:1]).replace("**", "")
-    wk = _num(r"Monday to Friday\s*([^;]+);", hours)
-    we = _num(r"Saturday\s*&\s*Sunday\s*([^.]+)\.", hours)
+    # v4.18.1: hours and size from the official University Library Profile 2025-26
+    f = "16_university_library_profile_2025_26.md"
+    line = lambda needle: " ".join(_lines(f, needle)[:1]).replace("**", "")
+    wk = _num(r"Weekdays:\s*([^.]+?)\.?$", line("**Weekdays**"))
+    we = _num(r"Saturdays, Sundays and holidays:\s*([^.]+?)\.?$", line("**Saturdays, Sundays and holidays**"))
+    hall = _num(r"Reading Hall:\s*([^.]+?)\.?$", line("**Reading Hall**"))
     if not (wk and we):
         return None
-    size = "about 1,000 sq. m with reading rooms, a reference section and a digital library. " if _lines(
-        "01_campus_life_and_facilities.md", "Spread over 1,000 sq. meters") else ""
-    return QuickAnswer(f"The Central Library is open **{wk}** on weekdays and **{we}** on weekends. It's " + size +
-                       "A good spot for focused study!", ["Labs", "Wi-Fi", "Campus tour"])
+    area = _num(r"plinth area of\s*([\d,]+ sq\. metres)", line("plinth area of"))
+    size = f"It covers about **{area}** with a reading hall, reference section and digital library. " if area else ""
+    return QuickAnswer(f"The library is open **{wk}** on weekdays and **{we}** on Saturdays, Sundays and holidays"
+                       + (f"; the Reading Hall stays open **{hall}**. " if hall else ". ") + size +
+                       "A good spot for focused study!", ["Library e-resources", "Wi-Fi", "Campus tour"])
 
 
 def _campus_size(message: str) -> QuickAnswer | None:

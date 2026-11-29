@@ -94,7 +94,7 @@ async def test_multi_questions_are_answered_from_verified_sources(model, message
 def test_library_hours_and_size_from_the_handbook():
     from app.sru_agent import quick_facts
     a = quick_facts.answer("what are the library timings")
-    assert a and "8:30 AM to 8:30 PM" in a.text and "1,000 sq. m" in a.text
+    assert a and "8:00 AM to 8:00 PM" in a.text and "3,100 sq. metres" in a.text  # Library Profile 2025-26
     assert quick_facts.answer("what is the library like at sru?") is None
 
 
@@ -112,7 +112,7 @@ def test_campus_size_is_the_confirmed_170_acres():
 
 async def test_library_gym_and_campus_size_are_all_answered(model):
     (o,) = await _chat(["what are the library timings and is there a gym and how big is the campus"])
-    assert o["answer"].count("\n---\n") >= 2 and "170+ acres" in o["answer"] and "8:30 AM" in o["answer"]
+    assert o["answer"].count("\n---\n") >= 2 and "170+ acres" in o["answer"] and "8:00 AM" in o["answer"]
 
 
 async def test_the_chart_asks_the_room_type_when_the_student_never_chose_one(model):

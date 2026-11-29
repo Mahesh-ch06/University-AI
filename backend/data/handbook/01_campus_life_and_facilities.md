@@ -91,7 +91,7 @@
   - Functions till **5:30 PM** at the main office.
 * **Campus Facilities Timings**:
   - Health & Wellness Centre: **9:00 AM to 5:00 PM** (Ambulance available 24x7).
-  - Central Library: Monday to Friday **8:30 AM to 8:30 PM**; Saturday & Sunday **10:00 AM to 4:00 PM**.
+  - Central Library: weekdays **8:00 AM to 8:00 PM**; Saturdays, Sundays & holidays **10:00 AM to 4:00 PM**; Reading Hall **8:00 AM to 10:00 PM** (Library Profile 2025-26).
   - Reprographic & Printing Centre (Beside Block-I): **9:00 AM to 5:30 PM**.
   - Stationery Store (Adjacent to Block-I): **9:00 AM to 5:30 PM**.
   - Central Cafeteria: **8:30 AM to 6:00 PM**; Food Kiosks (Tasty Treat, Meet and Eat, Bharat Foods): **9:00 AM to 7:00 PM**.
@@ -116,8 +116,8 @@
 ---
 
 ## 5. University Central Library
-* **Infrastructure**: Spread over 1,000 sq. meters, featuring reading rooms, reference section, and a digital library section.
-* **Catalog Access**: Fully computerized with OPAC terminals at circulation counters and intranet **WEBOPAC**: `http://192.168.30.100/webopac/default.aspx`.
+* **Infrastructure**: Plinth area of 3,100 sq. metres (33,222 sq. ft.), with a reading hall, reference section and digital library section (Library Profile 2025-26; full details in the University Library Profile 2025-26).
+* **Catalog Access**: Fully computerized (SOUL 3.0.9) with OPAC terminals at the circulation counter and a Web OPAC available on the campus network.
 * **Library Incharge**: Mr. Sammi Reddy.
 * **Borrowing Privileges**:
   | Category | Number of Books | Loan Period |
