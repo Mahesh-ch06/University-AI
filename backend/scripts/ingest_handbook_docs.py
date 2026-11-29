@@ -128,6 +128,13 @@ HANDBOOK_DOCS = [
         "department": "Student Affairs",
         "effective_date": datetime(2026, 11, 20, tzinfo=timezone.utc),
     },
+    {
+        "file": "16_university_library_profile_2025_26.md",
+        "title": "SRU University Library Profile 2025-26",
+        "document_type": "handbook",
+        "department": "University Library",
+        "effective_date": datetime(2025, 4, 1, tzinfo=timezone.utc),
+    },
 ]
 
 
