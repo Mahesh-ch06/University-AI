@@ -93,3 +93,12 @@ Every table in `public` has Row Level Security enabled with no policies, and the
 with the public anon key. The backend connects to Postgres as the table owner, which RLS does not restrict, so the
 API works as before. A database event trigger enables RLS on tables created later (where the role may create event
 triggers; otherwise a new table's migration must enable it). The migration runs automatically when the API starts.
+
+### verified_exemplars (migration `l2m3n4o5p678`)
+- `id` (UUID PK)
+- `question` (TEXT)
+- `answer` (TEXT)
+- `created_at` (TIMESTAMPTZ)
+- `updated_at` (TIMESTAMPTZ)
+
+Persists admin-approved Q&A exemplars in PostgreSQL so `auto_seed.sync_persisted_exemplars()` restores them into ChromaDB on ephemeral container restarts.

@@ -343,14 +343,29 @@ async def promote_qa_exemplar(
     message_id: UUID,
     question: str,
     answer: str,
+    db: AsyncSession | None = None,
 ) -> bool:
-    """Register verified Q&A into ChromaDB verified_exemplars collection."""
+    """Register verified Q&A into ChromaDB verified_exemplars and persist to PostgreSQL."""
     service = ExemplarService(embeddings)
-    return await service.register_exemplar(
+    ok = await service.register_exemplar(
         message_id=message_id,
         question=question,
         answer=answer,
     )
+    if not ok:
+        return False
+
+    if db is not None:
+        from app.models.exemplar import VerifiedExemplar
+
+        existing = await db.get(VerifiedExemplar, message_id)
+        if existing is not None:
+            existing.question = question
+            existing.answer = answer
+        else:
+            db.add(VerifiedExemplar(id=message_id, question=question, answer=answer))
+        await db.commit()
+    return True
 
 
 async def export_all_conversations_markdown(

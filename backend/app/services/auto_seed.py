@@ -174,6 +174,7 @@ async def ensure_documents_seeded() -> int:
                 await sync_video_vectors()
             except Exception as ve:
                 logger.warning("Could not sync video vectors: %s", ve)
+            await sync_persisted_exemplars()
             return count
 
         logger.warning(
@@ -217,8 +218,9 @@ async def ensure_documents_seeded() -> int:
         new_count = collection.count()
         logger.info("Document auto-seeding completed. Total chunks in ChromaDB: %d", new_count)
 
-        # Also ensure foundational verified exemplars are seeded
+        # Also ensure foundational verified exemplars and persisted admin exemplars are synced
         await ensure_exemplars_seeded()
+        await sync_persisted_exemplars()
 
         return new_count
 
@@ -290,5 +292,42 @@ async def ensure_exemplars_seeded():
             logger.info("Auto-seeded gold standard merit scholarship verified exemplar.")
     except Exception as e:
         logger.warning("Could not auto-seed exemplars: %s", e)
+
+
+async def sync_persisted_exemplars() -> int:
+    """Restore admin-approved exemplars from PostgreSQL into ChromaDB on startup."""
+    try:
+        from sqlalchemy import select
+        from app.db.session import async_session_factory
+        from app.models.exemplar import VerifiedExemplar
+        from app.providers.factory import create_embedding_provider
+        from app.services.exemplar_service import ExemplarService
+
+        if async_session_factory is None:
+            return 0
+
+        async with async_session_factory() as db:
+            rows = (await db.execute(select(VerifiedExemplar))).scalars().all()
+        if not rows:
+            return 0
+
+        svc = ExemplarService(create_embedding_provider())
+        collection = svc._get_collection()
+        if not collection:
+            return 0
+
+        existing_ids = set((collection.get(include=[]) or {}).get("ids") or [])
+        restored = 0
+        for row in rows:
+            if str(row.id) in existing_ids:
+                continue
+            if await svc.register_exemplar(row.id, row.question, row.answer):
+                restored += 1
+        if restored:
+            logger.info("Restored %d persisted verified exemplars from PostgreSQL into ChromaDB.", restored)
+        return restored
+    except Exception as e:
+        logger.warning("Could not sync persisted exemplars: %s", e)
+        return 0
 
 

@@ -87,18 +87,24 @@ async def _apply_migrations_on_start() -> None:
                            type(err).__name__, _without_urls(str(err)))
     try:
         from app.db.session import engine
+        from app.models.exemplar import VerifiedExemplar
         from app.models.telemetry import TurnTelemetry
 
         from sqlalchemy import text as _text
         async with engine.begin() as conn:
             await conn.run_sync(lambda c: TurnTelemetry.__table__.create(c, checkfirst=True))
+            await conn.run_sync(lambda c: VerifiedExemplar.__table__.create(c, checkfirst=True))
+            # migration k1l2m3n4o567: turn_telemetry.response_meta JSON
+            await conn.execute(_text(
+                "ALTER TABLE public.turn_telemetry ADD COLUMN IF NOT EXISTS response_meta JSON;"
+            ))
             # migration i9j0k1l2m345: user_memories.memory_value varchar(255) -> text (only when still varchar)
             await conn.execute(_text(
                 "DO $$ BEGIN IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' "
                 "AND table_name = 'user_memories' AND column_name = 'memory_value' "
                 "AND data_type = 'character varying') THEN "
                 "ALTER TABLE public.user_memories ALTER COLUMN memory_value TYPE TEXT; END IF; END $$;"))
-        logger.info("turn_telemetry table and user_memories.memory_value checked.")
+        logger.info("turn_telemetry, verified_exemplars, and user_memories.memory_value checked.")
     except Exception as err:
         logger.warning("turn_telemetry table not created: %s: %s", type(err).__name__, _without_urls(str(err)))
     await _lock_public_tables()
