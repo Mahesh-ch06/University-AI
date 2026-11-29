@@ -543,15 +543,17 @@ async def delete_conversation(
 )
 async def promote_exemplar(
     payload: PromoteExemplarRequest,
+    db: AsyncSession = Depends(get_db),
     embeddings: EmbeddingProvider = Depends(get_embedding_provider),
     _admin: str = Depends(verify_admin_key),
 ) -> PromoteExemplarResponse:
-    """Promote an approved Q&A to verified exemplars in ChromaDB for model improvement."""
+    """Promote an approved Q&A to verified exemplars in ChromaDB and PostgreSQL."""
     success = await admin_service.promote_qa_exemplar(
         embeddings=embeddings,
         message_id=payload.message_id,
         question=payload.question,
         answer=payload.answer,
+        db=db,
     )
     if not success:
         raise HTTPException(500, "Failed to register verified exemplar in ChromaDB")
