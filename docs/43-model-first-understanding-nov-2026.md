@@ -84,3 +84,27 @@ fee question is understood by the model, which gives the engine's fee and offers
   * a button keeping its flow without a model call;
   * rate limit → honest reply, busy buttons, no ₹ amount, no cards.
 * Tests that asserted the removed keyword fallbacks now assert the honest behaviour.
+
+## Informational questions during a workflow (30 November)
+
+A typed message can give a form answer, ask for information, or do both.
+A pending academic form accepts parsed academic data. An explicit new information
+request can interrupt it and leaves the form available to resume. The contact
+gate still runs before answering.
+
+Whole-subject overviews use current, reviewed records from the fact registry.
+Each subject contributes its own text, university URL and relevant follow-up.
+A specific or unfamiliar question goes to the model with the original wording,
+conversation, handbook and verified evidence. Retrieval also searches distinct
+subquestions, reserving space for each. A fee or faculty lookup cannot replace
+the other subjects in a compound question.
+
+Information requests expose factual tools. The executor independently rejects
+attempts to start a guided check or submit contact requests on those turns. A
+mixed overview and action returns the information first with the requested next
+step as a chip. Explicit action buttons continue down their existing paths.
+
+The HTTP regressions in `backend/tests/test_information_first_stream.py` use the
+widget's `POST /api/v1/agent/stream` endpoint, in-memory sessions and the real
+knowledge files. Model-dependent tests script the provider response. The callback
+test substitutes a lead saver so it can check exactly when a request is submitted.

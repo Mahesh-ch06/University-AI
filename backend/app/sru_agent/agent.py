@@ -32,6 +32,7 @@ except ImportError:
     genai = None
     types = None
 
+from . import question_plan
 from . import affordability, ai_guard, config, dialogue, eligibility, journey, faculty, fee_flow, fee_intake, fees, followups, intents, knowledge, memory, responses, tools
 from app.services import card_service
 from . import campus_life, compound, fact_service, fee_coordinator, fee_journey, fee_plan, llm_loop, observability, policy_engine, policy_models, policy_service, postprocess, semantic_router, structured_flows, tool_runner
@@ -487,7 +488,7 @@ class _Plain(Exception):
 
 
 async def _say(text, message, session_id, conversation_id, used=(), cards=(), suggestions=(), telemetry=None, profile=None,
-               eligible=None, exact_chips=False, resume=True, plain=False):
+               eligible=None, exact_chips=False, resume=True, plain=False, sources=()):
     """Stream a reply the code wrote itself (no model call), remember it, and finish the turn.
     plain=True: the text and chips exactly as given (the "busy" reply): no videos, offers or recap added.
     exact_chips=True: show these chips as given (at most 4), without adding the general
@@ -623,13 +624,13 @@ async def _say(text, message, session_id, conversation_id, used=(), cards=(), su
         if t_started is not None and not t_obj.total_latency_ms:
             t_obj.total_latency_ms = round((time.perf_counter() - t_started) * 1000, 2)
         observability.attach_response_metadata(
-            t_obj, answer=text, cards=cards, suggestions=final_suggestions, sources=(), used=used
+            t_obj, answer=text, cards=cards, suggestions=final_suggestions, sources=sources, used=used
         )
         observability.record_policy_telemetry(t_obj, persist_db=_should_persist_telemetry_db())
         _TURN_TELEMETRY_RECORDED.set(True)
         telemetry = t_obj.to_dict()
     yield _done(conversation_id, text, used, cards, final_suggestions, telemetry=telemetry, profile=profile, eligible=eligible,
-                options=bool(exact_chips))
+                options=bool(exact_chips), sources=sources)
 
 
 # ---- v4.13.0: the model writes the words, the code keeps the facts -------------------------------------------
@@ -1650,7 +1651,8 @@ def _answers_open_step(message: str, conv_state: dict) -> str | None:
     intake = conv_state.get("fee_intake") or {}
     waiting = intake.get("waiting_for")
     if waiting and waiting not in ("done",):
-        if waiting == "form" or wants.get(waiting) or (waiting not in wants and (bool(d) or yes_no)):
+        wants["form"] = any(wants[key] for key in ("marks", "rank", "board", "stream", "stage", "program"))
+        if wants.get(waiting) or (waiting not in wants and (bool(d) or yes_no)):
             return f"fee_step:{waiting}"
     fee_eval = conv_state.get(fee_journey.KEY) or {}
     aw = fee_eval.get("awaiting") if fee_eval.get("active") and not fee_eval.get("final_shown") else None
@@ -1944,9 +1946,51 @@ async def run_agent(
     # bot has just asked (see _structured_turn). Fee amounts still come only from the fee engine (tools).
     structured = None if reply_context else _structured_turn(source, rewritten, conv_state, message, step_answer,
                                                              dlg_busy)
+    plan = question_plan.analyze(message)
+    # A bare choice can be a valid answer to an open step. A fully phrased
+    # information request (including a side question) owns its own turn.
+    asks = plan.explicit_question
+    info_turn = (not rewritten and plan.informational
+                 and (source == "typed" or (source == "button" and asks and len(plan.parts) > 1 and plan.facts))
+                 and (structured is None or asks)
+                 and not (reply_context or (tools.find_phone(message) and not asks)))
+    contextual = (conv_state.get("active_program") or conv_state.get("active_topic") or history)
+    if info_turn and plan.facts and (asks or len(plan.parts) > 1 or not contextual):
+        sections = [f"**{f.metadata['title']}**\n{f.statement}" for f in plan.facts]
+        chips = list(plan.actions) + [f.metadata["followup"] for f in plan.facts]
+        if plan.unfinished:
+            sections.append("Your last thought looks cut off. What else did you want to know?")
+        if plan.actions:
+            sections.append("When you're ready, choose the next step below.")
+        sources = [{"document_id": f.fact_id, "title": f.metadata["title"], "page_url": f.source}
+                   for f in plan.facts]
+        async for ev in _say("\n\n".join(sections), message, session_id, conversation_id,
+                             suggestions=chips[:4], exact_chips=True, sources=sources,
+                             telemetry={"detected_intent": "TOPIC_OVERVIEW", "response_mode": "verified"}):
+            yield ev
+        return
+    if not rewritten and source == "typed" and not reply_context and dialogue.is_incomplete(message) and not plan.facts:
+        clarification = dialogue._incomplete_reply(conv_state.get("dialogue") or {}, conv_state)
+        async for ev in _say(clarification["text"], message, session_id, conversation_id,
+                             suggestions=clarification.get("chips", ()), exact_chips=True):
+            yield ev
+        return
+    if source == "typed" and info_turn and asks:
+        structured = None
     model_first = structured is None
+    # Ambiguous free text can use the model and factual tools. Interpreting a
+    # topic as an action requires a separate request or an actual reply to an offer.
+    workflow_request = (
+        plan.actions or intents.is_callback_request(message) or intents.is_connect_request(message)
+        or intents.is_visit_request(message) or intents.is_cancel_contact(message)
+        or intents.is_number_update(message) or _starts_fee_evaluation(message, conv_state)
+        or re.match(r"^(?:i (?:want|wish|would like) to (?:join|apply|enrol)|share (?:this|my)|am i eligible)", message, re.I)
+        or (history and _AFFIRM.fullmatch(message))
+    )
+    read_only = model_first and (plan.informational or not workflow_request)
+    multi = len(plan.parts) > 1 or bool(plan.parts and plan.actions) or bool(compound.model_note(message))
     # ---- Deterministic fast-path before model_first (Phase 2: 0 LLM calls for small talk, quick_facts, contact/apply)
-    if model_first and not tools.find_phone(message or "") and not intents.is_callback_request(message or ""):
+    if model_first and not multi and not tools.find_phone(message or "") and not intents.is_callback_request(message or ""):
         fast_chat = intents.small_talk(message)
         if fast_chat:
             if fast_chat == "greeting" and not profile.get("name"):
@@ -2024,15 +2068,14 @@ async def run_agent(
         shown_facts = list(conv_state.get("facts_shown") or [])
         sub_qs = semantic_router.decompose_multi_questions(message)
         if len(sub_qs) > 1:
-            picked = []
-            seen_fact_ids = set()
-            for sq in sub_qs[:4]:
-                for f in fact_service.retrieve(sq, k=3, exclude=shown_facts):
-                    fid = getattr(f, "id", None) or str(f)
-                    if fid not in seen_fact_ids:
-                        seen_fact_ids.add(fid)
-                        picked.append(f)
-            picked = picked[:8]
+            from itertools import zip_longest
+            batches = [fact_service.retrieve(q, k=3, exclude=shown_facts) for q in sub_qs[:6]]
+            unique = {}
+            for row in zip_longest(*batches):
+                for fact in row:
+                    if fact:
+                        unique.setdefault(fact.fact_id, fact)
+            picked = list(unique.values())[:8]
         else:
             picked = fact_service.retrieve(message, k=6, exclude=shown_facts)
         facts_note = fact_service.format_facts_for_prompt(picked) if picked else None
@@ -3558,7 +3601,7 @@ async def run_agent(
             if (
                 not action_note
                 and not is_compare_q
-                and not compound.model_note(message)
+                and not multi
                 and fees.find_program(message or "")
                 and re.search(r"\b(?:fee|fees|tuition|scholarship|cost|payable)\b", message or "", re.I)
             )
@@ -3571,7 +3614,7 @@ async def run_agent(
         not fee_args
         and not action_note
         and not is_compare_q
-        and not compound.model_note(message)
+        and not multi
         and faculty.is_faculty_question(message)
     )
     search_q = _contextual_query(message, history, active_topic=active_topic, active_program=active_program)
@@ -3624,7 +3667,7 @@ async def run_agent(
     use_faq_cache = (client is None and get_client is _DEFAULT_GET_CLIENT) or getattr(client, "enable_faq_cache", False)
     faq_key = (
         memory.faq_cache_key(message, ctx.get("profile"), conv_state, has_history=bool(history))
-        if (model_first and use_faq_cache and not reply_context)   # a reply is about ITS message: never cached
+        if (model_first and use_faq_cache and not reply_context and not plan.actions)   # a reply is about ITS message: never cached
         else None
     )
     if faq_key:
@@ -3640,18 +3683,19 @@ async def run_agent(
                 suggestions=cached_faq.get("suggestions") or [],
                 telemetry={"detected_intent": "FAQ_CACHE", "response_mode": "cache"},
                 profile=ctx.get("profile"),
-                exact_chips=bool(cached_faq.get("suggestions")),
+                exact_chips=bool(cached_faq.get("suggestions")), sources=cached_faq.get("sources") or [],
             ):
                 yield ev
             return
 
-    selected_tools = tools.select_tools_for_message(message, conv_state, ctx.get("profile"))
+    selected_tools = tools.select_tools_for_message(message, conv_state, ctx.get("profile"), read_only=read_only)
+    ctx["read_only"] = read_only
     tool_decl = _tool_declarations(selected_tools)
     models, tier_thinking, model_tier = llm_loop.select_model_tier(
         message,
         fallback_models=_FALLBACK_MODELS,
         has_tools=bool(tool_decl),
-        is_compound=bool(compound.model_note(message)),
+        is_compound=multi,
         is_compare=is_compare_q,
         speculative_single_round=speculative_single_round,
         has_pending_action=bool(pending or action_note),
@@ -3692,7 +3736,7 @@ async def run_agent(
             last_round = round_no == config.AGENT_MAX_TOOL_ROUNDS
             prompt_kwargs = dict(
                 profile=_prompt_profile(ctx["profile"]), variant_id=variant_id, used_openings=assistant_openings,
-                about_sru_angle=about_sru_angle, pending_action=pending, action_note=action_note,
+                about_sru_angle=about_sru_angle, pending_action=None if read_only else pending, action_note=action_note,
                 handbook_passages=passages, fee_result=fee_note, faculty_result=faculty_note,
                 persona=persona, name_used_recently=name_used_recently,
                 conversation_note=_conversation_note(conv_state, ctx["profile"], history),
@@ -3878,7 +3922,9 @@ async def run_agent(
     # ---- 6. Honesty checks: the words must match what the tools actually did ------------------
     statuses = {(t["name"], t["status"]) for t in used}
     saved_now = any(t["is_action"] and t["status"] == "saved" for t in used)
-    if any(name_ == "cancel_contact_request" for name_, _ in statuses) or (
+    if read_only and final and (_claims_saved(final) or _claims_cancelled(final)):
+        final = "I haven't changed any requests. What would you like to know about SRU?"
+    elif any(name_ == "cancel_contact_request" for name_, _ in statuses) or (
             final and _claims_cancelled(final) and _CANCEL_ASK.search(message)
             and not _NOT_ABOUT_CONTACT.search(message)):
         if ("cancel_contact_request", "cancelled") not in statuses:
@@ -4005,6 +4051,9 @@ async def run_agent(
             history=history, active_topic=active_topic, answer=final,
         )
 
+        if read_only and plan.actions:
+            base_suggestions = list(dict.fromkeys([*plan.actions, *base_suggestions]))[:4]
+
         async def _cards_coro():
             if not any(isinstance(c, dict) and c.get("type") in _VIDEO_CARDS for c in cards):
                 return await _with_topic_videos(message, final, list(cards), session_id, conversation_id)
@@ -4060,6 +4109,7 @@ async def run_agent(
                 "used": used,
                 "cards": cards,
                 "suggestions": list(suggestions),
+                "sources": sources,
             },
         )
     try:

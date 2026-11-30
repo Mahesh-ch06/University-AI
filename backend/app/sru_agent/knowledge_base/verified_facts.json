@@ -1,7 +1,7 @@
 {
-  "version": "2027-28.2",
+  "version": "2027-28.3",
   "academic_year": "2027-28",
-  "last_updated": "2026-11-23T10:00:00Z",
+  "last_updated": "2026-11-30",
   "facts": [
     {
       "fact_id": "fact.rankings.the_2027_research",
@@ -671,6 +671,163 @@
       },
       "academic_year": "2027-28",
       "last_audited": "2026-11-23"
+    },
+    {
+      "fact_id": "fact.overview.infrastructure",
+      "category": "infrastructure",
+      "statement": "You can study in the central library, work on projects in the teaching labs, or use the indoor and outdoor sports facilities between classes.",
+      "source": "https://sru.edu.in/IQAC/assets/pdf/SRU_SSR_2024.pdf",
+      "verification_status": "verified",
+      "valid_from": "2026-11-30",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-11-30",
+      "metadata": {
+        "title": "Campus facilities",
+        "overview_subjects": [
+          "campus facilities",
+          "facilities",
+          "campus infrastructure",
+          "learning spaces"
+        ],
+        "followup": "Central library resources"
+      }
+    },
+    {
+      "fact_id": "fact.overview.campus_life",
+      "category": "campus_life",
+      "statement": "Looking for people who share your interests? SRU has clubs for coding, music, dance and entrepreneurship, among others.",
+      "source": "https://sru.edu.in/blogs/student-clubs-at-sr-university-explore-your-interests-build-your-skills",
+      "verification_status": "verified",
+      "valid_from": "2026-11-30",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-11-30",
+      "metadata": {
+        "title": "Student life",
+        "overview_subjects": [
+          "student life",
+          "campus life",
+          "student clubs",
+          "clubs",
+          "life on campus",
+          "life outside class"
+        ],
+        "followup": "Which student clubs can I join?"
+      }
+    },
+    {
+      "fact_id": "fact.overview.hostel",
+      "category": "hostel",
+      "statement": "Hostel rooms have study desks and internet access. You can eat on campus and spend time with friends in the shared recreation spaces.",
+      "source": "https://sru.edu.in/campus-life/",
+      "verification_status": "verified",
+      "valid_from": "2026-11-30",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-11-30",
+      "metadata": {
+        "title": "Hostels",
+        "overview_subjects": [
+          "hostel",
+          "hostels",
+          "campus housing",
+          "hostel life"
+        ],
+        "followup": "Hostel room sharing options"
+      }
+    },
+    {
+      "fact_id": "fact.overview.placements",
+      "category": "placements",
+      "statement": "SRU’s Career Guidance Cell helps students prepare for recruitment. You can also explore internships before applying for graduate roles.",
+      "source": "https://sru.edu.in/placements/",
+      "verification_status": "verified",
+      "valid_from": "2026-11-30",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-11-30",
+      "metadata": {
+        "title": "Placements",
+        "overview_subjects": [
+          "placements",
+          "career support",
+          "placement support"
+        ],
+        "followup": "Placement training and internships"
+      }
+    },
+    {
+      "fact_id": "fact.overview.admissions",
+      "category": "admissions",
+      "statement": "You can start an application through SRU’s admissions portal. The next step depends on the programme you want to join.",
+      "source": "https://admission.sru.edu.in/",
+      "verification_status": "verified",
+      "valid_from": "2026-11-30",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-11-30",
+      "metadata": {
+        "title": "Admissions",
+        "overview_subjects": [
+          "admissions",
+          "the admission process",
+          "admission process"
+        ],
+        "followup": "How do I apply?"
+      }
+    },
+    {
+      "fact_id": "fact.overview.fees",
+      "category": "fees",
+      "statement": "Tuition depends on the programme and year of study. SRU lists semester fees and one-time charges separately, so it helps to compare both.",
+      "source": "https://sru.edu.in/fee-scholarship/",
+      "verification_status": "verified",
+      "valid_from": "2026-11-30",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-11-30",
+      "metadata": {
+        "title": "Fees",
+        "overview_subjects": [
+          "fees",
+          "tuition",
+          "tuition fees"
+        ],
+        "followup": "B.Tech CSE fees"
+      }
+    },
+    {
+      "fact_id": "fact.overview.scholarships",
+      "category": "scholarships",
+      "statement": "SRU’s scholarship calculator uses your programme, board or entrance exam, and marks or rank to estimate your scholarship.",
+      "source": "https://sru.edu.in/fee-scholarship/",
+      "verification_status": "verified",
+      "valid_from": "2026-11-30",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-11-30",
+      "metadata": {
+        "title": "Scholarships",
+        "overview_subjects": [
+          "scholarships",
+          "merit scholarships",
+          "financial aid"
+        ],
+        "followup": "How are merit scholarships calculated?"
+      }
+    },
+    {
+      "fact_id": "fact.overview.leadership",
+      "category": "leadership",
+      "statement": "You can look up professors in SRU’s faculty directory and see their academic roles. A name or department helps narrow the search.",
+      "source": "https://sru.edu.in/faculty/",
+      "verification_status": "verified",
+      "valid_from": "2026-11-30",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-11-30",
+      "metadata": {
+        "title": "Faculty",
+        "overview_subjects": [
+          "faculty",
+          "professors",
+          "teaching staff"
+        ],
+        "followup": "Who teaches Computer Science?"
+      }
     }
   ],
   "verification_statuses": {

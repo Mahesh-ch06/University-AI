@@ -867,6 +867,8 @@ TOOLS = {
 ACTION_TOOLS = {"request_counsellor_callback", "request_campus_visit_callback", "cancel_contact_request",
                 "update_contact_details"}
 
+WORKFLOW_TOOLS = ACTION_TOOLS | {"start_guided_check", "share_fee_estimate", "remember_student_details"}
+
 _RE_COMPARE = re.compile(r"\b(?:vs|versus|compare|comparison|cheaper|difference\s+between)\b", re.I)
 _RE_CONCESSION = re.compile(
     r"\b(?:concession\w*|sibling|girl\s+child|single\s+parent|orphan|defen[cs]e|sports|"
@@ -900,6 +902,7 @@ def select_tools_for_message(
     profile: dict | None = None,
     *,
     max_tools: int = 4,
+    read_only: bool = False,
 ) -> list[str]:
     """Return 0-4 relevant tool names for this turn instead of injecting all 16 schemas."""
     text = message or ""
@@ -908,6 +911,8 @@ def select_tools_for_message(
     selected: list[str] = []
 
     def add(name: str) -> None:
+        if read_only and name in WORKFLOW_TOOLS:
+            return
         if name in TOOLS and name not in selected:
             selected.append(name)
 
@@ -958,6 +963,8 @@ def select_tools_for_message(
     if not pending:
         add("request_counsellor_callback")
 
+    if read_only:
+        return list(dict.fromkeys(["search_university_info", *selected]))[:max_tools]
     if not selected:
         add("search_university_info")
     elif "search_university_info" not in selected and len(selected) < max_tools and not _RE_FEE.search(text):
@@ -967,6 +974,8 @@ def select_tools_for_message(
 
 
 async def run_tool(name: str, args: dict, ctx: dict) -> dict:
+    if ctx.get("read_only") and name in WORKFLOW_TOOLS:
+        return {"status": "not_requested", "message": "Answer the information request first."}
     if name not in TOOLS:
         return {"status": "unknown_tool"}
     try:

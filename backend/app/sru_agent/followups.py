@@ -110,7 +110,7 @@ def _chips(topic: str, program: str | None, department: str | None, message: str
                           "How do I apply for 2027-28?"],
         "research": ["SRiX startup incubator", "Research centres at SRU", "Faculty research areas", "Placement record"],
         "academics": ["Attendance rule", "Exams and grading", "Minors and honours", "Placement record"],
-        "campus": ["🎥 Virtual Tour (Videos & Info)", "🏛️ In-Person Campus Visit", "Sports facilities", "Hostel details"],
+        "campus": ["Student clubs", "Central library resources", "Sports facilities", "Hostel details"],
         "after_request": ["Scholarship for my marks", "Documents needed for admission", "How to reach the campus",
                           "Hostel details"],
         "default": ["Fee and scholarship for my marks", "Placement record", "Why choose SRU?", "Plan a campus visit"],

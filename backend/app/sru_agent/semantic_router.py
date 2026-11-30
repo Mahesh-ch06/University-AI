@@ -145,6 +145,12 @@ def decompose_multi_questions(text: str) -> list[str]:
         else:
             prefix = p_clean
 
+    if len(inquiries) > 1:
+        return inquiries[:6]
+    from .question_plan import analyze
+    plan = analyze(text or "")
+    if len(plan.parts) > 1 or (plan.parts and plan.actions):
+        return list(plan.parts[:6])
     return inquiries if inquiries else ([text.strip()] if text and text.strip() else [])
 
 

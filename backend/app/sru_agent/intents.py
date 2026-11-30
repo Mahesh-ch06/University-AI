@@ -140,13 +140,12 @@ _IN_PERSON_TOUR_PATTERN = re.compile(
 )
 
 _CAMPUS_TOUR_DISPATCH_PATTERN = re.compile(
-    r"^\s*(?:(?:campus?|college?|university)\s+(?:tour|walkthrough|info)|"
+    r"^\s*(?:(?:campus?|college?|university)\s+(?:tour|walkthrough)|"
     r"(?:see|show\s+me|explore|view)\s+(?:the\s+)?(?:campus?|college?|university))[.!?\s]*$"
     r"|\b(?:(?:tell\s+me\s+about|details\s+(?:of|for|about))\s+(?:the\s+)?(?:campus?\s+)?tour)\b"
     r"|\b(?:(?:can|could)\s+(?:i|we)|how\s+(?:can\s+i|to))\s+(?:see|tour|explore|walkthrough)\s+(?:the\s+)?campus?\b"
     r"|\b(?:is\s+there\s+a\s+(?:campus?\s+)?tour|take\s+a\s+(?:campus?\s+)?tour)\b"
     r"|\b(?:want\s+to\s+see\s+(?:the\s+)?campus?|like\s+to\s+see\s+(?:the\s+)?campus?|want\s+a\s+campus?\s+tour)\b"
-    r"|\b(?:see|explore|tour|view)\s+(?:the\s+)?campus?\b"
     r"|\b(?:campus?\s+(?:chudali|dekhna\s+hai))\b",
     re.IGNORECASE,
 )

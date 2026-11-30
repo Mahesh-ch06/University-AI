@@ -112,9 +112,16 @@ def _is_active(fact: VerifiedFact, today: Optional[date] = None) -> bool:
     if fact.verification_status == "unverified":
         return False
     try:
-        return date.fromisoformat(fact.valid_until) >= (today or date.today())
+        return date.fromisoformat(fact.valid_from) <= (today or date.today()) <= date.fromisoformat(fact.valid_until)
     except ValueError:
-        return True
+        return False
+
+
+def overview_index() -> dict[str, VerifiedFact]:
+    """Only reviewed overview records can answer a subject without generation."""
+    return {subject: fact for fact in get_all_facts()
+            if fact.verification_status == "verified" and _is_active(fact)
+            for subject in fact.metadata.get("overview_subjects", ())}
 
 
 def detect_aspects(question: str) -> List[str]:

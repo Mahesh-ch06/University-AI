@@ -91,7 +91,7 @@ def _handbook_context(query: str) -> str:
         try:
             results = knowledge.search(q, k=4, min_score=1.0)
             if idx > 0 and results:
-                per_sub_top.extend(results[:2])
+                per_sub_top.append(results[0])
             for r in results:
                 doc_key = r.get("title", "") + r.get("text", "")[:60]
                 if doc_key not in found_by_id or r.get("score", 0) > found_by_id[doc_key].get("score", 0):
@@ -163,11 +163,12 @@ async def _hybrid_handbook_context(query: str) -> str:
         for idx in range(1, len(search_queries)):
             sem_b = sem_batches[idx] if idx < len(sem_batches) and isinstance(sem_batches[idx], list) else []
             bm_b = bm25_per_q[idx] if idx < len(bm25_per_q) else []
-            for item in (sem_b[:1] + bm_b[:1]):
+            for item in (*sem_b, *bm_b):
                 key = rrf_key(item)
                 if key and key not in seen_keys:
                     seen_keys.add(key)
                     ranked.append(fused.get(key, dict(item)))
+                    break  # reserve a place for every question before filling the remaining slots
 
     for k in sorted(scores.keys(), key=lambda x: scores[x], reverse=True):
         if len(ranked) >= max_passages:
