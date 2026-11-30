@@ -108,3 +108,46 @@ The HTTP regressions in `backend/tests/test_information_first_stream.py` use the
 widget's `POST /api/v1/agent/stream` endpoint, in-memory sessions and the real
 knowledge files. Model-dependent tests script the provider response. The callback
 test substitutes a lead saver so it can check exactly when a request is submitted.
+
+### Audit results
+
+Tested against upstream `ab168101` on 30 November 2026. With an academic form
+waiting, the typed campus question produced the exact two-option tour response.
+The form accepted arbitrary text, the tour classifier matched “explore the campus”
+inside a longer message, and the question splitter treated a comma-separated list
+of subjects as one query. The campus follow-ups reinforced the tour interpretation.
+A fresh typed session normally goes to the model. Without production telemetry,
+the student's original session state is unknown.
+
+| Streaming API input | Original revision | Revised response |
+| --- | --- | --- |
+| Campus facilities and student life, ending in “, c”, while the scholarship form waits | “We offer two ways to explore our 170-acre campus” followed by virtual and in-person choices | “You can study in the central library, work on projects in the teaching labs, or use the indoor and outdoor sports facilities between classes.” The next paragraph covers student clubs. The answer asks what was cut off, gives both source URLs and offers to resume the estimate. |
+| “Tell me about admissions, fees and scholarships.” | Service-unavailable response with the model offline | Three sourced sections covering the admissions portal, programme-specific tuition and the scholarship calculator |
+| “Could you describe hostels and placements?” | Service-unavailable response with the model offline | Housing and dining information followed by career guidance and internships, with a separate source and follow-up for each |
+| “Can you explain” | Service-unavailable response with the model offline | One clarification with admissions, fees, scholarships and hostel choices |
+| Campus tour button and standard B.Tech CSE fee button | Tour choices and the fee-engine breakdown respectively | Each button returned the same answer text and suggestions as the original revision |
+
+The matched-environment backend suite ran in two batches on both revisions.
+The API security tests ran separately. Test identities were compared as well as totals.
+
+| Run | Passed | Failed | Errors | Skipped |
+| --- | ---: | ---: | ---: | ---: |
+| Original revision | 1,730 | 46 | 35 | 14 |
+| With the routing changes | 1,749 | 46 | 35 | 14 |
+
+All **19 new regressions** passed, including **17 HTTP/SSE cases** and two lower-level checks.
+All **582 tests** in the focused conversation and workflow run passed. Both broader
+runs had the same 81 failing or erroring test IDs. Missing local PostgreSQL/asyncpg,
+ChromaDB, the binary FAQ document, and unavailable provider configuration limited
+the full-suite check. The numbers describe this environment, not production traffic
+or live Gemini response quality. The overview examples exercised the actual response
+generator without a model. Tests of model calls used a scripted client. No real leads
+were submitted.
+
+Official pages checked for the overview records include the
+[university self-study report](https://sru.edu.in/IQAC/assets/pdf/SRU_SSR_2024.pdf),
+[student clubs](https://sru.edu.in/blogs/student-clubs-at-sr-university-explore-your-interests-build-your-skills),
+[campus life](https://sru.edu.in/campus-life/), [placements](https://sru.edu.in/placements/),
+[admissions](https://admission.sru.edu.in/), [fees and scholarships](https://sru.edu.in/fee-scholarship/)
+and the [faculty directory](https://sru.edu.in/faculty/). The overview records omit
+changing numerical claims such as placement rates, scholarship slabs or current vacancies.
