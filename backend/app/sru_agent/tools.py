@@ -896,6 +896,10 @@ _RE_REMEMBER = re.compile(
 )
 
 
+def discloses_profile(message: str) -> bool:
+    return bool(_RE_REMEMBER.search(message))
+
+
 def select_tools_for_message(
     message: str,
     conv_state: dict | None = None,
@@ -911,7 +915,7 @@ def select_tools_for_message(
     selected: list[str] = []
 
     def add(name: str) -> None:
-        if read_only and name in WORKFLOW_TOOLS:
+        if read_only and name in WORKFLOW_TOOLS and name != "remember_student_details":
             return
         if name in TOOLS and name not in selected:
             selected.append(name)
@@ -950,7 +954,7 @@ def select_tools_for_message(
     if _RE_PROGS.search(text):
         add("list_programs")
         add("get_program_info")
-    if _RE_REMEMBER.search(text):
+    if discloses_profile(text):
         add("remember_student_details")
     # v4.17.1: the read-only tools of the previous answer, so a follow-up or a challenge can re-check its evidence
     for name in (st.get("last_tools") or [])[:3]:
@@ -974,7 +978,15 @@ def select_tools_for_message(
 
 
 async def run_tool(name: str, args: dict, ctx: dict) -> dict:
-    if ctx.get("read_only") and name in WORKFLOW_TOOLS:
+    can_remember = name == "remember_student_details" and ctx.get("allow_profile_update")
+    if ctx.get("read_only") and name in WORKFLOW_TOOLS and not can_remember:
+        # A model can understand an unfamiliar request and offer a real next step
+        # without executing it. Only the subsequent selection starts the workflow.
+        options = {"request_campus_visit_callback": "Plan a campus visit",
+                   "request_counsellor_callback": "Ask admissions to call me",
+                   "start_guided_check": "Check my eligibility"}
+        if name in options:
+            ctx["suggested_workflow"] = options[name]
         return {"status": "not_requested", "message": "Answer the information request first."}
     if name not in TOOLS:
         return {"status": "unknown_tool"}

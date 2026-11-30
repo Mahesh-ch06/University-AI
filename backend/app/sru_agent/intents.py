@@ -533,7 +533,8 @@ def classify_agent_intent(message: str, state: dict | None = None) -> AgentInten
         return "CAMPUS_VISIT_INFO"
 
     # 5d. General Campus Tour inquiry (presents both Virtual and In-Person options)
-    if _CAMPUS_TOUR_DISPATCH_PATTERN.search(msg):
+    tour_question = re.sub(r"^(?:please |i would |i\x27d |i )", "", msg).strip(" .!?")
+    if _CAMPUS_TOUR_DISPATCH_PATTERN.fullmatch(tour_question):
         return "CAMPUS_TOUR_DISPATCH"
 
     # 6. General campus visit inquiry

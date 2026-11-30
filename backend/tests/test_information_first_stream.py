@@ -15,6 +15,13 @@ CAMPUS = ("I'm new to SR University and curious to explore the campus. "
           "Can you tell me about the campus facilities, student life, c")
 
 
+@pytest.fixture(autouse=True)
+def isolate_stream_hooks(monkeypatch):
+    # Other HTTP suites can register database hooks globally on this router.
+    monkeypatch.setattr(router, "_conversation_resolver", None)
+    monkeypatch.setattr(router, "_on_turn_complete", None)
+
+
 async def session():
     sid, cid = str(uuid4()), str(uuid4())
     await memory.update_profile(sid, name="Test Student", phone="9000000001")
@@ -85,6 +92,7 @@ async def test_mixed_request_delays_callback_until_student_selects_it(monkeypatc
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("message", ["How does a visit callback work?", "Someone mentioned a campus visit.",
+                                     "Someone mentioned a callback.",
                                      "What if a counsellor calls about hostel fees?"])
 async def test_incidental_actions_cannot_execute_even_if_model_requests_them(monkeypatch, message):
     ids = await session()
@@ -132,3 +140,34 @@ async def test_mixed_specific_question_retrieves_each_part_and_allows_fee_lookup
 def test_noun_list_with_qualifiers_retains_both_retrieval_targets():
     parts = semantic_router.decompose_multi_questions("Tell me about hostel rules and scholarship requirements")
     assert parts == ["hostel rules", "scholarship requirements"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("action", ["Check my eligibility for B.Tech CSE", "Calculate my scholarship for B.Tech CSE"])
+async def test_requested_personal_check_can_open_its_board_step(monkeypatch, action):
+    ids = await session()
+    model = FakeClient([_call("start_guided_check", program="B.Tech CSE")])
+    monkeypatch.setattr(agent, "get_client", lambda: model)
+    result = await send(ids, action)
+    assert "board" in result["answer"].lower()
+    assert (await memory.get_conversation_state(*ids))["fee_intake"]["waiting_for"] == "board"
+
+
+@pytest.mark.asyncio
+async def test_specific_information_and_visit_offers_the_action_with_default_chip_settings(monkeypatch):
+    from app.services import app_settings
+    app_settings.set_for_tests(ai_answers=False, suggestion_chips="questions_only")
+    model = FakeClient([_text("The university lists indoor and outdoor sports facilities.")])
+    monkeypatch.setattr(agent, "get_client", lambda: model)
+    ids = await session()
+    done = await send(ids, "Which sports can I play between lectures? Then book a campus visit.")
+    assert "sports facilities" in done["answer"]
+    assert any("book a campus visit" in chip.lower() for chip in done["suggestions"])
+    assert not (await memory.get_conversation_state(*ids)).get("pending_action")
+
+
+def test_tour_phrase_inside_question_is_not_a_tour_selection():
+    from app.sru_agent.intents import classify_agent_intent
+    for question in ("Can I see the campus facilities list?", "Before I take a tour, what are hostel rules?"):
+        assert classify_agent_intent(question) != "CAMPUS_TOUR_DISPATCH"
+    assert classify_agent_intent("I'd like to see the campus!") == "CAMPUS_TOUR_DISPATCH"

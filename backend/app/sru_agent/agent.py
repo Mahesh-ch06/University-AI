@@ -1939,11 +1939,8 @@ async def run_agent(
         await set_state(pending_action=None, pending_phone=None, pending_name=None, pending_turns=0)
 
     # ---- Model-first understanding (v4.17.0) -----------------------------------------------------------------
-    # A message the student TYPED is understood by the language model, with the whole conversation, the
-    # student's saved details, the verified facts and the tools (fee engine, eligibility, callbacks...). No
-    # keyword or phrase decides what a typed question means. The fixed flows below run only for STRUCTURED
-    # turns: a button / chip / card the bot itself offered, a submitted form, or an answer to the question the
-    # bot has just asked (see _structured_turn). Fee amounts still come only from the fee engine (tools).
+    # Preserve explicit UI actions and answers to open steps. Resolve broad subjects
+    # only when the complete request is covered; pass specific requests to the model.
     structured = None if reply_context else _structured_turn(source, rewritten, conv_state, message, step_answer,
                                                              dlg_busy)
     plan = question_plan.analyze(message)
@@ -1956,16 +1953,9 @@ async def run_agent(
                  and not (reply_context or (tools.find_phone(message) and not asks)))
     contextual = (conv_state.get("active_program") or conv_state.get("active_topic") or history)
     if info_turn and plan.facts and (asks or len(plan.parts) > 1 or not contextual):
-        sections = [f"**{f.metadata['title']}**\n{f.statement}" for f in plan.facts]
-        chips = list(plan.actions) + [f.metadata["followup"] for f in plan.facts]
-        if plan.unfinished:
-            sections.append("Your last thought looks cut off. What else did you want to know?")
-        if plan.actions:
-            sections.append("When you're ready, choose the next step below.")
-        sources = [{"document_id": f.fact_id, "title": f.metadata["title"], "page_url": f.source}
-                   for f in plan.facts]
-        async for ev in _say("\n\n".join(sections), message, session_id, conversation_id,
-                             suggestions=chips[:4], exact_chips=True, sources=sources,
+        answer, chips, sources = plan.overview()
+        async for ev in _say(answer, message, session_id, conversation_id, suggestions=chips,
+                             exact_chips=True, sources=sources,
                              telemetry={"detected_intent": "TOPIC_OVERVIEW", "response_mode": "verified"}):
             yield ev
         return
@@ -1981,11 +1971,12 @@ async def run_agent(
     # Ambiguous free text can use the model and factual tools. Interpreting a
     # topic as an action requires a separate request or an actual reply to an offer.
     workflow_request = (
-        plan.actions or intents.is_callback_request(message) or intents.is_connect_request(message)
-        or intents.is_visit_request(message) or intents.is_cancel_contact(message)
+        plan.actions or intents.is_connect_request(message)
+        or intents.is_cancel_contact(message, bool(profile.get("last_lead_id")))
         or intents.is_number_update(message) or _starts_fee_evaluation(message, conv_state)
         or re.match(r"^(?:i (?:want|wish|would like) to (?:join|apply|enrol)|share (?:this|my)|am i eligible)", message, re.I)
-        or (history and _AFFIRM.fullmatch(message))
+        or (history and _AFFIRM.match(message) and len(message.split()) <= 3
+            and followups.needs_yes_no(history[-1].get("text")))
     )
     read_only = model_first and (plan.informational or not workflow_request)
     multi = len(plan.parts) > 1 or bool(plan.parts and plan.actions) or bool(compound.model_note(message))
@@ -3493,7 +3484,7 @@ async def run_agent(
                     return
 
             # 1-3. Coordinated fee_intake and exploratory school/course flows
-            is_multi_q = len(semantic_router.decompose_multi_questions(message)) > 1
+            is_multi_q = len(semantic_router.decompose_multi_questions(message, subject_lists=False)) > 1
             flow_res = await structured_flows.run_fee_or_explore_turn(
                 message=message,
                 intent=intent,
@@ -3565,7 +3556,7 @@ async def run_agent(
         if is_about_sru_query(message) else 1)
 
     pending = conv_state.get("pending_action")
-    if pending and not action:
+    if pending and not action and not read_only:
         turns = int(conv_state.get("pending_turns") or 0) + 1
         if turns > 3:  # the student moved on; stop nudging
             await clear_pending()
@@ -3690,6 +3681,7 @@ async def run_agent(
 
     selected_tools = tools.select_tools_for_message(message, conv_state, ctx.get("profile"), read_only=read_only)
     ctx["read_only"] = read_only
+    ctx["allow_profile_update"] = bool(tools.discloses_profile(message) and not plan.informational)
     tool_decl = _tool_declarations(selected_tools)
     models, tier_thinking, model_tier = llm_loop.select_model_tier(
         message,
@@ -3731,6 +3723,10 @@ async def run_agent(
         )
 
         exemplar_block = await _lookup_exemplar_block(message)
+        brief = _reply_brief(message, reply_context)
+        if read_only:
+            from app.services.prompt_service import load_prompt
+            brief = "\n".join(filter(None, (brief, load_prompt("information_request"))))
 
         for round_no in range(config.AGENT_MAX_TOOL_ROUNDS + 1):
             last_round = round_no == config.AGENT_MAX_TOOL_ROUNDS
@@ -3740,7 +3736,7 @@ async def run_agent(
                 handbook_passages=passages, fee_result=fee_note, faculty_result=faculty_note,
                 persona=persona, name_used_recently=name_used_recently,
                 conversation_note=_conversation_note(conv_state, ctx["profile"], history),
-                reply_brief=_reply_brief(message, reply_context),  # several questions / a reply to a message
+                reply_brief=brief,  # several questions / a reply to a message
                 focus_program=(fees.clean_program_name(conv_state["active_program"])
                                if conv_state.get("active_program") in fees.load_data()["programs"] else None),
                 exemplar_block=exemplar_block or None,
@@ -4040,6 +4036,7 @@ async def run_agent(
         log.warning("Could not generate contextual cards for agent: %s", card_err)
 
     suggestions = []
+    next_steps = []
     try:
         department = None
         fac = next((c["data"] for c in cards if c.get("type") == "find_faculty"), None)
@@ -4051,8 +4048,11 @@ async def run_agent(
             history=history, active_topic=active_topic, answer=final,
         )
 
-        if read_only and plan.actions:
-            base_suggestions = list(dict.fromkeys([*plan.actions, *base_suggestions]))[:4]
+        next_steps = list(plan.actions) if read_only else []
+        if read_only and not plan.informational and ctx.get("suggested_workflow"):
+            next_steps.append(ctx["suggested_workflow"])
+        if next_steps:
+            base_suggestions = list(dict.fromkeys([*next_steps, *base_suggestions]))[:4]
 
         async def _cards_coro():
             if not any(isinstance(c, dict) and c.get("type") in _VIDEO_CARDS for c in cards):
@@ -4121,4 +4121,4 @@ async def run_agent(
     except Exception:
         log.exception("last tools not saved")
     yield _done(conversation_id, final, used, cards, suggestions, telemetry=turn_telemetry.to_dict(), profile=profile,
-                sources=sources)
+                sources=sources, options=bool(next_steps))

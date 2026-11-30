@@ -120,7 +120,7 @@ def _is_inquiry(chunk: str) -> bool:
     return bool(words.intersection(_INQUIRY_INDICATORS))
 
 
-def decompose_multi_questions(text: str) -> list[str]:
+def decompose_multi_questions(text: str, *, subject_lists: bool = True) -> list[str]:
     """Split compound or multi-part student inquiries into individual sub-questions."""
     s = re.sub(r"\?+", " ? <SPLIT> ", text or "")
     s = re.sub(r"(?<!\d)(?:\b\d{1,2}[.)]\s+)", " <SPLIT> ", s)
@@ -145,8 +145,8 @@ def decompose_multi_questions(text: str) -> list[str]:
         else:
             prefix = p_clean
 
-    if len(inquiries) > 1:
-        return inquiries[:6]
+    if len(inquiries) > 1 or not subject_lists:
+        return (inquiries or [text.strip()])[:6]
     from .question_plan import analyze
     plan = analyze(text or "")
     if len(plan.parts) > 1 or (plan.parts and plan.actions):
