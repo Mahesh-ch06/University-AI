@@ -49,7 +49,7 @@ def _fee_value(message: str) -> QuickAnswer:
     return QuickAnswer(
         "Most students at SR University pay well below the listed tuition:\n\n"
         "• **Merit scholarships up to 40%** of tuition, from Intermediate marks, EAPCET rank or JEE Main percentile\n"
-        "• **20 special concessions** (₹10,000 to ₹50,000 a year), for example for siblings, girl students from "
+        f"• **{_concessions_summary()}**, for example for siblings of current students, girl students from "
         "other states or sports achievers\n"
         "• **Placements:** 1,300+ offers, average 6 to 6.5 LPA and a highest of ₹51 LPA (Microsoft, 2024)\n"
         "• **Recognition:** NIRF 91st in Engineering, NBA Tier-I B.Tech programmes, the first private university "
@@ -131,6 +131,14 @@ _RULES = [
 # ------------------------------------------------------------------ fees (2027-28 fee card)
 def _data():
     return fees.load_data()
+
+
+def _concessions_summary() -> str:
+    """"15 special concessions (₹15,000 to ₹50,000 a year)", counted from the fee card."""
+    items = _data().get("special_concessions") or []
+    amounts = [int(c.get("amount") or 0) for c in items if c.get("amount")]
+    span = f" ({fees.inr(min(amounts))} to {fees.inr(max(amounts))} a year)" if amounts else ""
+    return f"{len(items)} special concessions{span}"
 
 
 def _hostel_rooms() -> str:
@@ -400,8 +408,8 @@ def _pg_research(message: str) -> QuickAnswer | None:
                            f"aren't on the {config.ADMISSION_YEAR} fee card; the Admissions Office confirms them ({_phone()}).",
                            ["Research at SRU", "Talk to a counsellor"], entity_rule=True)
     p = d["programs"]["mtech"]
-    specs = re.search(r"\(([^)]+)\)", p["name"])
-    return QuickAnswer(f"Yes. **M.Tech** (2 years) is offered in {specs.group(1) if specs else 'several specialisations'}. "
+    specs = fees.specialisations("mtech")
+    return QuickAnswer(f"Yes. **M.Tech** (2 years) is offered in {', '.join(specs) if specs else 'several specialisations'}. "
                        f"{config.ADMISSION_YEAR} tuition: {fees.inr(p['tuition_per_year'])} a year. Eligibility: {p.get('eligibility_note')}.",
                        ["M.Tech fees", "Eligibility", "Talk to a counsellor"], entity_rule=True)
 
@@ -1060,7 +1068,7 @@ def _scholarship_for_score(message: str) -> QuickAnswer | None:
     else:
         text = (f"{what[0].upper() + what[1:]} doesn't reach a merit scholarship slab on the {config.ADMISSION_YEAR} fee card, so "
                 f"the standard fee applies.{projected} Another score (Intermediate %, JEE Main or EAPCET) or one of "
-                f"SRU's 20 special concessions may still lower your tuition. Which programme are you considering?")
+                f"SRU's {len(_data().get('special_concessions') or [])} special concessions may still lower your tuition. Which programme are you considering?")
     return QuickAnswer(text, ["Calculate my fee", "Special concessions", "Check my eligibility"])
 
 
@@ -1116,6 +1124,9 @@ def answer(message: str, profile: dict | None = None, conv_state: dict | None = 
     from .lingo.normalize import mentions_icar
     if mentions_icar(message):
         return None   # "I car gurinchi cheppandi" is ICAR, not the campus vehicle rule (12 Dec 2026 chats)
+    from .education_loans import is_loan_question
+    if is_loan_question(message):
+        return None   # "fees too high, loan possible?": the model answers with the loan note (docs/94)
     got = _answer(message, profile, conv_state=conv_state)
     if got is not None and got.entity_rule and not _covers_question(message, got.text):
         return None

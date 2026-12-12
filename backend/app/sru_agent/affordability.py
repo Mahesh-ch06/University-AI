@@ -3,8 +3,8 @@
 When a student mentions financial difficulty or high fees (e.g. "i can't afford that much fee",
 "too expensive", "financial problem"):
 1. Reassures the student warmly by name ({user_name}).
-2. Explains that SR University offers up to 40% merit scholarships, 20 special-category concessions,
-   and semester-wise payment.
+2. Explains that SR University offers up to 40% merit scholarships, the special-category concessions on the
+   fee card, and semester-wise payment.
 3. Promises: "I will be asking you some questions, answer them, and at last I will let you know your
    final net fee after all concessions and deductions."
 4. Guides the student through:
@@ -226,7 +226,6 @@ def process_affordability_flow(
                 "Child of Defence / CRPF",
                 "Sibling at SR University",
                 "From another state",
-                "From Andhra Pradesh",
                 "None of these",
             ]
             new_affordability = {
@@ -322,7 +321,6 @@ def process_affordability_flow(
             "Child of Defence / CRPF",
             "Sibling at SR University",
             "From another state",
-            "From Andhra Pradesh",
             "None of these",
         ]
         new_affordability = {

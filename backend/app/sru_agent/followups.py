@@ -106,6 +106,10 @@ def _chips(topic: str, program: str | None, department: str | None, message: str
         mine = program or "my course"
     low = (message or "").lower()
 
+    if topic == "loans":   # docs/94: the next financial questions, never counselling or a visit
+        from .education_loans import chips as loan_chips
+        return loan_chips(message)
+
     if topic == "hostel":
         if re.search(r"\b(?:fee|fees|cost|price|how\s+much|rent|pay)\b", low):
             return ["AC vs Non-AC room fees", "Mess charges", "Double-sharing availability", "Hostel fee payment details"]
@@ -154,8 +158,8 @@ def _chips(topic: str, program: str | None, department: str | None, message: str
         ),
         "career_guidance": ["I like computers", "I like building things", "People and numbers", "Still not sure"],
         "interest_hint": _domain_hint_chips(message, lvl),
-        "affordability": ["Calculate scholarship for my marks", "Check 20 special concessions",
-                          "Talk to a counsellor", "How do I apply for 2027-28?"],
+        "affordability": ["Calculate scholarship for my marks", "Check special concessions",
+                          "Education loan options", "Talk to a counsellor"],
         "parent_concern": ["Curfew & biometric security", "Total course cost", "Placements & career support",
                            "Talk to a counsellor"],
         "faculty": ([f"Faculty research areas in {_short_dept(department)}",
@@ -171,7 +175,7 @@ def _chips(topic: str, program: str | None, department: str | None, message: str
         "tour_choice": ["🎥 Virtual Tour (Videos & Info)", "🏛️ In-Person Campus Visit"],
         "virtual_tour": ["🏛️ In-Person Campus Visit", "Hostel details", "Why choose SRU?"],
         "visit": ["Ask counsellor to call me", "How to reach the campus", "🎥 Virtual Tour (Videos & Info)", "Hostel details"],
-        "apply": ["Documents needed for admission", "Application fee", "Scholarship for my marks", "Talk to a counsellor"],
+        "apply": ["Documents needed for admission", "Scholarship for my marks", "Education loan options", "Talk to a counsellor"],
         "documents": ["How do I apply for 2027-28?", "Scholarship for my marks", "Talk to a counsellor"],
         "about": ["Placement record", "Faculty and research", "International partnerships", "Scholarship for my marks"],
         "international": ["2+2 study abroad programme", "Scholarships for international students", "Placement record",
@@ -246,6 +250,9 @@ def topic_of(message: str, tools_used: list | None = None, active_topic: str | N
         if not re.search(r"\b(?:b\.?tech|m\.?tech|bba|mba|bca|mca|b\.?sc|course|branch|engineering|tuition)\b", low):
             return "hostel"
     clean_msg = re.sub(r"\b(?:no|without)\s+hostel\b", " ", message or "", flags=re.I)
+    from .education_loans import is_loan_question
+    if is_loan_question(message):
+        return "loans"     # "loan for the hostel fee" is a loan question (docs/94)
     for topic, pattern in _TOPICS:
         if topic == "hostel" and re.search(r"\b(?:no\s+hostel|day\s*scholar|without\s+hostel)\b", low):
             continue

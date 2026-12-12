@@ -30,12 +30,12 @@ def test_specialisation_card_lists_every_official_mtech_specialisation():
     card = build_specialisation_card("mtech")
     assert card["type"] == "counsellor_program_selection"
     names = [p["name"] for p in card["programs"]]
-    assert len(names) == 10 and "M.Tech VLSI" in names and "M.Tech Power Electronics" in names
+    assert len(names) == 9 and "M.Tech VLSI" in names and "M.Tech Power Electronics" in names
     for prog in card["programs"]:
         assert fees.find_program(prog["name"]) == "mtech"                 # the click names the programme...
         assert fees.named_specialisation("mtech", prog["name"]) == prog["short"]   # ...and the specialisation
         assert prog["annual_tuition"] == fees.inr(fees.load_data()["programs"]["mtech"]["tuition_per_year"])
-    assert len({p["key"] for p in card["programs"]}) == 10
+    assert len({p["key"] for p in card["programs"]}) == 9
 
 
 def test_no_specialisation_card_for_a_programme_without_specialisations():

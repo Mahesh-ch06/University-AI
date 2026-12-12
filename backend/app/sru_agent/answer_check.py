@@ -262,14 +262,16 @@ def check(text: str, *, fee_result: dict | None = None, sources: list | None = N
         out = _PCT_SCHOLARSHIP.sub(fix, out)
     # what the student typed, with or without a rupee sign ("my budget is 3,00,000")
     typed = _numbers(said)
-    turn_verified = set(typed)
+    from .education_loans import is_loan_question, scheme_amounts
+    loan_limits = scheme_amounts() if is_loan_question(said) else set()   # "₹7.5 lakh" guarantee limit (docs/94)
+    turn_verified = set(typed) | loan_limits
     for src in list(sources or []) + ([fee_result] if fee_result else []):
         turn_verified |= _amounts(src if isinstance(src, str) else json.dumps(src, ensure_ascii=False, default=str))
     if fee_result and fee_result.get("status") == "ok":
         # A fee was calculated this turn: every amount in the answer must be the engine's, not a figure from a
         # handbook passage or one that happens to be somewhere in the fee data (Dec 2026: "₹15,000 + ₹5,000"
         # written as "₹20,000" passed that way, first in a list line, then in running text and as "₹14.8 lakh").
-        engine = typed | _numbers(fee_result) | _fee_heads()
+        engine = typed | _numbers(fee_result) | _fee_heads() | loan_limits
         for src in fee_sources or []:
             engine |= _numbers(src)
         out, rewritten, bad_lakh = _exact_lakh_amounts(out, engine, said)

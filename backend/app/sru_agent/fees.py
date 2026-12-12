@@ -167,11 +167,23 @@ _SPEC_WORDS = {
 }
 
 
+_NOT_A_SPECIALISATION = re.compile(r"^(?:hons\.?|iep|icar[\w\s-]*)$", re.IGNORECASE)
+
+
 def specialisations(key: str | None) -> list[str]:
-    """The specialisations the fee card lists in a programme's name ("M.Tech (CSE, Data Science, ...)")."""
+    """The specialisations the fee card lists in a programme's name: "MBA (Finance, Operations, ...)", or grouped by
+    branch as on the fee card of 12 Dec 2026: "M.Tech CSE (Data Science, AIML), ECE (VLSI, ...), EEE (Power
+    Electronics)". A name with no comma-separated list ("B.Sc. (Hons.) Agriculture (ICAR-accredited)") has none."""
     name = (load_data().get("programs", {}).get(key or "", {}) or {}).get("name") or ""
-    m = re.search(r"\(([^()]*,[^()]*)\)", name)
-    return [s.strip() for s in m.group(1).split(",") if s.strip()] if m else []
+    groups = re.findall(r"\(([^()]*)\)", name)
+    if not any("," in g for g in groups):
+        return []
+    out: list[str] = []
+    for group in groups:
+        for item in (s.strip() for s in group.split(",")):
+            if item and not _NOT_A_SPECIALISATION.match(item) and item not in out:
+                out.append(item)
+    return out
 
 
 def named_specialisation(key: str | None, text: str | None) -> str | None:
@@ -203,7 +215,7 @@ _BTECH_SPEC_WORDS = {
     "Cyber Security": r"cyber\s*security",
     "Quantum AI": r"quantum",
     "VLSI": r"vlsi",
-    "Electrical Vehicles": r"electric(?:al)?\s+vehicles?|\bev\b",
+    "Electric Vehicles": r"electric(?:al)?\s+vehicles?|\bev\b",
     "Renewable Energy": r"renewable",
     "Smart Manufacturing": r"smart\s+manufacturing",
 }

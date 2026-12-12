@@ -361,7 +361,7 @@ async def test_dynamic_comparisons_cover_exact_branches_without_hardcoding():
     # 3. Works generically across arbitrary UG, PG, inter-branch & intra-branch comparisons
     dynamic_cases = [
         ("compare cse vs aiml", "Branch Comparison: CSE vs CSE (AI & ML)"),
-        ("compare ece vlsi and eee ev", "Comparison: B.Tech ECE (VLSI) vs B.Tech EEE (Electrical Vehicles)"),
+        ("compare ece vlsi and eee ev", "Comparison: B.Tech ECE (VLSI) vs B.Tech EEE (Electric Vehicles)"),
         ("compare btech ai and robotics vs cse robotics and automation", "Comparison: B.Tech AI & Robotics vs B.Tech CSE (Robotics & Automation)"),
         ("compare mtech vlsi and data science", "Comparison: M.Tech (VLSI) vs M.Tech (Data Science)"),
         ("compare mba vs mba agri business", "Comparison: MBA vs MBA in Agri Business Management"),

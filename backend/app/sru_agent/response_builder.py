@@ -105,7 +105,7 @@ _ADMISSION_HINTS: tuple[tuple[str, str, str], ...] = (
         "Score/eligibility worry (PG): invite checking qualifying degree eligibility via check_eligibility / start_guided_check or a counsellor callback.",
     ),
     (
-        r"\b(?:can'?t\s+afford|cannot\s+afford|too\s+expensive|costly|budget|middle\s+class|financial\s+(?:problem|issue|help)|loan|emi|from\s+(?:ap|andhra|delhi|mumbai|pune|maharashtra|bihar|odisha|karnataka|bengaluru|chennai|kerala|bengal|kolkata|rajasthan|uttar\s+pradesh|madhya\s+pradesh|gujarat|other\s+state)|girl\s+child|only\s+daughter|single\s+(?:parent|mother|father)|defen[cs]e|army|navy|air\s*force|police|sports|ncc|sibling|diploma|ecet)\b",
+        r"\b(?:can'?t\s+afford|cannot\s+afford|too\s+expensive|costly|budget|middle\s+class|financial\s+(?:problem|issue|help)|from\s+(?:ap|andhra|delhi|mumbai|pune|maharashtra|bihar|odisha|karnataka|bengaluru|chennai|kerala|bengal|kolkata|rajasthan|uttar\s+pradesh|madhya\s+pradesh|gujarat|other\s+state)|girl\s+child|only\s+daughter|single\s+(?:parent|mother|father)|defen[cs]e|army|navy|air\s*force|police|sports|ncc|sibling|diploma|ecet)\b",
         "Budget/background concession hint: highlight merit scholarships (up to 40%) AND call get_special_concessions for matching category concessions; invite a personalised fee calculation.",
         "Budget/background concession hint (PG): call get_special_concessions to check applicable concessions alongside PG tuition and offer calculate_fee / counsellor guidance.",
     ),
@@ -393,16 +393,15 @@ def agriculture_family_note(message: str) -> str | None:
             "B.Sc. (Hons.) Agriculture: never say it is not offered.")
 
 
-_LOAN_ASK = re.compile(
-    r"\b(?:loans?|bank\s+(?:loans?|tie[\s-]*ups?|finance)|tie[\s-]*ups?\s+with\s+(?:a\s+|any\s+)?banks?|"
-    r"vidh?ya\s*la(?:x|k[sh]{0,2})mi|qhei|collateral|interest\s+subvention|emi)\b",
-    re.IGNORECASE,
-)
-
-
 def is_loan_question(message: str) -> bool:
-    """An education loan question: "is bank loan available?", "PM Vidya Laxmi scheme", "loan without collateral"."""
-    return bool(_LOAN_ASK.search(message or ""))
+    """An education loan / financial-assistance question (education_loans.is_loan_question, docs/94)."""
+    from .education_loans import is_loan_question as _is_loan
+    return _is_loan(message)
+
+
+def _loan_note(message: str, profile: dict | None) -> str | None:
+    from .education_loans import turn_note
+    return turn_note(message, profile)
 
 
 def situation_note(message: str) -> str | None:
@@ -431,16 +430,6 @@ def situation_note(message: str) -> str | None:
                 "apply to any B.Tech programme (B.Tech CSE with AI & Precision Agriculture is an engineering programme) "
                 "or to other schools. The sources do not say whether M.Sc. Agriculture is accredited separately: say "
                 "that could not be verified. Never say the accreditation is not for B.Sc. Agriculture.")
-    if is_loan_question(message):
-        # 12 Dec 2026 chats: "loans through Canara Bank", "tie-ups with nationalized banks" and "the university issues
-        # the documents" were invented; PM-Vidyalaxmi was answered "not in the sources".
-        return ("EDUCATION LOAN QUESTION: answer from VERIFIED FACTS FOR THIS QUESTION (PM-Vidyalaxmi) only. Banks give the "
-                "loans and decide the amount and interest rate; SR University does not sanction loans. SR University "
-                "has NO verified loan tie-up with any bank: never name a bank as SRU's loan partner or say SRU has bank "
-                "tie-ups (the Canara Bank ATM at the main gate is not a loan tie-up). Say SR University appears in the "
-                "PM-Vidyalaxmi QHEI lists that banks publish, and that the student applies on the PM-Vidyalaxmi portal "
-                "and confirms the current list and terms with the bank. The documents SRU gives for a loan are confirmed "
-                "by the Admissions Office (833 100 3030). Never promise a loan.")
     if _RECOMMEND_ASK.search(message or ""):
         return ("THE STUDENT WANTS YOUR RECOMMENDATION: never refuse ('As an AI I cannot choose'). If this chat does not "
                 "show their interests or strengths, ask ONE question about them; if it does, recommend one or two SRU "
@@ -486,6 +475,8 @@ def _reply_brief(
             comp_brief,
             compound.model_note(message),
             situation_note(message),
+            # 12 Dec 2026 chats invented bank tie-ups; docs/94: the loan note with deterministic scheme checks
+            _loan_note(message, profile),
             agriculture_family_note(message),
             None if (target_capture_brief or comp_brief) else _admission_hint_note(message, conv_state, profile),
         ] if n

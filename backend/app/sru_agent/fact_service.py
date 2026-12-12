@@ -116,7 +116,11 @@ ASPECT_WORDS: Dict[str, tuple] = {
     # 12 Dec 2026 chats: loan questions got invented bank tie-ups; they now get the PM-Vidyalaxmi fact.
     "loans": ("loan", "bank loan", "bank tie", "tie up with bank", "tie-up with bank", "tie ups with bank",
               "tie-ups with bank", "vidyalaxmi", "vidya laxmi", "vidyalakshmi", "vidya lakshmi", "vidhya laxmi",
-              "vidhyalaxmi", "vidhya lakshmi", "vidhyalakshmi", "qhei", "collateral", "interest subvention", "emi "),
+              "vidhyalaxmi", "vidhya lakshmi", "vidhyalakshmi", "qhei", "collateral", "interest subvention", "emi ",
+              # docs/94: financial assistance beyond loans, and the native-script gloss "(loan)"
+              "fee reimbursement", "reimbursement", "epass", "e-pass", "e pass", "csis", "pm-usp", "pm usp",
+              "interest subsidy", "financial assistance", "government scheme", "govt scheme",
+              "government scholarship", "govt scholarship", "karza", "karz "),
 }
 _PRECISE_ASPECTS = {"admission_routes", "transport"}
 _WORD = re.compile(r"[a-z0-9+#.]+")

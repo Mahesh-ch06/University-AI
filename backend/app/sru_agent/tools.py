@@ -582,6 +582,7 @@ def _fee_summary(fee: dict) -> dict:
         "sem2_total_payable": fee.get("sem2_total_payable"),
         "total_per_semester": fee.get("total_per_semester"),
         "first_year_total_payable": fee.get("first_year_total_payable"),
+        "full_course_total": fee.get("full_course_total"),
     }
 
 
@@ -1207,8 +1208,8 @@ TOOLS = {
                        "Pass hostel parameter ONLY if the student explicitly selected or asked for hostel (e.g. 'with hostel'). "
                        "If the student did not ask for hostel, keep hostel='none'. Never state a fee from memory and "
                        "never add, split or recompute amounts: quote semester_1, semester_2, first_year_total_payable "
-                       "and full_course_total exactly as returned. Only tuition is split between semesters; the "
-                       "application fee is shown separately.",
+                       "and full_course_total exactly as returned. Tuition is split between semesters; one-time and "
+                       "yearly charges are listed as separate items.",
         "parameters_json_schema": _obj({
             "program": _PROGRAM, "percent": _PERCENT,
             "board": {"type": "string", "enum": ["state_board", "cbse"],

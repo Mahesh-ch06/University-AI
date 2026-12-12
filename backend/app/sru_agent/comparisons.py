@@ -98,7 +98,7 @@ _SPEC_MATCHERS: dict[str, tuple[tuple[str, ...], str]] = {
         ("mtech",),
         r"\bpower\s+electronics\b",
     ),
-    "Electrical Vehicles": (
+    "Electric Vehicles": (
         ("btech_eee",),
         r"\b(?:electric(?:al)?\s+vehicles?|ev|electric\s+mobility)\b",
     ),

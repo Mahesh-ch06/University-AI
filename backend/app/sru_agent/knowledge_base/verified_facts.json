@@ -1,7 +1,7 @@
 {
-  "version": "2027-28.5",
+  "version": "2027-28.6",
   "academic_year": "2027-28",
-  "last_updated": "2026-12-12T11:00:00Z",
+  "last_updated": "2026-12-12T15:00:00Z",
   "facts": [
     {
       "fact_id": "fact.rankings.the_2027_research",
@@ -970,21 +970,19 @@
       "fact_id": "fact.finance.pm_vidyalaxmi",
       "category": "fees",
       "academic_year": "2027-28",
-      "statement": "PM-Vidyalaxmi is a Government of India (Ministry of Education) education loan scheme, approved by the Union Cabinet on 6 November 2024 and run through banks. A student admitted on merit to a Quality Higher Education Institution (QHEI, chosen from the latest NIRF rankings and updated every year) can get a bank education loan with no collateral and no guarantor, covering tuition and other course expenses. The Government gives banks a 75% credit guarantee on loans up to ₹7.5 lakh. Students with an annual family income up to ₹8 lakh can get 3% interest subvention on loans up to ₹10 lakh during the moratorium (course period plus one year), but not if they already get another government scholarship, interest subvention or fee reimbursement; students with family income up to ₹4.5 lakh on approved technical or professional courses get full interest subvention under PM-USP CSIS. Students apply on the PM-Vidyalaxmi portal (pmvidyalaxmi.co.in). SR University (AISHE code U-1318) appears in the PM-Vidyalaxmi QHEI lists that banks publish (for example State Bank of India's list of 1,451 institutions, October 2026). The bank decides the loan, the amount and the interest rate; SR University does not sanction loans and has no verified loan tie-up with any bank. The Admissions Office confirms the documents SRU issues for a loan.",
-      "source": "Government of India, Ministry of Education: PIB release on Cabinet approval of PM-Vidyalaxmi (6 Nov 2024, PRID 2071134), PM-Vidyalaxmi Scheme Guidelines and PIB document of July 2026; PM-Vidyalaxmi QHEI lists published by banks (SBI list of 1,451 institutions, Oct 2026). Handbook 18.",
+      "statement": "PM-Vidyalaxmi is a Government of India (Ministry of Education) education loan scheme, approved by the Union Cabinet on 6 November 2024 and run through banks. A student admitted on merit to a Quality Higher Education Institution (QHEI, chosen from the latest NIRF rankings and updated every year) can apply for a bank education loan with no collateral and no guarantor, covering tuition and other course expenses. The student applies for the amount actually needed: ₹7.5 lakh is not the maximum loan. For loans up to ₹7.5 lakh the Government gives the bank a 75% credit guarantee; the guarantee protects the bank and does not reduce what the student repays. Students with an annual family income up to ₹8 lakh can get 3% interest subvention on loans up to ₹10 lakh during the moratorium (course period plus one year), if they do not get another government scholarship, interest subvention or fee reimbursement. Banks state that management-quota admissions are not eligible. Students apply on the PM-Vidyalaxmi portal (https://pmvidyalaxmi.co.in/). SR University, Warangal (AISHE code U-1318) appears in the eligible-institution (QHEI) lists that banks publish under PM-Vidyalaxmi (for example State Bank of India's list of 1,451 institutions, October 2026); SR University reports that it is also in Punjab National Bank's eligible-institution list dated 2 December 2026. Being on the list makes a student eligible to apply, not certain to get a loan: the bank decides the loan, the amount and the interest rate. SR University does not sanction loans and has no verified loan tie-up with any bank.",
+      "source": "Government of India, Ministry of Education: PIB release PRID 2071134 (6 Nov 2024), PM-Vidyalaxmi Scheme Guidelines, PIB document of July 2026; PM-Vidyalaxmi portal; QHEI lists published by banks (SBI 1,451 institutions, Oct 2026; Indian Bank, Indian Overseas Bank, Canara Bank); PNB list of 2 Dec 2026 as reported by SR University. Handbook 18.",
       "verification_status": "verified",
       "valid_from": "2026-12-12",
       "valid_until": "2027-10-31",
       "last_audited": "2026-12-12",
       "metadata": {
-        "short": "**PM-Vidyalaxmi (Govt of India):** bank education loans with no collateral or guarantor for students at listed institutions; SR University (AISHE U-1318) is on the QHEI lists banks publish; apply at pmvidyalaxmi.co.in",
+        "short": "**PM-Vidyalaxmi (Govt of India):** collateral-free, guarantor-free bank education loans for merit admissions at listed institutions; SR University (AISHE U-1318) is on the lists banks publish; apply at pmvidyalaxmi.co.in",
         "tags": [
           "loan",
           "loans",
           "education loan",
           "bank loan",
-          "bank",
-          "banks",
           "vidyalaxmi",
           "vidyalakshmi",
           "pm vidyalaxmi",
@@ -993,20 +991,234 @@
           "qhei",
           "collateral",
           "guarantor",
+          "guarantee",
           "interest subvention",
-          "emi",
-          "tie-up",
-          "tie up",
-          "finance"
+          "subsidy",
+          "eligible",
+          "eligibility",
+          "lakh",
+          "income",
+          "moratorium",
+          "management quota"
         ],
         "aspect": "loans",
-        "priority": 7,
+        "priority": 8,
+        "scheme": "PM-Vidyalaxmi",
+        "scheme_terms": {
+          "credit_guarantee_percent": 75,
+          "credit_guarantee_loan_limit": 750000,
+          "subvention_percent": 3,
+          "subvention_income_limit": 800000,
+          "subvention_loan_limit": 1000000,
+          "merit_admission_only": true,
+          "management_quota_eligible": false
+        },
+        "qhei_listings": [
+          {
+            "bank": "State Bank of India",
+            "list": "1,451 institutions",
+            "published": "October 2026",
+            "category": "PMVL-Uday",
+            "status": "verified"
+          },
+          {
+            "bank": "Indian Overseas Bank",
+            "list": "1,032 and 1,425 institutions",
+            "status": "verified"
+          },
+          {
+            "bank": "Indian Bank",
+            "list": "904 institutions",
+            "status": "verified"
+          },
+          {
+            "bank": "Canara Bank",
+            "list": "902 institutions",
+            "status": "verified"
+          },
+          {
+            "bank": "Punjab National Bank",
+            "list": "eligible institutions",
+            "published": "2 December 2026",
+            "status": "university_reported"
+          }
+        ],
         "sru_bank_tie_up_verified": false,
         "aishe_code": "U-1318",
+        "sources": [
+          {
+            "name": "PIB: Cabinet approves PM-Vidyalaxmi (PRID 2071134, 6 Nov 2024)",
+            "url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2071134"
+          },
+          {
+            "name": "PM-Vidyalaxmi Scheme Guidelines, Ministry of Education",
+            "url": "https://education.gov.in/sites/upload_files/mhrd/files/document-reports/PM_Vidyalaxmi_Scheme_Guidelines.pdf"
+          },
+          {
+            "name": "PM-Vidyalaxmi portal",
+            "url": "https://pmvidyalaxmi.co.in/"
+          },
+          {
+            "name": "SBI: list of 1,451 institutions under PM-Vidyalaxmi",
+            "url": "https://sbi.bank.in/documents/16012/76857/07102026_Annexure+1+-+List+of+QHEIs+under+PM-Vidyalaxmi+Scheme.pdf"
+          }
+        ],
+        "verified_on": "2026-12-12",
         "needs_admin_confirmation": [
           "documents SRU issues for a bank loan",
-          "any SRU bank tie-up"
+          "any SRU bank tie-up",
+          "a copy of PNB's list dated 2 December 2026"
         ]
+      }
+    },
+    {
+      "fact_id": "fact.finance.bank_loan_options",
+      "category": "fees",
+      "academic_year": "2027-28",
+      "statement": "Any bank can be approached for an education loan to study at SR University: the student visits the nearest branch with the SR University admission or offer letter and the official fee structure. Examples of banks that offer education loans are public sector banks (State Bank of India, Punjab National Bank, Union Bank of India, Canara Bank, Bank of Baroda, Indian Bank, Central Bank of India) and private sector banks (HDFC Bank, ICICI Bank, Axis Bank and others). These are examples only: SR University has no verified loan tie-up or partnership with any bank, and naming a bank does not mean it has approved a loan for SRU students. Each bank sets its own interest rate, processing fee, documents and approval time.",
+      "source": "Handbook 18 (education loans); SR University has confirmed no bank partnership in its records as of 12 Dec 2026.",
+      "verification_status": "verified",
+      "valid_from": "2026-12-12",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-12-12",
+      "metadata": {
+        "short": "**Bank loans:** approach any bank branch with your SRU admission letter and fee structure; no SRU bank tie-up is verified, and each bank sets its own rate and terms",
+        "tags": [
+          "bank",
+          "banks",
+          "which bank",
+          "sbi",
+          "pnb",
+          "canara",
+          "union bank",
+          "bank of baroda",
+          "indian bank",
+          "central bank",
+          "hdfc",
+          "icici",
+          "axis",
+          "tie-up",
+          "tie up",
+          "partner",
+          "nationalised",
+          "nationalized",
+          "private bank",
+          "branch",
+          "interest rate"
+        ],
+        "aspect": "loans",
+        "priority": 6,
+        "public_sector_examples": [
+          "State Bank of India",
+          "Punjab National Bank",
+          "Union Bank of India",
+          "Canara Bank",
+          "Bank of Baroda",
+          "Indian Bank",
+          "Central Bank of India"
+        ],
+        "private_sector_examples": [
+          "HDFC Bank",
+          "ICICI Bank",
+          "Axis Bank"
+        ],
+        "sru_bank_tie_up_verified": false,
+        "verified_on": "2026-12-12"
+      }
+    },
+    {
+      "fact_id": "fact.finance.government_assistance",
+      "category": "scholarships",
+      "academic_year": "2027-28",
+      "statement": "Other government help depends on the student's own eligibility. PM-USP Central Sector Interest Subsidy (CSIS), Ministry of Education: full interest subsidy during the moratorium on education loans up to ₹10 lakh for students with an annual family income up to ₹4.5 lakh studying technical or professional courses at approved NAAC-accredited institutions or NBA-accredited programmes; not available to a student who gets another central or state scholarship or fee reimbursement. Telangana ePASS (https://telanganaepass.cgg.gov.in/) handles post-matric scholarships and reimbursement of tuition fee for eligible SC, ST, BC, EBC, minority and differently abled students within the government's income limits; eligibility depends on domicile, category, income, course and admission route (management-quota seats are generally not eligible). Whether a seat at SR University qualifies for Telangana fee reimbursement, and how much, has not been verified: the Admissions Office and the ePASS portal confirm it. Students from other states check their own state's scholarship portal. Government benefits often cannot be combined: check the rules of each scheme.",
+      "source": "Ministry of Education: PM-USP CSIS (myscheme.gov.in, PIB document of July 2026); Telangana ePASS portal; Handbook 18. Telangana income limits and private-university coverage differ between sources and are not stated.",
+      "verification_status": "verified",
+      "valid_from": "2026-12-12",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-12-12",
+      "metadata": {
+        "short": "**Government help:** PM-USP CSIS (full loan interest subsidy during the moratorium, family income up to ₹4.5 lakh); Telangana ePASS scholarships and fee reimbursement for eligible categories (SRU coverage to be confirmed)",
+        "tags": [
+          "fee reimbursement",
+          "reimbursement",
+          "epass",
+          "e-pass",
+          "ts epass",
+          "telangana",
+          "scholarship",
+          "government scholarship",
+          "government",
+          "state",
+          "csis",
+          "pm-usp",
+          "pm usp",
+          "interest subsidy",
+          "financial assistance",
+          "financial aid",
+          "sc",
+          "st",
+          "bc",
+          "ebc",
+          "minority",
+          "income",
+          "caste"
+        ],
+        "aspect": "loans",
+        "priority": 6,
+        "scheme_terms": {
+          "csis_income_limit": 450000,
+          "csis_loan_limit": 1000000
+        },
+        "sources": [
+          {
+            "name": "myScheme: PM-USP CSIS",
+            "url": "https://myscheme.gov.in/schemes/pm-uspycsiss"
+          },
+          {
+            "name": "Telangana ePASS",
+            "url": "https://telanganaepass.cgg.gov.in/"
+          },
+          {
+            "name": "Ministry of Education",
+            "url": "https://www.education.gov.in/"
+          }
+        ],
+        "verified_on": "2026-12-12",
+        "needs_admin_confirmation": [
+          "whether SR University seats are covered by Telangana fee reimbursement (RTF)"
+        ]
+      }
+    },
+    {
+      "fact_id": "fact.finance.loan_documents",
+      "category": "fees",
+      "academic_year": "2027-28",
+      "statement": "Documents commonly asked for an education loan: the university admission or offer letter, the official fee structure, academic marksheets, identity and address proof, the parent's or co-applicant's documents where needed, and an income certificate where a scheme needs one. Each bank and scheme sets its own list. SR University issues admission letters and fee structures; the Admissions Office (833 100 3030, info@sru.edu.in) confirms which letters it gives for a loan. Documents go to the bank or the PM-Vidyalaxmi portal, never into a chat.",
+      "source": "Handbook 18 (education loans); PM-Vidyalaxmi portal.",
+      "verification_status": "verified",
+      "valid_from": "2026-12-12",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-12-12",
+      "metadata": {
+        "short": "**Loan documents:** admission/offer letter, fee structure, marksheets, ID and address proof, parent/co-applicant documents and income certificate where needed; the bank decides the list",
+        "tags": [
+          "documents",
+          "document",
+          "papers",
+          "certificate",
+          "income certificate",
+          "admission letter",
+          "offer letter",
+          "fee structure",
+          "marksheet",
+          "how to apply",
+          "apply",
+          "process",
+          "steps"
+        ],
+        "aspect": "loans",
+        "priority": 5,
+        "verified_on": "2026-12-12"
       }
     }
   ],

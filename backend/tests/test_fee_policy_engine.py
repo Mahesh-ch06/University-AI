@@ -1,4 +1,4 @@
-"""The 2027-28 fee circular and the ONE fee engine (app/sru_agent/fees.py).
+"""The 2027-28 fee card (12 Dec 2026) and the ONE fee engine (app/sru_agent/fees.py).
 
 Covers every programme and scholarship slab, eligibility boundaries, the yearly increase, component-based
 semester allocation, one-time and optional charges, concessions and totals. Expected figures are written out
@@ -25,7 +25,7 @@ PROGRAMMES = {
     "bba_specialised": (200000, 6000, 50, 3), "bca": (150000, 4000, 50, 3), "bsc_cs": (150000, 4000, 50, 3),
     "bcom": (100000, 3000, 50, None), "bsc_physics": (100000, 3000, 50, 3), "bsc_chemistry": (100000, 3000, 50, 4),
     "bsc_maths_ai": (100000, 3000, 50, 3), "mba": (300000, 9000, 50, 2), "mca": (150000, 4000, 50, 2),
-    "mtech": (100000, 3000, 50, 2), "msc": (100000, 3000, 50, 2), "mba_agri": (200000, 6000, 50, 2),
+    "mtech": (100000, 3000, 50, 2), "msc": (150000, 4000, 50, 2), "mba_agri": (200000, 6000, 50, 2),
 }
 # The circular's printed per-year tuition for each slab (10% … 40% OFF), base 3,40,000 etc.
 PRINTED = {
@@ -39,7 +39,8 @@ PRINTED = {
     100000: [100000, 90000, 85000, 80000, 75000, 70000, 60000],
 }
 R = fees.inr
-CHARGES_Y1_S1 = 5000 + 15000 + 5000          # enrollment + other + Year-1 exam
+EXAM = 2500                                   # examination fee, every semester (fee card of 12 Dec 2026)
+CHARGES_Y1_S1 = 5000 + 15000 + EXAM           # enrolment + other + Semester 1 exam
 
 
 def _num(text):
@@ -63,14 +64,14 @@ def test_every_programme_and_slab_matches_the_printed_matrix(key, slab):
     assert r["scholarship_percent"] == slab
     net = PRINTED[tuition][SLAB_PCTS.index(slab)]
     assert r["tuition_first_year_after_scholarship"] == R(net)
-    # Only tuition is split; Semester 1 also carries enrollment, other and the Year-1 exam fee.
+    # Only tuition is split; Semester 1 also carries enrolment and other fees; the exam fee is every semester.
     assert r["per_semester_after_scholarship"] == R(net / 2)
     assert r["sem1_total_payable"] == R(net / 2 + CHARGES_Y1_S1)
-    assert r["sem2_total_payable"] == R(net / 2)
-    assert r["first_year_total_payable"] == R(net + CHARGES_Y1_S1)
+    assert r["sem2_total_payable"] == R(net / 2 + EXAM)
+    assert r["first_year_total_payable"] == R(net + CHARGES_Y1_S1 + EXAM)
     if years:
-        # Year y tuition = base - scholarship + (y - 1) x increase; other fee every year; one-time charges once.
-        expected = sum(net + y * inc for y in range(years)) + 5000 + 5000 + 15000 * years
+        # Year y tuition = base - scholarship + (y - 1) x increase; other and exam fees every year; enrolment once.
+        expected = sum(net + y * inc for y in range(years)) + 5000 + (15000 + 2 * EXAM) * years
         assert r["full_course_total"] == R(expected)
         assert [y["after_scholarship"] for y in r["year_by_year"]] == [R(net + y * inc) for y in range(years)]
     else:
@@ -82,13 +83,12 @@ def test_the_circular_worked_example_cse_95_percent():
     assert r["scholarship_percent"] == 30
     s1 = {i["key"]: i["amount"] for i in r["semester_1"]["items"]}
     s2 = {i["key"]: i["amount"] for i in r["semester_2"]["items"]}
-    assert s1 == {"tuition": "₹1,19,000", "enrollment_fee": "₹5,000", "other_fee": "₹15,000", "exam_fee": "₹5,000"}
-    assert s2 == {"tuition": "₹1,19,000"}
+    assert s1 == {"tuition": "₹1,19,000", "enrollment_fee": "₹5,000", "other_fee": "₹15,000", "exam_fee": "₹2,500"}
+    assert s2 == {"tuition": "₹1,19,000", "exam_fee": "₹2,500"}
     assert (r["sem1_total_payable"], r["sem2_total_payable"], r["first_year_total_payable"]) == \
-        ("₹1,44,000", "₹1,19,000", "₹2,63,000")
+        ("₹1,41,500", "₹1,21,500", "₹2,63,000")
     assert r["sem1_total_payable"] != "₹1,31,500" and r["sem2_total_payable"] != "₹1,31,500"
-    assert r["application_fee"] == "₹1,100"                                  # shown separately
-    assert "₹1,100" not in str(r["semester_1"]) + str(r["semester_2"])
+    assert not r.get("application_fee")                       # not on the fee card of 12 Dec 2026
 
 
 @pytest.mark.parametrize("score, pct", [
@@ -134,7 +134,8 @@ def test_pg_minimum_is_flagged_subject_to_confirmation():
 
 def test_ambiguous_scholarship_conditions_are_flagged():
     assert any("94.5" in f for f in fees.calculate_fee("btech_cse", jee_percentile=94.7)["flags"])
-    assert any("overlap" in f for f in fees.calculate_fee("btech_cse", ib_score=31)["flags"])
+    # the fee card of 12 Dec 2026 prints IB bands without an overlap, so no overlap flag
+    assert not any("overlap" in f for f in fees.calculate_fee("btech_cse", ib_score=31)["flags"])
 
 
 def test_increment_applies_from_year_2_irrespective_of_scholarship():
@@ -149,9 +150,9 @@ def test_one_time_charges_are_never_repeated_and_other_fee_is_not_split():
     for year in r["schedule"]:
         s1 = {i["key"] for i in year["semesters"][0]["items"]}
         s2 = {i["key"] for i in year["semesters"][1]["items"]}
-        assert s2 == {"tuition"}                                    # nothing but tuition in Semester 2
-        assert "other_fee" in s1                                    # whole, in Semester 1, every year
-        assert ("enrollment_fee" in s1) == ("exam_fee" in s1) == (year["year"] == 1)
+        assert s2 == {"tuition", "exam_fee"}                        # tuition and the semester's exam fee
+        assert "other_fee" in s1 and "exam_fee" in s1               # whole, in Semester 1, every year
+        assert ("enrollment_fee" in s1) == (year["year"] == 1)
 
 
 def test_specialisation_fee_from_year_2_only_and_only_when_chosen():
@@ -172,26 +173,29 @@ def test_optional_charges_only_when_chosen_and_no_scholarship_on_them():
     assert not any(i["kind"] == "optional" for y in base["schedule"] for s in y["semesters"] for i in s["items"])
     both = fees.calculate_fee("btech_cse", percent=98, hostel="non_ac_4", transport=True)
     s1 = {i["key"]: i["amount"] for i in both["semester_1"]["items"]}
-    assert s1["hostel"] == "₹1,15,000" and s1["bus"] == "₹30,000" and s1["electricity_deposit"] == "₹5,000"
-    assert _num(both["first_year_total_payable"]) - _num(base["first_year_total_payable"]) == 115000 + 30000 + 5000
-    # the deposit is one-time; hostel and bus recur each year at full price (no scholarship on charges)
+    assert s1["hostel"] == "₹1,20,000" and s1["bus"] == "₹30,000" and s1["electricity_deposit"] == "₹5,000"
+    assert s1["hostel_registration_fee"] == "₹5,000" and s1["caution_deposit"] == "₹5,000"
+    assert _num(both["first_year_total_payable"]) - _num(base["first_year_total_payable"]) == \
+        120000 + 30000 + 5000 + 5000 + 5000
+    # deposits and registration are one-time; hostel and bus recur each year (no scholarship on charges)
     y2 = {i["key"]: i["amount"] for i in both["schedule"][1]["semesters"][0]["items"]}
-    assert "electricity_deposit" not in y2 and y2["hostel"] == "₹1,15,000" and y2["bus"] == "₹30,000"
+    assert "electricity_deposit" not in y2 and "caution_deposit" not in y2 and "hostel_registration_fee" not in y2
+    assert y2["hostel"] == "₹1,20,000" and y2["bus"] == "₹30,000"
     ac = fees.calculate_fee("btech_cse", hostel="ac_3")
     assert {i["key"]: i["amount"] for i in ac["semester_1"]["items"]}["electricity_deposit"] == "₹10,000"
 
 
 def test_concessions_are_annual_deductions_counted_once():
-    one = fees.calculate_fee("btech_cse", percent=80, concessions=["sibling"])
+    one = fees.calculate_fee("btech_cse", percent=80, concessions=["alumni"])
     plain = fees.calculate_fee("btech_cse", percent=80)
     for y_one, y_plain in zip(one["schedule"], plain["schedule"]):
         assert _num(y_plain["total"]) - _num(y_one["total"]) == 15000            # once a year
-    twice = fees.calculate_fee("btech_cse", percent=80, concessions=["sibling", "sibling"])
+    twice = fees.calculate_fee("btech_cse", percent=80, concessions=["alumni", "alumni"])
     assert twice["first_year_total_payable"] == one["first_year_total_payable"]  # no double counting
     assert not fees.calculate_fee("btech_cse", concessions=["chancellor_recommendation"])["concessions_applied"]
     # v4.19.3 audit: the cap rules say how many concessions apply; the old "whether they can be combined is decided"
     # flag contradicted them. Each one is still applied only after its proof is verified.
-    two_flags = fees.calculate_fee("btech_cse", concessions=["sibling", "ncc_c"])["flags"]
+    two_flags = fees.calculate_fee("btech_cse", concessions=["alumni", "ncc_c"])["flags"]
     assert any("verifies its proof" in f for f in two_flags)
     assert not any("whether they can be combined" in f for f in two_flags)
 
@@ -225,7 +229,7 @@ def test_every_consumer_uses_the_same_engine():
     detailed = fee_flow.build_detailed_fee_card({"key": "btech_cse"}, fee_flow.SCHOOLS_DATA[0], "2027-28")
     assert detailed["formatted_first_year_total"] == std["first_year_total_payable"]
     chart = fee_plan.full_fee_chart("btech_cse", {"percent": 95})
-    assert (chart["sem1_total"], chart["sem2_total"], chart["first_year_total"]) == ("₹1,44,000", "₹1,19,000", "₹2,63,000")
+    assert (chart["sem1_total"], chart["sem2_total"], chart["first_year_total"]) == ("₹1,41,500", "₹1,21,500", "₹2,63,000")
     assert std["sem1_total_payable"] in responses._BTECH_CSE_FEE_TEXT
     cfg = next(p for p in fees.fee_config()["programs"] if p["id"] == "btech_cse")
     assert next(s for s in cfg["slabs"] if s["scholarship_percent"] == 30)["first_year_total"] == 263000

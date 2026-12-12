@@ -112,7 +112,8 @@ def test_other_questions_are_not_loan_questions(message):
                                      "do you have tie ups with banks for education loan"])
 def test_loan_questions_get_the_pm_vidyalaxmi_fact(message):
     assert fact_service.detect_aspects(message) == ["loans"]
-    assert [f.fact_id for f in fact_service.retrieve(message, k=3)] == ["fact.finance.pm_vidyalaxmi"]
+    picked = [f.fact_id for f in fact_service.retrieve(message, k=3)]
+    assert "fact.finance.pm_vidyalaxmi" in picked and all(p.startswith("fact.finance.") for p in picked)
 
 
 def test_pm_vidyalaxmi_fact_is_attributed_and_claims_no_bank_tie_up():
@@ -125,9 +126,11 @@ def test_pm_vidyalaxmi_fact_is_attributed_and_claims_no_bank_tie_up():
 
 
 def test_loan_note_forbids_invented_bank_tie_ups():
-    note = response_builder.situation_note("is there any loan facility with canara bank")
-    assert note.startswith("EDUCATION LOAN QUESTION")
-    assert "NO verified loan tie-up" in note and "Canara Bank ATM" in note and "Never promise a loan" in note
+    from app.sru_agent import education_loans
+    note = education_loans.turn_note("is there any loan facility with canara bank")
+    assert note.startswith("EDUCATION LOAN / FINANCIAL ASSISTANCE QUESTION")
+    assert "NO verified bank tie-up" in note and "never promise approval" in note
+    assert "Canara Bank" in note and "no verified tie-up with it" in note
 
 
 def test_loans_are_not_answered_by_a_canned_reply():
@@ -138,7 +141,7 @@ def test_loan_handbook_page_is_registered_and_names_no_partner_bank():
     from scripts.ingest_handbook_docs import HANDBOOK_DOCS
     assert any(d["file"] == "18_education_loans_pm_vidyalaxmi.md" for d in HANDBOOK_DOCS)
     text = (BACKEND / "data/handbook/18_education_loans_pm_vidyalaxmi.md").read_text()
-    assert "SR University has no verified tie-up with any bank" in text and "U-1318" in text
+    assert "SR University has no verified loan tie-up or partnership with any bank" in text and "U-1318" in text
 
 
 def test_prompts_no_longer_claim_sbi_or_union_bank_support():

@@ -35,7 +35,7 @@ except ImportError:
 from . import affordability, ai_guard, config, details_forms, dialogue, eligibility, journey, faculty, fee_flow, fee_intake, fee_parts, fees, followups, hostel, intents, knowledge, memory, responses, tools
 from app.services import card_service, video_service
 from .lingo import localize as lingo_localize, normalize as lingo_normalize
-from . import campus_life, citations, conduct, language, names, language_turn, compound, library, fact_service, fee_coordinator, fee_journey, fee_plan, llm_loop, observability, policy_engine, policy_models, policy_service, postprocess, semantic_router, structured_flows, suggestion_policy, tool_runner, understanding
+from . import campus_life, citations, conduct, education_loans, language, names, language_turn, compound, library, fact_service, fee_coordinator, fee_journey, fee_plan, llm_loop, observability, policy_engine, policy_models, policy_service, postprocess, semantic_router, structured_flows, suggestion_policy, tool_runner, understanding
 from .llm_loop import (
     GeminiAgentProvider,
     ModelUnavailable,
@@ -4380,7 +4380,9 @@ async def _run_turn(
                 and intent not in ("CAMPUS_VISIT_BOOKING", "CAMPUS_VISIT_BOOKING_WITH_DATE", "DATE_CONFIRMATION_YES",
                                    "DATE_CONFIRMATION_NO"):
             # 0. Check affordability and concession multi-step flow
-            if conv_state.get("affordability_flow") or affordability.is_affordability_query(message):
+            # docs/94: a loan question is answered by the model with the loan note, not the concession steps
+            if (conv_state.get("affordability_flow") or affordability.is_affordability_query(message)) \
+                    and not education_loans.is_loan_question(message):
                 afford_res = affordability.process_affordability_flow(message, profile, conv_state)
                 if afford_res is not None:
                     await set_state(**afford_res["new_state"])

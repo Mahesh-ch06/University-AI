@@ -35,7 +35,7 @@ _SCOPE = {
     "semester": "the fee for a semester (what is payable in a semester)",
     "hostel": "the hostel charge",
     "bus": "the bus / transport charge",
-    "application": "the application fee",
+    "application": "the application fee (the current fee card lists none: say so; the Admissions Office confirms)",
     "enrollment": "the one-time enrolment / admission fee",
     "exam": "the exam fee",
 }

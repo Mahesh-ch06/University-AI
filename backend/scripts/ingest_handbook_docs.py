@@ -151,7 +151,7 @@ HANDBOOK_DOCS = [
     },
     {
         "file": "18_education_loans_pm_vidyalaxmi.md",
-        "title": "Education Loans and the PM-Vidyalaxmi Scheme (Government of India)",
+        "title": "Education Loans and Financial Assistance (PM-Vidyalaxmi, Banks, Government Schemes)",
         "document_type": "policy",
         "department": "Admissions & Finance",
         "effective_date": datetime(2026, 12, 12, tzinfo=timezone.utc),
