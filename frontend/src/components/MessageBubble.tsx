@@ -331,7 +331,7 @@ function MessageBubble({
                   >
                     {icon && <span className="suggestion-chip-icon">{icon}</span>}
                     {(() => {
-                      // "AC 4-sharing (₹1,25,000)" is shown short ("AC 4-sharing · ₹1.25L", v4.13.0) so the options
+                      // "AC 4-sharing (₹1,35,000)" is shown short ("AC 4-sharing · ₹1.35L", v4.13.0) so the options
                       // stay small pills; the button still sends the full text.
                       const m = label.match(/^(.*\S)\s\(₹\s?([\d,]+)\)$/);
                       if (!m) return <span className="suggestion-chip-text">{label}</span>;

@@ -16,7 +16,7 @@ const check = (actual, expected, label) => {
 const notEligible = [
   ["Below 50% rejection", { eligible: false, answer: "Sorry, but with 45%, you are not eligible for admission." }],
   ["Greeting", { answer: "Hello! Welcome to SR University. How can I help you today?" }],
-  ["Hostel answer", { answer: "Hostel fees: ₹1,15,000 to ₹1,35,000 a year.", cards: [{ type: "fee_breakdown" }] }],
+  ["Hostel answer", { answer: "Hostel fees: ₹1,20,000 to ₹1,60,000 a year.", cards: [{ type: "fee_breakdown" }] }],
   ["Fee structure mentioning waivers", { answer: "Merit scholarships give a 10% to 40% tuition fee waiver." }],
   ["Eligible-sounding text without the flag", { answer: "You are eligible for admission with a merit scholarship!" }],
   ["Plain fee card without the flag", { answer: "B.Tech CSE fee", cards: [{ type: "calculate_fee", data: { status: "ok" } }] }],
