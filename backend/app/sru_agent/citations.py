@@ -13,6 +13,8 @@ Now:
     date and weekday in the sentence appears in the passage, and the two do not disagree on open / closed,
     available / not available, allowed / not allowed or a negated statement (English, Telugu, Hindi);
   * an answer without ids falls back to sentence-by-sentence matching with the same support check (English);
+  * a sentence the model tagged with a passage that does not support it is still supported when this turn's tool
+    result or fee card (data the code computed, which has no id) does (13 Dec 2026, hostel fees);
   * when the model cites a source for a claim that the source contradicts (the opposite statement, another
     amount / date / day) and nothing else in the answer is supported, the answer says it could not be verified
     (`contradicted`; the note is in the reply language, language.not_verified_note). A friendly sentence that only
@@ -200,18 +202,28 @@ def _number_found(n: str, have: set[str]) -> bool:
     return False
 
 
+_TABLE_RULE = re.compile(r"^\|?[\s:|-]*-{3,}[\s:|-]*$")      # a markdown table's "|---|---:|" row: no content
+
+
 def _passage_sentences(passage: str) -> list[str]:
-    return [p.strip() for p in re.split(r"(?<=[.!?।;])\s+|\n+", passage or "") if p.strip()]
+    return [p.strip() for p in re.split(r"(?<=[.!?।;])\s+|\n+", passage or "")
+            if p.strip() and not _TABLE_RULE.match(p.strip())]
 
 
-def supports(claim: str, passage: str, given: set[str] | None = None) -> tuple[bool, str]:
+_WINDOW = 8          # neighbouring lines read together for a claim with several figures
+
+
+def supports(claim: str, passage: str, given: set[str] | None = None, whole: bool = False) -> tuple[bool, str]:
     """Does one sentence of the passage support the claim? (supported, reason when not).
 
     Compared sentence by sentence, so a passage that says the library is open on weekdays and closes on Sunday
     evenings supports neither "it opens on Sunday evenings" nor "it is open until 9 PM on Sunday".
     given: numbers the student said themselves ("85%" in "my son got 85%"): repeating them needs no source.
     A claim that joins figures from neighbouring lines (a range over two table rows: "₹1,15,000 to ₹1,35,000") is
-    also checked against up to six neighbouring lines together, one small table (12 Dec 2026)."""
+    also checked against up to eight neighbouring lines together (12 Dec 2026): one small table, or two short ones
+    such as the hostel room fees and the one-time hostel charges below them (13 Dec 2026: "₹1,20,000 to ₹1,60,000 ...
+    a ₹5,000 registration fee" spans both). A table's "|---|" rows are not lines.
+    whole: the passage is data the code built for this turn (a tool result or a fee card), read as one unit."""
     if not claim or not passage:
         return False, "empty"
     numbers, days, polarity = _numbers(claim) - set(given or ()), _days(claim), _polarity(claim)
@@ -220,10 +232,11 @@ def supports(claim: str, passage: str, given: set[str] | None = None) -> tuple[b
     worst = ""
     rank = {"": 0, "not about the same thing": 1, "different day": 2, "amount/date/time not in the source": 3,
             "the source says the opposite": 4}
-    sentences = _passage_sentences(passage)
+    sentences = [passage] if whole else _passage_sentences(passage)
     # neighbouring lines read together: the figures must all be in them; the topic may come from the passage's
     # heading (a table's rows rarely repeat it)
-    windows = [" ".join(sentences[i:i + 6]) for i in range(len(sentences) - 1)] if len(numbers) > 1 else []
+    windows = ([" ".join(sentences[i:i + _WINDOW]) for i in range(len(sentences) - 1)]
+               if len(numbers) > 1 and not whole else [])
     passage_words = _words(passage) if windows else set()
     for k, sent in enumerate(sentences + windows):
         reason = ""
@@ -283,13 +296,24 @@ def select(answer_with_markers: str, candidates: list[dict], limit: int = 4, sai
             pool = []
         hit, misses = False, []
         for cand in pool:
-            ok, why = supports(sentence, cand.get("text", ""), given)
+            ok, why = supports(sentence, cand.get("text", ""), given, whole=bool(cand.get("tool")))
             if ok:
                 hit = True
                 if cand not in chosen:
                     chosen.append(cand)
             else:
                 misses.append((sentence[:120], cand.get("passage_id", ""), why))
+        if named and not hit:
+            # A tool result or a card the code built has no id (CITE_RULE), so a sentence whose figures come from it
+            # can still carry a passage id by mistake (13 Dec 2026: the hostel fees from the fee card, tagged with
+            # the handbook's hostel page). The data the code computed this turn backs it up.
+            for cand in candidates:
+                if cand.get("tool") and cand not in named and supports(sentence, cand.get("text", ""), given,
+                                                                        whole=True)[0]:
+                    hit = True
+                    if cand not in chosen:
+                        chosen.append(cand)
+                    break
         rejected.extend(misses)
         if named and not hit:
             # the model named a source for this sentence and none of the named sources supports it

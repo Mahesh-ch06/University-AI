@@ -5089,7 +5089,7 @@ async def _run_turn(
     # Dec 2026 audit (finding 8): cite only passages that support the claims; say so when none does
     try:
         cite = answer_citations(marked_model_text if (model_text and final == model_text) else final,
-                                turn_evidence, passages, said=message)
+                                turn_evidence, passages, said=message, cards=cards)
     except Exception:
         log.exception("source references skipped")
         cite = {"sources": [], "rejected": [], "had_passages": False}
