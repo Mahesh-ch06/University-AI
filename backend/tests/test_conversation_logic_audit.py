@@ -102,7 +102,7 @@ def test_230_out_of_1000_reply_is_correct_and_never_claims_eligibility():
 
 def test_boundary_score_meets_the_circular_minimum_without_promising_admission():
     text = eligibility.explain(eligibility.assess("btech_cse", 55.0))
-    assert "meets the minimum marks (**55%**" in text and "fee circular" in text
+    assert "meets the minimum marks (**55%**" in text and "fee card" in text
     assert "Final admission depends on document verification and seat availability." in text
     pg = eligibility.explain(eligibility.assess("mba", 50.0))
     assert "subject to confirmation" in pg
@@ -167,7 +167,7 @@ async def test_hostel_broad_then_fees_only():
     assert chat.model.messages[-1] == "What are the hostel fees?"
     assert [c["type"] for c in second["cards"]] == ["fee_breakdown"]
     card = str(second["cards"][0])
-    assert "1,15,000" in card and "1,35,000" in card
+    assert "1,20,000" in card and "1,60,000" in card          # 12 Dec 2026 fee card: Non-AC 4 to AC 2-sharing
     assert "curfew" not in card.lower() and "warden" not in card.lower()
 
 
@@ -200,7 +200,7 @@ async def test_hostel_fees_are_answered_directly():
     done = await chat.say("What are the hostel fees?")
     assert "What would you like to know about the hostel" not in done["answer"]   # no clarification
     assert chat.model.messages[-1] == "What are the hostel fees?"
-    assert "1,15,000" in str(done["cards"][0])
+    assert "1,20,000" in str(done["cards"][0])
 
 
 @pytest.mark.asyncio
@@ -363,7 +363,7 @@ async def test_interruption_and_topic_change():
     await chat.say("I want to join")
     interrupted = await chat.say("What are the hostel fees?")
     assert chat.model.messages[-1] == "What are the hostel fees?"   # the new question is answered as asked
-    assert "1,15,000" in str(interrupted["cards"][0])
+    assert "1,20,000" in str(interrupted["cards"][0])
     back = await chat.say("CSE")                                # a fresh short message is read on its own
     assert "B.Tech CSE" in back["answer"]
     changed = await chat.say("Tell me about MBA")               # topic change is followed

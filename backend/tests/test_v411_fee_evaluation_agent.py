@@ -53,7 +53,7 @@ def _card(done, kind):
 
 
 STEPS = ["Calculate my scholarship", "B.Tech CSE", "Telangana State Board", "Completed", "870", "MPC"]
-AP = 'Apply the "Students from Andhra Pradesh" concession to my fee'
+AP = 'Apply the "Students from states other than Telangana" concession to my fee'
 
 
 # ------------------------------------------------------------------ 1. eligibility -> concessions -> final
@@ -70,7 +70,7 @@ async def test_eligibility_confirms_and_offers_concessions_before_any_fee_card()
 
 
 async def test_full_flow_keeps_the_concession_pending_and_out_of_the_confirmed_fee():
-    out = await _chat(STEPS + [AP, "Yes, I have it", "AC 4-sharing (₹1,25,000)"])
+    out = await _chat(STEPS + [AP, "Yes, I have it", "AC 4-sharing (₹1,35,000)"])
     pick, proof, final = out[-3], out[-2], out[-1]
     assert "isn't applied yet" in pick["answer"] and "supporting document" in pick["answer"]
     assert "hostel" in proof["answer"].lower() and "No hostel, I'm a day scholar" in proof["suggestions"]
@@ -139,7 +139,7 @@ async def test_how_much_will_i_pay_mid_flow_gives_the_summary_with_open_steps():
 
 
 async def test_changing_marks_recalculates_and_keeps_the_other_choices():
-    out = await _chat(STEPS + [fee_journey.NONE_APPLY, "Non-AC 4-sharing (₹1,15,000)",
+    out = await _chat(STEPS + [fee_journey.NONE_APPLY, "Non-AC 4-sharing (₹1,20,000)",
                                "Change my academic details", "Telangana State Board", "Completed", "960", "MPC"])
     before = _card(out[7], "fee_summary")
     after = _card(out[-1], "fee_summary")
@@ -156,16 +156,16 @@ async def test_the_same_concession_is_counted_once_and_another_replaces_it():
         AP,
         'Apply the "Lateral entry students" concession to my fee',
         "Yes, I have it",
-        'Apply the "NCC C certificate" concession to my fee',
+        "Apply the \"NCC 'C' certificate holders\" concession to my fee",
         "Yes, I have it",
         "No hostel, I'm a day scholar",
         "No, I'll manage",
     ])
     assert "counted once" in out[7]["answer"]
-    assert "replaces Students from Andhra Pradesh" in out[10]["answer"]
+    assert "replaces Students from states other than Telangana" in out[10]["answer"]
     d = _card(out[-1], "fee_summary")
     assert [r for r in d["rows"] if r["kind"] == "pending"] == [
-        {"item": "Special consideration: Lateral Entry Students + NCC C certificate", "amount": "− ₹30,000", "kind": "pending",
+        {"item": "Special consideration: Lateral entry students after diploma + NCC 'C' certificate holders", "amount": "− ₹30,000", "kind": "pending",
          "status": "pending"},
     ]
 

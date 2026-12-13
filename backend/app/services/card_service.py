@@ -192,15 +192,20 @@ def _build_hostel_fee_card() -> dict:
     ch = data["charges"]
     elec = ch["electricity_deposit"]
     up_to = data.get("hostel", {}).get("yearly_increase_up_to")
+    # meals: the approved student-life handbook (pages 04 and 15); the fee card itself is silent on them
+    meals = data.get("hostel", {}).get("includes") == "room with meals"
+    amenities = ("4 meals daily in the 4,000-seat mega dining hall, 24/7 Wi-Fi, study areas & power backup"
+                 if meals else "Optional")
     rooms = sorted(hostel.items(), key=lambda kv: kv[1])
     return {
         "type": "fee_breakdown",
-        "title": f"SR University Hostel Fees (Annual, {data['academic_year']})",
-        "subtitle": "Separate hostels for boys and girls on campus; the same fees for both.",
+        "title": f"SR University Residential Hostel & Dining Fees (Annual, {data['academic_year']})",
+        "subtitle": "As the academic day comes to an end, the living and learning experience continues. "
+                    "Separate hostels for boys and girls on campus; the same fees for both.",
         "currency": "INR",
         "items": [
             {"category": f"Boys Hostel / Girls Hostel ({fees.HOSTEL_LABELS.get(key, key)})", "amount": _inr(amount),
-             "frequency": "Per Year", "note": "Optional"}
+             "frequency": "Per Year", "note": amenities}
             for key, amount in rooms
         ] + [
             {"category": "Hostel registration fee", "amount": _inr(ch["hostel_registration_fee"]["amount"]),
@@ -211,7 +216,8 @@ def _build_hostel_fee_card() -> dict:
              "frequency": "One-time", "note": "Refundable"},
         ],
         "scholarship_note": (
-            f"Official {data['academic_year']} fee card. Hostel is optional."
+            ("Room and meals are included. " if meals else "")
+            + f"Official {data['academic_year']} fee card. Hostel is optional."
             + (f" The hostel fee can increase by up to {_inr(up_to)} every year." if up_to else "")
         ),
     }

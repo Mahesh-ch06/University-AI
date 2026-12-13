@@ -658,6 +658,16 @@ def hostel_per_year() -> dict:
     return dict(load_data().get("hostel", {}).get("per_year", {}))
 
 
+def room_sharing(text: str) -> str:
+    """'2', '3' or '4' (the default) from "AC 2-sharing", "3 seater", "double sharing"... in a student's words."""
+    low = (text or "").lower()
+    if re.search(r"(?<!\d)2\s*[- ]?(?:shar|bed|person|member|sea)|\b(?:double|twin)\s*(?:shar|room|bed|occupancy)", low):
+        return "2"
+    if re.search(r"(?<!\d)3\s*[- ]?(?:shar|bed|person|member|sea)|\btriple\s*(?:shar|room|bed|occupancy)", low):
+        return "3"
+    return "4"
+
+
 def hostel_increase_note() -> str:
     """The fee card's yearly hostel increase ("up to ₹10,000"), as a sentence; empty if the card has none."""
     up_to = load_data().get("hostel", {}).get("yearly_increase_up_to")

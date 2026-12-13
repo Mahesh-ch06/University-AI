@@ -55,15 +55,16 @@ class _ApiError(Exception):
 
 
 # ------------------------------------------------------------- fee card accuracy ----
-def test_fee_file_matches_the_fee_circular_pdf():
+def test_fee_file_matches_the_fee_card_pdf():
     d = fees.load_data()
-    assert len(d["special_concessions"]) == 20                      # the 2027-28 circular lists exactly 20
+    assert len(d["special_concessions"]) == 15                      # the 12 Dec 2026 fee card lists exactly 15
     labels = " ".join(c["label"].lower() for c in d["special_concessions"])
     for invented in ("north east", "covid", "teachers", "partner"):
         assert invented not in labels
-    assert {c["amount"] for c in d["special_concessions"]} == {50000, 20000, 15000, 10000}
+    assert {c["amount"] for c in d["special_concessions"]} == {50000, 20000, 15000}
     assert d["charges"]["electricity_deposit"] == {**d["charges"]["electricity_deposit"], "ac": 10000, "non_ac": 5000}
-    assert "hostel_deposits" not in d                                # caution deposit / laundry are not on the circular
+    assert "hostel_deposits" not in d                                # laundry is not on the fee card
+    assert d["charges"]["caution_deposit"]["amount"] == 5000 and d["charges"]["caution_deposit"]["refundable"]
     assert d["programs"]["btech_cse"]["name"].endswith("Robotics and Automation, Quantum AI)")
     # PG slabs on the card: 10/15/20/25/30/40 at 60/65/70/80/92/98
     assert [fees.calculate_fee("mba", percent=p)["scholarship_percent"] for p in (59, 60, 65, 70, 80, 92, 98)] == [
@@ -82,9 +83,12 @@ def test_each_score_is_reported_by_itself():
     assert "scores_considered" in build_system_prompt({}) and "only one kind of score" in build_system_prompt({})
 
 
-def test_ib_overlap_is_flagged_not_guessed():
+def test_ib_slabs_on_the_new_card_do_not_overlap():
+    # 12 Dec 2026 card: IB 24-29 20%, 30-33 25%, 34-37 30%, 38-45 40% (the earlier circular's ranges overlapped)
     fee = fees.calculate_fee("cse", ib_score=36)
-    assert fee["scholarship_percent"] == 30 and any("overlap" in n for n in fee["flags"])
+    assert fee["scholarship_percent"] == 30 and not any("overlap" in n for n in fee["flags"])
+    assert [fees.calculate_fee("cse", ib_score=s)["scholarship_percent"] for s in (23, 24, 29, 30, 33, 34, 37, 38)] \
+        == [0, 20, 20, 25, 25, 30, 30, 40]
 
 
 # ------------------------------------------------------------------ handbook ----
@@ -119,7 +123,7 @@ def test_both_handbook_copies_are_identical():
     ("hostel curfew for first years", "In-Time"),
     ("who is the vice chancellor", "Deepak Garg"),
     ("owner of sr university", "Varada Reddy"),
-    ("special concession for sibling", "Real brother or sister"),
+    ("special concession for sibling", "siblings of students"),
     ("is ragging there", "Ragging"),
     ("nirf ranking", "91st"),
     ("mtech fee", "M.Tech"),

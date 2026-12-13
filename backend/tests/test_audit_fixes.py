@@ -106,7 +106,9 @@ def test_fee_flow_combined_hostel_and_tuition():
     res = fee_flow.process_fee_flow("Add hostel to my B.Tech CSE fee", "sess_1", profile, state)
     assert res is not None
     assert "combined fee breakdown" in res["text"].lower()
-    assert "Semester 1 payable: ₹3,30,000" in res["text"] and "₹1,70,000" in res["text"]
+    # fee card 12 Dec 2026: 1,70,000 tuition + 5,000 enrolment + 15,000 other + 2,500 exam + 1,35,000 AC 4-sharing
+    # + 5,000 hostel registration + 10,000 AC electricity deposit + 5,000 refundable caution deposit
+    assert "Semester 1 payable: ₹3,47,500" in res["text"] and "₹1,70,000" in res["text"]
     assert len(res["cards"]) == 1
     assert res["cards"][0]["type"] == "fee_breakdown"
     

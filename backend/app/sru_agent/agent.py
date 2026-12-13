@@ -573,7 +573,7 @@ async def _say(text, message, session_id, conversation_id, used=(), cards=(), su
         yield {"type": "token", "delta": piece}
     await memory.append_history(session_id, message, text, conversation_id)
     if suggestions and exact_chips:
-        final_suggestions = list(dict.fromkeys(suggestions))[:6]   # answer options (4 rooms, "no hostel", "show fee")
+        final_suggestions = list(dict.fromkeys(suggestions))[:7]   # answer options (5 rooms on the fee card, "no hostel", "show fee")
     elif suggestions:
         final_suggestions = followups.ensure_fixed_chips(list(suggestions), answer=text, message=message)
     else:
@@ -2050,6 +2050,17 @@ _BARE_NUMBER = re.compile(r"^\s*\d{1,6}(?:[.,]\d+)?\s*(?:%|percent|/\s*\d{2,4}|o
                           re.IGNORECASE)
 _DATE_WORDS = re.compile(r"\d|\b(?:today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|jan|feb|"
                          r"mar|apr|may|jun|jul|aug|sep|oct|nov|dec)", re.IGNORECASE)
+_ASKS_SOMETHING = re.compile(r"\?|^\W*(?:what|how|which|why|when|where|who|is|are|do|does|can|could|will|should|"
+                             r"tell|explain)\b", re.IGNORECASE)
+
+
+def _names_a_concession(text: str) -> bool:
+    """A short reply that describes one fee-card category ("Only girl child from Telangana", "SR Junior College
+    student"): the 12 Dec 2026 card's labels are long, so typed answers rarely match them exactly. A question about a
+    category ("what documents for the girl child concession?") is a question, not a choice."""
+    if not text or _ASKS_SOMETHING.search(text) or len(text.split()) > 9:
+        return False
+    return bool(fee_plan.infer_concession(text))
 
 
 def _answers_open_step(message: str, conv_state: dict) -> str | None:
@@ -2089,7 +2100,7 @@ def _answers_open_step(message: str, conv_state: dict) -> str | None:
     aw = fee_eval.get("awaiting") if fee_eval.get("active") and not fee_eval.get("final_shown") else None
     if aw:
         ok = {"program": bool(program),
-              "concession": bool(fee_plan.find_concession(text)) or yes_no,
+              "concession": bool(fee_plan.find_concession(text)) or yes_no or _names_a_concession(text),
               "hostel": bool(fee_journey._read_hostel(text)) or yes_no,
               "entrance": bool(fee_journey._read_entrance(text, aw)) or entrance or yes_no,
               "eapcet_value": number, "jee_value": number,
@@ -2112,7 +2123,8 @@ def _answers_open_step(message: str, conv_state: dict) -> str | None:
     flow = conv_state.get("affordability_flow") or {}
     if isinstance(flow, dict) and flow.get("step"):
         if (flow["step"] == "awaiting_academics" and (marks or program)) or \
-                (flow["step"] == "awaiting_concession" and (fee_plan.find_concession(text) or yes_no)):
+                (flow["step"] == "awaiting_concession" and (fee_plan.find_concession(text) or yes_no
+                                                            or _names_a_concession(text))):
             return "affordability"
     dlg = conv_state.get("dialogue") or {}
     step = dlg.get("step")

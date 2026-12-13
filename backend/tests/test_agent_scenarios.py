@@ -75,14 +75,14 @@ async def test_scenario_2_memory_retention_ac_hostel():
 
     client = ScriptedClient([
         _call("calculate_fee", hostel="ac_3"),
-        _text("With AC 3-sharing hostel added, your first year payable is ₹4,15,000.")
+        _text("With AC 3-sharing hostel added, your first year payable is ₹4,45,000.")
     ])
     events = await _run(client, "and with ac hostel?", session)
 
     fee_result = [e for e in events if e.get("type") == "tool" and e.get("result")][0]["result"]
     assert fee_result["scholarship_percent"] == 25
     assert fee_result["hostel"]["type"] == "AC, 3-sharing"
-    assert fee_result["hostel"]["per_year"] == "₹1,35,000"
+    assert fee_result["hostel"]["per_year"] == "₹1,45,000"            # AC 3-sharing, fee card 12 Dec 2026
     assert fee_result["tuition_first_year_after_scholarship"] == "₹2,55,000"
 
 

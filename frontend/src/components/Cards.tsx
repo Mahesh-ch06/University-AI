@@ -717,14 +717,13 @@ export function AgentFeeCard({ card }: CardProps) {
       )}
 
       <ul className="afc-notes">
-        <li>Only tuition is split between the semesters; other charges sit where the fee circular places them.</li>
+        <li>Only tuition is split between the semesters; other charges sit where the fee card places them.</li>
         {d.full_course_total && d.duration_years && (
           <li>
             Full course ({d.duration_years} years): <strong>{d.full_course_total}</strong>, with tuition rising{" "}
             {d.yearly_increase} a year.
           </li>
         )}
-        {d.application_fee && <li>Application form {d.application_fee} is paid separately when you apply.</li>}
         {!hasHostel && <li>Hostel and bus are optional and not included.</li>}
         {hasHostel && d.hostel?.status && <li>{d.hostel.status}</li>}
       </ul>
@@ -1237,7 +1236,6 @@ export function DetailedFeeStructureCard({ card, onSelect }: { card: any; onSele
                 Full course ({card.duration_years} years): <strong>{card.formatted_course_total}</strong>
               </li>
             )}
-            {card.application_fee && <li>Application form {card.application_fee} is paid separately.</li>}
             {card.specialization_fee && <li>Specialisation fee {card.specialization_fee} a year from Year 2, where it applies.</li>}
           </ul>
         </div>

@@ -1,16 +1,16 @@
-"""Education loans and financial assistance (docs/94, 12 Dec 2026).
+"""Education loans and financial assistance (docs/94, 12-13 Dec 2026).
 
-The knowledge lives in verified_facts.json (``fact.finance.*``: scheme terms, the QHEI lists that include SR
-University, source URLs and verification dates) and handbook page 18. This module only:
+The knowledge lives in verified_facts.json (``fact.finance.*``: what each scheme offers, the eligible-institution
+lists that include SR University, source URLs and verification dates) and handbook page 18. This module only:
 
 * recognises a loan / financial-assistance question in any supported language (``is_loan_question``);
-* reads what the student gave: the loan amount, the family income, a management-quota admission, a bank's name;
-* applies the scheme limits stored in the facts (no limit is written here) to say which provisions can apply;
-* writes the turn note that tells the model what to answer, with the student's own fee figures when the
-  conversation already worked them out.
+* reads what the student gave: a loan amount, the family income, a management-quota admission, a bank's name;
+* writes the turn note that tells the model what to answer, shaped by what was asked.
 
-It never decides or promises a loan: banks do. Amounts and limits come from the facts; the fee figures come from the
-fee calculator's saved summary.
+Owner's rule (13 Dec 2026): a loan answer never states a loan amount, a loan limit, an income limit or an interest
+rate ("up to ₹7.5 lakh", "up to ₹10 lakh"...), even when the student names one: the bank and the PM-Vidyalaxmi portal
+give the figures. Only the recognition (NIRF 2025 Engineering rank) and the 75% credit guarantee to lenders are
+stated. answer_check removes any other loan figure. It never decides or promises a loan: banks do.
 """
 from __future__ import annotations
 
@@ -90,25 +90,12 @@ def _fact(fact_id: str):
 
 
 def terms() -> dict:
-    """The scheme limits from the verified facts: credit guarantee, interest subvention and CSIS."""
+    """The scheme terms stored with the facts (the credit-guarantee percentage; no loan or income limits)."""
     out: dict = {}
     for fid in (PM_FACT, GOV_FACT):
         f = _fact(fid)
         out.update(((f.metadata or {}).get("scheme_terms") or {}) if f else {})
     return out
-
-
-def lakh(amount: int) -> str:
-    """'₹7.5 lakh' (how the schemes state their limits); exact rupees when it is not a round figure."""
-    if amount >= 100_000 and amount % 1_000 == 0:
-        text = f"{amount / 100_000:.2f}".rstrip("0").rstrip(".")
-        return f"₹{text} lakh"
-    return fees.inr(amount)
-
-
-def scheme_amounts() -> set[int]:
-    """Every scheme limit in rupees (answer_check accepts them in a loan answer)."""
-    return {int(v) for v in terms().values() if isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 1_000}
 
 
 def _rupees(number: str, unit: str | None) -> int | None:
@@ -191,77 +178,34 @@ def read(message: str | None) -> LoanAsk:
     return ask
 
 
-def amount_lines(amount: int, t: dict | None = None) -> list[str]:
-    """What the scheme limits mean for this loan amount (below, at or above the credit-guarantee limit)."""
-    t = t or terms()
-    cg, cg_pct = t.get("credit_guarantee_loan_limit"), t.get("credit_guarantee_percent")
-    sub_loan = t.get("subvention_loan_limit")
-    if not cg:
-        return []
-    a = lakh(amount)
-    if amount < cg:
-        out = [f"{a} is below {lakh(cg)}: a PM-Vidyalaxmi loan of this size is covered by the Government's "
-               f"{cg_pct}% credit guarantee to the bank."]
-    elif amount == cg:
-        out = [f"{a} is exactly the {lakh(cg)} limit of the Government's {cg_pct}% credit guarantee to the bank."]
-    else:
-        out = [f"{a} is above {lakh(cg)}. {lakh(cg)} is NOT the maximum loan: the student can apply for the "
-               f"amount needed; the {cg_pct}% credit guarantee covers loans up to {lakh(cg)}, and the bank assesses "
-               f"the full amount."]
-    if sub_loan and amount > sub_loan:
-        out.append(f"The interest subvention applies to loans up to {lakh(sub_loan)}; the scheme rules and the bank "
-                   f"decide how a larger loan is treated.")
-    out.append("The guarantee protects the bank; the student still repays the whole loan. The bank decides the amount.")
-    return out
-
-
-def income_lines(income: int, t: dict | None = None) -> list[str]:
-    """What the family income means for interest help (PM-USP CSIS and PM-Vidyalaxmi subvention)."""
-    t = t or terms()
-    csis, sub_inc = t.get("csis_income_limit"), t.get("subvention_income_limit")
-    sub_pct, sub_loan = t.get("subvention_percent"), t.get("subvention_loan_limit")
-    if not (csis and sub_inc):
-        return []
-    i = lakh(income)
-    if income <= csis:
-        return [f"Family income {i} is within {lakh(csis)}: the student may qualify for FULL interest subsidy during "
-                f"the moratorium under PM-USP CSIS (loans up to {lakh(t.get('csis_loan_limit') or sub_loan)}, "
-                f"approved technical/professional courses at NAAC-accredited institutions or NBA-accredited "
-                f"programmes), if not getting another government scholarship or fee reimbursement. The bank and the "
-                f"portal confirm."]
-    if income <= sub_inc:
-        return [f"Family income {i} is within {lakh(sub_inc)}: the student may qualify for PM-Vidyalaxmi's "
-                f"{sub_pct}% interest subvention on loans up to {lakh(sub_loan)} during the moratorium, if not "
-                f"getting another government scholarship, interest subvention or fee reimbursement (support is "
-                f"limited each year and priority rules apply). It is above {lakh(csis)}, so not PM-USP CSIS."]
-    return [f"Family income {i} is above {lakh(sub_inc)}: no PM-Vidyalaxmi interest subvention, but the student can "
-            f"still apply for the collateral-free, guarantor-free loan (and the credit guarantee to the bank still "
-            f"applies to loans up to {lakh(t.get('credit_guarantee_loan_limit') or 0)})."]
+AMOUNT_LINE = ("The student named a loan amount: do NOT confirm, compare or repeat any loan figure or scheme limit. "
+               "Say the bank decides how much it lends, from the SR University admission letter, the official fee "
+               "structure and its own assessment; the student applies for the amount actually needed (PM-Vidyalaxmi "
+               "portal or a bank branch). The credit guarantee protects the bank; the student repays the whole loan.")
+INCOME_LINE = ("The student gave a family income: do NOT quote income limits or say which bracket it falls in. Say help "
+               "with interest (PM-Vidyalaxmi interest subvention, PM-USP CSIS interest subsidy) depends on family income "
+               "and other conditions, checked by the PM-Vidyalaxmi portal and the bank; the collateral-free, "
+               "guarantor-free loan itself is not limited to low incomes.")
 
 
 def _fee_lines(profile: dict | None) -> list[str]:
-    """The student's own fee estimate from this chat (the fee calculator's saved summary), for loan sizing."""
+    """The student already has a fee estimate in this chat: the loan is requested on that fee (no figures repeated)."""
     last = (profile or {}).get("last_fee") or {}
     if not isinstance(last, dict) or not last.get("first_year_total_payable"):
         return []
-    parts = [f"programme {last.get('program')}" if last.get("program") else "",
-             f"scholarship {last.get('scholarship_percent')}%" if last.get("scholarship_percent") else "",
-             f"first-year payable {last.get('first_year_total_payable')}",
-             f"hostel {last.get('hostel_per_year')} a year" if last.get("hostel_per_year") else "",
-             f"full course {last.get('full_course_total')}" if last.get("full_course_total") else ""]
-    return ["THIS STUDENT'S FEE ESTIMATE FROM THE CALCULATOR (use it, do not re-ask; a first-year amount is not the "
-            "whole-course amount; these are fee estimates, not approved loan amounts): "
-            + ", ".join(p for p in parts if p) + "."]
+    return ["This student already has a fee estimate in this chat (fee calculator): if useful, say the loan request is "
+            "based on that fee (after SRU's scholarship and concessions) and the official fee structure, and that the "
+            "first-year fee is not the whole-programme fee. Do not restate rupee amounts in a loan answer."]
 
 
 def _nirf_text() -> str:
-    """'91st in NIRF 2025 Engineering', from the ranking fact (never written here)."""
+    """'91st rank in NIRF 2025 (Engineering)', from the ranking fact (never written here)."""
     f = _fact("fact.rankings.nirf_engineering_2025")
     rank = (f.metadata or {}).get("nirf_engineering_rank") if f else None
     if not rank:
-        return "in the NIRF Engineering rankings"
+        return "a rank in the NIRF Engineering rankings"
     suffix = "th" if 10 <= rank % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(rank % 10, "th")
-    return f"{rank}{suffix} in NIRF 2025 Engineering"
+    return f"{rank}{suffix} rank in NIRF 2025 (Engineering)"
 
 
 def _listing_line() -> str:
@@ -277,31 +221,40 @@ def _listing_line() -> str:
 
 
 def turn_note(message: str | None, profile: dict | None = None) -> str | None:
-    """The note for a loan / financial-assistance turn: what to answer and the deterministic scheme checks."""
+    """The note for a loan / financial-assistance turn: what to answer, shaped by what was asked."""
     if not is_loan_question(message):
         return None
     from .lingo.normalize import understood
     ask = read(understood(message or ""))
-    t = terms()
+    guarantee = terms().get("credit_guarantee_percent")
+    guarantee_bit = f"{guarantee}% government-backed credit guarantee to lenders; " if guarantee else ""
     lines = [
         "EDUCATION LOAN / FINANCIAL ASSISTANCE QUESTION: answer what was asked, from VERIFIED FACTS FOR THIS QUESTION "
-        "and the lines below, naturally and briefly (not the whole module). For a general 'can I get a loan?' answer: "
-        "yes, students can explore education loans through government schemes, public and private banks; SR University "
-        f"is ranked {_nirf_text()} (the Engineering category, never 'overall') and is an eligible "
-        "institution under PM-Vidyalaxmi; 2-3 short bullets of PM-Vidyalaxmi benefits; the student can approach the "
-        "nearest bank branch with the SRU admission letter and fee structure; then ONE question (e.g. how to apply).",
-        "RULES: banks decide every loan, amount, interest rate and timeline: never promise approval, never quote an "
-        "interest rate, processing fee or approval time. SR University has NO verified bank tie-up: a bank named is an "
-        "example, never a partner. Rankings support the answer; they do not guarantee a loan. Never ask for Aadhaar, "
-        "PAN, bank statements, OTPs, passwords or document uploads in this chat. No counsellor, callback or campus "
-        "visit offer unless the student asks. Official portal: https://pmvidyalaxmi.co.in/",
+        "and the lines below, naturally and briefly (not the whole module), in the student's language. For a general "
+        "'can I get a loan?' question, follow this outline in your own words: students joining SR University can "
+        "explore education loans through central government schemes, nationalised banks, private banks and other "
+        f"financial institutions; ALWAYS include this sentence in the body (not only in a note): SR University secured "
+        f"the {_nirf_text()} (the Engineering category, never 'overall') and is listed as an eligible institution "
+        "under the PM-Vidyalaxmi Scheme; PM-Vidyalaxmi in 2-3 short "
+        f"bullets (collateral-free and guarantor-free education loans for eligible students; {guarantee_bit}apply "
+        "through the PM-Vidyalaxmi portal); bank loans: approach the nearest SBI, PNB, Union Bank, Canara Bank, HDFC, "
+        "ICICI, Axis Bank or other bank branch with the SR University admission letter and fee structure; one line on "
+        "other financial assistance; then ONE short question about what they want next. A specific question "
+        "(documents, a bank, eligibility, management quota, a state scheme) gets that answer only.",
+        "RULES: NEVER state a loan amount, a loan limit, an income limit or an interest rate (no 'up to ₹... lakh', no "
+        "'loans up to ...'), even when the student asks for one or names one: the bank and the PM-Vidyalaxmi portal "
+        "give them. Banks decide every loan, amount, rate and timeline: never promise approval. SR University has NO "
+        "verified bank tie-up: a bank named is an example, never a partner. The ranking supports the answer; it does "
+        "not guarantee a loan. Never ask for Aadhaar, PAN, bank statements, OTPs, passwords or document uploads in "
+        "this chat. No counsellor, callback or campus visit offer unless the student asks. Official portal: "
+        "https://pmvidyalaxmi.co.in/",
     ]
     if ask.sru_eligibility or ask.banks:
         lines.append(_listing_line())
     if ask.amount:
-        lines += amount_lines(ask.amount, t)
+        lines.append(AMOUNT_LINE)
     if ask.income:
-        lines += income_lines(ask.income, t)
+        lines.append(INCOME_LINE)
     if ask.collateral:
         lines.append("PM-Vidyalaxmi loans need no collateral and no guarantor for eligible (merit) admissions; for any "
                      "other loan the bank sets the security it needs.")
@@ -312,24 +265,23 @@ def turn_note(message: str | None, profile: dict | None = None) -> str | None:
     elif ask.merit:
         lines.append("A merit admission (entrance rank or merit list) is what PM-Vidyalaxmi covers; the bank verifies it.")
     if ask.after_scholarship:
-        lines.append("A loan after a scholarship is sized on the fee still payable after SRU's merit scholarship and "
+        lines.append("A loan after a scholarship is requested on the fee still payable after SRU's merit scholarship and "
                      "concessions (SRU's own awards, not government scholarships); the bank decides the amount and "
                      "confirms how other benefits combine.")
     if ask.banks:
         lines.append(f"Bank asked about ({', '.join(ask.banks)}): the student can ask that bank's nearest branch; SR "
-                     f"University has no verified tie-up with it; the bank sets its own rates and terms.")
+                     f"University has no verified tie-up with it; the bank sets its own amount, rates and terms.")
     if ask.state_scheme:
         lines.append(f"Telangana ePASS (https://telanganaepass.cgg.gov.in/): post-matric scholarships and tuition fee "
                      "reimbursement for eligible SC, ST, BC, EBC, minority and differently abled students within the "
-                     "income limits; depends on domicile, category, income, course and admission route (management "
-                     "seats generally not eligible). Whether an SRU seat qualifies, and how much, is NOT verified: say "
-                     "so and point to the Admissions Office ({config.ADMISSIONS_PHONE}) and the ePASS portal. Never promise it. "
-                     "Other states: the student's own state scholarship portal.")
-    if ask.central_scheme and not ask.income and t.get("csis_income_limit"):
-        lines.append(f"PM-USP CSIS: full interest subsidy during the moratorium on loans up to "
-                     f"{lakh(t.get('csis_loan_limit') or 0)} for family income up to "
-                     f"{lakh(t['csis_income_limit'])}, approved technical/professional courses at NAAC-accredited "
-                     f"institutions or NBA-accredited programmes; not with another scholarship or fee reimbursement.")
+                     "government's income limits (do not quote them); depends on domicile, category, income, course and "
+                     "admission route (management seats generally not eligible). Whether an SRU seat qualifies is NOT "
+                     f"verified: say so and point to the Admissions Office ({config.ADMISSIONS_PHONE}) and the ePASS "
+                     "portal. Never promise it. Other states: the student's own state scholarship portal.")
+    if ask.central_scheme:
+        lines.append("PM-USP CSIS: full interest subsidy during the moratorium for eligible students from lower-income "
+                     "families on approved technical/professional courses at NAAC-accredited institutions or "
+                     "NBA-accredited programmes; not with another scholarship or fee reimbursement (no limits quoted).")
     if ask.documents:
         lines.append("Documents commonly asked (each bank/scheme decides): admission or offer letter, official fee "
                      "structure, marksheets, identity and address proof, parent/co-applicant documents where needed, "

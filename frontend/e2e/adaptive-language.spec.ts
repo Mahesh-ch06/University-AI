@@ -39,7 +39,7 @@ async function openChat(page: Page, opts: { prefs?: Prefs; dark?: boolean } = {}
       sent.push(body);
       return route.fulfill({
         headers: { "Content-Type": "text/event-stream" },
-        body: sseAnswer("4-sharing AC room hostel fee **₹1,25,000** per year untundi.", {
+        body: sseAnswer("4-sharing AC room hostel fee **₹1,35,000** per year untundi.", {
           language: { language: "te", script: "Latn", source: "preferred", detected: "te", confidence: 0.75,
             mixed: false, status: "beta" },
           suggestions: ["Hostel facilities"],
@@ -140,7 +140,7 @@ test("in-chat settings change language, script and mode; chips show labels and s
     await gate.getByRole("textbox", { name: "Mobile Number" }).fill("9876543210");
     await gate.getByRole("button", { name: /Continue/ }).click();
   }
-  await expect(page.getByText("₹1,25,000").first()).toBeVisible();
+  await expect(page.getByText("₹1,35,000").first()).toBeVisible();
   const chip = page.getByRole("button", { name: "Hostel facilities enti?" }).first();
   await expect(chip).toBeVisible();
   await chip.click();
@@ -161,7 +161,7 @@ test("in-chat settings change language, script and mode; chips show labels and s
   expect(puts[0]).toMatchObject({ preferred_language: "hi", preferred_script: "Deva", auto_language_switch: false,
     source: "settings" });
   // the chat is still there: settings never clear it
-  await expect(page.getByText("₹1,25,000").first()).toBeVisible();
+  await expect(page.getByText("₹1,35,000").first()).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/chat-hindi-settings-saved.png` });
 });
 

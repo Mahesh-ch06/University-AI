@@ -1,10 +1,12 @@
-"""docs/94: the Education Loan & Financial Assistance module (12 Dec 2026).
+"""docs/94: the Education Loan & Financial Assistance module (12-13 Dec 2026).
 
 The knowledge lives in verified facts (fact.finance.*) and handbook page 18; education_loans reads what the student
-gave (amount, income, quota, bank, language), applies the scheme limits stored in the facts and writes the turn
-note. These tests pin the limits at their boundaries, the honesty rules (no promised approval, no invented bank
-partner, no unverified fee reimbursement) and the routing (loan questions reach the model, not a canned reply or
-the concession steps).
+gave (amount, income, quota, bank, language) and writes the turn note. Owner's rule (13 Dec 2026): a loan answer
+never states a loan amount, a loan limit, an income limit or an interest rate ("up to ₹7.5 lakh", "up to ₹10 lakh",
+"up to ₹5 lakh"), whatever the student asks or names; only the NIRF 2025 Engineering rank and the 75% credit guarantee
+are stated. These tests pin that rule (knowledge, turn note and answer check), the honesty rules (no promised
+approval, no invented bank partner, no unverified fee reimbursement) and the routing (loan questions reach the
+model, not a canned reply or the concession steps).
 """
 import json
 import re
@@ -22,9 +24,16 @@ FACTS = json.loads((BACKEND / "app/sru_agent/knowledge_base/verified_facts.json"
 HANDBOOK = (BACKEND / "data/handbook/18_education_loans_pm_vidyalaxmi.md").read_text()
 LOAN_FACTS = [f for f in FACTS if f["fact_id"].startswith("fact.finance.")]
 
+# a loan or income figure in any common spelling: "₹7.5 lakh", "Rs 4,50,000", "10 lakhs", "8 lac", "1 crore", "10L"
+FIGURE = re.compile(r"(?:₹|\brs\.?|\binr)\s?\d|\b\d+(?:\.\d+)?\s*(?:lakhs?|lacs?|crores?|L\b)", re.IGNORECASE)
+
 
 def _fact(fid):
     return next(f for f in FACTS if f["fact_id"] == fid)
+
+
+def _no_figures(text: str) -> bool:
+    return not FIGURE.search(text)
 
 
 # ------------------------------------------------------------------ knowledge: structured, sourced, dated ----
@@ -36,10 +45,18 @@ def test_loan_facts_carry_sources_dates_and_scheme_terms():
     pm = _fact(el.PM_FACT)
     assert any(s["url"] == "https://pmvidyalaxmi.co.in/" for s in pm["metadata"]["sources"])
     assert any("pib.gov.in" in s["url"] for s in pm["metadata"]["sources"])
-    t = el.terms()
-    assert (t["credit_guarantee_loan_limit"], t["credit_guarantee_percent"]) == (750000, 75)
-    assert (t["subvention_income_limit"], t["subvention_loan_limit"], t["subvention_percent"]) == (800000, 1000000, 3)
-    assert t["csis_income_limit"] == 450000
+    # only the guarantee percentage and the merit rule are stored: no loan, income or interest limits
+    assert el.terms() == {"credit_guarantee_percent": 75, "merit_admission_only": True,
+                          "management_quota_eligible": False}
+
+
+def test_the_knowledge_states_no_loan_income_or_interest_figure():
+    blob = json.dumps(LOAN_FACTS, ensure_ascii=False) + HANDBOOK
+    assert _no_figures(blob), FIGURE.findall(blob)
+    assert set(re.findall(r"(\d+(?:\.\d+)?)\s*%", blob)) == {"75"}      # the credit guarantee, nothing else
+    for f in (el.PM_FACT, el.GOV_FACT):
+        assert "answer_policy" in _fact(f)["metadata"]
+    assert "password" not in HANDBOOK.lower()                        # nothing a scam could quote back
 
 
 def test_institutional_eligibility_is_stated_with_its_evidence():
@@ -55,8 +72,19 @@ def test_institutional_eligibility_is_stated_with_its_evidence():
 
 def test_ranking_is_the_engineering_category_never_overall():
     note = el.turn_note("Can I get an education loan at SRU?")
-    assert "91st in NIRF 2025 Engineering" in note and "never 'overall'" in note
-    assert "NIRF 2025" in HANDBOOK and "not an overall NIRF rank" in HANDBOOK
+    assert "91st rank in NIRF 2025 (Engineering)" in note and "never 'overall'" in note
+    assert "91st rank in NIRF 2025 (Engineering)" in HANDBOOK and "not an overall NIRF rank" in HANDBOOK
+
+
+def test_the_general_answer_follows_the_owners_outline():
+    note = el.turn_note("Can I get an education loan at SRU?")
+    for part in ("central government schemes, nationalised banks, private banks and other financial institutions",
+                 "eligible institution under the PM-Vidyalaxmi Scheme", "collateral-free and guarantor-free",
+                 "75% government-backed credit guarantee to lenders", "PM-Vidyalaxmi portal",
+                 "SBI, PNB, Union Bank, Canara Bank, HDFC, ICICI, Axis Bank", "admission letter and fee structure",
+                 "ONE short question"):
+        assert part in note, part
+    assert "A specific question" in note                              # adapted to what was asked, not a template
 
 
 def test_no_partner_bank_interest_rate_or_timeline_is_invented():
@@ -65,42 +93,47 @@ def test_no_partner_bank_interest_rate_or_timeline_is_invented():
     assert "no verified loan tie-up or partnership with any bank" in banks["statement"]
     assert "examples only" in banks["statement"]
     blob = " ".join(f["statement"] for f in LOAN_FACTS) + HANDBOOK
-    assert not re.search(r"\d+(?:\.\d+)?\s*%\s*(?:p\.?a\.?|per\s+annum|interest\s+rate)", blob, re.I)
     assert not re.search(r"(?:within|in)\s+\d+\s+(?:working\s+)?days", blob, re.I)
     assert not re.search(r"\b(?:guaranteed|assured)\s+(?:loan|approval)\b", blob, re.I)
 
 
-# ------------------------------------------------------------- loan amounts around the ₹7.5 lakh limit ----
-def test_amount_below_the_credit_guarantee_limit():
-    lines = " ".join(el.amount_lines(500000))
-    assert "₹5 lakh is below ₹7.5 lakh" in lines and "75% credit guarantee" in lines
-    assert "still repays the whole loan" in lines
+# ------------------------------------------- loan amounts below, at and above the old ₹7.5 lakh guarantee cap ----
+AMOUNTS = ["Can I get a ₹5 lakh education loan?", "Can I get a ₹7.5 lakh education loan?",
+           "Can I get a ₹15 lakh education loan?"]
 
 
-def test_amount_equal_to_the_credit_guarantee_limit():
-    assert "exactly the ₹7.5 lakh limit" in " ".join(el.amount_lines(750000))
+@pytest.mark.parametrize("message, amount", list(zip(AMOUNTS, [500000, 750000, 1500000])))
+def test_a_named_amount_is_read_but_never_confirmed_or_compared(message, amount):
+    assert el.read(message).amount == amount
+    note = el.turn_note(message)
+    assert el.AMOUNT_LINE in note and "the bank decides how much it lends" in note
+    assert "do NOT confirm, compare or repeat any loan figure" in note
+    assert "NEVER state a loan amount, a loan limit, an income limit or an interest rate" in note
+    assert _no_figures(note), FIGURE.findall(note)
 
 
-def test_amount_above_the_limit_is_allowed_and_7_5_lakh_is_not_a_cap():
-    lines = " ".join(el.amount_lines(1500000))
-    assert "₹15 lakh is above ₹7.5 lakh" in lines and "NOT the maximum loan" in lines
-    assert "apply for the amount needed" in lines and "bank assesses" in lines
-    assert "loans up to ₹10 lakh" in lines                  # subvention limit named, larger loans to the bank
+def test_below_equal_and_above_get_the_same_answer():
+    # no limit is applied, so the amount changes nothing: the bank decides
+    assert len({el.turn_note(m) for m in AMOUNTS}) == 1
 
 
 # --------------------------------------------------------------------- income and interest help ----
-@pytest.mark.parametrize("income, expected", [
-    (300000, "PM-USP CSIS"), (450000, "PM-USP CSIS"),
-    (450001, "3% interest subvention"), (800000, "3% interest subvention"),
-    (800001, "no PM-Vidyalaxmi interest subvention"),
-])
-def test_interest_help_at_the_income_boundaries(income, expected):
-    assert expected in " ".join(el.income_lines(income))
+INCOMES = ["My family income is 3 lakh, can I get a loan?", "My family income is 4.5 lakh, can I get a loan?",
+           "My family income is 4,50,001, can I get a loan?", "My family income is 8 lakh, can I get a loan?",
+           "My family income is 12 lakh, can I get a loan?"]
 
 
-def test_above_the_income_limit_the_loan_itself_is_still_available():
-    lines = " ".join(el.income_lines(1200000))
-    assert "collateral-free, guarantor-free loan" in lines
+@pytest.mark.parametrize("message", INCOMES)
+def test_an_income_is_never_placed_in_a_bracket(message):
+    assert el.read(message).income
+    note = el.turn_note(message)
+    assert el.INCOME_LINE in note and "do NOT quote income limits" in note
+    assert "not limited to low incomes" in note and "checked by the PM-Vidyalaxmi portal and the bank" in note
+    assert _no_figures(note), FIGURE.findall(note)
+
+
+def test_every_income_gets_the_same_answer():
+    assert len({el.turn_note(m) for m in INCOMES}) == 1
 
 
 # ---------------------------------------------------------------------------- reading the question ----
@@ -150,17 +183,18 @@ def test_merit_admission_is_what_the_scheme_covers():
 
 
 # ------------------------------------------------------------------------------ scholarship and fee ----
-def test_loan_after_scholarship_uses_the_net_fee_and_the_calculators_figures():
+def test_loan_after_scholarship_uses_the_net_fee_without_repeating_figures():
     profile = {"last_fee": {"program": "B.Tech CSE", "scholarship_percent": 40,
                             "first_year_total_payable": "₹2,29,000", "full_course_total": "₹9,55,000"}}
     note = el.turn_note("Can I get a loan after my scholarship?", profile)
     assert "fee still payable after SRU's merit scholarship" in note
-    assert "first-year payable ₹2,29,000" in note and "full course ₹9,55,000" in note
-    assert "not the whole-course amount" in note and "not approved loan amounts" in note
+    assert "already has a fee estimate" in note and "first-year fee is not the whole-programme fee" in note
+    assert "Do not restate rupee amounts in a loan answer" in note
+    assert "2,29,000" not in note and "9,55,000" not in note
 
 
-def test_no_fee_figures_are_invented_when_none_were_calculated():
-    assert "FEE ESTIMATE" not in el.turn_note("Can I get a loan after my scholarship?", {})
+def test_no_fee_estimate_line_when_none_was_calculated():
+    assert "already has a fee estimate" not in el.turn_note("Can I get a loan after my scholarship?", {})
 
 
 # ----------------------------------------------------------------------------- banks and partnerships ----
@@ -190,17 +224,18 @@ def test_government_assistance_question_gets_both_kinds_of_scheme():
 def test_a_multi_part_question_gets_every_part_and_nothing_promised():
     note = el.turn_note("My family income is 6 lakh, can I get a 12 lakh loan without collateral after my "
                         "scholarship? Which documents?")
-    for part in ("₹12 lakh is above ₹7.5 lakh", "3% interest subvention", "no collateral and no guarantor",
-                 "fee still payable", "Documents commonly asked"):
-        assert part in note
-    assert "never promise approval" in note and "never quote an interest rate" in note
+    for part in ("The student named a loan amount", "The student gave a family income",
+                 "no collateral and no guarantor", "fee still payable", "Documents commonly asked"):
+        assert part in note, part
+    assert "never promise approval" in note and "NEVER state a loan amount" in note
     assert "Never ask for Aadhaar, PAN, bank statements, OTPs" in note
     assert "No counsellor, callback or campus visit offer unless the student asks" in note
+    assert _no_figures(note), FIGURE.findall(note)                   # the student's 6 and 12 lakh are not echoed
 
 
 def test_documents_go_to_the_bank_never_into_the_chat():
     assert "never this chat" in el.turn_note("Loan documents required")
-    assert "never asks for Aadhaar, PAN, bank statements, passwords, OTPs" in HANDBOOK
+    assert "never asks for Aadhaar, PAN, bank statements, OTPs" in HANDBOOK
 
 
 def test_non_loan_turns_get_no_loan_note():
@@ -239,16 +274,53 @@ def test_loan_note_is_in_the_turn_notes_and_the_concession_hint_is_not():
 
 
 # -------------------------------------------------------------------------- the answer check ----
-def test_scheme_limits_survive_the_fee_answer_check_in_a_fee_turn():
+SAMPLE = ("Students joining SR University can explore education loans through central government schemes, nationalised "
+          "banks, private banks and other financial institutions. SR University secured the 91st rank in NIRF 2025 "
+          "(Engineering) and is listed as an eligible institution under the PM-Vidyalaxmi Scheme.\n\n"
+          "**PM-Vidyalaxmi Scheme**\n"
+          "- Collateral-free and guarantor-free education loans for eligible students.\n"
+          "- Loans up to ₹7.5 lakh are covered.\n"
+          "- 75% government-backed credit guarantee to lenders for loans.\n"
+          "- 3% interest subvention for family incomes up to 8 lakh.\n\n"
+          "You can approach your nearest SBI or Canara Bank branch with your admission letter. Banks lend up to "
+          "Rs 10,00,000 without collateral. Apply through the PM-Vidyalaxmi portal.")
+
+
+def test_loan_figures_are_removed_and_the_rank_and_guarantee_stay():
+    text, problems = answer_check.check(SAMPLE, said="Can I get an education loan at SRU?")
+    assert _no_figures(text) and "3% interest" not in text, text
+    assert "91st rank in NIRF 2025 (Engineering)" in text and "75% government-backed credit guarantee" in text
+    assert "Collateral-free and guarantor-free" in text and "Apply through the PM-Vidyalaxmi portal." in text
+    assert "nearest SBI or Canara Bank branch" in text
+    assert any(p.startswith("loan figures removed") for p in problems)
+
+
+@pytest.mark.parametrize("said, answer", [
+    ("Can I get a ₹15 lakh loan?", "Yes, you can get your ₹15 lakh loan. The bank decides the final amount."),
+    ("my family income is 6 lakh, loan?", "With a ₹6 lakh income you qualify for interest help. Apply on the portal."),
+    ("education loan interest rate?", "SBI charges about 8.5% interest. Each bank sets its own rate."),
+])
+def test_a_figure_the_student_typed_is_not_repeated_either(said, answer):
+    text, problems = answer_check.check(answer, said=said)
+    assert _no_figures(text) and "%" not in text and text.strip(), text
+    assert any(p.startswith("loan figures removed") for p in problems)
+
+
+def test_fee_figures_survive_in_a_fee_and_loan_turn():
     fee = {"status": "ok", "scholarship_percent": 40, "first_year_total_payable": "₹2,29,000"}
-    text, problems = answer_check.check("The credit guarantee covers loans up to ₹7.5 lakh.", fee_result=fee,
-                                        said="CSE fee and can I get a loan?")
-    assert "₹7,50,000" in text and not any("removed" in p for p in problems)
+    text, problems = answer_check.check("Your first-year fee is ₹2,29,000. The bank decides the loan amount.",
+                                        fee_result=fee, said="CSE fee and can I get a loan?")
+    assert "₹2,29,000" in text and not any(p.startswith("loan figures removed") for p in problems)
 
 
-def test_an_invented_loan_amount_is_flagged():
-    text, problems = answer_check.check("The processing fee is ₹12,345.", said="education loan details")
-    assert any("unverified amounts" in p for p in problems)
+def test_a_loan_answer_is_never_emptied():
+    text, _ = answer_check.check("Loans up to ₹7.5 lakh.", said="education loan details")
+    assert text.strip()
+
+
+def test_non_loan_turns_are_not_scrubbed():
+    text, problems = answer_check.check("The hostel fee is ₹1,35,000 a year.", said="what is the hostel fee")
+    assert "₹1,35,000" in text and not any(p.startswith("loan figures removed") for p in problems)
 
 
 # --------------------------------------------------------------------- end to end with a stand-in model ----

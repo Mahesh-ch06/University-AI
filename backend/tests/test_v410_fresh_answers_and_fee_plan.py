@@ -150,16 +150,19 @@ async def test_concessions_table_is_shown_every_time_with_a_short_lead(model):
     one, two = await _chat(["what special concessions are there?", "special concessions please"])
     for done in (one, two):
         (card,) = _cards(done, "get_special_concessions")
-        assert len(card["data"]["all_categories"]) == 20
+        assert len(card["data"]["all_categories"]) == 15
         assert len(done["answer"]) < 220 and "•" not in done["answer"]
 
 
 def test_exact_category_wins_over_a_similar_one():
-    assert fee_plan.find_concession('Apply the "Students from Andhra Pradesh" concession')["label"] == \
-        "Students from Andhra Pradesh"
+    assert fee_plan.find_concession('Apply the "Students from states other than Telangana" concession')["key"] == \
+        "non_local"
     assert fee_plan.find_concession(
-        'Apply the "Student from outside TG and AP" concession')["label"] == \
-        "Student from outside TG and AP"
+        'Apply the "Girl students from states other than Telangana" concession')["key"] == \
+        "girl_child_outside_telangana"
+    assert fee_plan.find_concession(
+        'Apply the "Only girl child from Telangana (no male siblings)" concession')["key"] == \
+        "only_girl_child_telangana"
 
 
 async def test_picked_concession_asks_programme_and_is_evaluated_not_applied(model):

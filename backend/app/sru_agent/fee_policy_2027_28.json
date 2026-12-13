@@ -300,7 +300,9 @@
       "aliases": [
         "bsc cs",
         "bsc computer science",
-        "bsc cs hons"
+        "bsc cs hons",
+        "bsc hons computer science",
+        "bsc honours computer science"
       ],
       "level": "ug",
       "duration_years": 3,
@@ -737,6 +739,8 @@
     },
     "same_for_boys_and_girls": true,
     "yearly_increase_up_to": 10000,
+    "includes": "room with meals",
+    "includes_source": "Approved student-life handbook (pages 04 and 15): 4 meals a day in the 4,000-seat dining hall are included in the hostel fee. The fee card itself does not list meals.",
     "one_time": [
       "hostel_registration_fee",
       "electricity_deposit",

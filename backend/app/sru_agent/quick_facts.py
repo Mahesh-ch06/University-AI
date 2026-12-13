@@ -157,10 +157,14 @@ def _hostel_one_time() -> str:
 
 
 def _hostel_included(message: str) -> QuickAnswer:
-    up_to = _data().get("hostel", {}).get("yearly_increase_up_to")
+    hostel = _data().get("hostel", {})
+    up_to = hostel.get("yearly_increase_up_to")
     return QuickAnswer(
         "No. The hostel is **separate from tuition** and optional. Per year, for boys and girls "
-        f"({config.ADMISSION_YEAR} fee card): {_hostel_rooms()}. Paid once: hostel {_hostel_one_time()}."
+        f"({config.ADMISSION_YEAR} fee card): {_hostel_rooms()}."
+        # meals: the approved student-life handbook (the fee card is silent on them)
+        + (" Meals are included in the hostel fee." if hostel.get("includes") == "room with meals" else "")
+        + f" Paid once: hostel {_hostel_one_time()}."
         + (f" The hostel fee can increase by up to {fees.inr(up_to)} every year." if up_to else "")
         + " Day scholars pay no hostel fee.",
         ["Calculate my fee", "Hostel life", "Hostel deposits"])

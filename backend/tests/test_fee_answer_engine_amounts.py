@@ -67,7 +67,7 @@ def test_only_sentence_with_a_made_up_sum_is_kept_but_flagged():
 
 def test_lakh_figures_are_written_as_the_engines_amount():
     r = fees.calculate_fee("btech_cse")
-    out, _ = answer_check.check("The full course is ₹14.84 lakh, and the first year is ₹3.65 lakh.",
+    out, _ = answer_check.check("The full course is ₹14.99 lakh, and the first year is ₹3.65 lakh.",
                                 fee_result=r, sources=[])
     assert out == f"The full course is {r['full_course_total']}, and the first year is {r['first_year_total_payable']}."
 
@@ -86,8 +86,8 @@ def test_two_fee_heads_added_up_are_removed():
 
 
 def test_single_fee_heads_and_salaries_may_be_quoted():
-    text = ("Your first-year total is ₹2,80,000. Hostel (non-AC, 4 sharing) is ₹1,15,000 a year and the bus is "
-            "₹30,000 a year. Placements reach ₹51 LPA. Rs. 1,100 is the application fee.")
+    text = ("Your first-year total is ₹2,80,000. Hostel (non-AC, 4 sharing) is ₹1,20,000 a year and the bus is "
+            "₹30,000 a year. Placements reach ₹51 LPA. Rs. 2,500 is the examination fee each semester.")
     out, problems = answer_check.check(text, fee_result=_calc(), sources=[])
     assert out == text and problems == []
 
@@ -103,8 +103,8 @@ def test_salary_figures_are_not_fee_amounts():
     assert out == text and problems == []
 
 
-def test_unknown_programme_still_gives_the_application_fee():
-    # "What is the application fee?" can reach the calculator with no programme; the fee is the same for all.
+def test_unknown_programme_gives_no_application_fee():
+    # The 12 Dec 2026 fee card lists no application fee, so no programme (known or not) carries one.
     r = fees.calculate_fee("")
     assert r["status"] == "unknown_program"
-    assert r["application_fee"] == fees.calculate_fee("btech_cse", 85)["application_fee"] == "₹1,100"
+    assert r.get("application_fee") is None and fees.calculate_fee("btech_cse", 85).get("application_fee") is None

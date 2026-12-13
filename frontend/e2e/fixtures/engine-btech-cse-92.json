@@ -9,8 +9,8 @@
   "none": {
    "status": "ok",
    "academic_year": "2027-28",
-   "source": "SR University Fee Circulation: Official Fee Structure & Merit Scholarship Matrix, Academic Year 2027-28",
-   "policy_id": "sru-fee-circular-2027-28",
+   "source": "SR University Official Tuition Fee Structure & Merit Scholarship, Academic Year 2027-28 (fee card of 12 Dec 2026)",
+   "policy_id": "sru-fee-card-2027-28-dec-2026",
    "data_status": "verified",
    "program_key": "btech_cse",
    "program": "B.Tech Computer Science & Engineering (CSE)",
@@ -30,10 +30,8 @@
    "per_semester_after_scholarship": "₹1,19,000",
    "saving_first_year": "₹1,02,000",
    "one_time_enrollment_fee": "₹5,000",
-   "exam_fee_first_year": "₹5,000",
+   "exam_fee_per_semester": "₹2,500",
    "other_fee_per_year": "₹15,000",
-   "application_fee": "₹1,100",
-   "application_fee_note": "Paid once with the application form; not part of any semester payable.",
    "has_hostel": false,
    "hostel": null,
    "transport_per_year": null,
@@ -50,24 +48,24 @@
      },
      {
       "key": "enrollment_fee",
-      "item": "Enrollment fee",
+      "item": "Enrolment fee",
       "amount": "₹5,000",
       "kind": "charge"
      },
      {
       "key": "other_fee",
-      "item": "Other fee",
+      "item": "Other academic / university charges",
       "amount": "₹15,000",
       "kind": "charge"
      },
      {
       "key": "exam_fee",
-      "item": "Exam fee (Year 1)",
-      "amount": "₹5,000",
+      "item": "Examination fee",
+      "amount": "₹2,500",
       "kind": "charge"
      }
     ],
-    "total": "₹1,44,000"
+    "total": "₹1,41,500"
    },
    "semester_2": {
     "items": [
@@ -76,13 +74,19 @@
       "item": "Tuition",
       "amount": "₹1,19,000",
       "kind": "tuition"
+     },
+     {
+      "key": "exam_fee",
+      "item": "Examination fee",
+      "amount": "₹2,500",
+      "kind": "charge"
      }
     ],
-    "total": "₹1,19,000"
+    "total": "₹1,21,500"
    },
-   "sem1_total_payable": "₹1,44,000",
-   "sem2_total_payable": "₹1,19,000",
-   "total_per_semester": "₹1,19,000",
+   "sem1_total_payable": "₹1,41,500",
+   "sem2_total_payable": "₹1,21,500",
+   "total_per_semester": "₹1,21,500",
    "first_year_total_payable": "₹2,63,000",
    "yearly_increase": "₹9,000",
    "schedule": [
@@ -101,24 +105,24 @@
         },
         {
          "key": "enrollment_fee",
-         "item": "Enrollment fee",
+         "item": "Enrolment fee",
          "amount": "₹5,000",
          "kind": "charge"
         },
         {
          "key": "other_fee",
-         "item": "Other fee",
+         "item": "Other academic / university charges",
          "amount": "₹15,000",
          "kind": "charge"
         },
         {
          "key": "exam_fee",
-         "item": "Exam fee (Year 1)",
-         "amount": "₹5,000",
+         "item": "Examination fee",
+         "amount": "₹2,500",
          "kind": "charge"
         }
        ],
-       "total": "₹1,44,000"
+       "total": "₹1,41,500"
       },
       {
        "semester": 2,
@@ -128,9 +132,15 @@
          "item": "Tuition",
          "amount": "₹1,19,000",
          "kind": "tuition"
+        },
+        {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
         }
        ],
-       "total": "₹1,19,000"
+       "total": "₹1,21,500"
       }
      ],
      "total": "₹2,63,000"
@@ -150,12 +160,18 @@
         },
         {
          "key": "other_fee",
-         "item": "Other fee",
+         "item": "Other academic / university charges",
          "amount": "₹15,000",
+         "kind": "charge"
+        },
+        {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
          "kind": "charge"
         }
        ],
-       "total": "₹1,38,500"
+       "total": "₹1,41,000"
       },
       {
        "semester": 2,
@@ -165,12 +181,18 @@
          "item": "Tuition",
          "amount": "₹1,23,500",
          "kind": "tuition"
+        },
+        {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
         }
        ],
-       "total": "₹1,23,500"
+       "total": "₹1,26,000"
       }
      ],
-     "total": "₹2,62,000"
+     "total": "₹2,67,000"
     },
     {
      "year": 3,
@@ -187,12 +209,18 @@
         },
         {
          "key": "other_fee",
-         "item": "Other fee",
+         "item": "Other academic / university charges",
          "amount": "₹15,000",
+         "kind": "charge"
+        },
+        {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
          "kind": "charge"
         }
        ],
-       "total": "₹1,43,000"
+       "total": "₹1,45,500"
       },
       {
        "semester": 2,
@@ -202,12 +230,18 @@
          "item": "Tuition",
          "amount": "₹1,28,000",
          "kind": "tuition"
+        },
+        {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
         }
        ],
-       "total": "₹1,28,000"
+       "total": "₹1,30,500"
       }
      ],
-     "total": "₹2,71,000"
+     "total": "₹2,76,000"
     },
     {
      "year": 4,
@@ -224,12 +258,18 @@
         },
         {
          "key": "other_fee",
-         "item": "Other fee",
+         "item": "Other academic / university charges",
          "amount": "₹15,000",
+         "kind": "charge"
+        },
+        {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
          "kind": "charge"
         }
        ],
-       "total": "₹1,47,500"
+       "total": "₹1,50,000"
       },
       {
        "semester": 2,
@@ -239,16 +279,21 @@
          "item": "Tuition",
          "amount": "₹1,32,500",
          "kind": "tuition"
+        },
+        {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
         }
        ],
-       "total": "₹1,32,500"
+       "total": "₹1,35,000"
       }
      ],
-     "total": "₹2,80,000"
+     "total": "₹2,85,000"
     }
    ],
    "not_included": [
-    "application form fee (paid separately)",
     "books and personal expenses",
     "bus (optional)",
     "hostel (optional)"
@@ -271,24 +316,24 @@
      "tuition": "₹3,49,000",
      "after_scholarship": "₹2,47,000",
      "per_semester": "₹1,23,500",
-     "total_payable": "₹2,62,000"
+     "total_payable": "₹2,67,000"
     },
     {
      "year": 3,
      "tuition": "₹3,58,000",
      "after_scholarship": "₹2,56,000",
      "per_semester": "₹1,28,000",
-     "total_payable": "₹2,71,000"
+     "total_payable": "₹2,76,000"
     },
     {
      "year": 4,
      "tuition": "₹3,67,000",
      "after_scholarship": "₹2,65,000",
      "per_semester": "₹1,32,500",
-     "total_payable": "₹2,80,000"
+     "total_payable": "₹2,85,000"
     }
    ],
-   "full_course_total": "₹10,76,000",
+   "full_course_total": "₹10,91,000",
    "next_scholarship_slab": {
     "scholarship_percent": 40,
     "requires": "State Board (10+2 / Inter) %: 98% and above",
@@ -299,14 +344,14 @@
     "eligible": null,
     "lowest_listed_minimum": 55.0,
     "highest_listed_minimum": 55.0,
-    "explanation": "Your percentage is **92%**. This meets the minimum marks (**55%** in 10+2 / Intermediate) listed for **B.Tech Computer Science & Engineering (CSE)** in the 2027-28 fee circular.\n\nB.Tech Computer Science & Engineering (CSE) also requires 10+2 / Intermediate with Maths, Physics and Chemistry (MPC).\n\nFinal admission depends on document verification and seat availability."
+    "explanation": "Your percentage is **92%**. This meets the minimum marks (**55%** in 10+2 / Intermediate) listed for **B.Tech Computer Science & Engineering (CSE)** in the 2027-28 fee card.\n\nB.Tech Computer Science & Engineering (CSE) also requires 10+2 / Intermediate with Maths, Physics and Chemistry (MPC).\n\nFinal admission depends on document verification and seat availability."
    }
   },
   "non_ac_4": {
    "status": "ok",
    "academic_year": "2027-28",
-   "source": "SR University Fee Circulation: Official Fee Structure & Merit Scholarship Matrix, Academic Year 2027-28",
-   "policy_id": "sru-fee-circular-2027-28",
+   "source": "SR University Official Tuition Fee Structure & Merit Scholarship, Academic Year 2027-28 (fee card of 12 Dec 2026)",
+   "policy_id": "sru-fee-card-2027-28-dec-2026",
    "data_status": "verified",
    "program_key": "btech_cse",
    "program": "B.Tech Computer Science & Engineering (CSE)",
@@ -326,16 +371,27 @@
    "per_semester_after_scholarship": "₹1,19,000",
    "saving_first_year": "₹1,02,000",
    "one_time_enrollment_fee": "₹5,000",
-   "exam_fee_first_year": "₹5,000",
+   "exam_fee_per_semester": "₹2,500",
    "other_fee_per_year": "₹15,000",
-   "application_fee": "₹1,100",
-   "application_fee_note": "Paid once with the application form; not part of any semester payable.",
    "has_hostel": true,
    "hostel": {
     "type": "Non-AC, 4-sharing",
-    "per_year": "₹1,15,000",
-    "electricity_deposit": "₹5,000",
-    "status": "Hostel fees are not on the 2027-28 fee circular; the Admissions Office confirms them."
+    "per_year": "₹1,20,000",
+    "one_time": [
+     {
+      "item": "Hostel registration fee",
+      "amount": "₹5,000"
+     },
+     {
+      "item": "Electricity deposit (hostel)",
+      "amount": "₹5,000"
+     },
+     {
+      "item": "Caution deposit (hostel, refundable)",
+      "amount": "₹5,000"
+     }
+    ],
+    "yearly_increase_note": "The hostel fee can increase by up to ₹10,000 every year; later years here use the Year 1 hostel rate."
    },
    "transport_per_year": null,
    "specialization_fee_per_year": null,
@@ -351,26 +407,32 @@
      },
      {
       "key": "enrollment_fee",
-      "item": "Enrollment fee",
+      "item": "Enrolment fee",
       "amount": "₹5,000",
       "kind": "charge"
      },
      {
       "key": "other_fee",
-      "item": "Other fee",
+      "item": "Other academic / university charges",
       "amount": "₹15,000",
       "kind": "charge"
      },
      {
       "key": "exam_fee",
-      "item": "Exam fee (Year 1)",
-      "amount": "₹5,000",
+      "item": "Examination fee",
+      "amount": "₹2,500",
       "kind": "charge"
      },
      {
       "key": "hostel",
       "item": "Hostel (Non-AC, 4-sharing)",
-      "amount": "₹1,15,000",
+      "amount": "₹1,20,000",
+      "kind": "optional"
+     },
+     {
+      "key": "hostel_registration_fee",
+      "item": "Hostel registration fee",
+      "amount": "₹5,000",
       "kind": "optional"
      },
      {
@@ -378,9 +440,15 @@
       "item": "Electricity deposit (hostel)",
       "amount": "₹5,000",
       "kind": "optional"
+     },
+     {
+      "key": "caution_deposit",
+      "item": "Caution deposit (hostel, refundable)",
+      "amount": "₹5,000",
+      "kind": "optional"
      }
     ],
-    "total": "₹2,64,000"
+    "total": "₹2,76,500"
    },
    "semester_2": {
     "items": [
@@ -389,709 +457,19 @@
       "item": "Tuition",
       "amount": "₹1,19,000",
       "kind": "tuition"
-     }
-    ],
-    "total": "₹1,19,000"
-   },
-   "sem1_total_payable": "₹2,64,000",
-   "sem2_total_payable": "₹1,19,000",
-   "total_per_semester": "₹1,19,000",
-   "first_year_total_payable": "₹3,83,000",
-   "yearly_increase": "₹9,000",
-   "schedule": [
-    {
-     "year": 1,
-     "annual_tuition": "₹2,38,000",
-     "semesters": [
-      {
-       "semester": 1,
-       "items": [
-        {
-         "key": "tuition",
-         "item": "Tuition",
-         "amount": "₹1,19,000",
-         "kind": "tuition"
-        },
-        {
-         "key": "enrollment_fee",
-         "item": "Enrollment fee",
-         "amount": "₹5,000",
-         "kind": "charge"
-        },
-        {
-         "key": "other_fee",
-         "item": "Other fee",
-         "amount": "₹15,000",
-         "kind": "charge"
-        },
-        {
-         "key": "exam_fee",
-         "item": "Exam fee (Year 1)",
-         "amount": "₹5,000",
-         "kind": "charge"
-        },
-        {
-         "key": "hostel",
-         "item": "Hostel (Non-AC, 4-sharing)",
-         "amount": "₹1,15,000",
-         "kind": "optional"
-        },
-        {
-         "key": "electricity_deposit",
-         "item": "Electricity deposit (hostel)",
-         "amount": "₹5,000",
-         "kind": "optional"
-        }
-       ],
-       "total": "₹2,64,000"
-      },
-      {
-       "semester": 2,
-       "items": [
-        {
-         "key": "tuition",
-         "item": "Tuition",
-         "amount": "₹1,19,000",
-         "kind": "tuition"
-        }
-       ],
-       "total": "₹1,19,000"
-      }
-     ],
-     "total": "₹3,83,000"
-    },
-    {
-     "year": 2,
-     "annual_tuition": "₹2,47,000",
-     "semesters": [
-      {
-       "semester": 1,
-       "items": [
-        {
-         "key": "tuition",
-         "item": "Tuition",
-         "amount": "₹1,23,500",
-         "kind": "tuition"
-        },
-        {
-         "key": "other_fee",
-         "item": "Other fee",
-         "amount": "₹15,000",
-         "kind": "charge"
-        },
-        {
-         "key": "hostel",
-         "item": "Hostel (Non-AC, 4-sharing)",
-         "amount": "₹1,15,000",
-         "kind": "optional"
-        }
-       ],
-       "total": "₹2,53,500"
-      },
-      {
-       "semester": 2,
-       "items": [
-        {
-         "key": "tuition",
-         "item": "Tuition",
-         "amount": "₹1,23,500",
-         "kind": "tuition"
-        }
-       ],
-       "total": "₹1,23,500"
-      }
-     ],
-     "total": "₹3,77,000"
-    },
-    {
-     "year": 3,
-     "annual_tuition": "₹2,56,000",
-     "semesters": [
-      {
-       "semester": 1,
-       "items": [
-        {
-         "key": "tuition",
-         "item": "Tuition",
-         "amount": "₹1,28,000",
-         "kind": "tuition"
-        },
-        {
-         "key": "other_fee",
-         "item": "Other fee",
-         "amount": "₹15,000",
-         "kind": "charge"
-        },
-        {
-         "key": "hostel",
-         "item": "Hostel (Non-AC, 4-sharing)",
-         "amount": "₹1,15,000",
-         "kind": "optional"
-        }
-       ],
-       "total": "₹2,58,000"
-      },
-      {
-       "semester": 2,
-       "items": [
-        {
-         "key": "tuition",
-         "item": "Tuition",
-         "amount": "₹1,28,000",
-         "kind": "tuition"
-        }
-       ],
-       "total": "₹1,28,000"
-      }
-     ],
-     "total": "₹3,86,000"
-    },
-    {
-     "year": 4,
-     "annual_tuition": "₹2,65,000",
-     "semesters": [
-      {
-       "semester": 1,
-       "items": [
-        {
-         "key": "tuition",
-         "item": "Tuition",
-         "amount": "₹1,32,500",
-         "kind": "tuition"
-        },
-        {
-         "key": "other_fee",
-         "item": "Other fee",
-         "amount": "₹15,000",
-         "kind": "charge"
-        },
-        {
-         "key": "hostel",
-         "item": "Hostel (Non-AC, 4-sharing)",
-         "amount": "₹1,15,000",
-         "kind": "optional"
-        }
-       ],
-       "total": "₹2,62,500"
-      },
-      {
-       "semester": 2,
-       "items": [
-        {
-         "key": "tuition",
-         "item": "Tuition",
-         "amount": "₹1,32,500",
-         "kind": "tuition"
-        }
-       ],
-       "total": "₹1,32,500"
-      }
-     ],
-     "total": "₹3,95,000"
-    }
-   ],
-   "not_included": [
-    "application form fee (paid separately)",
-    "books and personal expenses",
-    "bus (optional)"
-   ],
-   "notes": [
-    "Merit scholarship applies to tuition only, subject to marksheet verification."
-   ],
-   "flags": [],
-   "duration_years": 4,
-   "year_by_year": [
-    {
-     "year": 1,
-     "tuition": "₹3,40,000",
-     "after_scholarship": "₹2,38,000",
-     "per_semester": "₹1,19,000",
-     "total_payable": "₹3,83,000"
-    },
-    {
-     "year": 2,
-     "tuition": "₹3,49,000",
-     "after_scholarship": "₹2,47,000",
-     "per_semester": "₹1,23,500",
-     "total_payable": "₹3,77,000"
-    },
-    {
-     "year": 3,
-     "tuition": "₹3,58,000",
-     "after_scholarship": "₹2,56,000",
-     "per_semester": "₹1,28,000",
-     "total_payable": "₹3,86,000"
-    },
-    {
-     "year": 4,
-     "tuition": "₹3,67,000",
-     "after_scholarship": "₹2,65,000",
-     "per_semester": "₹1,32,500",
-     "total_payable": "₹3,95,000"
-    }
-   ],
-   "full_course_total": "₹15,41,000",
-   "next_scholarship_slab": {
-    "scholarship_percent": 40,
-    "requires": "State Board (10+2 / Inter) %: 98% and above",
-    "extra_saving_first_year": "₹34,000"
-   },
-   "hostel_options_per_year": {
-    "Non-AC, 4-sharing": "₹1,15,000",
-    "Non-AC, 3-sharing": "₹1,25,000",
-    "AC, 4-sharing": "₹1,25,000",
-    "AC, 3-sharing": "₹1,35,000"
-   },
-   "admission_eligibility": {
-    "status": "meets_minimum",
-    "eligible": null,
-    "lowest_listed_minimum": 55.0,
-    "highest_listed_minimum": 55.0,
-    "explanation": "Your percentage is **92%**. This meets the minimum marks (**55%** in 10+2 / Intermediate) listed for **B.Tech Computer Science & Engineering (CSE)** in the 2027-28 fee circular.\n\nB.Tech Computer Science & Engineering (CSE) also requires 10+2 / Intermediate with Maths, Physics and Chemistry (MPC).\n\nFinal admission depends on document verification and seat availability."
-   }
-  },
-  "non_ac_3": {
-   "status": "ok",
-   "academic_year": "2027-28",
-   "source": "SR University Fee Circulation: Official Fee Structure & Merit Scholarship Matrix, Academic Year 2027-28",
-   "policy_id": "sru-fee-circular-2027-28",
-   "data_status": "verified",
-   "program_key": "btech_cse",
-   "program": "B.Tech Computer Science & Engineering (CSE)",
-   "raw_program_name": "B.Tech CSE (AIML, Data Science, Cyber Security, Robotics and Automation, Quantum AI)",
-   "scholarship_percent": 30,
-   "scholarship_basis": "state board 92",
-   "scholarship_basis_text": "Intermediate 92%",
-   "scores_considered": [
-    {
-     "score": "Intermediate 92%",
-     "scholarship_percent": 30
-    }
-   ],
-   "tuition_first_year": "₹3,40,000",
-   "scholarship_amount_per_year": "₹1,02,000",
-   "tuition_first_year_after_scholarship": "₹2,38,000",
-   "per_semester_after_scholarship": "₹1,19,000",
-   "saving_first_year": "₹1,02,000",
-   "one_time_enrollment_fee": "₹5,000",
-   "exam_fee_first_year": "₹5,000",
-   "other_fee_per_year": "₹15,000",
-   "application_fee": "₹1,100",
-   "application_fee_note": "Paid once with the application form; not part of any semester payable.",
-   "has_hostel": true,
-   "hostel": {
-    "type": "Non-AC, 3-sharing",
-    "per_year": "₹1,25,000",
-    "electricity_deposit": "₹5,000",
-    "status": "Hostel fees are not on the 2027-28 fee circular; the Admissions Office confirms them."
-   },
-   "transport_per_year": null,
-   "specialization_fee_per_year": null,
-   "concessions_applied": [],
-   "concession_first_year": null,
-   "semester_1": {
-    "items": [
-     {
-      "key": "tuition",
-      "item": "Tuition",
-      "amount": "₹1,19,000",
-      "kind": "tuition"
-     },
-     {
-      "key": "enrollment_fee",
-      "item": "Enrollment fee",
-      "amount": "₹5,000",
-      "kind": "charge"
-     },
-     {
-      "key": "other_fee",
-      "item": "Other fee",
-      "amount": "₹15,000",
-      "kind": "charge"
      },
      {
       "key": "exam_fee",
-      "item": "Exam fee (Year 1)",
-      "amount": "₹5,000",
+      "item": "Examination fee",
+      "amount": "₹2,500",
       "kind": "charge"
-     },
-     {
-      "key": "hostel",
-      "item": "Hostel (Non-AC, 3-sharing)",
-      "amount": "₹1,25,000",
-      "kind": "optional"
-     },
-     {
-      "key": "electricity_deposit",
-      "item": "Electricity deposit (hostel)",
-      "amount": "₹5,000",
-      "kind": "optional"
      }
     ],
-    "total": "₹2,74,000"
+    "total": "₹1,21,500"
    },
-   "semester_2": {
-    "items": [
-     {
-      "key": "tuition",
-      "item": "Tuition",
-      "amount": "₹1,19,000",
-      "kind": "tuition"
-     }
-    ],
-    "total": "₹1,19,000"
-   },
-   "sem1_total_payable": "₹2,74,000",
-   "sem2_total_payable": "₹1,19,000",
-   "total_per_semester": "₹1,19,000",
-   "first_year_total_payable": "₹3,93,000",
-   "yearly_increase": "₹9,000",
-   "schedule": [
-    {
-     "year": 1,
-     "annual_tuition": "₹2,38,000",
-     "semesters": [
-      {
-       "semester": 1,
-       "items": [
-        {
-         "key": "tuition",
-         "item": "Tuition",
-         "amount": "₹1,19,000",
-         "kind": "tuition"
-        },
-        {
-         "key": "enrollment_fee",
-         "item": "Enrollment fee",
-         "amount": "₹5,000",
-         "kind": "charge"
-        },
-        {
-         "key": "other_fee",
-         "item": "Other fee",
-         "amount": "₹15,000",
-         "kind": "charge"
-        },
-        {
-         "key": "exam_fee",
-         "item": "Exam fee (Year 1)",
-         "amount": "₹5,000",
-         "kind": "charge"
-        },
-        {
-         "key": "hostel",
-         "item": "Hostel (Non-AC, 3-sharing)",
-         "amount": "₹1,25,000",
-         "kind": "optional"
-        },
-        {
-         "key": "electricity_deposit",
-         "item": "Electricity deposit (hostel)",
-         "amount": "₹5,000",
-         "kind": "optional"
-        }
-       ],
-       "total": "₹2,74,000"
-      },
-      {
-       "semester": 2,
-       "items": [
-        {
-         "key": "tuition",
-         "item": "Tuition",
-         "amount": "₹1,19,000",
-         "kind": "tuition"
-        }
-       ],
-       "total": "₹1,19,000"
-      }
-     ],
-     "total": "₹3,93,000"
-    },
-    {
-     "year": 2,
-     "annual_tuition": "₹2,47,000",
-     "semesters": [
-      {
-       "semester": 1,
-       "items": [
-        {
-         "key": "tuition",
-         "item": "Tuition",
-         "amount": "₹1,23,500",
-         "kind": "tuition"
-        },
-        {
-         "key": "other_fee",
-         "item": "Other fee",
-         "amount": "₹15,000",
-         "kind": "charge"
-        },
-        {
-         "key": "hostel",
-         "item": "Hostel (Non-AC, 3-sharing)",
-         "amount": "₹1,25,000",
-         "kind": "optional"
-        }
-       ],
-       "total": "₹2,63,500"
-      },
-      {
-       "semester": 2,
-       "items": [
-        {
-         "key": "tuition",
-         "item": "Tuition",
-         "amount": "₹1,23,500",
-         "kind": "tuition"
-        }
-       ],
-       "total": "₹1,23,500"
-      }
-     ],
-     "total": "₹3,87,000"
-    },
-    {
-     "year": 3,
-     "annual_tuition": "₹2,56,000",
-     "semesters": [
-      {
-       "semester": 1,
-       "items": [
-        {
-         "key": "tuition",
-         "item": "Tuition",
-         "amount": "₹1,28,000",
-         "kind": "tuition"
-        },
-        {
-         "key": "other_fee",
-         "item": "Other fee",
-         "amount": "₹15,000",
-         "kind": "charge"
-        },
-        {
-         "key": "hostel",
-         "item": "Hostel (Non-AC, 3-sharing)",
-         "amount": "₹1,25,000",
-         "kind": "optional"
-        }
-       ],
-       "total": "₹2,68,000"
-      },
-      {
-       "semester": 2,
-       "items": [
-        {
-         "key": "tuition",
-         "item": "Tuition",
-         "amount": "₹1,28,000",
-         "kind": "tuition"
-        }
-       ],
-       "total": "₹1,28,000"
-      }
-     ],
-     "total": "₹3,96,000"
-    },
-    {
-     "year": 4,
-     "annual_tuition": "₹2,65,000",
-     "semesters": [
-      {
-       "semester": 1,
-       "items": [
-        {
-         "key": "tuition",
-         "item": "Tuition",
-         "amount": "₹1,32,500",
-         "kind": "tuition"
-        },
-        {
-         "key": "other_fee",
-         "item": "Other fee",
-         "amount": "₹15,000",
-         "kind": "charge"
-        },
-        {
-         "key": "hostel",
-         "item": "Hostel (Non-AC, 3-sharing)",
-         "amount": "₹1,25,000",
-         "kind": "optional"
-        }
-       ],
-       "total": "₹2,72,500"
-      },
-      {
-       "semester": 2,
-       "items": [
-        {
-         "key": "tuition",
-         "item": "Tuition",
-         "amount": "₹1,32,500",
-         "kind": "tuition"
-        }
-       ],
-       "total": "₹1,32,500"
-      }
-     ],
-     "total": "₹4,05,000"
-    }
-   ],
-   "not_included": [
-    "application form fee (paid separately)",
-    "books and personal expenses",
-    "bus (optional)"
-   ],
-   "notes": [
-    "Merit scholarship applies to tuition only, subject to marksheet verification."
-   ],
-   "flags": [],
-   "duration_years": 4,
-   "year_by_year": [
-    {
-     "year": 1,
-     "tuition": "₹3,40,000",
-     "after_scholarship": "₹2,38,000",
-     "per_semester": "₹1,19,000",
-     "total_payable": "₹3,93,000"
-    },
-    {
-     "year": 2,
-     "tuition": "₹3,49,000",
-     "after_scholarship": "₹2,47,000",
-     "per_semester": "₹1,23,500",
-     "total_payable": "₹3,87,000"
-    },
-    {
-     "year": 3,
-     "tuition": "₹3,58,000",
-     "after_scholarship": "₹2,56,000",
-     "per_semester": "₹1,28,000",
-     "total_payable": "₹3,96,000"
-    },
-    {
-     "year": 4,
-     "tuition": "₹3,67,000",
-     "after_scholarship": "₹2,65,000",
-     "per_semester": "₹1,32,500",
-     "total_payable": "₹4,05,000"
-    }
-   ],
-   "full_course_total": "₹15,81,000",
-   "next_scholarship_slab": {
-    "scholarship_percent": 40,
-    "requires": "State Board (10+2 / Inter) %: 98% and above",
-    "extra_saving_first_year": "₹34,000"
-   },
-   "hostel_options_per_year": {
-    "Non-AC, 4-sharing": "₹1,15,000",
-    "Non-AC, 3-sharing": "₹1,25,000",
-    "AC, 4-sharing": "₹1,25,000",
-    "AC, 3-sharing": "₹1,35,000"
-   },
-   "admission_eligibility": {
-    "status": "meets_minimum",
-    "eligible": null,
-    "lowest_listed_minimum": 55.0,
-    "highest_listed_minimum": 55.0,
-    "explanation": "Your percentage is **92%**. This meets the minimum marks (**55%** in 10+2 / Intermediate) listed for **B.Tech Computer Science & Engineering (CSE)** in the 2027-28 fee circular.\n\nB.Tech Computer Science & Engineering (CSE) also requires 10+2 / Intermediate with Maths, Physics and Chemistry (MPC).\n\nFinal admission depends on document verification and seat availability."
-   }
-  },
-  "ac_4": {
-   "status": "ok",
-   "academic_year": "2027-28",
-   "source": "SR University Fee Circulation: Official Fee Structure & Merit Scholarship Matrix, Academic Year 2027-28",
-   "policy_id": "sru-fee-circular-2027-28",
-   "data_status": "verified",
-   "program_key": "btech_cse",
-   "program": "B.Tech Computer Science & Engineering (CSE)",
-   "raw_program_name": "B.Tech CSE (AIML, Data Science, Cyber Security, Robotics and Automation, Quantum AI)",
-   "scholarship_percent": 30,
-   "scholarship_basis": "state board 92",
-   "scholarship_basis_text": "Intermediate 92%",
-   "scores_considered": [
-    {
-     "score": "Intermediate 92%",
-     "scholarship_percent": 30
-    }
-   ],
-   "tuition_first_year": "₹3,40,000",
-   "scholarship_amount_per_year": "₹1,02,000",
-   "tuition_first_year_after_scholarship": "₹2,38,000",
-   "per_semester_after_scholarship": "₹1,19,000",
-   "saving_first_year": "₹1,02,000",
-   "one_time_enrollment_fee": "₹5,000",
-   "exam_fee_first_year": "₹5,000",
-   "other_fee_per_year": "₹15,000",
-   "application_fee": "₹1,100",
-   "application_fee_note": "Paid once with the application form; not part of any semester payable.",
-   "has_hostel": true,
-   "hostel": {
-    "type": "AC, 4-sharing",
-    "per_year": "₹1,25,000",
-    "electricity_deposit": "₹10,000",
-    "status": "Hostel fees are not on the 2027-28 fee circular; the Admissions Office confirms them."
-   },
-   "transport_per_year": null,
-   "specialization_fee_per_year": null,
-   "concessions_applied": [],
-   "concession_first_year": null,
-   "semester_1": {
-    "items": [
-     {
-      "key": "tuition",
-      "item": "Tuition",
-      "amount": "₹1,19,000",
-      "kind": "tuition"
-     },
-     {
-      "key": "enrollment_fee",
-      "item": "Enrollment fee",
-      "amount": "₹5,000",
-      "kind": "charge"
-     },
-     {
-      "key": "other_fee",
-      "item": "Other fee",
-      "amount": "₹15,000",
-      "kind": "charge"
-     },
-     {
-      "key": "exam_fee",
-      "item": "Exam fee (Year 1)",
-      "amount": "₹5,000",
-      "kind": "charge"
-     },
-     {
-      "key": "hostel",
-      "item": "Hostel (AC, 4-sharing)",
-      "amount": "₹1,25,000",
-      "kind": "optional"
-     },
-     {
-      "key": "electricity_deposit",
-      "item": "Electricity deposit (hostel)",
-      "amount": "₹10,000",
-      "kind": "optional"
-     }
-    ],
-    "total": "₹2,79,000"
-   },
-   "semester_2": {
-    "items": [
-     {
-      "key": "tuition",
-      "item": "Tuition",
-      "amount": "₹1,19,000",
-      "kind": "tuition"
-     }
-    ],
-    "total": "₹1,19,000"
-   },
-   "sem1_total_payable": "₹2,79,000",
-   "sem2_total_payable": "₹1,19,000",
-   "total_per_semester": "₹1,19,000",
+   "sem1_total_payable": "₹2,76,500",
+   "sem2_total_payable": "₹1,21,500",
+   "total_per_semester": "₹1,21,500",
    "first_year_total_payable": "₹3,98,000",
    "yearly_increase": "₹9,000",
    "schedule": [
@@ -1110,36 +488,48 @@
         },
         {
          "key": "enrollment_fee",
-         "item": "Enrollment fee",
+         "item": "Enrolment fee",
          "amount": "₹5,000",
          "kind": "charge"
         },
         {
          "key": "other_fee",
-         "item": "Other fee",
+         "item": "Other academic / university charges",
          "amount": "₹15,000",
          "kind": "charge"
         },
         {
          "key": "exam_fee",
-         "item": "Exam fee (Year 1)",
-         "amount": "₹5,000",
+         "item": "Examination fee",
+         "amount": "₹2,500",
          "kind": "charge"
         },
         {
          "key": "hostel",
-         "item": "Hostel (AC, 4-sharing)",
-         "amount": "₹1,25,000",
+         "item": "Hostel (Non-AC, 4-sharing)",
+         "amount": "₹1,20,000",
+         "kind": "optional"
+        },
+        {
+         "key": "hostel_registration_fee",
+         "item": "Hostel registration fee",
+         "amount": "₹5,000",
          "kind": "optional"
         },
         {
          "key": "electricity_deposit",
          "item": "Electricity deposit (hostel)",
-         "amount": "₹10,000",
+         "amount": "₹5,000",
+         "kind": "optional"
+        },
+        {
+         "key": "caution_deposit",
+         "item": "Caution deposit (hostel, refundable)",
+         "amount": "₹5,000",
          "kind": "optional"
         }
        ],
-       "total": "₹2,79,000"
+       "total": "₹2,76,500"
       },
       {
        "semester": 2,
@@ -1149,9 +539,15 @@
          "item": "Tuition",
          "amount": "₹1,19,000",
          "kind": "tuition"
+        },
+        {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
         }
        ],
-       "total": "₹1,19,000"
+       "total": "₹1,21,500"
       }
      ],
      "total": "₹3,98,000"
@@ -1171,18 +567,24 @@
         },
         {
          "key": "other_fee",
-         "item": "Other fee",
+         "item": "Other academic / university charges",
          "amount": "₹15,000",
          "kind": "charge"
         },
         {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
+        },
+        {
          "key": "hostel",
-         "item": "Hostel (AC, 4-sharing)",
-         "amount": "₹1,25,000",
+         "item": "Hostel (Non-AC, 4-sharing)",
+         "amount": "₹1,20,000",
          "kind": "optional"
         }
        ],
-       "total": "₹2,63,500"
+       "total": "₹2,61,000"
       },
       {
        "semester": 2,
@@ -1192,9 +594,15 @@
          "item": "Tuition",
          "amount": "₹1,23,500",
          "kind": "tuition"
+        },
+        {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
         }
        ],
-       "total": "₹1,23,500"
+       "total": "₹1,26,000"
       }
      ],
      "total": "₹3,87,000"
@@ -1214,18 +622,24 @@
         },
         {
          "key": "other_fee",
-         "item": "Other fee",
+         "item": "Other academic / university charges",
          "amount": "₹15,000",
          "kind": "charge"
         },
         {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
+        },
+        {
          "key": "hostel",
-         "item": "Hostel (AC, 4-sharing)",
-         "amount": "₹1,25,000",
+         "item": "Hostel (Non-AC, 4-sharing)",
+         "amount": "₹1,20,000",
          "kind": "optional"
         }
        ],
-       "total": "₹2,68,000"
+       "total": "₹2,65,500"
       },
       {
        "semester": 2,
@@ -1235,9 +649,15 @@
          "item": "Tuition",
          "amount": "₹1,28,000",
          "kind": "tuition"
+        },
+        {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
         }
        ],
-       "total": "₹1,28,000"
+       "total": "₹1,30,500"
       }
      ],
      "total": "₹3,96,000"
@@ -1257,18 +677,24 @@
         },
         {
          "key": "other_fee",
-         "item": "Other fee",
+         "item": "Other academic / university charges",
          "amount": "₹15,000",
          "kind": "charge"
         },
         {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
+        },
+        {
          "key": "hostel",
-         "item": "Hostel (AC, 4-sharing)",
-         "amount": "₹1,25,000",
+         "item": "Hostel (Non-AC, 4-sharing)",
+         "amount": "₹1,20,000",
          "kind": "optional"
         }
        ],
-       "total": "₹2,72,500"
+       "total": "₹2,70,000"
       },
       {
        "semester": 2,
@@ -1278,20 +704,26 @@
          "item": "Tuition",
          "amount": "₹1,32,500",
          "kind": "tuition"
+        },
+        {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
         }
        ],
-       "total": "₹1,32,500"
+       "total": "₹1,35,000"
       }
      ],
      "total": "₹4,05,000"
     }
    ],
    "not_included": [
-    "application form fee (paid separately)",
     "books and personal expenses",
     "bus (optional)"
    ],
    "notes": [
+    "The hostel fee can increase by up to ₹10,000 every year; later years here use the Year 1 hostel rate.",
     "Merit scholarship applies to tuition only, subject to marksheet verification."
    ],
    "flags": [],
@@ -1333,24 +765,25 @@
     "extra_saving_first_year": "₹34,000"
    },
    "hostel_options_per_year": {
-    "Non-AC, 4-sharing": "₹1,15,000",
-    "Non-AC, 3-sharing": "₹1,25,000",
-    "AC, 4-sharing": "₹1,25,000",
-    "AC, 3-sharing": "₹1,35,000"
+    "Non-AC, 4-sharing": "₹1,20,000",
+    "Non-AC, 3-sharing": "₹1,30,000",
+    "AC, 4-sharing": "₹1,35,000",
+    "AC, 3-sharing": "₹1,45,000",
+    "AC, 2-sharing": "₹1,60,000"
    },
    "admission_eligibility": {
     "status": "meets_minimum",
     "eligible": null,
     "lowest_listed_minimum": 55.0,
     "highest_listed_minimum": 55.0,
-    "explanation": "Your percentage is **92%**. This meets the minimum marks (**55%** in 10+2 / Intermediate) listed for **B.Tech Computer Science & Engineering (CSE)** in the 2027-28 fee circular.\n\nB.Tech Computer Science & Engineering (CSE) also requires 10+2 / Intermediate with Maths, Physics and Chemistry (MPC).\n\nFinal admission depends on document verification and seat availability."
+    "explanation": "Your percentage is **92%**. This meets the minimum marks (**55%** in 10+2 / Intermediate) listed for **B.Tech Computer Science & Engineering (CSE)** in the 2027-28 fee card.\n\nB.Tech Computer Science & Engineering (CSE) also requires 10+2 / Intermediate with Maths, Physics and Chemistry (MPC).\n\nFinal admission depends on document verification and seat availability."
    }
   },
-  "ac_3": {
+  "non_ac_3": {
    "status": "ok",
    "academic_year": "2027-28",
-   "source": "SR University Fee Circulation: Official Fee Structure & Merit Scholarship Matrix, Academic Year 2027-28",
-   "policy_id": "sru-fee-circular-2027-28",
+   "source": "SR University Official Tuition Fee Structure & Merit Scholarship, Academic Year 2027-28 (fee card of 12 Dec 2026)",
+   "policy_id": "sru-fee-card-2027-28-dec-2026",
    "data_status": "verified",
    "program_key": "btech_cse",
    "program": "B.Tech Computer Science & Engineering (CSE)",
@@ -1370,16 +803,27 @@
    "per_semester_after_scholarship": "₹1,19,000",
    "saving_first_year": "₹1,02,000",
    "one_time_enrollment_fee": "₹5,000",
-   "exam_fee_first_year": "₹5,000",
+   "exam_fee_per_semester": "₹2,500",
    "other_fee_per_year": "₹15,000",
-   "application_fee": "₹1,100",
-   "application_fee_note": "Paid once with the application form; not part of any semester payable.",
    "has_hostel": true,
    "hostel": {
-    "type": "AC, 3-sharing",
-    "per_year": "₹1,35,000",
-    "electricity_deposit": "₹10,000",
-    "status": "Hostel fees are not on the 2027-28 fee circular; the Admissions Office confirms them."
+    "type": "Non-AC, 3-sharing",
+    "per_year": "₹1,30,000",
+    "one_time": [
+     {
+      "item": "Hostel registration fee",
+      "amount": "₹5,000"
+     },
+     {
+      "item": "Electricity deposit (hostel)",
+      "amount": "₹5,000"
+     },
+     {
+      "item": "Caution deposit (hostel, refundable)",
+      "amount": "₹5,000"
+     }
+    ],
+    "yearly_increase_note": "The hostel fee can increase by up to ₹10,000 every year; later years here use the Year 1 hostel rate."
    },
    "transport_per_year": null,
    "specialization_fee_per_year": null,
@@ -1395,36 +839,48 @@
      },
      {
       "key": "enrollment_fee",
-      "item": "Enrollment fee",
+      "item": "Enrolment fee",
       "amount": "₹5,000",
       "kind": "charge"
      },
      {
       "key": "other_fee",
-      "item": "Other fee",
+      "item": "Other academic / university charges",
       "amount": "₹15,000",
       "kind": "charge"
      },
      {
       "key": "exam_fee",
-      "item": "Exam fee (Year 1)",
-      "amount": "₹5,000",
+      "item": "Examination fee",
+      "amount": "₹2,500",
       "kind": "charge"
      },
      {
       "key": "hostel",
-      "item": "Hostel (AC, 3-sharing)",
-      "amount": "₹1,35,000",
+      "item": "Hostel (Non-AC, 3-sharing)",
+      "amount": "₹1,30,000",
+      "kind": "optional"
+     },
+     {
+      "key": "hostel_registration_fee",
+      "item": "Hostel registration fee",
+      "amount": "₹5,000",
       "kind": "optional"
      },
      {
       "key": "electricity_deposit",
       "item": "Electricity deposit (hostel)",
-      "amount": "₹10,000",
+      "amount": "₹5,000",
+      "kind": "optional"
+     },
+     {
+      "key": "caution_deposit",
+      "item": "Caution deposit (hostel, refundable)",
+      "amount": "₹5,000",
       "kind": "optional"
      }
     ],
-    "total": "₹2,89,000"
+    "total": "₹2,86,500"
    },
    "semester_2": {
     "items": [
@@ -1433,13 +889,19 @@
       "item": "Tuition",
       "amount": "₹1,19,000",
       "kind": "tuition"
+     },
+     {
+      "key": "exam_fee",
+      "item": "Examination fee",
+      "amount": "₹2,500",
+      "kind": "charge"
      }
     ],
-    "total": "₹1,19,000"
+    "total": "₹1,21,500"
    },
-   "sem1_total_payable": "₹2,89,000",
-   "sem2_total_payable": "₹1,19,000",
-   "total_per_semester": "₹1,19,000",
+   "sem1_total_payable": "₹2,86,500",
+   "sem2_total_payable": "₹1,21,500",
+   "total_per_semester": "₹1,21,500",
    "first_year_total_payable": "₹4,08,000",
    "yearly_increase": "₹9,000",
    "schedule": [
@@ -1458,36 +920,48 @@
         },
         {
          "key": "enrollment_fee",
-         "item": "Enrollment fee",
+         "item": "Enrolment fee",
          "amount": "₹5,000",
          "kind": "charge"
         },
         {
          "key": "other_fee",
-         "item": "Other fee",
+         "item": "Other academic / university charges",
          "amount": "₹15,000",
          "kind": "charge"
         },
         {
          "key": "exam_fee",
-         "item": "Exam fee (Year 1)",
-         "amount": "₹5,000",
+         "item": "Examination fee",
+         "amount": "₹2,500",
          "kind": "charge"
         },
         {
          "key": "hostel",
-         "item": "Hostel (AC, 3-sharing)",
-         "amount": "₹1,35,000",
+         "item": "Hostel (Non-AC, 3-sharing)",
+         "amount": "₹1,30,000",
+         "kind": "optional"
+        },
+        {
+         "key": "hostel_registration_fee",
+         "item": "Hostel registration fee",
+         "amount": "₹5,000",
          "kind": "optional"
         },
         {
          "key": "electricity_deposit",
          "item": "Electricity deposit (hostel)",
-         "amount": "₹10,000",
+         "amount": "₹5,000",
+         "kind": "optional"
+        },
+        {
+         "key": "caution_deposit",
+         "item": "Caution deposit (hostel, refundable)",
+         "amount": "₹5,000",
          "kind": "optional"
         }
        ],
-       "total": "₹2,89,000"
+       "total": "₹2,86,500"
       },
       {
        "semester": 2,
@@ -1497,9 +971,15 @@
          "item": "Tuition",
          "amount": "₹1,19,000",
          "kind": "tuition"
+        },
+        {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
         }
        ],
-       "total": "₹1,19,000"
+       "total": "₹1,21,500"
       }
      ],
      "total": "₹4,08,000"
@@ -1519,18 +999,24 @@
         },
         {
          "key": "other_fee",
-         "item": "Other fee",
+         "item": "Other academic / university charges",
          "amount": "₹15,000",
          "kind": "charge"
         },
         {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
+        },
+        {
          "key": "hostel",
-         "item": "Hostel (AC, 3-sharing)",
-         "amount": "₹1,35,000",
+         "item": "Hostel (Non-AC, 3-sharing)",
+         "amount": "₹1,30,000",
          "kind": "optional"
         }
        ],
-       "total": "₹2,73,500"
+       "total": "₹2,71,000"
       },
       {
        "semester": 2,
@@ -1540,9 +1026,15 @@
          "item": "Tuition",
          "amount": "₹1,23,500",
          "kind": "tuition"
+        },
+        {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
         }
        ],
-       "total": "₹1,23,500"
+       "total": "₹1,26,000"
       }
      ],
      "total": "₹3,97,000"
@@ -1562,18 +1054,24 @@
         },
         {
          "key": "other_fee",
-         "item": "Other fee",
+         "item": "Other academic / university charges",
          "amount": "₹15,000",
          "kind": "charge"
         },
         {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
+        },
+        {
          "key": "hostel",
-         "item": "Hostel (AC, 3-sharing)",
-         "amount": "₹1,35,000",
+         "item": "Hostel (Non-AC, 3-sharing)",
+         "amount": "₹1,30,000",
          "kind": "optional"
         }
        ],
-       "total": "₹2,78,000"
+       "total": "₹2,75,500"
       },
       {
        "semester": 2,
@@ -1583,9 +1081,15 @@
          "item": "Tuition",
          "amount": "₹1,28,000",
          "kind": "tuition"
+        },
+        {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
         }
        ],
-       "total": "₹1,28,000"
+       "total": "₹1,30,500"
       }
      ],
      "total": "₹4,06,000"
@@ -1605,18 +1109,24 @@
         },
         {
          "key": "other_fee",
-         "item": "Other fee",
+         "item": "Other academic / university charges",
          "amount": "₹15,000",
          "kind": "charge"
         },
         {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
+        },
+        {
          "key": "hostel",
-         "item": "Hostel (AC, 3-sharing)",
-         "amount": "₹1,35,000",
+         "item": "Hostel (Non-AC, 3-sharing)",
+         "amount": "₹1,30,000",
          "kind": "optional"
         }
        ],
-       "total": "₹2,82,500"
+       "total": "₹2,80,000"
       },
       {
        "semester": 2,
@@ -1626,20 +1136,26 @@
          "item": "Tuition",
          "amount": "₹1,32,500",
          "kind": "tuition"
+        },
+        {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
         }
        ],
-       "total": "₹1,32,500"
+       "total": "₹1,35,000"
       }
      ],
      "total": "₹4,15,000"
     }
    ],
    "not_included": [
-    "application form fee (paid separately)",
     "books and personal expenses",
     "bus (optional)"
    ],
    "notes": [
+    "The hostel fee can increase by up to ₹10,000 every year; later years here use the Year 1 hostel rate.",
     "Merit scholarship applies to tuition only, subject to marksheet verification."
    ],
    "flags": [],
@@ -1681,17 +1197,1314 @@
     "extra_saving_first_year": "₹34,000"
    },
    "hostel_options_per_year": {
-    "Non-AC, 4-sharing": "₹1,15,000",
-    "Non-AC, 3-sharing": "₹1,25,000",
-    "AC, 4-sharing": "₹1,25,000",
-    "AC, 3-sharing": "₹1,35,000"
+    "Non-AC, 4-sharing": "₹1,20,000",
+    "Non-AC, 3-sharing": "₹1,30,000",
+    "AC, 4-sharing": "₹1,35,000",
+    "AC, 3-sharing": "₹1,45,000",
+    "AC, 2-sharing": "₹1,60,000"
    },
    "admission_eligibility": {
     "status": "meets_minimum",
     "eligible": null,
     "lowest_listed_minimum": 55.0,
     "highest_listed_minimum": 55.0,
-    "explanation": "Your percentage is **92%**. This meets the minimum marks (**55%** in 10+2 / Intermediate) listed for **B.Tech Computer Science & Engineering (CSE)** in the 2027-28 fee circular.\n\nB.Tech Computer Science & Engineering (CSE) also requires 10+2 / Intermediate with Maths, Physics and Chemistry (MPC).\n\nFinal admission depends on document verification and seat availability."
+    "explanation": "Your percentage is **92%**. This meets the minimum marks (**55%** in 10+2 / Intermediate) listed for **B.Tech Computer Science & Engineering (CSE)** in the 2027-28 fee card.\n\nB.Tech Computer Science & Engineering (CSE) also requires 10+2 / Intermediate with Maths, Physics and Chemistry (MPC).\n\nFinal admission depends on document verification and seat availability."
+   }
+  },
+  "ac_4": {
+   "status": "ok",
+   "academic_year": "2027-28",
+   "source": "SR University Official Tuition Fee Structure & Merit Scholarship, Academic Year 2027-28 (fee card of 12 Dec 2026)",
+   "policy_id": "sru-fee-card-2027-28-dec-2026",
+   "data_status": "verified",
+   "program_key": "btech_cse",
+   "program": "B.Tech Computer Science & Engineering (CSE)",
+   "raw_program_name": "B.Tech CSE (AIML, Data Science, Cyber Security, Robotics and Automation, Quantum AI)",
+   "scholarship_percent": 30,
+   "scholarship_basis": "state board 92",
+   "scholarship_basis_text": "Intermediate 92%",
+   "scores_considered": [
+    {
+     "score": "Intermediate 92%",
+     "scholarship_percent": 30
+    }
+   ],
+   "tuition_first_year": "₹3,40,000",
+   "scholarship_amount_per_year": "₹1,02,000",
+   "tuition_first_year_after_scholarship": "₹2,38,000",
+   "per_semester_after_scholarship": "₹1,19,000",
+   "saving_first_year": "₹1,02,000",
+   "one_time_enrollment_fee": "₹5,000",
+   "exam_fee_per_semester": "₹2,500",
+   "other_fee_per_year": "₹15,000",
+   "has_hostel": true,
+   "hostel": {
+    "type": "AC, 4-sharing",
+    "per_year": "₹1,35,000",
+    "one_time": [
+     {
+      "item": "Hostel registration fee",
+      "amount": "₹5,000"
+     },
+     {
+      "item": "Electricity deposit (hostel)",
+      "amount": "₹10,000"
+     },
+     {
+      "item": "Caution deposit (hostel, refundable)",
+      "amount": "₹5,000"
+     }
+    ],
+    "yearly_increase_note": "The hostel fee can increase by up to ₹10,000 every year; later years here use the Year 1 hostel rate."
+   },
+   "transport_per_year": null,
+   "specialization_fee_per_year": null,
+   "concessions_applied": [],
+   "concession_first_year": null,
+   "semester_1": {
+    "items": [
+     {
+      "key": "tuition",
+      "item": "Tuition",
+      "amount": "₹1,19,000",
+      "kind": "tuition"
+     },
+     {
+      "key": "enrollment_fee",
+      "item": "Enrolment fee",
+      "amount": "₹5,000",
+      "kind": "charge"
+     },
+     {
+      "key": "other_fee",
+      "item": "Other academic / university charges",
+      "amount": "₹15,000",
+      "kind": "charge"
+     },
+     {
+      "key": "exam_fee",
+      "item": "Examination fee",
+      "amount": "₹2,500",
+      "kind": "charge"
+     },
+     {
+      "key": "hostel",
+      "item": "Hostel (AC, 4-sharing)",
+      "amount": "₹1,35,000",
+      "kind": "optional"
+     },
+     {
+      "key": "hostel_registration_fee",
+      "item": "Hostel registration fee",
+      "amount": "₹5,000",
+      "kind": "optional"
+     },
+     {
+      "key": "electricity_deposit",
+      "item": "Electricity deposit (hostel)",
+      "amount": "₹10,000",
+      "kind": "optional"
+     },
+     {
+      "key": "caution_deposit",
+      "item": "Caution deposit (hostel, refundable)",
+      "amount": "₹5,000",
+      "kind": "optional"
+     }
+    ],
+    "total": "₹2,96,500"
+   },
+   "semester_2": {
+    "items": [
+     {
+      "key": "tuition",
+      "item": "Tuition",
+      "amount": "₹1,19,000",
+      "kind": "tuition"
+     },
+     {
+      "key": "exam_fee",
+      "item": "Examination fee",
+      "amount": "₹2,500",
+      "kind": "charge"
+     }
+    ],
+    "total": "₹1,21,500"
+   },
+   "sem1_total_payable": "₹2,96,500",
+   "sem2_total_payable": "₹1,21,500",
+   "total_per_semester": "₹1,21,500",
+   "first_year_total_payable": "₹4,18,000",
+   "yearly_increase": "₹9,000",
+   "schedule": [
+    {
+     "year": 1,
+     "annual_tuition": "₹2,38,000",
+     "semesters": [
+      {
+       "semester": 1,
+       "items": [
+        {
+         "key": "tuition",
+         "item": "Tuition",
+         "amount": "₹1,19,000",
+         "kind": "tuition"
+        },
+        {
+         "key": "enrollment_fee",
+         "item": "Enrolment fee",
+         "amount": "₹5,000",
+         "kind": "charge"
+        },
+        {
+         "key": "other_fee",
+         "item": "Other academic / university charges",
+         "amount": "₹15,000",
+         "kind": "charge"
+        },
+        {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
+        },
+        {
+         "key": "hostel",
+         "item": "Hostel (AC, 4-sharing)",
+         "amount": "₹1,35,000",
+         "kind": "optional"
+        },
+        {
+         "key": "hostel_registration_fee",
+         "item": "Hostel registration fee",
+         "amount": "₹5,000",
+         "kind": "optional"
+        },
+        {
+         "key": "electricity_deposit",
+         "item": "Electricity deposit (hostel)",
+         "amount": "₹10,000",
+         "kind": "optional"
+        },
+        {
+         "key": "caution_deposit",
+         "item": "Caution deposit (hostel, refundable)",
+         "amount": "₹5,000",
+         "kind": "optional"
+        }
+       ],
+       "total": "₹2,96,500"
+      },
+      {
+       "semester": 2,
+       "items": [
+        {
+         "key": "tuition",
+         "item": "Tuition",
+         "amount": "₹1,19,000",
+         "kind": "tuition"
+        },
+        {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
+        }
+       ],
+       "total": "₹1,21,500"
+      }
+     ],
+     "total": "₹4,18,000"
+    },
+    {
+     "year": 2,
+     "annual_tuition": "₹2,47,000",
+     "semesters": [
+      {
+       "semester": 1,
+       "items": [
+        {
+         "key": "tuition",
+         "item": "Tuition",
+         "amount": "₹1,23,500",
+         "kind": "tuition"
+        },
+        {
+         "key": "other_fee",
+         "item": "Other academic / university charges",
+         "amount": "₹15,000",
+         "kind": "charge"
+        },
+        {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
+        },
+        {
+         "key": "hostel",
+         "item": "Hostel (AC, 4-sharing)",
+         "amount": "₹1,35,000",
+         "kind": "optional"
+        }
+       ],
+       "total": "₹2,76,000"
+      },
+      {
+       "semester": 2,
+       "items": [
+        {
+         "key": "tuition",
+         "item": "Tuition",
+         "amount": "₹1,23,500",
+         "kind": "tuition"
+        },
+        {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
+        }
+       ],
+       "total": "₹1,26,000"
+      }
+     ],
+     "total": "₹4,02,000"
+    },
+    {
+     "year": 3,
+     "annual_tuition": "₹2,56,000",
+     "semesters": [
+      {
+       "semester": 1,
+       "items": [
+        {
+         "key": "tuition",
+         "item": "Tuition",
+         "amount": "₹1,28,000",
+         "kind": "tuition"
+        },
+        {
+         "key": "other_fee",
+         "item": "Other academic / university charges",
+         "amount": "₹15,000",
+         "kind": "charge"
+        },
+        {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
+        },
+        {
+         "key": "hostel",
+         "item": "Hostel (AC, 4-sharing)",
+         "amount": "₹1,35,000",
+         "kind": "optional"
+        }
+       ],
+       "total": "₹2,80,500"
+      },
+      {
+       "semester": 2,
+       "items": [
+        {
+         "key": "tuition",
+         "item": "Tuition",
+         "amount": "₹1,28,000",
+         "kind": "tuition"
+        },
+        {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
+        }
+       ],
+       "total": "₹1,30,500"
+      }
+     ],
+     "total": "₹4,11,000"
+    },
+    {
+     "year": 4,
+     "annual_tuition": "₹2,65,000",
+     "semesters": [
+      {
+       "semester": 1,
+       "items": [
+        {
+         "key": "tuition",
+         "item": "Tuition",
+         "amount": "₹1,32,500",
+         "kind": "tuition"
+        },
+        {
+         "key": "other_fee",
+         "item": "Other academic / university charges",
+         "amount": "₹15,000",
+         "kind": "charge"
+        },
+        {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
+        },
+        {
+         "key": "hostel",
+         "item": "Hostel (AC, 4-sharing)",
+         "amount": "₹1,35,000",
+         "kind": "optional"
+        }
+       ],
+       "total": "₹2,85,000"
+      },
+      {
+       "semester": 2,
+       "items": [
+        {
+         "key": "tuition",
+         "item": "Tuition",
+         "amount": "₹1,32,500",
+         "kind": "tuition"
+        },
+        {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
+        }
+       ],
+       "total": "₹1,35,000"
+      }
+     ],
+     "total": "₹4,20,000"
+    }
+   ],
+   "not_included": [
+    "books and personal expenses",
+    "bus (optional)"
+   ],
+   "notes": [
+    "The hostel fee can increase by up to ₹10,000 every year; later years here use the Year 1 hostel rate.",
+    "Merit scholarship applies to tuition only, subject to marksheet verification."
+   ],
+   "flags": [],
+   "duration_years": 4,
+   "year_by_year": [
+    {
+     "year": 1,
+     "tuition": "₹3,40,000",
+     "after_scholarship": "₹2,38,000",
+     "per_semester": "₹1,19,000",
+     "total_payable": "₹4,18,000"
+    },
+    {
+     "year": 2,
+     "tuition": "₹3,49,000",
+     "after_scholarship": "₹2,47,000",
+     "per_semester": "₹1,23,500",
+     "total_payable": "₹4,02,000"
+    },
+    {
+     "year": 3,
+     "tuition": "₹3,58,000",
+     "after_scholarship": "₹2,56,000",
+     "per_semester": "₹1,28,000",
+     "total_payable": "₹4,11,000"
+    },
+    {
+     "year": 4,
+     "tuition": "₹3,67,000",
+     "after_scholarship": "₹2,65,000",
+     "per_semester": "₹1,32,500",
+     "total_payable": "₹4,20,000"
+    }
+   ],
+   "full_course_total": "₹16,51,000",
+   "next_scholarship_slab": {
+    "scholarship_percent": 40,
+    "requires": "State Board (10+2 / Inter) %: 98% and above",
+    "extra_saving_first_year": "₹34,000"
+   },
+   "hostel_options_per_year": {
+    "Non-AC, 4-sharing": "₹1,20,000",
+    "Non-AC, 3-sharing": "₹1,30,000",
+    "AC, 4-sharing": "₹1,35,000",
+    "AC, 3-sharing": "₹1,45,000",
+    "AC, 2-sharing": "₹1,60,000"
+   },
+   "admission_eligibility": {
+    "status": "meets_minimum",
+    "eligible": null,
+    "lowest_listed_minimum": 55.0,
+    "highest_listed_minimum": 55.0,
+    "explanation": "Your percentage is **92%**. This meets the minimum marks (**55%** in 10+2 / Intermediate) listed for **B.Tech Computer Science & Engineering (CSE)** in the 2027-28 fee card.\n\nB.Tech Computer Science & Engineering (CSE) also requires 10+2 / Intermediate with Maths, Physics and Chemistry (MPC).\n\nFinal admission depends on document verification and seat availability."
+   }
+  },
+  "ac_3": {
+   "status": "ok",
+   "academic_year": "2027-28",
+   "source": "SR University Official Tuition Fee Structure & Merit Scholarship, Academic Year 2027-28 (fee card of 12 Dec 2026)",
+   "policy_id": "sru-fee-card-2027-28-dec-2026",
+   "data_status": "verified",
+   "program_key": "btech_cse",
+   "program": "B.Tech Computer Science & Engineering (CSE)",
+   "raw_program_name": "B.Tech CSE (AIML, Data Science, Cyber Security, Robotics and Automation, Quantum AI)",
+   "scholarship_percent": 30,
+   "scholarship_basis": "state board 92",
+   "scholarship_basis_text": "Intermediate 92%",
+   "scores_considered": [
+    {
+     "score": "Intermediate 92%",
+     "scholarship_percent": 30
+    }
+   ],
+   "tuition_first_year": "₹3,40,000",
+   "scholarship_amount_per_year": "₹1,02,000",
+   "tuition_first_year_after_scholarship": "₹2,38,000",
+   "per_semester_after_scholarship": "₹1,19,000",
+   "saving_first_year": "₹1,02,000",
+   "one_time_enrollment_fee": "₹5,000",
+   "exam_fee_per_semester": "₹2,500",
+   "other_fee_per_year": "₹15,000",
+   "has_hostel": true,
+   "hostel": {
+    "type": "AC, 3-sharing",
+    "per_year": "₹1,45,000",
+    "one_time": [
+     {
+      "item": "Hostel registration fee",
+      "amount": "₹5,000"
+     },
+     {
+      "item": "Electricity deposit (hostel)",
+      "amount": "₹10,000"
+     },
+     {
+      "item": "Caution deposit (hostel, refundable)",
+      "amount": "₹5,000"
+     }
+    ],
+    "yearly_increase_note": "The hostel fee can increase by up to ₹10,000 every year; later years here use the Year 1 hostel rate."
+   },
+   "transport_per_year": null,
+   "specialization_fee_per_year": null,
+   "concessions_applied": [],
+   "concession_first_year": null,
+   "semester_1": {
+    "items": [
+     {
+      "key": "tuition",
+      "item": "Tuition",
+      "amount": "₹1,19,000",
+      "kind": "tuition"
+     },
+     {
+      "key": "enrollment_fee",
+      "item": "Enrolment fee",
+      "amount": "₹5,000",
+      "kind": "charge"
+     },
+     {
+      "key": "other_fee",
+      "item": "Other academic / university charges",
+      "amount": "₹15,000",
+      "kind": "charge"
+     },
+     {
+      "key": "exam_fee",
+      "item": "Examination fee",
+      "amount": "₹2,500",
+      "kind": "charge"
+     },
+     {
+      "key": "hostel",
+      "item": "Hostel (AC, 3-sharing)",
+      "amount": "₹1,45,000",
+      "kind": "optional"
+     },
+     {
+      "key": "hostel_registration_fee",
+      "item": "Hostel registration fee",
+      "amount": "₹5,000",
+      "kind": "optional"
+     },
+     {
+      "key": "electricity_deposit",
+      "item": "Electricity deposit (hostel)",
+      "amount": "₹10,000",
+      "kind": "optional"
+     },
+     {
+      "key": "caution_deposit",
+      "item": "Caution deposit (hostel, refundable)",
+      "amount": "₹5,000",
+      "kind": "optional"
+     }
+    ],
+    "total": "₹3,06,500"
+   },
+   "semester_2": {
+    "items": [
+     {
+      "key": "tuition",
+      "item": "Tuition",
+      "amount": "₹1,19,000",
+      "kind": "tuition"
+     },
+     {
+      "key": "exam_fee",
+      "item": "Examination fee",
+      "amount": "₹2,500",
+      "kind": "charge"
+     }
+    ],
+    "total": "₹1,21,500"
+   },
+   "sem1_total_payable": "₹3,06,500",
+   "sem2_total_payable": "₹1,21,500",
+   "total_per_semester": "₹1,21,500",
+   "first_year_total_payable": "₹4,28,000",
+   "yearly_increase": "₹9,000",
+   "schedule": [
+    {
+     "year": 1,
+     "annual_tuition": "₹2,38,000",
+     "semesters": [
+      {
+       "semester": 1,
+       "items": [
+        {
+         "key": "tuition",
+         "item": "Tuition",
+         "amount": "₹1,19,000",
+         "kind": "tuition"
+        },
+        {
+         "key": "enrollment_fee",
+         "item": "Enrolment fee",
+         "amount": "₹5,000",
+         "kind": "charge"
+        },
+        {
+         "key": "other_fee",
+         "item": "Other academic / university charges",
+         "amount": "₹15,000",
+         "kind": "charge"
+        },
+        {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
+        },
+        {
+         "key": "hostel",
+         "item": "Hostel (AC, 3-sharing)",
+         "amount": "₹1,45,000",
+         "kind": "optional"
+        },
+        {
+         "key": "hostel_registration_fee",
+         "item": "Hostel registration fee",
+         "amount": "₹5,000",
+         "kind": "optional"
+        },
+        {
+         "key": "electricity_deposit",
+         "item": "Electricity deposit (hostel)",
+         "amount": "₹10,000",
+         "kind": "optional"
+        },
+        {
+         "key": "caution_deposit",
+         "item": "Caution deposit (hostel, refundable)",
+         "amount": "₹5,000",
+         "kind": "optional"
+        }
+       ],
+       "total": "₹3,06,500"
+      },
+      {
+       "semester": 2,
+       "items": [
+        {
+         "key": "tuition",
+         "item": "Tuition",
+         "amount": "₹1,19,000",
+         "kind": "tuition"
+        },
+        {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
+        }
+       ],
+       "total": "₹1,21,500"
+      }
+     ],
+     "total": "₹4,28,000"
+    },
+    {
+     "year": 2,
+     "annual_tuition": "₹2,47,000",
+     "semesters": [
+      {
+       "semester": 1,
+       "items": [
+        {
+         "key": "tuition",
+         "item": "Tuition",
+         "amount": "₹1,23,500",
+         "kind": "tuition"
+        },
+        {
+         "key": "other_fee",
+         "item": "Other academic / university charges",
+         "amount": "₹15,000",
+         "kind": "charge"
+        },
+        {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
+        },
+        {
+         "key": "hostel",
+         "item": "Hostel (AC, 3-sharing)",
+         "amount": "₹1,45,000",
+         "kind": "optional"
+        }
+       ],
+       "total": "₹2,86,000"
+      },
+      {
+       "semester": 2,
+       "items": [
+        {
+         "key": "tuition",
+         "item": "Tuition",
+         "amount": "₹1,23,500",
+         "kind": "tuition"
+        },
+        {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
+        }
+       ],
+       "total": "₹1,26,000"
+      }
+     ],
+     "total": "₹4,12,000"
+    },
+    {
+     "year": 3,
+     "annual_tuition": "₹2,56,000",
+     "semesters": [
+      {
+       "semester": 1,
+       "items": [
+        {
+         "key": "tuition",
+         "item": "Tuition",
+         "amount": "₹1,28,000",
+         "kind": "tuition"
+        },
+        {
+         "key": "other_fee",
+         "item": "Other academic / university charges",
+         "amount": "₹15,000",
+         "kind": "charge"
+        },
+        {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
+        },
+        {
+         "key": "hostel",
+         "item": "Hostel (AC, 3-sharing)",
+         "amount": "₹1,45,000",
+         "kind": "optional"
+        }
+       ],
+       "total": "₹2,90,500"
+      },
+      {
+       "semester": 2,
+       "items": [
+        {
+         "key": "tuition",
+         "item": "Tuition",
+         "amount": "₹1,28,000",
+         "kind": "tuition"
+        },
+        {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
+        }
+       ],
+       "total": "₹1,30,500"
+      }
+     ],
+     "total": "₹4,21,000"
+    },
+    {
+     "year": 4,
+     "annual_tuition": "₹2,65,000",
+     "semesters": [
+      {
+       "semester": 1,
+       "items": [
+        {
+         "key": "tuition",
+         "item": "Tuition",
+         "amount": "₹1,32,500",
+         "kind": "tuition"
+        },
+        {
+         "key": "other_fee",
+         "item": "Other academic / university charges",
+         "amount": "₹15,000",
+         "kind": "charge"
+        },
+        {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
+        },
+        {
+         "key": "hostel",
+         "item": "Hostel (AC, 3-sharing)",
+         "amount": "₹1,45,000",
+         "kind": "optional"
+        }
+       ],
+       "total": "₹2,95,000"
+      },
+      {
+       "semester": 2,
+       "items": [
+        {
+         "key": "tuition",
+         "item": "Tuition",
+         "amount": "₹1,32,500",
+         "kind": "tuition"
+        },
+        {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
+        }
+       ],
+       "total": "₹1,35,000"
+      }
+     ],
+     "total": "₹4,30,000"
+    }
+   ],
+   "not_included": [
+    "books and personal expenses",
+    "bus (optional)"
+   ],
+   "notes": [
+    "The hostel fee can increase by up to ₹10,000 every year; later years here use the Year 1 hostel rate.",
+    "Merit scholarship applies to tuition only, subject to marksheet verification."
+   ],
+   "flags": [],
+   "duration_years": 4,
+   "year_by_year": [
+    {
+     "year": 1,
+     "tuition": "₹3,40,000",
+     "after_scholarship": "₹2,38,000",
+     "per_semester": "₹1,19,000",
+     "total_payable": "₹4,28,000"
+    },
+    {
+     "year": 2,
+     "tuition": "₹3,49,000",
+     "after_scholarship": "₹2,47,000",
+     "per_semester": "₹1,23,500",
+     "total_payable": "₹4,12,000"
+    },
+    {
+     "year": 3,
+     "tuition": "₹3,58,000",
+     "after_scholarship": "₹2,56,000",
+     "per_semester": "₹1,28,000",
+     "total_payable": "₹4,21,000"
+    },
+    {
+     "year": 4,
+     "tuition": "₹3,67,000",
+     "after_scholarship": "₹2,65,000",
+     "per_semester": "₹1,32,500",
+     "total_payable": "₹4,30,000"
+    }
+   ],
+   "full_course_total": "₹16,91,000",
+   "next_scholarship_slab": {
+    "scholarship_percent": 40,
+    "requires": "State Board (10+2 / Inter) %: 98% and above",
+    "extra_saving_first_year": "₹34,000"
+   },
+   "hostel_options_per_year": {
+    "Non-AC, 4-sharing": "₹1,20,000",
+    "Non-AC, 3-sharing": "₹1,30,000",
+    "AC, 4-sharing": "₹1,35,000",
+    "AC, 3-sharing": "₹1,45,000",
+    "AC, 2-sharing": "₹1,60,000"
+   },
+   "admission_eligibility": {
+    "status": "meets_minimum",
+    "eligible": null,
+    "lowest_listed_minimum": 55.0,
+    "highest_listed_minimum": 55.0,
+    "explanation": "Your percentage is **92%**. This meets the minimum marks (**55%** in 10+2 / Intermediate) listed for **B.Tech Computer Science & Engineering (CSE)** in the 2027-28 fee card.\n\nB.Tech Computer Science & Engineering (CSE) also requires 10+2 / Intermediate with Maths, Physics and Chemistry (MPC).\n\nFinal admission depends on document verification and seat availability."
+   }
+  },
+  "ac_2": {
+   "status": "ok",
+   "academic_year": "2027-28",
+   "source": "SR University Official Tuition Fee Structure & Merit Scholarship, Academic Year 2027-28 (fee card of 12 Dec 2026)",
+   "policy_id": "sru-fee-card-2027-28-dec-2026",
+   "data_status": "verified",
+   "program_key": "btech_cse",
+   "program": "B.Tech Computer Science & Engineering (CSE)",
+   "raw_program_name": "B.Tech CSE (AIML, Data Science, Cyber Security, Robotics and Automation, Quantum AI)",
+   "scholarship_percent": 30,
+   "scholarship_basis": "state board 92",
+   "scholarship_basis_text": "Intermediate 92%",
+   "scores_considered": [
+    {
+     "score": "Intermediate 92%",
+     "scholarship_percent": 30
+    }
+   ],
+   "tuition_first_year": "₹3,40,000",
+   "scholarship_amount_per_year": "₹1,02,000",
+   "tuition_first_year_after_scholarship": "₹2,38,000",
+   "per_semester_after_scholarship": "₹1,19,000",
+   "saving_first_year": "₹1,02,000",
+   "one_time_enrollment_fee": "₹5,000",
+   "exam_fee_per_semester": "₹2,500",
+   "other_fee_per_year": "₹15,000",
+   "has_hostel": true,
+   "hostel": {
+    "type": "AC, 2-sharing",
+    "per_year": "₹1,60,000",
+    "one_time": [
+     {
+      "item": "Hostel registration fee",
+      "amount": "₹5,000"
+     },
+     {
+      "item": "Electricity deposit (hostel)",
+      "amount": "₹10,000"
+     },
+     {
+      "item": "Caution deposit (hostel, refundable)",
+      "amount": "₹5,000"
+     }
+    ],
+    "yearly_increase_note": "The hostel fee can increase by up to ₹10,000 every year; later years here use the Year 1 hostel rate."
+   },
+   "transport_per_year": null,
+   "specialization_fee_per_year": null,
+   "concessions_applied": [],
+   "concession_first_year": null,
+   "semester_1": {
+    "items": [
+     {
+      "key": "tuition",
+      "item": "Tuition",
+      "amount": "₹1,19,000",
+      "kind": "tuition"
+     },
+     {
+      "key": "enrollment_fee",
+      "item": "Enrolment fee",
+      "amount": "₹5,000",
+      "kind": "charge"
+     },
+     {
+      "key": "other_fee",
+      "item": "Other academic / university charges",
+      "amount": "₹15,000",
+      "kind": "charge"
+     },
+     {
+      "key": "exam_fee",
+      "item": "Examination fee",
+      "amount": "₹2,500",
+      "kind": "charge"
+     },
+     {
+      "key": "hostel",
+      "item": "Hostel (AC, 2-sharing)",
+      "amount": "₹1,60,000",
+      "kind": "optional"
+     },
+     {
+      "key": "hostel_registration_fee",
+      "item": "Hostel registration fee",
+      "amount": "₹5,000",
+      "kind": "optional"
+     },
+     {
+      "key": "electricity_deposit",
+      "item": "Electricity deposit (hostel)",
+      "amount": "₹10,000",
+      "kind": "optional"
+     },
+     {
+      "key": "caution_deposit",
+      "item": "Caution deposit (hostel, refundable)",
+      "amount": "₹5,000",
+      "kind": "optional"
+     }
+    ],
+    "total": "₹3,21,500"
+   },
+   "semester_2": {
+    "items": [
+     {
+      "key": "tuition",
+      "item": "Tuition",
+      "amount": "₹1,19,000",
+      "kind": "tuition"
+     },
+     {
+      "key": "exam_fee",
+      "item": "Examination fee",
+      "amount": "₹2,500",
+      "kind": "charge"
+     }
+    ],
+    "total": "₹1,21,500"
+   },
+   "sem1_total_payable": "₹3,21,500",
+   "sem2_total_payable": "₹1,21,500",
+   "total_per_semester": "₹1,21,500",
+   "first_year_total_payable": "₹4,43,000",
+   "yearly_increase": "₹9,000",
+   "schedule": [
+    {
+     "year": 1,
+     "annual_tuition": "₹2,38,000",
+     "semesters": [
+      {
+       "semester": 1,
+       "items": [
+        {
+         "key": "tuition",
+         "item": "Tuition",
+         "amount": "₹1,19,000",
+         "kind": "tuition"
+        },
+        {
+         "key": "enrollment_fee",
+         "item": "Enrolment fee",
+         "amount": "₹5,000",
+         "kind": "charge"
+        },
+        {
+         "key": "other_fee",
+         "item": "Other academic / university charges",
+         "amount": "₹15,000",
+         "kind": "charge"
+        },
+        {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
+        },
+        {
+         "key": "hostel",
+         "item": "Hostel (AC, 2-sharing)",
+         "amount": "₹1,60,000",
+         "kind": "optional"
+        },
+        {
+         "key": "hostel_registration_fee",
+         "item": "Hostel registration fee",
+         "amount": "₹5,000",
+         "kind": "optional"
+        },
+        {
+         "key": "electricity_deposit",
+         "item": "Electricity deposit (hostel)",
+         "amount": "₹10,000",
+         "kind": "optional"
+        },
+        {
+         "key": "caution_deposit",
+         "item": "Caution deposit (hostel, refundable)",
+         "amount": "₹5,000",
+         "kind": "optional"
+        }
+       ],
+       "total": "₹3,21,500"
+      },
+      {
+       "semester": 2,
+       "items": [
+        {
+         "key": "tuition",
+         "item": "Tuition",
+         "amount": "₹1,19,000",
+         "kind": "tuition"
+        },
+        {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
+        }
+       ],
+       "total": "₹1,21,500"
+      }
+     ],
+     "total": "₹4,43,000"
+    },
+    {
+     "year": 2,
+     "annual_tuition": "₹2,47,000",
+     "semesters": [
+      {
+       "semester": 1,
+       "items": [
+        {
+         "key": "tuition",
+         "item": "Tuition",
+         "amount": "₹1,23,500",
+         "kind": "tuition"
+        },
+        {
+         "key": "other_fee",
+         "item": "Other academic / university charges",
+         "amount": "₹15,000",
+         "kind": "charge"
+        },
+        {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
+        },
+        {
+         "key": "hostel",
+         "item": "Hostel (AC, 2-sharing)",
+         "amount": "₹1,60,000",
+         "kind": "optional"
+        }
+       ],
+       "total": "₹3,01,000"
+      },
+      {
+       "semester": 2,
+       "items": [
+        {
+         "key": "tuition",
+         "item": "Tuition",
+         "amount": "₹1,23,500",
+         "kind": "tuition"
+        },
+        {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
+        }
+       ],
+       "total": "₹1,26,000"
+      }
+     ],
+     "total": "₹4,27,000"
+    },
+    {
+     "year": 3,
+     "annual_tuition": "₹2,56,000",
+     "semesters": [
+      {
+       "semester": 1,
+       "items": [
+        {
+         "key": "tuition",
+         "item": "Tuition",
+         "amount": "₹1,28,000",
+         "kind": "tuition"
+        },
+        {
+         "key": "other_fee",
+         "item": "Other academic / university charges",
+         "amount": "₹15,000",
+         "kind": "charge"
+        },
+        {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
+        },
+        {
+         "key": "hostel",
+         "item": "Hostel (AC, 2-sharing)",
+         "amount": "₹1,60,000",
+         "kind": "optional"
+        }
+       ],
+       "total": "₹3,05,500"
+      },
+      {
+       "semester": 2,
+       "items": [
+        {
+         "key": "tuition",
+         "item": "Tuition",
+         "amount": "₹1,28,000",
+         "kind": "tuition"
+        },
+        {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
+        }
+       ],
+       "total": "₹1,30,500"
+      }
+     ],
+     "total": "₹4,36,000"
+    },
+    {
+     "year": 4,
+     "annual_tuition": "₹2,65,000",
+     "semesters": [
+      {
+       "semester": 1,
+       "items": [
+        {
+         "key": "tuition",
+         "item": "Tuition",
+         "amount": "₹1,32,500",
+         "kind": "tuition"
+        },
+        {
+         "key": "other_fee",
+         "item": "Other academic / university charges",
+         "amount": "₹15,000",
+         "kind": "charge"
+        },
+        {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
+        },
+        {
+         "key": "hostel",
+         "item": "Hostel (AC, 2-sharing)",
+         "amount": "₹1,60,000",
+         "kind": "optional"
+        }
+       ],
+       "total": "₹3,10,000"
+      },
+      {
+       "semester": 2,
+       "items": [
+        {
+         "key": "tuition",
+         "item": "Tuition",
+         "amount": "₹1,32,500",
+         "kind": "tuition"
+        },
+        {
+         "key": "exam_fee",
+         "item": "Examination fee",
+         "amount": "₹2,500",
+         "kind": "charge"
+        }
+       ],
+       "total": "₹1,35,000"
+      }
+     ],
+     "total": "₹4,45,000"
+    }
+   ],
+   "not_included": [
+    "books and personal expenses",
+    "bus (optional)"
+   ],
+   "notes": [
+    "The hostel fee can increase by up to ₹10,000 every year; later years here use the Year 1 hostel rate.",
+    "Merit scholarship applies to tuition only, subject to marksheet verification."
+   ],
+   "flags": [],
+   "duration_years": 4,
+   "year_by_year": [
+    {
+     "year": 1,
+     "tuition": "₹3,40,000",
+     "after_scholarship": "₹2,38,000",
+     "per_semester": "₹1,19,000",
+     "total_payable": "₹4,43,000"
+    },
+    {
+     "year": 2,
+     "tuition": "₹3,49,000",
+     "after_scholarship": "₹2,47,000",
+     "per_semester": "₹1,23,500",
+     "total_payable": "₹4,27,000"
+    },
+    {
+     "year": 3,
+     "tuition": "₹3,58,000",
+     "after_scholarship": "₹2,56,000",
+     "per_semester": "₹1,28,000",
+     "total_payable": "₹4,36,000"
+    },
+    {
+     "year": 4,
+     "tuition": "₹3,67,000",
+     "after_scholarship": "₹2,65,000",
+     "per_semester": "₹1,32,500",
+     "total_payable": "₹4,45,000"
+    }
+   ],
+   "full_course_total": "₹17,51,000",
+   "next_scholarship_slab": {
+    "scholarship_percent": 40,
+    "requires": "State Board (10+2 / Inter) %: 98% and above",
+    "extra_saving_first_year": "₹34,000"
+   },
+   "hostel_options_per_year": {
+    "Non-AC, 4-sharing": "₹1,20,000",
+    "Non-AC, 3-sharing": "₹1,30,000",
+    "AC, 4-sharing": "₹1,35,000",
+    "AC, 3-sharing": "₹1,45,000",
+    "AC, 2-sharing": "₹1,60,000"
+   },
+   "admission_eligibility": {
+    "status": "meets_minimum",
+    "eligible": null,
+    "lowest_listed_minimum": 55.0,
+    "highest_listed_minimum": 55.0,
+    "explanation": "Your percentage is **92%**. This meets the minimum marks (**55%** in 10+2 / Intermediate) listed for **B.Tech Computer Science & Engineering (CSE)** in the 2027-28 fee card.\n\nB.Tech Computer Science & Engineering (CSE) also requires 10+2 / Intermediate with Maths, Physics and Chemistry (MPC).\n\nFinal admission depends on document verification and seat availability."
    }
   }
  }

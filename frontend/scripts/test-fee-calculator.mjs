@@ -124,7 +124,6 @@ for (const c of cases) {
   eq(inr(est.semesters[0].total), c.expect.sem1_total_payable, `${label}: semester 1 total`);
   eq(inr(est.semesters[1].total), c.expect.sem2_total_payable, `${label}: semester 2 total`);
   eq(inr(est.firstYearTotal), c.expect.first_year_total_payable, `${label}: first year total`);
-  eq(inr(est.applicationFee), c.expect.application_fee, `${label}: application fee shown separately`);
   eq(est.years.map(inr), c.years, `${label}: year by year`);
   if (c.expect.full_course_total) eq(inr(est.fullCourseTotal), c.expect.full_course_total, `${label}: full course`);
   // and a backend reply maps back to the same numbers
@@ -134,22 +133,23 @@ for (const c of cases) {
     per_semester_after_scholarship: c.expect.per_semester_after_scholarship, saving_first_year: c.expect.saving_first_year,
     semester_1: { total: c.expect.sem1_total_payable, items: [] }, semester_2: { total: c.expect.sem2_total_payable, items: [] },
     first_year_total_payable: c.expect.first_year_total_payable, full_course_total: c.expect.full_course_total,
-    application_fee: c.expect.application_fee,
   });
   eq([mapped.netYear, mapped.firstYearTotal, mapped.semesters[0].total, mapped.semesters[1].total],
      [est.netYear, est.firstYearTotal, est.semesters[0].total, est.semesters[1].total], `${label}: backend mapping`);
 }
 
-// ---- 3. the circular's worked example --------------------------------------------------------
+// ---- 3. a worked example on the fee card of 12 Dec 2026 ----------------------------------------
 {
   const p95 = parseScore(cse, "state_board", "95%");
   const est = estimateFromConfig(config, cse, matchSlab(cse, p95.examKey, p95.value), p95.examKey);
   eq(est.scholarshipPercent, 30, "95% Inter -> 30%");
   const s1 = Object.fromEntries(est.semesters[0].items.map((i) => [i.label, i.amount]));
-  eq(s1, { "Tuition": 119000, "Enrollment fee": 5000, "Other fee": 15000, "Exam fee (Year 1)": 5000 }, "Semester 1 items");
-  eq(est.semesters[1].items.map((i) => [i.label, i.amount]), [["Tuition", 119000]], "Semester 2 is tuition only");
-  eq([est.semesters[0].total, est.semesters[1].total, est.firstYearTotal], [144000, 119000, 263000], "₹1,44,000 / ₹1,19,000 / ₹2,63,000");
-  assert.notEqual(est.semesters[0].total, 131500, "never ₹1,31,500 in both semesters");
+  eq(s1, { "Tuition": 119000, "Enrolment fee": 5000, "Other academic / university charges": 15000,
+           "Examination fee": 2500 }, "Semester 1 items");
+  eq(est.semesters[1].items.map((i) => [i.label, i.amount]), [["Tuition", 119000], ["Examination fee", 2500]],
+     "Semester 2 is tuition and the examination fee");
+  eq([est.semesters[0].total, est.semesters[1].total, est.firstYearTotal], [141500, 121500, 263000],
+     "₹1,41,500 / ₹1,21,500 / ₹2,63,000");
 }
 
 console.log(`Fee calculator: ${checks} checks passed (${cases.length} backend answers compared).`);

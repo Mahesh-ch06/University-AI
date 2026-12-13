@@ -34,7 +34,7 @@ NONE_APPLY = "None of these apply"
 SHOW_FEE = "Show my final fee"
 RESUME = "↩️ Continue my fee estimate"
 HOSTEL_CHOICES = [  # (chip, key); amounts are added to the chip label from the fee data
-    ("AC 4-sharing", "ac_4"), ("AC 3-sharing", "ac_3"),
+    ("AC 4-sharing", "ac_4"), ("AC 3-sharing", "ac_3"), ("AC 2-sharing", "ac_2"),
     ("Non-AC 4-sharing", "non_ac_4"), ("Non-AC 3-sharing", "non_ac_3"),
 ]
 NO_HOSTEL = "No hostel, I'm a day scholar"
@@ -127,8 +127,8 @@ def _read_hostel(message: str) -> str | None:
     kind = "non_ac" if re.search(r"\bnon[\s-]?ac\b", low) else ("ac" if re.search(r"\bac\b|a/c", low) else None)
     if not kind:
         return None
-    share = "3" if re.search(r"(?<!\d)3\s*[- ]?(?:shar|bed|person|member|sea)", low) else "4"
-    return f"{kind}_{share}"
+    room = f"{kind}_{fees.room_sharing(low)}"
+    return room if room in fees.hostel_per_year() else None     # e.g. no Non-AC 2-sharing on the fee card
 
 
 def _cheapest_room() -> tuple[str, int]:
@@ -711,6 +711,10 @@ def _decide(message: str, state: dict | None, profile: dict, ctx: dict) -> dict 
     aw0 = (st or {}).get("awaiting") if active else None
     picked_list = fee_plan.find_concessions(msg)
     picked = picked_list[-1] if picked_list else (fee_plan.find_concession(msg) or ctx.get("fuzzy_concession"))
+    if not picked and aw0 == "concession":
+        # at the concession step a described category counts ("SR Junior College student", "my sister studies at
+        # SRU"): fee-card labels are long (12 Dec 2026), so an exact-label match alone missed these
+        picked = fee_plan.infer_concession(msg)
     if picked and not picked_list:
         picked_list = [picked]
 

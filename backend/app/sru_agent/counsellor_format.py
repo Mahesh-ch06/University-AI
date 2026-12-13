@@ -181,6 +181,8 @@ def _fee_args_from_message(message: str, profile: dict):
             kind = "ac"
         else:
             return None
-        sharing = "3" if re.search(r"(?<!\d)3[\s-]?(?:shar|bed|person|member)", low) else "4"
-        args["hostel"] = f"{kind}_{sharing}"
+        room = f"{kind}_{fees.room_sharing(low)}"
+        if room not in fees.hostel_per_year():
+            return None
+        args["hostel"] = room
     return args

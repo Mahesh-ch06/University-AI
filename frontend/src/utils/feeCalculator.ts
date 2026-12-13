@@ -102,7 +102,6 @@ export interface Estimate {
   /** Total payable per year of the course (empty when the duration is not in the fee policy). */
   years: number[];
   fullCourseTotal: number | null;
-  applicationFee: number;
   flags: string[];
   nextSlab: { percent: number; requires: string; extraSavingYear: number } | null;
 }
@@ -298,7 +297,7 @@ function nextSlabFor(program: FeeProgram, pct: number, examKey: string, current:
  * The day-scholar estimate for one scholarship %, read straight from the engine's slab row
  * (no arithmetic here). Hostel / bus estimates come from the backend (estimateFromBackend).
  */
-export function estimateFromConfig(config: FeeConfig, program: FeeProgram, scholarshipPercent: number,
+export function estimateFromConfig(_config: FeeConfig, program: FeeProgram, scholarshipPercent: number,
   examKey: string): Estimate {
   const slab = program.slabs.find((s) => s.scholarship_percent === scholarshipPercent)
     || program.slabs.find((s) => s.scholarship_percent === 0) as FeeSlab;
@@ -312,7 +311,6 @@ export function estimateFromConfig(config: FeeConfig, program: FeeProgram, schol
     firstYearTotal: slab.first_year_total,
     years: slab.years.map((y) => y.total),
     fullCourseTotal: slab.course_total,
-    applicationFee: config.charges.application_fee?.amount || 0,
     flags: [],
     nextSlab: nextSlabFor(program, slab.scholarship_percent, examKey, slab),
   };
@@ -350,7 +348,6 @@ export function estimateFromBackend(res: any): Estimate {
     firstYearTotal: rupees(res.first_year_total_payable),
     years: Array.isArray(res.year_by_year) ? res.year_by_year.map((y: any) => rupees(y.total_payable)) : [],
     fullCourseTotal: res.full_course_total ? rupees(res.full_course_total) : null,
-    applicationFee: rupees(res.application_fee),
     flags: Array.isArray(res.flags) ? res.flags : [],
     nextSlab: res.next_scholarship_slab
       ? {

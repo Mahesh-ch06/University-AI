@@ -9,13 +9,13 @@ import { expect, test, type Page } from "@playwright/test";
 import { ENGINE, engineAnswer, mockApi, settle } from "./mockApi";
 
 const DAY = ENGINE.by_hostel.none.first_year_total_payable; // ₹2,63,000
-const NON_AC_4 = ENGINE.by_hostel.non_ac_4.first_year_total_payable; // ₹3,83,000
-const NON_AC_3 = ENGINE.by_hostel.non_ac_3.first_year_total_payable; // ₹3,93,000
+const NON_AC_4 = ENGINE.by_hostel.non_ac_4.first_year_total_payable; // ₹3,98,000 (fee card 12 Dec 2026)
+const NON_AC_3 = ENGINE.by_hostel.non_ac_3.first_year_total_payable; // ₹4,08,000
 
 test.beforeAll(() => {
   // the audited regression figures, read from the engine's own answers
   expect(DAY).toBe("₹2,63,000");
-  expect(NON_AC_4).toBe("₹3,83,000");
+  expect(NON_AC_4).toBe("₹3,98,000");   // + ₹1,20,000 room, ₹5,000 registration, ₹5,000 electricity, ₹5,000 caution
 });
 
 async function openCalculator(page: Page) {

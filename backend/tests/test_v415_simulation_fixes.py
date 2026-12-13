@@ -99,7 +99,7 @@ def test_pay_question_from_a_new_student_starts_the_evaluation_not_the_final_car
 # ------------------------------------------------------------------ concessions, programmes, typos
 def test_a_group_with_several_categories_lists_them_all():
     labels = [c["label"] for c in fee_plan.concessions_for_group("is there any concession for girls?")]
-    assert labels == ["Only girl child from Telangana", "Girl Child from Outside Telangana"]
+    assert labels == ["Only girl child from Telangana (no male siblings)", "Girl students from states other than Telangana"]
     assert len(fee_plan.concessions_for_group("sports quota available?")) == 2
     assert fee_plan.concessions_for_group("any fee concession for single parent?") == []
 

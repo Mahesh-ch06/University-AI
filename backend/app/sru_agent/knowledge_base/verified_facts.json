@@ -970,14 +970,14 @@
       "fact_id": "fact.finance.pm_vidyalaxmi",
       "category": "fees",
       "academic_year": "2027-28",
-      "statement": "PM-Vidyalaxmi is a Government of India (Ministry of Education) education loan scheme, approved by the Union Cabinet on 6 November 2024 and run through banks. A student admitted on merit to a Quality Higher Education Institution (QHEI, chosen from the latest NIRF rankings and updated every year) can apply for a bank education loan with no collateral and no guarantor, covering tuition and other course expenses. The student applies for the amount actually needed: ₹7.5 lakh is not the maximum loan. For loans up to ₹7.5 lakh the Government gives the bank a 75% credit guarantee; the guarantee protects the bank and does not reduce what the student repays. Students with an annual family income up to ₹8 lakh can get 3% interest subvention on loans up to ₹10 lakh during the moratorium (course period plus one year), if they do not get another government scholarship, interest subvention or fee reimbursement. Banks state that management-quota admissions are not eligible. Students apply on the PM-Vidyalaxmi portal (https://pmvidyalaxmi.co.in/). SR University, Warangal (AISHE code U-1318) appears in the eligible-institution (QHEI) lists that banks publish under PM-Vidyalaxmi (for example State Bank of India's list of 1,451 institutions, October 2026); SR University reports that it is also in Punjab National Bank's eligible-institution list dated 2 December 2026. Being on the list makes a student eligible to apply, not certain to get a loan: the bank decides the loan, the amount and the interest rate. SR University does not sanction loans and has no verified loan tie-up with any bank.",
-      "source": "Government of India, Ministry of Education: PIB release PRID 2071134 (6 Nov 2024), PM-Vidyalaxmi Scheme Guidelines, PIB document of July 2026; PM-Vidyalaxmi portal; QHEI lists published by banks (SBI 1,451 institutions, Oct 2026; Indian Bank, Indian Overseas Bank, Canara Bank); PNB list of 2 Dec 2026 as reported by SR University. Handbook 18.",
+      "statement": "PM-Vidyalaxmi is a Government of India (Ministry of Education) education loan scheme, approved by the Union Cabinet on 6 November 2024 and run through banks. A student admitted on merit to an eligible institution (a Quality Higher Education Institution, chosen every year from the latest NIRF rankings) can apply for a bank education loan with no collateral and no guarantor, covering tuition and other course expenses. The Government gives lenders a 75% credit guarantee on these loans; the guarantee protects the bank and does not reduce what the student repays. Eligible students from lower-income families can also get interest subvention during the moratorium (course period plus one year) under the scheme's rules, if they do not get another government scholarship, interest subvention or fee reimbursement. The bank decides the loan amount from the fee structure and its own assessment; loan amounts, loan limits and income limits are not quoted here (the bank and the portal give them). Banks state that management-quota admissions are not eligible. Students apply on the PM-Vidyalaxmi portal (https://pmvidyalaxmi.co.in/). SR University, Warangal (AISHE code U-1318) appears in the eligible-institution (QHEI) lists that banks publish under PM-Vidyalaxmi (for example State Bank of India's list of October 2026); SR University reports that it is also in Punjab National Bank's eligible-institution list dated 2 December 2026. Being on the list makes a student eligible to apply, not certain to get a loan: the bank decides the loan, the amount and the interest rate. SR University does not sanction loans and has no verified loan tie-up with any bank.",
+      "source": "Government of India, Ministry of Education: PIB release PRID 2071134 (6 Nov 2024), PM-Vidyalaxmi Scheme Guidelines, PIB document of July 2026; PM-Vidyalaxmi portal; QHEI lists published by banks (SBI, Oct 2026; Indian Bank, Indian Overseas Bank, Canara Bank); PNB list of 2 Dec 2026 as reported by SR University. Handbook 18.",
       "verification_status": "verified",
       "valid_from": "2026-12-12",
       "valid_until": "2027-10-31",
       "last_audited": "2026-12-12",
       "metadata": {
-        "short": "**PM-Vidyalaxmi (Govt of India):** collateral-free, guarantor-free bank education loans for merit admissions at listed institutions; SR University (AISHE U-1318) is on the lists banks publish; apply at pmvidyalaxmi.co.in",
+        "short": "**PM-Vidyalaxmi (Govt of India):** collateral-free, guarantor-free education loans for eligible students, with a 75% government-backed credit guarantee to lenders; SR University is an eligible institution; apply at pmvidyalaxmi.co.in",
         "tags": [
           "loan",
           "loans",
@@ -1006,10 +1006,6 @@
         "scheme": "PM-Vidyalaxmi",
         "scheme_terms": {
           "credit_guarantee_percent": 75,
-          "credit_guarantee_loan_limit": 750000,
-          "subvention_percent": 3,
-          "subvention_income_limit": 800000,
-          "subvention_loan_limit": 1000000,
           "merit_admission_only": true,
           "management_quota_eligible": false
         },
@@ -1068,7 +1064,8 @@
           "documents SRU issues for a bank loan",
           "any SRU bank tie-up",
           "a copy of PNB's list dated 2 December 2026"
-        ]
+        ],
+        "answer_policy": "No loan amounts, loan limits or income limits in answers (owner, 13 Dec 2026)."
       }
     },
     {
@@ -1130,14 +1127,14 @@
       "fact_id": "fact.finance.government_assistance",
       "category": "scholarships",
       "academic_year": "2027-28",
-      "statement": "Other government help depends on the student's own eligibility. PM-USP Central Sector Interest Subsidy (CSIS), Ministry of Education: full interest subsidy during the moratorium on education loans up to ₹10 lakh for students with an annual family income up to ₹4.5 lakh studying technical or professional courses at approved NAAC-accredited institutions or NBA-accredited programmes; not available to a student who gets another central or state scholarship or fee reimbursement. Telangana ePASS (https://telanganaepass.cgg.gov.in/) handles post-matric scholarships and reimbursement of tuition fee for eligible SC, ST, BC, EBC, minority and differently abled students within the government's income limits; eligibility depends on domicile, category, income, course and admission route (management-quota seats are generally not eligible). Whether a seat at SR University qualifies for Telangana fee reimbursement, and how much, has not been verified: the Admissions Office and the ePASS portal confirm it. Students from other states check their own state's scholarship portal. Government benefits often cannot be combined: check the rules of each scheme.",
+      "statement": "Other government help depends on the student's own eligibility. PM-USP Central Sector Interest Subsidy (CSIS), Ministry of Education: full interest subsidy during the moratorium on education loans for students from lower-income families (within the scheme's income limit) studying technical or professional courses at approved NAAC-accredited institutions or NBA-accredited programmes; not available to a student who gets another central or state scholarship or fee reimbursement. Telangana ePASS (https://telanganaepass.cgg.gov.in/) handles post-matric scholarships and reimbursement of tuition fee for eligible SC, ST, BC, EBC, minority and differently abled students within the government's income limits; eligibility depends on domicile, category, income, course and admission route (management-quota seats are generally not eligible). Whether a seat at SR University qualifies for Telangana fee reimbursement has not been verified: the Admissions Office and the ePASS portal confirm it. Students from other states check their own state's scholarship portal. Government benefits often cannot be combined: check the rules of each scheme. Income limits and loan limits are not quoted here: the scheme portals give them.",
       "source": "Ministry of Education: PM-USP CSIS (myscheme.gov.in, PIB document of July 2026); Telangana ePASS portal; Handbook 18. Telangana income limits and private-university coverage differ between sources and are not stated.",
       "verification_status": "verified",
       "valid_from": "2026-12-12",
       "valid_until": "2027-10-31",
       "last_audited": "2026-12-12",
       "metadata": {
-        "short": "**Government help:** PM-USP CSIS (full loan interest subsidy during the moratorium, family income up to ₹4.5 lakh); Telangana ePASS scholarships and fee reimbursement for eligible categories (SRU coverage to be confirmed)",
+        "short": "**Other financial assistance:** PM-USP CSIS (full loan interest subsidy during the moratorium for eligible lower-income families); Telangana ePASS scholarships and fee reimbursement for eligible categories (SRU coverage to be confirmed)",
         "tags": [
           "fee reimbursement",
           "reimbursement",
@@ -1165,10 +1162,6 @@
         ],
         "aspect": "loans",
         "priority": 6,
-        "scheme_terms": {
-          "csis_income_limit": 450000,
-          "csis_loan_limit": 1000000
-        },
         "sources": [
           {
             "name": "myScheme: PM-USP CSIS",
@@ -1186,7 +1179,8 @@
         "verified_on": "2026-12-12",
         "needs_admin_confirmation": [
           "whether SR University seats are covered by Telangana fee reimbursement (RTF)"
-        ]
+        ],
+        "answer_policy": "No loan amounts, loan limits or income limits in answers (owner, 13 Dec 2026)."
       }
     },
     {

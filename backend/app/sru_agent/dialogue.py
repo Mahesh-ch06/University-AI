@@ -288,7 +288,10 @@ def _broad_program(message: str) -> tuple[str | None, bool]:
             rest = re.sub(rf"(?<![a-z]){re.escape(_norm(spec))}(?![a-z])", " ", rest)
     rest = _DEGREE_WORDS.sub(" ", rest)
     rest = re.sub(r"\b(?:b\s?sc|bsc|hons|bachelor|degree|engineering|school|department|dept)\b", " ", rest)
-    rest = _AVAILABILITY.sub(" ", rest)      # "is agriculture available at SRU?" only names the programme
+    if key:
+        # "is agriculture available at SRU?" only names the programme. Only for a named programme: "B.Tech
+        # programmes offered" (the welcome chip) asks for the B.Tech overview, not "which branch?".
+        rest = _AVAILABILITY.sub(" ", rest)
     rest = _strip_filler(rest)
     if rest:
         return None, False

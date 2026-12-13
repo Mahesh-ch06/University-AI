@@ -36,7 +36,8 @@ def test_education_loans_go_to_the_model_with_the_pm_vidyalaxmi_fact(question):
 
 def test_hostel_is_separate_from_tuition_with_card_prices():
     a = quick_facts.answer("is hostel fee included")
-    assert a and a.text.startswith("No.") and "₹1,35,000" in a.text and "Admissions Office confirms" in a.text
+    assert a and a.text.startswith("No.") and "₹1,35,000" in a.text and "fee card" in a.text
+    assert "₹1,20,000" in a.text and "₹1,60,000" in a.text and "Meals are included" in a.text
 
 
 def test_btech_duration():
@@ -110,8 +111,9 @@ def test_commerce_students_get_the_list_not_bcom_only():
 
 def test_sibling_and_girl_child_concessions_are_recognised():
     from app.sru_agent import fee_plan
-    assert fee_plan.infer_concession("sibling discount?")["label"].startswith("Real brother or sister")
-    assert fee_plan.infer_concession("single girl child scholarship")["label"] == "Only girl child from Telangana"
+    assert fee_plan.infer_concession("sibling discount?")["key"] == "alumni"      # alumni + siblings on the card
+    assert fee_plan.infer_concession("single girl child scholarship")["label"] == \
+        "Only girl child from Telangana (no male siblings)"
 
 
 # ------------------------------------------------------------------ videos: whole words, no unrelated fallback
@@ -153,7 +155,7 @@ def test_contact_number_questions_still_get_the_contacts(question):
 # ------------------------------------------------------------------ real-model audit (Gemini, 25 Nov 2026)
 def test_hospitality_is_offered_under_its_fee_card_name():
     a = quick_facts.answer("is there hotel management")
-    assert a and a.text.startswith("Yes!") and "B.Sc in Hospitality and Event Management" in a.text and "₹1,50,000" in a.text
+    assert a and a.text.startswith("Yes!") and "B.Sc. in Hospitality and Event Management" in a.text and "₹1,50,000" in a.text
 
 
 def test_robotics_lists_the_dedicated_programme_and_specialisations():

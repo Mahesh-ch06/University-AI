@@ -172,7 +172,7 @@ async def test_a_button_runs_its_fixed_flow():
     done = events[-1]
     assert done["type"] == "done" and not client.requests                    # no model needed for a button
     assert any(c.get("type") == "fee_structure_detailed" for c in done["cards"])   # the engine's own fee card
-    assert "₹1,95,000" in done["answer"]                                      # Semester 1 from the engine
+    assert "₹1,92,500" in done["answer"]                                      # Semester 1 from the engine (12 Dec 2026 card)
 
 
 # ---------------------------------------------------------------------------------- rate limits ----

@@ -1116,8 +1116,8 @@ def process_fee_flow(
 
             return {
                 "text": (
-                    "Here are the hostel charges at SR University (per year, the same for boys and girls; "
-                    "official 2027-28 fee card):\n\n"
+                    "Here are the residential hostel charges at SR University (room with meals, per year, the same "
+                    "for boys and girls; official 2027-28 fee card):\n\n"
                     + "".join(f"• **{fees.HOSTEL_LABELS[k]}**: {fees.inr(v)}/year\n" for k, v in fees.hostel_per_year().items())
                     + f"\n• Paid once: hostel registration {fees.inr(fees.charge_amount('hostel_registration_fee'))}, "
                     f"electricity deposit {fees.inr(fees.charge_amount('electricity_deposit', 'ac'))} AC / "
