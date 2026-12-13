@@ -33,11 +33,22 @@ from scripts.ingest_handbook_docs import HANDBOOK_DOCS, file_version  # noqa: E4
 REINDEX_HINT = ("re-index the handbook and commit backend/chroma_data (docs/71-handbook-index-dec-2026.md)")
 
 
+COMMITTED_FILES = ("chroma.sqlite3", "handbook.sha256")
+
+
+def _committed_copy(dst: Path) -> Path:
+    """Only the files git tracks, as a fresh checkout (CI, Render) has them: the vector segment folders that a local
+    run leaves next to chroma.sqlite3 are not committed, and a copy with them hides vectors missing from the file."""
+    dst.mkdir(parents=True)
+    for name in COMMITTED_FILES:
+        shutil.copy2(BUNDLED / name, dst / name)
+    return dst
+
+
 @pytest.fixture
 def committed_index(tmp_path):
     """A copy of the committed index: opening the original would change it on disk."""
-    copy = tmp_path / "chroma_copy"
-    shutil.copytree(BUNDLED, copy)
+    copy = _committed_copy(tmp_path / "chroma_copy")
     return chromadb.PersistentClient(path=str(copy)).get_collection(COLLECTION_NAME)
 
 
@@ -58,8 +69,7 @@ def test_no_indexed_chunk_sends_students_to_the_old_application_site(committed_i
 
 def test_the_committed_index_has_nothing_the_start_up_clean_up_would_remove(tmp_path, monkeypatch):
     """Otherwise every start deletes those chunks again from the fresh copy of the index."""
-    copy = tmp_path / "startup_copy"
-    shutil.copytree(BUNDLED, copy)
+    copy = _committed_copy(tmp_path / "startup_copy")
     monkeypatch.setattr(settings, "CHROMA_PERSIST_DIR", str(copy))
     monkeypatch.setattr(chroma, "_client", None)
     try:

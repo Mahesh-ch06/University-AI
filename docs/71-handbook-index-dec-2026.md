@@ -42,6 +42,19 @@ git add chroma_data/chroma.sqlite3 chroma_data/handbook.sha256
 The script re-embeds only files whose current version is missing from the index. It then applies the start-up fee
 clean-up and checks the result. Embedding the whole handbook (about 150 chunks) costs a fraction of a cent.
 
+### The committed file must hold every vector on its own (13 Dec 2026)
+
+Only `chroma.sqlite3` and `handbook.sha256` are committed. The vector segment folders that Chroma writes next to
+them (folders named like `0325...-b4e0-...`) stay local (`.gitignore`). Once Chroma has moved vectors from the file
+into those folders, a fresh checkout cannot find them: the 13 Dec re-index passed every test locally but failed in CI
+with `Error finding id`, and on Render the vector search would have failed the same way.
+
+So the script now also opens a copy of `chroma.sqlite3` alone, as a fresh checkout has it. If any vector is missing, it
+rewrites the file as a clean copy of every collection (same ids, texts, metadata, vectors and settings; written with
+Chroma's purge switched off, then switched back on) and checks again. `tests/test_handbook_index_current.py` now copies
+only the committed files, so a local run fails the same way CI does; `tests/test_rebuild_index_self_contained.py`
+covers the check and the clean copy. Discard the local segment folders' changes as before; never commit them.
+
 ## Open content question (for the Admissions Office)
 
 `09_verified_sru_facts.md` (hostel section) lists a ₹5,000 caution deposit and a ₹5,000 laundry fee. The 2027-28 fee
