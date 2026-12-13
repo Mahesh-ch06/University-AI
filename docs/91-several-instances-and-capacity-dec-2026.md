@@ -31,6 +31,8 @@ migration and a separate decision.
 | Health check | `/live` (process only: no database, Redis or model call). Render sends traffic only to instances that answer it and restarts one that stops answering |
 | `AI_DAILY_TURN_BUDGET` | 60,000 (kept; see "What limits capacity") |
 | Previews | off (no PR previews for the site or the backend) |
+| Max shutdown delay | 120 s (set 12 Dec 2026; Render's default is 30 s): during a deploy or restart an old instance gets up to two minutes to finish answers it is still streaming |
+| Environment | `Production` (project "My project"), **network isolation on** since 12 Dec 2026; holds `University-AI`, `University-AI-1` and the `srubuddy` site. Not "protected" (that limits changes to workspace admins) |
 
 Checked before the second instance started: the release browser journey (12th marks → scholarship → hostel → share
 → reopen) passed against two backend processes with `AGENT_LOCAL_CACHE=false` behind a round-robin proxy (39
@@ -40,29 +42,12 @@ errors in the logs.
 
 To go back to one instance: scale to 1, then set `AGENT_LOCAL_CACHE=true` and deploy (faster on one instance).
 
-## Staging (created 12 Dec 2026, not live until its keys are added)
+## Staging (created and deleted 12 Dec 2026)
 
-| Service | URL | Deploys |
-|---|---|---|
-| `University-AI-staging` (backend, smallest paid instance, 512 MB) | https://university-ai-staging.onrender.com | every merge to `main` (production stays manual) |
-| `srubuddy-staging` (static site, free) | https://srubuddy-staging.onrender.com | every merge to `main`, talks only to the staging backend |
-
-The staging backend runs `alembic upgrade head` before each deploy (Render pre-deploy command), so a migration is
-tried on staging before production. It has the production settings that are not secret, `APP_ENV=staging`, a
-2,000-turn daily budget, 10 model turns at once and CORS for the staging site only.
-
-It has no secrets yet: its first deploy built and then stopped at the migration (no database), and the service is
-**suspended** (not billed) until the owner adds, in Render → University-AI-staging → Environment:
-
-| Variable | What to use |
-|---|---|
-| `DATABASE_URL` | a **separate** database (for example a new Supabase project in Mumbai or Singapore), never the production one |
-| `REDIS_URL` | a **separate** Redis database (for example a new Upstash database). Sharing production Redis would mix staging and production chats, locks and limits |
-| `GEMINI_API_KEYS` | a key from a separate Google Cloud project if possible, so staging tests do not use the production quota |
-| `ADMIN_API_KEY` | a new long random value (24+ characters), different from production |
-
-Then "Resume service" and Manual Deploy → "Deploy latest commit". Staging is billed while it runs; suspend it in
-Render when not in use.
+A staging backend (`University-AI-staging`) and site (`srubuddy-staging`) were created, then **deleted** the same day
+at the owner's request. Staging needs its own database, Redis and Gemini key; the keys added to it were copies of
+production's, so it was never started. Production is the only environment. To test a risky change before release,
+create a staging copy again with separate keys (see git history of this page for the settings used).
 
 ## What was unsafe with several instances, and the fix
 
@@ -128,11 +113,13 @@ Known limits (not changed here):
 
 | Feature | Use here |
 |---|---|
-| Horizontal scaling / autoscaling | 2 fixed instances since 12 Dec 2026 (autoscaling not used: it follows CPU, which stays low while turns wait for Gemini) |
+| Unlimited users & services | available; the workspace has 3 services (`University-AI`, `University-AI-1`, `srubuddy`). Team members are invited in Render → Workspace Settings → Members |
+| Horizontal scaling / autoscaling | **horizontal scaling in use**: 2 fixed instances since 12 Dec 2026. Autoscaling not used: every instance above 2 is billed like another server (the owner wants no extra cost), and it follows CPU, which stays low while turns wait for Gemini. For a known peak, raise the count by hand |
 | Full-stack previews | not used: a backend preview is a billed instance and, with production settings, would write to the real database; site previews would send test chats to the production backend |
-| Isolated environments | staging backend and site (see "Staging"); its own database, Redis and keys |
-| OIDC, audit logs, AWS PrivateLink | security and administration; no capacity. PrivateLink does not apply to Supabase |
-| 25 GB bandwidth | chat text is small; enough |
+| Isolated environments | **in use**: the `Production` environment with network isolation on (12 Dec 2026), so a future test environment cannot reach production services over Render's private network |
+| OIDC authentication | not needed: it gives Render services short-lived logins to AWS, Google Cloud, Anthropic and OpenAI ([Render docs](https://render.com/docs/oidc)). SRU Buddy uses Gemini API keys, Supabase and Upstash, none of which it covers. It would matter only if the backend moved to Gemini on Vertex AI (Google Cloud) |
+| AWS PrivateLink | not needed: it is for private connections to services in your own AWS account. The database (Supabase) and Redis (Upstash) are not in the university's AWS account, so it would need PrivateLink support on their side (not checked); traffic to them is already encrypted (TLS) |
+| Workspace audit logs | on automatically with Pro: who changed which service and when (Render → Workspace Settings → Audit Logs) |
 | Health checks / zero-downtime deploys | `/live` on the backend; a new instance gets traffic only after it answers |
 
 ## Tests
