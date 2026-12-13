@@ -498,7 +498,7 @@ PLACEMENT_EXCELLENCE_CARD = {
         {"label": "Paid Internships", "value": "3,500+", "note": "Stipends up to ₹1.25L/month"},
         {"label": "Average Package", "value": "6 LPA", "note": "Across graduating cohorts"},
         {"label": "Highest Monthly Stipend", "value": "₹1.25L / mo", "note": "Microsoft (Batch 2025)"},
-        {"label": "Top Recruiting MNCs", "value": "80+", "note": "Global tech & Fortune 500 recruiters"},
+        {"label": "Recruiters", "value": "150+", "note": "Including Microsoft, Amazon and ServiceNow"},
         {"label": "Placement Support", "value": "100%", "note": "One Student–One Job + Dream option"},
     ],
     "top_mnc_offers": [

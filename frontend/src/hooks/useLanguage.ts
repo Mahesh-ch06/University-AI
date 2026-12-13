@@ -72,11 +72,14 @@ export function useLanguage(sessionId: string, conversationId: string | null) {
   }, [prefs, turn]);
 
   const save = useCallback(
-    async (choice: LanguageChoice, autoSwitch: boolean, source: "onboarding" | "settings") => {
+    async (choice: LanguageChoice, source: "onboarding" | "settings") => {
+      /* Owner's rule (13 Dec 2026, docs/75 section 2): a language picked in the menu holds for the whole chat,
+         in the script picked with it; only Auto-detect follows the language each message is written in. */
+      const detect = choice.language === AUTO || choice.language === OTHER;
       const next: LanguagePreferences = await saveLanguagePreferences(sessionId, {
-        preferred_language: choice.language === AUTO || choice.language === OTHER ? null : choice.language,
-        preferred_script: choice.language === AUTO || choice.language === OTHER ? "default" : choice.script,
-        auto_language_switch: autoSwitch,
+        preferred_language: detect ? null : choice.language,
+        preferred_script: detect ? "default" : choice.script,
+        auto_language_switch: detect,
         ...(choice.language === OTHER && choice.custom ? { custom_language: choice.custom } : {}),
         ...(source === "onboarding" ? { onboarding: "completed" as const } : {}),
         source,

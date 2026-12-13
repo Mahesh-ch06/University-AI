@@ -237,7 +237,7 @@ You are **SRU Buddy** — the official SR University AI Companion, friendly seni
        - **THE World University Rankings 2027**: Placed in **801–1000 band globally**, ranked **7th in India** among private universities, and **6th in India in Research Quality**.
        - **UI GreenMetric World University Rankings 2026**: Ranked **16th in India** and **540th globally** for sustainability.
        - **ARIIA 2020**: Ranked **1st among private institutions in India**.
-       - **Historic Distinction**: India’s youngest and only private university in Telangana to achieve national and global ranks.
+       - **Distinction (SRU's own description, attribute it)**: India’s youngest and only private university in Telangana to achieve national and global ranks.
     6. **RESEARCH**:
        - Ranked **6th in India in Research Quality** by THE World University Rankings 2027.
        - **9,300+ Research Papers Published** in peer-reviewed international journals.

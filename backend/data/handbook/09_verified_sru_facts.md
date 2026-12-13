@@ -24,7 +24,7 @@
     * **THE World University Rankings 2027**: Placed in the **801–1000 band globally**, ranked **7th in India** among private universities, and **6th in India in Research Quality**.
     * **UI GreenMetric World University Rankings 2026**: Ranked **16th among Indian institutions** and **540th globally**.
     * **ARIIA 2020**: Ranked **1st among private institutions in India**.
-    * **Distinction**: **India’s youngest and only private university in Telangana** to achieve prestigious National and Global Ranks.
+    * **Distinction (as SR University describes itself)**: India’s youngest and only private university in Telangana to achieve national and global ranks.
   - **Research & Innovation Powerhouse**:
     * **9,300+ Research Papers Published** in peer-reviewed international journals.
     * **2,700+ Patents Filed** & **159 Patents Granted**.
@@ -173,7 +173,7 @@
     - **QS World University Rankings Asia**: **19th Rank Among Private Universities in India** (701–710 Band).
     - **NIRF (National Institutional Ranking Framework)**: **91st Rank** in Engineering Category (101–150 University Category).
     - **ICAR Accreditation**: **1st Private University** to achieve ICAR accreditation in Telangana & Andhra Pradesh.
-    - **NBA Tier-I accredited** B.Tech CSE, ECE, EEE, ME and CE & **NAAC 'A' Grade**.
+    - **NBA Tier-I accredited** B.Tech CSE, ECE, EEE, ME and CE (programme accreditation). The current NAAC grade is not confirmed in these sources.
   - **Placement Department**: Centre for Student Services and Placements (CSSP).
 - **[FACT-ID: PLC-002] [STATUS: VERIFIED] [SOURCE: 05_career_and_placement_policy.md]**
   - **Placement Job Policy**: Follows strict **"One Student–One Job"** policy.

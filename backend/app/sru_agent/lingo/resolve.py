@@ -3,8 +3,9 @@
 Language, in order (spec section 6):
   1. an explicit instruction in the current message ("Explain in English", "Telugu lo cheppu");
      1b. an explicit instruction given earlier in this conversation (kept until another one, or a new chat);
-  2. the saved language when the student locked it (language lock mode);
-  3. the current message's language, when detected with confidence and automatic adaptation is on;
+  2. the language the student selected in the language menu (onboarding card or settings): it holds for the whole
+     chat, whatever language a later message is typed in (owner's rule, 13 Dec 2026; docs/75 section 2);
+  3. the current message's language, when detected with confidence (only when the menu is on Auto-detect);
   4. the conversation's active language;
   5. the saved preferred language;
   6. English.
@@ -40,7 +41,7 @@ STATE_KEYS = ("active_conversation_language", "active_response_script", "languag
 class Preferences:
     language: str | None = None          # None = auto-detect
     script: str | None = None            # None = default (Roman)
-    auto_switch: bool = True             # False = language lock mode
+    auto_switch: bool = True             # stored "Adapt automatically" flag; a selected language holds regardless
 
     @classmethod
     def from_profile(cls, profile: dict | None) -> "Preferences":
@@ -54,7 +55,10 @@ class Preferences:
 
     @property
     def locked(self) -> bool:
-        return bool(self.language) and not self.auto_switch
+        """A language selected in the menu holds for the whole chat: detection never moves it, only a request typed
+        in the chat ("English lo cheppu") does. Profiles saved before 13 Dec 2026 carry auto_language_switch=True
+        from the onboarding card, which never asked about adapting; the flag no longer unlocks a selection."""
+        return bool(self.language)
 
 
 @dataclass
@@ -148,8 +152,7 @@ def resolve(message: str, profile: dict | None = None, conv_state: dict | None =
         language, src = override["language"], "override"
     elif prefs.locked:
         language, src = prefs.language, "locked"
-    elif det.confident and det.language and (prefs.auto_switch or not prefs.language) and \
-            _switch_is_real(det, active_code or prefs.language):
+    elif det.confident and det.language and _switch_is_real(det, active_code):   # Auto-detect only
         language, src = det.language, "detected"
     elif active_code:
         language, src = active_code, "conversation"

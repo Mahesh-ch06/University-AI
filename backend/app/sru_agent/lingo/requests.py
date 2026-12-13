@@ -43,7 +43,7 @@ _VERBS = (r"(?:explain|say|tell|reply|respond|answer|speak|talk|write|continue|t
           r"describe|share|send|use|switch|change|converse|communicate|repeat)")
 _INDIC_POST = (r"(?:lo|loo|lone|lone|mein|me|mai|mei|madhe|madhye|mdhe|madhi|la|le|il|il|yil|alli|nalli|dalli|"
                r"te|vich|ma|maa|re|ot|t)")
-_INDIC_VERB = (r"(?:cheppu|cheppandi|chepu|chepandi|cheppara|chepthava|matladu|matladandi|matladu|reply|explain|"
+_INDIC_VERB = (r"(?:cheppu|cheppandi|chepu|chepandi|chep|cheppara|chepthava|matladu|matladandi|matladu|reply|explain|"
                r"batao|bataiye|bataye|bolo|boliye|samjhao|samjhaiye|likho|baat\s+karo|"
                r"sanga|sangaa|bola|sang|saanga|sollu|sollunga|pesu|pesunga|solunga|heli|helu|helri|maatadi|"
                r"parayu|parayoo|paranju|samsarikku|bolun|bolo|kaho|kahe|dasso|dass|kaho|kahiye|kuhantu|"

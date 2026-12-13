@@ -288,14 +288,15 @@ async def ensure_exemplars_seeded():
         if not collection:
             return
 
-        # Seeded answers older than the 2027-28 fee card are retired (never kept as a fallback). Only
-        # answers carrying an obsolete marker are removed, so an admin's own exemplar is never touched.
-        obsolete = ("minimum of 50% aggregate marks in Mathematics", "fee card lists fees from 50%", "60% in PCM",
-                    "laundry", "₹1,27,500 per semester", "3.70–3.90 lakh", "apply." + "sru.edu.in")
+        # Answers older than the 2027-28 fee card are retired (never kept as a fallback): every stored exemplar is
+        # scanned, and only answers carrying an obsolete marker are removed, so an admin's own exemplar is kept.
+        from app.services.exemplar_service import is_obsolete_answer
+
+        await svc.retire_obsolete()
 
         async def _current(question: str):
             match = await svc.find_matching_exemplar(question, distance_threshold=0.20)
-            if match and any(m in (match.get("answer") or "") for m in obsolete):
+            if match and is_obsolete_answer(match.get("answer")):
                 try:
                     collection.delete(where={"answer": match["answer"]})
                     return None
@@ -364,8 +365,13 @@ async def sync_persisted_exemplars() -> int:
 
         existing_ids = set((collection.get(include=[]) or {}).get("ids") or [])
         restored = 0
+        from app.services.exemplar_service import is_obsolete_answer
+
         for row in rows:
             if str(row.id) in existing_ids:
+                continue
+            if is_obsolete_answer(row.answer):      # an answer older than the 2027-28 fee card is not restored
+                logger.info("Skipped restoring an outdated verified exemplar (%s).", row.id)
                 continue
             if await svc.register_exemplar(row.id, row.question, row.answer):
                 restored += 1

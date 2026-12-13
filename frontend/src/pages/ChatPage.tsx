@@ -1511,11 +1511,10 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
 
               initial={lang.choice}
 
-              autoSwitch={lang.prefs.auto_language_switch}
 
               currentLabel={langLongLabel}
 
-              onSave={(choice, auto) => lang.save(choice, auto, "settings")}
+              onSave={(choice) => lang.save(choice, "settings")}
 
               onClose={() => lang.setShowSettings(false)}
 
@@ -1574,7 +1573,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
             {showLanguageOnboarding && !recovery && (
               <LanguageOnboardingCard
                 initial={lang.choice}
-                onSubmit={(choice) => lang.save(choice, true, "onboarding")}
+                onSubmit={(choice) => lang.save(choice, "onboarding")}
                 onSkip={lang.skip}
               />
             )}
@@ -1832,7 +1831,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
           </div>
           <div className="sru-brand-meta">
             <span className="sru-brand-title">SR UNIVERSITY</span>
-            <span className="sru-brand-sub">WARANGAL, TELANGANA • NAAC 'A' GRADE</span>
+            <span className="sru-brand-sub">WARANGAL, TELANGANA</span>
           </div>
         </div>
 
@@ -1897,8 +1896,8 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
             <span className="sru-stat-label">Green Tech Campus & Labs</span>
           </div>
           <div className="sru-stat-card">
-            <span className="sru-stat-value">NAAC 'A'</span>
-            <span className="sru-stat-label">Tier-I NBA Accredited</span>
+            <span className="sru-stat-value">NBA Tier-I</span>
+            <span className="sru-stat-label">B.Tech Programme Accreditation</span>
           </div>
         </div>
       </main>
@@ -2055,11 +2054,10 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
 
               initial={lang.choice}
 
-              autoSwitch={lang.prefs.auto_language_switch}
 
               currentLabel={langLongLabel}
 
-              onSave={(choice, auto) => lang.save(choice, auto, "settings")}
+              onSave={(choice) => lang.save(choice, "settings")}
 
               onClose={() => lang.setShowSettings(false)}
 
@@ -2120,7 +2118,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
                 {showLanguageOnboarding && !recovery && (
                   <LanguageOnboardingCard
                     initial={lang.choice}
-                    onSubmit={(choice) => lang.save(choice, true, "onboarding")}
+                    onSubmit={(choice) => lang.save(choice, "onboarding")}
                     onSkip={lang.skip}
                   />
                 )}

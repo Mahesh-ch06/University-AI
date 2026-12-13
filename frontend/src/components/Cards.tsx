@@ -500,7 +500,7 @@ export function PlacementHighlightsCard({ card }: CardProps) {
     { label: "Paid Internships", value: "3,500+", note: "Stipends to ₹1.25L/mo" },
     { label: "Average CTC", value: "6 LPA", note: "Cohort Average" },
     { label: "Highest Stipend", value: "₹1.25L / mo", note: "Microsoft (Batch 2025)" },
-    { label: "Top Recruiting MNCs", value: "80+", note: "Fortune 500 & tech leaders" },
+    { label: "Recruiters", value: "150+", note: "Including Microsoft, Amazon and ServiceNow" },
     { label: "Placement Support", value: "100%", note: "One Student–One Job" },
   ];
 
