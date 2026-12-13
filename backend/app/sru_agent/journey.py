@@ -25,13 +25,13 @@ from . import memory
 ACADEMIC_KEYS = (
     "board", "board_label", "board_key", "academic_stage", "stage_label", "is_projected", "raw_marks",
     "max_marks", "percent", "marks_confirmed", "stream", "admission_route", "route_label", "eapcet_rank",
-    "jee_percentile", "ib_score", "no_entrance", "degree_percent", "scholarship_percent",
+    "jee_percentile", "ib_score", "no_entrance", "degree_percent", "scholarship_percent", "jee_rank",
 )
 # What is kept for one-tap reuse in a later conversation (small enough for one database row).
 # degree_percent: a PG applicant's qualifying-degree marks (kept apart from the 12th marks in `percent`; Dec 2026
 # audit, finding 10: it was missing here, so an MCA applicant's degree % was lost when they opened another chat).
 _SAVED_KEYS = ("board_key", "academic_stage", "raw_marks", "max_marks", "percent", "stream",
-               "admission_route", "eapcet_rank", "jee_percentile", "ib_score", "degree_percent")
+               "admission_route", "eapcet_rank", "jee_percentile", "ib_score", "degree_percent", "jee_rank")
 
 _BOARD_LABELS = {
     "ts_state_board": ("state_board", "Telangana Intermediate (TSBIE)"),

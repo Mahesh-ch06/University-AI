@@ -388,9 +388,9 @@ def agriculture_family_note(message: str) -> str | None:
         return None
     return ("AGRICULTURE PROGRAMMES (official " + config.ADMISSION_YEAR + " fee card): " + "; ".join(names) + ". "
             "When the student asks which or how many agriculture courses SRU has, name all of these (for M.Sc. only "
-            "the agriculture specialisations). B.Tech CSE with AI & Precision Agriculture is an engineering "
-            "specialisation, not an agriculture degree: mention it only as a related option. SR University offers "
-            "B.Sc. (Hons.) Agriculture: never say it is not offered.")
+            "the agriculture specialisations). These are the only agriculture programmes on the card (B.Tech Food "
+            "Technology is an engineering programme). SR University offers B.Sc. (Hons.) Agriculture: never say it "
+            "is not offered.")
 
 
 def is_loan_question(message: str) -> bool:
@@ -421,14 +421,13 @@ def situation_note(message: str) -> str | None:
                 "criticise other institutions; no apply links unless asked.")
     from .lingo.normalize import mentions_icar
     if mentions_icar(message):
-        # 12 Dec 2026 chats: "ICAR is not for pure B.Sc Agriculture; it is for B.Tech CSE with AI & Precision
-        # Agriculture" (wrong), and "I car" answered with the campus vehicle rules.
+        # 12 Dec 2026 chats: "ICAR is not for pure B.Sc Agriculture; it is for a B.Tech programme" (wrong), and
+        # "I car" answered with the campus vehicle rules.
         return ("ICAR (the student may type 'I car' or 'iccar'): the Indian Council of Agricultural Research's National "
                 "Agricultural Education Accreditation Board (NAEAB) accredited SR University's School of Agriculture "
                 "and its B.Sc. (Hons.) Agriculture programme, valid for five years from 16 March 2026 (VERIFIED FACTS). "
                 "It is an accreditation for agricultural education: it covers B.Sc. (Hons.) Agriculture and does NOT "
-                "apply to any B.Tech programme (B.Tech CSE with AI & Precision Agriculture is an engineering programme) "
-                "or to other schools. The sources do not say whether M.Sc. Agriculture is accredited separately: say "
+                "apply to any B.Tech programme or to other schools. The sources do not say whether M.Sc. Agriculture is accredited separately: say "
                 "that could not be verified. Never say the accreditation is not for B.Sc. Agriculture.")
     if _RECOMMEND_ASK.search(message or ""):
         return ("THE STUDENT WANTS YOUR RECOMMENDATION: never refuse ('As an AI I cannot choose'). If this chat does not "

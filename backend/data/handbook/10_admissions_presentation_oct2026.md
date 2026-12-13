@@ -24,36 +24,14 @@
 
 ---
 
-## 2. Programs Offered (100+ programs in UG, PG & Ph.D.)
+## 2. Programs offered (superseded for 2027-28)
 
-### School of Computer Science & Artificial Intelligence
-* **B.Tech**: Computer Science and Engineering; CSE (Artificial Intelligence & Machine Learning); CSE (Cybersecurity); CSE (Data Science); CSE (Gaming & AR/VR); CSE (Robotics and Automation).
-* **BCA**: Bachelor of Computer Applications | Cloud Computing.
-* **B.Sc. (Hons)**: Computer Science; Data Science; Statistics and Computer Science; Mathematics and Computer Science.
-* **M.Tech**: Computer Science and Engineering; Artificial Intelligence & Machine Learning; Data Science.
-* **M.Sc.**: Computer Science; Computer Science with AI & ML; Applied Mathematics.
-* **MCA**: Master of Computer Applications.
-* **Ph.D.** (full time / part time) in all specializations.
-
-### School of Engineering
-* **B.Tech**: Electronics & Communication Engineering (ECE); ECE (AI & ML); ECE (VLSI Design); Electrical and Electronics Engineering (EEE); EEE (Renewable Energy); EEE (Robotics and Automation); EEE (Electric Vehicle); Mechanical Engineering (ME); ME (Robotics and Automation); ME (Smart Manufacturing); Civil Engineering.
-* **M.Tech**: ECE (Embedded Systems); ECE (Electronic Design Technology); ECE (VLSI); EEE (Power Electronics); ME (Advanced Manufacturing Systems); CE (Construction Technology and Management).
-
-### School of Sciences and Humanities
-* **B.Sc. (Honours)**: Physics; Chemistry; Psychology; Forensic Science; Cognitive Science.
-* **M.Sc.**: Biochemistry; Microbiology; Physics; Chemistry.
-* **M.A.**: English.
-
-### Astra School of Business
-* **BBA** specializations: Fintech; AI & Data Science; Digital Marketing; Supply Chain and Logistics Management; Business Analytics; Marketing; Healthcare Management; Human Resources Analytics; Family Business and Entrepreneurship; International Business.
-* **MBA** specializations: Marketing; Human Resources Analytics; Digital Marketing; Supply Chain and Logistics Management; Healthcare Management; Fintech; Family Business and Entrepreneurship; International Business.
-
-### School of Agriculture
-* **B.Sc. (Hons.)** Agriculture.
-* **M.Sc. Agriculture**: Entomology; Genetics and Plant Breeding; Agronomy; Horticulture; Agricultural Extension.
-
-### School of Design
-* **B.Des.** Interior Design; **D.Des.** Fashion Design.
+The October 2026 presentation showed a longer programme list (100+ programmes across UG, PG and Ph.D.). For the
+2027-28 admissions the **official fee card of 12 December 2026 is the list of programmes offered**: see
+"Programmes offered for 2027-28" in the Curricula & Course Structures handbook (section 8). Programmes in the
+presentation that are not on the fee card (for example B.Sc. Psychology or Forensic Science, M.Sc. Physics,
+Chemistry, Biochemistry or Microbiology, M.A. English, CSE Gaming & AR/VR, BBA / MBA Healthcare Management or
+International Business) are not on the 2027-28 fee card; the Admissions Office confirms anything not listed there.
 
 ---
 

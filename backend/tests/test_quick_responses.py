@@ -41,11 +41,12 @@ async def test_next_gen_tech_programs_quick_response():
     done = [e for e in events if e["type"] == "done"][0]
     answer = done["answer"]
 
-    # Must contain all 4 programs and their briefs
-    assert "Artificial Intelligence & Robotics" in answer
-    assert "AI & Precision Agriculture" in answer
-    assert "Robotics & Automation" in answer
+    # The programmes as the 2027-28 fee card names them (13 Dec 2026). "B.Tech CSE - AI & Precision Agriculture"
+    # is not on the card, so it must not be offered.
+    assert "B.Tech in AI and Robotics" in answer
+    assert "Robotics and Automation" in answer
     assert "Quantum AI" in answer
+    assert "Precision Agriculture" not in answer
     assert "₹4,00,000 / year" in answer
     assert "₹3,40,000 / year" in answer
     assert any("AI & Robotics" in s for s in done["suggestions"])
@@ -142,12 +143,12 @@ async def test_all_programs_quick_response():
     done = [e for e in events if e["type"] == "done"][0]
     answer = done["answer"]
 
-    # Must list all 6 schools + degrees
-    assert "School of Computer Science & Artificial Intelligence" in answer
-    assert "School of Engineering" in answer
-    assert "Astra School of Business" in answer
-    assert "School of Agriculture" in answer
-    assert "School of Design" in answer
-    assert "School of Sciences & Humanities" in answer
-    assert "Doctoral Studies & Research" in answer
+    # Exactly the programmes on the 2027-28 fee card, grouped by field (13 Dec 2026: older lists dropped),
+    # plus the Ph.D., which is offered but not on the fee card.
+    assert "2027–28 fee card" in answer
+    for name in ("B.Tech CSE (AIML", "B.Sc. (Hons.) Agriculture", "B.Des (Interior Design, Fashion Design)",
+                 "BCA", "MCA", "MBA (Finance", "B.Sc. in Hospitality and Event Management", "M.Tech CSE", "Ph.D."):
+        assert name in answer, name
+    for gone in ("M.A. English", "Precision Agriculture", "Cloud Computing"):
+        assert gone not in answer, gone
     assert "Fee Structure 2027-28" in done["suggestions"]

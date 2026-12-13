@@ -74,16 +74,17 @@
       "fact_id": "fact.rankings.nirf_engineering_2025",
       "category": "rankings",
       "academic_year": "2027-28",
-      "statement": "NIRF 2025 ranked SR University 91st in India in the Engineering category, marking 4 consecutive years in India's Top 100 engineering institutions.",
-      "source": "National Institutional Ranking Framework (NIRF) 2025, Ministry of Education, Govt of India",
+      "statement": "NIRF 2025 ranked SR University 91st in India in the Engineering category, marking 4 consecutive years in India's Top 100 engineering institutions, and placed it in the 101-150 rank band in the University category.",
+      "source": "National Institutional Ranking Framework (NIRF) 2025, Ministry of Education, Govt of India; University-category band as printed on the SR University Official Fee Structure & Merit Scholarship fee card 2027-28 (12 Dec 2026)",
       "verification_status": "verified",
       "valid_from": "2025-06-01",
       "valid_until": "2027-06-30",
       "last_audited": "2026-11-23",
       "metadata": {
         "nirf_engineering_rank": 91,
+        "nirf_university_band": "101-150",
         "consecutive_years_top_100": 4,
-        "short": "**NIRF 2025:** **91st in India in Engineering** — Top 100 for four years in a row (98 → 98 → 91)",
+        "short": "**NIRF 2025:** **91st in India in Engineering** — Top 100 for four years in a row (98 → 98 → 91); **101-150 band in the University category**",
         "tags": [
           "nirf",
           "national",
@@ -93,7 +94,9 @@
           "ranked",
           "top 100",
           "india",
-          "government"
+          "government",
+          "university category",
+          "101-150"
         ],
         "aspect": "rankings",
         "priority": 9,

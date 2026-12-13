@@ -26,7 +26,7 @@ for every student, with or without a scholarship.
 | **B.Tech Engineering Physics with AI, Robotics & Space / B.Tech Applied Chemistry with AI, Nanorobotics & Drug Discovery** | **₹2,00,000** | ₹1,80,000 | ₹1,70,000 | ₹1,60,000 | ₹1,50,000 | ₹1,40,000 | ₹1,20,000 | ₹6,000 | 4 years |
 | **B.Tech International Engineering Programme (IEP): CSE / ECE** | **₹3,40,000** | ₹3,06,000 | ₹2,89,000 | ₹2,72,000 | ₹2,55,000 | ₹2,38,000 | ₹2,04,000 | ₹10,000 | 4 years |
 | **B.Sc. (Hons.) Agriculture (ICAR-accredited)** | **₹2,00,000** | ₹1,80,000 | ₹1,70,000 | ₹1,60,000 | ₹1,50,000 | ₹1,40,000 | ₹1,20,000 | ₹6,000 | 4 years |
-| **B.Des (Design)** | **₹2,10,000** | ₹1,89,000 | ₹1,78,500 | ₹1,68,000 | ₹1,57,500 | ₹1,47,000 | ₹1,26,000 | ₹6,000 | 4 years |
+| **B.Des (Interior Design, Fashion Design)** | **₹2,10,000** | ₹1,89,000 | ₹1,78,500 | ₹1,68,000 | ₹1,57,500 | ₹1,47,000 | ₹1,26,000 | ₹6,000 | 4 years |
 | **BBA** | **₹1,50,000** | ₹1,35,000 | ₹1,27,500 | ₹1,20,000 | ₹1,12,500 | ₹1,05,000 | ₹90,000 | ₹4,000 | 3 years |
 | **B.Sc. in Hospitality and Event Management** | **₹1,50,000** | ₹1,35,000 | ₹1,27,500 | ₹1,20,000 | ₹1,12,500 | ₹1,05,000 | ₹90,000 | ₹4,000 | ask Admissions |
 | **BBA (Finance, Operations, HR, Business Analytics, Marketing)** | **₹2,00,000** | ₹1,80,000 | ₹1,70,000 | ₹1,60,000 | ₹1,50,000 | ₹1,40,000 | ₹1,20,000 | ₹6,000 | 3 years |
@@ -118,7 +118,7 @@ split equally between the semesters → charges placed by the policy → semeste
 | B.Tech Engineering Physics with AI, Robotics & Space / B.Tech Applied Chemistry with AI, Nanorobotics & Drug Discovery | 50% | ₹1,00,000 | ₹1,22,500 | ₹1,02,500 | ₹2,25,000 | ₹9,21,000 |
 | B.Tech International Engineering Programme (IEP): CSE / ECE | 50% | ₹1,70,000 | ₹1,92,500 | ₹1,72,500 | ₹3,65,000 | ₹15,05,000 |
 | B.Sc. (Hons.) Agriculture (ICAR-accredited) | 50% | ₹1,00,000 | ₹1,22,500 | ₹1,02,500 | ₹2,25,000 | ₹9,21,000 |
-| B.Des (Design) | 50% | ₹1,05,000 | ₹1,27,500 | ₹1,07,500 | ₹2,35,000 | ₹9,61,000 |
+| B.Des (Interior Design, Fashion Design) | 50% | ₹1,05,000 | ₹1,27,500 | ₹1,07,500 | ₹2,35,000 | ₹9,61,000 |
 | BBA | 50% | ₹75,000 | ₹97,500 | ₹77,500 | ₹1,75,000 | ₹5,27,000 |
 | B.Sc. in Hospitality and Event Management | 50% | ₹75,000 | ₹97,500 | ₹77,500 | ₹1,75,000 | n/a |
 | BBA (Finance, Operations, HR, Business Analytics, Marketing) | 50% | ₹1,00,000 | ₹1,22,500 | ₹1,02,500 | ₹2,25,000 | ₹6,83,000 |

@@ -27,7 +27,7 @@ PREFIX = "agent."
 DURABLE_KEYS = ("name", "phone", "program_interest", "percent", "board", "board_label",
                 "board_key", "academic_stage", "stage_label", "raw_marks", "max_marks",
                 "is_projected", "admission_route", "route_label", "scholarship_percent",
-                "last_active_at", "eapcet_rank", "jee_percentile", "ib_score", "city",
+                "last_active_at", "eapcet_rank", "jee_percentile", "ib_score", "city", "jee_rank",
                 "is_parent", "language", "phone_saved", "last_lead_id", "last_lead_type",
                 "last_lead_key", "open_request",
                 # False in a session started with "Start afresh": the name is on file for the contact form

@@ -141,6 +141,12 @@ def _read_entrance(message: str, awaiting: str | None) -> dict:
     """{'eapcet_rank': 18500} / {'jee_percentile': 96.5} from what the student typed (or {})."""
     low = (message or "").lower().replace(",", "")
     out = {}
+    from .fee_intake import read_jee_rank
+    jee_rank = read_jee_rank(message)
+    if jee_rank:              # "JEE Main rank 850": a JEE rank, never an EAPCET rank or a percentile (13 Dec 2026)
+        out["jee_rank"] = jee_rank[0]
+        a, b = jee_rank[1]
+        low = low[:a] + " " + low[b:]
     m = re.search(r"\b(?:eapcet|eamcet|emcet|ts\s*eapcet|ap\s*eapcet)\b\D{0,20}(\d{1,6})\b", low) \
         or re.search(r"\brank\D{0,10}(\d{1,6})\b|\b(\d{1,6})\s*(?:th\s+)?rank\b", low)
     if m:

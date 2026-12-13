@@ -298,88 +298,151 @@ def _one_contact_detail(message: str, span: str, hours: str) -> str | None:
 
 
 # ------------------------------------------------------------------ programmes
-_NOT_OFFERED = [(r"\bpharm\w*|\bpharm\.?\s?d\b", "Pharmacy (B.Pharm / Pharm.D)"),
-                (r"\bmbbs\b|\bmedicine\b|\bmedical\s+(?:course|degree|seat)|\bbds\b|\bdental\b", "MBBS / medicine"),
-                (r"\blaw\b|\bllb\b|\bba\s*llb\b", "Law (LLB)"),
-                (r"\bb\.?\s?arch\b|\barchitecture\b", "Architecture (B.Arch)"),
-                (r"\bnursing\b", "Nursing"),
-                (r"\bonline\s+(?:course|degree|programme|program)s?\b|\bdistance\s+(?:education|learning|course)",
-                 "Online / distance programmes")]
+# 13 Dec 2026 (owner): "if we have it, it should mention we have it ... without, it should not". Whether a programme
+# is offered is read from the fee card by programme_catalogue; the old fixed "not offered" list and its pivots are gone.
+_RELATED = {"bsc_agri": ("msc:agri", "mba_agri"), "mba": ("mba_agri",), "mba_agri": ("mba",),
+            "bba": ("bba_specialised",), "bba_specialised": ("bba",)}
+_DEGREE_NAMES = {"btech": "B.Tech", "bsc": "B.Sc"}
+
+
+def _card_names(key: str) -> list[str]:
+    """A card entry's programme name(s): "B.Tech Engineering Physics ... / B.Tech Applied Chemistry ..." is two."""
+    name = (_data()["programs"].get(key) or {}).get("name") or fees.short_name(key)
+    parts = [p.strip() for p in name.split(" / ")]
+    first = parts[0].split(" ")[0]
+    return parts if len(parts) > 1 and all(p.split(" ")[0] == first for p in parts) else [name]
 
 
 def _programme_list() -> str:
     groups = {"B.Tech": [], "Other UG": [], "PG": []}
     for k, p in _data()["programs"].items():
-        name = fees.short_name(k)
+        names = _card_names(k) if " / " in (p.get("name") or "") else [fees.short_name(k)]
         if k.startswith("btech_"):
-            groups["B.Tech"].append(name.replace("B.Tech ", ""))
+            groups["B.Tech"] += [n.replace("B.Tech ", "") for n in names]
         elif p.get("level") == "pg":
-            groups["PG"].append(name)
+            groups["PG"] += [fees.short_name(k)]
         else:
-            groups["Other UG"].append(name)
+            groups["Other UG"] += names
     return (f"• **B.Tech:** {', '.join(dict.fromkeys(groups['B.Tech']))}\n"
             f"• **Other undergraduate:** {', '.join(dict.fromkeys(groups['Other UG']))}\n"
             f"• **Postgraduate:** {', '.join(dict.fromkeys(groups['PG']))}, and Ph.D.")
 
 
-_NOT_OFFERED_PIVOTS = {
-    "Pharmacy (B.Pharm / Pharm.D)": (
-        "For biology, healthcare, and drug-discovery careers, SRU offers **B.Tech Biotechnology with AI**, "
-        "**B.Tech Applied Chemistry (with AI, Nanorobotics & Drug Discovery)**, **B.Tech Food Technology**, and "
-        "**B.Sc Agriculture (ICAR-accredited)** (or **M.Sc** in life sciences for PG).\n\n"
-        "Would you like to check eligibility or fees for one of these programmes?",
-        ["B.Tech Biotechnology fees", "B.Sc Agriculture details", "Programmes for BiPC", "Check my eligibility"],
-    ),
-    "MBBS / medicine": (
-        "For biology, healthcare, and life-science careers, SRU offers **B.Tech Biotechnology with AI**, "
-        "**B.Tech Applied Chemistry (with AI, Nanorobotics & Drug Discovery)**, **B.Tech Food Technology**, and "
-        "**B.Sc Agriculture (ICAR-accredited)** — with BiPC / PCB eligibility on Biotechnology, Applied Chemistry, "
-        "and Agriculture.\n\nWould you like to check eligibility or fees for one of these programmes?",
-        ["Programmes for BiPC", "B.Tech Biotechnology fees", "B.Sc Agriculture details", "Check my eligibility"],
-    ),
-    "Nursing": (
-        "For biology and health-science careers, SRU offers **B.Tech Biotechnology with AI**, "
-        "**B.Tech Food Technology**, **B.Tech Applied Chemistry (Drug Discovery)**, and **B.Sc Agriculture "
-        "(ICAR-accredited)**.\n\nWould you like to explore one of these options?",
-        ["Programmes for BiPC", "B.Tech Biotechnology fees", "Check my eligibility"],
-    ),
-    "Architecture (B.Arch)": (
-        "For design and built-environment careers, SRU offers **B.Des (Design)** and **B.Tech Civil "
-        "Engineering**.\n\nWould you like fees or eligibility for B.Des or B.Tech Civil?",
-        ["B.Des programme & fees", "B.Tech Civil Engineering fees", "Check my eligibility"],
-    ),
-    "Law (LLB)": (
-        "For management, corporate governance, tech, or interdisciplinary careers, SRU offers **BBA**, **B.Com.**, "
-        "**B.Des**, **BCA**, **B.Tech**, and postgraduate **MBA**, **MCA**, **M.Tech**, and **M.Sc** programmes.\n\n"
-        "Which field are you considering?",
-        ["BBA programme & fees", "MBA programme & fees", "B.Com details", "Talk to a counsellor"],
-    ),
-    "Online / distance programmes": (
-        "SRU offers **full-time on-campus UG and PG programmes** (including **B.Tech**, **BBA**, **B.Com.**, "
-        "**B.Des**, **B.Sc**, **MBA**, **MCA**, **M.Tech**, and **M.Sc**) with optional hostel and bus transport.\n\n"
-        "Which field would you like to explore?",
-        ["Explore UG programmes", "Explore PG programmes", "Hostel & campus life", "Talk to a counsellor"],
-    ),
-}
+def _spec_home(key: str, spec: str) -> str:
+    """Where a specialisation sits in a card name: "M.Tech CSE" for Data Science, "M.Sc. Agriculture" for Horticulture."""
+    name = (_data()["programs"].get(key) or {}).get("name") or ""
+    for m in re.finditer(r"([^,()/]+?)\s*\(([^()]*)\)", name):
+        if spec in [s.strip() for s in m.group(2).split(",")]:
+            head = m.group(1).strip().rstrip(":")
+            degree = fees.short_name(key).split(" ")[0]
+            return head if head.startswith(degree.split(".")[0]) else f"{degree} {head}"
+    return fees.short_name(key)
 
 
-def _not_offered(message: str) -> QuickAnswer | None:
-    low = (message or "").lower()
-    hit = next((label for rx, label in _NOT_OFFERED if re.search(rx, low)), None)
+def _not_on_card_answer(message: str) -> QuickAnswer | None:
+    from . import programme_catalogue as pc
+    hit = pc.not_on_card(message)
     if not hit:
         return None
-    pivot = _NOT_OFFERED_PIVOTS.get(hit)
-    if pivot:
-        detail, chips = pivot
-        return QuickAnswer(
-            f"**{hit}** isn't among the programmes on SR University's {config.ADMISSION_YEAR} fee card. {detail}",
-            chips,
-        )
-    return QuickAnswer(
-        f"**{hit}** isn't among the programmes on SR University's {config.ADMISSION_YEAR} fee card. What SRU offers:\n\n"
-        f"{_programme_list()}",
-        ["Programmes for MPC", "Programmes for BiPC", "Calculate my fee"],
-    )
+    year = config.ADMISSION_YEAR
+    verb = "aren't" if hit.plural else "isn't"
+    text = (f"**{hit.label}** {verb} listed as a separate programme or specialisation on SR University's {year} fee card."
+            if hit.kind == "specialisation" else
+            f"**{hit.label}** {verb} among the programmes on SR University's {year} fee card.")
+    if hit.lead:
+        text += f" {hit.lead}"
+    if re.search(r"\b(?:fees?|cost|tuition|eligib\w*|seats?|cut\s*-?\s*off|admission)\b", message or "", re.I):
+        text += f" There's no fee or seat information for it to quote; the Admissions Office ({_phone()}) can confirm."
+    if not hit.alternatives:
+        return QuickAnswer(f"{text} What SRU offers:\n\n{_programme_list()}",
+                           ["Programmes for MPC", "Programmes for BiPC", "Calculate my fee"])
+    names = [pc.display_name(a) for a in hit.alternatives]
+    chips = list(dict.fromkeys(f"{pc.chip_name(a)} fees" for a in hit.alternatives))
+    closest = "the closest programme SRU offers is" if len(names) == 1 else "the closest programmes SRU offers are"
+    text += (f" For {hit.career}, {closest} {pc.join_names(names)}.\n\n"
+             "Would you like the fees or eligibility for " + ("it?" if len(names) == 1 else "one of these?"))
+    return QuickAnswer(text, chips[:2] + ["Talk to a counsellor"])
+
+
+def _offered_answer(message: str) -> QuickAnswer | None:
+    """"Do you have agriculture?": yes, with the card's name, duration and specialisations (nothing else)."""
+    from . import programme_catalogue as pc
+    if not pc.is_availability_question(message):
+        return None
+    got = pc.offered(message)
+    if not got:
+        return None
+    progs, year = _data()["programs"], config.ADMISSION_YEAR
+    key = got.keys[0]
+    short = pc.chip_name(key)
+    if got.spec_miss:
+        spec, others = got.spec_miss
+        offered = ", ".join(fees.specialisations(key)) or "none"
+        return QuickAnswer(f"**{short}** doesn't list **{spec}** as a specialisation on SR University's {year} fee card "
+                           f"(its specialisations: {offered}). **{spec}** is listed under {pc.join_names(others)}.\n\n"
+                           "Would you like the fees for one of these?",
+                           [f"{others[0]} fees" if others else "Programmes offered", f"{short} fees", "Talk to a counsellor"])
+    if got.unlisted_alias:
+        return QuickAnswer(f"SR University offers **{pc.display_name(key)}**. The {year} fee card doesn't name "
+                           f"**{pc.alias_label(got.unlisted_alias)}** separately under it, so the Admissions Office confirms "
+                           f"what the programme covers ({_phone()}).",
+                           [f"{short} fees", f"{short} eligibility", "Talk to a counsellor"])
+    if got.degree and not re.match(r"\s*(?:do|does|is|are|any|can|will|have|has)\b", message or "", re.I) \
+            and re.search(r"\b(?:programmes?|programs?|courses?|branches)\b", message or "", re.I):
+        return None    # "B.Tech programmes offered" (welcome chip) is a listing request: the programme overview answers it
+    if got.degree:
+        names = [pc.display_name(k, full=True) if len(_card_names(k)) == 1 else n
+                 for k in got.keys for n in _card_names(k)]
+        label = _DEGREE_NAMES.get(got.degree, got.degree)
+        return QuickAnswer(f"Yes. SR University offers these **{label}** programmes on its {year} fee card:\n\n• "
+                           + "\n• ".join(dict.fromkeys(names)) + "\n\nWhich one would you like to know about?",
+                           [pc.chip_name(k) for k in got.keys[:3]])
+    if got.specialisation and len(got.keys) > 1:
+        spec = got.specialisation
+        listing = [k for k in got.keys if k in progs and spec in fees.specialisations(k)]
+        named = [k for k in got.keys if k not in listing]
+        parts = []
+        if named:
+            parts.append(f"SR University offers {pc.join_names([pc.display_name(k) for k in named])}")
+        homes = pc.join_names([_spec_home(k, spec) for k in listing])
+        parts.append(f"**{spec}** is a specialisation of {homes}" if listing else "")
+        text = "Yes. " + (", and ".join(p for p in parts if p)) + f" ({year} fee card)."
+        return QuickAnswer(text + "\n\nWhich one would you like the fees or eligibility for?",
+                           [f"{pc.chip_name(k)} fees" for k in got.keys[:2]] + ["Talk to a counsellor"])
+    part = pc.part_named(pc.real_key(key), message) if len(got.keys) == 1 else None
+    key = pc.real_key(key)
+    short = pc.chip_name(part or key)
+    p = progs[key]
+    years = p.get("duration_years")
+    if got.specialisation and part == "msc:cs":
+        text = f"Yes, SR University offers **{pc.display_name(part)}**"
+    elif got.specialisation:
+        text = (f"Yes. SR University offers **{_spec_home(key, got.specialisation)}** with the "
+                f"**{got.specialisation}** specialisation ({year} fee card)")
+    elif pc.unlisted_subject(key, message):
+        subject = pc.unlisted_subject(key, message)
+        listed = p["name"].replace("M.Tech ", "", 1) if key == "mtech" else ", ".join(fees.specialisations(key))
+        return QuickAnswer(f"SR University offers **{short}** with these specialisations on its {year} fee card: "
+                           f"{listed}. **{subject}** isn't among them, so the Admissions Office ({_phone()}) can confirm "
+                           "whether it is covered.\n\nWould you like the fees for one of these?",
+                           [f"{short} fees", f"{short} eligibility", "Talk to a counsellor"])
+    elif key == "mtech":
+        text = f"Yes, SR University offers **M.Tech** in these specialisations: {p['name'].replace('M.Tech ', '', 1)}"
+    elif part:
+        text = f"Yes, SR University offers **{pc.display_name(part)}**"
+    elif len(_card_names(key)) > 1 or not fees.specialisations(key):
+        text = f"Yes, SR University offers {pc.join_names(_card_names(key))}"
+    else:
+        text = (f"Yes, SR University offers **{short}**, with these specialisations on the {year} fee card: "
+                f"{', '.join(fees.specialisations(key))}")
+    text += (f". {'They are' if len(_card_names(key)) > 1 and not part else 'It is'} **{years}-year** "
+             f"programme{'s' if len(_card_names(key)) > 1 and not part else ''}." if years else ".").replace("is **", "is a **")
+    text = text.replace(".**.", ".**")                 # "**B.Com.**." -> "**B.Com.**"
+    related = [pc.display_name(a) for a in _RELATED.get(key, ()) if pc.real_key(a) in progs]
+    if related:
+        text += f" The card also lists {pc.join_names(related)}."
+    return QuickAnswer(text + "\n\nWould you like the fees or eligibility for it?",
+                       [f"{short} fees", f"{short} eligibility", "Talk to a counsellor"])
 
 
 def _duration(message: str) -> QuickAnswer | None:
@@ -853,6 +916,8 @@ def _wifi(message: str) -> QuickAnswer | None:
 
 
 def _vehicles(message: str) -> QuickAnswer | None:
+    if re.search(r"\belectric(?:al)?\s+vehicles?\b|\bev\s+(?:course|speciali[sz]ation|branch)", message or "", re.I):
+        return None       # "electric vehicles course" is B.Tech EEE's specialisation, not the campus vehicle rule
     if not _lines("01_campus_life_and_facilities.md", "Motorized vehicles", "Bicycles are allowed"):
         return None
     return QuickAnswer(
@@ -1029,12 +1094,128 @@ _RULES += [
 _SCHOLARSHIP_WORD = re.compile(r"\b(?:schol\w*|s[ck]h?ol[ae]?r?s?h?i?p\w*|merit\s+waiver|fee\s+waiver)\b", re.I)
 
 
+_RANK_OFFER_ASK = re.compile(r"\b(?:schol\w*|benefits?|offers?|laptop|concession\w*|discount\w*|waiver|free|gift|"
+                             r"fee|fees|eligible|qualify|get|what)\b|\?|^\s*(?:my\s+)?jee", re.I)
+
+
+def _jee_rank_offers(message: str) -> QuickAnswer | None:
+    """'JEE Main rank 850, what scholarship?': the fee card's JEE Main RANK offers, from the fee policy. Rank in the top
+    1,000: Chancellor's Merit Scholarship (100% of tuition). Top 20,000: a free laptop. The card's merit slabs use the
+    JEE Main PERCENTILE, so for any other rank that is what is asked for. A JEE rank is never read as an EAPCET rank
+    (13 Dec 2026: "my jee main rank is 850" got the EAPCET slab)."""
+    from . import fee_intake
+    got = fee_intake.read_jee_rank(message)
+    if not got or not _RANK_OFFER_ASK.search(message or ""):
+        return None
+    if fees.find_program(message or "") and fees.is_pg_program(fees.find_program(message or "")):
+        return None
+    rank = got[0]
+    offers = {o["key"]: o for o in fees.jee_rank_offers(rank)}
+    limits = fees.jee_rank_limits()
+    chancellor, laptop = offers.get("chancellors_merit"), offers.get("qs_ranking_merit")
+    year = config.ADMISSION_YEAR
+    if chancellor:
+        text = (f"JEE Main rank **{rank:,}** is within the top {limits.get('chancellors_merit', 0):,}, so on SR University's "
+                f"{year} fee card you qualify for the **{chancellor['name']}: {chancellor['benefit']}**. Enrolment, "
+                "examination and university charges (and hostel or bus, if you choose them) still apply.")
+        if laptop:
+            text += (f" The card also lists **{laptop['benefit']}** ({laptop['name']}) for JEE Main ranks in the top "
+                     f"{limits.get('qs_ranking_merit', 0):,}; the Admissions Office confirms whether both are given together.")
+        text += " Both are checked against your official JEE Main rank card. Which B.Tech branch are you considering?"
+        return QuickAnswer(text, ["Calculate my fee", "B.Tech CSE", "Talk to a counsellor"])
+    if laptop:
+        text = (f"JEE Main rank **{rank:,}** is within the top {limits.get('qs_ranking_merit', 0):,}, so on SR University's "
+                f"{year} fee card you qualify for **{laptop['benefit']}** ({laptop['name']}) when you enrol, checked "
+                "against your official JEE Main rank card. Your merit scholarship on tuition comes from your "
+                "**JEE Main percentile** or your 12th marks, whichever gives more. What is your JEE Main percentile?")
+        return QuickAnswer(text, ["Calculate my fee", "Use my 12th marks", "Talk to a counsellor"])
+    text = (f"JEE Main rank **{rank:,}** is outside the top {limits.get('qs_ranking_merit', 0):,} named on the {year} fee "
+            "card for the free laptop (and the top "
+            f"{limits.get('chancellors_merit', 0):,} for the Chancellor's Merit Scholarship). Your merit scholarship "
+            "on tuition comes from your **JEE Main percentile** or your 12th marks, whichever gives more, up to 40%. "
+            "What is your JEE Main percentile?")
+    return QuickAnswer(text, ["Calculate my fee", "Use my 12th marks", "Special concessions"])
+
+
+# The fee card's special offers (12 Dec 2026): Chancellor's Merit Scholarship (JEE Main rank top 1,000), the free
+# laptop (QS Ranking Merit Scholarship, JEE Main rank top 20,000) and the Early Admission Special Gift (first 300).
+_OFFER_LAPTOP = re.compile(r"\blaptops?\b.{0,40}\b(?:free|give|given|gives|offer\w*|scholarship|get|provide\w*|gift|jee)\b|"
+                           r"\b(?:free|give|given|gives|offer\w*|get|provide\w*|gift)\b.{0,30}\blaptops?\b|"
+                           r"\bqs\s+ranking\s+merit\b", re.I)
+_OFFER_CHANCELLOR = re.compile(r"\bchancellor'?s?\s+(?:merit\s+)?scholarships?\b|\bchancellor'?s?\s+merit\b|"
+                               r"\b(?:100\s*%|100\s+percent|hundred\s+percent|full|complete)\s+(?:tuition\s+)?"
+                               r"(?:merit\s+)?(?:scholarship|fee\s+waiver|waiver)\b|\bfree\s+(?:education|tuition|seat)\b", re.I)
+_OFFER_GIFT = re.compile(r"\b(?:special\s+)?gifts?\b.{0,40}\b(?:admission|admissions|early|first\s+300|join\w*)\b|"
+                         r"\b(?:early\s+admission|first\s+300)\b.{0,40}\b(?:gift|offer|benefit)s?\b|"
+                         r"\bspecial\s+gift\b", re.I)
+_OFFER_ALL = re.compile(r"\bspecial\s+(?:scholarships?|offers?)\b|\b(?:any|what)\s+(?:special\s+)?offers?\b.{0,30}"
+                        r"\b(?:admission|joining|students?|2027)\b", re.I)
+
+
+def _offer(key: str) -> dict | None:
+    return next((o for o in fees.special_scholarships() if o.get("key") == key), None)
+
+
+def _special_offers(message: str) -> QuickAnswer | None:
+    """'Do you give a free laptop?', 'what is the Chancellor's scholarship?', 'gift for early admission?': the fee
+    card's special offers in its own wording. Only what was asked; a student's own JEE rank goes to _jee_rank_offers."""
+    low = message or ""
+    asks = [k for k, rx in (("qs_ranking_merit", _OFFER_LAPTOP), ("chancellors_merit", _OFFER_CHANCELLOR),
+                            ("early_admission_gift", _OFFER_GIFT)) if rx.search(low)]
+    if not asks and _OFFER_ALL.search(low):
+        asks = ["chancellors_merit", "qs_ranking_merit", "early_admission_gift"]
+    offers = [o for o in (_offer(k) for k in asks) if o]
+    if not offers:
+        return None
+    year = config.ADMISSION_YEAR
+    lines = [f"**{o['name']}**: {o['benefit']}, for {o['who']}." for o in offers]
+    yes_no = re.match(r"\s*(?:do|does|is|are|any|can|will|did|have|has)\b", low, re.I) or re.search(r"\bany\b", low, re.I)
+    # Every one of these offers has a condition (a JEE Main rank, the first 300 admissions): "Yes" alone overstates it
+    text = (("Yes, for students who qualify. " if yes_no else "") + f"SR University's {year} fee card lists "
+            + ("this offer:" if len(offers) == 1 else "these offers:")
+            + "\n\n" + "\n".join(f"• {line}" for line in lines))
+    keys = {o["key"] for o in offers}
+    notes = []
+    if "chancellors_merit" in keys:
+        notes.append("The Chancellor's Merit Scholarship covers tuition only: the enrolment, examination and university "
+                     "charges (and hostel or bus, if you choose them) still apply.")
+    if keys & {"chancellors_merit", "qs_ranking_merit"}:
+        notes.append("JEE Main ranks are checked against the official JEE Main rank card.")
+    if "early_admission_gift" in keys:
+        notes.append(f"The card doesn't say what the gift is; the Admissions Office ({_phone()}) can tell you.")
+    text += "\n\n" + " ".join(notes) if notes else ""
+    if keys & {"chancellors_merit", "qs_ranking_merit"}:
+        text += ("\n\nIf you share your JEE Main rank, I can check "
+                 + ("whether it applies to you." if len(offers) == 1 else "which of these applies to you."))
+        return QuickAnswer(text, ["Calculate my fee", "Talk to a counsellor"])
+    return QuickAnswer(text, ["How do I apply?", "Talk to a counsellor"])
+
+
+_TWO_CONCESSIONS = re.compile(r"\b(?:two|2|multiple|both|more\s+than\s+one|second|another|combine\w*|club\w*|"
+                              r"together)\b.{0,30}\bconcessions?\b|\bconcessions?\b.{0,30}\b(?:together|combine\w*|"
+                              r"both|club\w*|at\s+once|at\s+the\s+same\s+time|two|2|multiple|more\s+than\s+one)\b", re.I)
+
+
+def _concession_count(message: str) -> QuickAnswer | None:
+    """'Can I get two concessions?': the fee card's rule, in its words (fee policy special_concession_note)."""
+    if not _TWO_CONCESSIONS.search(message or ""):
+        return None
+    note = (_data().get("special_concession_note") or "").strip()
+    if not note:
+        return None
+    return QuickAnswer(f"On SR University's {config.ADMISSION_YEAR} fee card, special category concessions are {note[0].lower()}"
+                       f"{note[1:]}\n\nWould you like me to check the fee with your concessions?",
+                       ["Special concessions", "Calculate my fee", "Talk to a counsellor"])
+
+
 def _scholarship_for_score(message: str) -> QuickAnswer | None:
     """'eapcet rank 15000 scholarship', 'i have 95% in cbse what scholarship': the merit slab for the score given,
     from the fee policy (the UG slabs are the same for every programme). Asks nothing it doesn't need."""
+    from . import fee_intake
+    if fee_intake.read_jee_rank(message):
+        return None                       # a JEE Main RANK: _jee_rank_offers answers it, never the EAPCET slab
     if not _SCHOLARSHIP_WORD.search(message or "") or fees.find_program(message or ""):
         return None
-    from . import fee_intake
     d = fee_intake.parse_details(message)
     rank, jee, ib = d.get("eapcet_rank"), d.get("jee_percentile"), d.get("ib_score")
     pct = None if (jee is not None or rank is not None or ib is not None) else d.get("percent")
@@ -1138,14 +1319,23 @@ def answer(message: str, profile: dict | None = None, conv_state: dict | None = 
 
 
 def _answer(message: str, profile: dict | None = None, conv_state: dict | None = None) -> QuickAnswer | None:
-    na = _not_offered(message) if re.search(r"\b(?:do\s+you|is\s+there|does\s+sru|offer|available|have|course|"
-                                             r"programme|program|admission)\b", message or "", re.I) else None
+    from . import programme_catalogue
+    na = _not_on_card_answer(message) if programme_catalogue.is_course_question(message) else None
     if na:
         return na
+    yes = _offered_answer(message)
+    if yes:
+        return yes
     known = profile or {}
     st = conv_state or {}
     msg_level = fees.said_study_level(message)
     active_level = msg_level or st.get("active_level")
+    rank_offers = None if active_level == "pg" else _jee_rank_offers(message)
+    if rank_offers:
+        return rank_offers
+    offer = _special_offers(message) or _concession_count(message)
+    if offer:
+        return offer
     sch = None if (
         known.get("percent") not in (None, "")
         or known.get("program_interest")

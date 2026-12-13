@@ -35,7 +35,7 @@ except ImportError:
 from . import affordability, ai_guard, config, details_forms, dialogue, eligibility, journey, faculty, fee_flow, fee_intake, fee_parts, fees, followups, hostel, intents, knowledge, memory, responses, tools
 from app.services import card_service, video_service
 from .lingo import localize as lingo_localize, normalize as lingo_normalize
-from . import campus_life, citations, conduct, education_loans, language, names, language_turn, compound, library, fact_service, fee_coordinator, fee_journey, fee_plan, llm_loop, observability, policy_engine, policy_models, policy_service, postprocess, semantic_router, structured_flows, suggestion_policy, tool_runner, understanding
+from . import campus_life, citations, conduct, programme_catalogue, education_loans, language, names, language_turn, compound, library, fact_service, fee_coordinator, fee_journey, fee_plan, llm_loop, observability, policy_engine, policy_models, policy_service, postprocess, semantic_router, structured_flows, suggestion_policy, tool_runner, understanding
 from .llm_loop import (
     GeminiAgentProvider,
     ModelUnavailable,
@@ -1499,7 +1499,7 @@ _UG_PROMPT_KEYS = (
     "board", "board_label", "board_key", "academic_stage", "stage_label",
     "raw_marks", "max_marks", "percent", "is_projected", "admission_route",
     "route_label", "eapcet_rank", "jee_percentile", "ib_score", "stream",
-    "generic_btech", "degree_interest",
+    "generic_btech", "degree_interest", "jee_rank",
 )
 
 
@@ -1927,7 +1927,8 @@ async def _sync_conversation_scope(
 
     comp_pair = comparisons.extract_targets(msg)
     switch_prog = _switch_target_program(msg)
-    named_prog = None if comp_pair else (switch_prog or fees.find_program(msg))
+    # "M.Sc Physics" is not on the card: it must not lock the chat to M.Sc (13 Dec 2026)
+    named_prog = None if (comp_pair or programme_catalogue.not_on_card(msg)) else (switch_prog or fees.find_program(msg))
     msg_level = _switch_target_level(msg) or fees.said_study_level(msg)
     if comp_pair:
         lvl_a, lvl_b = fees.program_level(comp_pair[0]["key"]), fees.program_level(comp_pair[1]["key"])
@@ -2679,7 +2680,10 @@ async def _run_turn(
             ):
                 yield ev
             return
-        if not compound.model_note(message) and not fees.find_program(message or ""):
+        # A plain "do you have X?" about a fee-card programme gets the card's own yes (13 Dec 2026: the model said
+        # agriculture was not offered); a programme NOT on the card is already out of find_program's way.
+        if not compound.model_note(message) and (not fees.find_program(message or "")
+                                                 or programme_catalogue.is_availability_question(message)):
             from . import quick_facts
             fast_qa = quick_facts.answer(message, profile, conv_state=conv_state)
             if fast_qa:
@@ -2738,7 +2742,8 @@ async def _run_turn(
                     ],
                 },
             })
-        named_prog = None if is_compare_pair else fees.find_program(message)       # context for the model, never an answer by itself
+        off_card = programme_catalogue.not_on_card(message)
+        named_prog = None if (is_compare_pair or off_card) else fees.find_program(message)  # context for the model, never an answer by itself
         if named_prog:
             st_upd = {}
             named_lvl = fees.program_level(named_prog)
@@ -2796,7 +2801,7 @@ async def _run_turn(
         lib_note = library.attach(message, cards, f"{session_id}:{conversation_id or ''}")   # v4.19.3
         if lib_note:
             facts_note = lib_note + ("\n" + facts_note if facts_note else "")
-        fit_note = _programme_fit_note(message, named_prog)
+        fit_note = _programme_fit_note(message, named_prog) or programme_catalogue.model_note(message)
         if fit_note:
             facts_note = fit_note + ("\n" + facts_note if facts_note else "")
         elig_note = await _eligibility_note(message, named_prog, conv_state, ctx)
@@ -2886,6 +2891,8 @@ async def _run_turn(
         # below, which answers every part (a single quick fact would answer only one of them)
         # a specialisation picked from its card ("M.Tech VLSI") is a choice, not a question about the programme
         picked_spec = fees.named_specialisation(fees.find_program(message or ""), message)
+        if picked_spec and programme_catalogue.is_availability_question(message):
+            picked_spec = None    # "is there M.Tech VLSI?" is a question, answered "yes" from the card
         qa = None if (step_answer or tools.find_phone(message) or intents.is_callback_request(message)
                       or compound.model_note(message) or picked_spec) else quick_facts.answer(message, profile)
         if qa:
@@ -3359,7 +3366,7 @@ async def _run_turn(
                         "board", "board_label", "board_key", "academic_stage", "stage_label",
                         "raw_marks", "max_marks", "percent", "degree_percent", "is_projected",
                         "admission_route", "route_label", "eapcet_rank", "jee_percentile", "ib_score",
-                        "waiting_for",
+                        "jee_rank", "waiting_for",
                     ):
                         current_intake.pop(k_clr, None)
                 fj_state = conv_state.get(fee_journey.KEY)
@@ -3453,7 +3460,7 @@ async def _run_turn(
         for k in (
             "board", "board_label", "board_key", "academic_stage", "stage_label",
             "raw_marks", "max_marks", "percent", "is_projected", "admission_route",
-            "route_label", "eapcet_rank", "jee_percentile", "ib_score"
+            "route_label", "eapcet_rank", "jee_percentile", "ib_score", "jee_rank"
         ):
             if early_details.get(k) is not None:
                 if k == "percent" and active_is_pg and early_details.get("raw_marks") is None:
@@ -4703,6 +4710,7 @@ async def _run_turn(
                 and _act_prog in fees.load_data()["programs"]
                 and (not _act_lvl or fees.program_level(_act_prog) == _act_lvl)
                 and (active_topic not in _non_prog_topics or fees.find_program(message or ""))
+                and not programme_catalogue.not_on_card(message)
             )
             else None
         )

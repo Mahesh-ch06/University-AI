@@ -186,13 +186,23 @@
       "key": "chancellors_merit",
       "name": "Chancellor's Merit Scholarship",
       "benefit": "100% merit scholarship on tuition fee only",
-      "who": "students securing a rank among the top 1,000 in JEE Main"
+      "who": "students securing a rank among the top 1,000 in JEE Main",
+      "rule": {
+        "exam": "jee_main_rank",
+        "max_rank": 1000,
+        "tuition_scholarship_percent": 100
+      }
     },
     {
       "key": "qs_ranking_merit",
       "name": "QS Ranking Merit Scholarship",
       "benefit": "a free laptop worth ₹85,000",
-      "who": "students enrolling with a JEE Main rank among the top 20,000"
+      "who": "students enrolling with a JEE Main rank among the top 20,000",
+      "rule": {
+        "exam": "jee_main_rank",
+        "max_rank": 20000,
+        "benefit_value": 85000
+      }
     },
     {
       "key": "early_admission_gift",
@@ -7966,7 +7976,7 @@
     },
     {
       "id": "bdes",
-      "name": "B.Des (Design)",
+      "name": "B.Des (Interior Design, Fashion Design)",
       "level": "ug",
       "tuition_per_year": 210000,
       "yearly_increase": 6000,

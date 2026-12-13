@@ -189,7 +189,7 @@ async def test_programme_overview_asks_ug_or_pg_then_shows_tappable_programmes(m
     assert ug["level"] == "ug" and ug["count"] == len(names(ug)) >= 15
     assert "B.Tech International Engineering Programme (IEP): CSE / ECE" in names(ug)
     assert "B.Sc. in Hospitality and Event Management" in names(ug)
-    assert "B.Des (Design)" in names(ug)
+    assert "B.Des (Interior Design, Fashion Design)" in names(ug)   # the card's name (12 Dec 2026)
     assert not any(n.startswith(("M.Tech", "MBA", "MCA", "M.Sc")) for n in names(ug))
     assert ug["switch"]["message"] == "View PG programmes"
     # The switch is in the card only: no duplicate "View PG programmes" chip under it

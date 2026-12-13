@@ -197,41 +197,34 @@ def _other_fees_text() -> str:
 
 _SPECIAL_CONCESSIONS_TEXT = _concessions_text()
 
-_NEXT_GEN_TECH_TEXT = """### 🚀 Next-Gen Technology Programs at SR University
+def _card_part(key: str, idx: int) -> str:
+    parts = [x.strip() for x in _fees.load_data()["programs"][key]["name"].split(" / ")]
+    return parts[idx] if idx < len(parts) else parts[0]
 
-SR University has pioneered futuristic, multidisciplinary undergraduate engineering programs designed to prepare students for the next industrial revolution:
 
----
+def _next_gen_text() -> str:
+    """AI, robotics and quantum programmes, named exactly as on the 2027-28 fee card (13 Dec 2026: the old text listed
+    "B.Tech CSE - AI & Precision Agriculture", which is not on the card)."""
+    progs = _fees.load_data()["programs"]
+    items = []
+    if "btech_ai_robotics" in progs:
+        items.append((f"🤖 {progs['btech_ai_robotics']['name']}", "btech_ai_robotics"))
+    if "btech_cse" in progs:
+        specs = [s for s in _fees.specialisations("btech_cse") if s in ("AIML", "Quantum AI", "Robotics and Automation",
+                                                                         "Data Science", "Cyber Security")]
+        items.append((f"💻 B.Tech CSE with specialisations in {', '.join(specs)}", "btech_cse"))
+    if "btech_engg_physics" in progs:
+        items.append((f"🚀 {_card_part('btech_engg_physics', 0)}", "btech_engg_physics"))
+        items.append((f"🧪 {_card_part('btech_engg_physics', 1)}", "btech_engg_physics"))
+    if "btech_biotech" in progs:
+        items.append((f"🧬 {progs['btech_biotech']['name']}", "btech_biotech"))
+    body = "\n\n".join(f"#### {i}. {title}\n{_tuition_line(key)}" for i, (title, key) in enumerate(items, 1))
+    return ("### 🚀 AI, Robotics & Quantum Programmes at SR University\n\n"
+            f"These programmes on the {_YEAR_DASH} fee card combine engineering with AI:\n\n---\n\n" + body +
+            "\n\n---\n\n*Would you like the fee breakdown, eligibility or your scholarship for any of these?*")
 
-#### 1. 🤖 B.Tech in Artificial Intelligence & Robotics
-- **Focus**: Autonomous mobile robotics, ROS (Robot Operating System), computer vision, sensor fusion, cyber-physical systems, and robotic manipulation.
-- **Key Labs**: Advanced Robotics Arena, Makerspace, and Embedded Systems Lab.
-@@AIR@@
 
----
-
-#### 2. 🌾 B.Tech CSE — AI & Precision Agriculture
-- **Focus**: Integrating machine learning, computer vision, IoT sensing, and drone analytics with modern agricultural science to create high-yield, climate-smart farming solutions.
-- **Unique Advantage**: Jointly offered with SRU’s **ICAR-accredited School of Agriculture** with hands-on learning on experiential research farms.
-@@CSE@@
-
----
-
-#### 3. 🦾 B.Tech CSE — Robotics & Automation
-- **Focus**: Industrial automation, PLC/SCADA programming, kinematics, machine kinematics, robotic arm control, and smart Industry 4.0 manufacturing.
-- **Career Pathways**: Automation engineer, robotics software engineer, mechatronics specialist in automotive, aerospace, and defense sectors.
-@@CSE@@
-
----
-
-#### 4. ⚛️ B.Tech CSE — Quantum AI
-- **Focus**: Quantum computing algorithms, Qiskit framework, quantum neural networks, quantum annealing, and post-quantum cryptography.
-- **Cutting Edge**: Equips students for future high-performance computing, drug discovery simulations, and next-generation cybersecurity.
-@@CSE@@
-
----
-
-*Would you like to see the fee breakdown, eligibility cutoffs, or calculate your scholarship for any of these programs?*""".replace("@@AIR@@", _tuition_line("btech_ai_robotics")).replace("@@CSE@@", _tuition_line("btech_cse"))
+_NEXT_GEN_TECH_TEXT = _next_gen_text()
 
 _FEE_TREE_TEXT = """### 💰 SR University Fee Structure (2027–28)
 
@@ -241,7 +234,7 @@ Here is the **Program Category Directory**. Select an academic school below or t
 • **🏢 Management & Commerce** — BBA (General & Analytics), MBA (Finance, Marketing, HR, Analytics)
 • **🌾 Agriculture (ICAR-Accredited)** — B.Sc. (Hons) Agriculture
 • **💻 Computer Applications & IT** — BCA (Hons), B.Sc Computer Science, MCA
-• **🎨 Design** — B.Des (Interior & Fashion Design)
+• **🎨 Design** — B.Des (Interior Design, Fashion Design)
 • **🔬 Postgraduate & Sciences** — M.Tech, M.Sc (Computer Science / Agriculture)
 
 👉 **Which program category would you like to see the fee structure for?** Tap an option below or type your branch:"""
@@ -292,19 +285,41 @@ _COMP_APP_FEE_TEXT = _group_fee_text(
 _DESIGN_FEE_TEXT = _group_fee_text(
     "🎨 School of Design", "Official fee schedule for Design programs:", [("B.Des (Design)", "bdes")])
 
-_ALL_PROGRAMS_TEXT = """### 🎓 Programs Offered at SR University (2027–28)
+def _all_programs_text() -> str:
+    """Every programme on the 2027-28 fee card (13 Dec 2026, owner: "delete all the previous" programmes), grouped
+    by field. Nothing here that the card does not list, except the Ph.D. (offered; not on the fee card)."""
+    progs = _fees.load_data()["programs"]
 
-SR University offers multidisciplinary UG, PG, and Ph.D. programs across **6 specialized schools**:
+    def names(keys):
+        out = []
+        for k in keys:
+            if k not in progs:
+                continue
+            parts = [x.strip() for x in progs[k]["name"].split(" / ")]
+            out += parts if len(parts) > 1 and all(x.split(" ")[0] == parts[0].split(" ")[0] for x in parts) \
+                else [progs[k]["name"].rstrip(".")]
+        return "; ".join(out)
 
-1. **School of Computer Science & Artificial Intelligence**: B.Tech CSE (Core, AIML, Data Science, Cyber Security, Quantum AI, Robotics), BCA, MCA, M.Tech, Ph.D.
-2. **School of Engineering**: B.Tech in ECE, EEE, Mechanical, Civil & 2+2 International Engineering Program (IEP); M.Tech, Ph.D.
-3. **Astra School of Business**: BBA (General & Specializations in Analytics, Finance, Marketing, HR), B.Com, MBA, Ph.D.
-4. **School of Agriculture (ICAR-Accredited)**: B.Sc. (Hons) Agriculture, B.Tech Food Technology, M.Sc. Agriculture, Ph.D.
-5. **School of Design**: B.Des in Interior Design & Fashion Design.
-6. **School of Sciences & Humanities**: B.Tech Biotechnology (with AI), B.Sc, M.Sc, M.A. English.
-7. **Doctoral Studies & Research (Ph.D.)**: Full-Time & Part-Time Ph.D. across all disciplines.
+    groups = [
+        ("💻 Engineering & Technology (B.Tech)", [k for k in progs if k.startswith("btech_")]),
+        ("🌾 Agriculture", ["bsc_agri", "mba_agri"]),
+        ("📊 Business, Commerce & Hospitality", ["bba", "bba_specialised", "bcom", "bsc_hospitality", "mba"]),
+        ("🖥️ Computing & Sciences", ["bca", "bsc_cs", "bsc_maths_ai", "bsc_physics", "bsc_chemistry", "mca"]),
+        ("🎨 Design", ["bdes"]),
+        ("🎓 M.Tech & M.Sc", ["mtech", "msc"]),
+    ]
+    used = {k for _, ks in groups for k in ks}
+    rest = [k for k in progs if k not in used]
+    if rest:
+        groups.append(("📚 Other programmes", rest))
+    lines = [f"{i}. **{title}**: {names(keys)}" for i, (title, keys) in enumerate(groups, 1) if names(keys)]
+    return (f"### 🎓 Programmes Offered at SR University ({_YEAR_DASH})\n\n"
+            f"These are the programmes on SR University's official {_YEAR_DASH} fee card:\n\n" + "\n".join(lines) +
+            "\n\nSR University also offers the **Ph.D.** (its fee and dates aren't on the fee card).\n\n"
+            "👉 **Which programme would you like details on (eligibility or fees)?**")
 
-👉 **Which school or program would you like details on (eligibility, fees, or syllabus)?**"""
+
+_ALL_PROGRAMS_TEXT = _all_programs_text()
 
 _HOSTEL_INFO_VARIANTS = [
     """### 🏢 Residential Living & Campus Hostels
@@ -518,10 +533,10 @@ _BTECH_PROGRAMS_OVERVIEW_TEXT = """### 🚀 B.Tech Engineering Programs at SR Un
 SR University offers industry-aligned B.Tech programs recognized nationally for academic and research excellence (**#6 in India for Research Quality by Times Higher Education**, **NIRF 91st in Engineering**, NBA Tier-I accreditation for B.Tech CSE, ECE, EEE, ME and CE):
 
 1. 🤖 **B.Tech Artificial Intelligence & Robotics**: Advanced interdisciplinary degree covering Robot Operating System (ROS), Autonomous Systems, Computer Vision, and Industrial Automation.
-2. 💻 **B.Tech Computer Science & Engineering (CSE) & Allied**: Flagship engineering program with cutting-edge specializations in AI & ML, Data Science, Cyber Security, Quantum AI, and Cloud Computing.
-3. ⚡ **B.Tech Electronics & Communication Engineering (ECE)**: Core industry focus on VLSI Chip Design, Embedded Systems, IoT, and Next-Gen 5G/6G Wireless Networks.
-4. 🏗️ **B.Tech Core Engineering (Mechanical, Civil, EEE)**: Smart industry 4.0 manufacturing, Electric Vehicle (EV) engineering, Smart Grids, and Sustainable Infrastructure.
-5. 🌐 **2+2 International Engineering Program (IEP)**: Study 2 years at SRU and 2 years at premier partner universities in the USA/UK with global degree pathways.
+2. 💻 **B.Tech Computer Science & Engineering (CSE)**: specialisations on the fee card: AIML, Data Science, Cyber Security, Robotics and Automation, and Quantum AI.
+3. ⚡ **B.Tech Electronics & Communication Engineering (ECE)**: specialisations on the fee card: AIML, VLSI, and Robotics and Automation.
+4. 🏗️ **B.Tech Core Engineering**: Mechanical (Robotics and Automation, Smart Manufacturing), EEE (Electric Vehicles, Renewable Energy) and Civil Engineering. Also on the card: B.Tech Biotechnology with AI, Food Technology, Engineering Physics and Applied Chemistry.
+5. 🌐 **International Engineering Programme (IEP), CSE / ECE**: start the B.Tech at SRU and finish it at a partner university in the USA (3+1 or 2+2 pathway, as the IEP brochure describes).
 
 Which engineering branch would you like to explore?"""
 
@@ -537,7 +552,7 @@ _BTECH_AI_ROBOTICS_OVERVIEW_TEXT = """### 🤖 B.Tech in Artificial Intelligence
 The **B.Tech in Artificial Intelligence & Robotics** is a specialized, future-ready program designed to prepare engineers at the intersection of intelligent software and physical machines:
 
 • 🛠️ **Project-Based Experiential Learning**: Hands-on curriculum covering Robot Operating System (ROS), Computer Vision, Autonomous Navigation, Deep Learning, and Industrial Robotics from Year 1.
-• 🔬 **Cutting-Edge Labs & Innovation**: Specialized Robotics & AI Lab, NVIDIA AI computing workstations, Maker Spaces, and incubation support at **SRiX (SR Innovation Exchange)** hosting 171+ startups.
+• 🔬 **Innovation**: maker spaces and incubation support at **SRiX (SR Innovation Exchange)**, which has incubated 171+ startups.
 • 🏆 **National & Global Distinctions**: SR University ranks **#6 in India for Research Quality** by Times Higher Education (THE) and **NIRF 91st in Engineering** (NBA Tier-I accreditation for B.Tech CSE, ECE, EEE, ME and CE).
 • 💼 **Placements & Career Pathways**: High-demand roles as Robotics Engineer, AI/ML Specialist, and Autonomous Vehicle Engineer with leading tech innovators (top package ₹51 LPA, avg ₹6–6.5 LPA).
 
@@ -554,10 +569,10 @@ _BTECH_CSE_OVERVIEW_TEXT = """### 💻 B.Tech in Computer Science & Engineering 
 
 The **B.Tech CSE** program is SR University's flagship engineering degree, designed for high-impact careers in software innovation:
 
-• 🎯 **Specialization Tracks**: AI & Machine Learning, Data Science, Cyber Security, Quantum AI, and Cloud Computing.
+• 🎯 **Specialisations (2027-28 fee card)**: AIML, Data Science, Cyber Security, Robotics and Automation, and Quantum AI.
 • 💡 **Experiential Pedagogy**: Project-based learning from Year 1, competitive coding sprints, hackathons, and industry mentorship.
-• 🏢 **High Placement Track Record**: Top recruiters including Microsoft, Amazon, Cisco, TCS, Cognizant, and Infosys (top package ₹51 LPA, avg ₹6–6.5 LPA).
-• 🌐 **Global Opportunities**: Active IEEE and ACM student branches, collaborative faculty research, and 2+2 International Engineering Programs.
+• 🏢 **Placements**: highest packages ₹51 LPA (2024), ₹46.38 LPA (2025) and ₹49.30 LPA (2026), as reported by the university.
+• 🌐 **Global option**: the International Engineering Programme (IEP) lets CSE / ECE students finish the B.Tech at a partner university in the USA.
 
 What would you like to explore about **B.Tech CSE**?"""
 
@@ -572,9 +587,8 @@ _BTECH_ECE_OVERVIEW_TEXT = """### ⚡ B.Tech in Electronics & Communication Engi
 
 The **B.Tech ECE** program bridges advanced silicon engineering, intelligent hardware, and wireless communications:
 
-• 🔌 **Specialized Focus**: VLSI Chip Design, Embedded Systems, Internet of Things (IoT), and 5G/6G Wireless Networks.
-• 🔬 **Advanced Labs**: Cadence VLSI Lab, Embedded IoT Development Lab, and High-Frequency RF testing facilities.
-• 💼 **Career Pathways**: Core hardware majors (Qualcomm, Intel, AMD, Texas Instruments) and top technology consulting firms.
+• 🔌 **Specialisations (2027-28 fee card)**: AIML, VLSI, and Robotics and Automation.
+• 🌐 **IEP option**: ECE is one of the two International Engineering Programme branches (finish in the USA).
 
 What would you like to explore about **B.Tech ECE**?"""
 
@@ -589,9 +603,9 @@ _BTECH_CORE_OVERVIEW_TEXT = """### 🏗️ B.Tech Core Engineering (Mechanical, 
 
 SR University redefines core engineering by embedding AI, robotics, and smart industry 4.0 automation:
 
-• ⚙️ **Mechanical Engineering**: Smart manufacturing, 3D printing, CAD/CAM/CAE, and electric vehicle (EV) engineering.
-• 🏢 **Civil Engineering**: Smart infrastructure, structural design, GIS, and sustainable green construction.
-• ⚡ **Electrical & Electronics (EEE)**: Smart grids, renewable energy systems, power electronics, and EV battery tech.
+• ⚙️ **Mechanical Engineering**: specialisations Robotics and Automation, and Smart Manufacturing.
+• 🏢 **Civil Engineering**: B.Tech Civil Engineering.
+• ⚡ **Electrical & Electronics (EEE)**: specialisations Electric Vehicles and Renewable Energy.
 
 What would you like to explore about **Core Engineering**?"""
 
@@ -606,9 +620,7 @@ _PROGRAM_MANAGEMENT_OVERVIEW_TEXT = """### 📊 Astra School of Business (BBA & 
 
 Astra School of Business at SR University delivers modern management education driven by experiential case studies and business analytics:
 
-• 🎓 **Programs**: BBA (General & Specializations in Analytics, Finance, Marketing, HR) and MBA (Dual Specializations).
-• 📈 **Pedagogy**: Case-study methodology, industry simulations, Bloomberg terminal training, and leadership conclaves.
-• 💼 **Placements**: Top corporate recruiters across consulting, banking, FMCG, and tech management.
+• 🎓 **Programmes (2027-28 fee card)**: BBA; BBA (Finance, Operations, HR, Business Analytics, Marketing); B.Com; MBA (Finance, Operations, HR, Business Analytics, Marketing, Logistics and Retail Management); MBA in Agri Business Management.
 
 What would you like to explore about **Management Programs**?"""
 
@@ -621,10 +633,10 @@ _PROGRAM_MANAGEMENT_OVERVIEW_CHIPS = [
 
 _PROGRAM_AGRICULTURE_OVERVIEW_TEXT = """### 🌾 School of Agriculture (B.Sc. Hons Agriculture)
 
-The School of Agriculture at SR University is the **1st private university in Telangana & AP with prestigious ICAR accreditation**:
+SR University is the **first private university in Telangana and Andhra Pradesh** with ICAR accreditation (fee card):
 
-• 🚜 **Hands-on Farming**: 100+ acres of dedicated agricultural research farms, hi-tech greenhouses, and precision agriculture technology.
-• 🌱 **Specializations**: Agronomy, Genetics & Plant Breeding, Soil Science, Horticulture, and Plant Pathology.
+• 🏅 **Accreditation**: ICAR's NAEAB accredited the School of Agriculture and B.Sc. (Hons.) Agriculture, valid for five years from 16 March 2026.
+• 🌱 **M.Sc. Agriculture specialisations (fee card)**: Agronomy, Genetics & Plant Breeding, Agriculture Extension Education, Agriculture Economics, Plant Pathology, Horticulture and Soil Science. The card also lists MBA in Agri Business Management.
 • 💼 **Career Pathways**: Agricultural Officer (AO), agri-business managers, research scientists, and agri-entrepreneurship via SRiX.
 
 What would you like to explore about **B.Sc. (Hons) Agriculture**?"""
@@ -640,8 +652,7 @@ _PROGRAM_COMP_APP_OVERVIEW_TEXT = """### 🖥️ Computer Applications (BCA & MC
 
 The Department of Computer Applications offers practical, career-oriented computing degrees:
 
-• 💻 **Curriculum**: Full-stack web development, Python, mobile apps, database systems, cloud architectures, and machine learning.
-• 🚀 **Career Outcomes**: Software developer, cloud engineer, systems analyst, and database administrator.
+• 💻 **Programmes (2027-28 fee card)**: BCA (3 years), MCA (2 years), and B.Sc. (Hons.) Computer Science.
 
 What would you like to explore about **BCA / MCA**?"""
 
@@ -656,8 +667,7 @@ _PROGRAM_DESIGN_OVERVIEW_TEXT = """### 🎨 School of Design (B.Des)
 
 The School of Design provides an immersive, studio-based learning environment for creative innovators:
 
-• 📐 **Programs**: B.Des in Interior Design and B.Des in Fashion Design.
-• 🎨 **Facilities**: Digital design studios, material testing labs, prototyping workshops, and fashion runways.
+• 📐 **Programme (2027-28 fee card)**: B.Des (Design), 4 years, with specialisations in **Interior Design** and **Fashion Design**.
 
 What would you like to explore about **Design Programs**?"""
 

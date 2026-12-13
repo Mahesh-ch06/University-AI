@@ -34,7 +34,7 @@ def _merit_args(profile: dict, program: str | None = None) -> dict:
     if fees.is_pg_program(program or p.get("program_interest")):
         deg = fees.pg_degree_percent(p)
         return {"percent": deg} if deg is not None else {}
-    return {k: p.get(k) for k in ("percent", "board", "eapcet_rank", "jee_percentile", "ib_score")
+    return {k: p.get(k) for k in ("percent", "board", "eapcet_rank", "jee_percentile", "ib_score", "jee_rank")
             if p.get(k) not in (None, "")}
 
 

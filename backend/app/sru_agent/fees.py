@@ -373,13 +373,14 @@ def _parse_bounded_score(value, *, label: str, lo: float, hi: float | None = Non
     return (int(num) if as_int else num), None
 
 
-def _validate_scores(percent=None, eapcet_rank=None, jee_percentile=None, ib_score=None):
+def _validate_scores(percent=None, eapcet_rank=None, jee_percentile=None, ib_score=None, jee_rank=None):
     """Validate and normalize academic score inputs; returns (cleaned_dict, error_message_or_None)."""
     specs = (
         ("percent", percent, "Percentage", 0.0, 100.0, False),
         ("eapcet_rank", eapcet_rank, "EAPCET rank", 1.0, None, True),
         ("jee_percentile", jee_percentile, "JEE Main percentile", 0.0, 100.0, False),
         ("ib_score", ib_score, "IB score", 0.0, 45.0, False),
+        ("jee_rank", jee_rank, "JEE Main rank", 1.0, None, True),
     )
     cleaned = {}
     for key, val, label, lo, hi, as_int in specs:
@@ -419,7 +420,7 @@ def _match_slab(slabs, value):
 
 
 def _scores(percent=None, board="state_board", eapcet_rank=None, jee_percentile=None, ib_score=None,
-            level="ug"):
+            level="ug", jee_rank=None):
     scores = []
     if percent is not None:
         # PG scholarships use the percentage in the qualifying degree, whatever the school board was.
@@ -431,7 +432,39 @@ def _scores(percent=None, board="state_board", eapcet_rank=None, jee_percentile=
         scores.append(("jee_percentile", float(jee_percentile)))
     if ib_score is not None:
         scores.append(("ib", float(ib_score)))
+    if jee_rank is not None:
+        scores.append(("jee_rank", int(jee_rank)))
     return scores
+
+
+def jee_rank_offers(jee_rank) -> list[dict]:
+    """The fee card's JEE Main RANK offers that `jee_rank` qualifies for, in the card's own words: the Chancellor's
+    Merit Scholarship (top 1,000) and the free laptop of the QS Ranking Merit Scholarship (top 20,000). The limits
+    come from `special_scholarships[].rule` in the fee policy, never from code. [] for no rank or one outside them.
+    A JEE Main rank is not an EAPCET rank and not a JEE percentile (the card's merit slabs use the percentile)."""
+    try:
+        rank = int(jee_rank)
+    except (TypeError, ValueError):
+        return []
+    if rank < 1:
+        return []
+    return [dict(s) for s in special_scholarships()
+            if (s.get("rule") or {}).get("exam") == "jee_main_rank" and rank <= int(s["rule"].get("max_rank") or 0)]
+
+
+def jee_rank_tuition_percent(jee_rank, level: str = "ug") -> int:
+    """100 when the JEE Main rank earns the Chancellor's Merit Scholarship (tuition only), else 0. Undergraduate
+    only: JEE Main is an undergraduate entrance."""
+    if level == "pg":
+        return 0
+    return max((int((s.get("rule") or {}).get("tuition_scholarship_percent") or 0) for s in jee_rank_offers(jee_rank)),
+               default=0)
+
+
+def jee_rank_limits() -> dict:
+    """{'chancellors_merit': 1000, 'qs_ranking_merit': 20000}: the rank limits printed on the fee card."""
+    return {s["key"]: int(s["rule"]["max_rank"]) for s in special_scholarships()
+            if (s.get("rule") or {}).get("exam") == "jee_main_rank" and s["rule"].get("max_rank")}
 
 
 def _score_text(kind: str, value, level: str = "ug") -> str:
@@ -442,6 +475,8 @@ def _score_text(kind: str, value, level: str = "ug") -> str:
         return f"JEE Main {value:g} percentile"
     if kind == "ib":
         return f"IB score {value:g}/45"
+    if kind == "jee_rank":
+        return f"JEE Main rank {int(value):,}"
     if level == "pg":
         return f"qualifying degree {value:g}%"
     return f"{'CBSE/ICSE' if kind == 'cbse' else 'Intermediate'} {value:g}%"
@@ -458,10 +493,11 @@ def _no_slab_reason(kind: str, table: list) -> str:
 
 
 def scholarship_for(program_key, percent=None, board="state_board",
-                    eapcet_rank=None, jee_percentile=None, ib_score=None) -> dict:
+                    eapcet_rank=None, jee_percentile=None, ib_score=None, jee_rank=None) -> dict:
     """Best scholarship across the scores given, plus what EACH score earns by itself.
-    Never guesses a missing table."""
-    cleaned, err = _validate_scores(percent, eapcet_rank, jee_percentile, ib_score)
+    Never guesses a missing table. A JEE Main rank in the top 1,000 earns the Chancellor's Merit Scholarship
+    (100% of tuition); otherwise the rank earns no slab (the card's JEE slabs use the percentile)."""
+    cleaned, err = _validate_scores(percent, eapcet_rank, jee_percentile, ib_score, jee_rank)
     if err:
         return {"percent": 0, "basis": None, "basis_text": None, "not_configured": [],
                 "considered": [], "error": err}
@@ -469,14 +505,27 @@ def scholarship_for(program_key, percent=None, board="state_board",
     eapcet_rank = cleaned["eapcet_rank"]
     jee_percentile = cleaned["jee_percentile"]
     ib_score = cleaned["ib_score"]
+    jee_rank = cleaned["jee_rank"]
     data = load_data()
     prog = data["programs"][program_key]
     level = prog.get("level", "ug")
     slab_set = data["slab_sets"].get(prog["slab_set"], {})
     best, basis, basis_text, missing, considered = 0, None, None, [], []
-    for kind, value in _scores(percent, board, eapcet_rank, jee_percentile, ib_score, level):
-        table = slab_set.get(kind) or []
+    for kind, value in _scores(percent, board, eapcet_rank, jee_percentile, ib_score, level, jee_rank):
         label = _score_text(kind, value, level)
+        if kind == "jee_rank":
+            pct = jee_rank_tuition_percent(value, level)
+            entry = {"score": label, "scholarship_percent": pct}
+            if pct:
+                entry["note"] = "Chancellor's Merit Scholarship (JEE Main rank in the top 1,000): tuition fee only"
+            else:
+                entry["note"] = ("the merit slab for JEE Main uses the percentile; the rank decides the Chancellor's "
+                                 "Merit Scholarship (top 1,000) and the free laptop (top 20,000)")
+            considered.append(entry)
+            if pct > best:
+                best, basis, basis_text = pct, f"jee rank {int(value)}", f"{label} (Chancellor's Merit Scholarship)"
+            continue
+        table = slab_set.get(kind) or []
         if not table:
             missing.append(kind)
             considered.append({"score": label, "scholarship_percent": 0,
@@ -512,7 +561,7 @@ def _range_text(kind: str, slab: dict) -> str:
 
 
 def _next_slab(program_key, pct_now, percent=None, board="state_board",
-               eapcet_rank=None, jee_percentile=None, ib_score=None):
+               eapcet_rank=None, jee_percentile=None, ib_score=None, jee_rank=None):
     """The next higher slab for the score the student gave: what it needs and what it saves."""
     data = load_data()
     prog = data["programs"][program_key]
@@ -878,7 +927,7 @@ def verification_flags(program_key: str, percent=None, jee_percentile=None, ib_s
 
 def calculate_fee(program: str, percent=None, board="state_board", eapcet_rank=None,
                   jee_percentile=None, hostel="none", specialization=False,
-                  ib_score=None, transport=False, concessions=()) -> dict:
+                  ib_score=None, transport=False, concessions=(), jee_rank=None) -> dict:
     """The ONE fee calculator (chatbot, admission flow and frontend all call it).
 
     Order: resolve programme -> check minimum -> base tuition -> scholarship -> increment -> concessions ->
@@ -890,7 +939,7 @@ def calculate_fee(program: str, percent=None, board="state_board", eapcet_rank=N
         return {"status": "unknown_program",
                 "ask_student": "Ask which course or branch they mean.",
                 "known_programs": list_programs()["programs"]}
-    cleaned, err = _validate_scores(percent, eapcet_rank, jee_percentile, ib_score)
+    cleaned, err = _validate_scores(percent, eapcet_rank, jee_percentile, ib_score, jee_rank)
     if err:
         return {"status": "invalid_input", "program_key": key,
                 "program": clean_program_name(key, specialization=specialization, user_text=program),
@@ -899,8 +948,9 @@ def calculate_fee(program: str, percent=None, board="state_board", eapcet_rank=N
     eapcet_rank = cleaned["eapcet_rank"]
     jee_percentile = cleaned["jee_percentile"]
     ib_score = cleaned["ib_score"]
+    jee_rank = cleaned["jee_rank"]
     prog = data["programs"][key]
-    sch = scholarship_for(key, percent, board, eapcet_rank, jee_percentile, ib_score)
+    sch = scholarship_for(key, percent, board, eapcet_rank, jee_percentile, ib_score, jee_rank)
     pct = sch["percent"]
     base = prog["tuition_per_year"]                                                       # step 3
     plan = fee_schedule(key, pct, hostel=hostel, transport=transport, specialization=specialization,
@@ -992,13 +1042,24 @@ def calculate_fee(program: str, percent=None, board="state_board", eapcet_rank=N
         result["notes"].append(
             "No scholarship table is configured for: " + ", ".join(sch["not_configured"]) +
             ". Do NOT state a scholarship for that score; say the Admissions Office will confirm it.")
-    given = _scores(percent, board, eapcet_rank, jee_percentile, ib_score)
+    given = _scores(percent, board, eapcet_rank, jee_percentile, ib_score, jee_rank=jee_rank)
     if not given:
         result["notes"].append("No marks or rank given, so no scholarship applied. Ask for marks to personalise.")
     elif pct == 0 and not sch["not_configured"]:
         result["notes"].append("This score is outside the merit scholarship slabs, so the standard fee applies. "
                                "Another score (board %, JEE, EAPCET) may still qualify.")
     result["notes"].append("Merit scholarship applies to tuition only, subject to marksheet verification.")
+    if jee_rank is not None and prog.get("level", "ug") != "pg":
+        # The fee card's JEE Main RANK offers (12 Dec 2026): the Chancellor's Merit Scholarship (top 1,000, tuition
+        # only) and the free laptop (top 20,000). The rank card is verified by the Admissions Office.
+        offers = jee_rank_offers(jee_rank)
+        result["jee_rank_offers"] = [{"name": o["name"], "benefit": o["benefit"], "who": o["who"]} for o in offers]
+        if offers:
+            result["flags"].append("JEE Main rank offers are confirmed by the Admissions Office against the official "
+                                   "JEE Main rank card.")
+        if len(offers) > 1:
+            result["flags"].append("The fee card lists the Chancellor's Merit Scholarship and the free laptop "
+                                   "separately; the Admissions Office confirms whether both are given together.")
     if percent is not None:
         # Admission eligibility is separate from the scholarship: a 23% student gets no "you qualify".
         from . import eligibility                                                         # step 2

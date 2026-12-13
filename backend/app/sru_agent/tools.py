@@ -333,7 +333,7 @@ async def ask_lead_confirmation(ctx: dict, request_type: str, name: str, phone: 
         log.warning("could not save the pending confirmation for session %s", (ctx.get("session_id") or "")[:8])
 
 # ---------------------------------------------------------------- tools ----
-_SCORE_KEYS = ("percent", "eapcet_rank", "jee_percentile", "ib_score")
+_SCORE_KEYS = ("percent", "eapcet_rank", "jee_percentile", "ib_score", "jee_rank")
 
 
 def _student_words(ctx: dict) -> str:
@@ -524,6 +524,7 @@ async def tool_calculate_fee(args, ctx):
         specialization=bool(args.get("specialization", False)),
         ib_score=scores["ib_score"],
         transport=bool(args.get("transport", False)),
+        jee_rank=None if is_pg else scores["jee_rank"],
     )
     if result.get("status") == "ok":
         res_prog = result.get("program_key") or prog_key
@@ -720,7 +721,8 @@ async def tool_compare_programs(args, ctx):
         percent=scores["percent"],
         board=args.get("board") or p.get("board") or "state_board",
         eapcet_rank=scores["eapcet_rank"],
-        jee_percentile=scores["jee_percentile"]), ctx)
+        jee_percentile=scores["jee_percentile"],
+        jee_rank=scores["jee_rank"]), ctx)
 
 
 async def tool_share_fee_estimate(args, ctx):
@@ -1217,6 +1219,8 @@ TOOLS = {
                       "description": "cbse also covers ICSE. Default state_board (Intermediate)."},
             "eapcet_rank": {"type": "integer", "description": "TG/AP EAPCET (EAMCET) rank."},
             "jee_percentile": {"type": "number", "description": "JEE Main percentile (0-100)."},
+            "jee_rank": {"type": "integer", "description": "JEE Main RANK (not percentile, not EAPCET). Top 1,000: "
+                         "Chancellor's Merit Scholarship (100% tuition); top 20,000: free laptop (fee card)."},
             "ib_score": {"type": "integer", "description": "IB Diploma score out of 45."},
             "transport": {"type": "boolean", "description": "true only if the student asked for the university bus."},
             "hostel": {"type": "string", "enum": ["none", "non_ac_4", "non_ac_3", "ac_4", "ac_3", "ac_2"], "description": "Pass ONLY if student explicitly requested hostel. Default is 'none'."},

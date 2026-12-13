@@ -1,5 +1,10 @@
 # SR University — Curricula & Academic Course Structures (R23 & R22)
 
+> The specialisation tracks below describe the R23 / R22 curricula (the courses in each track). The programmes and
+> specialisations offered for 2027-28 admission are the ones on the official fee card of 12 Dec 2026, listed in
+> section 8; a track below that is not in section 8 (for example ECE Internet of Things) is not offered as a
+> specialisation for 2027-28.
+
 ## 1. Curriculum Framework & Credit System
 All undergraduate and postgraduate programs at SR University follow the **Fully Flexible Credit System (FFCS)** under an Outcome-Based Education (OBE) model.
 * **Credit Value Definition**:
@@ -47,7 +52,7 @@ All undergraduate and postgraduate programs at SR University follow the **Fully 
 ## 3. B.Tech Electronics & Communication Engineering (ECE) — R23
 * **Total Credits**: **160 Credits** (8 semesters).
 * **Core Subjects**: Signals & Systems (`23EC301PC201`), Analog Circuit Analysis (`23EC301PC202`), Digital Electronics (`23EC301PC203`), Linear Integrated Circuits (`23EC301PC206`), Electromagnetic Waves (`23EC300PC207`), Analog & Digital Communications (`23EC301PC208`), Microcontrollers (`23EC301PC302`), DSP (`23EC301PC301`), VLSI Design, Capstone.
-* **Specialization Tracks**:
+* **Specialization Tracks** (R23 curriculum; the 2027-28 fee card lists ECE with AIML, VLSI, Robotics and Automation):
   - **Internet of Things (IoT)**: Sensors & Actuators (`23EC301SC201`), Embedded Product Design (`23EC301SC301`), Industrial Automation, Cloud Computing, Edge Computing.
   - **VLSI Design**: CMOS VLSI Design (`23EC301SC203`), Advanced Nano Scale Devices (`23EC301SC303`), Low Power VLSI (`23EC201PE402`), VLSI Testing (`23EC201PE415`), SoC Design.
   - **AIML for ECE**: Machine Learning (`23EC301SC202`), Artificial Intelligence & Deep Learning (`23EC301SC302`), Cognitive Modeling, Medical Image Processing.
@@ -57,7 +62,7 @@ All undergraduate and postgraduate programs at SR University follow the **Fully 
 ## 4. B.Tech Electrical & Electronics Engineering (EEE) — R23
 * **Total Credits**: **160 Credits** (8 semesters).
 * **Core Subjects**: Electrical Circuits & Modeling (`23EE311PC201`), Power Transmission (`23EE310PC203`), DC Machines & Transformers (`23EE402PC204`), Control Systems (`23EE401PC205`), AC Rotating Machines (`23EE402PC206`), Power Electronics (`23EE401PC207`), Computer Methods in Power Systems (`23EE311PC301`).
-* **Specialization Tracks**:
+* **Specialization Tracks** (R23 curriculum; the 2027-28 fee card lists EEE with Electric Vehicles, Renewable Energy):
   - **Electric Mobility**: Basics of EV Systems (`23EE301SC101`), EV Power Train & Drives (`23EE301SC102`), Battery Management Systems (`23EE201SE103`), EV Charging Protocols (`23EE201SE104`).
   - **Control & Automation**: Basics of PLC Programming (`23EE301SC201`), Advanced PLC (`23EE301SC202`), SCADA Systems, Virtual Instruments.
   - **Renewables & Smart Grid**: Wind Energy Systems (`23EE301SC301`), Solar Thermal PV (`23EE301SC302`), Smart Grid Technologies (`23EE201SE303`), FACTS & HVDC (`23EE201SE304`).
@@ -91,96 +96,62 @@ All undergraduate and postgraduate programs at SR University follow the **Fully 
 * **Postgraduate Programs (80 Credits each, 4 Semesters)**:
   - **MBA R23**: Dual specializations across Marketing, Finance, HR, Business Analytics, Supply Chain.
   - **MCA R23**: Advanced Data Structures, DBMS, Software Engineering, AI, Cloud Computing, Full-Semester Major Project.
-  - **M.Tech R23**: CSE, ECE (EDT, Embedded Systems, IoT, VLSI), Power Electronics, Advanced Manufacturing Systems, Construction Technology & Management.
-  - **M.Sc Programs**: Statistics, Biochemistry, Agricultural Sciences (Agronomy, Entomology, Soil Science, Food Science, Genetics & Plant Breeding).
+  - **M.Tech R23**: the 2027-28 specialisations are listed in section 8 (CSE, ECE, EEE, ME, CE).
+  - **M.Sc**: M.Sc. (Computer Science) and M.Sc. Agriculture (seven specialisations, section 8).
 
 ---
 
-## 8. Complete School-Wise Academic Program Registry (UG, PG & Ph.D.)
+## 8. Programmes offered for 2027-28 (official fee card of 12 Dec 2026)
 
-### A. School of Computer Science & Artificial Intelligence
-* **Undergraduate (UG)**:
-  - B.Tech. Computer Science & Engineering (Core)
-  - B.Tech. (CSE) – Artificial Intelligence & Machine Learning
-  - B.Tech. (CSE) – Cybersecurity
-  - B.Tech. (CSE) – Data Science
-  - B.Tech. (CSE) – Gaming & ARVR
-  - B.Tech. (CSE) – Robotics and Automation
-  - B.Tech. (CSE) – Quantum AI
-  - B.Tech. (CSE) – AI and Precision Agriculture
-  - B.Tech. in AI and Robotics
-  - BCA – Bachelor of Computer Applications
-  - B.Sc. Computer Science
-  - B.Sc. Mathematics
-  - B.Sc. (Hons) Mathematics and Artificial Intelligence
-* **Postgraduate (PG)**:
-  - M.Tech. (Computer Science and Engineering)
-  - M.Tech. (Artificial Intelligence & Machine Learning)
-  - M.Tech. (Data Science)
-  - M.Tech. (Cybersecurity)
-  - M.Sc. (Computer Science)
-  - M.Sc. (Statistics)
-  - MCA (Master of Computer Applications)
+The programmes SR University offers for 2027-28 are exactly the ones on the official fee card of 12 December 2026.
+Earlier lists (for example M.Sc Physics, M.Sc Chemistry, M.Sc Statistics, M.A. English, B.Tech CSE with Gaming or
+Precision Agriculture) are **not** on the 2027-28 fee card and
+are not offered as such; the Admissions Office confirms anything not listed here.
 
-### B. School of Engineering
-* **Undergraduate (UG)**:
-  - B.Tech. Electronics & Communication Engineering (ECE)
-  - B.Tech. (ECE) – Artificial Intelligence & Machine Learning
-  - B.Tech. (ECE) – VLSI Design
-  - B.Tech. (ECE) – Robotics and Automation
-  - B.Tech. Electrical and Electronics Engineering (EEE)
-  - B.Tech. (EEE) – Renewable Energy
-  - B.Tech. (EEE) – Robotics and Automation
-  - B.Tech. (EEE) – Electric Vehicle
-  - B.Tech. Mechanical Engineering (ME)
-  - B.Tech. (ME) – Robotics and Automation
-  - B.Tech. (ME) – Smart Manufacturing
-  - B.Tech. Civil Engineering
-* **Postgraduate (PG)**:
-  - M.Tech. (ECE) – Embedded Systems
-  - M.Tech. (ECE) – Electronic Design Technology
-  - M.Tech. (ECE) – VLSI
-  - M.Tech. (EEE) – Power Electronics
-  - M.Tech. (ME) – Advanced Manufacturing Systems
-  - M.Tech. (ME) – Thermal Engineering
-  - M.Tech. (CE) – Construction Technology and Management
+### Engineering & Technology: B.Tech (4 years)
+- B.Tech CSE: specialisations AIML, Data Science, Cyber Security, Robotics and Automation, Quantum AI
+- B.Tech in AI and Robotics
+- B.Tech ECE: specialisations AIML, VLSI, Robotics and Automation
+- B.Tech Electrical and Electronics Engineering (EEE): specialisations Electric Vehicles, Renewable Energy
+- B.Tech Mechanical Engineering: specialisations Robotics and Automation, Smart Manufacturing
+- B.Tech Civil Engineering
+- B.Tech Biotechnology with AI
+- B.Tech Food Technology
+- B.Tech Engineering Physics with AI, Robotics & Space
+- B.Tech Applied Chemistry with AI, Nanorobotics & Drug Discovery
+- B.Tech International Engineering Programme (IEP): CSE / ECE (start in India, finish at a partner university in the USA)
 
-### C. Astra School of Business
-* **Undergraduate (UG)**:
-  - BBA – Bachelor of Business Administration (General)
-  - BBA – Finance
-  - BBA – Operations
-  - BBA – HR
-  - BBA – Business Analytics
-  - BBA – Marketing
-  - BBA – Hospitality and Event Management
-  - B.Com – Bachelor of Commerce
-* **Postgraduate (PG)**:
-  - MBA – Master of Business Administration (Finance | Operations | HR | Business Analytics | Marketing)
+### Agriculture
+- B.Sc. (Hons.) Agriculture (ICAR-accredited), 4 years
+- M.Sc. Agriculture: Agronomy, Genetics & Plant Breeding, Agriculture Extension Education, Agriculture Economics,
+  Plant Pathology, Horticulture, Soil Science (2 years)
+- MBA in Agri Business Management (2 years)
 
-### D. School of Agriculture
-* **Undergraduate (UG)**:
-  - B.Sc. (Hons.) Agriculture (ICAR Accredited)
-  - B.Tech. Food Technology
-* **Postgraduate (PG)**:
-  - M.Sc. Agriculture: Agronomy | Genetics & Plant Breeding | Horticulture | Plant Pathology | Agriculture Extension Education | Soil Science | Agriculture Economics
-  - MBA in Agri Business Management
+### Business, Commerce & Hospitality
+- BBA (3 years)
+- BBA with specialisations: Finance, Operations, HR, Business Analytics, Marketing (3 years)
+- B.Com.
+- B.Sc. in Hospitality and Event Management
+- MBA: Finance, Operations, HR, Business Analytics, Marketing, Logistics and Retail Management (2 years)
 
-### E. School of Design
-* B.Des. Interior Design
-* B.Des. Fashion Design
+### Computing & Sciences
+- BCA (3 years)
+- B.Sc. (Hons.) Computer Science (3 years)
+- B.Sc. (Hons.) in Mathematics and AI (3 years)
+- B.Sc. Physics
+- B.Sc. Chemistry
+- MCA (2 years)
+- M.Sc. (Computer Science) (2 years)
 
-### F. School of Sciences and Humanities
-* **Undergraduate (UG)**:
-  - B.Sc. Physics
-  - B.Sc. Chemistry
-  - B.Sc. Biology
-  - B.Tech. Biotechnology with AI
-  - B.Tech. Engineering Physics in AI, Robotics & Space
-  - B.Tech. Applied Chemistry in AI, NanoRobotics & Drug Discovery
-* **Postgraduate (PG)**:
-  - M.Sc. Physics | Chemistry | Biotechnology & AI
-  - M.A. English
+### Design
+- B.Des (Design), 4 years: specialisations Interior Design, Fashion Design
 
-### G. Doctoral Studies (Ph.D.)
-* Ph.D. Program (Full Time / Part Time) across all Engineering, Sciences, Agriculture, Management, and Humanities Specializations.
+### M.Tech (2 years)
+- CSE: Data Science, AIML
+- ECE: Electronic Design Technology, VLSI, Embedded Systems
+- EEE: Power Electronics
+- ME: Advanced Manufacturing Systems, Thermal Engineering
+- CE: Construction Technology & Management
+
+### Doctoral studies
+- Ph.D.: offered; its fee, dates and entrance process are not on the fee card and are confirmed by the Admissions Office.

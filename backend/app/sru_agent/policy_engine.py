@@ -60,10 +60,10 @@ def _synthesize_guided_response(
         ans = (
             "**SR University's standing, in the rankings' own terms:**\n\n"
             "• 🏆 **Research & National Standing**: Times Higher Education (THE) 2027 ranks SRU **#6 in India in Research Quality** "
-            "and **#7 among private universities** nationwide. QS Asia 2027 places SRU **19th among private universities** in India.\n"
+            "and **#7 among private universities** in India (801-1000 band globally). QS Asia 2027 places SRU **19th among private universities** in India (701-710 band).\n"
             "• 🌾 **Pioneering ICAR Accreditation**: The **1st private university in the Telugu States** (Telangana and Andhra Pradesh) "
             "with ICAR accreditation for both its School of Agriculture and its B.Sc. (Hons.) Agriculture programme.\n"
-            "• ⚙️ **Engineering Excellence**: **91st in India** by NIRF 2025 (ranked in the Top 100 for 4 consecutive years) with **NBA Tier-I** accreditation for eligible B.Tech programmes.\n"
+            "• ⚙️ **Engineering Excellence**: **91st in India** in Engineering by NIRF 2025 (in the Top 100 for 4 consecutive years; **101-150 band** in NIRF's University category) with **NBA Tier-I** accreditation for eligible B.Tech programmes.\n"
             "• 💼 **Proven Placements**: 100% placement assistance with a **6 to 6.5 LPA average package** and the highest package **₹51 LPA** (Microsoft) in 2024, "
             "**₹46.38 LPA** (Amazon) in 2025 and **₹49.30 LPA** (ServiceNow) in 2026.\n"
             "• 🚀 **Startups**: **171+ startups** incubated at DST-backed **SRiX incubator** with ₹76+ Cr in funding.\n\n"

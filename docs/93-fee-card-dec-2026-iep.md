@@ -58,6 +58,62 @@ Semester 1 ₹1,92,500, Semester 2 ₹1,72,500, full course ₹14,99,000.
 - `memory.ANSWER_CACHE_VERSION` is now `4.21.0`, so no answer cached under the old fee card (or a loan answer with
   figures) is served again after the deploy.
 
+## Programmes offered (exactly the fee card)
+
+- `backend/app/sru_agent/programme_catalogue.py` reads which programmes SRU offers from the fee card data
+  (`fee_policy_2027_28.json`): `offered()` names the card programme(s) a question is about, `not_on_card()` names a
+  programme that is NOT on the card (M.Sc Physics, MBBS, pharmacy, law, B.Tech IT, B.Arch, ...) with the closest card
+  programmes as alternatives, and `model_note()` gives the model the same check.
+- `quick_facts`: "Do you have agriculture / B.Des / fashion design / data science?" answers **Yes** with the card's
+  programme or specialisation and its duration; a programme not on the card is answered plainly as not on the card,
+  with the closest programmes that are; a fee or seat question for it adds the Admissions Office number. A
+  specialisation the card doesn't list under a branch ("EEE robotics") is corrected ("Mechanical lists Robotics and
+  Automation"). Clubs, labs and facilities ("is there a robotics club?") are not answered as programmes.
+- The old fixed "not offered" list (`_NOT_OFFERED`) and the hand-written programme lists in `responses.py`,
+  `card_service.py`, `prompts/system.md` and `prompts/rag.md` were replaced by lists built from the card (handbook 06
+  section 8; handbook 10 section 2 now points there). M.Sc Physics/Chemistry/Statistics, M.A. English and B.Tech CSE
+  with Gaming or Precision Agriculture are not on the card and are no longer named as offered.
+- B.Des: the card prints "B.Des. (Design) Interior Design, Fashion Design", so the fee data names it
+  "B.Des (Interior Design, Fashion Design)" and both are treated as its specialisations.
+- Agent route (`agent.py`): a plain "do you have X?" about a card programme now gets this deterministic answer even
+  when the programme name matched (before, "is agriculture available?" went to the model, which said no). A facility
+  question that names a degree ("is there a library for MBA?", "wifi in the B.Tech block") is not treated as a
+  programme question, and a subject the card doesn't list under a programme ("M.Tech network security") is answered
+  with the card's specialisations and the Admissions Office number, never with "yes". "B.Tech programmes offered"
+  (the welcome chip) keeps the B.Tech overview.
+- Programme overviews (`responses.py`: all programmes, AI/robotics/quantum programmes) are built from the card's
+  programme names, so they change when the fee data changes.
+- Tests: `backend/tests/test_programme_availability_dec2026.py`.
+
+## JEE Main rank offers and special offers
+
+- The card's offers are in `special_scholarships` (fee policy): Chancellor's Merit Scholarship (100% merit
+  scholarship on tuition fee only, JEE Main rank in the top 1,000), QS Ranking Merit Scholarship (a free laptop worth
+  ₹85,000, JEE Main rank in the top 20,000) and the Early Admission Special Gift (first 300 students who complete
+  their admissions on campus, presented by the Area Director).
+- A JEE Main RANK is read as `jee_rank` (`fee_intake.read_jee_rank`), never as an EAPCET rank or a JEE percentile;
+  `fees.calculate_fee(..., jee_rank=)` applies 100% to tuition only for a top-1,000 rank (undergraduate only) and
+  returns `jee_rank_offers` with flags (checked against the rank card; whether both offers combine is confirmed by
+  Admissions). The merit slabs still use the JEE Main percentile or marks.
+- `quick_facts`: "free laptop?", "Chancellor's scholarship?", "gift for early admission?" and "any special offers?"
+  are answered in the card's words; the gift answer says the card doesn't name the gift. "Can I get two concessions?"
+  quotes the card's rule (UG and MBA: at most two, the second within the 40% band; other PG: one).
+- A yes/no question ("will SRU give me a free laptop?") starts "Yes, for students who qualify.", because every
+  offer has a condition (a JEE Main rank, or being among the first 300 admissions).
+- Golden set: `unk-free-laptop` was an "unanswerable" item (no laptop offer existed in November). The 12 Dec 2026
+  card prints the QS Ranking Merit Scholarship, so it is now a factual item (category `scholarships`, source handbook
+  08: laptop, ₹85,000, JEE Main rank in the top 20,000). The golden set now has 11 unanswerable items.
+- Tests: `backend/tests/test_jee_rank_and_special_offers_dec2026.py`.
+
+## Rankings
+
+The card's ranking strip is in the fee policy (`rankings`), handbook 08 and the verified facts: THE World University
+Rankings 2027, 7th among private universities in India (801-1000 band); QS World University Rankings: Asia 2027, 19th
+among private universities in India (701-710 band); NIRF 2025, 91st in the Engineering category and the 101-150 band in
+the University category; ICAR, first private university in Telangana and Andhra Pradesh to achieve ICAR accreditation
+for both College and Program. The NIRF University band was added to `fact.rankings.nirf_engineering_2025`, the
+"why SRU" answer and the strengths card.
+
 ## Old data removed
 
 Application-fee lines in `Cards.tsx`, `FeePlanCards.tsx`, `ScholarshipCalculatorModal.tsx`, `feeCalculator.ts` and
@@ -79,7 +135,7 @@ for management confirmation.
 
 ## Re-index
 
-Handbook pages 08, 09, 17 and 18 changed, so the committed index was rebuilt with
+Handbook pages 01, 05, 06, 08, 09, 10, 11, 12, 14, 17 and 18 changed, so the committed index was rebuilt with
 `python scripts/rebuild_handbook_index.py` (docs/71) and `chroma.sqlite3` + `handbook.sha256` committed.
 
 ## Needs management confirmation
@@ -89,3 +145,12 @@ Handbook pages 08, 09, 17 and 18 changed, so the committed index was rebuilt wit
 - The early-bird application advert text (₹550 / ₹1,100), off by default.
 - Which programmes the ₹30,000 specialisation fee applies to (the calculator applies it to B.Tech CSE only).
 - Payment schedule of bus, hostel and concessions (the calculator places them in Semester 1).
+- What the Early Admission Special Gift is; whether the Chancellor's Merit Scholarship is renewed every year (and how
+  the yearly increase applies to it); whether the laptop and the Chancellor's scholarship are given together; whether
+  the rank limits use the JEE Main CRL rank; whether they apply to the IEP.
+- "BBA / B.Sc. in Hospitality and Event Management": the data reads it as plain BBA and B.Sc. Hospitality at the same
+  fee; confirm whether the BBA is BBA in Hospitality.
+- Ph.D.: not on the card; answered as offered from the handbook, fee not quoted.
+- Programmes listed before but not on this card (M.Sc Physics, M.A. English, B.Tech CSE Gaming / Precision
+  Agriculture): confirm they are discontinued for 2027-28.
+- NAAC grade: some older texts say NAAC 'A'; the NAAC answer asks students to confirm with Admissions.

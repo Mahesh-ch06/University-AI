@@ -424,7 +424,7 @@ CAMPUS_TOUR_CARD = {
     "spots": [
         {
             "name": "Largest Lush Green Campus & Top Rankings",
-            "desc": "170-acre vast lush green, master-planned campus for next-generation innovators; NIRF 91st in Engineering (top 100 for 4 years), 19th in QS Asia, 7th in THE India, and 6th in Research Quality.",
+            "desc": "170-acre vast lush green, master-planned campus for next-generation innovators; NIRF 2025: 91st in Engineering (top 100 for 4 years) and 101-150 in the University category; QS Asia 2027: 19th among private universities in India; THE 2027: 7th among private universities in India and 6th in Research Quality.",
             "icon": "🌿",
         },
         {
@@ -524,189 +524,52 @@ PLACEMENT_EXCELLENCE_CARD = {
     ],
 }
 
-PROGRAMS_OFFERED_CARD = {
-    "type": "programs_offered",
-    "title": "Academic Programs & Degrees Offered by SR University",
-    "subtitle": "Multidisciplinary Programs Across 6 Specialized Schools & Doctoral Studies",
-    "schools": [
-        {
-            "name": "School of Computer Science & Artificial Intelligence",
-            "short_name": "CS & AI",
-            "icon": "💻",
-            "highlight": "Cutting-edge curriculum in AI, Quantum Computing, and Advanced Cyber Systems",
-            "programs": [
-                {
-                    "level": "Undergraduate (UG)",
-                    "degrees": [
-                        "B.Tech Computer Science & Engineering (Core)",
-                        "B.Tech CSE — Artificial Intelligence & Machine Learning (AIML)",
-                        "B.Tech CSE — Cyber Security",
-                        "B.Tech CSE — Data Science",
-                        "B.Tech CSE — AI & Precision Agriculture",
-                        "B.Tech CSE — Gaming, AR & VR",
-                        "B.Tech CSE — Robotics & Automation",
-                        "B.Tech CSE — Quantum AI",
-                        "B.Tech in Artificial Intelligence & Robotics",
-                        "BCA (Bachelor of Computer Applications)",
-                        "B.Sc Computer Science",
-                        "B.Sc Mathematics",
-                        "B.Sc (Hons) Mathematics & AI",
-                    ],
-                },
-                {
-                    "level": "Postgraduate (PG)",
-                    "degrees": [
-                        "M.Tech Computer Science & Engineering",
-                        "M.Tech CSE — Artificial Intelligence & Machine Learning",
-                        "M.Tech CSE — Data Science",
-                        "M.Tech CSE — Cyber Security",
-                        "MCA (Master of Computer Applications)",
-                        "M.Sc Computer Science",
-                        "M.Sc Statistics",
-                    ],
-                },
-            ],
-        },
-        {
-            "name": "School of Engineering",
-            "short_name": "Engineering",
-            "icon": "⚙️",
-            "highlight": "NBA Tier-I accredited B.Tech CSE, ECE, EEE, ME and CE, with Smart Robotics & EV Testing Labs",
-            "programs": [
-                {
-                    "level": "Undergraduate (UG)",
-                    "degrees": [
-                        "B.Tech Electronics & Communication Engineering (AIML / VLSI / Robotics)",
-                        "B.Tech Electrical & Electronics Engineering (Renewable Energy / EV / Robotics)",
-                        "B.Tech Mechanical Engineering (Robotics & Automation / Smart Manufacturing)",
-                        "B.Tech Civil Engineering",
-                    ],
-                },
-                {
-                    "level": "Postgraduate (PG)",
-                    "degrees": [
-                        "M.Tech Embedded Systems",
-                        "M.Tech Electronic Design Technology (EDT)",
-                        "M.Tech VLSI System Design",
-                        "M.Tech Power Electronics",
-                        "M.Tech Advanced Manufacturing Systems (AMS)",
-                        "M.Tech Thermal Engineering",
-                        "M.Tech Construction Technology & Management (CTM)",
-                    ],
-                },
-            ],
-        },
-        {
-            "name": "Astra School of Business",
-            "short_name": "Business",
-            "icon": "📊",
-            "highlight": "Modern Case-Study & Business Analytics Pedagogy with Global Networking",
-            "programs": [
-                {
-                    "level": "Undergraduate (UG)",
-                    "degrees": [
-                        "BBA (General Management)",
-                        "BBA (Finance, Operations, HR, Business Analytics, Marketing)",
-                        "BBA (Hospitality & Event Management)",
-                        "B.Com (Bachelor of Commerce)",
-                    ],
-                },
-                {
-                    "level": "Postgraduate (PG)",
-                    "degrees": [
-                        "MBA (Finance, Operations, HR, Business Analytics, Marketing)",
-                        "MBA in Agri-Business Management",
-                    ],
-                },
-            ],
-        },
-        {
-            "name": "School of Agriculture",
-            "short_name": "Agriculture",
-            "icon": "🌾",
-            "highlight": "ICAR-Accredited — 1st Private University in the Telugu States to achieve accreditation",
-            "programs": [
-                {
-                    "level": "Undergraduate (UG)",
-                    "degrees": [
-                        "B.Sc. (Hons.) Agriculture (ICAR-Accredited)",
-                        "B.Tech Food Technology",
-                    ],
-                },
-                {
-                    "level": "Postgraduate (PG)",
-                    "degrees": [
-                        "M.Sc. Agriculture (Agronomy)",
-                        "M.Sc. Agriculture (Genetics & Plant Breeding)",
-                        "M.Sc. Agriculture (Horticulture)",
-                        "M.Sc. Agriculture (Plant Pathology)",
-                        "M.Sc. Agriculture (Soil Science)",
-                        "M.Sc. Agriculture (Agricultural Economics)",
-                    ],
-                },
-            ],
-        },
-        {
-            "name": "School of Design",
-            "short_name": "Design",
-            "icon": "🎨",
-            "highlight": "Studio-Based Creative & Digital Prototyping Pathways with Industry Mentors",
-            "programs": [
-                {
-                    "level": "Undergraduate (UG)",
-                    "degrees": [
-                        "B.Des Interior Design",
-                        "B.Des Fashion Design",
-                    ],
-                },
-            ],
-        },
-        {
-            "name": "School of Sciences and Humanities",
-            "short_name": "Sciences & Humanities",
-            "icon": "🔬",
-            "highlight": "Interdisciplinary Research in AI, Biotechnology & Space Engineering",
-            "programs": [
-                {
-                    "level": "Undergraduate (UG)",
-                    "degrees": [
-                        "B.Sc (Physics, Chemistry, Biology)",
-                        "B.Tech Biotechnology with AI",
-                        "B.Tech Engineering Physics in AI / Robotics / Space Sciences",
-                        "B.Tech Applied Chemistry in AI / Nano-Robotics / Drug Discovery",
-                    ],
-                },
-                {
-                    "level": "Postgraduate (PG)",
-                    "degrees": [
-                        "M.Sc Physics",
-                        "M.Sc Chemistry",
-                        "M.Sc Biotechnology & AI",
-                        "M.A. English",
-                    ],
-                },
-            ],
-        },
-        {
-            "name": "Doctoral Studies & Research",
-            "short_name": "Ph.D. Studies",
-            "icon": "🎓",
-            "highlight": "Full-Time & Part-Time Doctoral Research Across All Specializations",
-            "programs": [
-                {
-                    "level": "Doctoral",
-                    "degrees": [
-                        "Ph.D. in Computer Science & Artificial Intelligence",
-                        "Ph.D. in Engineering (ECE, EEE, Mechanical, Civil)",
-                        "Ph.D. in Management & Business Studies",
-                        "Ph.D. in Agricultural Sciences",
-                        "Ph.D. in Basic Sciences & Humanities",
-                    ],
-                },
-            ],
-        },
-    ],
-}
+
+def _programs_offered_card() -> dict:
+    """The programmes card, built from the official 2027-28 fee card (13 Dec 2026, owner: "delete all the previous"
+    programmes). The old hand-written card listed programmes that are not on the card (M.Sc Physics, M.A. English,
+    B.Tech CSE Gaming / Precision Agriculture...)."""
+    from app.sru_agent import fees as _fees
+
+    progs = _fees.load_data()["programs"]
+
+    def names(keys):
+        out = []
+        for k in keys:
+            if k not in progs:
+                continue
+            parts = [x.strip() for x in progs[k]["name"].split(" / ")]
+            same = len(parts) > 1 and all(x.split(" ")[0] == parts[0].split(" ")[0] for x in parts)
+            out += parts if same else [progs[k]["name"].rstrip(".")]
+        return out
+
+    def group(name, short, icon, highlight, ug, pg):
+        levels = [{"level": "Undergraduate (UG)", "degrees": names(ug)}, {"level": "Postgraduate (PG)", "degrees": names(pg)}]
+        return {"name": name, "short_name": short, "icon": icon, "highlight": highlight,
+                "programs": [lv for lv in levels if lv["degrees"]]}
+
+    btech = [k for k in progs if k.startswith("btech_")]
+    schools = [
+        group("Engineering & Technology", "Engineering", "💻", "B.Tech and M.Tech programmes on the 2027-28 fee card",
+              btech, ["mtech"]),
+        group("Agriculture", "Agriculture", "🌾",
+              "School of Agriculture and B.Sc. (Hons.) Agriculture accredited by ICAR (NAEAB), valid five years from 16 March 2026",
+              ["bsc_agri"], ["mba_agri"]),
+        group("Business, Commerce & Hospitality", "Business", "📊", "Programmes on the 2027-28 fee card",
+              ["bba", "bba_specialised", "bcom", "bsc_hospitality"], ["mba"]),
+        group("Computing & Sciences", "Sciences", "🔬", "Programmes on the 2027-28 fee card",
+              ["bca", "bsc_cs", "bsc_maths_ai", "bsc_physics", "bsc_chemistry"], ["mca", "msc"]),
+        group("Design", "Design", "🎨", "Programme on the 2027-28 fee card", ["bdes"], []),
+        {"name": "Doctoral Studies & Research", "short_name": "Ph.D.", "icon": "🎓",
+         "highlight": "Ph.D. programmes: fee and dates from the Admissions Office (not on the fee card)",
+         "programs": [{"level": "Doctoral", "degrees": ["Ph.D."]}]},
+    ]
+    return {"type": "programs_offered", "title": "Programmes offered by SR University (2027-28 fee card)",
+            "subtitle": "Every programme on the official 2027-28 fee card, plus the Ph.D.",
+            "schools": [sc for sc in schools if sc["programs"]]}
+
+
+PROGRAMS_OFFERED_CARD = _programs_offered_card()
 
 
 # ---------------------------------------------------------------------------

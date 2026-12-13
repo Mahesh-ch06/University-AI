@@ -85,7 +85,7 @@
   - **B.Tech Engineering Physics with AI, Robotics & Space / B.Tech Applied Chemistry with AI, Nanorobotics & Drug Discovery**: **₹2,00,000 per year** (₹1,00,000 per semester); increases by ₹6,000 every year for every student.
   - **B.Tech International Engineering Programme (IEP): CSE / ECE**: **₹3,40,000 per year** (₹1,70,000 per semester); increases by ₹10,000 every year for every student.
   - **B.Sc. (Hons.) Agriculture (ICAR-accredited)**: **₹2,00,000 per year** (₹1,00,000 per semester); increases by ₹6,000 every year for every student.
-  - **B.Des (Design)**: **₹2,10,000 per year** (₹1,05,000 per semester); increases by ₹6,000 every year for every student.
+  - **B.Des (Interior Design, Fashion Design)**: **₹2,10,000 per year** (₹1,05,000 per semester); increases by ₹6,000 every year for every student.
   - **BBA**: **₹1,50,000 per year** (₹75,000 per semester); increases by ₹4,000 every year for every student.
   - **B.Sc. in Hospitality and Event Management**: **₹1,50,000 per year** (₹75,000 per semester); increases by ₹4,000 every year for every student.
   - **BBA (Finance, Operations, HR, Business Analytics, Marketing)**: **₹2,00,000 per year** (₹1,00,000 per semester); increases by ₹6,000 every year for every student.
