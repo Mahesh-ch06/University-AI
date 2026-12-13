@@ -39,7 +39,7 @@ async function openChat(page: Page, opts: { prefs?: Prefs; dark?: boolean } = {}
       sent.push(body);
       return route.fulfill({
         headers: { "Content-Type": "text/event-stream" },
-        body: sseAnswer("4-sharing AC room hostel fee **₹1,25,000** per year untundi.", {
+        body: sseAnswer("4-sharing AC room hostel fee **₹1,35,000** per year untundi.", {
           language: { language: "te", script: "Latn", source: "preferred", detected: "te", confidence: 0.75,
             mixed: false, status: "beta" },
           suggestions: ["Hostel facilities"],
@@ -99,8 +99,9 @@ for (const vp of [
     await form.getByRole("option", { name: /Telugu/ }).first().click();
     await form.getByRole("button", { name: "Let's get started" }).click();
     await expect.poll(() => puts.length).toBe(1);
+    // a language picked on the first-visit form holds for the whole chat (owner's rule, 13 Dec 2026)
     expect(puts[0]).toMatchObject({ preferred_language: "te", preferred_script: "Latn", onboarding: "completed",
-      source: "onboarding" });
+      source: "onboarding", auto_language_switch: false });
     await expect(page.locator("form.lf-onboarding")).toHaveCount(0);
     // the UI follows at once, without a reload or a new chat
     await expect(page.getByText(/Nenu SRU Buddy/).first()).toBeVisible();
@@ -124,7 +125,7 @@ test("skip hides the form for good and English stays", async ({ page }) => {
   await expect(page.locator("form.lf-onboarding")).toHaveCount(0);
 });
 
-test("in-chat settings change language, script and mode; chips show labels and send the original", async ({ page }) => {
+test("in-chat settings change language and script; chips show labels and send the original", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 860 });
   const { puts, sent } = await openChat(page, { prefs: { preferred_language: "te", preferred_script: "Latn",
     onboarding: "completed" } });
@@ -140,7 +141,7 @@ test("in-chat settings change language, script and mode; chips show labels and s
     await gate.getByRole("textbox", { name: "Mobile Number" }).fill("9876543210");
     await gate.getByRole("button", { name: /Continue/ }).click();
   }
-  await expect(page.getByText("₹1,25,000").first()).toBeVisible();
+  await expect(page.getByText("₹1,35,000").first()).toBeVisible();
   const chip = page.getByRole("button", { name: "Hostel facilities enti?" }).first();
   await expect(chip).toBeVisible();
   await chip.click();
@@ -155,13 +156,13 @@ test("in-chat settings change language, script and mode; chips show labels and s
   await combo.fill("hindi");
   await panel.getByRole("option", { name: /Hindi/ }).first().click();
   await panel.locator("label.lf-script").nth(1).click();                  // Devanagari
-  await panel.locator(".lf-modes label").nth(1).click();                  // keep my language
+  await expect(panel.locator(".lf-modes")).toHaveCount(0);                // no adapt/keep toggle: a selection holds
   await panel.locator("button.lf-primary").click();
   await expect.poll(() => puts.length).toBe(1);
   expect(puts[0]).toMatchObject({ preferred_language: "hi", preferred_script: "Deva", auto_language_switch: false,
     source: "settings" });
   // the chat is still there: settings never clear it
-  await expect(page.getByText("₹1,25,000").first()).toBeVisible();
+  await expect(page.getByText("₹1,35,000").first()).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/chat-hindi-settings-saved.png` });
 });
 

@@ -157,14 +157,18 @@ def test_explicit_instruction_wins_over_a_locked_preference_for_this_conversatio
     assert (fresh.language, fresh.source) == ("hi", "locked")
 
 
-def test_locked_language_holds_while_adaptive_mode_follows_the_student():
-    locked = {"preferred_language": "hi", "auto_language_switch": False}
-    assert resolve("Hostel fees entha?", locked, {}).language == "hi"
-    adaptive = {"preferred_language": "hi", "auto_language_switch": True}
-    res = resolve("Hostel fees entha?", adaptive, {})
+def test_a_selected_language_holds_whatever_language_the_message_is_in():
+    # Owner's rule (13 Dec 2026): the language selected in the menu holds for the whole chat. Profiles saved by the
+    # onboarding card before this change carry auto_language_switch=True; that no longer unlocks the selection.
+    for flag in (False, True, None):
+        profile = {"preferred_language": "hi", "auto_language_switch": flag}
+        res = resolve("Hostel fees entha?", profile, {})
+        assert (res.language, res.source) == ("hi", "locked"), flag
+        assert res.profile_updates["last_detected_language"] == "te"
+        assert "preferred_language" not in res.profile_updates   # detection never rewrites the explicit choice
+    # Auto-detect (nothing selected) still follows the student
+    res = resolve("Hostel fees entha?", {}, {})
     assert (res.language, res.source) == ("te", "detected")
-    assert res.profile_updates["last_detected_language"] == "te"
-    assert "preferred_language" not in res.profile_updates   # detection never rewrites the explicit choice
 
 
 def test_permanent_request_updates_the_saved_preference():
@@ -186,8 +190,11 @@ def test_native_script_request_applies_to_the_conversation_and_script_is_indepen
     assert resolve("hostel fee?", profile, {}).script == "Telu"
     a, b = _chat({}, ["Telugu script lo cheppu", "hostel?"])
     assert (a.language, a.script) == ("te", "Telu") and (b.language, b.script) == ("te", "Telu")
-    # a native script choice for Telugu does not put a Hindi reply in Telugu letters
+    # a Hindi message keeps the selected Telugu, in the selected script
     res = resolve("Hostel ki fees kitni hai?", {"preferred_language": "te", "preferred_script": "Telu"}, {})
+    assert res.language == "te" and res.script == "Telu"
+    # a native script choice for Telugu does not put a requested Hindi reply in Telugu letters
+    res = resolve("Hindi lo cheppu", {"preferred_language": "te", "preferred_script": "Telu"}, {})
     assert res.language == "hi" and res.script == "Latn"
     # English is never transliterated
     assert resolve("Explain in English", {"preferred_script": "Telu", "preferred_language": "te"}, {}).script == "Latn"
@@ -199,9 +206,11 @@ def test_close_neighbours_keep_the_students_choice():
     assert resolve("Hostel ki fees kitni hai?", {"preferred_language": "bho"}, {}).language == "bho"
     # a language the detector cannot name reliably is never switched by detection (Konkani reads as Marathi)
     assert resolve("प्रवेश कसा मिळेल?", {"preferred_language": "kok"}, {}).language == "kok"
-    assert resolve("What documents do I need for admission?", {"preferred_language": "kok"}, {}).language == "en"
-    # a different language is still followed in adaptive mode
-    assert resolve("Hostel ki fees kitni hai?", {"preferred_language": "te"}, {}).language == "hi"
+    # a selected language holds even for an English message; only a typed request changes it
+    assert resolve("What documents do I need for admission?", {"preferred_language": "kok"}, {}).language == "kok"
+    assert resolve("Explain in English", {"preferred_language": "kok"}, {}).language == "en"
+    # with nothing selected (Auto-detect) a different language is followed
+    assert resolve("Hostel ki fees kitni hai?", {}, {}).language == "hi"
 
 
 def test_buttons_and_forms_never_change_the_language():

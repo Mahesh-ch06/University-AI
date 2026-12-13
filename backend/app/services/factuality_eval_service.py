@@ -52,7 +52,7 @@ BENCHMARK_POLICIES: dict[str, FactualityBenchmarkItem] = {
         question="What is the minimum eligibility criteria for B.Tech admission at SR University?",
         handbook_source="data/handbook/08_admissions_fees_scholarships_and_eligibility.md",
         ground_truth_claims=[
-            "2027-28 fee circular: minimum 55% in 10+2 / Intermediate for B.Tech CSE and ECE (and their specialisations)",
+            "2027-28 fee card: minimum 55% in 10+2 / Intermediate for B.Tech CSE and ECE (and their specialisations)",
             "50% for other B.Tech branches and UG programmes; meeting the minimum is not a guarantee of admission",
             "Scores below the minimum are referred to the Admissions Office for verification",
         ],
@@ -149,7 +149,8 @@ BENCHMARK_POLICIES: dict[str, FactualityBenchmarkItem] = {
         ground_truth_claims=[
             "Official tuition fee for CSE is ₹3,40,000 per year (or ₹1,70,000 per semester)",
             "Yearly fee increase is ₹9,000 per year",
-            "One-time enrollment fee is ₹5,000; standard Semester 1 is ₹1,95,000 and Semester 2 ₹1,70,000",
+            "One-time enrolment fee is ₹5,000, other charges ₹15,000 a year and exam fee ₹2,500 a semester; "
+            "standard Semester 1 is ₹1,92,500 and Semester 2 ₹1,72,500",
         ],
         required_keywords_any=[
             ["3,40,000", "340000", "3.4", "1,70,000", "170000"],
@@ -161,7 +162,7 @@ BENCHMARK_POLICIES: dict[str, FactualityBenchmarkItem] = {
                 "Hallucination: Outdated or fabricated tuition fee number for CSE (must be ₹3,40,000/year or ₹1,70,000/sem)",
             ),
         ],
-        allowed_numbers=["3,40,000", "1,70,000", "340000", "170000", "5,000", "9,000", "15,000", "1,100", "30,000", "1,95,000", "3,65,000", "14,84,000"],
+        allowed_numbers=["3,40,000", "1,70,000", "340000", "170000", "5,000", "9,000", "15,000", "2,500", "30,000", "1,92,500", "1,72,500", "3,65,000", "14,99,000"],
     ),
     "merit_scholarships_slabs": FactualityBenchmarkItem(
         policy_id="merit_scholarships_slabs",

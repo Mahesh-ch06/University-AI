@@ -25,4 +25,8 @@ def test_browser_fixture_matches_the_fee_engine():
 def test_audited_regression_amounts():
     by = json.loads(_exporter().OUT.read_text(encoding="utf-8"))["by_hostel"]
     assert by["none"]["scholarship_percent"] == 30 and by["none"]["first_year_total_payable"] == "₹2,63,000"
-    assert by["non_ac_4"]["first_year_total_payable"] == "₹3,83,000"
+    # fee card of 12 Dec 2026: ₹2,63,000 + Non-AC 4-sharing ₹1,20,000 + one-time hostel charges ₹15,000
+    # (registration ₹5,000, Non-AC electricity deposit ₹5,000, refundable caution deposit ₹5,000)
+    assert by["non_ac_4"]["first_year_total_payable"] == "₹3,98,000"
+    # AC rooms carry the ₹10,000 AC electricity deposit: ₹2,63,000 + ₹1,60,000 + ₹20,000
+    assert by["ac_2"]["first_year_total_payable"] == "₹4,43,000"

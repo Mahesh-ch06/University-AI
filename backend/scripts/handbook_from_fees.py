@@ -92,21 +92,46 @@ def _worked_example() -> str:
     for i in r["semester_1"]["items"]:
         rows.append(f"| {i['item']} | {i['amount']} | {s2.get(i['key'], '—')} |")
     rows.append(f"| **Total** | **{r['sem1_total_payable']}** | **{r['sem2_total_payable']}** |")
-    return ("\n".join(rows) + f"\n\nFirst year: **{r['first_year_total_payable']}**. The application fee "
-            f"({r['application_fee']}) and optional charges (hostel, bus) are not included.")
+    return ("\n".join(rows) + f"\n\nFirst year: **{r['first_year_total_payable']}**. Optional charges (hostel, bus) "
+            "are not included.")
+
+
+def _hostel_rows(hostel: dict) -> str:
+    lines = ["| Room type | Fee per year |", "|---|---:|"]
+    for key, label in fees.HOSTEL_LABELS.items():
+        if key in hostel:
+            lines.append(f"| {label} | {fees.inr(hostel[key])} |")
+    return "\n".join(lines)
+
+
+def _hostel_one_time_rows(data: dict) -> str:
+    ch = data["charges"]
+    lines = ["| One-time hostel charge | Amount |", "|---|---:|"]
+    for key in data.get("hostel", {}).get("one_time", ()):
+        c = ch.get(key) or {}
+        if "ac" in c and "non_ac" in c:
+            lines.append(f"| {c['label']}, Non-AC room | {fees.inr(c['non_ac'])} |")
+            lines.append(f"| {c['label']}, AC room | {fees.inr(c['ac'])} |")
+        elif c:
+            lines.append(f"| {c['label']} | {fees.inr(c['amount'])} |")
+    return "\n".join(lines)
+
+
+def _special_scholarships() -> str:
+    return "\n".join(f"- **{s['name']}**: {s['benefit']}, for {s['who']}." for s in fees.special_scholarships())
 
 
 def render_fee_page() -> str:
     d = fees.load_data()
     year, hostel, ch = d["academic_year"], fees.hostel_per_year(), d["charges"]
-    elec = ch["electricity_deposit"]
+    rules = d.get("special_concession_rules", {})
     return f"""# SR University: Admissions, Fees & Scholarships ({year})
 
-> **Source:** {d['source']} (official fee circular).
+> **Source:** {d['source']}.
 > **This page is generated** from `backend/app/sru_agent/fee_policy_2027_28.json`. Do not edit it by hand:
 > change the fee file and run `python scripts/export_fee_config.py`.
-> **Currency:** Indian Rupees (₹). Tuition is per year and is the only amount split equally between the two
-> semesters; the other charges are placed in the semester the policy names (see section 3).
+> **Currency:** Indian Rupees (₹). Tuition is per year and is split equally between the two semesters; the other
+> charges are placed in the semester the policy names (see section 3).
 
 ---
 
@@ -125,7 +150,10 @@ The standard fee (no scholarship) is for Intermediate 55 to 59.9% in B.Tech CSE 
 {_slab_table(d, 'ug')}
 
 - An EAPCET rank above 20,000 does not earn a rank-based scholarship. The student's Intermediate, CBSE/ICSE, JEE or IB score may still earn one.
-- {d.get('ib_overlap_note', '')}
+
+### Special scholarships on the {year} fee card
+
+{_special_scholarships()}
 
 ---
 
@@ -145,27 +173,24 @@ PG scholarships depend only on the percentage in the qualifying degree. The stan
 
 | Fee | Amount | When it is paid |
 |---|---:|---|
-| Enrollment fee | {fees.inr(ch['enrollment_fee']['amount'])} | One-time, Semester 1 of Year 1 |
-| Other fee | {fees.inr(ch['other_fee']['amount'])} | Every year, whole in Semester 1 (not split) |
-| Exam fee (Year 1) | {fees.inr(ch['exam_fee']['amount'])} | Year 1 only, Semester 1 |
-| Application form fee | {fees.inr(ch['application_fee']['amount'])} | Once, with the application; never part of a semester payable |
-| Specialisation fee | {fees.inr(ch['specialization_fee']['amount'])} | Every year from Year 2 where a specialisation applies; never in Year 1 |
-| University bus | {fees.inr(ch['bus']['amount'])} | Optional, per year; only if chosen |
-| Ph.D. fee | {fees.inr(ch['phd_fee']['amount'])} | Per year |
-| Electricity deposit, Non-AC hostel | {fees.inr(elec['non_ac'])} | One-time, first hostel semester |
-| Electricity deposit, AC hostel | {fees.inr(elec['ac'])} | One-time, first hostel semester |
+| {ch['enrollment_fee']['label']} | {fees.inr(ch['enrollment_fee']['amount'])} | One time, at registration (Semester 1 of Year 1) |
+| {ch['exam_fee']['label']} | {fees.inr(ch['exam_fee']['amount'])} | Every semester |
+| {ch['other_fee']['label']} | {fees.inr(ch['other_fee']['amount'])} | Every year, whole in Semester 1 (not split) |
+| {ch['specialization_fee']['label']} | {fees.inr(ch['specialization_fee']['amount'])} | Every year from Year 2, for those who take a specialisation; never in Year 1 |
+| {ch['bus']['label']} | {fees.inr(ch['bus']['amount'])} | Optional, per year; varies with distance; only if the student takes the bus |
 
 Merit scholarships reduce tuition only; they never apply to these charges. There is no separate "admission fee".
+The {year} fee card lists no application form fee and no Ph.D. fee; the Admissions Office confirms those.
+Hostel charges are in section 5.
 
 ### Semester-wise fee, Year 1 (standard fee, day scholar)
 
 Calculation order: base tuition → merit scholarship → yearly increase (from Year 2) → special concessions → tuition
 split equally between the semesters → charges placed by the policy → semester payables → first-year and course totals.
-The application fee is shown separately.
 
 {_semester_table(d)}
 
-**Worked example (from the fee circular): B.Tech CSE with 95% in Intermediate → 30% scholarship.**
+**Worked example (from the fee card): B.Tech CSE with 95% in Intermediate → 30% scholarship.**
 
 {_worked_example()}
 
@@ -173,35 +198,36 @@ The application fee is shown separately.
 
 ## 4. Special category concessions (all courses, per year, {year})
 
-The fee circular lists exactly {len(d['special_concessions'])} categories. Each applies per academic year, subject to verification of credentials.
+The fee card lists exactly {len(d['special_concessions'])} categories. Each applies per academic year, subject to verification and approval of supporting documents.
 
 {_concessions(d)}
 
-- State-level sports is **not** on the list. Only national-level (₹15,000) and international-level (₹50,000) sports achievers are.
-- There is no general concession for "all girl students": the two girl-student categories are "Only girl child from Telangana" and "Girl Child from Outside Telangana".
-- The Chancellor / Pro Chancellor Recommendation concession is granted only on that recommendation.
+- **How many can be combined:** for all UG and MBA programmes, at most {rules.get('max_concessions', 2)} special category
+  concessions; the second applies only if the overall fee stays within the {rules.get('second_concession_band_percent', 40)}% scholarship
+  band. For all other PG programmes, only {rules.get('max_concessions_pg', 1)} special category concession is permitted.
+- State-level sports is **not** on the list. Only national-level and international-level sports achievers are.
+- There is no general concession for "all girl students": the two girl-student categories are "Only girl child from
+  Telangana (no male siblings)" and "Girl students from states other than Telangana".
+- Siblings of students currently enrolled at SR University are in the alumni category.
 
-### Administrative terms printed on the fee circular
+### Administrative terms printed on the fee card
 {chr(10).join('- ' + t for t in d['terms'])}
 
 ---
 
-## 5. Hostel accommodation and dining (per year)
+## 5. Hostel accommodation (optional, per year)
 
-Hostel room fees are **not** printed on the {year} fee circular, so the Admissions Office confirms them. These amounts are
-from the university's hostel fee table and include room and mess. The circular's only hostel charge is the one-time
-electricity deposit.
+From the {year} fee card ("Hostel fee particulars for boys and girls"). The same fees apply to boys and girls, and
+hostel is added to a fee only when the student chooses it.
 
-| Room type | Fee per year | Electricity deposit (one-time) |
-|---|---:|---:|
-| 4-sharing, Non-AC | {fees.inr(hostel['non_ac_4'])} | {fees.inr(elec['non_ac'])} |
-| 3-sharing, Non-AC | {fees.inr(hostel['non_ac_3'])} | {fees.inr(elec['non_ac'])} |
-| 4-sharing, AC | {fees.inr(hostel['ac_4'])} | {fees.inr(elec['ac'])} |
-| 3-sharing, AC | {fees.inr(hostel['ac_3'])} | {fees.inr(elec['ac'])} |
+{_hostel_rows(hostel)}
 
-- **Dining**: 4 meals a day (breakfast, lunch, evening snacks, dinner), vegetarian and non-vegetarian.
-- **Facilities**: 24/7 Wi-Fi, 4,000-seat dining hall, study areas, ambulance on campus, power backup.
-- Hostel is optional and is added to a fee only when the student chooses it.
+{_hostel_one_time_rows(d)}
+
+- {fees.hostel_increase_note().split(';')[0]}.
+- The approved student-life handbook says meals are included in the hostel fee: 4 meals a day (breakfast, lunch,
+  evening snacks, dinner) in the 4,000-seat dining hall, vegetarian and non-vegetarian.
+- **Facilities**: 24/7 Wi-Fi, study areas, ambulance on campus, power backup.
 
 ---
 
@@ -222,11 +248,11 @@ electricity deposit.
 
 ---
 
-## 8. Not on the fee circular (ask the Admissions Office)
+## 8. Not on the fee card (ask the Admissions Office)
 
-The list of documents required at admission, the fee refund policy, payment dates and instalment
-rules, and scholarship continuation rules are not printed on the {year} fee circular. The agent must
-say these are confirmed by the Admissions Office rather than state them.
+The application form fee, the Ph.D. fee, the list of documents required at admission, the fee refund policy,
+payment dates and instalment rules, and scholarship continuation rules are not printed on the {year} fee card.
+The agent must say these are confirmed by the Admissions Office rather than state them.
 """
 
 
@@ -252,21 +278,22 @@ def render_facts_sections() -> str:
     return f"""{BEGIN}
 ## 3. Tuition Fee Structure ({year})
 
-- **[FACT-ID: FEE-001] [STATUS: VERIFIED] [SOURCE: official {year} fee circular, via fee_policy_2027_28.json]**
+- **[FACT-ID: FEE-001] [STATUS: VERIFIED] [SOURCE: official {year} fee card of 12 Dec 2026, via fee_policy_2027_28.json]**
   - **Scoping rule**: when asked about a fee, state only the fee for the program or item asked about.
   - **Undergraduate programs (tuition per year)**:
 {chr(10).join(line(p) for _k, p in ug)}
   - **Postgraduate programs (tuition per year)**:
 {chr(10).join(line(p) for _k, p in pg)}
-  - **Other fees**: enrollment fee {fees.inr(ch['enrollment_fee']['amount'])} (one-time, Semester 1 of Year 1); other fee {fees.inr(ch['other_fee']['amount'])} per year (Semester 1); exam fee {fees.inr(ch['exam_fee']['amount'])} (Year 1 only, Semester 1); application form fee {fees.inr(ch['application_fee']['amount'])} (paid separately); university bus {fees.inr(ch['bus']['amount'])} per year (optional); specialisation fee {fees.inr(ch['specialization_fee']['amount'])} per year from Year 2 where applicable; Ph.D. fee {fees.inr(ch['phd_fee']['amount'])} per year; hostel electricity deposit {fees.inr(ch['electricity_deposit']['non_ac'])} (Non-AC) / {fees.inr(ch['electricity_deposit']['ac'])} (AC), one-time.
+  - **Other fees**: enrolment fee {fees.inr(ch['enrollment_fee']['amount'])} (one-time, at registration); examination fee {fees.inr(ch['exam_fee']['amount'])} every semester; other academic / university charges {fees.inr(ch['other_fee']['amount'])} per year (Semester 1); transportation fee (university bus) {fees.inr(ch['bus']['amount'])} per year (optional, varies with distance); specialisation fee {fees.inr(ch['specialization_fee']['amount'])} per year from Year 2 for those who take a specialisation. The fee card lists no application form fee and no Ph.D. fee.
+  - **Hostel (optional, per year, boys and girls)**: {'; '.join(f"{fees.HOSTEL_LABELS[k]} {fees.inr(v)}" for k, v in fees.hostel_per_year().items())}. One-time: hostel registration fee {fees.inr(ch['hostel_registration_fee']['amount'])}, electricity deposit {fees.inr(ch['electricity_deposit']['non_ac'])} (Non-AC) / {fees.inr(ch['electricity_deposit']['ac'])} (AC), refundable caution deposit {fees.inr(ch['caution_deposit']['amount'])}. The hostel fee can increase by up to {fees.inr(d['hostel']['yearly_increase_up_to'])} every year.
   - Only tuition is split equally between the two semesters; merit scholarships reduce tuition only. Example: B.Tech CSE standard fee is Semester 1 {fees.calculate_fee('btech_cse')['sem1_total_payable']}, Semester 2 {fees.calculate_fee('btech_cse')['sem2_total_payable']}, Year 1 {fees.calculate_fee('btech_cse')['first_year_total_payable']}.
-  - There is no separate admission fee on the {year} fee circular.
+  - There is no separate admission fee on the {year} fee card.
 
 ---
 
 ## 4. Merit Scholarships & Special Category Concessions ({year})
 
-- **[FACT-ID: FEE-002] [STATUS: VERIFIED] [SOURCE: official {year} fee circular, via fee_policy_2027_28.json]**
+- **[FACT-ID: FEE-002] [STATUS: VERIFIED] [SOURCE: official {year} fee card of 12 Dec 2026, via fee_policy_2027_28.json]**
   - Only the best single scholarship applies; scholarships are never added together. The scholarship is applied to the standard fee and is subject to marksheet verification.
   - **Undergraduate merit scholarship slabs**:
 {slabs('ug')}
@@ -275,7 +302,9 @@ def render_facts_sections() -> str:
 {chr(10).join(f"    - **{pct}% scholarship**: {cells[0]}" for pct, cells in _slab_rows(d, 'pg')[1])}
   - **{len(d['special_concessions'])} special category concessions (per year, all courses, subject to document verification)**:
 {conc}
-  - State-level sports is NOT on the list. There is no concession for "all girl students", North-East domicile, teachers' children, COVID-affected students or partner organisations: those are not on the fee circular.
+  - UG and MBA: at most two concessions together, the second only if the overall fee stays within the 40% scholarship band. Other PG programmes: only one.
+  - **Special scholarships**: {' '.join(f"{x['name']}: {x['benefit']}, for {x['who']}." for x in fees.special_scholarships())}
+  - State-level sports is NOT on the list. There is no concession for "all girl students", North-East domicile, teachers' children, COVID-affected students or partner organisations: those are not on the fee card.
 {END}"""
 
 

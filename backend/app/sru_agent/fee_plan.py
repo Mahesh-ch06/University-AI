@@ -34,7 +34,7 @@ def _merit_args(profile: dict, program: str | None = None) -> dict:
     if fees.is_pg_program(program or p.get("program_interest")):
         deg = fees.pg_degree_percent(p)
         return {"percent": deg} if deg is not None else {}
-    return {k: p.get(k) for k in ("percent", "board", "eapcet_rank", "jee_percentile", "ib_score")
+    return {k: p.get(k) for k in ("percent", "board", "eapcet_rank", "jee_percentile", "ib_score", "jee_rank")
             if p.get(k) not in (None, "")}
 
 
@@ -84,13 +84,12 @@ def _by_key(key: str) -> dict | None:
 # How students describe themselves -> the official category key in the fee policy (labels come from the policy).
 _DESCRIBED = (
     (r"\b(?:brother|sister|sibling|cousin\s+(?:brother|sister))\b.{0,50}\b(?:stud(?:y|ies|ying)|enrol\w*|"
-     r"(?:at|in)\s+(?:sru|sr\s+university))", "sibling"),
+     r"(?:at|in)\s+(?:sru|sr\s+university))", "alumni"),
     (r"\b(?:alumni|alumnus|alumna|old\s+student|passed\s+out\s+(?:of|from)\s+(?:sru|sr\s+university))\b", "alumni"),
     (r"\b(?:father|mother|dad|daddy|mom|mum|amma|nanna|parent)\b.{0,30}\b(?:works?|working|employee|staff|faculty|"
      r"professor)\b.{0,25}\b(?:sru|sr\s+university|here|your\s+university)\b", "staff_child"),
     (r"\bsr\s+junior\s+college\b", "sr_junior_college"),
-    (r"\b(?:army|navy|air\s*force|defen[cs]e|crpf|military|soldier|jawan|martyr)\b", "defence"),
-    (r"\b(?:police|constable)\b", "state_police"),
+    (r"\b(?:army|navy|air\s*force|defen[cs]e|crpf|military|soldier|jawan|martyr|police|constable)\b", "defence"),
     (r"\b(?:single\s+(?:parent|mother|father|mom|dad)|divorced|one\s+parent)\b", "single_parent"),
     (r"\b(?:orphan|lost\s+both\s+(?:my\s+)?parents|both\s+parents\s+(?:not\s+alive|died|passed))\b", "orphan"),
     (r"\bncc\b", "ncc_c"),
@@ -99,14 +98,14 @@ _DESCRIBED = (
      "sports_national"),
     (r"\b(?:disab\w+|handicap\w*|pwd)\b", "disability"),
     (r"\b(?:only|single|one)\s+girl\s+child\b", "only_girl_child_telangana"),
-    (r"\bsiblings?\b", "sibling"),
+    (r"\bsiblings?\b", "alumni"),
     (r"\blateral\s+entry\b|\becet\b", "lateral_entry"),
 )
 
 
 def infer_concession(text: str) -> dict | None:
-    """The concession category a student describes ("my elder brother is studying at SRU" -> the sibling
-    concession), from the official list; None if nothing fits. The exact label in the text wins."""
+    """The concession category a student describes ("my elder brother is studying at SRU" -> the alumni and
+    siblings concession), from the official list; None if nothing fits. The exact label in the text wins."""
     exact = find_concession(text)
     if exact:
         return exact
@@ -121,8 +120,7 @@ def infer_concession(text: str) -> dict | None:
 # "sports quota?"): every matching category, from the official list (word -> label words).
 _GROUPS = [(r"\bgirls?\b|\bdaughter\b|\bfemale\b|\bwomen\b", ("only_girl_child_telangana", "girl_child_outside_telangana")),
            (r"\bsports?\b|\bathlete|\bplayer\b|\bquota\b.*\bsports?\b", ("sports_national", "sports_international")),
-           (r"^(?!.*\b(?:single|divorced|lost\s+both|orphan)\b).*\bparents?\b", ("orphan", "single_parent")),
-           (r"\b(?:police|defen[cs]e|army|crpf|martyr|military)\b", ("defence", "state_police"))]
+           (r"^(?!.*\b(?:single|divorced|lost\s+both|orphan)\b).*\bparents?\b", ("orphan", "single_parent"))]
 
 
 def concessions_for_group(text: str) -> list[dict]:
@@ -189,8 +187,9 @@ def full_fee_chart(program: str, profile: dict | None = None, hostel: str = "non
     if pct:
         rows.append({"item": f"Merit scholarship ({pct}%)", "amount": "− " + fee["saving_first_year"],
                      "kind": "discount", "note": fee.get("scholarship_basis_text") or None})
-    notes = {"enrollment_fee": "one time", "other_fee": "per year", "exam_fee": "Year 1 only",
-             "hostel": "includes meals", "electricity_deposit": "one time", "bus": "optional"}
+    notes = {"enrollment_fee": "one time", "other_fee": "per year", "exam_fee": "every semester",
+             "electricity_deposit": "one time", "hostel_registration_fee": "one time",
+             "caution_deposit": "one time, refundable", "bus": "optional"}
     for item in fee["semester_1"]["items"] + fee["semester_2"]["items"]:
         if item["kind"] == "tuition":
             continue
@@ -207,7 +206,6 @@ def full_fee_chart(program: str, profile: dict | None = None, hostel: str = "non
         "per_semester": fee.get("per_semester_after_scholarship"),
         "course_total": fee.get("full_course_total"),
         "duration_years": fee.get("duration_years"),
-        "application_fee": fee.get("application_fee"),
         "not_included": list(fee.get("not_included") or []),
         "flags": fee.get("flags") or [],
         "source": fee.get("source"),
@@ -236,25 +234,22 @@ def chart_share_text(chart: dict) -> str:
     if chart.get("concession"):
         c = chart["concession"]
         lines.append(f"With the {c['label']} concession, if approved: {c['total_if_approved']}")
-    if chart.get("application_fee"):
-        lines.append(f"Application fee (paid when applying): {chart['application_fee']}")
-    lines.append(f"Source: official SR University {config.ADMISSION_YEAR} fee circular. Confirm with the Admissions Office: "
+    lines.append(f"Source: official SR University {config.ADMISSION_YEAR} fee card. Confirm with the Admissions Office: "
                  f"{config.ADMISSIONS_PHONE}.")
     return "\n".join(lines)
 
 
 # ---------------------------------------------------------------- the concessions picker (v4.12.0)
-# The circular's claimable categories (all but the recommendation-only one) in five groups, so a student opens only the group that may apply. The
-# sensitive ones (lost parents, single parent, disability) sit in "Other circumstances": never asked about,
-# chosen privately. Every key must exist in the fee data (test_v412 checks that all 19 are placed once).
+# The fee card's 15 categories in five groups, so a student opens only the group that may apply. The sensitive ones
+# (lost parents, single parent, disability) sit in "Other circumstances": never asked about, chosen privately. Every
+# key must exist in the fee data (a test checks that each category is placed exactly once).
 CONCESSION_GROUPS = [
-    {"key": "state", "title": "Your state", "hint": "Andhra Pradesh, other states, outside India",
-     "items": ["andhra_pradesh", "non_local", "girl_child_outside_telangana", "only_girl_child_telangana",
-               "international"]},
-    {"key": "family", "title": "Family link to SRU", "hint": "Sibling here, alumni family, SR staff, SR Junior College",
-     "items": ["sibling", "alumni", "staff_child", "sr_junior_college"]},
-    {"key": "service", "title": "Parent in service or honoured", "hint": "Defence / CRPF, State Police, Padma, Gallantry",
-     "items": ["defence", "state_police", "padma_gallantry"]},
+    {"key": "state", "title": "Your state", "hint": "Students and girl students from states other than Telangana; only girl child",
+     "items": ["non_local", "girl_child_outside_telangana", "only_girl_child_telangana"]},
+    {"key": "family", "title": "Family link to SRU", "hint": "Sibling at SRU, alumni family, SR staff, SR Junior College",
+     "items": ["alumni", "staff_child", "sr_junior_college"]},
+    {"key": "service", "title": "Parent in service or honoured", "hint": "Defence / CRPF / State Police, Padma, Gallantry, President awardees",
+     "items": ["defence", "padma_gallantry"]},
     {"key": "sports", "title": "Sports or NCC", "hint": "International, national, NCC 'C'",
      "items": ["sports_international", "sports_national", "ncc_c"]},
     {"key": "other", "title": "Other circumstances", "hint": "Lateral entry and personal circumstances",
@@ -282,23 +277,16 @@ def concession_card(
     max_concessions: int | None = None,
     scholarship_percent: int = 0,
     scholarship_amount: int = 0,
-    combined_cap: int | None = 144000,
 ) -> dict:
-    """The special concessions card, in the form the admin panel has chosen (grouped or the full table)."""
+    """The special concessions card, in the form the admin panel has chosen (grouped or the full table).
+
+    It carries the fee card's limits for the programme: how many concessions may be chosen (two for UG and MBA,
+    one for other PG) and the 40% scholarship band the second one must stay within."""
     from app.services import app_settings
 
-    rules = fees.load_data().get("special_concession_rules", {})
-    exempt_pct = float(rules.get("cap_exempt_from_percent", 40))
+    key = fees.find_program(program) if program else None
     if max_concessions is None:
-        max_concessions = int(
-            rules.get("max_concessions_at_40_percent", 1)
-            if float(scholarship_percent) >= exempt_pct
-            else rules.get("max_concessions", 2)
-        )
-    effective_cap = None if float(scholarship_percent) >= exempt_pct else (
-        combined_cap if combined_cap is not None else int(rules.get("combined_discount_cap", 144000))
-    )
-
+        max_concessions = fees.max_concessions_for(key)
     mode = app_settings.get("concession_picker")
     data = {
         **fees.special_concessions(),
@@ -308,7 +296,7 @@ def concession_card(
         "max_concessions": max_concessions,
         "scholarship_percent": scholarship_percent,
         "scholarship_amount": scholarship_amount,
-        "combined_cap": effective_cap,
+        "band_limit": fees.concession_band_limit(key) if key and max_concessions > 1 else None,
     }
     if mode == "grouped":
         data["groups"] = concession_groups()

@@ -182,6 +182,13 @@ _FILLER = re.compile(
     r"okay|ok|so|and|like|this|college|program|programme|course|branch)\b",
     re.IGNORECASE)
 _DEGREE_WORDS = re.compile(r"\b(?:b\.?\s?tech|btech|engineering|bachelor\s+of\s+technology)\b", re.IGNORECASE)
+# Words that only ask whether a programme exists ("is agriculture available at SRU?", "does SRU offer IEP?").
+_AVAILABILITY = re.compile(r"\b(?:available|availability|offered|offers?|offering|provided?|provides|there|does|exists?|"
+                           r"courses|programs|programmes|seats?|yes|no)\b", re.IGNORECASE)
+_AVAILABILITY_Q = re.compile(r"^\W*(?:do\s+you\s+(?:have|offer|provide)|is\s+there|are\s+there|"
+                             r"does\s+(?:sru|sr\s*u(?:niversity)?)\s+(?:have|offer|provide)|is\s+\S+(?:\s+\S+){0,2}\s+"
+                             r"(?:available|offered|there)|"
+                             r"(?:is|are)\s+(?:sru|sr\s*u(?:niversity)?)\s+(?:offering|providing|having))\b", re.IGNORECASE)
 
 _JOIN = re.compile(
     r"\b(?:(?:i\s+)?(?:want|wanna|would\s+like|wish|am\s+planning|planning|plan|looking|hope)\s+(?:to\s+)?"
@@ -281,6 +288,10 @@ def _broad_program(message: str) -> tuple[str | None, bool]:
             rest = re.sub(rf"(?<![a-z]){re.escape(_norm(spec))}(?![a-z])", " ", rest)
     rest = _DEGREE_WORDS.sub(" ", rest)
     rest = re.sub(r"\b(?:b\s?sc|bsc|hons|bachelor|degree|engineering|school|department|dept)\b", " ", rest)
+    if key:
+        # "is agriculture available at SRU?" only names the programme. Only for a named programme: "B.Tech
+        # programmes offered" (the welcome chip) asks for the B.Tech overview, not "which branch?".
+        rest = _AVAILABILITY.sub(" ", rest)
     rest = _strip_filler(rest)
     if rest:
         return None, False
@@ -426,8 +437,7 @@ def _ask_aspect(key: str, state: dict, lead: str = "Sure! ", overview: bool = Fa
         text = (program_overview(key) + f"\n\nWhat would you like to explore about {p} next: eligibility, fees, "
                                          f"curriculum, placements, faculty or labs?")
         return _ask(text, ["Eligibility", "Fees", "Placements", "Curriculum"], state)
-    if re.match(r"^\W*(?:do\s+you\s+(?:have|offer)|is\s+there|does\s+(?:sru|sr\s+university)\s+(?:have|offer))\b",
-                _MESSAGE.get() or "", re.I):
+    if _AVAILABILITY_Q.search(_MESSAGE.get() or "") or re.search(r"\b(?:available|offered)\b", _MESSAGE.get() or "", re.I):
         lead = f"Yes, SR University offers {p}. "
     text = (f"{lead}What would you like to explore about {p}: admission eligibility, fees, curriculum, placements, "
             f"faculty, labs or career opportunities?")
@@ -868,7 +878,7 @@ def _ask_explore_level(state: dict, name: str | None = None) -> dict:
 def _explore_level_reply(level: str, state: dict) -> dict:
     """The programmes of one study level (UG or PG) as a tappable card, grouped by area of study.
 
-    The list comes from the fee circular data (one source for every programme), the text stays short so it is
+    The list comes from the fee card data (one source for every programme), the text stays short so it is
     never "the same long answer again" when the student switches UG -> PG -> UG, and the card's switch shows the
     other level. A tap sends the programme's name: the next step asks what to explore about it."""
     from app.services.card_service import build_programme_catalogue_card
@@ -928,6 +938,13 @@ def _decide(message: str, conv_state: dict, profile: dict, name: str | None = No
     if re.search(r"\bclosing\s+(?:rank|cut)|\bcut[- ]?off\s+ranks?\b|\blast\s+year'?s?\s+(?:closing|cut[- ]?off|ranks?)\b",
                  message or "", re.I) and not (conv_state.get("dialogue") or {}).get("step"):
         return None
+    # ICAR questions and "which agriculture courses?" are answered by the model with their notes
+    # (response_builder), not taken over by the programme menu (12 Dec 2026 chats).
+    if not (conv_state.get("dialogue") or {}).get("step"):
+        from .lingo.normalize import mentions_icar
+        from .response_builder import is_agriculture_family_question
+        if mentions_icar(message) or is_agriculture_family_question(message):
+            return None
     original = dict(conv_state.get("dialogue") or {})
     state = dict(original)
     step = state.get("step")

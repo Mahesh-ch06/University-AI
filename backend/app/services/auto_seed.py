@@ -288,14 +288,15 @@ async def ensure_exemplars_seeded():
         if not collection:
             return
 
-        # Seeded answers older than the 2027-28 fee circular are retired (never kept as a fallback). Only
-        # answers carrying an obsolete marker are removed, so an admin's own exemplar is never touched.
-        obsolete = ("minimum of 50% aggregate marks in Mathematics", "fee card lists fees from 50%", "60% in PCM",
-                    "laundry", "₹1,27,500 per semester", "3.70–3.90 lakh", "apply." + "sru.edu.in")
+        # Answers older than the 2027-28 fee card are retired (never kept as a fallback): every stored exemplar is
+        # scanned, and only answers carrying an obsolete marker are removed, so an admin's own exemplar is kept.
+        from app.services.exemplar_service import is_obsolete_answer
+
+        await svc.retire_obsolete()
 
         async def _current(question: str):
             match = await svc.find_matching_exemplar(question, distance_threshold=0.20)
-            if match and any(m in (match.get("answer") or "") for m in obsolete):
+            if match and is_obsolete_answer(match.get("answer")):
                 try:
                     collection.delete(where={"answer": match["answer"]})
                     return None
@@ -305,7 +306,7 @@ async def ensure_exemplars_seeded():
 
         from app.sru_agent import fees as _fees
 
-        # Foundational B.Tech eligibility exemplar (minimums from the 2027-28 fee circular)
+        # Foundational B.Tech eligibility exemplar (minimums from the 2027-28 fee card)
         q1 = "What is the eligibility criteria and admission process for B.Tech?"
         if not await _current(q1):
             cse = _fees.load_data()["programs"]["btech_cse"]["min_percent"]
@@ -329,9 +330,9 @@ async def ensure_exemplars_seeded():
                 f"Nice score! 87.8% falls in the 80–91.9% band, so you'd get a **{r['scholarship_percent']}% merit "
                 f"scholarship** on tuition. For B.Tech CSE that's {r['tuition_first_year_after_scholarship']} tuition a "
                 f"year, split equally between the semesters, subject to marksheet verification.\n\n"
-                f"• **Semester 1:** {r['sem1_total_payable']} (tuition + enrollment, other and Year-1 exam fees)\n"
+                f"• **Semester 1:** {r['sem1_total_payable']} (tuition + enrollment, other and examination fees)\n"
                 f"• **Semester 2:** {r['sem2_total_payable']}\n"
-                f"• **First year:** {r['first_year_total_payable']} (application form {r['application_fee']} separately)\n\n"
+                f"• **First year:** {r['first_year_total_payable']}\n\n"
                 "Hostel and bus are optional extras. Which programme are you considering? I'll work out its exact fee."
             )
             await svc.register_exemplar(uuid.uuid4(), q2, ans2)
@@ -364,8 +365,13 @@ async def sync_persisted_exemplars() -> int:
 
         existing_ids = set((collection.get(include=[]) or {}).get("ids") or [])
         restored = 0
+        from app.services.exemplar_service import is_obsolete_answer
+
         for row in rows:
             if str(row.id) in existing_ids:
+                continue
+            if is_obsolete_answer(row.answer):      # an answer older than the 2027-28 fee card is not restored
+                logger.info("Skipped restoring an outdated verified exemplar (%s).", row.id)
                 continue
             if await svc.register_exemplar(row.id, row.question, row.answer):
                 restored += 1

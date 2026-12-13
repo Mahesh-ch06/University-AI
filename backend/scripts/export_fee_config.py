@@ -40,7 +40,7 @@ def render() -> str:
 def render_cases() -> str:
     keep = ("scholarship_percent", "tuition_first_year", "tuition_first_year_after_scholarship",
             "per_semester_after_scholarship", "saving_first_year", "sem1_total_payable", "sem2_total_payable",
-            "first_year_total_payable", "full_course_total", "application_fee")
+            "first_year_total_payable", "full_course_total")
     cases = []
     for program in fees.load_data()["programs"]:
         for i, score in enumerate(_SCORES):

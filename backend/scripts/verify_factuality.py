@@ -58,8 +58,8 @@ REFERENCE_GROUNDED_RESPONSES = {
     "btech_cse_tuition_fee": (
         "The annual tuition fee for B.Tech Computer Science and Engineering (CSE) at SR University "
         "is ₹3,40,000 per year, split equally into ₹1,70,000 per semester, and rises by ₹9,000 a year. "
-        "Semester 1 also has the one-time ₹5,000 enrollment fee, the ₹15,000 other fee and the ₹5,000 Year-1 exam fee: "
-        "₹1,95,000 in Semester 1 and ₹1,70,000 in Semester 2."
+        "Semester 1 also has the one-time ₹5,000 enrollment fee and the ₹15,000 other fee, and every semester has the "
+        "₹2,500 examination fee: ₹1,92,500 in Semester 1 and ₹1,72,500 in Semester 2."
     ),
     "merit_scholarships_slabs": (
         "SR University awards merit scholarships on tuition based on 12th / Intermediate marks or entrance scores: "

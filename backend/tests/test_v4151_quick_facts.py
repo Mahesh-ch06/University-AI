@@ -19,19 +19,25 @@ def test_programmes_not_on_the_fee_card_are_said_plainly(question, named):
 
 def test_fee_increase_quotes_the_fee_circular():
     a = quick_facts.answer("will the fee increase every year")
-    assert a and "Yearly increase in tuition fee applies annually irrespective of scholarship status" in a.text
+    assert a and "Tuition fees are subject to an annual increase, irrespective of the scholarship awarded." in a.text
 
 
-@pytest.mark.parametrize("question", ["can i pay in instalments", "is there an education loan"])
-def test_unprinted_payment_rules_go_to_the_admissions_office(question):
-    a = quick_facts.answer(question)
+def test_unprinted_payment_rules_go_to_the_admissions_office():
+    a = quick_facts.answer("can i pay in instalments")
     assert a and ("isn't printed" in a.text.lower() or "not on the" in a.text.lower())
     assert "833 100 3030" in a.text
 
 
+@pytest.mark.parametrize("question", ["is there an education loan", "bank loan available?", "loan facility"])
+def test_education_loans_go_to_the_model_with_the_pm_vidyalaxmi_fact(question):
+    # 12 Dec 2026: loans are answered from the PM-Vidyalaxmi verified fact, not a canned "not on the fee card"
+    assert quick_facts.answer(question) is None
+
+
 def test_hostel_is_separate_from_tuition_with_card_prices():
     a = quick_facts.answer("is hostel fee included")
-    assert a and a.text.startswith("No.") and "₹1,35,000" in a.text and "Admissions Office confirms" in a.text
+    assert a and a.text.startswith("No.") and "₹1,35,000" in a.text and "fee card" in a.text
+    assert "₹1,20,000" in a.text and "₹1,60,000" in a.text and "Meals are included" in a.text
 
 
 def test_btech_duration():
@@ -105,8 +111,9 @@ def test_commerce_students_get_the_list_not_bcom_only():
 
 def test_sibling_and_girl_child_concessions_are_recognised():
     from app.sru_agent import fee_plan
-    assert fee_plan.infer_concession("sibling discount?")["label"].startswith("Real brother or sister")
-    assert fee_plan.infer_concession("single girl child scholarship")["label"] == "Only girl child from Telangana"
+    assert fee_plan.infer_concession("sibling discount?")["key"] == "alumni"      # alumni + siblings on the card
+    assert fee_plan.infer_concession("single girl child scholarship")["label"] == \
+        "Only girl child from Telangana (no male siblings)"
 
 
 # ------------------------------------------------------------------ videos: whole words, no unrelated fallback
@@ -148,7 +155,7 @@ def test_contact_number_questions_still_get_the_contacts(question):
 # ------------------------------------------------------------------ real-model audit (Gemini, 25 Nov 2026)
 def test_hospitality_is_offered_under_its_fee_card_name():
     a = quick_facts.answer("is there hotel management")
-    assert a and a.text.startswith("Yes!") and "B.Sc in Hospitality and Event Management" in a.text and "₹1,50,000" in a.text
+    assert a and a.text.startswith("Yes!") and "B.Sc. in Hospitality and Event Management" in a.text and "₹1,50,000" in a.text
 
 
 def test_robotics_lists_the_dedicated_programme_and_specialisations():

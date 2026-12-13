@@ -66,7 +66,7 @@ def load_prompt(name: str, include_fee_policy: bool = True) -> str:
 
 
 def fee_policy_block() -> str:
-    """A compact, generated summary of the 2027-28 fee circular for prompts (figures only, no maths for the model)."""
+    """A compact, generated summary of the 2027-28 fee card for prompts (figures only, no maths for the model)."""
     from app.sru_agent import fees
     data = fees.load_data()
     i = fees.inr
@@ -77,15 +77,21 @@ def fee_policy_block() -> str:
                      f"min {p['min_percent']:g}%; standard Sem 1 {r['sem1_total_payable']}, Sem 2 {r['sem2_total_payable']}, "
                      f"Year 1 {r['first_year_total_payable']}")
     ch = data["charges"]
-    lines.append(f"- Charges: enrollment {i(ch['enrollment_fee']['amount'])} (Sem 1, Year 1); other fee "
-                 f"{i(ch['other_fee']['amount'])} (Sem 1 every year); exam fee {i(ch['exam_fee']['amount'])} (Sem 1, Year 1 "
-                 f"only); application form {i(ch['application_fee']['amount'])} (separate); specialisation fee "
-                 f"{i(ch['specialization_fee']['amount'])}/yr from Year 2 where it applies; bus {i(ch['bus']['amount'])}/yr "
-                 f"(optional); Ph.D. {i(ch['phd_fee']['amount'])}/yr; electricity deposit "
-                 f"{i(ch['electricity_deposit']['non_ac'])} Non-AC / {i(ch['electricity_deposit']['ac'])} AC (one-time, hostel).")
+    lines.append(f"- Charges: enrolment {i(ch['enrollment_fee']['amount'])} (one time, Sem 1 of Year 1); other academic / "
+                 f"university charges {i(ch['other_fee']['amount'])} (every year, Sem 1); examination fee "
+                 f"{i(ch['exam_fee']['amount'])} every semester; specialisation fee {i(ch['specialization_fee']['amount'])}/yr "
+                 f"from Year 2 for those who take a specialisation; transportation (bus) {i(ch['bus']['amount'])}/yr "
+                 f"(optional, varies with distance). The fee card lists no application form fee and no Ph.D. fee: say the "
+                 f"Admissions Office confirms them.")
     h = fees.hostel_per_year()
-    lines.append("- Hostel (optional, room with meals, confirmed by the Admissions Office; not on the circular): "
-                 + ", ".join(f"{fees.HOSTEL_LABELS[k]} {i(v)}/yr" for k, v in h.items()))
+    hostel = data.get("hostel", {})
+    lines.append("- Hostel (optional, same for boys and girls, official fee card): "
+                 + ", ".join(f"{fees.HOSTEL_LABELS[k]} {i(v)}/yr" for k, v in h.items())
+                 + f"; one time: hostel registration {i(ch['hostel_registration_fee']['amount'])}, electricity deposit "
+                 f"{i(ch['electricity_deposit']['non_ac'])} Non-AC / {i(ch['electricity_deposit']['ac'])} AC, refundable "
+                 f"caution deposit {i(ch['caution_deposit']['amount'])}"
+                 + (f"; hostel fee can increase by up to {i(hostel['yearly_increase_up_to'])} every year."
+                    if hostel.get("yearly_increase_up_to") else "."))
     names = {"state_board": "Inter / PG degree", "cbse": "CBSE/ICSE", "jee_percentile": "JEE Main",
              "eapcet_rank": "EAPCET rank", "ib": "IB"}
     for kind, table in data["slab_sets"]["ug"].items():
@@ -94,6 +100,9 @@ def fee_policy_block() -> str:
                 f"{fees._range_text(kind, s)} → {s['percent']}%" for s in sorted(table, key=lambda s: s["percent"])))
     lines.append("- Special concessions (per year, verified): " + "; ".join(
         f"{c['label']} {i(c['amount'])}" for c in data["special_concessions"]))
+    lines.append(f"- Concession rules: {data.get('special_concession_note', '')}")
+    lines.append("- Special scholarships: " + "; ".join(
+        f"{x['name']}: {x['benefit']} for {x['who']}" for x in data.get("special_scholarships", [])))
     return "\n".join(lines)
 
 

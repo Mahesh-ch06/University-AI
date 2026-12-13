@@ -21,13 +21,13 @@ async def test_special_concessions_quick_response():
     done = [e for e in events if e["type"] == "done"][0]
     answer = done["answer"]
 
-    # v4.10.0: one line of text; the 20 categories are in the selectable table card (official data)
-    assert "**20 special concessions**" in answer and "|" not in answer and len(answer) < 220
+    # one line of text; the 15 categories of the 12 Dec 2026 fee card are in the selectable card (official data)
+    assert "**15 special concessions**" in answer and "|" not in answer and len(answer) < 220
     (card,) = [c for c in done["cards"] if c["type"] == "get_special_concessions"]
     rows = {c["category"]: c["per_year"] for c in card["data"]["all_categories"]}
-    assert len(rows) == 20 and set(rows.values()) == {"₹50,000", "₹20,000", "₹15,000", "₹10,000"}
-    assert rows["Both parents not alive"] == "₹50,000"
-    assert "Only girl child from Telangana" in rows and "NCC C certificate" in rows
+    assert len(rows) == 15 and set(rows.values()) == {"₹50,000", "₹20,000", "₹15,000"}
+    assert rows["Students who have lost both parents"] == "₹50,000"
+    assert "Only girl child from Telangana (no male siblings)" in rows and "NCC 'C' certificate holders" in rows
     assert any("Calculate my scholarship" in s for s in done["suggestions"])
 
 
@@ -41,11 +41,12 @@ async def test_next_gen_tech_programs_quick_response():
     done = [e for e in events if e["type"] == "done"][0]
     answer = done["answer"]
 
-    # Must contain all 4 programs and their briefs
-    assert "Artificial Intelligence & Robotics" in answer
-    assert "AI & Precision Agriculture" in answer
-    assert "Robotics & Automation" in answer
+    # The programmes as the 2027-28 fee card names them (13 Dec 2026). "B.Tech CSE - AI & Precision Agriculture"
+    # is not on the card, so it must not be offered.
+    assert "B.Tech in AI and Robotics" in answer
+    assert "Robotics and Automation" in answer
     assert "Quantum AI" in answer
+    assert "Precision Agriculture" not in answer
     assert "₹4,00,000 / year" in answer
     assert "₹3,40,000 / year" in answer
     assert any("AI & Robotics" in s for s in done["suggestions"])
@@ -108,7 +109,8 @@ async def test_fee_structure_btech_cse_branch():
     assert "₹1,70,000" in answer
     assert "₹3,40,000" in answer
     assert "₹5,000" in answer
-    assert "₹1,95,000" in answer                     # Semester 1: tuition + enrollment + other + Year-1 exam
+    assert "₹1,92,500" in answer                     # Semester 1: tuition + enrolment + other + exam (every semester)
+    assert "₹1,72,500" in answer and "₹14,99,000" in answer
     assert "Merit scholarships" in answer
     assert "**40%**" in answer
 
@@ -141,12 +143,12 @@ async def test_all_programs_quick_response():
     done = [e for e in events if e["type"] == "done"][0]
     answer = done["answer"]
 
-    # Must list all 6 schools + degrees
-    assert "School of Computer Science & Artificial Intelligence" in answer
-    assert "School of Engineering" in answer
-    assert "Astra School of Business" in answer
-    assert "School of Agriculture" in answer
-    assert "School of Design" in answer
-    assert "School of Sciences & Humanities" in answer
-    assert "Doctoral Studies & Research" in answer
+    # Exactly the programmes on the 2027-28 fee card, grouped by field (13 Dec 2026: older lists dropped),
+    # plus the Ph.D., which is offered but not on the fee card.
+    assert "2027–28 fee card" in answer
+    for name in ("B.Tech CSE (AIML", "B.Sc. (Hons.) Agriculture", "B.Des (Interior Design, Fashion Design)",
+                 "BCA", "MCA", "MBA (Finance", "B.Sc. in Hospitality and Event Management", "M.Tech CSE", "Ph.D."):
+        assert name in answer, name
+    for gone in ("M.A. English", "Precision Agriculture", "Cloud Computing"):
+        assert gone not in answer, gone
     assert "Fee Structure 2027-28" in done["suggestions"]

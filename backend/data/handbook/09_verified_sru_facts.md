@@ -18,13 +18,13 @@
   - **Distinguished Faculty**: World-class faculty holding doctoral and postdoctoral qualifications from prestigious institutions in India and abroad, including IITs, NITs, and leading international universities.
   - **National & Global Rankings**:
     * **NIRF 2025**: Holds the **91st rank in NIRF for the Engineering category** (improved from 98th to 91st, consistently securing top 100 ranks every year since 2021); ranked in the **101–150 band in the University category**.
-    * **NBA**: **All B.Tech programs hold Tier-1 accreditation** from the National Board of Accreditation (NBA).
+    * **NBA**: **Tier-I accreditation** from the National Board of Accreditation (NBA) for **B.Tech CSE, ECE, EEE, ME and CE** (a programme accreditation, not a university tier).
     * **ICAR**: School of Agriculture received **ICAR accreditation** (first private university in Telugu States).
     * **QS Asia University Rankings 2027**: Debuts in the **701–710 Rank Band globally in Asia** and ranked **19th among Private Universities in India**.
     * **THE World University Rankings 2027**: Placed in the **801–1000 band globally**, ranked **7th in India** among private universities, and **6th in India in Research Quality**.
     * **UI GreenMetric World University Rankings 2026**: Ranked **16th among Indian institutions** and **540th globally**.
     * **ARIIA 2020**: Ranked **1st among private institutions in India**.
-    * **Distinction**: **India’s youngest and only private university in Telangana** to achieve prestigious National and Global Ranks.
+    * **Distinction (as SR University describes itself)**: India’s youngest and only private university in Telangana to achieve national and global ranks.
   - **Research & Innovation Powerhouse**:
     * **9,300+ Research Papers Published** in peer-reviewed international journals.
     * **2,700+ Patents Filed** & **159 Patents Granted**.
@@ -33,9 +33,9 @@
   - **Academic & Research Infrastructure**: Modern digital classrooms, University Central Library, high-tech labs, industry-grade setups for AI, robotics, innovation hubs, incubation spaces, and project studios supporting prototypes, experiments, and real solutions; 80+ international academic collaborations; Career Guidance Cell.
   - **Campus Life & Spotlight Events**: 20+ Student Clubs (Google Developers Club, Startup & Innovation, Ashwavega); annual landmark events including **Sparkrill**, **PRAGATHI 2.0 Project Expo** (`https://www.sruprojectexpo.in/`), **Navadhara**, and **Swagatham**; Olympic-standard gym, sports complex, and 24/7 medical care (hospital tie-up with Aaditya Hospital).
   - **Superstar Placement Highlights & Testimonials**:
-    * **B. Shiva Krishna**: 51 LPA @ Microsoft (₹1.25 Lakh/month stipend)
-    * **Mohammed Akramuddin**: 49.30 LPA @ ServiceNow (₹0.80 Lakh/month stipend)
-    * **Kencha Bhavana**: 46.38 LPA @ Amazon (₹1.10 Lakh/month stipend)
+    * **2024: B. Shiva Krishna**: 51 LPA @ Microsoft, Batch 2025 (₹1.25 Lakh/month stipend)
+    * **2025: Kencha Bhavana**: 46.38 LPA @ Amazon, Batch 2026 (₹1.10 Lakh/month stipend)
+    * **2026: Mohammed Akramuddin**: 49.30 LPA @ ServiceNow, Batch 2027 (₹0.80 Lakh/month stipend)
     * **Bijigiri Vignesh**: 44 LPA @ ServiceNow
     * **Thangallapally Nihal**: 44 LPA @ Salesforce
     * **Ambati Krishna Sai**: ServiceNow
@@ -59,7 +59,7 @@
 ## 2. Undergraduate (B.Tech) Admissions & Eligibility Criteria
 
 - **[FACT-ID: ADM-001] [STATUS: VERIFIED] [SOURCE: 08_admissions_fees_scholarships_and_eligibility.md]**
-  - **Minimum marks (2027-28 fee circular)**: **55%** in 10+2 / Intermediate for B.Tech CSE and ECE and all their specialisations (AI&ML, Data Science, Cyber Security, Robotics and Automation, Quantum AI, VLSI); **50%** for every other UG programme; **50%** in the qualifying degree for PG programmes (subject to confirmation).
+  - **Minimum marks (2027-28 fee card)**: **55%** in 10+2 / Intermediate for B.Tech CSE and ECE and all their specialisations (AI&ML, Data Science, Cyber Security, Robotics and Automation, Quantum AI, VLSI); **50%** for every other UG programme; **50%** in the qualifying degree for PG programmes (subject to confirmation).
   - **Meeting the minimum is not a guarantee of admission**: admission depends on document verification and seat availability. A score below the minimum is flagged for the Admissions Office to verify; the agent never says such a student qualifies.
   - **How the percentage is worked out**: marks obtained / total marks x 100 (230 out of 1000 = 23%). Never assume the total; ask for it.
   - **Admission eligibility is separate from scholarship eligibility** (merit slabs start at 60%).
@@ -71,45 +71,46 @@
 <!-- FEES:BEGIN (generated from fee_policy_2027_28.json, do not edit by hand) -->
 ## 3. Tuition Fee Structure (2027-28)
 
-- **[FACT-ID: FEE-001] [STATUS: VERIFIED] [SOURCE: official 2027-28 fee circular, via fee_policy_2027_28.json]**
+- **[FACT-ID: FEE-001] [STATUS: VERIFIED] [SOURCE: official 2027-28 fee card of 12 Dec 2026, via fee_policy_2027_28.json]**
   - **Scoping rule**: when asked about a fee, state only the fee for the program or item asked about.
   - **Undergraduate programs (tuition per year)**:
   - **B.Tech CSE (AIML, Data Science, Cyber Security, Robotics and Automation, Quantum AI)**: **₹3,40,000 per year** (₹1,70,000 per semester); increases by ₹9,000 every year for every student.
   - **B.Tech in AI and Robotics**: **₹4,00,000 per year** (₹2,00,000 per semester); increases by ₹12,000 every year for every student.
   - **B.Tech ECE (AIML, VLSI, Robotics and Automation)**: **₹2,70,000 per year** (₹1,35,000 per semester); increases by ₹8,000 every year for every student.
-  - **B.Tech Electrical and Electronics Engineering (Electrical Vehicles, Renewable Energy)**: **₹2,00,000 per year** (₹1,00,000 per semester); increases by ₹6,000 every year for every student.
+  - **B.Tech Electrical and Electronics Engineering (Electric Vehicles, Renewable Energy)**: **₹2,00,000 per year** (₹1,00,000 per semester); increases by ₹6,000 every year for every student.
   - **B.Tech Mechanical Engineering (Robotics and Automation, Smart Manufacturing)**: **₹2,00,000 per year** (₹1,00,000 per semester); increases by ₹6,000 every year for every student.
   - **B.Tech Civil Engineering**: **₹2,00,000 per year** (₹1,00,000 per semester); increases by ₹6,000 every year for every student.
   - **B.Tech Biotechnology with AI**: **₹2,00,000 per year** (₹1,00,000 per semester); increases by ₹6,000 every year for every student.
   - **B.Tech Food Technology**: **₹2,00,000 per year** (₹1,00,000 per semester); increases by ₹6,000 every year for every student.
-  - **B.Tech Engineering Physics with AI, Robotics & Space / B.Tech Applied Chemistry with AI, Robotics & Drug Discovery**: **₹2,00,000 per year** (₹1,00,000 per semester); increases by ₹6,000 every year for every student.
-  - **B.Tech International Engineering Programme (IEP)**: **₹3,40,000 per year** (₹1,70,000 per semester); increases by ₹10,000 every year for every student.
-  - **B.Sc Agriculture (ICAR-accredited)**: **₹2,00,000 per year** (₹1,00,000 per semester); increases by ₹6,000 every year for every student.
-  - **B.Des (Design)**: **₹2,10,000 per year** (₹1,05,000 per semester); increases by ₹6,000 every year for every student.
+  - **B.Tech Engineering Physics with AI, Robotics & Space / B.Tech Applied Chemistry with AI, Nanorobotics & Drug Discovery**: **₹2,00,000 per year** (₹1,00,000 per semester); increases by ₹6,000 every year for every student.
+  - **B.Tech International Engineering Programme (IEP): CSE / ECE**: **₹3,40,000 per year** (₹1,70,000 per semester); increases by ₹10,000 every year for every student.
+  - **B.Sc. (Hons.) Agriculture (ICAR-accredited)**: **₹2,00,000 per year** (₹1,00,000 per semester); increases by ₹6,000 every year for every student.
+  - **B.Des (Interior Design, Fashion Design)**: **₹2,10,000 per year** (₹1,05,000 per semester); increases by ₹6,000 every year for every student.
   - **BBA**: **₹1,50,000 per year** (₹75,000 per semester); increases by ₹4,000 every year for every student.
-  - **B.Sc in Hospitality and Event Management**: **₹1,50,000 per year** (₹75,000 per semester); increases by ₹4,000 every year for every student.
+  - **B.Sc. in Hospitality and Event Management**: **₹1,50,000 per year** (₹75,000 per semester); increases by ₹4,000 every year for every student.
   - **BBA (Finance, Operations, HR, Business Analytics, Marketing)**: **₹2,00,000 per year** (₹1,00,000 per semester); increases by ₹6,000 every year for every student.
-  - **BCA (Hons.)**: **₹1,50,000 per year** (₹75,000 per semester); increases by ₹4,000 every year for every student.
-  - **B.Sc. Computer Science (Hons.)**: **₹1,50,000 per year** (₹75,000 per semester); increases by ₹4,000 every year for every student.
+  - **BCA**: **₹1,50,000 per year** (₹75,000 per semester); increases by ₹4,000 every year for every student.
+  - **B.Sc. (Hons.) Computer Science**: **₹1,50,000 per year** (₹75,000 per semester); increases by ₹4,000 every year for every student.
   - **B.Sc. (Hons.) in Mathematics and AI**: **₹1,00,000 per year** (₹50,000 per semester); increases by ₹3,000 every year for every student.
   - **B.Com.**: **₹1,00,000 per year** (₹50,000 per semester); increases by ₹3,000 every year for every student.
-  - **B.Sc Physics**: **₹1,00,000 per year** (₹50,000 per semester); increases by ₹3,000 every year for every student.
-  - **B.Sc Chemistry**: **₹1,00,000 per year** (₹50,000 per semester); increases by ₹3,000 every year for every student.
+  - **B.Sc. Physics**: **₹1,00,000 per year** (₹50,000 per semester); increases by ₹3,000 every year for every student.
+  - **B.Sc. Chemistry**: **₹1,00,000 per year** (₹50,000 per semester); increases by ₹3,000 every year for every student.
   - **Postgraduate programs (tuition per year)**:
-  - **MBA (Finance, Operations, HR, Business Analytics, Marketing)**: **₹3,00,000 per year** (₹1,50,000 per semester); increases by ₹9,000 every year for every student.
+  - **MBA (Finance, Operations, HR, Business Analytics, Marketing, Logistics and Retail Management)**: **₹3,00,000 per year** (₹1,50,000 per semester); increases by ₹9,000 every year for every student.
   - **MBA in Agri Business Management**: **₹2,00,000 per year** (₹1,00,000 per semester); increases by ₹6,000 every year for every student.
   - **MCA**: **₹1,50,000 per year** (₹75,000 per semester); increases by ₹4,000 every year for every student.
-  - **M.Tech (CSE, Data Science, AIML, Electronic Design Technology, VLSI, Embedded Systems, Advanced Manufacturing Systems, Thermal Engineering, Construction Technology & Management, Power Electronics)**: **₹1,00,000 per year** (₹50,000 per semester); increases by ₹3,000 every year for every student.
-  - **M.Sc (Computer Science, Agronomy, Genetics & Plant Breeding, Agriculture Extension Education, Agriculture Economics, Plant Pathology, Horticulture, Soil Science)**: **₹1,00,000 per year** (₹50,000 per semester); increases by ₹3,000 every year for every student.
-  - **Other fees**: enrollment fee ₹5,000 (one-time, Semester 1 of Year 1); other fee ₹15,000 per year (Semester 1); exam fee ₹5,000 (Year 1 only, Semester 1); application form fee ₹1,100 (paid separately); university bus ₹30,000 per year (optional); specialisation fee ₹30,000 per year from Year 2 where applicable; Ph.D. fee ₹70,000 per year; hostel electricity deposit ₹5,000 (Non-AC) / ₹10,000 (AC), one-time.
-  - Only tuition is split equally between the two semesters; merit scholarships reduce tuition only. Example: B.Tech CSE standard fee is Semester 1 ₹1,95,000, Semester 2 ₹1,70,000, Year 1 ₹3,65,000.
-  - There is no separate admission fee on the 2027-28 fee circular.
+  - **M.Tech CSE (Data Science, AIML), ECE (Electronic Design Technology, VLSI, Embedded Systems), EEE (Power Electronics), ME (Advanced Manufacturing Systems, Thermal Engineering), CE (Construction Technology & Management)**: **₹1,00,000 per year** (₹50,000 per semester); increases by ₹3,000 every year for every student.
+  - **M.Sc. (Computer Science) / M.Sc. Agriculture (Agronomy, Genetics & Plant Breeding, Agriculture Extension Education, Agriculture Economics, Plant Pathology, Horticulture, Soil Science)**: **₹1,50,000 per year** (₹75,000 per semester); increases by ₹4,000 every year for every student.
+  - **Other fees**: enrolment fee ₹5,000 (one-time, at registration); examination fee ₹2,500 every semester; other academic / university charges ₹15,000 per year (Semester 1); transportation fee (university bus) ₹30,000 per year (optional, varies with distance); specialisation fee ₹30,000 per year from Year 2 for those who take a specialisation. The fee card lists no application form fee and no Ph.D. fee.
+  - **Hostel (optional, per year, boys and girls)**: Non-AC, 4-sharing ₹1,20,000; Non-AC, 3-sharing ₹1,30,000; AC, 4-sharing ₹1,35,000; AC, 3-sharing ₹1,45,000; AC, 2-sharing ₹1,60,000. One-time: hostel registration fee ₹5,000, electricity deposit ₹5,000 (Non-AC) / ₹10,000 (AC), refundable caution deposit ₹5,000. The hostel fee can increase by up to ₹10,000 every year.
+  - Only tuition is split equally between the two semesters; merit scholarships reduce tuition only. Example: B.Tech CSE standard fee is Semester 1 ₹1,92,500, Semester 2 ₹1,72,500, Year 1 ₹3,65,000.
+  - There is no separate admission fee on the 2027-28 fee card.
 
 ---
 
 ## 4. Merit Scholarships & Special Category Concessions (2027-28)
 
-- **[FACT-ID: FEE-002] [STATUS: VERIFIED] [SOURCE: official 2027-28 fee circular, via fee_policy_2027_28.json]**
+- **[FACT-ID: FEE-002] [STATUS: VERIFIED] [SOURCE: official 2027-28 fee card of 12 Dec 2026, via fee_policy_2027_28.json]**
   - Only the best single scholarship applies; scholarships are never added together. The scholarship is applied to the standard fee and is subject to marksheet verification.
   - **Undergraduate merit scholarship slabs**:
     - **10% scholarship**: Intermediate / State Board %: 60 – 64.9% | CBSE / ICSE %: 60 – 64.9% | JEE Main percentile: 50 – 59.9 %ile | TG / AP EAPCET rank: not applicable | IB Diploma score (out of 45): not applicable
@@ -126,12 +127,13 @@
     - **25% scholarship**: 80 – 91.9%
     - **30% scholarship**: 92 – 97.9%
     - **40% scholarship**: 98% and above
-  - **20 special category concessions (per year, all courses, subject to document verification)**:
-    - **₹50,000 per year**: Sports — International; Both parents not alive; Children of Regular SRU Staff.
-    - **₹20,000 per year**: More than 50% Disability.
-    - **₹15,000 per year**: Real brother or sister on rolls in SRU in 2027–28; Only girl child from Telangana; Girl Child from Outside Telangana; Only one parent alive or divorced; Defence / CRPF / martyr family; Child of State Police of any state; SR Junior College student; SRU old student or child of old student or Sibling of Old Student; NCC C certificate; Student from outside TG and AP; Sports — National; Lateral Entry Students; Children of Padma Awards/ J&K Migrants/ Gallantry Awards; International Students; Students from Andhra Pradesh.
-    - **₹10,000 per year**: Chancellor/Pro Chancellor Recommendation.
-  - State-level sports is NOT on the list. There is no concession for "all girl students", North-East domicile, teachers' children, COVID-affected students or partner organisations: those are not on the fee circular.
+  - **15 special category concessions (per year, all courses, subject to document verification)**:
+    - **₹50,000 per year**: Students who have lost both parents; International-level sports achievers; Children of regular SR University employees.
+    - **₹20,000 per year**: Students with 50% or above disability.
+    - **₹15,000 per year**: Children of Defence personnel, CRPF personnel, State Police personnel and martyrs; Students of SR Junior College (2026 or 2027 pass-out); SRU alumni, children of SRU alumni, and siblings of students currently enrolled at SR University; NCC 'C' certificate holders; Students from states other than Telangana; National-level sports achievers; Students with a single living parent / divorced parents; Lateral entry students after diploma; Children of Padma awardees, J&K migrant families, Gallantry award recipients and President awardees; Only girl child from Telangana (no male siblings); Girl students from states other than Telangana.
+  - UG and MBA: at most two concessions together, the second only if the overall fee stays within the 40% scholarship band. Other PG programmes: only one.
+  - **Special scholarships**: Chancellor's Merit Scholarship: 100% merit scholarship on tuition fee only, for students securing a rank among the top 1,000 in JEE Main. QS Ranking Merit Scholarship: a free laptop worth ₹85,000, for students enrolling with a JEE Main rank among the top 20,000. Early Admission Special Gift: a special gift, presented by the Area Director, for the first 300 students who complete their admissions on campus.
+  - State-level sports is NOT on the list. There is no concession for "all girl students", North-East domicile, teachers' children, COVID-affected students or partner organisations: those are not on the fee card.
 <!-- FEES:END -->
 
 ---
@@ -141,9 +143,9 @@
 - **[FACT-ID: PLC-001] [STATUS: VERIFIED] [SOURCE: 05_career_and_placement_policy.md & University Official Placement Registry]**
   - **Core Benchmark**: **"Three Consecutive Years of Excellence in Highest Packages & Internships"**
   - **Three Consecutive Record Highest Packages**:
-    1. **Batch 2025**: **51 LPA** — B. Shiva Krishna (Software Engineer at **Microsoft**), with **₹1.25 Lakh / month** internship stipend.
-    2. **Batch 2026**: **46.38 LPA** — Kencha Bhavana (Software Development Engineer at **Amazon**), with **₹1.10 Lakh / month** internship stipend.
-    3. **Batch 2027**: **49.30 LPA** — Mohammed Akramuddin (Associate Software Engineer at **ServiceNow**), with **₹0.80 Lakh / month** internship stipend.
+    1. **2024 (Batch 2025)**: **51 LPA** — B. Shiva Krishna (Software Engineer at **Microsoft**), with **₹1.25 Lakh / month** internship stipend.
+    2. **2025 (Batch 2026)**: **46.38 LPA** — Kencha Bhavana (Software Development Engineer at **Amazon**), with **₹1.10 Lakh / month** internship stipend.
+    3. **2026 (Batch 2027)**: **49.30 LPA** — Mohammed Akramuddin (Associate Software Engineer at **ServiceNow**), with **₹0.80 Lakh / month** internship stipend.
   - **Overall Average Package**: **6 LPA** across graduating B.Tech batches (School-wise: ECE 5 LPA, EEE 4 LPA, Mech 4 LPA, Civil 6 LPA, Business 5 LPA).
   - **Placement & Internship Scale**: **1,300+ total placement offers**, **3,500+ internships**, **150+ recruiters**.
   - **Top MNC Offers Volume**:
@@ -171,7 +173,7 @@
     - **QS World University Rankings Asia**: **19th Rank Among Private Universities in India** (701–710 Band).
     - **NIRF (National Institutional Ranking Framework)**: **91st Rank** in Engineering Category (101–150 University Category).
     - **ICAR Accreditation**: **1st Private University** to achieve ICAR accreditation in Telangana & Andhra Pradesh.
-    - **NBA Tier-1 Accredited** B.Tech Programs & **NAAC 'A' Grade**.
+    - **NBA Tier-I accredited** B.Tech CSE, ECE, EEE, ME and CE (programme accreditation). The current NAAC grade is not confirmed in these sources.
   - **Placement Department**: Centre for Student Services and Placements (CSSP).
 - **[FACT-ID: PLC-002] [STATUS: VERIFIED] [SOURCE: 05_career_and_placement_policy.md]**
   - **Placement Job Policy**: Follows strict **"One Student–One Job"** policy.
@@ -195,12 +197,8 @@
   - **Mega Dining Hall & Food Quality**:
     * Massive **4,000 seating capacity dining hall**.
     * Healthy, hygienic, fresh, and nutritious food prepared under strict safety standards.
-  - **Hostel Fee Structure (Annual Room & Mess)**:
-    - **4 Person Occupancy (Non-AC)**: **₹1,15,000 / year** (Caution: ₹5,000, Laundry: ₹5,000).
-    - **3 Person Occupancy (Non-AC)**: **₹1,25,000 / year** (Caution: ₹5,000, Laundry: ₹5,000).
-    - **4 Person Occupancy (AC)**: **₹1,25,000 / year** (Caution: ₹5,000, Electricity Deposit: ₹10,000, Laundry: ₹5,000).
-    - **3 Person Occupancy (AC)**: **₹1,35,000 / year** (Caution: ₹5,000, Electricity Deposit: ₹10,000, Laundry: ₹5,000).
-    - *Caution deposit is one-time refundable.* AC electricity is metered through prepaid meters.
+  - **Hostel fees**: from the official 2027-28 fee card only (5 room types from ₹1,20,000 to ₹1,60,000 a year, plus
+    one-time registration, electricity and refundable caution deposits); see section 3 (FEE-001) and file 08, section 5.
   - **Furniture Allotted**: Individual bed, mattress, study desk, chair, and wardrobe.
   - **Hot Water Hours**: 7:00 AM – 9:00 AM and 7:00 PM – 9:00 PM daily.
   - **Drinking Water**: RO-purified water dispensers on every floor.
@@ -258,7 +256,7 @@
   - **ICAR Accreditation**: School of Agriculture and B.Sc. (Hons.) Agriculture; first private university in Telangana and Andhra Pradesh to achieve it.
   - **NBA**: Tier-I accreditation for B.Tech CSE, ECE, EEE, ME and CE.
 - **[FACT-ID: INT-001] [STATUS: VERIFIED] [SOURCE: 10_admissions_presentation_oct2026.md]**
-  - **International Engineering Program (IEP)**: 3+1 or 2+2 with partner universities in the USA (UMass Lowell, University of New Haven, University of Missouri, University of Central Missouri); M.S. in the 5th year. T&C apply.
+  - **International Engineering Programme (IEP)**: B.Tech CSE or ECE that starts at SR University and finishes in the USA: 3+1 (Years 1–3 at SRU, Year 4 in the USA) or 2+2 (Years 1–2 at SRU, Years 3–4 in the USA). Partner universities named in the IEP brochure (2026): UMass Lowell, University of Missouri, University of Central Missouri (3+1), Saint Louis University and University of New Haven (2+2). Tuition at SRU ₹3,40,000 a year on the 2027-28 fee card. Full details: 17_international_engineering_programme_iep_2026.md. T&C apply.
   - **International Business Accelerated Program (IBAP)**: BBA + MBA/MS (Finance / Business Analytics), 3 years at SRU + 2 years at UMass Lowell, USA.
   - **2+2 New Zealand**: Years 1–2 at SRU, Years 3–4 at University of Otago (B.Sc. Food Science) or Massey University (B.Sc. Agriculture).
 

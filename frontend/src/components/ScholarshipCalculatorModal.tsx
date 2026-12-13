@@ -68,7 +68,7 @@ interface Shown {
   includeBus: boolean;
   display: string;
 }
-const HOSTEL_ORDER = ["non_ac_4", "non_ac_3", "ac_4", "ac_3"];
+const HOSTEL_ORDER = ["non_ac_4", "non_ac_3", "ac_4", "ac_3", "ac_2"];
 
 export default function ScholarshipCalculatorModal({ onClose, onAskBuddy }: Props) {
   // Details saved earlier by the "verify" step, if any
@@ -336,7 +336,7 @@ export default function ScholarshipCalculatorModal({ onClose, onAskBuddy }: Prop
     if (shown.includeBus) lines.push("• University bus: yes");
     lines.push(
       ...e.semesters.map((s) => `• Semester ${s.semester}: ${inr(s.total)}`),
-      `• Total 1st year: ${inr(e.firstYearTotal)} (application form ${inr(e.applicationFee)} separately)`,
+      `• Total 1st year: ${inr(e.firstYearTotal)}`,
       "Please share further admission and counselling guidance."
     );
     window.open(`https://wa.me/${ADMISSIONS_WHATSAPP}?text=${encodeURIComponent(lines.join("\n"))}`, "_blank");
@@ -686,10 +686,6 @@ export default function ScholarshipCalculatorModal({ onClose, onAskBuddy }: Prop
                       <span className="line-val">{inr(estimate.fullCourseTotal)}</span>
                     </div>
                   ) : null}
-                  <div className="breakdown-line sub">
-                    <span className="line-label">Application form (paid separately):</span>
-                    <span className="line-val">{inr(estimate.applicationFee || charge("application_fee"))}</span>
-                  </div>
                 </div>
               )}
               {estimate.flags.length > 0 && (
@@ -735,10 +731,11 @@ export default function ScholarshipCalculatorModal({ onClose, onAskBuddy }: Prop
               <div className="note-item">
                 <PinIcon size={15} />
                 <div>
-                  <strong>How the charges are placed:</strong> only tuition is split between the two semesters.
-                  Semester 1 of Year 1 has the enrollment fee ({inr(charge("enrollment_fee"))}) and exam fee (
-                  {inr(charge("exam_fee"))}); the other fee ({inr(charge("other_fee"))}) is paid in Semester 1 every
-                  year. Merit scholarships reduce tuition only.
+                  <strong>How the charges are placed:</strong> tuition is split between the two semesters and the
+                  examination fee ({inr(charge("exam_fee"))}) is paid every semester. Semester 1 of Year 1 has the
+                  enrolment fee ({inr(charge("enrollment_fee"))}); the other academic / university charges (
+                  {inr(charge("other_fee"))}) are paid in Semester 1 every year. Merit scholarships reduce tuition
+                  only.
                 </div>
               </div>
               {program.specialization_fee_applies && (

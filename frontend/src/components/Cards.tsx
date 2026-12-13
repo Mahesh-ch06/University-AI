@@ -470,6 +470,7 @@ export function PlacementHighlightsCard({ card }: CardProps) {
       package: "51 LPA",
       stipend: "₹1.25L / month",
       batch: "Batch 2025",
+      year: "2024",
       badge_color: "#10b981",
     },
     {
@@ -479,6 +480,7 @@ export function PlacementHighlightsCard({ card }: CardProps) {
       package: "46.38 LPA",
       stipend: "₹1.10L / month",
       batch: "Batch 2026",
+      year: "2025",
       badge_color: "#0284c7",
     },
     {
@@ -488,6 +490,7 @@ export function PlacementHighlightsCard({ card }: CardProps) {
       package: "49.30 LPA",
       stipend: "₹0.80L / month",
       batch: "Batch 2027",
+      year: "2026",
       badge_color: "#6366f1",
     },
   ];
@@ -497,7 +500,7 @@ export function PlacementHighlightsCard({ card }: CardProps) {
     { label: "Paid Internships", value: "3,500+", note: "Stipends to ₹1.25L/mo" },
     { label: "Average CTC", value: "6 LPA", note: "Cohort Average" },
     { label: "Highest Stipend", value: "₹1.25L / mo", note: "Microsoft (Batch 2025)" },
-    { label: "Top Recruiting MNCs", value: "80+", note: "Fortune 500 & tech leaders" },
+    { label: "Recruiters", value: "150+", note: "Including Microsoft, Amazon and ServiceNow" },
     { label: "Placement Support", value: "100%", note: "One Student–One Job" },
   ];
 
@@ -552,7 +555,7 @@ export function PlacementHighlightsCard({ card }: CardProps) {
         {superstars.map((star: any, idx: number) => (
           <div key={idx} className="superstar-card">
             <div className="superstar-top">
-              <span className="superstar-batch-tag">{star.batch}</span>
+              <span className="superstar-batch-tag">{star.year ? `${star.year} · ${star.batch}` : star.batch}</span>
               <span className="superstar-package-pill">{star.package}</span>
             </div>
             <h5 className="superstar-name">{star.name}</h5>
@@ -714,14 +717,13 @@ export function AgentFeeCard({ card }: CardProps) {
       )}
 
       <ul className="afc-notes">
-        <li>Only tuition is split between the semesters; other charges sit where the fee circular places them.</li>
+        <li>Only tuition is split between the semesters; other charges sit where the fee card places them.</li>
         {d.full_course_total && d.duration_years && (
           <li>
             Full course ({d.duration_years} years): <strong>{d.full_course_total}</strong>, with tuition rising{" "}
             {d.yearly_increase} a year.
           </li>
         )}
-        {d.application_fee && <li>Application form {d.application_fee} is paid separately when you apply.</li>}
         {!hasHostel && <li>Hostel and bus are optional and not included.</li>}
         {hasHostel && d.hostel?.status && <li>{d.hostel.status}</li>}
       </ul>
@@ -1234,7 +1236,6 @@ export function DetailedFeeStructureCard({ card, onSelect }: { card: any; onSele
                 Full course ({card.duration_years} years): <strong>{card.formatted_course_total}</strong>
               </li>
             )}
-            {card.application_fee && <li>Application form {card.application_fee} is paid separately.</li>}
             {card.specialization_fee && <li>Specialisation fee {card.specialization_fee} a year from Year 2, where it applies.</li>}
           </ul>
         </div>

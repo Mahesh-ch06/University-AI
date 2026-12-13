@@ -17,7 +17,7 @@ from app.sru_agent.affordability import (
 
 def test_claimable_categories_come_from_the_circular():
     cats = _official_categories()
-    assert len(cats) == 19                      # 20 on the circular; the Chancellor recommendation is not claimable
+    assert len(cats) == 15                      # all 15 on the 12 Dec 2026 fee card are claimable
     assert "chancellor_recommendation" not in {c["key"] for c in cats}
     for cat in cats:
         assert cat["amount"] in (50000, 20000, 15000)
@@ -27,12 +27,12 @@ def test_claimable_categories_come_from_the_circular():
 
 
 def test_match_all_special_concessions_multiple_matches():
-    # User mentions being an AP resident and having a sibling at SRU
+    # From another state (non-local) and a sibling at SRU (the alumni/sibling concession on the fee card)
     msg = "I am from Andhra Pradesh and my sibling is studying at SR University"
     matches = match_all_special_concessions(msg)
     keys = [m["key"] for m in matches]
-    assert "andhra_pradesh" in keys
-    assert "sibling" in keys
+    assert "non_local" in keys
+    assert "alumni" in keys
     assert len(matches) >= 2
 
 
@@ -63,5 +63,5 @@ def test_affordability_flow_applies_highest_concession():
     # Annual base = 3,40,000. 88% State Board gets 25% merit = 2,55,000
     # Concession = 50,000. Final net tuition = 2,05,000
     assert "₹2,05,000" in res["text"]
-    assert "both parents not alive" in res["text"].lower()
+    assert "lost both parents" in res["text"].lower()
     assert "applied highest benefit category" in res["text"]

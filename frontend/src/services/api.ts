@@ -175,8 +175,6 @@ export interface AgentFeeResult {
   saving_first_year: string;
   one_time_enrollment_fee: string;
   other_fee_per_year?: string;
-  exam_fee_first_year?: string;
-  application_fee?: string;
   hostel?: { type?: string; per_year?: string; electricity_deposit?: string; status?: string } | null;
   transport_per_year?: string | null;
   semester_1?: { items: Array<{ key: string; item: string; amount: string; kind: string }>; total: string };

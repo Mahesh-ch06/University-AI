@@ -34,7 +34,7 @@ NONE_APPLY = "None of these apply"
 SHOW_FEE = "Show my final fee"
 RESUME = "↩️ Continue my fee estimate"
 HOSTEL_CHOICES = [  # (chip, key); amounts are added to the chip label from the fee data
-    ("AC 4-sharing", "ac_4"), ("AC 3-sharing", "ac_3"),
+    ("AC 4-sharing", "ac_4"), ("AC 3-sharing", "ac_3"), ("AC 2-sharing", "ac_2"),
     ("Non-AC 4-sharing", "non_ac_4"), ("Non-AC 3-sharing", "non_ac_3"),
 ]
 NO_HOSTEL = "No hostel, I'm a day scholar"
@@ -127,8 +127,8 @@ def _read_hostel(message: str) -> str | None:
     kind = "non_ac" if re.search(r"\bnon[\s-]?ac\b", low) else ("ac" if re.search(r"\bac\b|a/c", low) else None)
     if not kind:
         return None
-    share = "3" if re.search(r"(?<!\d)3\s*[- ]?(?:shar|bed|person|member|sea)", low) else "4"
-    return f"{kind}_{share}"
+    room = f"{kind}_{fees.room_sharing(low)}"
+    return room if room in fees.hostel_per_year() else None     # e.g. no Non-AC 2-sharing on the fee card
 
 
 def _cheapest_room() -> tuple[str, int]:
@@ -141,6 +141,12 @@ def _read_entrance(message: str, awaiting: str | None) -> dict:
     """{'eapcet_rank': 18500} / {'jee_percentile': 96.5} from what the student typed (or {})."""
     low = (message or "").lower().replace(",", "")
     out = {}
+    from .fee_intake import read_jee_rank
+    jee_rank = read_jee_rank(message)
+    if jee_rank:              # "JEE Main rank 850": a JEE rank, never an EAPCET rank or a percentile (13 Dec 2026)
+        out["jee_rank"] = jee_rank[0]
+        a, b = jee_rank[1]
+        low = low[:a] + " " + low[b:]
     m = re.search(r"\b(?:eapcet|eamcet|emcet|ts\s*eapcet|ap\s*eapcet)\b\D{0,20}(\d{1,6})\b", low) \
         or re.search(r"\brank\D{0,10}(\d{1,6})\b|\b(\d{1,6})\s*(?:th\s+)?rank\b", low)
     if m:
@@ -226,7 +232,7 @@ def _lowest_explanation(state: dict, profile: dict, data: dict) -> tuple[str, li
         lines.append(f"• **Concession:** {c['label']} (− {fees.inr(c['amount'])}/year) once your proof is verified.")
     elif picked:
         lines.append("• **Concessions:** " + " and ".join(c["label"] for c in picked)
-                     + " (within the fee circular's limits) once your proofs are verified.")
+                     + " (within the fee card's limits) once your proofs are verified.")
     hostel = state.get("hostel")
     if hostel not in (None, "none"):
         per_year = fees.hostel_per_year()
@@ -374,8 +380,9 @@ def evaluate(state: dict, profile: dict) -> dict | None:
     if concs:
         rows.append({"item": f"Special consideration: {cons['category']}", "amount": "− " + cons["amount"],
                      "kind": "pending", "status": "pending"})
-    notes = {"enrollment_fee": "one time", "other_fee": "per year", "exam_fee": "Year 1 only",
-             "hostel": "includes meals", "electricity_deposit": "one time", "bus": "optional"}
+    notes = {"enrollment_fee": "one time", "other_fee": "per year", "exam_fee": "every semester",
+             "hostel_registration_fee": "one time", "electricity_deposit": "one time",
+             "caution_deposit": "one time, refundable", "bus": "optional"}
     for item in base["semester_1"]["items"] + base["semester_2"]["items"]:
         if item["kind"] != "tuition":
             rows.append({"item": item["item"], "amount": item["amount"], "kind": "fee", "note": notes.get(item["key"])})
@@ -420,7 +427,6 @@ def evaluate(state: dict, profile: dict) -> dict | None:
         "duration_years": confirmed_fee.get("duration_years"),
         "flags": with_merit.get("flags") or [],
         "pending": pending,
-        "application_fee": base.get("application_fee"),
         "combine_note": (fee_plan.COMBINE_NOTE.format(phone=config.ADMISSIONS_PHONE)
                          if conc and sch["status"] in ("applied", "estimated") else None),
         "source": base.get("source"),
@@ -437,8 +443,6 @@ def share_text(d: dict) -> str:
     for sem in d.get("semesters") or []:
         lines.append(f"Semester {sem['semester']}: {sem['total']}")
     lines.append(f"First year, payable now (confirmed): {d['payable_confirmed']}")
-    if d.get("application_fee"):
-        lines.append(f"Application form (paid separately): {d['application_fee']}")
     if d.get("payable_after_approval"):
         lines.append(f"After pending approvals (estimate): {d['payable_after_approval']}")
     lines.append(f"Confirm with the Admissions Office: {config.ADMISSIONS_PHONE}.")
@@ -539,7 +543,7 @@ def next_step(state: dict, profile: dict, lead: str = "", seed: str = "") -> dic
     if state.get("hostel") == "none" and state.get("transport") is None:
         bus = fees.inr(fees.charge_amount("bus"))
         return _ask(state, "transport",
-                    lead + f"Will you use the university bus? It's **{bus} a year** on the fee circular.",
+                    lead + f"Will you use the university bus? It's **{bus} a year** on the fee card.",
                     ["Yes, add the bus", "No, I'll manage"])
     return final(state, profile, lead)
 
@@ -713,6 +717,10 @@ def _decide(message: str, state: dict | None, profile: dict, ctx: dict) -> dict 
     aw0 = (st or {}).get("awaiting") if active else None
     picked_list = fee_plan.find_concessions(msg)
     picked = picked_list[-1] if picked_list else (fee_plan.find_concession(msg) or ctx.get("fuzzy_concession"))
+    if not picked and aw0 == "concession":
+        # at the concession step a described category counts ("SR Junior College student", "my sister studies at
+        # SRU"): fee-card labels are long (12 Dec 2026), so an exact-label match alone missed these
+        picked = fee_plan.infer_concession(msg)
     if picked and not picked_list:
         picked_list = [picked]
 
@@ -745,23 +753,16 @@ def _decide(message: str, state: dict | None, profile: dict, ctx: dict) -> dict 
         if named:
             _set_program(st, named, named_text)
         existing = _selected_concessions(st)
-        pct_now = 0
-        if st.get("program") and has_marks(profile, program=st["program"]) and st.get("scholarship") != "no":
-            merit_now = _merit(profile, program=st["program"])
-            res_now = fees.calculate_fee(st["program"], **{k: v for k, v in merit_now.items() if k != "board"},
-                                         board=merit_now.get("board") or "state_board")
-            pct_now = int(res_now.get("scholarship_percent") or 0)
-        rules = fees.load_data().get("special_concession_rules", {})
-        max_allowed = int(rules.get("max_concessions_at_40_percent", 1) if pct_now >= float(rules.get("cap_exempt_from_percent", 40))
-                          else rules.get("max_concessions", 2))
+        # fee card: two for UG and MBA (the 2nd only within the 40% band, checked by the engine), one for other PG
+        max_allowed = fees.max_concessions_for(fees.find_program(st.get("program") or "") if st.get("program") else None)
+        one_only = "only one special concession is permitted for this postgraduate programme"
 
         if len(picked_list) > 1:
             new_list = picked_list[:max_allowed]
             st.update(concession=new_list[-1], concessions=new_list, concession_decided=True, proof=None)
             names = " and ".join(f"**{c['label']}** ({fees.inr(c['amount'])}/yr)" for c in new_list)
-            at_cap = pct_now >= float(rules.get("cap_exempt_from_percent", 40))
             extra = ("" if len(picked_list) <= max_allowed else
-                     f" (With a {pct_now}% merit scholarship, only {max_allowed} special concession applies.)" if at_cap
+                     f" ({one_only[0].upper() + one_only[1:]}.)" if max_allowed == 1
                      else f" (At most {max_allowed} special concessions apply.)")
             lead = (f"Noted: {names}{extra}. These aren't applied yet: the Admissions Office evaluates them once "
                     "you submit proof, so I'll show them separately from your confirmed fee.")
@@ -769,7 +770,7 @@ def _decide(message: str, state: dict | None, profile: dict, ctx: dict) -> dict 
             lead = f"**{picked['label']}** is already in your evaluation; it's counted once."
         else:
             if max_allowed == 1 and existing:
-                replaced = f" (it replaces {existing[0]['label']}; with 40% merit scholarship, only 1 special concession applies)"
+                replaced = f" (it replaces {existing[0]['label']}; {one_only})"
                 new_list = [picked]
             elif len(existing) >= max_allowed:
                 replaced = f" (at most {max_allowed} special concessions apply, so it replaces {existing[0]['label']})"
@@ -1115,7 +1116,7 @@ def _after_scholarship(state: dict, profile: dict, assessment_text: str, eligibl
 
 def _after_first_result(st, profile, assessment_text, eligible, seed):
     if eligible is True:
-        # Meeting the fee circular's minimum is not a guaranteed admission (documents and seats decide it).
+        # Meeting the fee card's minimum is not a guaranteed admission (documents and seats decide it).
         intro = _pick(["You meet the minimum marks for this programme.",
                        "Your academic details meet the minimum marks for this programme.",
                        "Your marks clear the minimum for this programme. Well done!"], seed)

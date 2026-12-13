@@ -383,7 +383,7 @@ async def test_program_info_concessions_compare_and_share_tools():
     sports = await tools.run_tool("get_special_concessions", {"category": "state level sports"}, ctx)
     assert sports["status"] == "ok"
     assert {c["category"] for c in sports["matching"]} == {
-        "Sports — National", "Sports — International"}
+        "National-level sports achievers", "International-level sports achievers"}   # fee card 12 Dec 2026
 
     both = await tools.run_tool("compare_programs", {"program_a": "cse", "program_b": "ece", "percent": 85}, ctx)
     assert [c["tuition_first_year_after_scholarship"] for c in both["comparison"]] == ["₹2,55,000", "₹2,02,500"]
@@ -495,7 +495,7 @@ def test_prompt_is_compact_and_has_no_fee_numbers():
     from app.sru_agent.prompt import build_system_prompt
     text = build_system_prompt({"name": "Ravi", "last_lead_id": "secret-id"}, pending_action="callback")
     assert len(text) < 12000, "the prompt is sent with every model call; keep it small"
-    for number in ("3,40,000", "2,42,500", "1,15,000", "₹550"):
+    for number in ("3,40,000", "2,42,500", "1,15,000", "₹550", "1,92,500", "1,20,000", "1,35,000", "14,99,000"):
         assert number not in text
     assert "PENDING ACTION" in text and "secret-id" not in text
 

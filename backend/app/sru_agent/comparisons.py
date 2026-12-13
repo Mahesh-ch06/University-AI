@@ -98,7 +98,7 @@ _SPEC_MATCHERS: dict[str, tuple[tuple[str, ...], str]] = {
         ("mtech",),
         r"\bpower\s+electronics\b",
     ),
-    "Electrical Vehicles": (
+    "Electric Vehicles": (
         ("btech_eee",),
         r"\b(?:electric(?:al)?\s+vehicles?|ev|electric\s+mobility)\b",
     ),
@@ -155,7 +155,7 @@ _SPEC_MATCHERS: dict[str, tuple[tuple[str, ...], str]] = {
     "Soil Science": (("msc",), r"\bsoil\s+science\b"),
 }
 
-# Verified handbook + fee circular academic profiles indexed by (program_key, spec_or_None)
+# Verified handbook + fee card academic profiles indexed by (program_key, spec_or_None)
 _PROFILES: dict[tuple[str, str | None], dict] = {
     ("btech_cse", None): {
         "badge": "Core Foundation",

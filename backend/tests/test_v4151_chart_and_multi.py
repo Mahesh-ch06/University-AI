@@ -133,7 +133,7 @@ def test_robotics_club_is_not_the_degree_answer():
 
 async def test_a_concession_question_during_the_fee_steps_is_answered_first(model):
     out = await _chat(["B.Tech Civil fee", "any fee concession for single parent"])
-    assert "only one parent alive" in out[-1]["answer"].lower() or "single parent" in out[-1]["answer"].lower()
+    assert "single living parent" in out[-1]["answer"].lower() or "single parent" in out[-1]["answer"].lower()
     assert "Almost there" not in out[-1]["answer"]
 
 
@@ -187,9 +187,9 @@ async def test_programme_overview_asks_ug_or_pg_then_shows_tappable_programmes(m
     out_ug = await _chat(["Explore programs offered at SR University", "Undergraduate (UG)"])
     ug = catalogue(out_ug[-1])
     assert ug["level"] == "ug" and ug["count"] == len(names(ug)) >= 15
-    assert "B.Tech International Engineering Programme (IEP)" in names(ug)
-    assert "B.Sc in Hospitality and Event Management" in names(ug)
-    assert "B.Des (Design)" in names(ug)
+    assert "B.Tech International Engineering Programme (IEP): CSE / ECE" in names(ug)
+    assert "B.Sc. in Hospitality and Event Management" in names(ug)
+    assert "B.Des (Interior Design, Fashion Design)" in names(ug)   # the card's name (12 Dec 2026)
     assert not any(n.startswith(("M.Tech", "MBA", "MCA", "M.Sc")) for n in names(ug))
     assert ug["switch"]["message"] == "View PG programmes"
     # The switch is in the card only: no duplicate "View PG programmes" chip under it
@@ -203,7 +203,8 @@ async def test_programme_overview_asks_ug_or_pg_then_shows_tappable_programmes(m
     pg = catalogue(out_pg[-1])
     assert pg["level"] == "pg"
     assert "MCA" in names(pg) and "MBA in Agri Business Management" in names(pg)
-    assert any(n.startswith("M.Tech (") for n in names(pg)) and any(n.startswith("M.Sc (") for n in names(pg))
+    # names as on the 12 Dec 2026 fee card: "M.Tech CSE (...), ECE (...)", "M.Sc. (Computer Science) / M.Sc. Agriculture"
+    assert any(n.startswith("M.Tech CSE (") for n in names(pg)) and any(n.startswith("M.Sc. (") for n in names(pg))
     assert not any(n.startswith(("B.Tech", "BBA", "BCA", "B.Sc")) for n in names(pg))
     assert pg["switch"]["message"] == "View UG programmes"
     assert not any("programmes" in (c or "") for c in out_pg[-1].get("suggestions") or [])

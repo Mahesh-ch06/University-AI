@@ -13,9 +13,9 @@ _SCORE_WORDS = r"(?:eapcet|eamcet|emcet|emact|eamect|eamcent)"
 _FEE_KEYS = (
     "program", "academic_year", "scholarship_percent", "scholarship_basis_text", "scores_considered",
     "tuition_first_year", "tuition_first_year_after_scholarship", "per_semester_after_scholarship",
-    "one_time_enrollment_fee", "other_fee_per_year", "exam_fee_first_year", "hostel",
+    "one_time_enrollment_fee", "other_fee_per_year", "exam_fee_per_semester", "hostel",
     "hostel_options_per_year", "semester_1", "semester_2", "sem1_total_payable", "sem2_total_payable",
-    "first_year_total_payable", "full_course_total", "application_fee", "yearly_increase",
+    "first_year_total_payable", "full_course_total", "yearly_increase",
     "next_scholarship_slab", "flags", "notes",
 )
 
@@ -181,6 +181,8 @@ def _fee_args_from_message(message: str, profile: dict):
             kind = "ac"
         else:
             return None
-        sharing = "3" if re.search(r"(?<!\d)3[\s-]?(?:shar|bed|person|member)", low) else "4"
-        args["hostel"] = f"{kind}_{sharing}"
+        room = f"{kind}_{fees.room_sharing(low)}"
+        if room not in fees.hostel_per_year():
+            return None
+        args["hostel"] = room
     return args

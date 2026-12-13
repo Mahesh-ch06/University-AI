@@ -20,7 +20,7 @@ _PLACEMENT_ASSISTANCE_RESPONSES = [
 While final job offers depend on student interview performance, SRU delivers full career preparation:
 
 • 💼 **Top Recruiters**: 150+ companies visit campus (Microsoft, Amazon, ServiceNow) with 1,300+ offers.
-• 📊 **Packages**: **6 to 6.5 LPA** average, with top offers reaching **₹51 LPA**, **₹49.30 LPA**, and **₹46.38 LPA**.
+• 📊 **Packages**: **6 to 6.5 LPA** average, with top offers reaching **₹51 LPA** (2024), **₹46.38 LPA** (2025) and **₹49.30 LPA** (2026).
 • 🚀 **Startup Incubator (SRiX)**: DST-supported on-campus incubator with ₹76+ Cr funding.
 
 Would you like placement stats for a specific branch?""",
@@ -30,7 +30,7 @@ Would you like placement stats for a specific branch?""",
 Because final selection depends on student interview performance, placements are actively supported:
 
 • 🎯 **150+ Hiring Partners**: 1,300+ campus offers from top MNCs (Amazon, Microsoft, ServiceNow) with coding prep.
-• 📈 **Proven Outcomes**: **6 to 6.5 LPA** average salary, with highest offers of **₹51 LPA**, **₹49.30 LPA**, and **₹46.38 LPA**.
+• 📈 **Proven Outcomes**: **6 to 6.5 LPA** average salary, with highest offers of **₹51 LPA** (2024), **₹46.38 LPA** (2025) and **₹49.30 LPA** (2026).
 • 💡 **Innovation at SRiX**: Maker spaces and seed funding to launch your own startup.
 
 Which engineering stream are you most interested in?""",
@@ -40,7 +40,7 @@ Which engineering stream are you most interested in?""",
 Hiring depends on student interview success, and SRU equips you with end-to-end readiness:
 
 • 💼 **Corporate Drives**: 150+ marquee companies (Microsoft, Amazon, ServiceNow) with 1,300+ offers and internships.
-• 📊 **Verified Salaries**: **6 to 6.5 LPA** average package, with top offers of **₹51 LPA**, **₹49.30 LPA**, and **₹46.38 LPA**.
+• 📊 **Verified Salaries**: **6 to 6.5 LPA** average package, with top offers of **₹51 LPA** (2024), **₹46.38 LPA** (2025) and **₹49.30 LPA** (2026).
 • 🚀 **Startup Hub (SRiX)**: Access to our ₹76+ Cr DST-backed incubator.
 
 Would you like to know more about internships or branch placements?""",
@@ -50,7 +50,7 @@ Would you like to know more about internships or branch placements?""",
 Offers reflect individual student interview clearance, backed by our extensive recruitment ecosystem:
 
 • 🎯 **Corporate Drives**: Direct recruitment by **150+ marquee companies** (Microsoft, Amazon, ServiceNow) with 1,300+ offers.
-• 📈 **Verified Packages**: **6 to 6.5 LPA** average CTC, with peak packages of **₹51 LPA**, **₹49.30 LPA**, and **₹46.38 LPA**.
+• 📈 **Verified Packages**: **6 to 6.5 LPA** average CTC, with peak packages of **₹51 LPA** (2024), **₹46.38 LPA** (2025) and **₹49.30 LPA** (2026).
 • 🛠️ **Startup Hub (SRiX)**: Incubation with prototyping labs and mentorship for founders.
 
 Can I share details for a specific department or recruiter?""",
@@ -75,7 +75,6 @@ def _sem_table(key: str, **options) -> str:
     tail = f"**First year: {r['first_year_total_payable']}**"
     if r.get("full_course_total"):
         tail += f" · **Full course ({r['duration_years']} years): {r['full_course_total']}**"
-    tail += f" · Application form {r['application_fee']} is paid separately."
     return "\n".join(rows) + "\n\n" + tail
 
 
@@ -112,12 +111,11 @@ def _group_fee_text(heading: str, intro: str, rows: list[tuple[str, str]], extra
                      f"+{_fees.inr(p['yearly_increase'])} |")
     ch = data["charges"]
     return (f"### {heading} — Fee Structure ({_YEAR_DASH})\n\n{intro}\n\n" + "\n".join(lines) + "\n\n"
-            f"- **Semester 1 of Year 1** also has the enrollment fee {_fees.inr(ch['enrollment_fee']['amount'])}, "
-            f"the other fee {_fees.inr(ch['other_fee']['amount'])} and the Year-1 exam fee "
-            f"{_fees.inr(ch['exam_fee']['amount'])}; later years pay the other fee in Semester 1.\n"
-            f"- Application form {_fees.inr(ch['application_fee']['amount'])}, paid separately.\n"
+            f"- **Semester 1 of Year 1** also has the enrolment fee {_fees.inr(ch['enrollment_fee']['amount'])} and "
+            f"the other academic / university charges {_fees.inr(ch['other_fee']['amount'])} (every year).\n"
+            f"- **Examination fee:** {_fees.inr(ch['exam_fee']['amount'])} every semester.\n"
             + (f"- {extra}\n" if extra else "")
-            + f"- **Scholarships**: 10% to 40% of tuition on your qualifying marks ({_config.ADMISSION_YEAR} fee circular).")
+            + f"- **Scholarships**: 10% to 40% of tuition on your qualifying marks ({_config.ADMISSION_YEAR} fee card).")
 
 
 def _tuition_line(key: str) -> str:
@@ -134,7 +132,7 @@ def _concessions_text() -> str:
             f"SR University offers annual special-category concessions in **{len(items)} categories**, deducted from "
             "tuition each academic year once your credentials are verified by the Admissions Office:\n\n"
             "| Category / Eligibility | Annual Concession |\n| :--- | :--- |\n" + rows + "\n\n"
-            "Concessions apply per academic year, subject to verification of credentials. Submit certificates to the "
+            f"{_fees.load_data().get('special_concession_note', '')} Submit certificates to the "
             f"Admissions Office ({_config.ADMISSIONS_PHONE} / {_config.ADMISSIONS_EMAIL}) during admission counselling.")
 
 
@@ -154,80 +152,79 @@ def _btech_tree_text() -> str:
               "👉 **Select a branch below to see the semester-wise breakdown:**")
 
 
+def _hostel_one_time_text() -> str:
+    ch = _fees.load_data()["charges"]
+    e = ch["electricity_deposit"]
+    return (f"hostel registration fee {_fees.inr(ch['hostel_registration_fee']['amount'])}, electricity deposit "
+            f"{_fees.inr(e['non_ac'])} (Non-AC) / {_fees.inr(e['ac'])} (AC), and a refundable caution deposit of "
+            f"{_fees.inr(ch['caution_deposit']['amount'])}")
+
+
 def _hostel_fee_text() -> str:
     h = _fees.hostel_per_year()
-    e = _fees.load_data()["charges"]["electricity_deposit"]
-    return (f"### 💰 SR University Residential Hostel Fees ({_YEAR_DASH})\n\nHostel accommodation is optional. Annual fees "
-            "cover **room and all 4 daily meals** in the 4,000-seat mega dining hall:\n\n"
-            "| Room Type | Annual Fee (Room + Mess) |\n| :--- | ---: |\n"
-            + "\n".join(f"| **{_fees.HOSTEL_LABELS[k]}** | **{_fees.inr(v)} / year** |" for k, v in h.items())
-            + f"\n\n• **Electricity deposit (one-time):** {_fees.inr(e['non_ac'])} Non-AC / {_fees.inr(e['ac'])} AC "
-              f"({_config.ADMISSION_YEAR} fee circular)\n\nHostel room fees are not on the {_config.ADMISSION_YEAR} fee circular, so the Admissions Office "
-              "confirms them. Separate hostel blocks are provided for boys and girls on campus.")
+    up_to = _fees.load_data().get("hostel", {}).get("yearly_increase_up_to")
+    return (f"### 💰 SR University Hostel Fees ({_YEAR_DASH})\n\nHostel accommodation is optional, with separate hostels "
+            "for boys and girls on campus and the same fees for both:\n\n"
+            "| Room Type | Fee per year |\n| :--- | ---: |\n"
+            + "\n".join(f"| **{_fees.HOSTEL_LABELS[k]}** | **{_fees.inr(v)}** |"
+                        for k, v in sorted(h.items(), key=lambda kv: kv[1]))
+            + f"\n\n• **Paid once:** {_hostel_one_time_text()}.\n"
+            + (f"• The hostel fee can increase by up to {_fees.inr(up_to)} every year.\n" if up_to else "")
+            + f"\nSource: official {_config.ADMISSION_YEAR} fee card.")
 
 
 def _combined_hostel_text() -> str:
     r = _fees.calculate_fee("btech_cse", hostel="ac_4")
     return (f"### 🎓 B.Tech CSE Fee + Hostel (AC 4-Sharing), Year 1 ({_YEAR_DASH})\n\nStandard fee before any scholarship, "
             "semester by semester:\n\n" + _sem_table("btech_cse", hostel="ac_4") + "\n\n"
-            f"Hostel room fees ({r['hostel']['per_year']} a year for AC 4-sharing) are not on the fee circular and are "
-            "confirmed by the Admissions Office. Merit scholarships (up to 40%) reduce the tuition only.")
+            f"AC 4-sharing hostel is {r['hostel']['per_year']} a year on the {_config.ADMISSION_YEAR} fee card. "
+            "Merit scholarships (up to 40%) reduce the tuition only.")
 
 
 def _other_fees_text() -> str:
     ch = _fees.load_data()["charges"]
-    e = ch["electricity_deposit"]
     i = _fees.inr
-    return (f"As per the official {_config.ADMISSION_YEAR} fee circular, the charges other than tuition are:\n\n"
+    return (f"As per the official {_config.ADMISSION_YEAR} fee card, the charges other than tuition are:\n\n"
             "| Fee Component | Amount | When |\n| :--- | ---: | :--- |\n"
-            f"| **Enrollment Fee** | **{i(ch['enrollment_fee']['amount'])}** | One-time, Semester 1 of Year 1 |\n"
-            f"| **Other Fee** | **{i(ch['other_fee']['amount'])}** | Every year, paid in Semester 1 (not split) |\n"
-            f"| **Exam Fee (Year 1)** | **{i(ch['exam_fee']['amount'])}** | Year 1 only, Semester 1 |\n"
-            f"| **Application Form** | **{i(ch['application_fee']['amount'])}** | Once, with the application (not in any semester) |\n"
-            f"| **Specialisation Fee** | **{i(ch['specialization_fee']['amount'])}** | Per year from Year 2, where it applies |\n"
-            f"| **PhD Fee** | **{i(ch['phd_fee']['amount'])}** | Per year (doctoral scholars) |\n\n"
-            f"• **Optional:** university bus {i(ch['bus']['amount'])} a year; hostel by room type with a one-time "
-            f"electricity deposit of {i(e['non_ac'])} (Non-AC) or {i(e['ac'])} (AC).\n\n"
+            f"| **Enrolment Fee** | **{i(ch['enrollment_fee']['amount'])}** | One time, at registration |\n"
+            f"| **Examination Fee** | **{i(ch['exam_fee']['amount'])}** | Every semester |\n"
+            f"| **Other Academic / University Charges** | **{i(ch['other_fee']['amount'])}** | Every year |\n"
+            f"| **Specialisation Fee** | **{i(ch['specialization_fee']['amount'])}** | Every year from Year 2, for those who take a specialisation |\n"
+            f"| **Transportation Fee** | **{i(ch['bus']['amount'])}** | Every year, only if you take the bus (varies with distance) |\n\n"
+            f"• **Hostel (optional):** by room type, plus {_hostel_one_time_text()}, paid once.\n\n"
             "Merit scholarships reduce tuition only, never these charges.")
 
 
 _SPECIAL_CONCESSIONS_TEXT = _concessions_text()
 
-_NEXT_GEN_TECH_TEXT = """### 🚀 Next-Gen Technology Programs at SR University
+def _card_part(key: str, idx: int) -> str:
+    parts = [x.strip() for x in _fees.load_data()["programs"][key]["name"].split(" / ")]
+    return parts[idx] if idx < len(parts) else parts[0]
 
-SR University has pioneered futuristic, multidisciplinary undergraduate engineering programs designed to prepare students for the next industrial revolution:
 
----
+def _next_gen_text() -> str:
+    """AI, robotics and quantum programmes, named exactly as on the 2027-28 fee card (13 Dec 2026: the old text listed
+    "B.Tech CSE - AI & Precision Agriculture", which is not on the card)."""
+    progs = _fees.load_data()["programs"]
+    items = []
+    if "btech_ai_robotics" in progs:
+        items.append((f"🤖 {progs['btech_ai_robotics']['name']}", "btech_ai_robotics"))
+    if "btech_cse" in progs:
+        specs = [s for s in _fees.specialisations("btech_cse") if s in ("AIML", "Quantum AI", "Robotics and Automation",
+                                                                         "Data Science", "Cyber Security")]
+        items.append((f"💻 B.Tech CSE with specialisations in {', '.join(specs)}", "btech_cse"))
+    if "btech_engg_physics" in progs:
+        items.append((f"🚀 {_card_part('btech_engg_physics', 0)}", "btech_engg_physics"))
+        items.append((f"🧪 {_card_part('btech_engg_physics', 1)}", "btech_engg_physics"))
+    if "btech_biotech" in progs:
+        items.append((f"🧬 {progs['btech_biotech']['name']}", "btech_biotech"))
+    body = "\n\n".join(f"#### {i}. {title}\n{_tuition_line(key)}" for i, (title, key) in enumerate(items, 1))
+    return ("### 🚀 AI, Robotics & Quantum Programmes at SR University\n\n"
+            f"These programmes on the {_YEAR_DASH} fee card combine engineering with AI:\n\n---\n\n" + body +
+            "\n\n---\n\n*Would you like the fee breakdown, eligibility or your scholarship for any of these?*")
 
-#### 1. 🤖 B.Tech in Artificial Intelligence & Robotics
-- **Focus**: Autonomous mobile robotics, ROS (Robot Operating System), computer vision, sensor fusion, cyber-physical systems, and robotic manipulation.
-- **Key Labs**: Advanced Robotics Arena, Makerspace, and Embedded Systems Lab.
-@@AIR@@
 
----
-
-#### 2. 🌾 B.Tech CSE — AI & Precision Agriculture
-- **Focus**: Integrating machine learning, computer vision, IoT sensing, and drone analytics with modern agricultural science to create high-yield, climate-smart farming solutions.
-- **Unique Advantage**: Jointly offered with SRU’s **ICAR-accredited School of Agriculture** with hands-on learning on experiential research farms.
-@@CSE@@
-
----
-
-#### 3. 🦾 B.Tech CSE — Robotics & Automation
-- **Focus**: Industrial automation, PLC/SCADA programming, kinematics, machine kinematics, robotic arm control, and smart Industry 4.0 manufacturing.
-- **Career Pathways**: Automation engineer, robotics software engineer, mechatronics specialist in automotive, aerospace, and defense sectors.
-@@CSE@@
-
----
-
-#### 4. ⚛️ B.Tech CSE — Quantum AI
-- **Focus**: Quantum computing algorithms, Qiskit framework, quantum neural networks, quantum annealing, and post-quantum cryptography.
-- **Cutting Edge**: Equips students for future high-performance computing, drug discovery simulations, and next-generation cybersecurity.
-@@CSE@@
-
----
-
-*Would you like to see the fee breakdown, eligibility cutoffs, or calculate your scholarship for any of these programs?*""".replace("@@AIR@@", _tuition_line("btech_ai_robotics")).replace("@@CSE@@", _tuition_line("btech_cse"))
+_NEXT_GEN_TECH_TEXT = _next_gen_text()
 
 _FEE_TREE_TEXT = """### 💰 SR University Fee Structure (2027–28)
 
@@ -237,7 +234,7 @@ Here is the **Program Category Directory**. Select an academic school below or t
 • **🏢 Management & Commerce** — BBA (General & Analytics), MBA (Finance, Marketing, HR, Analytics)
 • **🌾 Agriculture (ICAR-Accredited)** — B.Sc. (Hons) Agriculture
 • **💻 Computer Applications & IT** — BCA (Hons), B.Sc Computer Science, MCA
-• **🎨 Design** — B.Des (Interior & Fashion Design)
+• **🎨 Design** — B.Des (Interior Design, Fashion Design)
 • **🔬 Postgraduate & Sciences** — M.Tech, M.Sc (Computer Science / Agriculture)
 
 👉 **Which program category would you like to see the fee structure for?** Tap an option below or type your branch:"""
@@ -288,19 +285,41 @@ _COMP_APP_FEE_TEXT = _group_fee_text(
 _DESIGN_FEE_TEXT = _group_fee_text(
     "🎨 School of Design", "Official fee schedule for Design programs:", [("B.Des (Design)", "bdes")])
 
-_ALL_PROGRAMS_TEXT = """### 🎓 Programs Offered at SR University (2027–28)
+def _all_programs_text() -> str:
+    """Every programme on the 2027-28 fee card (13 Dec 2026, owner: "delete all the previous" programmes), grouped
+    by field. Nothing here that the card does not list, except the Ph.D. (offered; not on the fee card)."""
+    progs = _fees.load_data()["programs"]
 
-SR University offers multidisciplinary UG, PG, and Ph.D. programs across **6 specialized schools**:
+    def names(keys):
+        out = []
+        for k in keys:
+            if k not in progs:
+                continue
+            parts = [x.strip() for x in progs[k]["name"].split(" / ")]
+            out += parts if len(parts) > 1 and all(x.split(" ")[0] == parts[0].split(" ")[0] for x in parts) \
+                else [progs[k]["name"].rstrip(".")]
+        return "; ".join(out)
 
-1. **School of Computer Science & Artificial Intelligence**: B.Tech CSE (Core, AIML, Data Science, Cyber Security, Quantum AI, Robotics), BCA, MCA, M.Tech, Ph.D.
-2. **School of Engineering**: B.Tech in ECE, EEE, Mechanical, Civil & 2+2 International Engineering Program (IEP); M.Tech, Ph.D.
-3. **Astra School of Business**: BBA (General & Specializations in Analytics, Finance, Marketing, HR), B.Com, MBA, Ph.D.
-4. **School of Agriculture (ICAR-Accredited)**: B.Sc. (Hons) Agriculture, B.Tech Food Technology, M.Sc. Agriculture, Ph.D.
-5. **School of Design**: B.Des in Interior Design & Fashion Design.
-6. **School of Sciences & Humanities**: B.Tech Biotechnology (with AI), B.Sc, M.Sc, M.A. English.
-7. **Doctoral Studies & Research (Ph.D.)**: Full-Time & Part-Time Ph.D. across all disciplines.
+    groups = [
+        ("💻 Engineering & Technology (B.Tech)", [k for k in progs if k.startswith("btech_")]),
+        ("🌾 Agriculture", ["bsc_agri", "mba_agri"]),
+        ("📊 Business, Commerce & Hospitality", ["bba", "bba_specialised", "bcom", "bsc_hospitality", "mba"]),
+        ("🖥️ Computing & Sciences", ["bca", "bsc_cs", "bsc_maths_ai", "bsc_physics", "bsc_chemistry", "mca"]),
+        ("🎨 Design", ["bdes"]),
+        ("🎓 M.Tech & M.Sc", ["mtech", "msc"]),
+    ]
+    used = {k for _, ks in groups for k in ks}
+    rest = [k for k in progs if k not in used]
+    if rest:
+        groups.append(("📚 Other programmes", rest))
+    lines = [f"{i}. **{title}**: {names(keys)}" for i, (title, keys) in enumerate(groups, 1) if names(keys)]
+    return (f"### 🎓 Programmes Offered at SR University ({_YEAR_DASH})\n\n"
+            f"These are the programmes on SR University's official {_YEAR_DASH} fee card:\n\n" + "\n".join(lines) +
+            "\n\nSR University also offers the **Ph.D.** (its fee and dates aren't on the fee card).\n\n"
+            "👉 **Which programme would you like details on (eligibility or fees)?**")
 
-👉 **Which school or program would you like details on (eligibility, fees, or syllabus)?**"""
+
+_ALL_PROGRAMS_TEXT = _all_programs_text()
 
 _HOSTEL_INFO_VARIANTS = [
     """### 🏢 Residential Living & Campus Hostels
@@ -447,83 +466,9 @@ Which department's labs would you like to explore?"""
 
 _LAB_FACILITIES_CHIPS = ["AI & Computer Science Labs", "SRiX Startup Maker Spaces", "Robotics & IoT Labs", "B.Tech CSE Curriculum"]
 
-_WHY_CHOOSE_SRU_VARIANTS = [
-    """### 🏛️ Why Choose SR University
-
-SR University is among the youngest private universities in Telangana to earn national and global rankings, with industry-ready learning and strong placements:
-
-• 🌏 **QS Asia Rankings 2027**: 701–710 band (ahead of ~60% of ranked Asian institutions; 19th private in India).
-• 🏆 **National Recognition**: NIRF 2025 91st in Engineering (Top 100 for 4 years) & THE World Rankings 2026 (801–1000).
-• 🎯 **Proven Outcomes**: 95% placement rate with top package of ₹51 LPA; Tier-1 NBA & ICAR accreditations.
-• 🚀 **Innovation at SRiX**: 171+ startups, 9,300+ publications, and 2,700+ patents on a 170-acre campus.
-
-Would you like to explore our programs, fee structure, or campus facilities?""",
-
-    """### 🚀 Young University, Proven Results
-
-In a short span, SR University has built a record that older institutions take decades to match, backed by independent rankings and strong career outcomes:
-
-• 🌟 **Rapid Rise**: Among the youngest private universities in Telangana with national and global ranks.
-• 🌏 **Global Standings**: Debuted in QS Asia 2027 (701–710 band; 19th private in India) and 7th among private universities in India (THE).
-• 📚 **Accreditations**: Tier-1 NBA accredited B.Tech programmes and ICAR-accredited School of Agriculture.
-• 💼 **Placement Track Record**: 95% placement rate with ₹51 LPA highest offer; marquee recruiters include Microsoft and Amazon.
-
-Which program or branch are you most curious about?""",
-
-    """### 🔬 Ranked, Research-Driven, Career-Ready
-
-SR University pairs national and global recognition with a strong research and innovation culture, where you learn by doing and graduate ready for industry:
-
-• 📊 **Global & National Ranks**: QS Asia 2027 (701–710 band), THE World Rankings 2026 (801–1000), and NIRF 2025 91st in Engineering (Top 100 four years running).
-• 💡 **Research Excellence**: Dedicated research centres, 9,300+ publications, 2,700+ patents filed, and SRiX incubator with 171+ startups.
-• 🛠️ **Practical Learning**: Multidisciplinary hands-on curriculum, live projects, and international academic collaborations.
-• 📈 **Verified Salaries**: 95% placement rate with milestone packages reaching ₹51 LPA.
-
-Would you like to know more about research opportunities or admission eligibility?""",
-
-    """### 🏆 Rankings You Can Trust
-
-Choosing a university is easier when independent rankings back the decision. SR University is ranked nationally and globally, and continues to grow rapidly:
-
-• 🌏 **International Accolades**: Debuted in QS Asia 2027 (701–710 band; ahead of 60% of ranked Asian institutions) and 19th among private universities in India.
-• 🏅 **Top Tier in India**: 7th among private universities in India (THE) and 91st in Engineering (NIRF 2025).
-• 🎓 **Quality Assured**: Tier-1 NBA accredited B.Tech and ICAR-accredited School of Agriculture.
-• 💼 **Global Connections**: 80+ international university collaborations and a 95% placement rate.
-
-Can I share details on merit scholarships or specific department offerings?""",
-
-    """### 💼 Learn, Innovate, Get Placed
-
-At SR University, classroom learning connects directly to industry, research, and global opportunities:
-
-• 🎯 **Industry-Oriented Learning**: Live industry projects, internship exposure, and active mentoring by corporate experts.
-• 🚀 **Startups & Patents**: ₹76+ Cr DST-funded SRiX incubator with 171+ ventures, 9,300+ publications, and 2,700+ patents.
-• 📊 **Hiring Benchmarks**: 95% placement success rate with highest offer of ₹51 LPA (Microsoft, Amazon, and leading MNCs).
-• 🏛️ **Ranked Excellence**: QS Asia 2027 (701–710 band) and NIRF 2025 91st in Engineering.
-
-Would you like to see the placement highlights for a specific branch?""",
-
-    """### 🌟 The Complete SRU Experience
-
-SR University offers more than a degree: top rankings, practical learning, global exposure, and a vibrant residential campus:
-
-• 🏛️ **Ranked Distinction**: Among the youngest private universities in Telangana with QS Asia 2027 (701–710) and NIRF 91st rank.
-• 🌍 **Global Exposure**: 80+ international collaborations (2+2 degree pathways) and Tier-1 NBA & ICAR accreditations.
-• 💼 **Placements & Innovation**: 95% placement rate, ₹51 LPA highest package, and 171+ startups incubated at SRiX.
-• 🌳 **Vibrant Campus**: 170-acre green campus, modern research labs, student clubs, and merit scholarships.
-
-Would you like to explore our admissions process or plan a campus visit?""",
-]
-
+# (Dec 2026: the six fixed "Why choose SRU" texts were removed: unused, with unverified claims. "Why SRU?" and
+# "should I join SRU?" are answered from the verified facts: facts_reply below, or the model with those facts.)
 _WHY_CHOOSE_SRU_CHIPS = ["B.Tech CSE Fee Structure", "Merit Scholarships & Slabs", "Top Placements & Recruiters", "Hostel Living & Facilities"]
-
-def get_why_choose_sru_text(variant_id: int | None = None, session_id: str | None = None) -> str:
-    """Return one of the 6 Why Choose SRU drafts dynamically based on variant_id or session."""
-    if variant_id is not None and 1 <= variant_id <= len(_WHY_CHOOSE_SRU_VARIANTS):
-        return _WHY_CHOOSE_SRU_VARIANTS[variant_id - 1]
-    seed = (session_id or "default_why_sru").encode("utf-8")
-    idx = int(hashlib.md5(seed).hexdigest(), 16) % len(_WHY_CHOOSE_SRU_VARIANTS)
-    return _WHY_CHOOSE_SRU_VARIANTS[idx]
 
 _OTHER_FEES_TEXT = _other_fees_text()
 
@@ -585,13 +530,13 @@ _FUTURE_YEAR_FEE_CHIPS = ["B.Tech CSE fees", "BBA fees", "MBA fees", "Contact Ad
 
 _BTECH_PROGRAMS_OVERVIEW_TEXT = """### 🚀 B.Tech Engineering Programs at SR University (2027–28)
 
-SR University offers industry-aligned B.Tech programs recognized nationally for academic and research excellence (**#6 in India for Research Quality by Times Higher Education**, **NIRF 91st in Engineering**, Tier-1 NBA accredited):
+SR University offers industry-aligned B.Tech programs recognized nationally for academic and research excellence (**#6 in India for Research Quality by Times Higher Education**, **NIRF 91st in Engineering**, NBA Tier-I accreditation for B.Tech CSE, ECE, EEE, ME and CE):
 
 1. 🤖 **B.Tech Artificial Intelligence & Robotics**: Advanced interdisciplinary degree covering Robot Operating System (ROS), Autonomous Systems, Computer Vision, and Industrial Automation.
-2. 💻 **B.Tech Computer Science & Engineering (CSE) & Allied**: Flagship engineering program with cutting-edge specializations in AI & ML, Data Science, Cyber Security, Quantum AI, and Cloud Computing.
-3. ⚡ **B.Tech Electronics & Communication Engineering (ECE)**: Core industry focus on VLSI Chip Design, Embedded Systems, IoT, and Next-Gen 5G/6G Wireless Networks.
-4. 🏗️ **B.Tech Core Engineering (Mechanical, Civil, EEE)**: Smart industry 4.0 manufacturing, Electric Vehicle (EV) engineering, Smart Grids, and Sustainable Infrastructure.
-5. 🌐 **2+2 International Engineering Program (IEP)**: Study 2 years at SRU and 2 years at premier partner universities in the USA/UK with global degree pathways.
+2. 💻 **B.Tech Computer Science & Engineering (CSE)**: specialisations on the fee card: AIML, Data Science, Cyber Security, Robotics and Automation, and Quantum AI.
+3. ⚡ **B.Tech Electronics & Communication Engineering (ECE)**: specialisations on the fee card: AIML, VLSI, and Robotics and Automation.
+4. 🏗️ **B.Tech Core Engineering**: Mechanical (Robotics and Automation, Smart Manufacturing), EEE (Electric Vehicles, Renewable Energy) and Civil Engineering. Also on the card: B.Tech Biotechnology with AI, Food Technology, Engineering Physics and Applied Chemistry.
+5. 🌐 **International Engineering Programme (IEP), CSE / ECE**: start the B.Tech at SRU and finish it at a partner university in the USA (3+1 or 2+2 pathway, as the IEP brochure describes).
 
 Which engineering branch would you like to explore?"""
 
@@ -607,8 +552,8 @@ _BTECH_AI_ROBOTICS_OVERVIEW_TEXT = """### 🤖 B.Tech in Artificial Intelligence
 The **B.Tech in Artificial Intelligence & Robotics** is a specialized, future-ready program designed to prepare engineers at the intersection of intelligent software and physical machines:
 
 • 🛠️ **Project-Based Experiential Learning**: Hands-on curriculum covering Robot Operating System (ROS), Computer Vision, Autonomous Navigation, Deep Learning, and Industrial Robotics from Year 1.
-• 🔬 **Cutting-Edge Labs & Innovation**: Specialized Robotics & AI Lab, NVIDIA AI computing workstations, Maker Spaces, and incubation support at **SRiX (SR Innovation Exchange)** hosting 171+ startups.
-• 🏆 **National & Global Distinctions**: SR University ranks **#6 in India for Research Quality** by Times Higher Education (THE) and **NIRF 91st in Engineering** (Tier-1 NBA accredited).
+• 🔬 **Innovation**: maker spaces and incubation support at **SRiX (SR Innovation Exchange)**, which has incubated 171+ startups.
+• 🏆 **National & Global Distinctions**: SR University ranks **#6 in India for Research Quality** by Times Higher Education (THE) and **NIRF 91st in Engineering** (NBA Tier-I accreditation for B.Tech CSE, ECE, EEE, ME and CE).
 • 💼 **Placements & Career Pathways**: High-demand roles as Robotics Engineer, AI/ML Specialist, and Autonomous Vehicle Engineer with leading tech innovators (top package ₹51 LPA, avg ₹6–6.5 LPA).
 
 What would you like to explore about **B.Tech in AI & Robotics**?"""
@@ -624,10 +569,10 @@ _BTECH_CSE_OVERVIEW_TEXT = """### 💻 B.Tech in Computer Science & Engineering 
 
 The **B.Tech CSE** program is SR University's flagship engineering degree, designed for high-impact careers in software innovation:
 
-• 🎯 **Specialization Tracks**: AI & Machine Learning, Data Science, Cyber Security, Quantum AI, and Cloud Computing.
+• 🎯 **Specialisations (2027-28 fee card)**: AIML, Data Science, Cyber Security, Robotics and Automation, and Quantum AI.
 • 💡 **Experiential Pedagogy**: Project-based learning from Year 1, competitive coding sprints, hackathons, and industry mentorship.
-• 🏢 **High Placement Track Record**: Top recruiters including Microsoft, Amazon, Cisco, TCS, Cognizant, and Infosys (top package ₹51 LPA, avg ₹6–6.5 LPA).
-• 🌐 **Global Opportunities**: Active IEEE and ACM student branches, collaborative faculty research, and 2+2 International Engineering Programs.
+• 🏢 **Placements**: highest packages ₹51 LPA (2024), ₹46.38 LPA (2025) and ₹49.30 LPA (2026), as reported by the university.
+• 🌐 **Global option**: the International Engineering Programme (IEP) lets CSE / ECE students finish the B.Tech at a partner university in the USA.
 
 What would you like to explore about **B.Tech CSE**?"""
 
@@ -642,9 +587,8 @@ _BTECH_ECE_OVERVIEW_TEXT = """### ⚡ B.Tech in Electronics & Communication Engi
 
 The **B.Tech ECE** program bridges advanced silicon engineering, intelligent hardware, and wireless communications:
 
-• 🔌 **Specialized Focus**: VLSI Chip Design, Embedded Systems, Internet of Things (IoT), and 5G/6G Wireless Networks.
-• 🔬 **Advanced Labs**: Cadence VLSI Lab, Embedded IoT Development Lab, and High-Frequency RF testing facilities.
-• 💼 **Career Pathways**: Core hardware majors (Qualcomm, Intel, AMD, Texas Instruments) and top technology consulting firms.
+• 🔌 **Specialisations (2027-28 fee card)**: AIML, VLSI, and Robotics and Automation.
+• 🌐 **IEP option**: ECE is one of the two International Engineering Programme branches (finish in the USA).
 
 What would you like to explore about **B.Tech ECE**?"""
 
@@ -659,9 +603,9 @@ _BTECH_CORE_OVERVIEW_TEXT = """### 🏗️ B.Tech Core Engineering (Mechanical, 
 
 SR University redefines core engineering by embedding AI, robotics, and smart industry 4.0 automation:
 
-• ⚙️ **Mechanical Engineering**: Smart manufacturing, 3D printing, CAD/CAM/CAE, and electric vehicle (EV) engineering.
-• 🏢 **Civil Engineering**: Smart infrastructure, structural design, GIS, and sustainable green construction.
-• ⚡ **Electrical & Electronics (EEE)**: Smart grids, renewable energy systems, power electronics, and EV battery tech.
+• ⚙️ **Mechanical Engineering**: specialisations Robotics and Automation, and Smart Manufacturing.
+• 🏢 **Civil Engineering**: B.Tech Civil Engineering.
+• ⚡ **Electrical & Electronics (EEE)**: specialisations Electric Vehicles and Renewable Energy.
 
 What would you like to explore about **Core Engineering**?"""
 
@@ -676,9 +620,7 @@ _PROGRAM_MANAGEMENT_OVERVIEW_TEXT = """### 📊 Astra School of Business (BBA & 
 
 Astra School of Business at SR University delivers modern management education driven by experiential case studies and business analytics:
 
-• 🎓 **Programs**: BBA (General & Specializations in Analytics, Finance, Marketing, HR) and MBA (Dual Specializations).
-• 📈 **Pedagogy**: Case-study methodology, industry simulations, Bloomberg terminal training, and leadership conclaves.
-• 💼 **Placements**: Top corporate recruiters across consulting, banking, FMCG, and tech management.
+• 🎓 **Programmes (2027-28 fee card)**: BBA; BBA (Finance, Operations, HR, Business Analytics, Marketing); B.Com; MBA (Finance, Operations, HR, Business Analytics, Marketing, Logistics and Retail Management); MBA in Agri Business Management.
 
 What would you like to explore about **Management Programs**?"""
 
@@ -691,10 +633,10 @@ _PROGRAM_MANAGEMENT_OVERVIEW_CHIPS = [
 
 _PROGRAM_AGRICULTURE_OVERVIEW_TEXT = """### 🌾 School of Agriculture (B.Sc. Hons Agriculture)
 
-The School of Agriculture at SR University is the **1st private university in Telangana & AP with prestigious ICAR accreditation**:
+SR University is the **first private university in Telangana and Andhra Pradesh** with ICAR accreditation (fee card):
 
-• 🚜 **Hands-on Farming**: 100+ acres of dedicated agricultural research farms, hi-tech greenhouses, and precision agriculture technology.
-• 🌱 **Specializations**: Agronomy, Genetics & Plant Breeding, Soil Science, Horticulture, and Plant Pathology.
+• 🏅 **Accreditation**: ICAR's NAEAB accredited the School of Agriculture and B.Sc. (Hons.) Agriculture, valid for five years from 16 March 2026.
+• 🌱 **M.Sc. Agriculture specialisations (fee card)**: Agronomy, Genetics & Plant Breeding, Agriculture Extension Education, Agriculture Economics, Plant Pathology, Horticulture and Soil Science. The card also lists MBA in Agri Business Management.
 • 💼 **Career Pathways**: Agricultural Officer (AO), agri-business managers, research scientists, and agri-entrepreneurship via SRiX.
 
 What would you like to explore about **B.Sc. (Hons) Agriculture**?"""
@@ -710,8 +652,7 @@ _PROGRAM_COMP_APP_OVERVIEW_TEXT = """### 🖥️ Computer Applications (BCA & MC
 
 The Department of Computer Applications offers practical, career-oriented computing degrees:
 
-• 💻 **Curriculum**: Full-stack web development, Python, mobile apps, database systems, cloud architectures, and machine learning.
-• 🚀 **Career Outcomes**: Software developer, cloud engineer, systems analyst, and database administrator.
+• 💻 **Programmes (2027-28 fee card)**: BCA (3 years), MCA (2 years), and B.Sc. (Hons.) Computer Science.
 
 What would you like to explore about **BCA / MCA**?"""
 
@@ -726,8 +667,7 @@ _PROGRAM_DESIGN_OVERVIEW_TEXT = """### 🎨 School of Design (B.Des)
 
 The School of Design provides an immersive, studio-based learning environment for creative innovators:
 
-• 📐 **Programs**: B.Des in Interior Design and B.Des in Fashion Design.
-• 🎨 **Facilities**: Digital design studios, material testing labs, prototyping workshops, and fashion runways.
+• 📐 **Programme (2027-28 fee card)**: B.Des (Design), 4 years, with specialisations in **Interior Design** and **Fashion Design**.
 
 What would you like to explore about **Design Programs**?"""
 
@@ -762,8 +702,8 @@ _CSE_VS_AIML_TEXT = """### 💻 B.Tech CSE vs. B.Tech CSE (AI & ML) Comparison
   - **Target Careers**: Tailored for high-demand AI roles: AI/ML Engineer, Data Scientist, Machine Learning Researcher, and Computer Vision Specialist.
 
 • **At SR University**:
-  - Both programs are backed by **Tier-1 NBA accreditation**, state-of-the-art computing labs, AI MakerSpace, and the DST-funded **SRiX Technology Business Incubator** (171+ startups).
-  - Students in both streams enjoy **equal eligibility** for marquee campus placements with packages up to **₹51 LPA (Microsoft)**, **₹49.3 LPA (ServiceNow)**, and **₹46.38 LPA (Amazon)**."""
+  - B.Tech CSE holds **NBA Tier-I accreditation**; both programs share state-of-the-art computing labs, AI MakerSpace, and the DST-funded **SRiX Technology Business Incubator** (171+ startups).
+  - Students in both streams enjoy **equal eligibility** for marquee campus placements with packages up to **₹51 LPA (Microsoft, 2024)**, **₹46.38 LPA (Amazon, 2025)** and **₹49.30 LPA (ServiceNow, 2026)**."""
 
 _CSE_VS_AIML_CHIPS = [
     "B.Tech CSE fees",
@@ -846,12 +786,12 @@ def placement_reply(message: str, seed: str) -> tuple[str, list[str], str]:
         text = _pick([
             f"SRU gives **100% placement assistance**: training by CSSP and the Career Guidance Cell, and campus drives "
             f"with 150+ recruiters ({offers} offers so far). The offer itself depends on your interviews and coding "
-            f"skills, so no college can promise one. Average is **6 to 6.5 LPA**; top offers ₹51 LPA (Microsoft), "
-            f"₹49.30 LPA (ServiceNow) and ₹46.38 LPA (Amazon). If you'd rather build a startup, SRiX (DST-backed) "
+            f"skills, so no college can promise one. Average is **6 to 6.5 LPA**; the highest package was ₹51 LPA (Microsoft) in "
+            f"2024, ₹46.38 LPA (Amazon) in 2025 and ₹49.30 LPA (ServiceNow) in 2026. If you'd rather build a startup, SRiX (DST-backed) "
             f"incubates student ventures.",
             f"You get **100% placement assistance** at SRU (CSSP and Career Guidance Cell training, 150+ recruiters, "
             f"{offers} offers). Whether you get an offer depends on your own interviews and skills. Packages average "
-            f"**6 to 6.5 LPA**, with ₹51 LPA (Microsoft), ₹49.30 LPA (ServiceNow) and ₹46.38 LPA (Amazon) at the top. "
+            f"**6 to 6.5 LPA**, and the highest package was ₹51 LPA (Microsoft) in 2024, ₹46.38 LPA (Amazon) in 2025 and ₹49.30 LPA (ServiceNow) in 2026. "
             f"Students who want to start up get incubation at SRiX (DST-backed).",
         ], seed)
     elif aspect == "recruiters":
@@ -877,12 +817,13 @@ def placement_reply(message: str, seed: str) -> tuple[str, list[str], str]:
         ], seed)
     else:
         text = _pick([
-            f"**{offers} job offers**, average **6 to 6.5 LPA**. Highest: **₹51 LPA** (Microsoft), then ₹49.30 LPA "
-            f"(ServiceNow) and ₹46.38 LPA (Amazon). Details are in the card below.",
-            f"The average package is **6 to 6.5 LPA** across {offers} offers. Top offers: **₹51 LPA** at Microsoft, "
-            f"₹49.30 LPA at ServiceNow, ₹46.38 LPA at Amazon.",
-            f"Quick numbers: {offers} offers, **6 to 6.5 LPA** average, and a highest of **₹51 LPA** (Microsoft). "
-            f"ServiceNow (₹49.30 LPA) and Amazon (₹46.38 LPA) follow.",
+            f"**{offers} job offers**, average **6 to 6.5 LPA** (as reported by SRU). Highest package each year: "
+            f"**₹51 LPA** (Microsoft) in 2024, **₹46.38 LPA** (Amazon) in 2025 and **₹49.30 LPA** (ServiceNow) in "
+            f"2026. Details are in the card below.",
+            f"The average package is **6 to 6.5 LPA** across {offers} offers (as reported by SRU). The highest was "
+            f"**₹51 LPA** at Microsoft in 2024, **₹46.38 LPA** at Amazon in 2025 and **₹49.30 LPA** at ServiceNow in 2026.",
+            f"Quick numbers (as reported by SRU): {offers} offers and a **6 to 6.5 LPA** average. Highest package: "
+            f"**₹51 LPA** (Microsoft, 2024), **₹46.38 LPA** (Amazon, 2025) and **₹49.30 LPA** (ServiceNow, 2026).",
         ], seed)
     return text, list(_PLACEMENT_CHIPS[aspect]), aspect
 
@@ -939,11 +880,13 @@ _FACT_INTROS = {
     "more": ["A few more things worth knowing about SRU:", "Beyond that, SRU also offers:",
              "Here's more that sets SRU apart:"],
     "recap": ["Here's a quick recap:", "To sum up what I shared:", "In short:"],
-    "challenge": ["SRU is a strong choice, and the record backs it up:",
+    "challenge": ["Fair question. Here's SRU's verified record, so you can judge for yourself:",
                   "Here's what SRU has achieved, so you can judge for yourself:",
-                  "SRU has earned its place among India's fast-rising universities:"],
-    "rankings": ["SRU holds strong national and global ranks:", "Here's where SRU stands in the rankings:",
-                 "SRU's rankings, in short:"],
+                  "Here's what the verified record shows:"],
+    # "Will you recommend me to join SRU?" / "should I join SRU?": a direct, honest answer first (rule 22).
+    "recommend": ["Yes, SRU is worth serious consideration, and here's the verified record behind that:",
+                  "Honestly, yes: SRU is worth a close look. Here's what the record shows:"],
+    "rankings": ["Here's where SRU stands in the rankings:", "SRU's rankings, in short:"],
     "accreditation": ["SRU's programmes are fully recognised:", "Here's how SRU is accredited:"],
     "research": ["Research is a big part of SRU:", "SRU's research record:"],
     "innovation": ["SRU backs student startups in a big way:", "Innovation at SRU:"],
@@ -956,11 +899,19 @@ _FACT_INTROS = {
 _FACT_CLOSES = ["Want details on any of these?", "Which of these matters most to you?",
                 "Shall I go deeper into any one?"]
 
+_FACT_CLOSES_RECOMMEND = ["The right choice still depends on your programme, budget and goals. Which programme are you considering?",
+                          "Whether it's right for you depends on your programme, budget and goals. Which field interests you?"]
+
 _FACT_CLOSES_NARROW = ["Anything else you'd like to know about SRU?", "What would you like to check next?"]
 
 _CHALLENGE = re.compile(
     r"\b(bad|worst|poor|fake|scam|fraud|cheat\w*|waste|worth|better than|vs\.?|versus|compare|compared|good (?:college|university)|"
     r"reputation|why not|is it good|is sru good)\b", re.IGNORECASE)
+
+
+def _is_join_decision(message: str) -> bool:
+    from .fact_service import is_join_decision
+    return is_join_decision(message)
 
 
 def facts_reply(message: str, facts: list, seed: str, aspects: list[str] | None = None,
@@ -979,6 +930,8 @@ def facts_reply(message: str, facts: list, seed: str, aspects: list[str] | None 
         key = "recap"
     elif repeat:
         key = "more"
+    elif _is_join_decision(message):
+        key = "recommend"
     elif _CHALLENGE.search(message or ""):
         key = "challenge"
     elif aspects and aspects[0] in _FACT_INTROS and (len(aspects) == 1 or recap):
@@ -991,7 +944,8 @@ def facts_reply(message: str, facts: list, seed: str, aspects: list[str] | None 
         short = ((f.metadata or {}).get("short") or "").strip()
         if short:
             bullets.append(f"• {short}")
-    closes = _FACT_CLOSES if key in ("broad", "more", "recap", "challenge") else _FACT_CLOSES_NARROW
+    closes = (_FACT_CLOSES_RECOMMEND if key == "recommend"
+              else _FACT_CLOSES if key in ("broad", "more", "recap", "challenge") else _FACT_CLOSES_NARROW)
     text = intro + "\n\n" + "\n".join(bullets) + "\n\n" + _pick(closes, seed + "close")
     covered = {(f.metadata or {}).get("aspect") for f in facts} | set(aspects)
     order = ["placements", "rankings", "scholarships", "campus", "research", "international"]

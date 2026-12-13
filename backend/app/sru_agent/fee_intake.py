@@ -375,6 +375,33 @@ def _board_card_key(board: str | None, label: str | None) -> str:
     return "ts_state_board"
 
 
+# A JEE Main RANK ("JEE Main rank 850", "AIR 12k in JEE", "jee mains 15000"): never an EAPCET rank and never a JEE
+# percentile. The fee card's JEE Main rank offers (Chancellor's Merit Scholarship for the top 1,000, the free laptop
+# for the top 20,000) use it; its merit slabs use the percentile (13 Dec 2026: "jee main rank 850" was read as EAPCET).
+_JEE = r"\bjee(?:\s*-?\s*mains?)?\b"
+_RANK_WORD = r"(?:all\s+india\s+rank|common\s+rank|rank|air|crl)"
+_NUM = r"(\d{1,7})(\s*k\b)?"
+_JEE_RANK_PATTERNS = (
+    re.compile(rf"{_JEE}[^.?!\d]{{0,30}}?\b{_RANK_WORD}\b\D{{0,12}}?{_NUM}"),
+    re.compile(rf"\b{_RANK_WORD}\b\D{{0,12}}?{_NUM}[^.?!\d]{{0,15}}\b(?:in|at|for|from)\s+(?:the\s+)?{_JEE}"),
+    re.compile(rf"(?<![\d.]){_NUM}\s*(?:th\s+|st\s+|nd\s+|rd\s+)?{_RANK_WORD}\b[^.?!\d]{{0,8}}\b(?:in|at)\s+(?:the\s+)?{_JEE}"),
+    re.compile(rf"{_JEE}\D{{0,12}}?(?<![\d.])(\d{{3,7}})(\s*k\b)?(?!\s*(?:%|percent|per\s*cent|percentile|%ile|marks|/))"),
+)
+
+
+def read_jee_rank(message: str) -> tuple[int, tuple[int, int]] | None:
+    """(JEE Main rank, span in the lower-cased text without commas) when the student gives one, else None."""
+    low = (message or "").lower().replace(",", "")
+    for rx in _JEE_RANK_PATTERNS:
+        m = rx.search(low)
+        if not m:
+            continue
+        value = int(m.group(1)) * (1000 if (m.group(2) or "").strip() == "k" else 1)
+        if 1 <= value <= 2_000_000:
+            return value, m.span()
+    return None
+
+
 def parse_details(message: str) -> dict:
     """Everything fee-relevant the student typed in this one message."""
     low = (message or "").lower()
@@ -546,12 +573,24 @@ def parse_details(message: str) -> dict:
                 out["raw_marks"] = raw_val
                 out["needs_marks_confirmation"] = raw_val
 
+    # JEE Main rank first, so its number is not read as an EAPCET rank or a JEE percentile below.
+    jee_rank = read_jee_rank(message)
+    score_low = low
+    if jee_rank:
+        out["jee_rank"] = jee_rank[0]
+        a, b = jee_rank[1]
+        score_low = low.replace(",", "")
+        score_low = score_low[:a] + " " + score_low[b:]
+        if not out.get("admission_route"):
+            out["admission_route"] = "jee_main"
+            out["route_label"] = "JEE Main"
+
     # EAPCET rank
     m = re.search(
         rf"\b{_SCORE_WORDS}\b\D{{0,25}}(\d[\d,]{{0,6}})\b|\brank\D{{0,12}}(\d[\d,]{{0,6}})\b"
         rf"|(\d[\d,]{{0,6}})\s*(?:{_SCORE_WORDS}\s*)?(?:rank|in\s+{_SCORE_WORDS})\b"
         rf"|\b(\d{{1,3}})\s*k\s*(?:{_SCORE_WORDS}\s*)?rank\b",
-        low,
+        score_low,
     )
     if m:
         if m.group(4):
@@ -563,7 +602,7 @@ def parse_details(message: str) -> dict:
             out["route_label"] = "TG EAPCET"
 
     # JEE Main percentile
-    m = re.search(r"\bjee(?:\s+main)?\D{0,25}(\d{1,2}(?:\.\d+)?)\b|(\d{1,2}(?:\.\d+)?)\s*(?:percentile|%ile)", low)
+    m = re.search(r"\bjee(?:\s+main)?\D{0,25}(\d{1,2}(?:\.\d+)?)\b|(\d{1,2}(?:\.\d+)?)\s*(?:percentile|%ile)", score_low)
     if m:
         out["jee_percentile"] = float(m.group(1) or m.group(2))
         if not out.get("admission_route"):
@@ -779,7 +818,7 @@ def _counsellor_pg(prog_key: str, known: dict, said: dict, state: dict, intake: 
 
 _ACADEMIC_FIELDS = ("board", "board_label", "board_key", "academic_stage", "stage_label", "raw_marks", "max_marks",
                     "percent", "is_projected", "admission_route", "route_label", "eapcet_rank", "jee_percentile",
-                    "ib_score", "stream", "no_entrance", "marks_confirmed")
+                    "ib_score", "stream", "no_entrance", "marks_confirmed", "jee_rank")
 
 
 def decide(message: str, profile: dict, intake: dict | None, first_name: str | None = None) -> dict | None:
@@ -902,6 +941,7 @@ def _decide(message: str, profile: dict, intake: dict | None, first_name: str | 
         "route_label",
         "eapcet_rank",
         "jee_percentile",
+        "jee_rank",
         "ib_score",
         "program",
         "no_entrance",
@@ -940,7 +980,7 @@ def _decide(message: str, profile: dict, intake: dict | None, first_name: str | 
                 for k_clr in (
                     "percent", "board", "board_label", "board_key", "academic_stage", "stage_label",
                     "raw_marks", "max_marks", "is_projected", "admission_route", "route_label",
-                    "eapcet_rank", "jee_percentile", "ib_score", "pending_raw_marks", "generic_btech",
+                    "eapcet_rank", "jee_percentile", "jee_rank", "ib_score", "pending_raw_marks", "generic_btech",
                     "degree_interest", "stream",
                 ):
                     known.pop(k_clr, None)
@@ -962,7 +1002,7 @@ def _decide(message: str, profile: dict, intake: dict | None, first_name: str | 
                 for k_clr in (
                     "percent", "board", "board_label", "board_key", "academic_stage", "stage_label",
                     "raw_marks", "max_marks", "is_projected", "admission_route", "route_label",
-                    "eapcet_rank", "jee_percentile", "ib_score", "pending_raw_marks"
+                    "eapcet_rank", "jee_percentile", "jee_rank", "ib_score", "pending_raw_marks"
                 ) if new_level == "pg" else ("pending_raw_marks",):
                     known.pop(k_clr, None)
                     intake.pop(k_clr, None)
@@ -1008,7 +1048,9 @@ def _decide(message: str, profile: dict, intake: dict | None, first_name: str | 
                     known["raw_marks"] = number
         elif waiting == "rank":
             if number is not None:
-                if known.get("admission_route") == "jee_main" or number <= 100:
+                if known.get("admission_route") == "jee_main" and number > 100 and number == int(number):
+                    known["jee_rank"] = int(number)   # "850" for "What is your JEE Main percentile?" is a rank
+                elif known.get("admission_route") == "jee_main" or number <= 100:
                     known["jee_percentile"] = number
                 else:
                     known["eapcet_rank"] = int(number)
@@ -1419,6 +1461,8 @@ def _decide(message: str, profile: dict, intake: dict | None, first_name: str | 
             args["jee_percentile"] = known["jee_percentile"]
         if known.get("ib_score") is not None:
             args["ib_score"] = known["ib_score"]
+        if known.get("jee_rank") is not None and not fees.is_pg_program(prog_key):
+            args["jee_rank"] = known["jee_rank"]   # the card's JEE Main rank offers (top 1,000 / top 20,000)
 
         prog_name = fees.clean_program_name(
             prog_key,

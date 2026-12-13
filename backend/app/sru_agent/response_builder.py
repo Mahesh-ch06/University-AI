@@ -105,7 +105,7 @@ _ADMISSION_HINTS: tuple[tuple[str, str, str], ...] = (
         "Score/eligibility worry (PG): invite checking qualifying degree eligibility via check_eligibility / start_guided_check or a counsellor callback.",
     ),
     (
-        r"\b(?:can'?t\s+afford|cannot\s+afford|too\s+expensive|costly|budget|middle\s+class|financial\s+(?:problem|issue|help)|loan|emi|from\s+(?:ap|andhra|delhi|mumbai|pune|maharashtra|bihar|odisha|karnataka|bengaluru|chennai|kerala|bengal|kolkata|rajasthan|uttar\s+pradesh|madhya\s+pradesh|gujarat|other\s+state)|girl\s+child|only\s+daughter|single\s+(?:parent|mother|father)|defen[cs]e|army|navy|air\s*force|police|sports|ncc|sibling|diploma|ecet)\b",
+        r"\b(?:can'?t\s+afford|cannot\s+afford|too\s+expensive|costly|budget|middle\s+class|financial\s+(?:problem|issue|help)|from\s+(?:ap|andhra|delhi|mumbai|pune|maharashtra|bihar|odisha|karnataka|bengaluru|chennai|kerala|bengal|kolkata|rajasthan|uttar\s+pradesh|madhya\s+pradesh|gujarat|other\s+state)|girl\s+child|only\s+daughter|single\s+(?:parent|mother|father)|defen[cs]e|army|navy|air\s*force|police|sports|ncc|sibling|diploma|ecet)\b",
         "Budget/background concession hint: highlight merit scholarships (up to 40%) AND call get_special_concessions for matching category concessions; invite a personalised fee calculation.",
         "Budget/background concession hint (PG): call get_special_concessions to check applicable concessions alongside PG tuition and offer calculate_fee / counsellor guidance.",
     ),
@@ -225,6 +225,11 @@ def build_target_capture_brief(
     return "\n".join(lines)
 
 
+def _is_join_decision(text: str) -> bool:
+    from .fact_service import is_join_decision
+    return is_join_decision(text)
+
+
 def _admission_hint_note(message: str, conv_state: dict | None = None, profile: dict | None = None) -> str | None:
     """Return a concise turn-only cue when a subtle admission hint is detected, strictly matched to user level."""
     text = (message or "").strip()
@@ -248,7 +253,8 @@ def _admission_hint_note(message: str, conv_state: dict | None = None, profile: 
             if len(hints) >= 2:
                 break
     if not hints:
-        if re.search(r"\b(?:want\s+to\s+join|join\s+sru|looking\s+for\s+admission|take\s+admission|apply\s+(?:to|for)\s+sru)\b", text, re.I) and not named_prog:
+        if re.search(r"\b(?:want\s+to\s+join|join\s+sru|looking\s+for\s+admission|take\s+admission|apply\s+(?:to|for)\s+sru)\b", text, re.I) and not named_prog \
+                and not _is_join_decision(text):
             wa_num = _display_whatsapp_number()
             wa_link = f"https://wa.me/{config.ADMISSIONS_WHATSAPP}" if config.ADMISSIONS_WHATSAPP else ""
             wa_part = f"[Chat on WhatsApp]({wa_link}) ({wa_num})" if wa_link else wa_num
@@ -259,7 +265,8 @@ def _admission_hint_note(message: str, conv_state: dict | None = None, profile: 
                 "and ask which specific programme or field they want to target."
             )
         return None
-    if re.search(r"\b(?:want\s+to\s+join|join\s+sru|looking\s+for\s+admission|take\s+admission)\b", text, re.I) and not named_prog:
+    if re.search(r"\b(?:want\s+to\s+join|join\s+sru|looking\s+for\s+admission|take\s+admission)\b", text, re.I) and not named_prog \
+            and not _is_join_decision(text):
         wa_num = _display_whatsapp_number()
         wa_link = f"https://wa.me/{config.ADMISSIONS_WHATSAPP}" if config.ADMISSIONS_WHATSAPP else ""
         wa_part = f"[Chat on WhatsApp]({wa_link}) ({wa_num})" if wa_link else wa_num
@@ -352,8 +359,76 @@ _RECOMMEND_ASK = re.compile(
 _DECLINE = re.compile(r"^\s*(?:no+|nope|nah|not\s+now|no\s+thanks?|ledu|vaddu|nahi+|nahin)\s*[.!]*\s*$", re.I)
 
 
+_AGRI_FAMILY_ASK = re.compile(
+    r"\b(?:courses?|programm?e?s?|degrees?|groups?|options?|how\s+many|which|list|all|available|unnaya|unnayi|"
+    r"unda|undi|levu|ledu|specia\w*|spetio\w*|branches)\b", re.IGNORECASE)
+
+
+_AGRI_FAMILY_LIST = re.compile(r"\b(?:courses|programm?es|programs|degrees|groups|options|how\s+many|which|list|all|"
+                               r"speciali[sz]ations?|spetio\w*|branches|types?|kinds?)\b", re.IGNORECASE)
+
+
+def is_agriculture_family_question(message: str) -> bool:
+    """"How many agriculture courses?", "which agriculture programmes?": the list, written by the model."""
+    from .lingo.normalize import understood
+    text = understood(message or "")
+    return bool(re.search(r"\bagri(?:culture|cultural)?\b", text, re.IGNORECASE) and _AGRI_FAMILY_LIST.search(text))
+
+
+def agriculture_family_note(message: str) -> str | None:
+    """"How many agriculture courses?" got only the B.Tech specialisation (12 Dec 2026): name every agriculture
+    programme on the fee card."""
+    from .lingo.normalize import understood
+    text = understood(message or "")
+    if not re.search(r"\bagri(?:culture|cultural)?\b", text, re.IGNORECASE) or not _AGRI_FAMILY_ASK.search(text):
+        return None
+    progs = fees.load_data()["programs"]
+    names = [progs[k]["name"] for k in ("bsc_agri", "msc", "mba_agri") if k in progs]
+    if not names:
+        return None
+    return ("AGRICULTURE PROGRAMMES (official " + config.ADMISSION_YEAR + " fee card): " + "; ".join(names) + ". "
+            "When the student asks which or how many agriculture courses SRU has, name all of these (for M.Sc. only "
+            "the agriculture specialisations). These are the only agriculture programmes on the card (B.Tech Food "
+            "Technology is an engineering programme). SR University offers B.Sc. (Hons.) Agriculture: never say it "
+            "is not offered.")
+
+
+def is_loan_question(message: str) -> bool:
+    """An education loan / financial-assistance question (education_loans.is_loan_question, docs/94)."""
+    from .education_loans import is_loan_question as _is_loan
+    return _is_loan(message)
+
+
+def _loan_note(message: str, profile: dict | None) -> str | None:
+    from .education_loans import turn_note
+    return turn_note(message, profile)
+
+
 def situation_note(message: str) -> str | None:
     """A short instruction for a turn whose kind the model handled badly in real chats."""
+    from .fact_service import is_join_decision
+    if is_join_decision(message):
+        # Dec 2026: "will u recommend me to join sru" got a "which field interests you?" question and admission
+        # links instead of an answer.
+        return ("THE STUDENT ASKS WHETHER YOU RECOMMEND JOINING SRU: answer it; never refuse or dodge ('As an AI I "
+                "cannot decide'). First sentence: a direct, honest answer, e.g. \"Yes, SRU is worth serious "
+                "consideration\" with the reason in a few words. Then 3 to 4 short bullets from VERIFIED FACTS FOR THIS "
+                "QUESTION only, in their exact wording: placements (highest package each year with the average, as "
+                "reported by SRU), a ranking or accreditation with its source and year, scholarships. Then one "
+                "sentence: the right choice depends on the programme, budget and goals. End with ONE question: which "
+                "programme or field they are considering (if the chat already shows it, tie the answer to that "
+                "programme instead). No promises of jobs or admission; no 'premier', 'top-tier', '#1' or 'best'; never "
+                "criticise other institutions; no apply links unless asked.")
+    from .lingo.normalize import mentions_icar
+    if mentions_icar(message):
+        # 12 Dec 2026 chats: "ICAR is not for pure B.Sc Agriculture; it is for a B.Tech programme" (wrong), and
+        # "I car" answered with the campus vehicle rules.
+        return ("ICAR (the student may type 'I car' or 'iccar'): the Indian Council of Agricultural Research's National "
+                "Agricultural Education Accreditation Board (NAEAB) accredited SR University's School of Agriculture "
+                "and its B.Sc. (Hons.) Agriculture programme, valid for five years from 16 March 2026 (VERIFIED FACTS). "
+                "It is an accreditation for agricultural education: it covers B.Sc. (Hons.) Agriculture and does NOT "
+                "apply to any B.Tech programme or to other schools. The sources do not say whether M.Sc. Agriculture is accredited separately: say "
+                "that could not be verified. Never say the accreditation is not for B.Sc. Agriculture.")
     if _RECOMMEND_ASK.search(message or ""):
         return ("THE STUDENT WANTS YOUR RECOMMENDATION: never refuse ('As an AI I cannot choose'). If this chat does not "
                 "show their interests or strengths, ask ONE question about them; if it does, recommend one or two SRU "
@@ -399,6 +474,9 @@ def _reply_brief(
             comp_brief,
             compound.model_note(message),
             situation_note(message),
+            # 12 Dec 2026 chats invented bank tie-ups; docs/94: the loan note with deterministic scheme checks
+            _loan_note(message, profile),
+            agriculture_family_note(message),
             None if (target_capture_brief or comp_brief) else _admission_hint_note(message, conv_state, profile),
         ] if n
     ]
@@ -477,7 +555,7 @@ def _source_candidates(evidence: list, passages: str = "") -> list[dict]:
                 "document_id": "fee-policy-contacts" if tool == "get_contact_and_apply_links" else "fee-policy-2027-28",
                 "title": r.get("source") or ("SR University Official Admissions Contacts"
                                              if tool == "get_contact_and_apply_links"
-                                             else "SR University Fee Circular 2027-28"),
+                                             else "SR University Fee Card 2027-28"),
                 "text": text,
             })
     for m in re.finditer(r"^\[(.+?) \| source: (.+?)(?: \| id: (P[0-9a-f]{4}))?\]\n(.*?)(?=^\[|\Z)",

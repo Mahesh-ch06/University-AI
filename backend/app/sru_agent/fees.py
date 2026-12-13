@@ -1,7 +1,7 @@
 """Fee, scholarship and eligibility maths. Pure Python, no AI.
 
 The agent is NOT allowed to state a fee from memory. It must call these
-functions, which read fee_policy_2027_28.json (the 2027-28 fee circular), so every
+functions, which read fee_policy_2027_28.json (the official 2027-28 fee card of 12 Dec 2026), so every
 number is traceable. calculate_fee / fee_schedule is the ONLY fee calculator.
 The Fee & Scholarship Calculator reads the same file through
 /api/v1/agent/fee-config and /api/v1/agent/calculate.
@@ -15,7 +15,7 @@ from pathlib import Path
 DATA_FILE = Path(__file__).with_name("fee_policy_2027_28.json")
 HOSTEL_LABELS = {
     "non_ac_4": "Non-AC, 4-sharing", "non_ac_3": "Non-AC, 3-sharing",
-    "ac_4": "AC, 4-sharing", "ac_3": "AC, 3-sharing",
+    "ac_4": "AC, 4-sharing", "ac_3": "AC, 3-sharing", "ac_2": "AC, 2-sharing",
 }
 # score kind -> label shown to students
 EXAM_LABELS = {
@@ -64,6 +64,9 @@ def _normalise(text: str) -> str:
     t = re.sub(r"[^a-z0-9&+ ]", " ", t)
     for pattern, word in _DEGREE_SPELLINGS:
         t = re.sub(pattern, word, t)
+    # "agreeculter", "agricilture", "agrisulture" (12 Dec 2026 chats: "Bsc agreeculter" was told "not offered")
+    t = re.sub(r"\bagr[a-z]{0,4}[cs][a-z]{0,3}t[a-z]{0,2}r[a-z]{0,3}\b",
+               lambda m: m.group(0) if m.group(0).startswith("agricultur") else "agriculture", t)
     return " " + re.sub(r"\s+", " ", t).strip() + " "
 
 
@@ -144,7 +147,7 @@ def short_name(key: str) -> str:
     return _SHORT_NAMES.get(key) or clean_program_name(key)
 
 
-# Programmes whose fee-circular name lists several specialisations under one fee (the specialisations are read
+# Programmes whose fee-card name lists several specialisations under one fee (the specialisations are read
 # from that name). The words a student may use for a specialisation, where they differ from its official name:
 _MULTI_SPEC_GENERIC = {"mtech": "M.Tech", "msc": "M.Sc"}
 _SPEC_WORDS = {
@@ -164,11 +167,23 @@ _SPEC_WORDS = {
 }
 
 
+_NOT_A_SPECIALISATION = re.compile(r"^(?:hons\.?|iep|icar[\w\s-]*)$", re.IGNORECASE)
+
+
 def specialisations(key: str | None) -> list[str]:
-    """The specialisations the fee circular lists in a programme's name ("M.Tech (CSE, Data Science, ...)")."""
+    """The specialisations the fee card lists in a programme's name: "MBA (Finance, Operations, ...)", or grouped by
+    branch as on the fee card of 12 Dec 2026: "M.Tech CSE (Data Science, AIML), ECE (VLSI, ...), EEE (Power
+    Electronics)". A name with no comma-separated list ("B.Sc. (Hons.) Agriculture (ICAR-accredited)") has none."""
     name = (load_data().get("programs", {}).get(key or "", {}) or {}).get("name") or ""
-    m = re.search(r"\(([^()]*,[^()]*)\)", name)
-    return [s.strip() for s in m.group(1).split(",") if s.strip()] if m else []
+    groups = re.findall(r"\(([^()]*)\)", name)
+    if not any("," in g for g in groups):
+        return []
+    out: list[str] = []
+    for group in groups:
+        for item in (s.strip() for s in group.split(",")):
+            if item and not _NOT_A_SPECIALISATION.match(item) and item not in out:
+                out.append(item)
+    return out
 
 
 def named_specialisation(key: str | None, text: str | None) -> str | None:
@@ -191,7 +206,7 @@ def unnamed_specialisations(key: str | None, text: str | None) -> list[str]:
     return specialisations(key)
 
 
-# Specialisation words a student uses for a B.Tech branch ("eee robotics", "mech ai"), mapped to the fee circular's
+# Specialisation words a student uses for a B.Tech branch ("eee robotics", "mech ai"), mapped to the fee card's
 # specialisation names.
 _BTECH_SPEC_WORDS = {
     "Robotics and Automation": r"robotics?|automation",
@@ -200,7 +215,7 @@ _BTECH_SPEC_WORDS = {
     "Cyber Security": r"cyber\s*security",
     "Quantum AI": r"quantum",
     "VLSI": r"vlsi",
-    "Electrical Vehicles": r"electric(?:al)?\s+vehicles?|\bev\b",
+    "Electric Vehicles": r"electric(?:al)?\s+vehicles?|\bev\b",
     "Renewable Energy": r"renewable",
     "Smart Manufacturing": r"smart\s+manufacturing",
 }
@@ -208,7 +223,7 @@ _BTECH_SPEC_WORDS = {
 
 def specialisation_not_offered(key: str | None, text: str | None) -> tuple[str, list[str]] | None:
     """(specialisation, programmes that list it) when `text` pairs B.Tech branch `key` with a specialisation that the
-    fee circular does not list for that branch ("EEE robotics"), else None. Dec 2026 (real chats): the model
+    fee card does not list for that branch ("EEE robotics"), else None. Dec 2026 (real chats): the model
     confirmed "B.Tech EEE with Robotics and Automation", which SRU does not list."""
     if not key or not str(key).startswith("btech_") or key == "btech_ai_robotics":
         return None
@@ -358,13 +373,14 @@ def _parse_bounded_score(value, *, label: str, lo: float, hi: float | None = Non
     return (int(num) if as_int else num), None
 
 
-def _validate_scores(percent=None, eapcet_rank=None, jee_percentile=None, ib_score=None):
+def _validate_scores(percent=None, eapcet_rank=None, jee_percentile=None, ib_score=None, jee_rank=None):
     """Validate and normalize academic score inputs; returns (cleaned_dict, error_message_or_None)."""
     specs = (
         ("percent", percent, "Percentage", 0.0, 100.0, False),
         ("eapcet_rank", eapcet_rank, "EAPCET rank", 1.0, None, True),
         ("jee_percentile", jee_percentile, "JEE Main percentile", 0.0, 100.0, False),
         ("ib_score", ib_score, "IB score", 0.0, 45.0, False),
+        ("jee_rank", jee_rank, "JEE Main rank", 1.0, None, True),
     )
     cleaned = {}
     for key, val, label, lo, hi, as_int in specs:
@@ -404,7 +420,7 @@ def _match_slab(slabs, value):
 
 
 def _scores(percent=None, board="state_board", eapcet_rank=None, jee_percentile=None, ib_score=None,
-            level="ug"):
+            level="ug", jee_rank=None):
     scores = []
     if percent is not None:
         # PG scholarships use the percentage in the qualifying degree, whatever the school board was.
@@ -416,7 +432,39 @@ def _scores(percent=None, board="state_board", eapcet_rank=None, jee_percentile=
         scores.append(("jee_percentile", float(jee_percentile)))
     if ib_score is not None:
         scores.append(("ib", float(ib_score)))
+    if jee_rank is not None:
+        scores.append(("jee_rank", int(jee_rank)))
     return scores
+
+
+def jee_rank_offers(jee_rank) -> list[dict]:
+    """The fee card's JEE Main RANK offers that `jee_rank` qualifies for, in the card's own words: the Chancellor's
+    Merit Scholarship (top 1,000) and the free laptop of the QS Ranking Merit Scholarship (top 20,000). The limits
+    come from `special_scholarships[].rule` in the fee policy, never from code. [] for no rank or one outside them.
+    A JEE Main rank is not an EAPCET rank and not a JEE percentile (the card's merit slabs use the percentile)."""
+    try:
+        rank = int(jee_rank)
+    except (TypeError, ValueError):
+        return []
+    if rank < 1:
+        return []
+    return [dict(s) for s in special_scholarships()
+            if (s.get("rule") or {}).get("exam") == "jee_main_rank" and rank <= int(s["rule"].get("max_rank") or 0)]
+
+
+def jee_rank_tuition_percent(jee_rank, level: str = "ug") -> int:
+    """100 when the JEE Main rank earns the Chancellor's Merit Scholarship (tuition only), else 0. Undergraduate
+    only: JEE Main is an undergraduate entrance."""
+    if level == "pg":
+        return 0
+    return max((int((s.get("rule") or {}).get("tuition_scholarship_percent") or 0) for s in jee_rank_offers(jee_rank)),
+               default=0)
+
+
+def jee_rank_limits() -> dict:
+    """{'chancellors_merit': 1000, 'qs_ranking_merit': 20000}: the rank limits printed on the fee card."""
+    return {s["key"]: int(s["rule"]["max_rank"]) for s in special_scholarships()
+            if (s.get("rule") or {}).get("exam") == "jee_main_rank" and s["rule"].get("max_rank")}
 
 
 def _score_text(kind: str, value, level: str = "ug") -> str:
@@ -427,6 +475,8 @@ def _score_text(kind: str, value, level: str = "ug") -> str:
         return f"JEE Main {value:g} percentile"
     if kind == "ib":
         return f"IB score {value:g}/45"
+    if kind == "jee_rank":
+        return f"JEE Main rank {int(value):,}"
     if level == "pg":
         return f"qualifying degree {value:g}%"
     return f"{'CBSE/ICSE' if kind == 'cbse' else 'Intermediate'} {value:g}%"
@@ -443,10 +493,11 @@ def _no_slab_reason(kind: str, table: list) -> str:
 
 
 def scholarship_for(program_key, percent=None, board="state_board",
-                    eapcet_rank=None, jee_percentile=None, ib_score=None) -> dict:
+                    eapcet_rank=None, jee_percentile=None, ib_score=None, jee_rank=None) -> dict:
     """Best scholarship across the scores given, plus what EACH score earns by itself.
-    Never guesses a missing table."""
-    cleaned, err = _validate_scores(percent, eapcet_rank, jee_percentile, ib_score)
+    Never guesses a missing table. A JEE Main rank in the top 1,000 earns the Chancellor's Merit Scholarship
+    (100% of tuition); otherwise the rank earns no slab (the card's JEE slabs use the percentile)."""
+    cleaned, err = _validate_scores(percent, eapcet_rank, jee_percentile, ib_score, jee_rank)
     if err:
         return {"percent": 0, "basis": None, "basis_text": None, "not_configured": [],
                 "considered": [], "error": err}
@@ -454,14 +505,27 @@ def scholarship_for(program_key, percent=None, board="state_board",
     eapcet_rank = cleaned["eapcet_rank"]
     jee_percentile = cleaned["jee_percentile"]
     ib_score = cleaned["ib_score"]
+    jee_rank = cleaned["jee_rank"]
     data = load_data()
     prog = data["programs"][program_key]
     level = prog.get("level", "ug")
     slab_set = data["slab_sets"].get(prog["slab_set"], {})
     best, basis, basis_text, missing, considered = 0, None, None, [], []
-    for kind, value in _scores(percent, board, eapcet_rank, jee_percentile, ib_score, level):
-        table = slab_set.get(kind) or []
+    for kind, value in _scores(percent, board, eapcet_rank, jee_percentile, ib_score, level, jee_rank):
         label = _score_text(kind, value, level)
+        if kind == "jee_rank":
+            pct = jee_rank_tuition_percent(value, level)
+            entry = {"score": label, "scholarship_percent": pct}
+            if pct:
+                entry["note"] = "Chancellor's Merit Scholarship (JEE Main rank in the top 1,000): tuition fee only"
+            else:
+                entry["note"] = ("the merit slab for JEE Main uses the percentile; the rank decides the Chancellor's "
+                                 "Merit Scholarship (top 1,000) and the free laptop (top 20,000)")
+            considered.append(entry)
+            if pct > best:
+                best, basis, basis_text = pct, f"jee rank {int(value)}", f"{label} (Chancellor's Merit Scholarship)"
+            continue
+        table = slab_set.get(kind) or []
         if not table:
             missing.append(kind)
             considered.append({"score": label, "scholarship_percent": 0,
@@ -497,7 +561,7 @@ def _range_text(kind: str, slab: dict) -> str:
 
 
 def _next_slab(program_key, pct_now, percent=None, board="state_board",
-               eapcet_rank=None, jee_percentile=None, ib_score=None):
+               eapcet_rank=None, jee_percentile=None, ib_score=None, jee_rank=None):
     """The next higher slab for the score the student gave: what it needs and what it saves."""
     data = load_data()
     prog = data["programs"][program_key]
@@ -611,7 +675,7 @@ def program_info(program: str) -> dict:
 
 
 def special_concessions(category: str = "") -> dict:
-    """Annual special-category concessions from the circular, optionally filtered by a keyword."""
+    """Annual special-category concessions from the fee card, optionally filtered by a keyword."""
     data = load_data()
     items = data.get("special_concessions", [])
     ignore = {"state", "level", "student", "students", "from", "any", "the", "and", "for", "child",
@@ -633,14 +697,53 @@ def special_concessions(category: str = "") -> dict:
 
 
 def charge_amount(key: str, variant: str | None = None) -> int:
-    """One fee head from the circular, e.g. charge_amount('other_fee') -> 15000."""
+    """One fee head from the fee card, e.g. charge_amount('other_fee') -> 15000."""
     c = load_data()["charges"][key]
     return int(c[variant] if variant else c.get("amount", 0))
 
 
 def hostel_per_year() -> dict:
-    """Hostel room fees (with meals). NOT on the fee circular: pending confirmation, see policy['hostel']."""
+    """Hostel room fees per year, as printed on the official 2027-28 fee card (same for boys and girls)."""
     return dict(load_data().get("hostel", {}).get("per_year", {}))
+
+
+def room_sharing(text: str) -> str:
+    """'2', '3' or '4' (the default) from "AC 2-sharing", "3 seater", "double sharing"... in a student's words."""
+    low = (text or "").lower()
+    if re.search(r"(?<!\d)2\s*[- ]?(?:shar|bed|person|member|sea)|\b(?:double|twin)\s*(?:shar|room|bed|occupancy)", low):
+        return "2"
+    if re.search(r"(?<!\d)3\s*[- ]?(?:shar|bed|person|member|sea)|\btriple\s*(?:shar|room|bed|occupancy)", low):
+        return "3"
+    return "4"
+
+
+def hostel_increase_note() -> str:
+    """The fee card's yearly hostel increase ("up to ₹10,000"), as a sentence; empty if the card has none."""
+    up_to = load_data().get("hostel", {}).get("yearly_increase_up_to")
+    return (f"The hostel fee can increase by up to {inr(up_to)} every year; later years here use the Year 1 "
+            f"hostel rate." if up_to else "")
+
+
+def hostel_one_time_charges(hostel: str | None) -> list[tuple[str, str, int]]:
+    """(key, label, amount) of the one-time hostel charges for a room type: registration, electricity and
+    caution deposits."""
+    if not hostel or hostel == "none":
+        return []
+    ch = load_data()["charges"]
+    out = []
+    for key in load_data().get("hostel", {}).get("one_time", ()):
+        c = ch.get(key)
+        if not c:
+            continue
+        amount = c["ac" if str(hostel).startswith("ac") else "non_ac"] if "ac" in c and "non_ac" in c else c.get("amount", 0)
+        if amount:
+            out.append((key, c["label"], int(amount)))
+    return out
+
+
+def special_scholarships() -> list[dict]:
+    """Chancellor's Merit Scholarship, QS Ranking Merit Scholarship and the early admission gift (fee card)."""
+    return [dict(s) for s in load_data().get("special_scholarships", [])]
 
 
 def _allocate(amount: int, where, semesters: int = 2) -> list[int]:
@@ -658,7 +761,7 @@ def _allocate(amount: int, where, semesters: int = 2) -> list[int]:
 
 
 def _concession_items(concessions) -> list[dict]:
-    """Selected special-category concessions (keys or labels) that the circular lists and a student may claim."""
+    """Selected special-category concessions (keys or labels) that the fee card lists and a student may claim."""
     items = {c["key"]: c for c in load_data().get("special_concessions", [])}
     by_label = {c["label"].lower(): c for c in items.values()}
     chosen = []
@@ -670,45 +773,52 @@ def _concession_items(concessions) -> list[dict]:
     return chosen
 
 
-def _apply_concession_limits(
-    chosen: list[dict],
-    scholarship_percent: float,
-    scholarship_amount: int,
-    annual_tuition: int,
-) -> tuple[list[dict], int, list[str]]:
-    """Enforce special-concession count and combined ₹1,44,000 cap rules.
+def max_concessions_for(program_key: str | None) -> int:
+    """How many special concessions a programme allows: two for UG and MBA, one for other PG programmes."""
+    data = load_data()
+    rules = data.get("special_concession_rules", {})
+    prog = data["programs"].get(program_key or "", {})
+    if prog.get("level") == "pg" and program_key not in rules.get("two_concession_pg_programs", []):
+        return int(rules.get("max_concessions_pg", 1))
+    return int(rules.get("max_concessions", 2))
 
-    - 40%+ merit scholarship: at most 1 special concession, no ₹1,44,000 cap.
-    - Below 40% merit scholarship: at most 2 special concessions, and
-      scholarship_amount + sum(concessions) <= ₹1,44,000 per year.
+
+def concession_band_limit(program_key: str | None) -> int | None:
+    """The most a year's merit scholarship + two concessions may take off tuition before the 2nd concession stops
+    applying: the 40% scholarship band of the programme's standard tuition (None for an unknown programme)."""
+    data = load_data()
+    prog = data["programs"].get(program_key or "")
+    if not prog:
+        return None
+    band = float(data.get("special_concession_rules", {}).get("second_concession_band_percent", 40))
+    return round(int(prog["tuition_per_year"]) * band / 100)
+
+
+def _apply_concession_limits(chosen: list[dict], scholarship_amount: int,
+                             program_key: str | None) -> tuple[list[dict], list[str]]:
+    """The concessions that apply, by the fee card's rules, and why any were left out.
+
+    - UG and MBA: at most two. The second applies only if the overall fee stays within the 40% scholarship band,
+      i.e. merit scholarship + both concessions are no more than 40% of the standard tuition.
+    - Other PG programmes: only one.
+    The larger concession counts as the first.
     """
     if not chosen:
-        return [], 0, []
-    rules = load_data().get("special_concession_rules", {})
-    exempt_pct = float(rules.get("cap_exempt_from_percent", 40))
-    max_count = int(rules.get("max_concessions_at_40_percent", 1) if float(scholarship_percent) >= exempt_pct
-                    else rules.get("max_concessions", 2))
-    combined_cap = int(rules.get("combined_discount_cap", 144000))
-
+        return [], []
+    max_count = max_concessions_for(program_key)
+    ordered = sorted(chosen, key=lambda c: -int(c["amount"]))
     flags: list[str] = []
-    if len(chosen) > max_count:
-        if float(scholarship_percent) >= exempt_pct:
-            flags.append(f"With a {int(exempt_pct)}% merit scholarship, only {max_count} special concession may be availed.")
-        else:
-            flags.append(f"At most {max_count} special concessions may be availed together.")
-    limited = chosen[:max_count]
-    raw_total = sum(int(c["amount"]) for c in limited)
-
-    if float(scholarship_percent) >= exempt_pct:
-        ded = min(raw_total, annual_tuition)
-    else:
-        cap_left = max(0, combined_cap - int(scholarship_amount))
-        ded = min(raw_total, annual_tuition, cap_left)
-        if raw_total > cap_left:
-            flags.append(
-                f"Combined merit scholarship and special concessions are capped at {inr(combined_cap)} per year."
-            )
-    return limited, ded, flags
+    if len(ordered) > max_count:
+        flags.append("Only one special category concession is permitted for this postgraduate programme."
+                     if max_count == 1 else f"At most {max_count} special category concessions apply together.")
+    limited = ordered[:max_count]
+    band = concession_band_limit(program_key)
+    if len(limited) > 1 and band is not None and int(scholarship_amount) + sum(int(c["amount"]) for c in limited) > band:
+        flags.append(f"The second concession applies only if your merit scholarship and both concessions stay within "
+                     f"the 40% scholarship band ({inr(band)} a year for this programme), so only the first one "
+                     f"(\"{limited[0]['label']}\") is applied. The Admissions Office confirms.")
+        limited = limited[:1]
+    return limited, flags
 
 
 def fee_schedule(program_key: str, scholarship_percent: float = 0, *, hostel: str | None = None,
@@ -730,18 +840,16 @@ def fee_schedule(program_key: str, scholarship_percent: float = 0, *, hostel: st
     continues = rules.get("scholarship_continues_every_year", True)
     charges = data["charges"]
     hostel_fee = hostel_per_year().get(hostel, 0) if hostel and hostel != "none" else 0
-    deposit = charges["electricity_deposit"]["ac" if str(hostel).startswith("ac") else "non_ac"] if hostel_fee else 0
     spec_on = bool(specialization) and program_key in rules.get("specialization_fee_programs", [])
     chosen = _concession_items(concessions)
-    limited_concessions, _, concession_flags = _apply_concession_limits(
-        chosen, float(scholarship_percent), scholarship, max(0, base - scholarship)
-    )
+    limited_concessions, concession_flags = _apply_concession_limits(chosen, scholarship, program_key)
+    concession_total = sum(int(c["amount"]) for c in limited_concessions)
 
     out_years, course_total = [], 0
     for y in range(1, years + 1):
         sch_y = scholarship if (y == 1 or continues) else 0
         annual = base - sch_y + (y - 1) * inc                                            # step 6
-        _, ded, _ = _apply_concession_limits(limited_concessions, float(scholarship_percent) if sch_y else 0, sch_y, annual)
+        ded = min(concession_total, annual)
         sem_tuition = _allocate(annual, "split", n_sem)                                   # step 8
         sems = [{"semester": s + 1, "items": [{"key": "tuition", "label": "Tuition", "amount": sem_tuition[s],
                                                 "kind": "tuition"}]} for s in range(n_sem)]
@@ -771,8 +879,11 @@ def fee_schedule(program_key: str, scholarship_percent: float = 0, *, hostel: st
         if y == 1 or rules.get("other_fee_every_year", True):
             put("other_fee", charges["other_fee"]["label"], charges["other_fee"]["amount"],
                 charges["other_fee"].get("semester", 1))
-        if y == 1:
-            c = charges["exam_fee"]
+        c = charges["exam_fee"]                                   # every semester (fee card)
+        if c.get("kind") == "per_semester" or rules.get("exam_fee_every_semester"):
+            for s in range(n_sem):
+                put("exam_fee", c["label"], c["amount"], s + 1)
+        elif y == 1:
             put("exam_fee", c["label"], c["amount"], c.get("semester", 1))
         if spec_on and y >= charges["specialization_fee"].get("from_year", 2):
             put("specialization_fee", charges["specialization_fee"]["label"], charges["specialization_fee"]["amount"],
@@ -783,7 +894,8 @@ def fee_schedule(program_key: str, scholarship_percent: float = 0, *, hostel: st
             put("hostel", f"Hostel ({HOSTEL_LABELS.get(hostel, hostel)})", hostel_fee, rules.get("hostel_semester", 1),
                 "optional")
             if y == 1:
-                put("electricity_deposit", charges["electricity_deposit"]["label"], deposit, 1, "optional")
+                for key, label, amount in hostel_one_time_charges(hostel):
+                    put(key, label, amount, 1, "optional")
         for s in sems:                                                                    # step 12
             s["total"] = sum(i["amount"] for i in s["items"])
         year_total = sum(s["total"] for s in sems)                                        # step 13
@@ -793,7 +905,6 @@ def fee_schedule(program_key: str, scholarship_percent: float = 0, *, hostel: st
                           "semesters": sems, "total": year_total})
     return {"years": out_years, "duration_known": bool(prog.get("duration_years")),
             "course_total": course_total if prog.get("duration_years") else None,           # step 14
-            "application_fee": charge_amount("application_fee"),                              # step 15
             "concessions": [{"key": c["key"], "label": c["label"], "amount": c["amount"]} for c in limited_concessions],
             "concession_flags": concession_flags}
 
@@ -811,29 +922,24 @@ def verification_flags(program_key: str, percent=None, jee_percentile=None, ib_s
         flags.append(f"The {prog['min_percent']:g}% minimum for postgraduate programmes is subject to confirmation.")
     if jee_percentile is not None and 94.5 < float(jee_percentile) < 95:
         flags.append(data.get("jee_gap_note", ""))
-    if ib_score is not None and 30 <= float(ib_score) <= 37 and data.get("ib_overlap_note"):
-        flags.append(data["ib_overlap_note"])
     return [f for f in flags if f]
 
 
 def calculate_fee(program: str, percent=None, board="state_board", eapcet_rank=None,
                   jee_percentile=None, hostel="none", specialization=False,
-                  ib_score=None, transport=False, concessions=()) -> dict:
+                  ib_score=None, transport=False, concessions=(), jee_rank=None) -> dict:
     """The ONE fee calculator (chatbot, admission flow and frontend all call it).
 
     Order: resolve programme -> check minimum -> base tuition -> scholarship -> increment -> concessions ->
-    split tuition -> place charges -> semester payables -> annual payable -> course total; the application
-    fee is shown separately and never added to a semester.
+    split tuition -> place charges -> semester payables -> annual payable -> course total.
     """
     data = load_data()
     key = find_program(program)                                                          # step 1
     if not key:
         return {"status": "unknown_program",
                 "ask_student": "Ask which course or branch they mean.",
-                # the same for every programme, so "what is the application fee?" is answered from here
-                "application_fee": inr(charge_amount("application_fee")),
                 "known_programs": list_programs()["programs"]}
-    cleaned, err = _validate_scores(percent, eapcet_rank, jee_percentile, ib_score)
+    cleaned, err = _validate_scores(percent, eapcet_rank, jee_percentile, ib_score, jee_rank)
     if err:
         return {"status": "invalid_input", "program_key": key,
                 "program": clean_program_name(key, specialization=specialization, user_text=program),
@@ -842,8 +948,9 @@ def calculate_fee(program: str, percent=None, board="state_board", eapcet_rank=N
     eapcet_rank = cleaned["eapcet_rank"]
     jee_percentile = cleaned["jee_percentile"]
     ib_score = cleaned["ib_score"]
+    jee_rank = cleaned["jee_rank"]
     prog = data["programs"][key]
-    sch = scholarship_for(key, percent, board, eapcet_rank, jee_percentile, ib_score)
+    sch = scholarship_for(key, percent, board, eapcet_rank, jee_percentile, ib_score, jee_rank)
     pct = sch["percent"]
     base = prog["tuition_per_year"]                                                       # step 3
     plan = fee_schedule(key, pct, hostel=hostel, transport=transport, specialization=specialization,
@@ -880,16 +987,14 @@ def calculate_fee(program: str, percent=None, board="state_board", eapcet_rank=N
         "per_semester_after_scholarship": inr(s1["items"][0]["amount"]),
         "saving_first_year": inr(y1["scholarship"]),
         "one_time_enrollment_fee": inr(charge_amount("enrollment_fee")),
-        "exam_fee_first_year": inr(charge_amount("exam_fee")),
+        "exam_fee_per_semester": inr(charge_amount("exam_fee")),
         "other_fee_per_year": inr(charge_amount("other_fee")),
-        "application_fee": inr(plan["application_fee"]),
-        "application_fee_note": "Paid once with the application form; not part of any semester payable.",
         "has_hostel": has_hostel,
         "hostel": {
             "type": HOSTEL_LABELS.get(hostel),
             "per_year": inr(hostel_fee),
-            "electricity_deposit": inr(charge_amount("electricity_deposit", "ac" if str(hostel).startswith("ac") else "non_ac")),
-            "status": "Hostel fees are not on the 2027-28 fee circular; the Admissions Office confirms them.",
+            "one_time": [{"item": label, "amount": inr(amount)} for _k, label, amount in hostel_one_time_charges(hostel)],
+            "yearly_increase_note": hostel_increase_note(),
         } if has_hostel else None,
         "transport_per_year": inr(transport_fee) if transport_fee else None,
         "specialization_fee_per_year": inr(charge_amount("specialization_fee")) if spec_applies else None,
@@ -907,7 +1012,7 @@ def calculate_fee(program: str, percent=None, board="state_board", eapcet_rank=N
                       "semesters": [{"semester": s["semester"], "items": money_rows(s), "total": inr(s["total"])}
                                     for s in y["semesters"]],
                       "total": inr(y["total"])} for y in plan["years"]],
-        "not_included": ["application form fee (paid separately)", "books and personal expenses"]
+        "not_included": ["books and personal expenses"]
         + ([] if transport_fee else ["bus (optional)"]) + ([] if has_hostel else ["hostel (optional)"]),
         "notes": [],
         "flags": verification_flags(key, percent, jee_percentile, ib_score, eapcet_rank)
@@ -931,17 +1036,30 @@ def calculate_fee(program: str, percent=None, board="state_board", eapcet_rank=N
         result["next_scholarship_slab"] = nxt
     if has_hostel:
         result["hostel_options_per_year"] = {HOSTEL_LABELS[k]: inr(v) for k, v in hostel_per_year().items()}
+        if hostel_increase_note():
+            result["notes"].append(hostel_increase_note())
     if sch["not_configured"]:
         result["notes"].append(
             "No scholarship table is configured for: " + ", ".join(sch["not_configured"]) +
             ". Do NOT state a scholarship for that score; say the Admissions Office will confirm it.")
-    given = _scores(percent, board, eapcet_rank, jee_percentile, ib_score)
+    given = _scores(percent, board, eapcet_rank, jee_percentile, ib_score, jee_rank=jee_rank)
     if not given:
         result["notes"].append("No marks or rank given, so no scholarship applied. Ask for marks to personalise.")
     elif pct == 0 and not sch["not_configured"]:
         result["notes"].append("This score is outside the merit scholarship slabs, so the standard fee applies. "
                                "Another score (board %, JEE, EAPCET) may still qualify.")
     result["notes"].append("Merit scholarship applies to tuition only, subject to marksheet verification.")
+    if jee_rank is not None and prog.get("level", "ug") != "pg":
+        # The fee card's JEE Main RANK offers (12 Dec 2026): the Chancellor's Merit Scholarship (top 1,000, tuition
+        # only) and the free laptop (top 20,000). The rank card is verified by the Admissions Office.
+        offers = jee_rank_offers(jee_rank)
+        result["jee_rank_offers"] = [{"name": o["name"], "benefit": o["benefit"], "who": o["who"]} for o in offers]
+        if offers:
+            result["flags"].append("JEE Main rank offers are confirmed by the Admissions Office against the official "
+                                   "JEE Main rank card.")
+        if len(offers) > 1:
+            result["flags"].append("The fee card lists the Chancellor's Merit Scholarship and the free laptop "
+                                   "separately; the Admissions Office confirms whether both are given together.")
     if percent is not None:
         # Admission eligibility is separate from the scholarship: a 23% student gets no "you qualify".
         from . import eligibility                                                         # step 2
@@ -1049,7 +1167,12 @@ def fee_config() -> dict:
         "schedule": {k: v for k, v in data.get("schedule", {}).items() if not k.startswith("_")},
         "hostel_per_year": hostel_per_year(), "hostel_labels": HOSTEL_LABELS,
         "hostel_status": data.get("hostel", {}).get("source", ""),
+        "hostel_yearly_increase_up_to": data.get("hostel", {}).get("yearly_increase_up_to"),
         "special_concessions": [c for c in data.get("special_concessions", []) if c.get("selectable", True)],
+        "special_concession_rules": {k: v for k, v in data.get("special_concession_rules", {}).items()
+                                     if not k.startswith("_")},
+        "special_concession_note": data.get("special_concession_note", ""),
+        "special_scholarships": special_scholarships(),
         "terms": data.get("terms", []),
         "programs": programs,
     }

@@ -24,36 +24,14 @@
 
 ---
 
-## 2. Programs Offered (100+ programs in UG, PG & Ph.D.)
+## 2. Programs offered (superseded for 2027-28)
 
-### School of Computer Science & Artificial Intelligence
-* **B.Tech**: Computer Science and Engineering; CSE (Artificial Intelligence & Machine Learning); CSE (Cybersecurity); CSE (Data Science); CSE (Gaming & AR/VR); CSE (Robotics and Automation).
-* **BCA**: Bachelor of Computer Applications | Cloud Computing.
-* **B.Sc. (Hons)**: Computer Science; Data Science; Statistics and Computer Science; Mathematics and Computer Science.
-* **M.Tech**: Computer Science and Engineering; Artificial Intelligence & Machine Learning; Data Science.
-* **M.Sc.**: Computer Science; Computer Science with AI & ML; Applied Mathematics.
-* **MCA**: Master of Computer Applications.
-* **Ph.D.** (full time / part time) in all specializations.
-
-### School of Engineering
-* **B.Tech**: Electronics & Communication Engineering (ECE); ECE (AI & ML); ECE (VLSI Design); Electrical and Electronics Engineering (EEE); EEE (Renewable Energy); EEE (Robotics and Automation); EEE (Electric Vehicle); Mechanical Engineering (ME); ME (Robotics and Automation); ME (Smart Manufacturing); Civil Engineering.
-* **M.Tech**: ECE (Embedded Systems); ECE (Electronic Design Technology); ECE (VLSI); EEE (Power Electronics); ME (Advanced Manufacturing Systems); CE (Construction Technology and Management).
-
-### School of Sciences and Humanities
-* **B.Sc. (Honours)**: Physics; Chemistry; Psychology; Forensic Science; Cognitive Science.
-* **M.Sc.**: Biochemistry; Microbiology; Physics; Chemistry.
-* **M.A.**: English.
-
-### Astra School of Business
-* **BBA** specializations: Fintech; AI & Data Science; Digital Marketing; Supply Chain and Logistics Management; Business Analytics; Marketing; Healthcare Management; Human Resources Analytics; Family Business and Entrepreneurship; International Business.
-* **MBA** specializations: Marketing; Human Resources Analytics; Digital Marketing; Supply Chain and Logistics Management; Healthcare Management; Fintech; Family Business and Entrepreneurship; International Business.
-
-### School of Agriculture
-* **B.Sc. (Hons.)** Agriculture.
-* **M.Sc. Agriculture**: Entomology; Genetics and Plant Breeding; Agronomy; Horticulture; Agricultural Extension.
-
-### School of Design
-* **B.Des.** Interior Design; **D.Des.** Fashion Design.
+The October 2026 presentation showed a longer programme list (100+ programmes across UG, PG and Ph.D.). For the
+2027-28 admissions the **official fee card of 12 December 2026 is the list of programmes offered**: see
+"Programmes offered for 2027-28" in the Curricula & Course Structures handbook (section 8). Programmes in the
+presentation that are not on the fee card (for example B.Sc. Psychology or Forensic Science, M.Sc. Physics,
+Chemistry, Biochemistry or Microbiology, M.A. English, CSE Gaming & AR/VR, BBA / MBA Healthcare Management or
+International Business) are not on the 2027-28 fee card; the Admissions Office confirms anything not listed there.
 
 ---
 
@@ -90,7 +68,7 @@
 
 * **Total job offers**: 1300+ (as of April, and counting). **Total internships (Batch 2026)**: 2500+.
   - Internships by school (Batch 2026): CS & AI 1506; EEE 125; ECE 115; Mechanical 153; Civil 101; BBA 155; MBA 124; Sciences 73; Agriculture 148.
-* **Highest packages**: **51 LPA** at **Microsoft** (Software Engineer, Batch 2025) and **46.38 LPA** at **Amazon** (CSE, Batch 2026). Other CSE offers highlighted for Batch 2025/2026: 44 LPA (Salesforce, ServiceNow), 34.5 LPA (PayPal), 25 LPA (Cisco), 19.75 LPA (JPMorgan Chase), 16.75 LPA (Cisco), 14.5 LPA (Flipkart).
+* **Highest packages**: **51 LPA** at **Microsoft** in 2024 (Software Engineer, Batch 2025) and **46.38 LPA** at **Amazon** in 2025 (CSE, Batch 2026). (The 2026 highest, **49.30 LPA** at **ServiceNow**, Batch 2027, is in the placement handbook.) Other CSE offers highlighted for Batch 2025/2026: 44 LPA (Salesforce, ServiceNow), 34.5 LPA (PayPal), 25 LPA (Cisco), 19.75 LPA (JPMorgan Chase), 16.75 LPA (Cisco), 14.5 LPA (Flipkart).
 * **Highest internship**: 1.25 lakh per month at Microsoft (Batch 2025).
 * **Offers from top MNCs**: Accenture 254; Cognizant 165; Brakes India 66; Capgemini 57; Virtusa 48; TCS 45; Savantis 43; Infosys 22.
 * **150+ recruiters**, including: Microsoft, PayPal, Amazon, Flipkart, Accenture, Muthoot Finance, Parle, Sobha, Cognizant, Bosch, Infosys, Cisco, TCS, Wipro, WSP, Larsen & Toubro, opentext, Tech Mahindra, ADP, Virtusa, Blue Star, Legato, DBS, Cyient, PwC, IBM, HSBC, DeltaX, Clarivate, ICICI Bank, HDFC Bank, IntelliPaat, Genpact, Latent View, Savantis, tvarana, Verzeo, ValueLabs, Square Yards, Quest Global, Tricon Infotech, Synopsys, S&P Global, Asahi India Glass, Acmegrade, Hexaware, Mphasis.

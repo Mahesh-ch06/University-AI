@@ -9,7 +9,7 @@ import { expect, test, type Page } from "@playwright/test";
 import engine from "../fixtures/engine-btech-cse-92.json" with { type: "json" };
 
 const DAY = engine.by_hostel.none.first_year_total_payable as string;          // ₹2,63,000
-const HOSTEL = engine.by_hostel.non_ac_4.first_year_total_payable as string;   // ₹3,83,000
+const HOSTEL = engine.by_hostel.non_ac_4.first_year_total_payable as string;   // ₹3,98,000 (incl. one-time hostel charges)
 
 async function say(page: Page, text: string) {
   const box = page.getByRole("textbox", { name: /Ask anything|Ask SRU Buddy/ }).filter({ visible: true }).first();
@@ -24,7 +24,7 @@ async function tap(page: Page, label: string | RegExp) {
 
 test("12th 92% -> scholarship -> hostel -> share -> reopen: the engine's amounts everywhere", async ({ page }) => {
   expect(DAY).toBe("₹2,63,000");
-  expect(HOSTEL).toBe("₹3,83,000");
+  expect(HOSTEL).toBe("₹3,98,000");
   // what the shared image draws, and what is handed to the share sheet (nothing leaves the browser)
   await page.addInitScript(() => {
     const w = window as unknown as { __drawn: string[]; __shared: unknown[] };

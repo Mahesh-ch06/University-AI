@@ -24,7 +24,22 @@ lead sync. Replaced: the two competing language lines (one line now, decided onc
 
 ```
 message ──> lingo.detect (script + Roman lexicons, code-mixing, confidence)
-        ──> lingo.requests ("Explain in English", "Telugu lo cheppu", "From now on, speak in Hindi", ...)
+        ──> lingo.requests ("Explain in English", "Telugu lo cheppu", **Selected language holds (13 Dec 2026).** The owner's rule: the language a student picks is the language of every
+reply in that chat. Telugu with native script gives replies fully in Telugu script; Telugu with English letters gives
+Roman Telugu; a Hindi or English message does not move it. Only a request typed in the chat ("Explain in English",
+"Hindi lo cheppu") changes it, for that conversation, and the saved choice stays. Before this, the first-visit form
+saved `auto_language_switch: true` ("Adapt automatically") without asking, so detection overrode the pick. Now the
+frontend saves `auto_language_switch` as true only for Auto-detect / Other, the settings panel no longer shows the
+"Adapt automatically" / "Keep my language" toggle, and `Preferences.locked` is true whenever a language is selected,
+so profiles saved before the change hold too. Tests: `tests/test_language_detect_dec2026.py` (a mixed chat of
+English, Roman Telugu, Roman Hindi, Telugu script and "ok" for each selection) and `tests/test_adaptive_language.py`.
+
+**Detector fixes (13 Dec 2026, from the owner's chats).** Roman Hindi with "kay/kayse/ka/ki/ke/ko/se/me" was read as
+Marathi; English questions with "hai"-like or Indic-looking words were read as Hindi; "mess menu" was read as Punjabi;
+Telugu spellings "untadha/untayi/chep" were missed. The lexicons were corrected, a few English words never count as
+Indic unless a lexicon lists them, and "Telugu lo chep" is a Telugu request.
+
+"From now on, speak in Hindi", ...)
         ──> lingo.resolve (priority below) ──> Resolution(language, script, source, status, updates)
                  │
 language_turn.begin(): saves profile / conversation changes, records the event, syncs leads,
@@ -63,8 +78,9 @@ scheduled = beta, regional = limited. Limited languages are answered in simple E
 
 1. An explicit instruction in this message ("Explain in English", "Telugu lo cheppu", "హిందీలో చెప్పు").
 2. This conversation's temporary switch (an earlier explicit instruction).
-3. A locked preference (settings: "Keep my language").
-4. A confident detection, in adaptive mode, when the switch is real (see below).
+3. The language selected in the language menu (first-visit form or settings), in the script selected with it. It
+   holds for the whole chat whatever language a message is written in (owner's rule, 13 Dec 2026; see below).
+4. A confident detection, only when the menu is on Auto-detect (or "Other"), when the switch is real (see below).
 5. The language this conversation is in.
 6. The saved preference.
 7. A first message with nothing saved: the best detection (>= 0.45).
@@ -123,8 +139,9 @@ receives. Never used when the model is off (admin switch) or in tests with a scr
   language's example), "Let's get started", a quiet "Skip", "You can change your language anytime." It sits in the
   chat (never blocks it), scrolls into view inside the chat, animates in (off with reduced motion), and is shown once:
   never again after a choice or a skip (server profile + local copy).
-* Settings (globe button in both chat headers, with the current language code on wider screens): language, script,
-  "Adapt automatically" / "Keep my language", saved without a reload, a new chat or any lost state.
+* Settings (globe button in both chat headers, with the current language code on wider screens): language and
+  script, saved without a reload, a new chat or any lost state. A selected language holds for the whole chat; the
+  adapt/keep toggle was removed on 13 Dec 2026 (its catalogue keys stay unused).
 * Localised: welcome text, quick-start heading, placeholder, thinking, load older, latest, errors, the home state
   form, the whole Home Away From Home card (messages per category, four actions, labels), chip labels, a11y labels of
   the language controls. The UI follows the reply language of the conversation, else the saved preference.

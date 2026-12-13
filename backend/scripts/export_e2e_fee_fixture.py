@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app.sru_agent import fees  # noqa: E402
 
 OUT = Path(__file__).resolve().parents[2] / "frontend" / "e2e" / "fixtures" / "engine-btech-cse-92.json"
-HOSTELS = ("none", "non_ac_4", "non_ac_3", "ac_4", "ac_3")
+HOSTELS = ("none", "non_ac_4", "non_ac_3", "ac_4", "ac_3", "ac_2")
 
 
 def build() -> dict:

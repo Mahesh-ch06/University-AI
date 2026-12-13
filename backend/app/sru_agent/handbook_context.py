@@ -51,7 +51,7 @@ def _contextual_query(
 
     if is_other_fee_inquiry:
         additions.append(
-            "Other fees and charges enrolment fee application fee other academic university charges examination fee specialisation fee phd fee"
+            "Other fees and charges enrolment fee other academic university charges examination fee every semester specialisation fee"
         )
     elif msg_level == "pg" and not msg_prog:
         additions.append("postgraduate PG programmes MBA MCA M.Tech M.Sc eligibility fees scholarship")
@@ -112,7 +112,7 @@ def _contextual_query(
 
 
 def _is_fee_schedule_passage(item: dict) -> bool:
-    """True when a retrieved chunk is purely a tuition/fee circular table or FEE-001 figure block."""
+    """True when a retrieved chunk is purely a tuition/fee card table or FEE-001 figure block."""
     title = str(item.get("title") or "")
     text = str(item.get("text") or "")
     return bool(

@@ -413,8 +413,8 @@ export function FeePlanCard({ card }: { card: any }) {
       pendingTotal: d.concession?.total_if_approved
         ? { label: `With ${d.concession.label} concession, if approved`, value: d.concession.total_if_approved }
         : undefined,
-      notes: [d.course_total && d.duration_years ? `Full course (${d.duration_years} years): ${d.course_total}` : "",
-              d.application_fee ? `Application fee ${d.application_fee}, paid separately.` : ""].filter(Boolean),
+      notes: [d.course_total && d.duration_years ? `Full course (${d.duration_years} years): ${d.course_total}` : ""]
+        .filter(Boolean),
     };
   }, [d, rows]);
 
@@ -474,7 +474,6 @@ export function FeePlanCard({ card }: { card: any }) {
             Full course ({d.duration_years} years): {d.course_total}
           </li>
         )}
-        {d.application_fee && <li>Application fee {d.application_fee}, paid separately when you apply.</li>}
         {d.not_included?.length > 0 && <li>Not included: {d.not_included.join(", ")}.</li>}
         {d.concession?.note && <li>{d.concession.note}</li>}
       </ul>
@@ -609,8 +608,7 @@ export function FeeSummaryCard({ card }: { card: any }) {
         : undefined,
       pending,
       notes: [d.course_total && d.duration_years
-        ? `Full course (${d.duration_years} years, as things stand): ${d.course_total}` : "",
-              d.application_fee ? `Application fee ${d.application_fee}, paid separately.` : ""].filter(Boolean),
+        ? `Full course (${d.duration_years} years, as things stand): ${d.course_total}` : ""].filter(Boolean),
     }),
     [d, sch, pending]
   );
@@ -717,7 +715,6 @@ export function FeeSummaryCard({ card }: { card: any }) {
             Full course ({d.duration_years} years, as things stand): {d.course_total}
           </li>
         )}
-        {d.application_fee && <li>Application fee {d.application_fee}, paid separately when you apply.</li>}
         {Array.isArray(d.flags) && d.flags.map((f: string) => <li key={f}>{f}</li>)}
         <li>Books and personal expenses are not included.</li>
       </ul>

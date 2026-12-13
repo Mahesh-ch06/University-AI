@@ -35,7 +35,7 @@ except ImportError:
 from . import affordability, ai_guard, config, details_forms, dialogue, eligibility, journey, faculty, fee_flow, fee_intake, fee_parts, fees, followups, hostel, intents, knowledge, memory, responses, tools
 from app.services import card_service, video_service
 from .lingo import localize as lingo_localize, normalize as lingo_normalize
-from . import campus_life, citations, conduct, language, names, language_turn, compound, library, fact_service, fee_coordinator, fee_journey, fee_plan, llm_loop, observability, policy_engine, policy_models, policy_service, postprocess, semantic_router, structured_flows, suggestion_policy, tool_runner, understanding
+from . import campus_life, citations, conduct, programme_catalogue, education_loans, language, names, language_turn, compound, library, fact_service, fee_coordinator, fee_journey, fee_plan, llm_loop, observability, policy_engine, policy_models, policy_service, postprocess, semantic_router, structured_flows, suggestion_policy, tool_runner, understanding
 from .llm_loop import (
     GeminiAgentProvider,
     ModelUnavailable,
@@ -573,7 +573,7 @@ async def _say(text, message, session_id, conversation_id, used=(), cards=(), su
         yield {"type": "token", "delta": piece}
     await memory.append_history(session_id, message, text, conversation_id)
     if suggestions and exact_chips:
-        final_suggestions = list(dict.fromkeys(suggestions))[:6]   # answer options (4 rooms, "no hostel", "show fee")
+        final_suggestions = list(dict.fromkeys(suggestions))[:7]   # answer options (5 rooms on the fee card, "no hostel", "show fee")
     elif suggestions:
         final_suggestions = followups.ensure_fixed_chips(list(suggestions), answer=text, message=message)
     else:
@@ -1209,8 +1209,8 @@ _ABOUT_SRU_TEXT = """### 🎓 About SR University (SRU)
 SR University is a multidisciplinary, research-driven institution in Warangal, Telangana, dedicated to innovation, academic excellence, and global readiness:
 
 • **Top Private University of Telangana & AP** (SRU's own description): the first private university in Telangana and AP with **ICAR accreditation** for agricultural programmes.
-• **Rankings & Accreditations**: **91st in NIRF Engineering** (top 100 for 4 consecutive years), **NBA Tier-I accreditation** for eligible B.Tech programmes (a programme accreditation), **NAAC 'A' Grade**, and **7th among private universities in India** (6th in Research Quality) by Times Higher Education (THE).
-• **Placements (university-reported)**: highest packages of **₹51 LPA (Microsoft)**, **₹49.3 LPA (ServiceNow)** and **₹46.38 LPA (Amazon)**, an average package of 6 to 6.5 LPA, over 1,300 job offers and 250+ recruiters, with placement training for every student. Offers depend on each student's interviews.
+• **Rankings & Accreditations**: **91st in NIRF Engineering** (top 100 for 4 consecutive years), **NBA Tier-I accreditation** for eligible B.Tech programmes (a programme accreditation), and **7th among private universities in India** (6th in Research Quality) by Times Higher Education (THE).
+• **Placements (university-reported)**: highest packages of **₹51 LPA (Microsoft, 2024)**, **₹46.38 LPA (Amazon, 2025)** and **₹49.30 LPA (ServiceNow, 2026)**, an average package of 6 to 6.5 LPA, over 1,300 job offers and 150+ recruiters, with placement training for every student. Offers depend on each student's interviews.
 • **Global Collaborations**: Tie-ups with **80+ universities** across the US, UK, Australia and Europe for student exchange, semester abroad, and 2+2 dual-degree international pathways.
 • **Next-Gen Living & Learning Campus**: A vibrant **170-acre green campus** featuring 15+ advanced research centers, DST-backed **SRiX Technology Business Incubator** (171+ startups, ₹76+ Cr funding), a 4,000-seat mega central dining complex, and modern 24/7 secured hostels."""
 
@@ -1219,8 +1219,8 @@ _WHY_CHOOSE_SRU_TEXT = """### 🌟 Why Choose SR University?
 What SR University offers, in verified facts:
 
 • **Top Private University of Telangana & AP** (SRU's own description): one of India's youngest universities with national and global rankings, and the first private university in Telangana and AP with ICAR accreditation.
-• **Rankings & Recognition**: **NIRF 91st in Engineering** (in the top 100 for 4 consecutive years), **NBA Tier-I** accredited B.Tech programmes, **NAAC 'A' grade**, and **7th among private Indian universities** by Times Higher Education.
-• **Placements (university-reported)**: highest packages of **₹51 LPA (Microsoft)**, **₹49.3 LPA (ServiceNow)** and **₹46.38 LPA (Amazon)**, with placement training and 3,500+ internships. Offers depend on each student's interviews.
+• **Rankings & Recognition**: **NIRF 91st in Engineering** (in the top 100 for 4 consecutive years), **NBA Tier-I** accredited B.Tech programmes (a programme accreditation), and **7th among private Indian universities** by Times Higher Education.
+• **Placements (university-reported)**: highest packages of **₹51 LPA (Microsoft, 2024)**, **₹46.38 LPA (Amazon, 2025)** and **₹49.30 LPA (ServiceNow, 2026)**, with placement training and 3,500+ internships. Offers depend on each student's interviews.
 • **Global Collaborations**: Tie-ups with **80+ international universities** allowing students to study abroad, pursue joint research, or complete international engineering dual degrees.
 • **Next-Gen Living & Learning Campus**: A **170-acre campus** with modern AC/Non-AC hostels, 4,000-seat central dining hall, DST-funded **SRiX Startup Incubator** (₹76+ Cr raised), and flexible choice-based credit learning (FFCS)."""
 
@@ -1499,7 +1499,7 @@ _UG_PROMPT_KEYS = (
     "board", "board_label", "board_key", "academic_stage", "stage_label",
     "raw_marks", "max_marks", "percent", "is_projected", "admission_route",
     "route_label", "eapcet_rank", "jee_percentile", "ib_score", "stream",
-    "generic_btech", "degree_interest",
+    "generic_btech", "degree_interest", "jee_rank",
 )
 
 
@@ -1841,7 +1841,7 @@ async def _eligibility_note(message: str, named_prog: str | None, conv_state: di
         return None
     prog = named_prog or conv_state.get("active_program")
     if not prog and fees._is_generic_btech(message or ""):
-        return ("ELIGIBILITY RULES (2027-28 fee circular; answer from these, never another minimum):\n"
+        return ("ELIGIBILITY RULES (2027-28 fee card; answer from these, never another minimum):\n"
                 + eligibility.overview_text()
                 + "\nB.Tech minimums differ by branch: ask which branch (one question) before judging their marks.")
     if not prog:
@@ -1868,7 +1868,7 @@ async def _eligibility_note(message: str, named_prog: str | None, conv_state: di
         except (TypeError, ValueError):
             pass
     keep = {k: v for k, v in res.items() if not str(k).startswith("_")}
-    return ("ELIGIBILITY ALREADY CHECKED FOR THIS MESSAGE (check_eligibility result from the 2027-28 fee circular). "
+    return ("ELIGIBILITY ALREADY CHECKED FOR THIS MESSAGE (check_eligibility result from the 2027-28 fee card). "
             "Answer from it: give this minimum, never another figure, and never promise exceptions or a management "
             "quota below it (other SRU programmes whose minimum they meet may be suggested). If status is need_marks, "
             "give the minimum and ask for their marks with the total (e.g. 450 out of 1000):\n" + json.dumps(keep, ensure_ascii=False, default=str)[:1500])
@@ -1881,13 +1881,14 @@ def _programme_fit_note(message: str, named_prog: str | None) -> str | None:
         return None
     spec, others = miss
     offered = ", ".join(fees.specialisations(named_prog)) or "none listed"
-    return (f"- PROGRAMME CHECK (2027-28 fee circular): {fees.short_name(named_prog)} does NOT list {spec} as a "
+    return (f"- PROGRAMME CHECK (2027-28 fee card): {fees.short_name(named_prog)} does NOT list {spec} as a "
             f"specialisation (its specialisations: {offered}). {spec} is listed under: {', '.join(others) or 'none'}. "
             f"Say this plainly and offer those options; never confirm {fees.short_name(named_prog)} with {spec}.")
 
 
 def _has_admission_intent(message: str) -> bool:
-    return bool(_ADMISSION_INTENT_RE.search(message or ""))
+    # "Will you recommend me to join SRU?" is a student still deciding: answered, not given the Apply card.
+    return bool(_ADMISSION_INTENT_RE.search(message or "")) and not fact_service.is_join_decision(message)
 
 
 def _is_target_capture_turn(
@@ -1926,7 +1927,8 @@ async def _sync_conversation_scope(
 
     comp_pair = comparisons.extract_targets(msg)
     switch_prog = _switch_target_program(msg)
-    named_prog = None if comp_pair else (switch_prog or fees.find_program(msg))
+    # "M.Sc Physics" is not on the card: it must not lock the chat to M.Sc (13 Dec 2026)
+    named_prog = None if (comp_pair or programme_catalogue.not_on_card(msg)) else (switch_prog or fees.find_program(msg))
     msg_level = _switch_target_level(msg) or fees.said_study_level(msg)
     if comp_pair:
         lvl_a, lvl_b = fees.program_level(comp_pair[0]["key"]), fees.program_level(comp_pair[1]["key"])
@@ -2049,6 +2051,17 @@ _BARE_NUMBER = re.compile(r"^\s*\d{1,6}(?:[.,]\d+)?\s*(?:%|percent|/\s*\d{2,4}|o
                           re.IGNORECASE)
 _DATE_WORDS = re.compile(r"\d|\b(?:today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|jan|feb|"
                          r"mar|apr|may|jun|jul|aug|sep|oct|nov|dec)", re.IGNORECASE)
+_ASKS_SOMETHING = re.compile(r"\?|^\W*(?:what|how|which|why|when|where|who|is|are|do|does|can|could|will|should|"
+                             r"tell|explain)\b", re.IGNORECASE)
+
+
+def _names_a_concession(text: str) -> bool:
+    """A short reply that describes one fee-card category ("Only girl child from Telangana", "SR Junior College
+    student"): the 12 Dec 2026 card's labels are long, so typed answers rarely match them exactly. A question about a
+    category ("what documents for the girl child concession?") is a question, not a choice."""
+    if not text or _ASKS_SOMETHING.search(text) or len(text.split()) > 9:
+        return False
+    return bool(fee_plan.infer_concession(text))
 
 
 def _answers_open_step(message: str, conv_state: dict) -> str | None:
@@ -2088,7 +2101,7 @@ def _answers_open_step(message: str, conv_state: dict) -> str | None:
     aw = fee_eval.get("awaiting") if fee_eval.get("active") and not fee_eval.get("final_shown") else None
     if aw:
         ok = {"program": bool(program),
-              "concession": bool(fee_plan.find_concession(text)) or yes_no,
+              "concession": bool(fee_plan.find_concession(text)) or yes_no or _names_a_concession(text),
               "hostel": bool(fee_journey._read_hostel(text)) or yes_no,
               "entrance": bool(fee_journey._read_entrance(text, aw)) or entrance or yes_no,
               "eapcet_value": number, "jee_value": number,
@@ -2111,7 +2124,8 @@ def _answers_open_step(message: str, conv_state: dict) -> str | None:
     flow = conv_state.get("affordability_flow") or {}
     if isinstance(flow, dict) and flow.get("step"):
         if (flow["step"] == "awaiting_academics" and (marks or program)) or \
-                (flow["step"] == "awaiting_concession" and (fee_plan.find_concession(text) or yes_no)):
+                (flow["step"] == "awaiting_concession" and (fee_plan.find_concession(text) or yes_no
+                                                            or _names_a_concession(text))):
             return "affordability"
     dlg = conv_state.get("dialogue") or {}
     step = dlg.get("step")
@@ -2666,7 +2680,10 @@ async def _run_turn(
             ):
                 yield ev
             return
-        if not compound.model_note(message) and not fees.find_program(message or ""):
+        # A plain "do you have X?" about a fee-card programme gets the card's own yes (13 Dec 2026: the model said
+        # agriculture was not offered); a programme NOT on the card is already out of find_program's way.
+        if not compound.model_note(message) and (not fees.find_program(message or "")
+                                                 or programme_catalogue.is_availability_question(message)):
             from . import quick_facts
             fast_qa = quick_facts.answer(message, profile, conv_state=conv_state)
             if fast_qa:
@@ -2718,14 +2735,15 @@ async def _run_turn(
                 "tool": "compare_programs",
                 "result": {
                     "status": "ok",
-                    "source": "SR University Curricula, Labs & Fee Circular (2027-28)",
+                    "source": "SR University Curricula, Labs & Fee Card (2027-28)",
                     "comparison": [
                         comparisons.comparison_profile(comp_pair[0]),
                         comparisons.comparison_profile(comp_pair[1]),
                     ],
                 },
             })
-        named_prog = None if is_compare_pair else fees.find_program(message)       # context for the model, never an answer by itself
+        off_card = programme_catalogue.not_on_card(message)
+        named_prog = None if (is_compare_pair or off_card) else fees.find_program(message)  # context for the model, never an answer by itself
         if named_prog:
             st_upd = {}
             named_lvl = fees.program_level(named_prog)
@@ -2766,19 +2784,24 @@ async def _run_turn(
             picked = []
             seen_fact_ids = set()
             for sq in sub_qs[:4]:
-                for f in fact_service.retrieve(sq, k=3, exclude=shown_facts):
+                for f in fact_service.retrieve(lingo_normalize.understood(sq), k=3, exclude=shown_facts):
                     fid = getattr(f, "id", None) or str(f)
                     if fid not in seen_fact_ids:
                         seen_fact_ids.add(fid)
                         picked.append(f)
             picked = picked[:8]
         else:
-            picked = fact_service.retrieve(message, k=6, exclude=shown_facts)
+            # with the English gloss: "I car gurinchi" finds the ICAR fact, "Bsc agreeculter" the agriculture ones
+            picked = fact_service.retrieve(
+                lingo_normalize.understood(message), k=6, exclude=shown_facts,
+                # "Should I join SRU?": the record a decision rests on, not transport or entrance routes
+                aspects=(["placements", "rankings", "accreditation", "scholarships"]
+                         if fact_service.is_join_decision(message) else None))
         facts_note = fact_service.format_facts_for_prompt(picked) if picked else None
         lib_note = library.attach(message, cards, f"{session_id}:{conversation_id or ''}")   # v4.19.3
         if lib_note:
             facts_note = lib_note + ("\n" + facts_note if facts_note else "")
-        fit_note = _programme_fit_note(message, named_prog)
+        fit_note = _programme_fit_note(message, named_prog) or programme_catalogue.model_note(message)
         if fit_note:
             facts_note = fit_note + ("\n" + facts_note if facts_note else "")
         elig_note = await _eligibility_note(message, named_prog, conv_state, ctx)
@@ -2789,8 +2812,8 @@ async def _run_turn(
             # "M.Tech" alone: the official specialisations, so the model asks which one instead of assuming one
             # (v4.19.1: it answered as "M.Tech Computer Science & Engineering").
             short = fees.short_name(named_prog)
-            spec_note = (f"- {short} specialisations (official {config.ADMISSION_YEAR} fee circular): {', '.join(specs)}. The fee "
-                         f"circular gives one tuition and one eligibility rule for all of them. The student said "
+            spec_note = (f"- {short} specialisations (official {config.ADMISSION_YEAR} fee card): {', '.join(specs)}. The fee "
+                         f"fee card gives one tuition and one eligibility rule for all of them. The student said "
                          f"{short} without a specialisation: do not assume one; name these specialisations and ask "
                          f"which one interests them.")
             facts_note = spec_note + ("\n" + facts_note if facts_note else "")
@@ -2868,6 +2891,8 @@ async def _run_turn(
         # below, which answers every part (a single quick fact would answer only one of them)
         # a specialisation picked from its card ("M.Tech VLSI") is a choice, not a question about the programme
         picked_spec = fees.named_specialisation(fees.find_program(message or ""), message)
+        if picked_spec and programme_catalogue.is_availability_question(message):
+            picked_spec = None    # "is there M.Tech VLSI?" is a question, answered "yes" from the card
         qa = None if (step_answer or tools.find_phone(message) or intents.is_callback_request(message)
                       or compound.model_note(message) or picked_spec) else quick_facts.answer(message, profile)
         if qa:
@@ -3341,7 +3366,7 @@ async def _run_turn(
                         "board", "board_label", "board_key", "academic_stage", "stage_label",
                         "raw_marks", "max_marks", "percent", "degree_percent", "is_projected",
                         "admission_route", "route_label", "eapcet_rank", "jee_percentile", "ib_score",
-                        "waiting_for",
+                        "jee_rank", "waiting_for",
                     ):
                         current_intake.pop(k_clr, None)
                 fj_state = conv_state.get(fee_journey.KEY)
@@ -3435,7 +3460,7 @@ async def _run_turn(
         for k in (
             "board", "board_label", "board_key", "academic_stage", "stage_label",
             "raw_marks", "max_marks", "percent", "is_projected", "admission_route",
-            "route_label", "eapcet_rank", "jee_percentile", "ib_score"
+            "route_label", "eapcet_rank", "jee_percentile", "ib_score", "jee_rank"
         ):
             if early_details.get(k) is not None:
                 if k == "percent" and active_is_pg and early_details.get("raw_marks") is None:
@@ -4374,7 +4399,9 @@ async def _run_turn(
                 and intent not in ("CAMPUS_VISIT_BOOKING", "CAMPUS_VISIT_BOOKING_WITH_DATE", "DATE_CONFIRMATION_YES",
                                    "DATE_CONFIRMATION_NO"):
             # 0. Check affordability and concession multi-step flow
-            if conv_state.get("affordability_flow") or affordability.is_affordability_query(message):
+            # docs/94: a loan question is answered by the model with the loan note, not the concession steps
+            if (conv_state.get("affordability_flow") or affordability.is_affordability_query(message)) \
+                    and not education_loans.is_loan_question(message):
                 afford_res = affordability.process_affordability_flow(message, profile, conv_state)
                 if afford_res is not None:
                     await set_state(**afford_res["new_state"])
@@ -4683,6 +4710,7 @@ async def _run_turn(
                 and _act_prog in fees.load_data()["programs"]
                 and (not _act_lvl or fees.program_level(_act_prog) == _act_lvl)
                 and (active_topic not in _non_prog_topics or fees.find_program(message or ""))
+                and not programme_catalogue.not_on_card(message)
             )
             else None
         )

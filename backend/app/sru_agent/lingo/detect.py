@@ -106,13 +106,15 @@ _ROMAN_WORDS: dict[str, str] = {
           ippudu appudu ayithe aithe kani kaani vachanu vachindi vachina chusi choosi chusanu oka okka lo tho nundi kada
           ga rendu cheyyochaa cheyocha cheyyocha pettali kattali kattala ivvandi ivvu ammayi abbayi intlo maa mee mana
           chala chaala koncham konchem tappakunda ante adi idi avunu ledandi sare saree batti matladu matladandi
-          vellali vellochu evaru evari unnaya untaayi istharu ivvaru dorukutundi dorukuthunda kavalante""",
+          vellali vellochu evaru evari unnaya untaayi istharu ivvaru dorukutundi dorukuthunda kavalante
+          untada untadha untayi vuntundi vuntadi vuntaya untunda vastey vasthe vaste chep""",
     "hi": """kya hai hain kaise kaisa kaisi mujhe muje chahiye chaiye kitna kitni kitne batao bataiye bataye kaha kahan
           nahi nahin mera meri mere aap apka apki aapka aapki kyu kyun karna karne padhai hoga hogi milega milegi milti
           milta sakta sakte sakti raha rahi tha thi bhi lekin accha acha achha theek thik yaar bhai kab kaun kuch hum
           humko tum tumhara wala wali hota hoti chahta chahti lagegi lagega lagta lagti rehna rehne kaisi samjhao
           bolo boliye jaankari jankari dijiye kijiye haan mein mujhko unka uska iska kitne aur karein rahein lein
-          dekhein paas maza""",
+          dekhein paas maza kayse kaisey kese kesa kesi kaysa ka ki ke ko se me kay bulau bulaun bulaye bulana
+          hamko humein hamein apko aapko apne aapne""",
     "mr": """aahe ahe aahet ahet aahat ahat kay kasa kashi kase kiti mala tumhi tumhala sanga sangal sangu kontya kuthe
           kevha pan ani mhanje ghenyasathi sathi madhe madhye milel karayche karaycha karaychi hoil nako pahije havay
           hava ithe tithe jaycha shikshan pravesh mazha majha mazhi majhi tumcha tumchi tumche aamhi amhi kahi kalel
@@ -123,7 +125,7 @@ _ROMAN_WORDS: dict[str, str] = {
           theriyuma theriyum dhaan thaan vanakkam nandri romba konjam padikka padippu iruka sollungo seriya eppo
           yenna yethana ethana kudukkanum varuma varum pogalam paakalam vendam matrum ungaloda unga""",
     "kn": """enu yenu hege hegide eshtu estu ide idhe ideya beku beda maadi madi maadbeku helri heli helu nanage nimage
-          neevu nivu naanu yaake yake elli yavaga hogbeku gottilla gotta swalpa tumba chennagide aagutte aagatte kodi
+          neevu nivu naanu yaake yake elli yavaga hogbeku gottilla swalpa tumba chennagide aagutte aagatte kodi
           sigutte sigatta alli nalli banni namaskara illva illa barutte baratte hogi""",
     "ml": """enthu engane ethra evide undo undu venam venda parayu paranju ningal njan enikku ningalkku aano aanu
           cheyyam cheyyanam kittumo kittum sheri kollam nalla valare padikkan ethrayanu alle ille poyi varum thanne
@@ -134,7 +136,7 @@ _ROMAN_WORDS: dict[str, str] = {
           amra tomake tomar tumi sathe achhi korun korar theke""",
     "gu": """kem chho chhe shu ketla ketli ketlu kyare tame tamne mane joie joiye malse karvu karvanu nathi saru majama
           avjo kharu aapo batavo kevi kevo kai""",
-    "pa": """kinni kinne kiwen kiven kithe kado tusi tuhanu mainu menu sanu chahida chahidi hega hegi dasso dass paaji
+    "pa": """kinni kinne kiwen kiven kithe kado tusi tuhanu mainu sanu chahida chahidi hega hegi dasso dass paaji
           kiddan vadiya lagdi lagda honi vich tuhada tuhadi tuhade tussi kujh layi huni sakda sakdi sakde kehde
           kehra kehri banaun lavo naal sakya reha""",
     "or": """kete kemiti kouthi kahinki achi achhi darkar karibi karibe mote apana tume dhanyabad heba hebe paiba
@@ -147,10 +149,10 @@ _ROMAN_WORDS: dict[str, str] = {
 }
 # Short words that appear in several languages (or in English): they count for little on their own
 _WEAK = set("""lo ga oka ka ki ke ko se ne la le kai ah aa hai ide ille illa undi ache nai pan ani ho kya mein
-            hum tum ba mana maa mee em ala ella pora apni""".split())
+            hum tum ba mana maa mee em ala ella pora apni me kay""".split())
 # No language of their own: greetings, yes / no, numbers, course and board names, common admission words
 _NEUTRAL = set("""ok okay okk k kk yes no yeah yep nope hmm hm sure fine thanks thank ty tq done hi hii hiii hello
-hlo helo hey heyy hai namaste namaskar namaskaram bro sir madam mam pls plz please
+hlo helo hey heyy namaste namaskar namaskaram bro sir madam mam pls plz please
 mpc bipc mec cec cse ece eee mech civil btech b tech mba bba bca mca msc mtech bsc bcom bdes agri agriculture ug pg
 cbse icse isc ib ts ap telangana andhra state board intermediate inter completed passed out first second year st nd
 eapcet jee main rank marks percent percentage hostel day scholar ac non sharing fee fees sru university college
@@ -165,7 +167,9 @@ those there here want need know tell please give get got show explain details in
 any some all more most also only just very really good best better like apply process eligible eligibility
 cost price total per year annual semester charges structure facilities facility provide provided offer offers
 students student study join joining after before between near nearby located location rooms seats seat deadline
-last date start starts required documents interested looking help thanks thank hostel fee fees""".split())
+last date start starts required documents interested looking help thanks thank hostel fee fees
+pass entry parents parent name timing timings time times visit visiting allowed rules gate outing call number
+see made app waste ace pine dash menu gotta break fast breakfast lunch dinner snack snacks item items list inform""".split())
 
 # Words that mean "how much / what" etc. used for retrieval glossing live in normalize.py, not here.
 
@@ -193,6 +197,25 @@ def _index() -> dict[str, dict[str, float]]:
 _IDX = _index()
 _NEUTRAL_SMOOTH = {_smooth(w) for w in _NEUTRAL} | _NEUTRAL
 _ENGLISH_SMOOTH = {_smooth(w) for w in _ENGLISH} | _ENGLISH
+# "hai" is a greeting as the first word ("hai sir", "hai"), Hindi anywhere else ("placement kaisa hai")
+_GREETING_FIRST = frozenset({"hai", "haii"})
+# "ap"/"aap" followed by a postposition is the Hindi "you" ("ap ka naam", "ap ko"), not the AP state board
+_HINDI_AP = frozenset({"ap", "aap"})
+_HINDI_AP_NEXT = frozenset({"ka", "ki", "ke", "ko", "se", "ne", "kaise", "kya", "kab", "kaha", "kahan", "bhi", "log"})
+
+
+_LISTED = frozenset(w for words in _ROMAN_WORDS.values() for w in words.split())
+# Names and places whose spelling matches a smoothed lexicon word ("Ali" ~ Kannada "alli"): never a language clue
+_NEVER_INDIC = frozenset({"ali", "ghana", "vic"})
+
+
+def _lookup(word: str) -> dict[str, float] | None:
+    """Lexicon hits for one word. A word of the English vocabulary counts only when a lexicon lists it as written
+    ("me" in "sru me placement"), never through a smoothed spelling: "pass" is not Hindi "paas", "made" not Marathi
+    "madhe", "menu" not Punjabi "mainu", "app" not Hindi "aap" (docs/75)."""
+    if word in _NEVER_INDIC or (word in _ENGLISH and word not in _LISTED):
+        return None
+    return _IDX.get(word) or _IDX.get(_smooth(word))
 
 
 def is_common_word(word: str, languages: tuple[str, ...] = ("te", "hi")) -> bool:
@@ -282,13 +305,17 @@ def detect(message: str) -> Detection:
     if not words:
         return Detection(None, None, 0.0)
     lowered = [w.lower() for w in words]
-    content = [w for w in lowered if w not in _NEUTRAL and _smooth(w) not in _NEUTRAL_SMOOTH]
+    content = [w for i, w in enumerate(lowered)
+               if not (w in _NEUTRAL or _smooth(w) in _NEUTRAL_SMOOTH or (i == 0 and w in _GREETING_FIRST))]
     if not content:
         return Detection(None, ROMAN, 0.0)
     scores: dict[str, float] = {}
+    for a, b in zip(lowered, lowered[1:]):
+        if a in _HINDI_AP and b in _HINDI_AP_NEXT:
+            scores["hi"] = scores.get("hi", 0.0) + 1.0      # "ap ka", "ap ko": Hindi, not the AP state board
     english = 0
     for w in content:
-        hit = _IDX.get(w) or _IDX.get(_smooth(w))
+        hit = _lookup(w)
         if hit:
             for code, weight in hit.items():
                 scores[code] = scores.get(code, 0.0) + weight
@@ -305,7 +332,7 @@ def detect(message: str) -> Detection:
     ranked = sorted(scores.items(), key=lambda kv: -kv[1])
     best, top = ranked[0]
     second = ranked[1][1] if len(ranked) > 1 else 0.0
-    indic_words = sum(1 for w in content if (_IDX.get(w) or _IDX.get(_smooth(w))))
+    indic_words = sum(1 for w in content if _lookup(w))
     # English sentence with one stray Indian word ("what is the hostel fee bro ok") stays English
     if english >= 4 and indic_words == 1 and top < 1.5:
         return Detection(ENGLISH, ROMAN, 0.65, False, {"en": english, **scores})

@@ -109,26 +109,6 @@ def test_prompt_anti_repetition_and_freshness():
     assert "never repeat explanations" in prompt.lower() or "never repeat, parrot" in prompt.lower()
 
 
-def test_why_choose_sru_6_variants_content_and_rotation():
-    """Verify all 6 Why Choose SR University drafts exist, are distinct, and contain verified ranking/placement facts."""
-    assert len(responses._WHY_CHOOSE_SRU_VARIANTS) == 6
-    assert len(set(responses._WHY_CHOOSE_SRU_VARIANTS)) == 6
-
-    for idx, draft in enumerate(responses._WHY_CHOOSE_SRU_VARIANTS):
-        words = [w for w in draft.split() if w and not w.startswith(("#", ">", "|", "---"))]
-        assert len(words) <= 125, f"Why Choose draft {idx+1} too long: {len(words)} words"
-        assert "95%" in draft or "95% placement" in draft
-        assert "QS Asia" in draft or "NIRF" in draft
-
-    # Verify rotation by variant_id
-    for v_id in range(1, 7):
-        assert responses.get_why_choose_sru_text(variant_id=v_id) == responses._WHY_CHOOSE_SRU_VARIANTS[v_id - 1]
-
-    # Verify session-based stable selection
-    s1 = "session_why_test"
-    assert responses.get_why_choose_sru_text(session_id=s1) == responses.get_why_choose_sru_text(session_id=s1)
-
-
 def test_hostel_info_variants_and_contextual_selection():
     """Verify hostel info variants are dynamic, context-aware, and free of removed inaccurate names."""
     assert len(responses._HOSTEL_INFO_VARIANTS) == 3

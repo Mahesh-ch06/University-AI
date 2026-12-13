@@ -1,8 +1,8 @@
 # SR University: Facts Checked on the Official Website (sru.edu.in), 17 November 2026
 
 > **Source:** pages of https://sru.edu.in read on 17-11-2026: `/about`, `/admission/`, `/placements/`,
-> `/fee-scholarship/`, `/academics/program/`. Where the website and the 2027-28 fee circular differ on fees,
-> the fee circular is used (the website's fee pages are still for 2026-27).
+> `/fee-scholarship/`, `/academics/program/`. Where the website and the 2027-28 fee card differ on fees,
+> the fee card is used (the website's fee pages are still for 2026-27).
 
 ---
 
@@ -32,7 +32,7 @@ Astra School of Business; School of Agriculture; School of Computer Science & Ar
 ## 4. Rankings and accreditations (website and the 2027-28 admissions material agree)
 
 - **NIRF 2025:** 91st in the Engineering category (in the top 100 every year since 2021); 101-150 band in the University category.
-- **NBA:** Tier-I accreditation for B.Tech programmes.
+- **NBA:** Tier-I accreditation for B.Tech CSE, ECE, EEE, ME and CE (programme accreditation).
 - **ICAR:** first private university in Telangana and Andhra Pradesh with ICAR accreditation (School of Agriculture).
 - **Times Higher Education World University Rankings 2027:** 801-1000 band; 7th among private universities in India.
 - **QS World University Rankings: Asia 2027:** 701-710 band; 19th among private universities in India.
@@ -48,7 +48,7 @@ The website's admission page does **not** list the documents to upload, the impo
 
 ## 6. Placements (from sru.edu.in/placements, no batch year given on the page)
 
-- Highest package: **51 LPA**. Offers: **1,300+**. Recruiters: **150+**.
+- Highest package: **51 LPA** (2024; the highest was 46.38 LPA in 2025 and 49.30 LPA in 2026). Offers: **1,300+**. Recruiters: **150+**.
 - The website shows an average package of **6.5 LPA**; the university's October 2026 admissions presentation gives **6 LPA** across graduating engineering disciplines. Quote "about 6 LPA" and never promise a package.
 - Recruiters named on the website include Amazon, ServiceNow, Salesforce, PayPal, Cisco, J.P. Morgan, Flipkart and Infosys.
 

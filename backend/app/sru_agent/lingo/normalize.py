@@ -63,6 +63,9 @@ _CONCEPTS: dict[str, tuple[str, ...]] = {
                   "irukka", "kidaikkuma", "ideya", "undo", "malse"),
     "where": ("ఎక్కడ", "कहाँ", "कहां", "कुठे", "எங்கே", "ಎಲ್ಲಿ", "എവിടെ", "কোথায়", "ક્યાં", "ਕਿੱਥੇ", "کہاں",
               "ekkada", "kahan", "kaha", "kuthe", "enga", "elli", "evide", "kothay", "kithe"),
+    # Education loans (docs/94): "లోన్ వస్తుందా", "क्या लोन मिलेगा", "शिक्षा ऋण", "fees ki karza".
+    "loan": ("లోన్", "రుణం", "రుణాలు", "లోను", "लोन", "ऋण", "कर्ज", "कर्जा", "கடன்", "லோன்", "ಸಾಲ", "ಲೋನ್", "വായ്പ",
+             "ലോൺ", "ঋণ", "লোন", "લોન", "ਲੋਨ", "قرض", "لون", "karza", "karz", "runam", "rinam"),
     "when": ("ఎప్పుడు", "कब", "केव्हा", "எப்போது", "ಯಾವಾಗ", "എപ്പോൾ", "কখন", "ક્યારે", "ਕਦੋਂ", "کب", "eppudu",
              "kab", "kevha", "eppo", "yavaga", "eppol", "kokhon", "kyare", "kado"),
 }
@@ -78,10 +81,39 @@ for _concept, _words in _CONCEPTS.items():
 _NATIVE_TERMS.sort(key=lambda kv: -len(kv[0]))
 
 
+# Words students type that the English rules and retrieval would misread (12 Dec 2026 chats): "I car gurinchi
+# cheppandi" is ICAR, not a car (it got the campus vehicle rules); "Bsc agreeculter" is agriculture (it got "not
+# offered"); "icar eppudu vaccination" is Tenglish for "when did ICAR come" ("vachindi"), not a vaccine.
+_ICAR_TYPED = re.compile(r"\b(?:i\s?\.?\s?c\s?\.?\s?a\s?\.?\s?r|iccar|ikar|i\s+car)\b", re.IGNORECASE)
+_CAR_USE = re.compile(r"\b(?:can|could|may|should|will|do|did|have|own|my)\s+i\s+car\b|"
+                      r"\bi\s+car\s+(?:park\w*|pool\w*|allow\w*|licen[cs]e|bring|drive|parking)\b", re.IGNORECASE)
+_AGRI_TYPED = re.compile(r"\bagr[a-z]{0,4}[cs][a-z]{0,3}t[a-z]{0,2}r[a-z]{0,3}\b", re.IGNORECASE)
+_CAME_TYPED = re.compile(r"\bvaccination\b(?=.*\b(?:icar|nirf|naac|nba|rank\w*|accredit\w*|university|sru)\b)|"
+                         r"(?:\b(?:icar|nirf|naac|nba|rank\w*|accredit\w*|eppudu|year)\b.*)\bvaccination\b", re.IGNORECASE)
+
+
+def mentions_icar(message: str) -> bool:
+    """True for "ICAR", "I.C.A.R", "iccar", "I car gurinchi" (not "can I car pool")."""
+    return bool(_ICAR_TYPED.search(message or "")) and not _CAR_USE.search(message or "")
+
+
+def phrase_gloss(message: str) -> list[str]:
+    """English for the phrases above ("ICAR accreditation", "agriculture", "received")."""
+    text = message or ""
+    out = []
+    if mentions_icar(text) and not re.search(r"\bicar\b", text, re.IGNORECASE):
+        out.append("ICAR accreditation")
+    if any(w.lower() != "agriculture" for w in _AGRI_TYPED.findall(text)):
+        out.append("agriculture")
+    if _CAME_TYPED.search(text) and not re.search(r"\b(?:vaccine|camp|doctor|hospital|covid|polio)\b", text, re.I):
+        out.append("received")
+    return out
+
+
 def english_gloss(message: str) -> str:
     """English words for the concepts the message names, in order, without repeats ('' when none / English)."""
     text = message or ""
-    found: list[str] = []
+    found: list[str] = phrase_gloss(text)
     for term, concept in _NATIVE_TERMS:
         if term in text and concept not in found:
             found.append(concept)

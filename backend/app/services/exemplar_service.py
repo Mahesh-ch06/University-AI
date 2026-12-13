@@ -16,6 +16,22 @@ logger = logging.getLogger(__name__)
 
 EXEMPLAR_COLLECTION_NAME = "verified_exemplars"
 
+# Approved answers written before the 2027-28 fee card. An exemplar whose answer carries one of these markers is
+# never offered to the model and is removed at start-up (an admin's own exemplar is touched only if it carries one).
+# "60% aggregate marks in Physics": old cached B.Tech answers said 60% in PCM; the card says 55% for CSE/ECE and
+# 50% for the other branches (owner's 13 Dec 2026 audit).
+OBSOLETE_ANSWER_MARKERS = (
+    "minimum of 50% aggregate marks in Mathematics", "fee card lists fees from 50%", "60% in PCM",
+    "60% aggregate marks in Physics", "minimum of 60% aggregate", "laundry", "₹1,27,500 per semester",
+    "3.70–3.90 lakh", "apply." + "sru.edu.in",
+)
+
+
+def is_obsolete_answer(answer: str | None) -> bool:
+    """True when an approved answer predates the 2027-28 fee card (see OBSOLETE_ANSWER_MARKERS)."""
+    text = answer or ""
+    return any(marker in text for marker in OBSOLETE_ANSWER_MARKERS)
+
 
 class ExemplarService:
     """Manages storage, retrieval, and pruning of verified high-quality answers."""
@@ -101,6 +117,27 @@ class ExemplarService:
             logger.warning("Failed to remove exemplar %s: %s", message_id, e)
             return False
 
+    async def retire_obsolete(self) -> int:
+        """Remove every stored exemplar whose answer predates the 2027-28 fee card. Returns how many went."""
+        collection = self._get_collection()
+        if not collection:
+            return 0
+        try:
+            from app.db.chroma import run_chroma
+
+            got = await run_chroma(collection.get, include=["metadatas"])
+            ids = got.get("ids") or []
+            metas = got.get("metadatas") or []
+            stale = [i for i, m in zip(ids, metas) if is_obsolete_answer((m or {}).get("answer"))]
+            if stale:
+                await run_chroma(collection.delete, ids=stale)
+                logger.info("Retired %d outdated verified exemplar(s).", len(stale))
+            self._exemplar_count = max(0, len(ids) - len(stale))
+            return len(stale)
+        except Exception as e:  # never block start-up on this
+            logger.warning("Could not retire outdated exemplars: %s", e)
+            return 0
+
     async def find_matching_exemplar(
         self,
         query: str,
@@ -150,6 +187,8 @@ class ExemplarService:
                 if dist <= distance_threshold:
                     raw_meta = results["metadatas"][0][0]
                     meta = raw_meta if isinstance(raw_meta, dict) else {}
+                    if is_obsolete_answer(meta.get("answer")):
+                        return None       # an outdated answer is never offered, even before start-up retires it
                     logger.info(
                         "Found matching verified exemplar (dist=%.3f) for query: %s",
                         dist,

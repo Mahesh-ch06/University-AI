@@ -233,7 +233,7 @@ def test_btech_cse_join_and_fee_card():
     assert "B.Tech CSE" in fee_card["title"]
     categories = [item["category"] for item in fee_card["items"]]
     assert any(cat.startswith("Semester 1") for cat in categories)
-    assert any("Enrollment" in cat for cat in categories)
+    assert any("Enrolment" in cat for cat in categories)
 
     # Check Ad card details (media_1794676975023.png reference)
     ad_card = next(c for c in cards if c.get("type") == "application_ad")
@@ -274,10 +274,12 @@ def test_btech_cse_semester_fee_structure():
     from app.services.card_service import BTECH_CSE_SEMESTER_FEE_CARD
     items = {i["category"]: i["amount"] for i in BTECH_CSE_SEMESTER_FEE_CARD["items"]}
     assert items["Semester 1: Tuition"] == items["Semester 2: Tuition"] == "₹1,70,000"
-    assert items["Semester 1: Enrollment fee"] == "₹5,000"
-    assert items["Semester 1: Other fee"] == "₹15,000" and items["Semester 1: Exam fee (Year 1)"] == "₹5,000"
-    assert "Semester 2: Other fee" not in items and "Semester 2: Enrollment fee" not in items
-    assert items["Semester 1 payable"] == "₹1,95,000" and items["Semester 2 payable"] == "₹1,70,000"
+    assert items["Semester 1: Enrolment fee"] == "₹5,000"
+    assert items["Semester 1: Other academic / university charges"] == "₹15,000"
+    # 12 Dec 2026 fee card: the examination fee is charged every semester
+    assert items["Semester 1: Examination fee"] == items["Semester 2: Examination fee"] == "₹2,500"
+    assert "Semester 2: Other academic / university charges" not in items and "Semester 2: Enrolment fee" not in items
+    assert items["Semester 1 payable"] == "₹1,92,500" and items["Semester 2 payable"] == "₹1,72,500"
     assert items["First-year payable"] == "₹3,65,000"
 
 
@@ -292,8 +294,8 @@ def test_btech_cse_fee_without_hostel_does_not_add_hostel():
     assert "B.Tech CSE" in fee_card["title"] and "Hostel" not in fee_card["title"]
     assert not any("Hostel" in item["category"] for item in fee_card["items"])
     item_map = {i["category"]: i["amount"] for i in fee_card["items"]}
-    assert item_map.get("Semester 1 payable") == "₹1,95,000"
-    assert item_map.get("Semester 2 payable") == "₹1,70,000"
+    assert item_map.get("Semester 1 payable") == "₹1,92,500"
+    assert item_map.get("Semester 2 payable") == "₹1,72,500"
 
 
 def test_btech_cse_fee_with_hostel_adds_hostel_per_sem():
@@ -306,10 +308,13 @@ def test_btech_cse_fee_with_hostel_adds_hostel_per_sem():
     fee_card = next(c for c in cards if c.get("type") == "fee_breakdown")
     assert "Hostel" in fee_card["title"]
     item_map = {i["category"]: i["amount"] for i in fee_card["items"]}
-    assert item_map["Semester 1: Hostel (AC, 4-sharing)"] == "₹1,25,000"
+    assert item_map["Semester 1: Hostel (AC, 4-sharing)"] == "₹1,35,000"
+    assert item_map["Semester 1: Hostel registration fee"] == "₹5,000"
     assert item_map["Semester 1: Electricity deposit (hostel)"] == "₹10,000"
-    assert item_map.get("Semester 1 payable") == "₹3,30,000"
-    assert item_map.get("Semester 2 payable") == "₹1,70,000"
+    assert item_map["Semester 1: Caution deposit (hostel, refundable)"] == "₹5,000"
+    # 1,92,500 + 1,35,000 hostel + 5,000 registration + 10,000 AC electricity + 5,000 caution
+    assert item_map.get("Semester 1 payable") == "₹3,47,500"
+    assert item_map.get("Semester 2 payable") == "₹1,72,500"
 
 
 def test_calculate_fee_conditional_hostel():
@@ -318,18 +323,20 @@ def test_calculate_fee_conditional_hostel():
 
     res_no_hostel = calculate_fee(program="btech_cse", hostel="none")
     assert res_no_hostel["has_hostel"] is False and res_no_hostel["hostel"] is None
-    assert res_no_hostel["sem1_total_payable"] == "₹1,95,000"
-    assert res_no_hostel["sem2_total_payable"] == "₹1,70,000"
+    assert res_no_hostel["sem1_total_payable"] == "₹1,92,500"
+    assert res_no_hostel["sem2_total_payable"] == "₹1,72,500"
     assert not any(i["key"] in ("hostel", "electricity_deposit") for i in res_no_hostel["semester_1"]["items"])
 
     res_with_hostel = calculate_fee(program="btech_cse", hostel="ac_4")
-    assert res_with_hostel["has_hostel"] is True and res_with_hostel["hostel"]["per_year"] == "₹1,25,000"
+    assert res_with_hostel["has_hostel"] is True and res_with_hostel["hostel"]["per_year"] == "₹1,35,000"
     s1 = {i["key"]: i["amount"] for i in res_with_hostel["semester_1"]["items"]}
-    assert s1["hostel"] == "₹1,25,000" and s1["electricity_deposit"] == "₹10,000"
-    assert res_with_hostel["sem1_total_payable"] == "₹3,30,000"
-    assert res_with_hostel["sem2_total_payable"] == "₹1,70,000"
-    # the one-time deposit is not repeated in later years
-    assert not any(i["key"] == "electricity_deposit" for y in res_with_hostel["schedule"][1:]
+    assert s1["hostel"] == "₹1,35,000" and s1["electricity_deposit"] == "₹10,000"
+    assert s1["hostel_registration_fee"] == s1["caution_deposit"] == "₹5,000"
+    assert res_with_hostel["sem1_total_payable"] == "₹3,47,500"
+    assert res_with_hostel["sem2_total_payable"] == "₹1,72,500"
+    # the one-time hostel charges are not repeated in later years
+    assert not any(i["key"] in ("electricity_deposit", "hostel_registration_fee", "caution_deposit")
+                   for y in res_with_hostel["schedule"][1:]
                    for s in y["semesters"] for i in s["items"])
 
 

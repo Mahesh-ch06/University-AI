@@ -1,7 +1,7 @@
 # SR University: strengths, faculty and campus visits (checked 17 November 2026)
 
 > Every line below was read on the official pages named in brackets on 17 November 2026.
-> Fees and scholarships are NOT on this page: they come only from the 2027-28 fee circular.
+> Fees and scholarships are NOT on this page: they come only from the 2027-28 fee card.
 
 ## 1. Why SR University: rankings and recognition
 
@@ -14,7 +14,7 @@
 
 ## 2. Placements and careers [sru.edu.in/placements]
 
-- Highest package: 51 LPA. Average package: 6.5 LPA. Top-10-percentile average: 21 LPA.
+- Highest package: 51 LPA (2024; 46.38 LPA in 2025, 49.30 LPA in 2026). Average package: 6.5 LPA. Top-10-percentile average: 21 LPA.
 - 150+ recruiters, 25 industry partners, 1,300+ job offers.
 - Recent offers named on the page include 44 LPA (ServiceNow), 45 LPA, 34.5 LPA, 25 LPA, 19.75 LPA, 16.75 LPA and 14.5 LPA for CSE students.
 - Training: career counselling, aptitude and coding assessments, communication and leadership skills, internships and live projects, industry mentorship and alumni connect.
@@ -56,5 +56,5 @@
 
 ## 8. Fee and scholarship calculator [sru.edu.in/fee-scholarship]
 
-- The official Fee & Scholarship page (https://sru.edu.in/fee-scholarship/) has a scholarship calculator and the 2027-28 fee tables. Its tuition figures match the 2027-28 fee circular.
-- The page also shows an "extra 10% scholarship on all PG programmes" and a "first arrival admission benefit" (Rs 25,000 admission fee waived before 12 April 2026). Neither is on the 2027-28 fee circular, so SRU Buddy does not apply them until the Admissions Office confirms them.
+- The official Fee & Scholarship page (https://sru.edu.in/fee-scholarship/) has a scholarship calculator and the 2027-28 fee tables. Its tuition figures match the 2027-28 fee card.
+- The page also shows an "extra 10% scholarship on all PG programmes" and a "first arrival admission benefit" (Rs 25,000 admission fee waived before 12 April 2026). Neither is on the 2027-28 fee card, so SRU Buddy does not apply them until the Admissions Office confirms them.

@@ -95,12 +95,13 @@ ASPECT_WORDS: Dict[str, tuple] = {
                  "tier 3", "tier-3", "other college", "other universit", "better than", "worth joining"),
     "accreditation": ("accredit", "nba", "icar", "ugc", "naac", "recogni", "approved", "valid degree",
                       "legit", "fake"),
-    "placements": ("placement", "package", "lpa", "salary", "job", "recruit", "compan", "hire", "offer",
+    "placements": ("placement", "package", "lpa", "salary", "job", "recruit", "compan", "hire", "job offer", "offers",
+                   "offer letter",
                    "roi", "return on investment", "worth"),
     "research": ("research", "paper", "publication", "patent", "journal", "phd"),
     "innovation": ("startup", "start-up", "srix", "incubat", "innovation", "entrepreneur"),
     "international": ("international", "abroad", "foreign", "exchange", "collaborat", "partner universit",
-                      "2+2", "3+1", "usa", "new zealand"),
+                      "2+2", "3+1", "usa", "new zealand", "iep", "america"),
     "campus": ("campus", "club", "sport", "fest", "event", "student life", "facilit", "lab", "green", "warangal"),
     "academics": ("curriculum", "industry", "project", "internship", "teaching", "mentor", "skill"),
     "scholarships": ("scholarship", "concession", "discount", "waiver", "afford", "higher", "expensive", "costly"),
@@ -112,6 +113,14 @@ ASPECT_WORDS: Dict[str, tuple] = {
                          "capitation", "eamcet", "eapcet"),
     "transport": ("bus", "buses", "transport", "bus route", "pickup", "pick up", "pick-up", "boarding point",
                   "day scholar", "commute"),
+    # 12 Dec 2026 chats: loan questions got invented bank tie-ups; they now get the PM-Vidyalaxmi fact.
+    "loans": ("loan", "bank loan", "bank tie", "tie up with bank", "tie-up with bank", "tie ups with bank",
+              "tie-ups with bank", "vidyalaxmi", "vidya laxmi", "vidyalakshmi", "vidya lakshmi", "vidhya laxmi",
+              "vidhyalaxmi", "vidhya lakshmi", "vidhyalakshmi", "qhei", "collateral", "interest subvention", "emi ",
+              # docs/94: financial assistance beyond loans, and the native-script gloss "(loan)"
+              "fee reimbursement", "reimbursement", "epass", "e-pass", "e pass", "csis", "pm-usp", "pm usp",
+              "interest subsidy", "financial assistance", "government scheme", "govt scheme",
+              "government scholarship", "govt scholarship", "karza", "karz "),
 }
 _PRECISE_ASPECTS = {"admission_routes", "transport"}
 _WORD = re.compile(r"[a-z0-9+#.]+")
@@ -125,6 +134,33 @@ _BROAD_QUERY = re.compile(
     r"\b(?:highlights?|achievements?|strengths?|special\s+about|unique\s+about|stand\s+out)\b",
     re.IGNORECASE,
 )
+# "Will you recommend me to join SRU?", "should I join SRU?", "is SRU worth joining?", "is SRU a good choice?":
+# the student is deciding whether to join. It is a broad question (the strongest verified facts across aspects),
+# answered directly (Dec 2026: it got no facts and a "which programme?" question instead of an answer).
+_SRU = r"(?:sru|sr\s*u(?:niversity)?|s\.\s*r\.\s*university|this\s+(?:university|college)|your\s+(?:university|college))"
+_JOIN_VERB = (r"(?:join|choose|select|pick|prefer|opt\s+for|go\s+(?:for|to|with)|take\s+admission\s+(?:in|at)|"
+              r"get\s+admission\s+(?:in|at)|study\s+(?:at|in))")
+_JOIN_DECISION = re.compile(
+    r"\b(?:will|would|do|can|could|shall)\s+(?:you|u|ya)\s+(?:recommend|suggest|advise)\s+(?:me\s+)?(?:to\s+)?"
+    r"(?:" + _JOIN_VERB + r"\s+)?" + _SRU + r"\b|"
+    r"\b(?:recommend|suggest)\s+(?:me\s+)?" + _SRU + r"\b|"
+    r"\b(?:should|shall|can|must)\s+i\s+(?:really\s+)?" + _JOIN_VERB + r"\s+" + _SRU + r"\b|"
+    r"\b(?:is|was)\s+(?:it\s+)?(?:joining\s+|choosing\s+)?" + _SRU + r"\s+(?:a\s+|the\s+)?(?:good|right|smart|wise|safe|correct|better)\s+"
+    r"(?:choice|option|decision|idea|college|university|place|move)\b|"
+    r"\b(?:joining|choosing)\s+" + _SRU + r"\s+(?:is\s+)?(?:a\s+)?(?:good|right|wise|smart|correct)\b|"
+    r"\bworth\s+(?:it\s+to\s+)?(?:joining|choosing|join|choose)\s+" + _SRU + r"\b|"
+    r"\b" + _SRU + r"\s+(?:is\s+)?worth\s+(?:it|joining|choosing)\b",
+    re.IGNORECASE,
+)
+
+
+def is_join_decision(question: str) -> bool:
+    """True for "will you recommend me to join SRU?", "should I join SRU?", "is SRU worth joining?" and the like."""
+    q = question or ""
+    # "Why should I choose SRU?" asks for reasons, not a yes or no: it stays a plain broad question.
+    return bool(_JOIN_DECISION.search(q)) and not re.search(r"\bwhy\b", q, re.IGNORECASE)
+
+
 _DEFENSE_QUERY = re.compile(
     r"\b(?:higher|expensive|costly|worth\s+(?:it|joining|the\s+fee)|other\s+(?:universit|colleg)\w*|"
     r"better\s+than|tier[- ]?[23]|too\s+(?:new|young)|warangal|why\s+not)\b",
@@ -147,7 +183,9 @@ def detect_aspects(question: str) -> List[str]:
     q = f" {(question or '').lower()} "
     found = []
     for aspect, words in ASPECT_WORDS.items():
-        positions = [q.find(w) for w in words if w in q]
+        # A word counts only where a word starts: "available" and "syllabus" are not "lab", "frankly" is not "rank".
+        hits = [re.search(r"(?<![a-z0-9])" + re.escape(w), q) for w in words]
+        positions = [m.start() for m in hits if m]
         if positions:
             found.append((min(positions), aspect))
     aspects = [a for _, a in sorted(found)]
@@ -201,7 +239,7 @@ def retrieve(question: str, k: int = 4, exclude: Iterable[str] = (), aspects: Op
                         ranked.append(by_aspect[a].pop(0))
     else:
         if broad is None:
-            broad = bool(_BROAD_QUERY.search(question or ""))
+            broad = bool(_BROAD_QUERY.search(question or "")) or is_join_decision(question)
         if not broad:
             pool = [f for f in pool if score(f) >= 2]    # at least one tag of the fact is in the question
         ordered = sorted(pool, key=lambda f: -score(f))

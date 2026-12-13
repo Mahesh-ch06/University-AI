@@ -107,7 +107,7 @@ SCHOOLS_DATA = [
         "display_name": "School of Engineering",
         "short_name": "School of Engineering",
         "icon": "⚙️",
-        "highlight": "Tier-1 NBA Accredited B.Tech Programs with Smart Robotics & EV Labs",
+        "highlight": "NBA Tier-I accredited B.Tech CSE, ECE, EEE, ME and CE, with Smart Robotics & EV Labs",
         "keywords": ["engineering", "ece", "eee", "mech", "mechanical", "civil", "electronics", "electrical", "iep"],
         "programs": {
             "ug": [
@@ -586,20 +586,24 @@ def build_detailed_fee_card(prog: dict, school: dict, year: str, spec: str | Non
         "formatted_first_year_total": fees.inr(y1["total"]),
         "course_total": plan["course_total"],
         "formatted_course_total": fees.inr(plan["course_total"]) if plan["course_total"] else None,
-        "application_fee": fees.inr(plan["application_fee"]),
         "specialization_fee": fees.inr(ch["specialization_fee"]["amount"]) if key in data.get("schedule", {}).get("specialization_fee_programs", []) else None,
         "formatted_transport": fees.inr(ch["bus"]["amount"]),
         "hostel_options": [
             {"type": fees.HOSTEL_LABELS[k], "fee": v, "formatted": fees.inr(v)} for k, v in hostel.items()
         ],
-        "hostel_note": "Hostel fees are not on the 2027-28 fee circular; the Admissions Office confirms them.",
+        "hostel_note": fees.hostel_increase_note().replace("; later years here use the Year 1 hostel rate", "")
+        or "Hostel fees from the official 2027-28 fee card.",
         "hostel_deposits": [
+            {"label": "Hostel registration fee (one-time)", "amount": ch["hostel_registration_fee"]["amount"],
+             "formatted": fees.inr(ch["hostel_registration_fee"]["amount"])},
             {"label": "Electricity deposit, AC (one-time)", "amount": ch["electricity_deposit"]["ac"],
              "formatted": fees.inr(ch["electricity_deposit"]["ac"])},
             {"label": "Electricity deposit, Non-AC (one-time)", "amount": ch["electricity_deposit"]["non_ac"],
              "formatted": fees.inr(ch["electricity_deposit"]["non_ac"])},
+            {"label": "Caution deposit (one-time, refundable)", "amount": ch["caution_deposit"]["amount"],
+             "formatted": fees.inr(ch["caution_deposit"]["amount"])},
         ],
-        "dining_info": "Meals are included in the hostel fee, served in SRU's 4,000-seat central dining facility.",
+        "dining_info": "Hostellers eat in SRU's 4,000-seat central dining facility.",
         "verified": True,
         "source": data["source"],
     }
@@ -615,12 +619,11 @@ def fee_summary_text(fee_card: dict, lead: str, closing: str) -> str:
              f"{fee_card['tuition']['formatted_semester']} per semester "
              f"(rises by {fee_card['tuition']['yearly_increase']} each year)",
              f"• **Semester 1:** {s1['formatted_total']} (tuition + {extra_text})",
-             f"• **Semester 2:** {s2['formatted_total']} (tuition only)",
+             f"• **Semester 2:** {s2['formatted_total']} (tuition + examination fee)",
              f"• **First year:** {fee_card['formatted_first_year_total']}"]
     if fee_card.get("formatted_course_total"):
         lines.append(f"• **Full course ({fee_card['duration_years']} years):** {fee_card['formatted_course_total']}")
-    lines += [f"• **Application form:** {fee_card['application_fee']}, paid separately when you apply",
-              f"• **Optional:** bus {fee_card['formatted_transport']} a year; hostel by room type", "",
+    lines += [f"• **Optional:** bus {fee_card['formatted_transport']} a year; hostel by room type", "",
               "This is the standard fee before any merit scholarship. " + closing]
     return "\n".join(lines)
 
@@ -656,9 +659,8 @@ def _build_combined_hostel_payload(
         f"**{saved_year}**{name_str} (standard fee; tuition {r['tuition_first_year']} a year, split equally):\n\n"
         f"**Semester 1**\n{lines}\n👉 **Semester 1 payable: {r['sem1_total_payable']}**\n\n"
         f"**Semester 2**: tuition {r['per_semester_after_scholarship']} → **{r['sem2_total_payable']}**\n\n"
-        f"**First year: {r['first_year_total_payable']}** (application form fee {r['application_fee']} is paid separately).\n\n"
-        f"*Hostel fees are not on the fee circular and are confirmed by the Admissions Office. Merit scholarships "
-        f"reduce tuition only.*"
+        f"**First year: {r['first_year_total_payable']}**.\n\n"
+        f"*Hostel fees are from the official {saved_year} fee card. Merit scholarships reduce tuition only.*"
     )
     return {
         "text": reply_text,
@@ -1114,12 +1116,16 @@ def process_fee_flow(
 
             return {
                 "text": (
-                    "Here are the residential hostel charges at SR University (room with meals, per year):\n\n"
+                    "Here are the residential hostel charges at SR University (room with meals, per year, the same "
+                    "for boys and girls; official 2027-28 fee card):\n\n"
                     + "".join(f"• **{fees.HOSTEL_LABELS[k]}**: {fees.inr(v)}/year\n" for k, v in fees.hostel_per_year().items())
-                    + f"\n• Electricity deposit (one-time): {fees.inr(fees.charge_amount('electricity_deposit', 'ac'))} AC / "
-                    f"{fees.inr(fees.charge_amount('electricity_deposit', 'non_ac'))} Non-AC\n\n"
-                    "Meals are served in the 4,000-seat central dining complex, with 24/7 security and wardens. "
-                    "Hostel room fees aren't on the 2027-28 fee circular, so the Admissions Office confirms them."
+                    + f"\n• Paid once: hostel registration {fees.inr(fees.charge_amount('hostel_registration_fee'))}, "
+                    f"electricity deposit {fees.inr(fees.charge_amount('electricity_deposit', 'ac'))} AC / "
+                    f"{fees.inr(fees.charge_amount('electricity_deposit', 'non_ac'))} Non-AC, refundable caution deposit "
+                    f"{fees.inr(fees.charge_amount('caution_deposit'))}\n\n"
+                    + (fees.hostel_increase_note().replace("; later years here use the Year 1 hostel rate", "") + " "
+                       if fees.hostel_increase_note() else "")
+                    + "Hostellers eat in the 4,000-seat central dining complex, with 24/7 security and wardens."
                 ),
                 "cards": [],
                 "suggestions": [
@@ -1154,9 +1160,8 @@ def process_fee_flow(
                     f"• **Year 1, day scholar:** **{day['first_year_total_payable']}** "
                     f"(Semester 1 {day['sem1_total_payable']} + Semester 2 {day['sem2_total_payable']})\n"
                     f"• **Year 1 with a Non-AC 4-sharing hostel:** **{stay['first_year_total_payable']}** "
-                    f"(includes the hostel fee and the one-time electricity deposit)\n"
-                    f"{course}"
-                    f"• Application form {day['application_fee']} is paid separately.\n\n"
+                    f"(includes the hostel fee and the one-time hostel registration fee and deposits)\n"
+                    f"{course}\n"
                     f"Shall I work out your scholarship from your 10+2 marks or entrance rank?"
                 ),
                 "cards": [],

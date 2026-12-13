@@ -114,7 +114,7 @@ def _numbers(obj) -> set[int]:
 
 @lru_cache(maxsize=1)
 def _fee_heads() -> frozenset[int]:
-    """Single fee heads from the circular (other fee, exam fee, bus, hostel room fees...): quoting one is not
+    """Single fee heads from the fee card (other fee, exam fee, bus, hostel room fees...): quoting one is not
     computing money, even when this turn's calculation did not include it. The hostel electricity deposits are left
     out: ₹10,000 is also what the model writes for "enrollment + exam fee" (₹5,000 + ₹5,000)."""
     data = fees.load_data()
@@ -231,6 +231,69 @@ def scrub_tool_names(text: str) -> tuple[str, bool]:
     return out, out != text
 
 
+# A loan figure: "₹7.5 lakh", "up to 10 lakhs", "Rs 4,50,000", "1 crore", "8.5% interest", "interest of 9%".
+_LOAN_FIGURE = re.compile(
+    r"(?:₹|\brs\.?|\binr)\s?(\d[\d,]*(?:\.\d+)?)\s*(lakhs?|lacs?|crores?|cr\b|l\b)?"
+    r"|\b(\d+(?:\.\d+)?)\s*(lakhs?|lacs?|crores?)\b"
+    r"|\b\d+(?:\.\d+)?\s*%[^.\n%]{0,30}\binterest\b|\binterest\b[^.\n%]{0,30}?\d+(?:\.\d+)?\s*%",
+    re.IGNORECASE)
+
+
+def _loan_figure_value(m: re.Match) -> int | None:
+    raw, unit = (m.group(1), m.group(2)) if m.group(1) else (m.group(3), m.group(4))
+    if not raw:
+        return None                       # an interest-rate figure: never kept
+    value = float(raw.replace(",", ""))
+    u = (unit or "").lower()
+    if u.startswith(("lakh", "lac")) or u == "l":
+        value *= 100_000
+    elif u.startswith("cr"):
+        value *= 10_000_000
+    return int(round(value))
+
+
+def _drop_loan_figures(text: str, keep: set[int]) -> tuple[str, list[str]]:
+    """Remove the sentences (or list lines) of a loan answer that state a loan amount, limit or interest rate.
+
+    Kept: only amounts in `keep` (this turn's fee calculation and the fee-card heads). A figure the student typed is
+    not kept either: "you can get your ₹5 lakh" or "with a ₹6 lakh income you qualify" is the limit talk the owner
+    ruled out (13 Dec 2026)."""
+    removed: list[str] = []
+
+    def bad(part: str) -> list[str]:
+        found = []
+        for m in _LOAN_FIGURE.finditer(part):
+            value = _loan_figure_value(m)
+            if value is not None and value in keep:
+                continue
+            found.append(m.group(0).strip())
+        return found
+
+    kept_lines = []
+    for line in text.split("\n"):
+        hits = bad(line)
+        if not hits:
+            kept_lines.append(line)
+            continue
+        if _LIST_LINE.match(line) or line.lstrip().startswith("|"):
+            removed += hits
+            continue
+        prefix = _LINE_PREFIX.match(line).group(0)
+        good = []
+        for sentence in _SENTENCE_END.split(line[len(prefix):]):
+            h = bad(sentence)
+            if h:
+                removed += h
+            else:
+                good.append(sentence)
+        if good and re.search(r"\w", " ".join(good)):
+            kept_lines.append(prefix + " ".join(good))
+    out = "\n".join(kept_lines)
+    if removed and not re.search(r"\w", out):
+        return text, []                   # never send an empty answer; the prompt rule is the first guard
+    return re.sub(r"\n{3,}", "\n\n", out).strip(), removed
+
+
 def check(text: str, *, fee_result: dict | None = None, sources: list | None = None,
           said: str = "", fee_sources: list | None = None) -> tuple[str, list[str]]:
     """(text to send, problems found). `sources`: strings or JSON-able objects verified for this turn.
@@ -262,6 +325,18 @@ def check(text: str, *, fee_result: dict | None = None, sources: list | None = N
         out = _PCT_SCHOLARSHIP.sub(fix, out)
     # what the student typed, with or without a rupee sign ("my budget is 3,00,000")
     typed = _numbers(said)
+    from .education_loans import is_loan_question
+    if is_loan_question(said):
+        # Owner's rule (13 Dec 2026, docs/94): a loan answer states no loan amount, limit, income limit or interest
+        # rate. Only figures from this turn's fee calculation and the single fee-card heads stay.
+        keep = set(_fee_heads())
+        if fee_result and fee_result.get("status") == "ok":
+            keep |= _numbers(fee_result)
+            for src in fee_sources or []:
+                keep |= _numbers(src)
+        out, removed = _drop_loan_figures(out, keep)
+        if removed:
+            problems.append("loan figures removed: " + ", ".join(removed[:5]))
     turn_verified = set(typed)
     for src in list(sources or []) + ([fee_result] if fee_result else []):
         turn_verified |= _amounts(src if isinstance(src, str) else json.dumps(src, ensure_ascii=False, default=str))

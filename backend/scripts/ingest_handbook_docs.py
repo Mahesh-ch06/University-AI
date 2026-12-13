@@ -142,6 +142,20 @@ HANDBOOK_DOCS = [
         "department": "University Library",
         "effective_date": datetime(2025, 4, 1, tzinfo=timezone.utc),
     },
+    {
+        "file": "17_international_engineering_programme_iep_2026.md",
+        "title": "SRU International Engineering Programme (IEP) 2026",
+        "document_type": "brochure",
+        "department": "Admissions & International Affairs",
+        "effective_date": datetime(2026, 12, 12, tzinfo=timezone.utc),
+    },
+    {
+        "file": "18_education_loans_pm_vidyalaxmi.md",
+        "title": "Education Loans and Financial Assistance (PM-Vidyalaxmi, Banks, Government Schemes)",
+        "document_type": "policy",
+        "department": "Admissions & Finance",
+        "effective_date": datetime(2026, 12, 12, tzinfo=timezone.utc),
+    },
 ]
 
 

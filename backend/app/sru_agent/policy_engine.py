@@ -60,12 +60,12 @@ def _synthesize_guided_response(
         ans = (
             "**SR University's standing, in the rankings' own terms:**\n\n"
             "• 🏆 **Research & National Standing**: Times Higher Education (THE) 2027 ranks SRU **#6 in India in Research Quality** "
-            "and **#7 among private universities** nationwide. QS Asia 2027 places SRU **19th among private universities** in India.\n"
+            "and **#7 among private universities** in India (801-1000 band globally). QS Asia 2027 places SRU **19th among private universities** in India (701-710 band).\n"
             "• 🌾 **Pioneering ICAR Accreditation**: The **1st private university in the Telugu States** (Telangana and Andhra Pradesh) "
             "with ICAR accreditation for both its School of Agriculture and its B.Sc. (Hons.) Agriculture programme.\n"
-            "• ⚙️ **Engineering Excellence**: **91st in India** by NIRF 2025 (ranked in the Top 100 for 4 consecutive years) with **NBA Tier-I** accreditation for eligible B.Tech programmes.\n"
-            "• 💼 **Proven Placements**: 100% placement assistance with a **6 to 6.5 LPA average package** and highest offers reaching **₹51 LPA** (Microsoft), "
-            "**₹49.30 LPA** (ServiceNow), and **₹46.38 LPA** (Amazon).\n"
+            "• ⚙️ **Engineering Excellence**: **91st in India** in Engineering by NIRF 2025 (in the Top 100 for 4 consecutive years; **101-150 band** in NIRF's University category) with **NBA Tier-I** accreditation for eligible B.Tech programmes.\n"
+            "• 💼 **Proven Placements**: 100% placement assistance with a **6 to 6.5 LPA average package** and the highest package **₹51 LPA** (Microsoft) in 2024, "
+            "**₹46.38 LPA** (Amazon) in 2025 and **₹49.30 LPA** (ServiceNow) in 2026.\n"
             "• 🚀 **Startups**: **171+ startups** incubated at DST-backed **SRiX incubator** with ₹76+ Cr in funding.\n\n"
             "Which engineering or management program are you looking to explore?"
         )
@@ -76,7 +76,7 @@ def _synthesize_guided_response(
             "At **SR University**, we provide **100% placement assistance** and structured career readiness training for all eligible graduates.\n\n"
             "While final job offers depend on student interview performance, coding proficiency, and academic standing, SRU delivers comprehensive support:\n\n"
             "• 💼 **Recruitment Drives**: 150+ recruiters (including Microsoft, Amazon and ServiceNow) and 1,300+ job offers (university-reported).\n"
-            "• 📊 **Competitive Packages**: **6 to 6.5 LPA** average salary, with highest offers reaching **₹51 LPA**, **₹49.30 LPA**, and **₹46.38 LPA**.\n"
+            "• 📊 **Competitive Packages**: **6 to 6.5 LPA** average salary, with highest offers reaching **₹51 LPA** (2024), **₹46.38 LPA** (2025) and **₹49.30 LPA** (2026).\n"
             "• 🚀 **Entrepreneurship at SRiX**: Prototyping labs and venture funding for student founders.\n\n"
             "Would you like placement stats for a specific engineering branch?"
         )
@@ -115,7 +115,7 @@ def _synthesize_guided_response(
     elif policy.intent_id == "FUTURE_YEAR_FEE":
         ans = (
             f"Official fee structures are formally published for the current **{config.ADMISSION_YEAR} academic session**. "
-            f"For reference, {config.ADMISSION_YEAR} B.Tech CSE base tuition is {_cse()['tuition']} per year, and the fee circular adds "
+            f"For reference, {config.ADMISSION_YEAR} B.Tech CSE base tuition is {_cse()['tuition']} per year, and the fee card adds "
             f"a fixed {_cse()['increase']} a year to tuition in later years (irrespective of scholarship). "
             f"For future projections or official circulars, please confirm with the Admissions Office at **{config.ADMISSIONS_PHONE}**."
         )

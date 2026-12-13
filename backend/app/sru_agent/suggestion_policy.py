@@ -256,7 +256,7 @@ def select(chips, *, message: str, answer: str, options: bool = False, shown_bef
         # action is still not one of them.
         kept = [c for c in dict.fromkeys(chips)
                 if _YES_NO.match(c) or not push(c)[0] or adm_now or asked(subject_words(c))]
-        return kept[:6]
+        return kept[:7]          # e.g. the five rooms on the 12 Dec 2026 fee card, "no hostel", "show my fee"
     seen = {_norm(c) for c in shown_before or ()}
     open_invite = bool(question and _OPEN_INVITE.search(question))
     offered = options_from_question(answer)

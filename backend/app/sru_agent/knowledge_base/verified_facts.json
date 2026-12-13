@@ -1,7 +1,7 @@
 {
-  "version": "2027-28.5",
+  "version": "2027-28.6",
   "academic_year": "2027-28",
-  "last_updated": "2026-12-12T11:00:00Z",
+  "last_updated": "2026-12-12T15:00:00Z",
   "facts": [
     {
       "fact_id": "fact.rankings.the_2027_research",
@@ -74,16 +74,17 @@
       "fact_id": "fact.rankings.nirf_engineering_2025",
       "category": "rankings",
       "academic_year": "2027-28",
-      "statement": "NIRF 2025 ranked SR University 91st in India in the Engineering category, marking 4 consecutive years in India's Top 100 engineering institutions.",
-      "source": "National Institutional Ranking Framework (NIRF) 2025, Ministry of Education, Govt of India",
+      "statement": "NIRF 2025 ranked SR University 91st in India in the Engineering category, marking 4 consecutive years in India's Top 100 engineering institutions, and placed it in the 101-150 rank band in the University category.",
+      "source": "National Institutional Ranking Framework (NIRF) 2025, Ministry of Education, Govt of India; University-category band as printed on the SR University Official Fee Structure & Merit Scholarship fee card 2027-28 (12 Dec 2026)",
       "verification_status": "verified",
       "valid_from": "2025-06-01",
       "valid_until": "2027-06-30",
       "last_audited": "2026-11-23",
       "metadata": {
         "nirf_engineering_rank": 91,
+        "nirf_university_band": "101-150",
         "consecutive_years_top_100": 4,
-        "short": "**NIRF 2025:** **91st in India in Engineering** — Top 100 for four years in a row (98 → 98 → 91)",
+        "short": "**NIRF 2025:** **91st in India in Engineering** — Top 100 for four years in a row (98 → 98 → 91); **101-150 band in the University category**",
         "tags": [
           "nirf",
           "national",
@@ -93,7 +94,9 @@
           "ranked",
           "top 100",
           "india",
-          "government"
+          "government",
+          "university category",
+          "101-150"
         ],
         "aspect": "rankings",
         "priority": 9,
@@ -172,12 +175,12 @@
       "fact_id": "fact.placements.packages_and_averages",
       "category": "placements",
       "academic_year": "2027-28",
-      "statement": "As reported by SR University's Centre for Student Services and Placements (CSSP), the average package is 6 to 6.5 LPA across graduating engineering disciplines (6 LPA in the October 2026 admissions presentation, 6.5 LPA on the university website). The highest offers are ₹51 LPA (Microsoft, Batch 2025), ₹49.30 LPA (ServiceNow, Batch 2027) and ₹46.38 LPA (Amazon, Batch 2026), each listed by SRU as \"including internship\". SRU reports 1,300+ job offers (offers, not students placed) from 150+ recruiters. A median package, the number of students placed and an on-campus / off-campus split are not published.",
+      "statement": "As reported by SR University's Centre for Student Services and Placements (CSSP), the average package is 6 to 6.5 LPA across graduating engineering disciplines (6 LPA in the October 2026 admissions presentation, 6.5 LPA on the university website). The highest package each year: ₹51 LPA in 2024 (Microsoft, Batch 2025), ₹46.38 LPA in 2025 (Amazon, Batch 2026) and ₹49.30 LPA in 2026 (ServiceNow, Batch 2027), each listed by SRU as \"including internship\". SRU reports 1,300+ job offers (offers, not students placed) from 150+ recruiters. A median package, the number of students placed and an on-campus / off-campus split are not published.",
       "source": "Career and placement policy handbook (05); official website facts (11); strengths handbook (12); October 2026 admissions presentation (10). Figures as reported by SR University, not independently audited.",
       "verification_status": "university_reported",
       "valid_from": "2026-07-01",
       "valid_until": "2027-06-30",
-      "last_audited": "2026-12-11",
+      "last_audited": "2026-12-12",
       "metadata": {
         "average_lpa_min": 6.0,
         "average_lpa_max": 6.5,
@@ -186,20 +189,23 @@
           {
             "company": "Microsoft",
             "package_lpa": 51.0,
+            "year": "2024",
             "batch": "2025"
-          },
-          {
-            "company": "ServiceNow",
-            "package_lpa": 49.3,
-            "batch": "2027"
           },
           {
             "company": "Amazon",
             "package_lpa": 46.38,
+            "year": "2025",
             "batch": "2026"
+          },
+          {
+            "company": "ServiceNow",
+            "package_lpa": 49.3,
+            "year": "2026",
+            "batch": "2027"
           }
         ],
-        "short": "**Placements (as reported by SRU):** average **6 to 6.5 LPA**; highest **₹51 LPA (Microsoft)**; 1,300+ offers from 150+ recruiters",
+        "short": "**Placements (as reported by SRU):** highest package **₹51 LPA (2024)**, **₹46.38 LPA (2025)** and **₹49.30 LPA (2026)**; average **6 to 6.5 LPA**; 1,300+ offers from 150+ recruiters",
         "tags": [
           "placement",
           "placements",
@@ -211,7 +217,11 @@
           "amazon",
           "recruiters",
           "offers",
-          "jobs"
+          "jobs",
+          "servicenow",
+          "2024",
+          "2025",
+          "2026"
         ],
         "aspect": "placements",
         "priority": 9,
@@ -219,7 +229,12 @@
         "median_published": false,
         "students_placed_published": false,
         "on_off_campus_split_published": false,
-        "top_offers_listed_including_internship": true
+        "top_offers_listed_including_internship": true,
+        "highest_by_year": {
+          "2024": 51.0,
+          "2025": 46.38,
+          "2026": 49.3
+        }
       }
     },
     {
@@ -328,39 +343,55 @@
       "fact_id": "fact.hostel.dining_and_rooms",
       "category": "hostel",
       "academic_year": "2027-28",
-      "statement": "Hostels offer 3-sharing and 4-sharing AC and Non-AC rooms (₹1,15,000 to ₹1,35,000 a year, room with meals; hostel fees are not on the 2027-28 fee circular and are confirmed by the Admissions Office). Hostel packages include 4 daily meals in the 4,000-seat Mega Dining Hall, Wi-Fi and round-the-clock maintenance.",
-      "source": "Admissions & Hostel Fee Circular 2027-28",
+      "statement": "Hostels (optional, for boys and girls) on the 2027-28 fee card: 4-sharing Non-AC ₹1,20,000, 3-sharing Non-AC ₹1,30,000, 4-sharing AC ₹1,35,000, 3-sharing AC ₹1,45,000 and 2-sharing AC ₹1,60,000 a year. One-time charges: hostel registration fee ₹5,000, electricity deposit ₹5,000 (Non-AC) or ₹10,000 (AC) and a refundable caution deposit ₹5,000. The hostel fee may increase by up to ₹10,000 every year. The approved student-life handbook (24 Nov 2026) says meals are included in the hostel fee: 4 meals a day in the 4,000-seat dining hall.",
+      "source": "SR University Official Tuition Fee Structure & Merit Scholarship, 2027-28 (fee card of 12 Dec 2026; fee_policy_2027_28.json); meals: data/handbook/15_events_clubs_and_student_life_nov2026.md",
       "verification_status": "verified",
-      "valid_from": "2026-10-01",
+      "valid_from": "2026-12-12",
       "valid_until": "2027-10-31",
-      "last_audited": "2026-11-25",
+      "last_audited": "2026-12-12",
       "metadata": {
         "dining_capacity": 4000,
         "meals_per_day": 4,
         "sharing": [
+          "2-sharing AC",
           "3-sharing",
           "4-sharing"
-        ]
+        ],
+        "per_year": {
+          "non_ac_4": 120000,
+          "non_ac_3": 130000,
+          "ac_4": 135000,
+          "ac_3": 145000,
+          "ac_2": 160000
+        },
+        "registration_one_time": 5000,
+        "electricity_deposit": {
+          "non_ac": 5000,
+          "ac": 10000
+        },
+        "caution_deposit_refundable": 5000,
+        "yearly_increase_up_to": 10000
       }
     },
     {
       "fact_id": "fact.fees.btech_cse_base",
       "category": "fees",
       "academic_year": "2027-28",
-      "statement": "For 2027-28, B.Tech CSE tuition is ₹3,40,000 a year, split equally between two semesters (₹1,70,000 each). Semester 1 of Year 1 also has the ₹5,000 enrollment fee, the ₹15,000 other fee (paid in Semester 1 every year) and the ₹5,000 Year-1 exam fee: standard Semester 1 ₹1,95,000, Semester 2 ₹1,70,000, first year ₹3,65,000. Tuition rises by ₹9,000 a year from Year 2, irrespective of scholarship. The application form fee is paid separately.",
-      "source": "SR University Fee Circulation: Official Fee Structure & Merit Scholarship Matrix, 2027-28 (fee_policy_2027_28.json)",
+      "statement": "For 2027-28, B.Tech CSE tuition is ₹3,40,000 a year, split equally between two semesters (₹1,70,000 each). Semester 1 of Year 1 also has the one-time ₹5,000 enrolment fee and the ₹15,000 other academic / university charges (paid in Semester 1 every year), and every semester has the ₹2,500 examination fee: standard Semester 1 ₹1,92,500, Semester 2 ₹1,72,500, first year ₹3,65,000. Tuition rises by ₹9,000 a year from Year 2, irrespective of scholarship.",
+      "source": "SR University Official Tuition Fee Structure & Merit Scholarship, 2027-28 (fee card of 12 Dec 2026; fee_policy_2027_28.json)",
       "verification_status": "verified",
-      "valid_from": "2026-10-01",
+      "valid_from": "2026-12-12",
       "valid_until": "2027-10-31",
-      "last_audited": "2026-11-25",
+      "last_audited": "2026-12-12",
       "metadata": {
         "annual_tuition": 340000,
         "semester_tuition": 170000,
         "escalation_per_year": 9000,
         "enrollment_one_time": 5000,
-        "sem1_standard": 195000,
-        "sem2_standard": 170000,
-        "first_year_standard": 365000
+        "sem1_standard": 192500,
+        "sem2_standard": 172500,
+        "first_year_standard": 365000,
+        "exam_fee_per_semester": 2500
       }
     },
     {
@@ -368,7 +399,7 @@
       "category": "fees",
       "academic_year": "2027-28",
       "statement": "For 2027-28, B.Tech in AI and Robotics tuition is ₹4,00,000 a year (₹2,00,000 tuition per semester), rising by ₹12,000 a year. Merit scholarships up to 40% apply to tuition.",
-      "source": "SR University Fee Circulation: Official Fee Structure & Merit Scholarship Matrix, 2027-28 (fee_policy_2027_28.json)",
+      "source": "SR University Fee Card: Official Fee Structure & Merit Scholarship Matrix, 2027-28 (fee_policy_2027_28.json)",
       "verification_status": "verified",
       "valid_from": "2026-10-01",
       "valid_until": "2027-10-31",
@@ -382,12 +413,12 @@
       "fact_id": "fact.admissions.merit_scholarships",
       "category": "scholarships",
       "academic_year": "2027-28",
-      "statement": "SR University awards merit scholarships of 10% to 40% of tuition (never on other charges): Intermediate 60–64.9% 10%, 65–69.9% 15%, 70–79.9% 20%, 80–91.9% 25%, 92–97.9% 30%, 98%+ 40%; CBSE/ICSE 80–89.9% 25%, 90–94.9% 30%, 95%+ 40%; JEE Main 90–94.5 percentile 30%, 95+ 40%; TG/AP EAPCET rank 1–2000 40%, 2001–8000 30%, 8001–20000 25%.",
-      "source": "SR University Fee Circulation: Official Fee Structure & Merit Scholarship Matrix, 2027-28 (fee_policy_2027_28.json)",
+      "statement": "SR University awards merit scholarships of 10% to 40% of tuition (never on other charges): Intermediate 60–64.9% 10%, 65–69.9% 15%, 70–79.9% 20%, 80–91.9% 25%, 92–97.9% 30%, 98%+ 40%; CBSE/ICSE 60–64.9% 10%, 65–69.9% 15%, 70–79.9% 20%, 80–89.9% 25%, 90–94.9% 30%, 95%+ 40%; JEE Main 50–59.9 percentile 10%, 60–69.9 15%, 70–79.9 20%, 80–89.9 25%, 90–94.5 30%, 95+ 40%; IB 24–29 20%, 30–33 25%, 34–37 30%, 38+ 40%; TG/AP EAPCET rank 1–2000 40%, 2001–8000 30%, 8001–20000 25%. The Chancellor's Merit Scholarship gives 100% of tuition for a JEE Main rank in the top 1,000.",
+      "source": "SR University Official Tuition Fee Structure & Merit Scholarship, 2027-28 (fee card of 12 Dec 2026; fee_policy_2027_28.json)",
       "verification_status": "verified",
-      "valid_from": "2026-10-01",
+      "valid_from": "2026-12-12",
       "valid_until": "2027-10-31",
-      "last_audited": "2026-11-25",
+      "last_audited": "2026-12-12",
       "metadata": {
         "max_merit_percent": 40,
         "slabs": [
@@ -404,24 +435,26 @@
       "fact_id": "fact.admissions.special_concessions_count",
       "category": "scholarships",
       "academic_year": "2027-28",
-      "statement": "SR University provides 20 special-category fee concessions from ₹10,000 to ₹50,000 a year (for example both parents not alive, international sports, children of regular SRU staff, disability above 50%, single parent, defence, sibling at SRU, students from Andhra Pradesh, girl child), subject to verification of credentials.",
-      "source": "SR University Fee Circulation: Official Fee Structure & Merit Scholarship Matrix, 2027-28 (fee_policy_2027_28.json)",
+      "statement": "SR University's 2027-28 fee card lists 15 annual special-category concessions from ₹15,000 to ₹50,000 (for example students who have lost both parents, international-level sports achievers and children of regular SRU employees ₹50,000; students with 50% or above disability ₹20,000; children of defence, CRPF and state police personnel and martyrs, SRU alumni and siblings of current students, students from states other than Telangana and girl students ₹15,000). UG and MBA students can combine at most two (the second only while the overall fee stays within the 40% scholarship band); other PG programmes allow one. Concessions are subject to verification and approval of documents.",
+      "source": "SR University Official Tuition Fee Structure & Merit Scholarship, 2027-28 (fee card of 12 Dec 2026; fee_policy_2027_28.json)",
       "verification_status": "verified",
-      "valid_from": "2026-10-01",
+      "valid_from": "2026-12-12",
       "valid_until": "2027-10-31",
-      "last_audited": "2026-11-25",
+      "last_audited": "2026-12-12",
       "metadata": {
-        "categories_count": 20,
+        "categories_count": 15,
         "max_concession": 50000,
-        "min_concession": 10000
+        "min_concession": 15000,
+        "max_combined_ug_mba": 2,
+        "max_combined_other_pg": 1
       }
     },
     {
       "fact_id": "fact.admissions.eligibility_and_guarantee_policy",
       "category": "admissions",
       "academic_year": "2027-28",
-      "statement": "Minimum marks (2027-28 fee circular): 55% in Intermediate for B.Tech CSE and ECE and their specialisations, 50% for other UG programmes, and 50% in the qualifying degree for PG (subject to confirmation). Meeting the minimum is not a guarantee of admission: admission is merit-based, subject to seat availability and certificate verification, and scores below the minimum are referred to the Admissions Office for verification. SR University never guarantees or reserves seats unconditionally for any score.",
-      "source": "SR University Fee Circulation: Official Fee Structure & Merit Scholarship Matrix, 2027-28 (fee_policy_2027_28.json)",
+      "statement": "Minimum marks (2027-28 fee card): 55% in Intermediate for B.Tech CSE and ECE and their specialisations, 50% for other UG programmes, and 50% in the qualifying degree for PG (subject to confirmation). Meeting the minimum is not a guarantee of admission: admission is merit-based, subject to seat availability and certificate verification, and scores below the minimum are referred to the Admissions Office for verification. SR University never guarantees or reserves seats unconditionally for any score.",
+      "source": "SR University Fee Card: Official Fee Structure & Merit Scholarship Matrix, 2027-28 (fee_policy_2027_28.json)",
       "verification_status": "verified",
       "valid_from": "2026-10-01",
       "valid_until": "2027-10-31",
@@ -551,8 +584,8 @@
     {
       "fact_id": "fact.international.collaborations",
       "category": "international",
-      "statement": "SR University has 80+ international academic collaborations (for example the University of Melbourne, Massey University, University of Otago and Northeastern University), with 3+1 / 2+2 international engineering pathways to US partner universities and 2+2 programmes in New Zealand.",
-      "source": "SR University admissions presentation, 30 Oct 2026 (data/handbook/10_admissions_presentation_oct2026.md)",
+      "statement": "SR University has 80+ international academic collaborations (for example the University of Melbourne, Massey University, University of Otago and Northeastern University), the International Engineering Programme (IEP: B.Tech CSE / ECE, 3+1 or 2+2 with partner universities in the USA) and 2+2 programmes in New Zealand.",
+      "source": "SR University admissions presentation, 30 Oct 2026 (data/handbook/10_admissions_presentation_oct2026.md); IEP brochure 2026 (data/handbook/17_international_engineering_programme_iep_2026.md)",
       "verification_status": "verified",
       "valid_from": "2026-10-30",
       "valid_until": "2027-10-31",
@@ -577,7 +610,62 @@
         "priority": 6
       },
       "academic_year": "2027-28",
-      "last_audited": "2026-11-23"
+      "last_audited": "2026-12-12"
+    },
+    {
+      "fact_id": "fact.international.iep",
+      "category": "international",
+      "statement": "SR University's International Engineering Programme (IEP) lets a student start B.Tech at SR University and finish in the USA, in Computer Science & Engineering or Electronics & Communication Engineering: 3+1 (Years 1–3 at SRU, Year 4 at a partner university in the USA) or 2+2 (Years 1–2 at SRU, Years 3–4 in the USA). The 2026 IEP brochure names UMass Lowell, the University of Missouri and the University of Central Missouri (3+1) and Saint Louis University and the University of New Haven (2+2), described as ABET-accredited partners, with the opportunity to earn a US Bachelor's or Master's degree; merit scholarship available. Tuition at SRU on the 2027-28 fee card is ₹3,40,000 a year (rising ₹10,000 a year); fees in the USA are not stated and are confirmed by the Admissions Office.",
+      "source": "SR University IEP brochure 2026 (data/handbook/17_international_engineering_programme_iep_2026.md); 2027-28 fee card of 12 Dec 2026 (fee_policy_2027_28.json, btech_iep)",
+      "verification_status": "verified",
+      "valid_from": "2026-12-12",
+      "valid_until": "2027-10-31",
+      "metadata": {
+        "short": "**International Engineering Programme (IEP):** B.Tech CSE / ECE, start at SRU and finish in the USA (3+1 or 2+2)",
+        "tags": [
+          "iep",
+          "international engineering",
+          "international engineering programme",
+          "international engineering program",
+          "usa",
+          "us",
+          "america",
+          "3+1",
+          "2+2",
+          "study abroad",
+          "abroad",
+          "finish in usa",
+          "umass",
+          "umass lowell",
+          "mizzou",
+          "missouri",
+          "central missouri",
+          "saint louis",
+          "new haven",
+          "abet",
+          "twinning",
+          "transfer"
+        ],
+        "aspect": "international",
+        "priority": 7,
+        "partners_3_plus_1": [
+          "University of Massachusetts Lowell",
+          "University of Missouri",
+          "University of Central Missouri"
+        ],
+        "partners_2_plus_2": [
+          "Saint Louis University",
+          "University of New Haven"
+        ],
+        "courses": [
+          "B.S. Computer Science & Engineering",
+          "B.S. Electronics & Communication Engineering"
+        ],
+        "tuition_at_sru_per_year": 340000,
+        "yearly_increase": 10000
+      },
+      "academic_year": "2027-28",
+      "last_audited": "2026-12-12"
     },
     {
       "fact_id": "fact.campus.life",
@@ -645,13 +733,13 @@
     {
       "fact_id": "fact.scholarships.merit_summary",
       "category": "scholarships",
-      "statement": "SR University offers merit scholarships of 10% to 40% of tuition based on Intermediate/board marks, JEE Main percentile, EAPCET rank or IB score, plus 20 special-category concessions.",
-      "source": "SR University Fee Circulation: Official Fee Structure & Merit Scholarship Matrix, 2027-28 (fee_policy_2027_28.json)",
+      "statement": "SR University offers merit scholarships of 10% to 40% of tuition based on Intermediate/board marks, JEE Main percentile, EAPCET rank or IB score, the Chancellor's Merit Scholarship (100% of tuition for a JEE Main rank in the top 1,000), plus 15 special-category concessions.",
+      "source": "SR University Official Tuition Fee Structure & Merit Scholarship, 2027-28 (fee card of 12 Dec 2026; fee_policy_2027_28.json)",
       "verification_status": "verified",
-      "valid_from": "2026-11-01",
+      "valid_from": "2026-12-12",
       "valid_until": "2027-10-31",
       "metadata": {
-        "short": "**Scholarships:** 10%–40% merit scholarships on tuition, plus 20 special concessions",
+        "short": "**Scholarships:** 10%–40% merit scholarships on tuition, plus 15 special concessions",
         "tags": [
           "scholarship",
           "scholarships",
@@ -666,7 +754,7 @@
         "priority": 6
       },
       "academic_year": "2027-28",
-      "last_audited": "2026-11-25"
+      "last_audited": "2026-12-12"
     },
     {
       "fact_id": "fact.unverified.placement_rate_95",
@@ -691,7 +779,7 @@
       "category": "admissions",
       "academic_year": "2027-28",
       "statement": "Regular undergraduate admission at SR University, including direct admission and the management quota, is based on 10+2 / Intermediate marks and seat availability; a separate SRU entrance exam is not required for it. Entrance results are not admission requirements for these routes: TG EAPCET (formerly TS EAMCET) or AP EAPCET rank, JEE Main percentile, state board (TG/AP Intermediate), CBSE or IB results are used to work out the merit scholarship slab, and the better result counts. Ph.D. admission has its own written eligibility test (UGC-NET, CSIR-NET, GATE, CEED and SET holders are exempt), and B.Tech lateral entry follows its own rules.",
-      "source": "Verified facts handbook (09, ADM-001: Direct / Management Quota); 2027-28 fee circular merit scholarship matrix (fee_policy_2027_28.json slab_sets); Ph.D. regulations handbook (03)",
+      "source": "Verified facts handbook (09, ADM-001: Direct / Management Quota); 2027-28 fee card merit scholarship matrix (fee_policy_2027_28.json slab_sets); Ph.D. regulations handbook (03)",
       "verification_status": "verified",
       "valid_from": "2026-10-01",
       "valid_until": "2027-10-31",
@@ -736,14 +824,14 @@
       "fact_id": "fact.admissions.management_quota",
       "category": "admissions",
       "academic_year": "2027-28",
-      "statement": "SR University offers admission under the management quota. Management quota admission is based on 10+2 / Intermediate marks and seat availability, like direct admission. The 2027-28 fee circular does not list a separate management quota fee, donation or seat count, so none should be stated; the Admissions Office confirms seat availability for a programme.",
-      "source": "Verified facts handbook (09, ADM-001: Direct / Management Quota); 2027-28 fee circular (no separate management quota charge listed)",
+      "statement": "SR University offers admission under the management quota. Management quota admission is based on 10+2 / Intermediate marks and seat availability, like direct admission. The 2027-28 fee card does not list a separate management quota fee, donation or seat count, so none should be stated; the Admissions Office confirms seat availability for a programme.",
+      "source": "Verified facts handbook (09, ADM-001: Direct / Management Quota); 2027-28 fee card (no separate management quota charge listed)",
       "verification_status": "verified",
       "valid_from": "2026-10-01",
       "valid_until": "2027-10-31",
       "last_audited": "2026-12-11",
       "metadata": {
-        "short": "**Management quota:** offered; based on 10+2 marks and seat availability, no separate fee or donation on the circular",
+        "short": "**Management quota:** offered; based on 10+2 marks and seat availability, no separate fee or donation on the fee card",
         "tags": [
           "management quota",
           "management seat",
@@ -768,8 +856,8 @@
       "fact_id": "fact.admissions.lateral_entry",
       "category": "admissions",
       "academic_year": "2027-28",
-      "statement": "B.Tech Lateral Entry is for eligible diploma holders: they join the second year of B.Tech and complete the degree in 3 years (6 semesters). As stated by SR University's admissions team, a qualifying ECET rank is required for lateral entry, so admission through lateral entry without ECET is not confirmed. Lateral entry students pay the same B.Tech tuition and are eligible for the same concessions, plus a lateral entry concession of ₹15,000 a year on the 2027-28 fee circular. The minimum diploma marks, which diploma branches map to which B.Tech branches, which ECET is accepted and the documents needed are confirmed by the Admissions Office.",
-      "source": "2027-28 fee circular (Lateral Entry Students ₹15,000 concession); programme structure handbook (02: B.Tech Lateral Entry, 6 semesters); SR University admissions team review of SRU Buddy (Dec 2026) for the ECET requirement",
+      "statement": "B.Tech Lateral Entry is for eligible diploma holders: they join the second year of B.Tech and complete the degree in 3 years (6 semesters). As stated by SR University's admissions team, a qualifying ECET rank is required for lateral entry, so admission through lateral entry without ECET is not confirmed. Lateral entry students pay the same B.Tech tuition and are eligible for the same concessions, plus a lateral entry concession of ₹15,000 a year on the 2027-28 fee card. The minimum diploma marks, which diploma branches map to which B.Tech branches, which ECET is accepted and the documents needed are confirmed by the Admissions Office.",
+      "source": "2027-28 fee card (Lateral Entry Students ₹15,000 concession); programme structure handbook (02: B.Tech Lateral Entry, 6 semesters); SR University admissions team review of SRU Buddy (Dec 2026) for the ECET requirement",
       "verification_status": "university_reported",
       "valid_from": "2026-12-11",
       "valid_until": "2027-10-31",
@@ -809,8 +897,8 @@
       "fact_id": "fact.admissions.refund_on_cancellation",
       "category": "admissions",
       "academic_year": "2027-28",
-      "statement": "As stated by SR University, its admission policy does not provide a refund when a student cancels an admission. The 2027-28 fee circular does not publish a refund schedule. A student who is thinking of cancelling should confirm their case with the Admissions Office in writing before paying or withdrawing; any refund that applicable regulations require is handled by the Admissions Office. Separately, the transport service gives no refund for unused months if a student opts out mid-year.",
-      "source": "SR University admissions team review of SRU Buddy (Dec 2026); 2027-28 fee circular (no refund schedule); campus life handbook (01, Transportation Services: no refund for unused portions)",
+      "statement": "As stated by SR University, its admission policy does not provide a refund when a student cancels an admission. The 2027-28 fee card does not publish a refund schedule. A student who is thinking of cancelling should confirm their case with the Admissions Office in writing before paying or withdrawing; any refund that applicable regulations require is handled by the Admissions Office. Separately, the transport service gives no refund for unused months if a student opts out mid-year.",
+      "source": "SR University admissions team review of SRU Buddy (Dec 2026); 2027-28 fee card (no refund schedule); campus life handbook (01, Transportation Services: no refund for unused portions)",
       "verification_status": "university_reported",
       "valid_from": "2026-12-11",
       "valid_until": "2027-10-31",
@@ -842,14 +930,14 @@
       "fact_id": "fact.campus.transport",
       "category": "campus_life",
       "academic_year": "2027-28",
-      "statement": "SR University runs buses Monday to Friday across Warangal, Hanamkonda and Kazipet and to Karimnagar, Husnabad, Jammikunta and Huzurabad. Buses leave their starting points at 7:30 AM; for the evening return the transport section gives 5:40 PM and the campus timings section gives 5:00 PM, so the transport office confirms the time. The 2027-28 fee circular lists the bus at ₹30,000 a year; it is optional and the circular does not list route-wise charges. There is no refund for unused months if a student opts out mid-year, and day scholars board and get off only at designated points. Transport queries and complaints: transport@sru.edu.in.",
-      "source": "Campus life handbook (01: Transportation Services; College Bus Timings); 2027-28 fee circular (Bus ₹30,000)",
+      "statement": "SR University runs buses Monday to Friday across Warangal, Hanamkonda and Kazipet and to Karimnagar, Husnabad, Jammikunta and Huzurabad. Buses leave their starting points at 7:30 AM; for the evening return the transport section gives 5:40 PM and the campus timings section gives 5:00 PM, so the transport office confirms the time. The 2027-28 fee card lists the bus at ₹30,000 a year; it is optional and the fee card does not list route-wise charges. There is no refund for unused months if a student opts out mid-year, and day scholars board and get off only at designated points. Transport queries and complaints: transport@sru.edu.in.",
+      "source": "Campus life handbook (01: Transportation Services; College Bus Timings); 2027-28 fee card (Bus ₹30,000)",
       "verification_status": "verified",
       "valid_from": "2026-10-01",
       "valid_until": "2027-10-31",
       "last_audited": "2026-12-11",
       "metadata": {
-        "short": "**University bus:** Mon–Fri, tri-cities + Karimnagar, Husnabad, Jammikunta, Huzurabad; ₹30,000/yr on the circular (optional)",
+        "short": "**University bus:** Mon–Fri, tri-cities + Karimnagar, Husnabad, Jammikunta, Huzurabad; ₹30,000/yr on the fee card (optional)",
         "tags": [
           "bus",
           "buses",
@@ -879,6 +967,255 @@
           "evening departure time",
           "registration process"
         ]
+      }
+    },
+    {
+      "fact_id": "fact.finance.pm_vidyalaxmi",
+      "category": "fees",
+      "academic_year": "2027-28",
+      "statement": "PM-Vidyalaxmi is a Government of India (Ministry of Education) education loan scheme, approved by the Union Cabinet on 6 November 2024 and run through banks. A student admitted on merit to an eligible institution (a Quality Higher Education Institution, chosen every year from the latest NIRF rankings) can apply for a bank education loan with no collateral and no guarantor, covering tuition and other course expenses. The Government gives lenders a 75% credit guarantee on these loans; the guarantee protects the bank and does not reduce what the student repays. Eligible students from lower-income families can also get interest subvention during the moratorium (course period plus one year) under the scheme's rules, if they do not get another government scholarship, interest subvention or fee reimbursement. The bank decides the loan amount from the fee structure and its own assessment; loan amounts, loan limits and income limits are not quoted here (the bank and the portal give them). Banks state that management-quota admissions are not eligible. Students apply on the PM-Vidyalaxmi portal (https://pmvidyalaxmi.co.in/). SR University, Warangal (AISHE code U-1318) appears in the eligible-institution (QHEI) lists that banks publish under PM-Vidyalaxmi (for example State Bank of India's list of October 2026); SR University reports that it is also in Punjab National Bank's eligible-institution list dated 2 December 2026. Being on the list makes a student eligible to apply, not certain to get a loan: the bank decides the loan, the amount and the interest rate. SR University does not sanction loans and has no verified loan tie-up with any bank.",
+      "source": "Government of India, Ministry of Education: PIB release PRID 2071134 (6 Nov 2024), PM-Vidyalaxmi Scheme Guidelines, PIB document of July 2026; PM-Vidyalaxmi portal; QHEI lists published by banks (SBI, Oct 2026; Indian Bank, Indian Overseas Bank, Canara Bank); PNB list of 2 Dec 2026 as reported by SR University. Handbook 18.",
+      "verification_status": "verified",
+      "valid_from": "2026-12-12",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-12-12",
+      "metadata": {
+        "short": "**PM-Vidyalaxmi (Govt of India):** collateral-free, guarantor-free education loans for eligible students, with a 75% government-backed credit guarantee to lenders; SR University is an eligible institution; apply at pmvidyalaxmi.co.in",
+        "tags": [
+          "loan",
+          "loans",
+          "education loan",
+          "bank loan",
+          "vidyalaxmi",
+          "vidyalakshmi",
+          "pm vidyalaxmi",
+          "vidya laxmi",
+          "vidya lakshmi",
+          "qhei",
+          "collateral",
+          "guarantor",
+          "guarantee",
+          "interest subvention",
+          "subsidy",
+          "eligible",
+          "eligibility",
+          "lakh",
+          "income",
+          "moratorium",
+          "management quota"
+        ],
+        "aspect": "loans",
+        "priority": 8,
+        "scheme": "PM-Vidyalaxmi",
+        "scheme_terms": {
+          "credit_guarantee_percent": 75,
+          "merit_admission_only": true,
+          "management_quota_eligible": false
+        },
+        "qhei_listings": [
+          {
+            "bank": "State Bank of India",
+            "list": "1,451 institutions",
+            "published": "October 2026",
+            "category": "PMVL-Uday",
+            "status": "verified"
+          },
+          {
+            "bank": "Indian Overseas Bank",
+            "list": "1,032 and 1,425 institutions",
+            "status": "verified"
+          },
+          {
+            "bank": "Indian Bank",
+            "list": "904 institutions",
+            "status": "verified"
+          },
+          {
+            "bank": "Canara Bank",
+            "list": "902 institutions",
+            "status": "verified"
+          },
+          {
+            "bank": "Punjab National Bank",
+            "list": "eligible institutions",
+            "published": "2 December 2026",
+            "status": "university_reported"
+          }
+        ],
+        "sru_bank_tie_up_verified": false,
+        "aishe_code": "U-1318",
+        "sources": [
+          {
+            "name": "PIB: Cabinet approves PM-Vidyalaxmi (PRID 2071134, 6 Nov 2024)",
+            "url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2071134"
+          },
+          {
+            "name": "PM-Vidyalaxmi Scheme Guidelines, Ministry of Education",
+            "url": "https://education.gov.in/sites/upload_files/mhrd/files/document-reports/PM_Vidyalaxmi_Scheme_Guidelines.pdf"
+          },
+          {
+            "name": "PM-Vidyalaxmi portal",
+            "url": "https://pmvidyalaxmi.co.in/"
+          },
+          {
+            "name": "SBI: list of 1,451 institutions under PM-Vidyalaxmi",
+            "url": "https://sbi.bank.in/documents/16012/76857/07102026_Annexure+1+-+List+of+QHEIs+under+PM-Vidyalaxmi+Scheme.pdf"
+          }
+        ],
+        "verified_on": "2026-12-12",
+        "needs_admin_confirmation": [
+          "documents SRU issues for a bank loan",
+          "any SRU bank tie-up",
+          "a copy of PNB's list dated 2 December 2026"
+        ],
+        "answer_policy": "No loan amounts, loan limits or income limits in answers (owner, 13 Dec 2026)."
+      }
+    },
+    {
+      "fact_id": "fact.finance.bank_loan_options",
+      "category": "fees",
+      "academic_year": "2027-28",
+      "statement": "Any bank can be approached for an education loan to study at SR University: the student visits the nearest branch with the SR University admission or offer letter and the official fee structure. Examples of banks that offer education loans are public sector banks (State Bank of India, Punjab National Bank, Union Bank of India, Canara Bank, Bank of Baroda, Indian Bank, Central Bank of India) and private sector banks (HDFC Bank, ICICI Bank, Axis Bank and others). These are examples only: SR University has no verified loan tie-up or partnership with any bank, and naming a bank does not mean it has approved a loan for SRU students. Each bank sets its own interest rate, processing fee, documents and approval time.",
+      "source": "Handbook 18 (education loans); SR University has confirmed no bank partnership in its records as of 12 Dec 2026.",
+      "verification_status": "verified",
+      "valid_from": "2026-12-12",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-12-12",
+      "metadata": {
+        "short": "**Bank loans:** approach any bank branch with your SRU admission letter and fee structure; no SRU bank tie-up is verified, and each bank sets its own rate and terms",
+        "tags": [
+          "bank",
+          "banks",
+          "which bank",
+          "sbi",
+          "pnb",
+          "canara",
+          "union bank",
+          "bank of baroda",
+          "indian bank",
+          "central bank",
+          "hdfc",
+          "icici",
+          "axis",
+          "tie-up",
+          "tie up",
+          "partner",
+          "nationalised",
+          "nationalized",
+          "private bank",
+          "branch",
+          "interest rate"
+        ],
+        "aspect": "loans",
+        "priority": 6,
+        "public_sector_examples": [
+          "State Bank of India",
+          "Punjab National Bank",
+          "Union Bank of India",
+          "Canara Bank",
+          "Bank of Baroda",
+          "Indian Bank",
+          "Central Bank of India"
+        ],
+        "private_sector_examples": [
+          "HDFC Bank",
+          "ICICI Bank",
+          "Axis Bank"
+        ],
+        "sru_bank_tie_up_verified": false,
+        "verified_on": "2026-12-12"
+      }
+    },
+    {
+      "fact_id": "fact.finance.government_assistance",
+      "category": "scholarships",
+      "academic_year": "2027-28",
+      "statement": "Other government help depends on the student's own eligibility. PM-USP Central Sector Interest Subsidy (CSIS), Ministry of Education: full interest subsidy during the moratorium on education loans for students from lower-income families (within the scheme's income limit) studying technical or professional courses at approved NAAC-accredited institutions or NBA-accredited programmes; not available to a student who gets another central or state scholarship or fee reimbursement. Telangana ePASS (https://telanganaepass.cgg.gov.in/) handles post-matric scholarships and reimbursement of tuition fee for eligible SC, ST, BC, EBC, minority and differently abled students within the government's income limits; eligibility depends on domicile, category, income, course and admission route (management-quota seats are generally not eligible). Whether a seat at SR University qualifies for Telangana fee reimbursement has not been verified: the Admissions Office and the ePASS portal confirm it. Students from other states check their own state's scholarship portal. Government benefits often cannot be combined: check the rules of each scheme. Income limits and loan limits are not quoted here: the scheme portals give them.",
+      "source": "Ministry of Education: PM-USP CSIS (myscheme.gov.in, PIB document of July 2026); Telangana ePASS portal; Handbook 18. Telangana income limits and private-university coverage differ between sources and are not stated.",
+      "verification_status": "verified",
+      "valid_from": "2026-12-12",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-12-12",
+      "metadata": {
+        "short": "**Other financial assistance:** PM-USP CSIS (full loan interest subsidy during the moratorium for eligible lower-income families); Telangana ePASS scholarships and fee reimbursement for eligible categories (SRU coverage to be confirmed)",
+        "tags": [
+          "fee reimbursement",
+          "reimbursement",
+          "epass",
+          "e-pass",
+          "ts epass",
+          "telangana",
+          "scholarship",
+          "government scholarship",
+          "government",
+          "state",
+          "csis",
+          "pm-usp",
+          "pm usp",
+          "interest subsidy",
+          "financial assistance",
+          "financial aid",
+          "sc",
+          "st",
+          "bc",
+          "ebc",
+          "minority",
+          "income",
+          "caste"
+        ],
+        "aspect": "loans",
+        "priority": 6,
+        "sources": [
+          {
+            "name": "myScheme: PM-USP CSIS",
+            "url": "https://myscheme.gov.in/schemes/pm-uspycsiss"
+          },
+          {
+            "name": "Telangana ePASS",
+            "url": "https://telanganaepass.cgg.gov.in/"
+          },
+          {
+            "name": "Ministry of Education",
+            "url": "https://www.education.gov.in/"
+          }
+        ],
+        "verified_on": "2026-12-12",
+        "needs_admin_confirmation": [
+          "whether SR University seats are covered by Telangana fee reimbursement (RTF)"
+        ],
+        "answer_policy": "No loan amounts, loan limits or income limits in answers (owner, 13 Dec 2026)."
+      }
+    },
+    {
+      "fact_id": "fact.finance.loan_documents",
+      "category": "fees",
+      "academic_year": "2027-28",
+      "statement": "Documents commonly asked for an education loan: the university admission or offer letter, the official fee structure, academic marksheets, identity and address proof, the parent's or co-applicant's documents where needed, and an income certificate where a scheme needs one. Each bank and scheme sets its own list. SR University issues admission letters and fee structures; the Admissions Office (833 100 3030, info@sru.edu.in) confirms which letters it gives for a loan. Documents go to the bank or the PM-Vidyalaxmi portal, never into a chat.",
+      "source": "Handbook 18 (education loans); PM-Vidyalaxmi portal.",
+      "verification_status": "verified",
+      "valid_from": "2026-12-12",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-12-12",
+      "metadata": {
+        "short": "**Loan documents:** admission/offer letter, fee structure, marksheets, ID and address proof, parent/co-applicant documents and income certificate where needed; the bank decides the list",
+        "tags": [
+          "documents",
+          "document",
+          "papers",
+          "certificate",
+          "income certificate",
+          "admission letter",
+          "offer letter",
+          "fee structure",
+          "marksheet",
+          "how to apply",
+          "apply",
+          "process",
+          "steps"
+        ],
+        "aspect": "loans",
+        "priority": 5,
+        "verified_on": "2026-12-12"
       }
     }
   ],

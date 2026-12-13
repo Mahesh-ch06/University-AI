@@ -19,19 +19,19 @@ A campus where every step connects with nature and every breath brings a spark o
 
 ## 2. National & Global Accreditations & Rankings
 
-India’s youngest and only private university in Telangana to achieve top national and global ranks:
+SR University describes itself as India’s youngest and only private university in Telangana to achieve top national and global ranks. Its rankings and accreditations:
 
 * **NIRF (National Institutional Ranking Framework)**:
   - Ranked **91st in India** in the Engineering category (NIRF).
   - Maintained top 100 ranks consistently for four consecutive years.
 * **NBA (National Board of Accreditation)**:
-  - All B.Tech programs hold prestigious **Tier 1 accreditation** from the National Board of Accreditation.
+  - **NBA Tier-I accredited** B.Tech programmes: CSE, ECE, EEE, ME and CE. This is a programme accreditation, not a university tier.
 * **ICAR (Indian Council of Agricultural Research)**:
   - The School of Agriculture received official **ICAR accreditation**, making SR University the **first private university in the Telugu States** (Telangana & Andhra Pradesh) to receive ICAR accreditation.
 * **QS Asia University Rankings 2027**:
-  - Globally, SR University ranks **19th among India's State Private Universities** in QS Asia 2027.
+  - Ranked **19th among private universities in India** (701–710 rank band) in the QS World University Rankings: Asia 2027.
 * **Times Higher Education (THE) World University Rankings 2027**:
-  - Ranked **7th in India** in THE World University Rankings 2027.
+  - Ranked **7th among private universities in India** (801–1000 rank band) in the THE World University Rankings 2027.
   - Ranked **6th in India in Research Quality**.
 
 ---
@@ -77,9 +77,9 @@ Campus life stays vibrant through an active blend of learning, sports, and cultu
 SR University's Career Guidance Cell helps students identify their interests, passions, and core strengths. Through industry-oriented training, technical skill development, mock assessments, and practical capstone projects, students prepare for top-tier careers.
 
 * **Highest Placement Packages (Three Consecutive Batches)**:
-  - **2025 Batch**: **51 LPA** achieved at **Microsoft**.
-  - **2026 Batch**: **46.38 LPA** secured at **Amazon**.
-  - **2027 Batch**: **49.3 LPA** achieved at **ServiceNow**.
+  - **2024 (2025 Batch)**: **51 LPA** achieved at **Microsoft**.
+  - **2025 (2026 Batch)**: **46.38 LPA** secured at **Amazon**.
+  - **2026 (2027 Batch)**: **49.30 LPA** achieved at **ServiceNow**.
 * **Marquee Global Recruiters**:
   - Microsoft, Amazon, ServiceNow, Salesforce, PayPal, JPMorgan Chase, Cisco, Accenture, Cognizant, and Flipkart.
 * **Total Recruitment Offers**:

@@ -3,15 +3,16 @@
 When a student mentions financial difficulty or high fees (e.g. "i can't afford that much fee",
 "too expensive", "financial problem"):
 1. Reassures the student warmly by name ({user_name}).
-2. Explains that SR University offers up to 40% merit scholarships, 20 special-category concessions,
-   and semester-wise payment.
+2. Explains that SR University offers up to 40% merit scholarships, the special-category concessions on the
+   fee card, and semester-wise payment.
 3. Promises: "I will be asking you some questions, answer them, and at last I will let you know your
    final net fee after all concessions and deductions."
 4. Guides the student through:
    - Step 1: Course & Academic Score (10+2 marks % or entrance rank).
    - Step 2: Checking the official special-category concessions.
    - Step 3: Consolidated net fee calculation (merit + special concessions deduction),
-     explaining semester-wise payment; loans are referred to the Admissions Office (not on the fee circular).
+     explaining semester-wise payment; loans point to the Government's PM-Vidyalaxmi scheme (banks decide; no SRU
+     bank tie-up is verified) and instalments to the Admissions Office.
 """
 
 from __future__ import annotations
@@ -64,25 +65,25 @@ _CONCESSION_KEYWORDS = {
     'staff_child': ['staff child', 'employee child', 'faculty child', 'sru employee'],
     'disability': ['disability', 'pwd', 'handicap', 'handicapped', 'differently abled', 'physical disability'],
     'single_parent': ['single parent', 'divorce', 'divorced', 'single mother', 'single father', 'only mother', 'only father'],
-    'defence': ['defence', 'defense', 'crpf', 'martyr', 'army', 'navy', 'air force', 'paramilitary', 'soldier', 'armed forces'],
-    'sibling': ['sibling', 'brother', 'sister', 'sibling at sru', 'studying at sru'],
-    'andhra_pradesh': ['andhra', 'ap resident', 'andhra pradesh', 'from ap', 'from andhra'],
-    'girl_child_outside_telangana': ['girl outside telangana', 'girl student outside', 'girl non ts', 'non-ts girl'],
+    'defence': ['defence', 'defense', 'crpf', 'martyr', 'army', 'navy', 'air force', 'paramilitary', 'soldier',
+                'armed forces', 'police', 'state police', 'police personnel', 'cop'],
+    'alumni': ['alumni', 'alumnus', 'sibling', 'brother', 'sister', 'sibling at sru', 'studying at sru'],
+    'girl_child_outside_telangana': ['girl outside telangana', 'girl student outside', 'girl non ts', 'non-ts girl',
+                                     'girl from other state', 'girl student from other state'],
     'only_girl_child_telangana': ['only girl child', 'girl child telangana', 'girl child ts', 'single girl child'],
     'sports_national': ['national sports', 'sports national', 'national level', 'state sports', 'athlete', 'sports'],
-    'state_police': ['police', 'state police', 'police personnel', 'cop'],
     'sr_junior_college': ['sr junior college', 'sr college', 'sr junior'],
-    'alumni': ['alumni', 'alumnus'],
     'ncc_c': ['ncc', 'ncc c', "ncc 'c'"],
-    'padma_gallantry': ['padma', 'gallantry', 'j&k migrant', 'kashmiri migrant', 'migrant'],
-    'non_local': ['other states', 'outside telangana and andhra', 'non local', 'north india', 'other state'],
+    'padma_gallantry': ['padma', 'gallantry', 'j&k migrant', 'kashmiri migrant', 'migrant', 'president award',
+                        'president awardee'],
+    'non_local': ['other states', 'outside telangana', 'non local', 'north india', 'other state', 'andhra',
+                  'andhra pradesh', 'ap resident', 'from ap', 'from andhra'],
     'lateral_entry': ['lateral entry', 'ecet', 'diploma'],
-    'international': ['international student', 'foreign student', 'nri'],
 }
 
 
 def _official_categories() -> list[dict]:
-    """The circular's concessions a student can claim, with the keywords students use for them."""
+    """The fee card's concessions a student can claim, with the keywords students use for them."""
     out = []
     for c in fees.load_data().get("special_concessions", []):
         if c.get("selectable", True):
@@ -107,11 +108,10 @@ def match_all_special_concessions(message: str) -> list[dict]:
     matched = []
     seen_keys = set()
     cats = {c["key"]: c for c in _official_categories()}
-    # where the student lives: "I'm from Delhi" -> students from outside TG and AP; "from AP" -> Andhra Pradesh
+    # where the student lives: "I'm from Delhi" or "from AP" -> students from states other than Telangana
     from . import compound
-    if re.search(r"\b(?:from|in|live\s+in)\s+(?:ap|a\.p\.?|andhra(?:\s+pradesh)?)\b", low) and "andhra_pradesh" in cats:
-        matched.append(cats["andhra_pradesh"]); seen_keys.add("andhra_pradesh")
-    elif (compound.from_other_state(message) or re.search(r"\banother\s+state\b|\bother\s+state\b", low)) \
+    if (re.search(r"\b(?:from|in|live\s+in)\s+(?:ap|a\.p\.?|andhra(?:\s+pradesh)?)\b", low)
+            or compound.from_other_state(message) or re.search(r"\banother\s+state\b|\bother\s+state\b", low)) \
             and "non_local" in cats:
         matched.append(cats["non_local"]); seen_keys.add("non_local")
     for cat in _official_categories():
@@ -226,7 +226,6 @@ def process_affordability_flow(
                 "Child of Defence / CRPF",
                 "Sibling at SR University",
                 "From another state",
-                "From Andhra Pradesh",
                 "None of these",
             ]
             new_affordability = {
@@ -322,7 +321,6 @@ def process_affordability_flow(
             "Child of Defence / CRPF",
             "Sibling at SR University",
             "From another state",
-            "From Andhra Pradesh",
             "None of these",
         ]
         new_affordability = {
@@ -386,15 +384,17 @@ def process_affordability_flow(
             f"• **Merit Scholarship ({sch_pct}%)**: -{fees.inr(merit_saving_int)} ({calc.get('scholarship_basis_text')})\n"
             f"{concession_bullet}"
             f"• **Net Annual Tuition**: **{fees.inr(final_net_annual_int)}**\n"
-            f"• **Semester 1 payable**: **{with_conc['sem1_total_payable']}** *(tuition + enrollment, other and Year-1 exam fees)*\n"
-            f"• **Semester 2 payable**: **{with_conc['sem2_total_payable']}** *(tuition only)*\n"
-            f"• **First-year total**: **{with_conc['first_year_total_payable']}** *(application form {with_conc['application_fee']} paid separately)*\n"
+            f"• **Semester 1 payable**: **{with_conc['sem1_total_payable']}** *(tuition + enrolment, other and examination fees)*\n"
+            f"• **Semester 2 payable**: **{with_conc['sem2_total_payable']}** *(tuition + examination fee)*\n"
+            f"• **First-year total**: **{with_conc['first_year_total_payable']}**\n"
             f"• **Total Annual Savings**: **{fees.inr(total_savings_int)}**\n\n"
             f"---\n\n"
             f"**Paying it:** fees are paid semester by semester, so you never pay the whole year at once "
-            f"(Semester 1 {with_conc['sem1_total_payable']}, Semester 2 {with_conc['sem2_total_payable']}). Education "
-            f"loans and any other instalment arrangement aren't on the fee circular, so the Admissions Office "
-            f"({config.ADMISSIONS_PHONE}) can guide you on them.\n\n"
+            f"(Semester 1 {with_conc['sem1_total_payable']}, Semester 2 {with_conc['sem2_total_payable']}). For an "
+            f"education loan, SR University appears in the QHEI lists of the Government's **PM-Vidyalaxmi** scheme "
+            f"(collateral-free bank loans; apply at pmvidyalaxmi.co.in, and the bank decides the loan). Any other "
+            f"instalment arrangement isn't on the fee card, so the Admissions Office ({config.ADMISSIONS_PHONE}) can "
+            f"guide you on it.\n\n"
             f"Would you like me to connect you with an admissions counsellor?"
         )
 

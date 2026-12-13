@@ -9,7 +9,7 @@
       "response_mode": "guided",
       "required_points": [
         "SR University is recognized as the Top Private University of Telangana & AP",
-        "Pioneering ICAR accreditation for Agricultural Sciences",
+        "ICAR (NAEAB) accreditation of the School of Agriculture and B.Sc. (Hons.) Agriculture",
         "170-Acre vast lush green master-planned campus ecosystem in Warangal",
         "Outcome-Based Education under Fully Flexible Credit System (FFCS)",
         "State-of-the-art research centers and DST-backed SRiX incubator with 171+ startups"
@@ -52,9 +52,9 @@
       "response_mode": "guided",
       "required_points": [
         "Times Higher Education (THE) 2027 ranks SRU #6 in India in Research Quality and #7 among private universities nationwide",
-        "First private university in Telugu States (Telangana & Andhra Pradesh) with ICAR accreditation for Agricultural Sciences",
-        "NIRF 2025 #91 in Engineering (Top 100 for 4 consecutive years) and Tier-1 NBA accreditation",
-        "100% placement assistance with 6–6.5 LPA average package and peak packages up to ₹51 LPA (Microsoft)",
+        "First private university in Telangana and Andhra Pradesh with ICAR (NAEAB) accreditation at both school and programme level: the School of Agriculture and B.Sc. (Hons.) Agriculture, valid five years from 16 March 2026",
+        "NIRF 2025 #91 in Engineering (Top 100 for 4 consecutive years) and NBA Tier-I accreditation for B.Tech CSE, ECE, EEE, ME and CE",
+        "100% placement assistance with 6–6.5 LPA average package and highest packages of ₹51 LPA (Microsoft, 2024), ₹46.38 LPA (Amazon, 2025) and ₹49.30 LPA (ServiceNow, 2026)",
         "171+ startups incubated at DST-supported SRiX incubator with ₹76+ Cr funding"
       ],
       "prohibited_claims": [
@@ -106,7 +106,7 @@
       "required_points": [
         "SR University provides 100% placement assistance and career readiness training through CSSP and CGC",
         "Individual job offers depend on student interview performance, coding skills, and recruiter selection",
-        "6 to 6.5 LPA average engineering salary with top packages reaching ₹51 LPA (Microsoft), ₹49.30 LPA (ServiceNow), and ₹46.38 LPA (Amazon)",
+        "6 to 6.5 LPA average engineering salary with the highest package each year: ₹51 LPA (Microsoft, 2024), ₹46.38 LPA (Amazon, 2025) and ₹49.30 LPA (ServiceNow, 2026)",
         "150+ marquee recruiters and 1,300+ campus offers",
         "Entrepreneurship and startup venture incubation available through DST-backed SRiX"
       ],
@@ -222,12 +222,12 @@
       "description": "Questions about hostel facilities, room types, food, and dining.",
       "response_mode": "guided",
       "required_points": [
-        "Offers 3-sharing and 4-sharing AC and Non-AC room options",
+        "Offers 4-sharing and 3-sharing Non-AC rooms and 4-sharing, 3-sharing and 2-sharing AC rooms (2027-28 fee card)",
         "Includes 4 nutritious meals daily in the 4,000-seat Mega Dining Hall",
         "Includes high-speed Wi-Fi, laundry facilities, and 24/7 security with biometric access"
       ],
       "prohibited_claims": [
-        "Never offer 2-sharing as a standard circular room option (clarify 3 and 4 sharing are standard)",
+        "Never offer a 2-sharing Non-AC room (the fee card lists 2-sharing only as AC)",
         "Do not invent warden names"
       ],
       "preferred_tone": "Warm, relatable senior sharing campus living reality",
@@ -260,12 +260,12 @@
       "response_mode": "guided",
       "required_points": [
         "Official fee structures are formally published for the current 2027-28 academic session",
-        "The 2027-28 fee circular adds a fixed yearly increase to tuition in later years, irrespective of scholarship",
+        "The 2027-28 fee card adds a fixed yearly increase to tuition in later years, irrespective of scholarship",
         "Cite the current 2027-28 tuition of the programme asked about, from the fee policy",
         "Direct to the Admissions Office (833 100 3030) for forward projections"
       ],
       "prohibited_claims": [
-        "Never invent an unverified future fee circular",
+        "Never invent an unverified future fee card",
         "Never claim fees are locked without mentioning the yearly tuition increase"
       ],
       "preferred_tone": "Transparent, grounded, policy-accurate",
@@ -297,13 +297,13 @@
       "response_mode": "fixed",
       "fixed_template": "(generated at runtime from fee_policy_2027_28.json by responses._concessions_text)",
       "required_points": [
-        "20 special concession categories from the 2027-28 fee circular",
+        "15 special concession categories from the 2027-28 fee card (at most two for UG and MBA, one for other PG)",
         "Annual amounts from the fee policy"
       ],
       "prohibited_claims": [
         "Never ask students for sensitive personal hardship details in chat"
       ],
-      "preferred_tone": "Objective statutory circular",
+      "preferred_tone": "Objective and factual",
       "preferred_length": "Table",
       "evidence_requirements": [
         "fact.admissions.special_concessions_count"

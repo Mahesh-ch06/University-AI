@@ -22,13 +22,13 @@
   - World-class faculty holding **doctoral and postdoctoral qualifications from prestigious institutions in India and abroad**, including **IITs, NITs, and leading international universities**.
 * **National & Global Rankings & Recognition Excellence**:
   - **NIRF (National Institutional Ranking Framework) 2025**: Holds the **91st rank in NIRF for the Engineering category** (improved from 98th to 91st, securing top 100 ranks every year since 2021); ranked in the **101–150 band in the University category**.
-  - **NBA Tier-1 Accreditation**: **All B.Tech programs hold Tier-1 accreditation** from the National Board of Accreditation (NBA).
+  - **NBA Tier-I Accreditation**: **B.Tech CSE, ECE, EEE, ME and CE hold Tier-I accreditation** from the National Board of Accreditation (NBA); it is a programme accreditation, not a university tier.
   - **ICAR Accreditation**: The School of Agriculture received prestigious **ICAR accreditation**, making SR University the **first private university in the Telugu States** to achieve it.
   - **QS Asia University Rankings 2027**: Debuts in the **701–710 Rank Band globally in Asia** and ranked **19th among Private Universities in India**.
   - **THE (Times Higher Education) World University Rankings 2027**: Placed in the **801–1000 band globally**, ranked **7th in India** among private universities, and **6th in India in Research Quality**.
   - **UI GreenMetric World University Rankings 2026**: Ranked **16th among Indian institutions** and **540th globally** for sustainability and green campus stewardship.
   - **ARIIA 2020**: Ranked **1st among private institutions in India** by the Ministry of Education.
-  - **Historic Distinction**: **India’s youngest and only private university in Telangana** to achieve prestigious National and Global Ranks.
+  - **Distinction (as SR University describes itself)**: India’s youngest and only private university in Telangana to achieve national and global ranks.
 * **Research & Innovation Powerhouse**:
   - **9,300+ Research Papers Published** in top-tier peer-reviewed international journals.
   - **2,700+ Patents Filed** demonstrating an extraordinary culture of invention and intellectual property creation.

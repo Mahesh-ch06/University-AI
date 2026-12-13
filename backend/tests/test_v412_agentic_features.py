@@ -86,9 +86,9 @@ def test_settings_defaults_and_validation():
 
 def test_every_concession_is_in_exactly_one_group():
     placed = [k for g in fee_plan.CONCESSION_GROUPS for k in g["items"]]
-    # every category a student can claim (the Chancellor recommendation is granted, never picked)
+    # every category a student can claim (all 15 on the 12 Dec 2026 fee card)
     keys = [c["key"] for c in fees.load_data()["special_concessions"] if c.get("selectable", True)]
-    assert sorted(placed) == sorted(keys) and len(placed) == len(set(placed)) == 19
+    assert sorted(placed) == sorted(keys) and len(placed) == len(set(placed)) == 15
     other = next(g for g in fee_plan.CONCESSION_GROUPS if g["key"] == "other")
     assert other.get("private") and {"orphan", "single_parent", "disability"} <= set(other["items"])
 
@@ -98,7 +98,7 @@ async def test_grouped_mode_card_and_chips():
     done = (await _chat(STEPS))[-1]
     card = _card(done, "get_special_concessions")
     assert card["mode"] == "grouped" and len(card["groups"]) == 5 and card["allow_none"] is True
-    assert sum(len(g["items"]) for g in card["groups"]) == 19
+    assert sum(len(g["items"]) for g in card["groups"]) == 15
     assert done["suggestions"] == [fee_journey.SHOW_FEE]          # "None of these apply" is in the card
 
 
@@ -106,7 +106,7 @@ async def test_table_mode_card_and_chips():
     app_settings.set_for_tests(concession_picker="table")
     done = (await _chat(STEPS))[-1]
     card = _card(done, "get_special_concessions")
-    assert card["mode"] == "table" and "groups" not in card and len(card["all_categories"]) == 20
+    assert card["mode"] == "table" and "groups" not in card and len(card["all_categories"]) == 15
     assert done["suggestions"] == [fee_journey.NONE_APPLY, fee_journey.SHOW_FEE]
 
 
@@ -212,11 +212,11 @@ async def test_self_check_runs_on_model_answers(model):
 
 # ------------------------------------------------------------------ 4. case summary and copilot
 async def test_callback_lead_carries_the_case_summary(leads):
-    await _chat(STEPS + ['Apply the "Students from Andhra Pradesh" concession to my fee', "Yes, I have it",
+    await _chat(STEPS + ['Apply the "Students from states other than Telangana" concession to my fee', "Yes, I have it",
                          "please call me", "Yes, send it"])  # v4.19 (P0-3): sent after the student confirms
     case = leads[-1]["metadata"]["case"]
     assert case["program"] == "B.Tech CSE" and "25%" in case["scholarship"]
-    assert "Students from Andhra Pradesh" in case["concession"] and "proof_ready" in case["signals"]
+    assert "Students from states other than Telangana" in case["concession"] and "proof_ready" in case["signals"]
 
 
 def test_case_summary_masks_numbers_typed_in_questions():
@@ -367,7 +367,7 @@ async def test_ping_touches_nothing():
 
 
 # ------------------------------------------------------------------ v4.12.1: understand what the student asks
-SRJC = 'Apply the "SR Junior College student" concession to my fee'
+SRJC = 'Apply the "Students of SR Junior College (2026 or 2027 pass-out)" concession to my fee'
 DAY_SCHOLAR = ["No hostel, I'm a day scholar", "No, I'll manage"]
 
 
@@ -386,7 +386,7 @@ async def test_fee_summary_shows_the_programme_the_student_chose(program_answer,
 async def test_documents_question_answers_about_the_selected_concession():
     out = await _chat(STEPS[:-1] + ["885", "MPC", SRJC, "Not yet"] + DAY_SCHOLAR + ["Documents needed for the concession"])
     ans = out[-1]["answer"]
-    assert "SR Junior College student" in ans and "₹15,000" in ans
+    assert "Students of SR Junior College" in ans and "₹15,000" in ans
     assert "₹2,80,000 → ₹2,65,000" in ans                      # the effect on this student's fee
     assert "I already have your details" not in ans            # never sent to the scholarship steps
     assert "Yes, I have the proof" in out[-1]["suggestions"]
@@ -400,7 +400,7 @@ async def test_documents_question_without_a_selection_explains_and_offers_to_che
 async def test_documents_question_mid_flow_answers_then_returns_to_the_open_step():
     out = await _chat(STEPS + [SRJC, "what documents do I need for it?"])
     ans = out[-1]["answer"]
-    assert "SR Junior College student" in ans and "back to your fee" in ans and "supporting document" in ans
+    assert "Students of SR Junior College" in ans and "back to your fee" in ans and "supporting document" in ans
     assert out[-1]["suggestions"] == ["Yes, I have it", "Not yet"]          # the proof question again
 
 

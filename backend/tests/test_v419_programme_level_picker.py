@@ -31,7 +31,7 @@ def test_mtech_without_a_specialisation_is_just_mtech():
 
 
 @pytest.mark.parametrize("text,spec", [
-    ("M.Tech CSE", "CSE"), ("mtech in vlsi", "VLSI"), ("M.Tech Data Science", "Data Science"),
+    ("M.Tech VLSI", "VLSI"), ("mtech in vlsi", "VLSI"), ("M.Tech Data Science", "Data Science"),
     ("M.Tech AI and ML", "AIML"), ("master of technology thermal", "Thermal Engineering"),
     ("M.Tech power electronics", "Power Electronics"), ("M.Tech embedded systems", "Embedded Systems"),
 ])
@@ -42,7 +42,8 @@ def test_a_named_mtech_specialisation_is_kept(text, spec):
 
 def test_specialisations_come_from_the_fee_circular_name():
     specs = fees.specialisations("mtech")
-    assert len(specs) == 10 and specs[0] == "CSE" and "Power Electronics" in specs
+    # fee card of 12 Dec 2026: grouped by branch, CSE (Data Science, AIML), ECE (...), EEE, ME, CE
+    assert len(specs) == 9 and specs[0] == "Data Science" and "Power Electronics" in specs
     assert fees.unnamed_specialisations("mtech", "M.Tech") == specs
     assert fees.unnamed_specialisations("mtech", "M.Tech VLSI") == []
     assert fees.unnamed_specialisations("btech_cse", "B.Tech CSE") == []   # handled by the branch questions

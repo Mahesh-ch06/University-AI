@@ -2,7 +2,7 @@
  * Application Versioning
  * SR University AI Companion (SRU Buddy)
  */
-export const APP_VERSION = "4.20.9-beta.1";
+export const APP_VERSION = "4.21.0-beta.1";
 /** True while the release is a beta (the version carries a "-beta" tag). */
 export const IS_BETA = APP_VERSION.includes("-beta");
 export const APP_BUILD_TITLE = `SRU Buddy v${APP_VERSION}`;

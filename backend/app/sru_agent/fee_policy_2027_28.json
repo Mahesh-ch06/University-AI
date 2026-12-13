@@ -1,9 +1,9 @@
 {
-  "_README": "THE single fee policy for SR University 2027-28. Every figure is copied from the official fee circular 'SRU_Fee_Structure_and_Scholarship_Policy.pdf' (SR University Fee Circulation: Official Fee Structure & Merit Scholarship Matrix). The ONE calculator (app/sru_agent/fees.py) reads this file; the chatbot, the admission flow and the frontend calculator all go through it. Settings in 'schedule' are configurable assumptions where the circular is silent. After editing run `python scripts/export_fee_config.py` and the tests.",
-  "policy_id": "sru-fee-circular-2027-28",
+  "_README": "THE single fee policy for SR University 2027-28. Every figure is copied from the official fee card 'FEE_CARD_ADMISSIONS_12_12_26' (Official Tuition Fee Structure & Merit Scholarship, Academic Year 2027-28, received 12 Dec 2026), which replaces the earlier fee circular. The ONE calculator (app/sru_agent/fees.py) reads this file; the chatbot, the admission flow and the frontend calculator all go through it. Settings in 'schedule' are configurable assumptions where the fee card is silent. After editing run `python scripts/export_fee_config.py` and the tests.",
+  "policy_id": "sru-fee-card-2027-28-dec-2026",
   "academic_year": "2027-28",
-  "source": "SR University Fee Circulation: Official Fee Structure & Merit Scholarship Matrix, Academic Year 2027-28",
-  "source_document": "SRU_Fee_Structure_and_Scholarship_Policy.pdf",
+  "source": "SR University Official Tuition Fee Structure & Merit Scholarship, Academic Year 2027-28 (fee card of 12 Dec 2026)",
+  "source_document": "FEE_CARD_ADMISSIONS_12_12_26.pdf",
   "verified": true,
   "programs": {
     "btech_cse": {
@@ -71,12 +71,14 @@
       "slab_set": "ug"
     },
     "btech_eee": {
-      "name": "B.Tech Electrical and Electronics Engineering (Electrical Vehicles, Renewable Energy)",
+      "name": "B.Tech Electrical and Electronics Engineering (Electric Vehicles, Renewable Energy)",
       "aliases": [
         "eee",
         "electrical",
         "btech eee",
-        "electrical and electronics"
+        "electrical and electronics",
+        "electric vehicles",
+        "renewable energy"
       ],
       "level": "ug",
       "duration_years": 4,
@@ -149,7 +151,7 @@
       "slab_set": "ug"
     },
     "btech_engg_physics": {
-      "name": "B.Tech Engineering Physics with AI, Robotics & Space / B.Tech Applied Chemistry with AI, Robotics & Drug Discovery",
+      "name": "B.Tech Engineering Physics with AI, Robotics & Space / B.Tech Applied Chemistry with AI, Nanorobotics & Drug Discovery",
       "aliases": [
         "engineering physics",
         "applied chemistry",
@@ -165,12 +167,18 @@
       "slab_set": "ug"
     },
     "btech_iep": {
-      "name": "B.Tech International Engineering Programme (IEP)",
+      "name": "B.Tech International Engineering Programme (IEP): CSE / ECE",
       "aliases": [
         "iep",
         "international engineering program",
+        "international engineering programme",
         "btech iep",
-        "international engineering"
+        "international engineering",
+        "iep cse",
+        "iep ece",
+        "btech in usa",
+        "study in usa",
+        "finish in usa"
       ],
       "level": "ug",
       "duration_years": 4,
@@ -181,13 +189,18 @@
       "slab_set": "ug"
     },
     "bsc_agri": {
-      "name": "B.Sc Agriculture (ICAR-accredited)",
+      "name": "B.Sc. (Hons.) Agriculture (ICAR-accredited)",
       "aliases": [
         "agriculture",
         "agri",
         "bsc agriculture",
         "bsc agri",
-        "bsc (hons) agriculture"
+        "bsc hons agriculture",
+        "agricultural",
+        "agriculture course",
+        "agriculture degree",
+        "agricultural science",
+        "agricultural sciences"
       ],
       "level": "ug",
       "duration_years": 4,
@@ -198,7 +211,7 @@
       "slab_set": "ug"
     },
     "bdes": {
-      "name": "B.Des (Design)",
+      "name": "B.Des (Interior Design, Fashion Design)",
       "aliases": [
         "bdes",
         "bachelor of design",
@@ -218,7 +231,9 @@
       "aliases": [
         "bba",
         "bba general",
-        "bachelor of business administration"
+        "bachelor of business administration",
+        "bba hospitality",
+        "bba hospitality and event management"
       ],
       "level": "ug",
       "duration_years": 3,
@@ -229,7 +244,7 @@
       "slab_set": "ug"
     },
     "bsc_hospitality": {
-      "name": "B.Sc in Hospitality and Event Management",
+      "name": "B.Sc. in Hospitality and Event Management",
       "aliases": [
         "hospitality",
         "event management",
@@ -266,7 +281,7 @@
       "slab_set": "ug"
     },
     "bca": {
-      "name": "BCA (Hons.)",
+      "name": "BCA",
       "aliases": [
         "bca",
         "bachelor of computer applications",
@@ -281,11 +296,13 @@
       "slab_set": "ug"
     },
     "bsc_cs": {
-      "name": "B.Sc. Computer Science (Hons.)",
+      "name": "B.Sc. (Hons.) Computer Science",
       "aliases": [
         "bsc cs",
         "bsc computer science",
-        "bsc cs hons"
+        "bsc cs hons",
+        "bsc hons computer science",
+        "bsc honours computer science"
       ],
       "level": "ug",
       "duration_years": 3,
@@ -328,7 +345,7 @@
       "slab_set": "ug"
     },
     "bsc_physics": {
-      "name": "B.Sc Physics",
+      "name": "B.Sc. Physics",
       "aliases": [
         "bsc physics"
       ],
@@ -341,7 +358,7 @@
       "slab_set": "ug"
     },
     "bsc_chemistry": {
-      "name": "B.Sc Chemistry",
+      "name": "B.Sc. Chemistry",
       "aliases": [
         "bsc chemistry"
       ],
@@ -354,10 +371,19 @@
       "slab_set": "ug"
     },
     "mba": {
-      "name": "MBA (Finance, Operations, HR, Business Analytics, Marketing)",
+      "name": "MBA (Finance, Operations, HR, Business Analytics, Marketing, Logistics and Retail Management)",
       "aliases": [
         "mba",
-        "master of business administration"
+        "master of business administration",
+        "mba logistics",
+        "logistics and retail management",
+        "mba retail",
+        "retail management",
+        "mba finance",
+        "mba marketing",
+        "mba hr",
+        "mba business analytics",
+        "mba operations"
       ],
       "level": "pg",
       "duration_years": 2,
@@ -401,7 +427,7 @@
       "min_percent_confirmed": false
     },
     "mtech": {
-      "name": "M.Tech (CSE, Data Science, AIML, Electronic Design Technology, VLSI, Embedded Systems, Advanced Manufacturing Systems, Thermal Engineering, Construction Technology & Management, Power Electronics)",
+      "name": "M.Tech CSE (Data Science, AIML), ECE (Electronic Design Technology, VLSI, Embedded Systems), EEE (Power Electronics), ME (Advanced Manufacturing Systems, Thermal Engineering), CE (Construction Technology & Management)",
       "aliases": [
         "mtech",
         "m tech",
@@ -417,16 +443,31 @@
       "min_percent_confirmed": false
     },
     "msc": {
-      "name": "M.Sc (Computer Science, Agronomy, Genetics & Plant Breeding, Agriculture Extension Education, Agriculture Economics, Plant Pathology, Horticulture, Soil Science)",
+      "name": "M.Sc. (Computer Science) / M.Sc. Agriculture (Agronomy, Genetics & Plant Breeding, Agriculture Extension Education, Agriculture Economics, Plant Pathology, Horticulture, Soil Science)",
       "aliases": [
         "msc",
         "m sc",
-        "master of science"
+        "master of science",
+        "msc computer science",
+        "msc cs",
+        "msc agriculture",
+        "msc agri",
+        "agronomy",
+        "genetics and plant breeding",
+        "genetics & plant breeding",
+        "plant breeding",
+        "agriculture extension education",
+        "agricultural extension",
+        "agriculture economics",
+        "agricultural economics",
+        "plant pathology",
+        "horticulture",
+        "soil science"
       ],
       "level": "pg",
       "duration_years": 2,
-      "tuition_per_year": 100000,
-      "yearly_increase": 3000,
+      "tuition_per_year": 150000,
+      "yearly_increase": 4000,
       "min_percent": 50,
       "eligibility_note": "B.Sc. / B.Tech. in the corresponding discipline",
       "slab_set": "pg",
@@ -612,29 +653,22 @@
   },
   "charges": {
     "enrollment_fee": {
-      "label": "Enrollment fee",
+      "label": "Enrolment fee",
       "amount": 5000,
       "kind": "one_time",
       "year": 1,
       "semester": 1
     },
     "other_fee": {
-      "label": "Other fee",
+      "label": "Other academic / university charges",
       "amount": 15000,
       "kind": "yearly",
       "semester": 1
     },
     "exam_fee": {
-      "label": "Exam fee (Year 1)",
-      "amount": 5000,
-      "kind": "one_time",
-      "year": 1,
-      "semester": 1
-    },
-    "application_fee": {
-      "label": "Application form fee",
-      "amount": 1100,
-      "kind": "at_application"
+      "label": "Examination fee",
+      "amount": 2500,
+      "kind": "per_semester"
     },
     "specialization_fee": {
       "label": "Specialisation fee",
@@ -645,9 +679,18 @@
       "optional": true
     },
     "bus": {
-      "label": "Bus (university transport)",
+      "label": "Transportation fee (university bus)",
       "amount": 30000,
       "kind": "yearly",
+      "semester": 1,
+      "optional": true,
+      "note": "Varies depending on distance; applicable only if you take the bus."
+    },
+    "hostel_registration_fee": {
+      "label": "Hostel registration fee",
+      "amount": 5000,
+      "kind": "one_time",
+      "year": 1,
       "semester": 1,
       "optional": true
     },
@@ -660,14 +703,18 @@
       "semester": 1,
       "optional": true
     },
-    "phd_fee": {
-      "label": "Ph.D. fee",
-      "amount": 70000,
-      "kind": "yearly"
+    "caution_deposit": {
+      "label": "Caution deposit (hostel, refundable)",
+      "amount": 5000,
+      "kind": "one_time",
+      "year": 1,
+      "semester": 1,
+      "optional": true,
+      "refundable": true
     }
   },
   "schedule": {
-    "_note": "Configurable assumptions for what the circular does not state. Change them here only after the Admissions / Accounts office confirms; the calculator and every flow follow automatically.",
+    "_note": "Configurable assumptions for what the fee card does not state. Change them here only after the Admissions / Accounts office confirms; the calculator and every flow follow automatically.",
     "semesters_per_year": 2,
     "scholarship_continues_every_year": true,
     "increment_rule": "flat_after_scholarship",
@@ -677,150 +724,138 @@
     ],
     "bus_semester": 1,
     "hostel_semester": 1,
-    "concession_semester": 1
+    "concession_semester": 1,
+    "exam_fee_every_semester": true
   },
   "hostel": {
-    "status": "pending_confirmation",
-    "source": "Admissions handbook. Hostel room fees are NOT on the 2027-28 fee circular; the Admissions Office confirms them.",
+    "status": "official",
+    "source": "Official 2027-28 fee card (12 Dec 2026): Hostel fee particulars for boys and girls (optional).",
     "per_year": {
-      "non_ac_4": 115000,
-      "non_ac_3": 125000,
-      "ac_4": 125000,
-      "ac_3": 135000
+      "non_ac_4": 120000,
+      "non_ac_3": 130000,
+      "ac_4": 135000,
+      "ac_3": 145000,
+      "ac_2": 160000
     },
-    "includes": "room with meals"
+    "same_for_boys_and_girls": true,
+    "yearly_increase_up_to": 10000,
+    "includes": "room with meals",
+    "includes_source": "Approved student-life handbook (pages 04 and 15): 4 meals a day in the 4,000-seat dining hall are included in the hostel fee. The fee card itself does not list meals.",
+    "one_time": [
+      "hostel_registration_fee",
+      "electricity_deposit",
+      "caution_deposit"
+    ]
   },
   "special_concessions": [
     {
-      "key": "sibling",
-      "label": "Real brother or sister on rolls in SRU in 2027–28",
-      "amount": 15000
-    },
-    {
-      "key": "only_girl_child_telangana",
-      "label": "Only girl child from Telangana",
-      "amount": 15000
-    },
-    {
-      "key": "girl_child_outside_telangana",
-      "label": "Girl Child from Outside Telangana",
-      "amount": 15000
-    },
-    {
-      "key": "single_parent",
-      "label": "Only one parent alive or divorced",
-      "amount": 15000
-    },
-    {
-      "key": "defence",
-      "label": "Defence / CRPF / martyr family",
-      "amount": 15000
-    },
-    {
-      "key": "state_police",
-      "label": "Child of State Police of any state",
-      "amount": 15000
-    },
-    {
-      "key": "sr_junior_college",
-      "label": "SR Junior College student",
-      "amount": 15000
-    },
-    {
-      "key": "alumni",
-      "label": "SRU old student or child of old student or Sibling of Old Student",
-      "amount": 15000
-    },
-    {
-      "key": "ncc_c",
-      "label": "NCC C certificate",
-      "amount": 15000
-    },
-    {
-      "key": "non_local",
-      "label": "Student from outside TG and AP",
-      "amount": 15000
-    },
-    {
-      "key": "sports_national",
-      "label": "Sports — National",
-      "amount": 15000
-    },
-    {
-      "key": "chancellor_recommendation",
-      "label": "Chancellor/Pro Chancellor Recommendation",
-      "amount": 10000,
-      "selectable": false,
-      "note": "Granted only on a Chancellor / Pro Chancellor recommendation; a student cannot claim it in the calculator."
-    },
-    {
-      "key": "lateral_entry",
-      "label": "Lateral Entry Students",
-      "amount": 15000
-    },
-    {
-      "key": "padma_gallantry",
-      "label": "Children of Padma Awards/ J&K Migrants/ Gallantry Awards",
-      "amount": 15000
+      "key": "orphan",
+      "label": "Students who have lost both parents",
+      "amount": 50000
     },
     {
       "key": "sports_international",
-      "label": "Sports — International",
+      "label": "International-level sports achievers",
       "amount": 50000
-    },
-    {
-      "key": "orphan",
-      "label": "Both parents not alive",
-      "amount": 50000
-    },
-    {
-      "key": "international",
-      "label": "International Students",
-      "amount": 15000
-    },
-    {
-      "key": "andhra_pradesh",
-      "label": "Students from Andhra Pradesh",
-      "amount": 15000
     },
     {
       "key": "staff_child",
-      "label": "Children of Regular SRU Staff",
+      "label": "Children of regular SR University employees",
       "amount": 50000
     },
     {
       "key": "disability",
-      "label": "More than 50% Disability",
+      "label": "Students with 50% or above disability",
       "amount": 20000
+    },
+    {
+      "key": "defence",
+      "label": "Children of Defence personnel, CRPF personnel, State Police personnel and martyrs",
+      "amount": 15000
+    },
+    {
+      "key": "sr_junior_college",
+      "label": "Students of SR Junior College (2026 or 2027 pass-out)",
+      "amount": 15000
+    },
+    {
+      "key": "alumni",
+      "label": "SRU alumni, children of SRU alumni, and siblings of students currently enrolled at SR University",
+      "amount": 15000
+    },
+    {
+      "key": "ncc_c",
+      "label": "NCC 'C' certificate holders",
+      "amount": 15000
+    },
+    {
+      "key": "non_local",
+      "label": "Students from states other than Telangana",
+      "amount": 15000
+    },
+    {
+      "key": "sports_national",
+      "label": "National-level sports achievers",
+      "amount": 15000
+    },
+    {
+      "key": "single_parent",
+      "label": "Students with a single living parent / divorced parents",
+      "amount": 15000
+    },
+    {
+      "key": "lateral_entry",
+      "label": "Lateral entry students after diploma",
+      "amount": 15000
+    },
+    {
+      "key": "padma_gallantry",
+      "label": "Children of Padma awardees, J&K migrant families, Gallantry award recipients and President awardees",
+      "amount": 15000
+    },
+    {
+      "key": "only_girl_child_telangana",
+      "label": "Only girl child from Telangana (no male siblings)",
+      "amount": 15000
+    },
+    {
+      "key": "girl_child_outside_telangana",
+      "label": "Girl students from states other than Telangana",
+      "amount": 15000
     }
   ],
   "special_concession_rules": {
     "max_concessions": 2,
-    "max_concessions_at_40_percent": 1,
-    "combined_discount_cap": 144000,
-    "cap_exempt_from_percent": 40
+    "max_concessions_pg": 1,
+    "two_concession_pg_programs": [
+      "mba",
+      "mba_agri"
+    ],
+    "second_concession_band_percent": 40
   },
-  "special_concession_note": "Annual, for all courses, subject to verification of credentials. Students below 40% merit scholarship may avail up to 2 special concessions with a combined annual discount cap of ₹1,44,000 (merit scholarship + special concessions). Students with a 40% merit scholarship may avail only 1 special concession with no ₹1,44,000 cap. State-level sports is not listed (only National and International).",
+  "special_concession_note": "Annual, for all courses, subject to verification and approval of supporting documents. For all UG and MBA programmes, at most two special category concessions apply; the second applies only if the overall fee stays within the 40% scholarship band (merit scholarship + both concessions no more than 40% of the standard tuition). For all other PG programmes, only one special category concession is permitted.",
   "terms": [
-    "Yearly increase in tuition fee applies annually irrespective of scholarship status.",
-    "Special category concessions apply per academic year subject to verification of credentials."
+    "Tuition fees are subject to an annual increase, irrespective of the scholarship awarded.",
+    "The scholarship percentage is applied to the standard fee.",
+    "Special category concessions are applicable annually, subject to verification and approval of supporting documents.",
+    "Lateral entry students are eligible for the same applicable tuition fee structure, merit scholarship and concessions as regular students, subject to university norms.",
+    "All fees, scholarships and concessions are subject to university policies and approval."
   ],
   "needs_confirmation": [
-    "Hostel room fees are not on the fee circular (they come from the admissions handbook); confirm the 2027-28 hostel fees.",
-    "Other fee (₹15,000): the circular lists it among annual components; the calculator charges it in Semester 1 of every year (schedule.other_fee_every_year).",
-    "Specialisation fee (₹30,000 a year from Year 2): the circular does not name the programmes; the calculator applies it only to B.Tech CSE when a specialisation is chosen (schedule.specialization_fee_programs).",
-    "Bus, hostel and special concessions: the circular gives annual amounts but no payment schedule; the calculator places them in Semester 1 of each year (schedule.*_semester).",
-    "Scholarship continuation in later years is assumed (schedule.scholarship_continues_every_year); the circular does not state renewal conditions.",
+    "Specialisation fee (₹30,000 a year from Year 2, for those who take a specialisation): the fee card does not name the programmes; the calculator applies it only to B.Tech CSE when a specialisation is chosen (schedule.specialization_fee_programs).",
+    "Bus, hostel and special concessions: the fee card gives annual amounts but no payment schedule; the calculator places them in Semester 1 of each year (schedule.*_semester). The examination fee is charged every semester.",
+    "Hostel fee may increase by up to ₹10,000 every year; the calculator keeps the Year 1 hostel rate for later years and says so.",
+    "Second special concession: the calculator applies it only when merit scholarship + both concessions stay within 40% of the standard tuition; otherwise it is not applied. The Admissions Office confirms.",
+    "MBA in Agri Business Management is treated as an MBA programme for the two-concession rule; confirm.",
+    "Scholarship continuation in later years is assumed (schedule.scholarship_continues_every_year); the fee card does not state renewal conditions.",
     "JEE Main: 30% is printed as 90–94.5 percentile and 40% as 95+; a percentile between 94.5 and 95 is not covered and is flagged for verification.",
-    "IB: the circular's IB ranges overlap (30–33 under 25%, 30–37 under 30%, 35/45+ under 40%); the lower figure is applied and the Admissions Office confirms IB scores 30 to 37.",
-    "Minimum marks: 55% for B.Tech CSE and ECE (and their specialisations), 50% for other UG programmes. B.Tech AI & Robotics and B.Tech IEP are listed separately from CSE/ECE, so 50% is applied; confirm.",
+    "Minimum marks: 55% for B.Tech CSE and ECE (and their specialisations), 50% for other UG programmes. B.Tech AI & Robotics and B.Tech IEP (CSE / ECE) are listed on their own rows, so 50% is applied; confirm.",
     "PG minimum (50% in the qualifying degree) is subject to confirmation.",
-    "Chancellor / Pro Chancellor Recommendation concession (₹10,000) is granted on recommendation only and is not offered in the calculator."
+    "The fee card lists no application form fee and no Ph.D. fee; the Admissions Office confirms them."
   ],
-  "ib_overlap_note": "The fee circular's IB ranges overlap (30-33 under 25%, 30-37 under 30%, 35/45+ under 40%). The lower figure is applied here; the Admissions Office confirms the exact slab for IB scores 30 to 37.",
-  "jee_gap_note": "The circular lists 90–94.5 percentile for 30% and 95+ for 40%; a JEE percentile between 94.5 and 95 is not covered, so no scholarship is applied for it and the Admissions Office confirms.",
-  "transport_note": "Bus fee ₹30,000 a year as printed on the fee circular; it is optional and added only when you choose the university bus.",
-  "rankings_source": "Rankings and accreditations are not part of the fee circular; they are the university's published distinctions.",
+  "jee_gap_note": "The fee card lists 90–94.5 percentile for 30% and 95+ for 40%; a JEE percentile between 94.5 and 95 is not covered, so no scholarship is applied for it and the Admissions Office confirms.",
+  "transport_note": "Transportation fee ₹30,000 a year as printed on the fee card (varies depending on distance); it is optional and added only when you choose the university bus.",
+  "rankings_source": "Rankings and accreditations as printed on the official 2027-28 fee card.",
   "rankings": [
     {
       "body": "NIRF 2025",
@@ -836,7 +871,38 @@
     },
     {
       "body": "ICAR",
-      "claim": "First private university in Telangana and Andhra Pradesh to achieve ICAR accreditation"
+      "claim": "First private university in Telangana and Andhra Pradesh to achieve ICAR accreditation, for both College and Program"
+    }
+  ],
+  "source_date": "2026-12-12",
+  "special_scholarships": [
+    {
+      "key": "chancellors_merit",
+      "name": "Chancellor's Merit Scholarship",
+      "benefit": "100% merit scholarship on tuition fee only",
+      "who": "students securing a rank among the top 1,000 in JEE Main",
+      "rule": {
+        "exam": "jee_main_rank",
+        "max_rank": 1000,
+        "tuition_scholarship_percent": 100
+      }
+    },
+    {
+      "key": "qs_ranking_merit",
+      "name": "QS Ranking Merit Scholarship",
+      "benefit": "a free laptop worth ₹85,000",
+      "who": "students enrolling with a JEE Main rank among the top 20,000",
+      "rule": {
+        "exam": "jee_main_rank",
+        "max_rank": 20000,
+        "benefit_value": 85000
+      }
+    },
+    {
+      "key": "early_admission_gift",
+      "name": "Early Admission Special Gift",
+      "benefit": "a special gift, presented by the Area Director",
+      "who": "the first 300 students who complete their admissions on campus"
     }
   ]
 }

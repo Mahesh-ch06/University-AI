@@ -15,9 +15,9 @@ def test_cse_92_percent_gets_30_percent():
 def test_cse_no_marks_full_course_total():
     r = fees.calculate_fee("B.Tech CSE")
     # tuition 3,40,000 + 3,49,000 + 3,58,000 + 3,67,000 = 14,14,000
-    # + enrollment 5,000 + Year-1 exam 5,000 + other fee 15,000 x 4 = 14,84,000 (application fee shown separately)
-    assert r["full_course_total"] == "₹14,84,000"
-    assert r["application_fee"] == "₹1,100"
+    # + enrolment 5,000 + exam 2,500 x 8 semesters + other charges 15,000 x 4 = 14,99,000 (12 Dec 2026 fee card)
+    assert r["full_course_total"] == "₹14,99,000"
+    assert r.get("application_fee") is None          # the fee card lists no application fee
 
 
 def test_mech_75_percent():
@@ -26,9 +26,10 @@ def test_mech_75_percent():
 
 def test_hostel_added_to_first_year():
     r = fees.calculate_fee("ece", percent=56, hostel="ac_3")
-    assert r["hostel"]["per_year"] == "₹1,35,000"
-    # 2,70,000 tuition + 5,000 enrollment + 15,000 other + 5,000 exam + 1,35,000 hostel + 10,000 AC deposit
-    assert r["first_year_total_payable"] == "₹4,40,000"
+    assert r["hostel"]["per_year"] == "₹1,45,000"
+    # 2,70,000 tuition + 5,000 enrolment + 15,000 other + 2 x 2,500 exam + 1,45,000 hostel
+    # + 5,000 hostel registration + 10,000 AC electricity deposit + 5,000 refundable caution deposit
+    assert r["first_year_total_payable"] == "₹4,60,000"
 
 
 def test_eapcet_rank_scholarship():

@@ -80,10 +80,10 @@ ABOUT_SRU_QUERIES = (
 )
 
 ABOUT_SRU_ANGLES = [
-    "1. Placements & Career Launchpad (6 LPA avg, 51 LPA Microsoft, 49.3 LPA ServiceNow, 46.38 LPA Amazon, 1300+ offers, top MNCs)",
+    "1. Placements & Career Launchpad (6 LPA avg, highest 51 LPA Microsoft 2024, 46.38 LPA Amazon 2025, 49.30 LPA ServiceNow 2026, 1300+ offers, top MNCs)",
     "2. Innovation, Startups & Entrepreneurship (SRiX DST-backed incubator, 171+ startups, ₹76+ Cr funding, MakerSpace)",
     "3. Research Excellence & Patent Powerhouse (6th in India Research Quality by THE, 9,300+ papers, 2,700+ patents, 159 granted)",
-    "4. Accreditations, NIRF Rankings & UGC Recognition (NIRF 91st Engineering 4 years running, Tier-1 NBA all B.Tech, ICAR Agriculture, UGC 2(f))",
+    "4. Accreditations, NIRF Rankings & UGC Recognition (NIRF 91st Engineering 4 years running, NBA Tier-I for B.Tech CSE, ECE, EEE, ME and CE, ICAR (NAEAB) for the School of Agriculture and B.Sc. (Hons.) Agriculture, UGC 2(f))",
     "5. 170-Acre Master-Planned Campus Ecosystem (170-acre vast lush green campus in Warangal, next-gen architecture, Olympic gym, sports arenas)",
     "6. 50-Year Sri Rajeshwara Educational Legacy (185 institutions across TS/AP/KA, 1,00,000+ students, 17,000 staff, 5L+ alumni)",
     "7. Global Academic Collaborations & International Mobility (80+ global university tie-ups, student exchange, joint research, global faculty)",
@@ -93,7 +93,7 @@ ABOUT_SRU_ANGLES = [
     "11. Student Life, Vibrant Clubs & Annual Festivals (20+ student clubs like GDG/Ashwavega, 50+ annual events like Sparkrill '27 & PRAGATHI 2.0)",
     "12. World-Class Faculty & Academic Leadership (PhD/PostDoc faculty from IITs/NITs, Chancellor Sri A. Varada Reddy, VC Prof. Deepak Garg - AI pioneer)",
     "13. Practical Engineering Labs & Prototyping Infrastructure (High-tech digital classrooms, robotics arenas, aerospace composite materials labs)",
-    "14. Transparent Fee Structure & Merit Scholarships (Transparent per-sem fees, ₹9,000/yr escalation, 10%-40% merit waivers, 20 special concessions)",
+    "14. Transparent Fee Structure & Merit Scholarships (Transparent per-sem fees, programme-wise yearly increase on the fee card, 10%-40% merit scholarships, special-category concessions)",
     "15. Campus Safety, Biometrics & Student Well-Being (Biometric roll call, 8:30 PM 1st-yr curfew, 9:00/9:30 PM seniors, CCTV, health dispensary)",
     "16. ICAR-Accredited Agricultural Sciences Hub (1st private university in Telugu States with ICAR accreditation, experiential organic farms)",
     "17. Astra School of Business & Modern Management (BBA/MBA with analytics, fintech, agribusiness, case-study pedagogy, corporate mentoring)",

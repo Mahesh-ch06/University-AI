@@ -311,18 +311,17 @@ export function LanguageOnboardingCard({
   );
 }
 
-/** In-chat settings: language, script, and what happens when the student writes in another language. */
+/** In-chat settings: language and script. A selected language holds for the whole chat (owner's rule, 13 Dec 2026);
+    Auto-detect follows each message, and a request typed in the chat ("Explain in English") still switches it. */
 export function LanguageSettingsPanel({
   initial,
-  autoSwitch,
   currentLabel,
   onSave,
   onClose,
 }: {
   initial: LanguageChoice;
-  autoSwitch: boolean;
   currentLabel?: string | null;
-  onSave: (choice: LanguageChoice, autoSwitch: boolean) => Promise<void>;
+  onSave: (choice: LanguageChoice) => Promise<void>;
   onClose: () => void;
 }) {
   const { locale } = useI18n();
@@ -330,7 +329,6 @@ export function LanguageSettingsPanel({
   const [language, setLanguage] = useState(initial.language || AUTO);
   const [script, setScript] = useState(initial.script || ROMAN);
   const [custom, setCustom] = useState(initial.custom || "");
-  const [auto, setAuto] = useState(autoSwitch);
   const [state, setState] = useState<"idle" | "busy" | "saved" | "error">("idle");
   const uid = useId().replace(/:/g, "");
   const lang = languageByCode(language);
@@ -371,21 +369,6 @@ export function LanguageSettingsPanel({
         {(lang?.status === "limited" || language === OTHER) && <p className="lf-note" role="note">{T("lang.form.limited")}</p>}
         {lang && <ScriptChoice language={language} value={script} onChange={(s) => { setScript(s); setState("idle"); }} />}
 
-        {language !== AUTO && language !== OTHER && (
-          <fieldset className="lf-modes">
-            <legend className="lf-label">{T("lang.settings.mode")}</legend>
-            <label className={`lf-mode ${auto ? "is-selected" : ""}`}>
-              <input type="radio" name={`mode-${uid}`} checked={auto} onChange={() => { setAuto(true); setState("idle"); }} />
-              <span className="lf-mode-name">{T("lang.settings.mode_auto")}</span>
-              <span className="lf-mode-hint">{T("lang.settings.mode_auto_hint")}</span>
-            </label>
-            <label className={`lf-mode ${!auto ? "is-selected" : ""}`}>
-              <input type="radio" name={`mode-${uid}`} checked={!auto} onChange={() => { setAuto(false); setState("idle"); }} />
-              <span className="lf-mode-name">{T("lang.settings.mode_lock")}</span>
-              <span className="lf-mode-hint">{T("lang.settings.mode_lock_hint")}</span>
-            </label>
-          </fieldset>
-        )}
         <p className="lf-foot">{T("lang.settings.tip")}</p>
         <div className="lf-actions">
           <button
@@ -395,7 +378,7 @@ export function LanguageSettingsPanel({
             onClick={async () => {
               setState("busy");
               try {
-                await onSave({ language, script, custom: language === OTHER ? custom.trim() : undefined }, auto);
+                await onSave({ language, script, custom: language === OTHER ? custom.trim() : undefined });
                 setState("saved");
               } catch {
                 setState("error");

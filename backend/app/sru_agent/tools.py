@@ -333,7 +333,7 @@ async def ask_lead_confirmation(ctx: dict, request_type: str, name: str, phone: 
         log.warning("could not save the pending confirmation for session %s", (ctx.get("session_id") or "")[:8])
 
 # ---------------------------------------------------------------- tools ----
-_SCORE_KEYS = ("percent", "eapcet_rank", "jee_percentile", "ib_score")
+_SCORE_KEYS = ("percent", "eapcet_rank", "jee_percentile", "ib_score", "jee_rank")
 
 
 def _student_words(ctx: dict) -> str:
@@ -487,9 +487,11 @@ def _component_only_result(args: dict, ctx: dict) -> dict | None:
         "status": "component_only",
         "academic_year": d.get("academic_year"),
         "hostel_per_year_with_meals": {fees.HOSTEL_LABELS[k]: fees.inr(v) for k, v in fees.hostel_per_year().items()},
-        "hostel_status": "Hostel room fees are not on the fee circular; the Admissions Office confirms them.",
-        "hostel_electricity_deposit_one_time": {"Non-AC": fees.inr(elec["non_ac"]), "AC": fees.inr(elec["ac"])},
+        "hostel_source": hostel.get("source"),
         "hostel_includes": hostel.get("includes"),
+        "hostel_one_time": {label: fees.inr(amount) for _k, label, amount in fees.hostel_one_time_charges("non_ac_4")},
+        "hostel_electricity_deposit_one_time": {"Non-AC": fees.inr(elec["non_ac"]), "AC": fees.inr(elec["ac"])},
+        "hostel_yearly_increase_note": fees.hostel_increase_note().replace("; later years here use the Year 1 hostel rate", ""),
         "bus_per_year": fees.inr(fees.charge_amount("bus")),
         "note": "The student has not chosen a programme. Answer ONLY the charge they asked about (hostel or bus), "
                 "quoting these figures exactly; do not state any tuition or programme fee and do not assume a "
@@ -522,6 +524,7 @@ async def tool_calculate_fee(args, ctx):
         specialization=bool(args.get("specialization", False)),
         ib_score=scores["ib_score"],
         transport=bool(args.get("transport", False)),
+        jee_rank=None if is_pg else scores["jee_rank"],
     )
     if result.get("status") == "ok":
         res_prog = result.get("program_key") or prog_key
@@ -581,6 +584,7 @@ def _fee_summary(fee: dict) -> dict:
         "sem2_total_payable": fee.get("sem2_total_payable"),
         "total_per_semester": fee.get("total_per_semester"),
         "first_year_total_payable": fee.get("first_year_total_payable"),
+        "full_course_total": fee.get("full_course_total"),
     }
 
 
@@ -717,7 +721,8 @@ async def tool_compare_programs(args, ctx):
         percent=scores["percent"],
         board=args.get("board") or p.get("board") or "state_board",
         eapcet_rank=scores["eapcet_rank"],
-        jee_percentile=scores["jee_percentile"]), ctx)
+        jee_percentile=scores["jee_percentile"],
+        jee_rank=scores["jee_rank"]), ctx)
 
 
 async def tool_share_fee_estimate(args, ctx):
@@ -1206,17 +1211,19 @@ TOOLS = {
                        "Pass hostel parameter ONLY if the student explicitly selected or asked for hostel (e.g. 'with hostel'). "
                        "If the student did not ask for hostel, keep hostel='none'. Never state a fee from memory and "
                        "never add, split or recompute amounts: quote semester_1, semester_2, first_year_total_payable "
-                       "and full_course_total exactly as returned. Only tuition is split between semesters; the "
-                       "application fee is shown separately.",
+                       "and full_course_total exactly as returned. Tuition is split between semesters; one-time and "
+                       "yearly charges are listed as separate items.",
         "parameters_json_schema": _obj({
             "program": _PROGRAM, "percent": _PERCENT,
             "board": {"type": "string", "enum": ["state_board", "cbse"],
                       "description": "cbse also covers ICSE. Default state_board (Intermediate)."},
             "eapcet_rank": {"type": "integer", "description": "TG/AP EAPCET (EAMCET) rank."},
             "jee_percentile": {"type": "number", "description": "JEE Main percentile (0-100)."},
+            "jee_rank": {"type": "integer", "description": "JEE Main RANK (not percentile, not EAPCET). Top 1,000: "
+                         "Chancellor's Merit Scholarship (100% tuition); top 20,000: free laptop (fee card)."},
             "ib_score": {"type": "integer", "description": "IB Diploma score out of 45."},
             "transport": {"type": "boolean", "description": "true only if the student asked for the university bus."},
-            "hostel": {"type": "string", "enum": ["none", "non_ac_4", "non_ac_3", "ac_4", "ac_3"], "description": "Pass ONLY if student explicitly requested hostel. Default is 'none'."},
+            "hostel": {"type": "string", "enum": ["none", "non_ac_4", "non_ac_3", "ac_4", "ac_3", "ac_2"], "description": "Pass ONLY if student explicitly requested hostel. Default is 'none'."},
             "specialization": {"type": "boolean", "description": "true only if the student chose a specialisation that carries the specialisation fee (from Year 2)."},
             "standard_fee": {"type": "boolean", "description": "true when the student asks for the standard / regular fee (no scholarship), even if their marks are known."},
         }, ["program"])}),

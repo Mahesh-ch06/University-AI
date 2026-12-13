@@ -77,11 +77,12 @@ def test_exam_fee_scoping():
     """Verify that asking for exam fee returns only exam fee card."""
     cards = generate_cards(
         user_message="what is exam fee?",
-        answer="The annual exam fee is ₹5,000.",
+        answer="The examination fee is ₹2,500 every semester.",
     )
     assert len(cards) == 1
     assert cards[0] == EXAM_FEE_CARD
-    assert "Exam Fee (Year 1)" in cards[0]["items"][0]["category"] and cards[0]["items"][0]["amount"] == "₹5,000"
+    item = cards[0]["items"][0]
+    assert item["category"] == "Examination Fee" and item["amount"] == "₹2,500" and item["frequency"] == "Every semester"
 
 
 def test_admission_fee_scoping():
@@ -92,8 +93,8 @@ def test_admission_fee_scoping():
     )
     assert len(cards) == 1
     assert cards[0] == ADMISSION_FEE_CARD
-    assert any("Enrollment" in i["category"] for i in cards[0]["items"])
-    assert any("Admission" in i["category"] for i in cards[0]["items"])
+    assert any("Enrolment" in i["category"] for i in cards[0]["items"])
+    assert not any("Application" in i["category"] for i in cards[0]["items"])     # none on the fee card
 
 
 def test_btech_cse_fee_query_shows_cse_only():

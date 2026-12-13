@@ -14,9 +14,9 @@ The **Centre for Student Services and Placements (CSSP)** and the **Career and J
 > **Core Benchmark**: **"Three Consecutive Years of Excellence in Highest Packages & Internships"**
 
 * **Three Consecutive Record Highest Packages**:
-  1. **Batch 2025**: **51 LPA** — **B. Shiva Krishna** (Software Engineer at **Microsoft**), including internship with **₹1.25 Lakh / month**.
-  2. **Batch 2026**: **46.38 LPA** — **Kencha Bhavana** (Software Development Engineer at **Amazon**), including internship with **₹1.10 Lakh / month**.
-  3. **Batch 2027**: **49.30 LPA** — **Mohammed Akramuddin** (Associate Software Engineer at **ServiceNow**), including internship with **₹0.80 Lakh / month**.
+  1. **2024 (Batch 2025)**: **51 LPA** — **B. Shiva Krishna** (Software Engineer at **Microsoft**), including internship with **₹1.25 Lakh / month**.
+  2. **2025 (Batch 2026)**: **46.38 LPA** — **Kencha Bhavana** (Software Development Engineer at **Amazon**), including internship with **₹1.10 Lakh / month**.
+  3. **2026 (Batch 2027)**: **49.30 LPA** — **Mohammed Akramuddin** (Associate Software Engineer at **ServiceNow**), including internship with **₹0.80 Lakh / month**.
 
 * **Placement & Internship Scale**:
   * **Total Job Offers**: **1,300+** offers (and counting).

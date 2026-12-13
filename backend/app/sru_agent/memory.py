@@ -731,7 +731,7 @@ def relevant_profile_hash(profile: dict | None) -> str:
 
 
 # Bump when cached answers would be wrong for the current code (e.g. an answer now comes with a new card).
-ANSWER_CACHE_VERSION = "4.19.4"  # .4: the application link is https://admission.sru.edu.in/
+ANSWER_CACHE_VERSION = "4.21.0"  # 4.21.0: fee card of 12 Dec 2026 and loan answers without figures (docs/93, 94)
 
 
 def faq_cache_key(

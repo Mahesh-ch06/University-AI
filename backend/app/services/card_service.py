@@ -50,8 +50,9 @@ def _schedule_items(program_key: str, pct: float = 0, **options) -> tuple[list[d
         n = sem["semester"]
         for it in sem["items"]:
             note = {"tuition": "Annual tuition split equally between the two semesters",
-                    "enrollment_fee": "One-time, Year 1", "exam_fee": "Year 1 only",
-                    "other_fee": "Annual, paid in Semester 1", "electricity_deposit": "One-time, refundable rules per hostel office",
+                    "enrollment_fee": "One-time, Year 1", "exam_fee": "Every semester",
+                    "other_fee": "Annual, paid in Semester 1", "electricity_deposit": "One-time",
+                    "hostel_registration_fee": "One-time", "caution_deposit": "One-time, refundable",
                     }.get(it["key"], "Optional" if it["kind"] == "optional" else "")
             items.append({"category": f"Semester {n}: {it['label']}", "amount": f.inr(it["amount"]),
                           "frequency": f"Semester {n}", "note": note})
@@ -79,15 +80,14 @@ def _build_btech_fee_table_card() -> dict:
          "note": "Semester 1, Year 1"},
         {"category": "Other fee", "amount": f"{f.inr(ch['other_fee']['amount'])} / Year", "frequency": "Annual",
          "note": "Paid in Semester 1 of each year"},
-        {"category": "Exam fee (Year 1)", "amount": f.inr(ch["exam_fee"]["amount"]), "frequency": "Year 1 only",
-         "note": "Semester 1, Year 1"},
+        {"category": "Examination fee", "amount": f"{f.inr(ch['exam_fee']['amount'])} / Semester",
+         "frequency": "Every semester", "note": "Every semester, every year"},
         {"category": "Specialisation fee (B.Tech CSE)", "amount": f"{f.inr(ch['specialization_fee']['amount'])} / Year",
          "frequency": "From Year 2", "note": "Only when a specialisation applies"},
     ]
     return {"type": "fee_breakdown", "title": f"B.Tech Tuition & Fee Components ({data['academic_year']})",
             "currency": "INR", "items": rows,
-            "scholarship_note": ("Merit scholarships (10% to 40%) reduce tuition only. The application form fee "
-                                 f"({f.inr(ch['application_fee']['amount'])}) is paid separately.")}
+            "scholarship_note": "Merit scholarships (10% to 40%) reduce tuition only."}
 
 
 def _build_cse_semester_card(hostel: str | None = None) -> dict:
@@ -95,11 +95,10 @@ def _build_cse_semester_card(hostel: str | None = None) -> dict:
     data = f.load_data()
     items, plan = _schedule_items("btech_cse", 0, hostel=hostel)
     with_h = f" + Hostel ({f.HOSTEL_LABELS.get(hostel)})" if hostel else ""
-    note = ("Standard fee (no scholarship). Only tuition is split between semesters; the enrollment, other and "
-            "Year-1 exam fees are paid in Semester 1. Application form fee "
-            f"{f.inr(plan['application_fee'])} is paid separately.")
+    note = ("Standard fee (no scholarship). Only tuition is split between semesters; the enrolment fee and the other "
+            "charges are paid in Semester 1 and the examination fee every semester.")
     if hostel:
-        note += " Hostel fees are not on the fee circular and are confirmed by the Admissions Office."
+        note += " " + f.hostel_increase_note()
     y1 = plan["years"][0]
     semesters = [{"semester": s["semester"], "total": f.inr(s["total"]),
                   "items": [{"item": i["label"], "amount": f.inr(i["amount"]), "kind": i["kind"]} for i in s["items"]]}
@@ -156,7 +155,7 @@ APPLICATION_AD_CARD = {
 MERIT_SCHOLARSHIP_CARD = _build_merit_scholarship_card()
 
 
-# ---- Charge cards: built from app/sru_agent/fee_policy_2027_28.json (the fee circular), never typed by hand.
+# ---- Charge cards: built from app/sru_agent/fee_policy_2027_28.json (the fee card), never typed by hand.
 def _fee_data() -> dict:
     from app.sru_agent import fees
     return fees.load_data()
@@ -190,30 +189,36 @@ def _build_hostel_fee_card() -> dict:
     from app.sru_agent import fees
     data = _fee_data()
     hostel = fees.hostel_per_year()
-    elec = data["charges"]["electricity_deposit"]
-    amenities = "4 meals daily in the 4,000-seat mega dining hall, 24/7 Wi-Fi, study areas & power backup"
-    rooms = (("non_ac_4", "Non-AC 4-Sharing"), ("non_ac_3", "Non-AC 3-Sharing"),
-             ("ac_4", "AC 4-Sharing"), ("ac_3", "AC 3-Sharing"))
+    ch = data["charges"]
+    elec = ch["electricity_deposit"]
+    up_to = data.get("hostel", {}).get("yearly_increase_up_to")
+    # meals: the approved student-life handbook (pages 04 and 15); the fee card itself is silent on them
+    meals = data.get("hostel", {}).get("includes") == "room with meals"
+    amenities = ("4 meals daily in the 4,000-seat mega dining hall, 24/7 Wi-Fi, study areas & power backup"
+                 if meals else "Optional")
+    rooms = sorted(hostel.items(), key=lambda kv: kv[1])
     return {
         "type": "fee_breakdown",
         "title": f"SR University Residential Hostel & Dining Fees (Annual, {data['academic_year']})",
-        "subtitle": "As the academic day comes to an end, the living and learning experience continues.",
+        "subtitle": "As the academic day comes to an end, the living and learning experience continues. "
+                    "Separate hostels for boys and girls on campus; the same fees for both.",
         "currency": "INR",
         "items": [
-            {
-                "category": f"Boys Hostel / Girls Hostel ({label})",
-                "amount": _inr(hostel[key]),
-                "frequency": "Per Year",
-                "note": amenities,
-            }
-            for key, label in rooms
+            {"category": f"Boys Hostel / Girls Hostel ({fees.HOSTEL_LABELS.get(key, key)})", "amount": _inr(amount),
+             "frequency": "Per Year", "note": amenities}
+            for key, amount in rooms
         ] + [
-            {"category": "Electricity deposit (one-time)", "amount": f"{_inr(elec['non_ac'])} Non-AC / {_inr(elec['ac'])} AC",
-             "frequency": "One-time", "note": "From the 2027-28 fee circular; paid in the first hostel semester"},
+            {"category": "Hostel registration fee", "amount": _inr(ch["hostel_registration_fee"]["amount"]),
+             "frequency": "One-time", "note": "Paid once"},
+            {"category": "Electricity deposit", "amount": f"{_inr(elec['non_ac'])} Non-AC / {_inr(elec['ac'])} AC",
+             "frequency": "One-time", "note": "Paid once"},
+            {"category": "Caution deposit (refundable)", "amount": _inr(ch["caution_deposit"]["amount"]),
+             "frequency": "One-time", "note": "Refundable"},
         ],
         "scholarship_note": (
-            "Room and meals are included. Hostel is optional. Hostel room fees are not on the 2027-28 fee circular, "
-            "so the Admissions Office confirms them; the electricity deposit is from the circular."
+            ("Room and meals are included. " if meals else "")
+            + f"Official {data['academic_year']} fee card. Hostel is optional."
+            + (f" The hostel fee can increase by up to {_inr(up_to)} every year." if up_to else "")
         ),
     }
 
@@ -223,23 +228,17 @@ def _build_admission_fee_card() -> dict:
     ch = data["charges"]
     return {
         "type": "fee_breakdown",
-        "title": "SR University One-Time Admission & Enrollment Fees",
+        "title": "SR University One-Time Admission & Enrolment Fees",
         "currency": "INR",
         "items": [
             {
-                "category": "Enrollment Fee (One-time)",
+                "category": "Enrolment Fee (One-time)",
                 "amount": _inr(ch["enrollment_fee"]["amount"]),
-                "frequency": "One-time (Semester 1, Year 1)",
+                "frequency": "One-time, at registration",
                 "note": "Paid once with the first semester fee",
             },
-            {
-                "category": "Admission Application Form Fee",
-                "amount": _inr(ch["application_fee"]["amount"]),
-                "frequency": "One-time (when applying)",
-                "note": "Paid with the online application at admission.sru.edu.in; not part of any semester fee",
-            },
         ],
-        "scholarship_note": f"{data['academic_year']} fee circular. Tuition and other charges are separate.",
+        "scholarship_note": f"{data['academic_year']} fee card. Tuition and other charges are separate.",
     }
 
 
@@ -249,25 +248,24 @@ def _build_other_fees_card() -> dict:
     return {
         "type": "fee_breakdown",
         "title": f"SR University Other Fees & Annual Charges ({data['academic_year']})",
-        "subtitle": "Fee components other than tuition, from the official fee circular",
+        "subtitle": "Fee components other than tuition, from the official fee card",
         "currency": "INR",
         "items": [
-            {"category": "Enrollment Fee", "amount": _inr(ch["enrollment_fee"]["amount"]),
-             "frequency": "One-time", "note": "Semester 1 of Year 1"},
-            {"category": "Other Fee", "amount": _inr(ch["other_fee"]["amount"]),
-             "frequency": "Per Year", "note": "Paid in Semester 1 of each year (not split)"},
-            {"category": "Exam Fee (Year 1)", "amount": _inr(ch["exam_fee"]["amount"]),
-             "frequency": "Year 1 only", "note": "Semester 1 of Year 1"},
-            {"category": "Application Form Fee", "amount": _inr(ch["application_fee"]["amount"]),
-             "frequency": "One-time, at application", "note": "Paid separately with the online application"},
+            {"category": "Enrolment Fee", "amount": _inr(ch["enrollment_fee"]["amount"]),
+             "frequency": "One-time", "note": "At registration"},
+            {"category": "Examination Fee", "amount": _inr(ch["exam_fee"]["amount"]),
+             "frequency": "Every semester", "note": "Every semester, every year"},
+            {"category": "Other Academic / University Charges", "amount": _inr(ch["other_fee"]["amount"]),
+             "frequency": "Per Year", "note": "Every year"},
             {"category": "Specialisation Fee", "amount": _inr(ch["specialization_fee"]["amount"]),
-             "frequency": "Per Year, from Year 2", "note": "Only where a specialisation applies; never in Year 1"},
-            {"category": "PhD Fee", "amount": _inr(ch["phd_fee"]["amount"]),
-             "frequency": "Per Year", "note": "Annual fee for doctoral research scholars"},
+             "frequency": "Per Year, from Year 2", "note": "For those who take a specialisation; never in Year 1"},
+            {"category": "Transportation Fee", "amount": _inr(ch["bus"]["amount"]),
+             "frequency": "Per Year", "note": "Only if you take the bus; varies with distance"},
         ],
         "scholarship_note": (
-            f"Optional: University Bus {_inr(ch['bus']['amount'])} a year; hostel electricity deposit "
-            f"{_inr(ch['electricity_deposit']['non_ac'])} (Non-AC) / {_inr(ch['electricity_deposit']['ac'])} (AC), one-time. "
+            f"Hostel (optional): registration {_inr(ch['hostel_registration_fee']['amount'])}, electricity deposit "
+            f"{_inr(ch['electricity_deposit']['non_ac'])} (Non-AC) / {_inr(ch['electricity_deposit']['ac'])} (AC) and "
+            f"refundable caution deposit {_inr(ch['caution_deposit']['amount'])}, one-time. "
             "Merit scholarships apply to tuition only, never to these charges."
         ),
     }
@@ -279,8 +277,8 @@ def _build_exam_fee_card() -> dict:
         "type": "fee_breakdown",
         "title": "SR University Examination Fee",
         "currency": "INR",
-        "items": [{"category": "Exam Fee (Year 1)", "amount": _inr(data["charges"]["exam_fee"]["amount"]),
-                   "frequency": "Year 1 only", "note": "Paid in Semester 1 of Year 1, as on the 2027-28 fee circular"}],
+        "items": [{"category": "Examination Fee", "amount": _inr(data["charges"]["exam_fee"]["amount"]),
+                   "frequency": "Every semester", "note": f"Every semester, as on the {data['academic_year']} fee card"}],
     }
 
 
@@ -291,7 +289,7 @@ def _build_hostel_facilities_card() -> dict:
         "subtitle": "Safe, vibrant, and disciplined residential living on campus",
         "room_types": [
             {
-                "name": "3-Sharing & 4-Sharing AC",
+                "name": "2-Sharing, 3-Sharing & 4-Sharing AC",
                 "amenities": "Air-conditioned comfort, dedicated study desk, ergonomic chair, personal wardrobe & power backup",
             },
             {
@@ -426,7 +424,7 @@ CAMPUS_TOUR_CARD = {
     "spots": [
         {
             "name": "Largest Lush Green Campus & Top Rankings",
-            "desc": "170-acre vast lush green, master-planned campus for next-generation innovators; NIRF 91st in Engineering (top 100 for 4 years), 19th in QS Asia, 7th in THE India, and 6th in Research Quality.",
+            "desc": "170-acre vast lush green, master-planned campus for next-generation innovators; NIRF 2025: 91st in Engineering (top 100 for 4 years) and 101-150 in the University category; QS Asia 2027: 19th among private universities in India; THE 2027: 7th among private universities in India and 6th in Research Quality.",
             "icon": "🌿",
         },
         {
@@ -471,16 +469,8 @@ PLACEMENT_EXCELLENCE_CARD = {
             "package": "51 LPA",
             "stipend": "₹1.25L / month",
             "batch": "Batch 2025",
+            "year": "2024",
             "badge_color": "#10b981",
-        },
-        {
-            "name": "Mohammed Akramuddin",
-            "role": "Associate Software Engineer",
-            "company": "ServiceNow",
-            "package": "49.30 LPA",
-            "stipend": "₹0.80L / month",
-            "batch": "Batch 2027",
-            "badge_color": "#6366f1",
         },
         {
             "name": "Kencha Bhavana",
@@ -489,7 +479,18 @@ PLACEMENT_EXCELLENCE_CARD = {
             "package": "46.38 LPA",
             "stipend": "₹1.10L / month",
             "batch": "Batch 2026",
+            "year": "2025",
             "badge_color": "#0284c7",
+        },
+        {
+            "name": "Mohammed Akramuddin",
+            "role": "Associate Software Engineer",
+            "company": "ServiceNow",
+            "package": "49.30 LPA",
+            "stipend": "₹0.80L / month",
+            "batch": "Batch 2027",
+            "year": "2026",
+            "badge_color": "#6366f1",
         },
     ],
     "stats": [
@@ -497,7 +498,7 @@ PLACEMENT_EXCELLENCE_CARD = {
         {"label": "Paid Internships", "value": "3,500+", "note": "Stipends up to ₹1.25L/month"},
         {"label": "Average Package", "value": "6 LPA", "note": "Across graduating cohorts"},
         {"label": "Highest Monthly Stipend", "value": "₹1.25L / mo", "note": "Microsoft (Batch 2025)"},
-        {"label": "Top Recruiting MNCs", "value": "80+", "note": "Global tech & Fortune 500 recruiters"},
+        {"label": "Recruiters", "value": "150+", "note": "Including Microsoft, Amazon and ServiceNow"},
         {"label": "Placement Support", "value": "100%", "note": "One Student–One Job + Dream option"},
     ],
     "top_mnc_offers": [
@@ -523,189 +524,52 @@ PLACEMENT_EXCELLENCE_CARD = {
     ],
 }
 
-PROGRAMS_OFFERED_CARD = {
-    "type": "programs_offered",
-    "title": "Academic Programs & Degrees Offered by SR University",
-    "subtitle": "Multidisciplinary Programs Across 6 Specialized Schools & Doctoral Studies",
-    "schools": [
-        {
-            "name": "School of Computer Science & Artificial Intelligence",
-            "short_name": "CS & AI",
-            "icon": "💻",
-            "highlight": "Cutting-edge curriculum in AI, Quantum Computing, and Advanced Cyber Systems",
-            "programs": [
-                {
-                    "level": "Undergraduate (UG)",
-                    "degrees": [
-                        "B.Tech Computer Science & Engineering (Core)",
-                        "B.Tech CSE — Artificial Intelligence & Machine Learning (AIML)",
-                        "B.Tech CSE — Cyber Security",
-                        "B.Tech CSE — Data Science",
-                        "B.Tech CSE — AI & Precision Agriculture",
-                        "B.Tech CSE — Gaming, AR & VR",
-                        "B.Tech CSE — Robotics & Automation",
-                        "B.Tech CSE — Quantum AI",
-                        "B.Tech in Artificial Intelligence & Robotics",
-                        "BCA (Bachelor of Computer Applications)",
-                        "B.Sc Computer Science",
-                        "B.Sc Mathematics",
-                        "B.Sc (Hons) Mathematics & AI",
-                    ],
-                },
-                {
-                    "level": "Postgraduate (PG)",
-                    "degrees": [
-                        "M.Tech Computer Science & Engineering",
-                        "M.Tech CSE — Artificial Intelligence & Machine Learning",
-                        "M.Tech CSE — Data Science",
-                        "M.Tech CSE — Cyber Security",
-                        "MCA (Master of Computer Applications)",
-                        "M.Sc Computer Science",
-                        "M.Sc Statistics",
-                    ],
-                },
-            ],
-        },
-        {
-            "name": "School of Engineering",
-            "short_name": "Engineering",
-            "icon": "⚙️",
-            "highlight": "Tier-1 NBA Accredited B.Tech Programs with Smart Robotics & EV Testing Labs",
-            "programs": [
-                {
-                    "level": "Undergraduate (UG)",
-                    "degrees": [
-                        "B.Tech Electronics & Communication Engineering (AIML / VLSI / Robotics)",
-                        "B.Tech Electrical & Electronics Engineering (Renewable Energy / EV / Robotics)",
-                        "B.Tech Mechanical Engineering (Robotics & Automation / Smart Manufacturing)",
-                        "B.Tech Civil Engineering",
-                    ],
-                },
-                {
-                    "level": "Postgraduate (PG)",
-                    "degrees": [
-                        "M.Tech Embedded Systems",
-                        "M.Tech Electronic Design Technology (EDT)",
-                        "M.Tech VLSI System Design",
-                        "M.Tech Power Electronics",
-                        "M.Tech Advanced Manufacturing Systems (AMS)",
-                        "M.Tech Thermal Engineering",
-                        "M.Tech Construction Technology & Management (CTM)",
-                    ],
-                },
-            ],
-        },
-        {
-            "name": "Astra School of Business",
-            "short_name": "Business",
-            "icon": "📊",
-            "highlight": "Modern Case-Study & Business Analytics Pedagogy with Global Networking",
-            "programs": [
-                {
-                    "level": "Undergraduate (UG)",
-                    "degrees": [
-                        "BBA (General Management)",
-                        "BBA (Finance, Operations, HR, Business Analytics, Marketing)",
-                        "BBA (Hospitality & Event Management)",
-                        "B.Com (Bachelor of Commerce)",
-                    ],
-                },
-                {
-                    "level": "Postgraduate (PG)",
-                    "degrees": [
-                        "MBA (Finance, Operations, HR, Business Analytics, Marketing)",
-                        "MBA in Agri-Business Management",
-                    ],
-                },
-            ],
-        },
-        {
-            "name": "School of Agriculture",
-            "short_name": "Agriculture",
-            "icon": "🌾",
-            "highlight": "ICAR-Accredited — 1st Private University in the Telugu States to achieve accreditation",
-            "programs": [
-                {
-                    "level": "Undergraduate (UG)",
-                    "degrees": [
-                        "B.Sc. (Hons.) Agriculture (ICAR-Accredited)",
-                        "B.Tech Food Technology",
-                    ],
-                },
-                {
-                    "level": "Postgraduate (PG)",
-                    "degrees": [
-                        "M.Sc. Agriculture (Agronomy)",
-                        "M.Sc. Agriculture (Genetics & Plant Breeding)",
-                        "M.Sc. Agriculture (Horticulture)",
-                        "M.Sc. Agriculture (Plant Pathology)",
-                        "M.Sc. Agriculture (Soil Science)",
-                        "M.Sc. Agriculture (Agricultural Economics)",
-                    ],
-                },
-            ],
-        },
-        {
-            "name": "School of Design",
-            "short_name": "Design",
-            "icon": "🎨",
-            "highlight": "Studio-Based Creative & Digital Prototyping Pathways with Industry Mentors",
-            "programs": [
-                {
-                    "level": "Undergraduate (UG)",
-                    "degrees": [
-                        "B.Des Interior Design",
-                        "B.Des Fashion Design",
-                    ],
-                },
-            ],
-        },
-        {
-            "name": "School of Sciences and Humanities",
-            "short_name": "Sciences & Humanities",
-            "icon": "🔬",
-            "highlight": "Interdisciplinary Research in AI, Biotechnology & Space Engineering",
-            "programs": [
-                {
-                    "level": "Undergraduate (UG)",
-                    "degrees": [
-                        "B.Sc (Physics, Chemistry, Biology)",
-                        "B.Tech Biotechnology with AI",
-                        "B.Tech Engineering Physics in AI / Robotics / Space Sciences",
-                        "B.Tech Applied Chemistry in AI / Nano-Robotics / Drug Discovery",
-                    ],
-                },
-                {
-                    "level": "Postgraduate (PG)",
-                    "degrees": [
-                        "M.Sc Physics",
-                        "M.Sc Chemistry",
-                        "M.Sc Biotechnology & AI",
-                        "M.A. English",
-                    ],
-                },
-            ],
-        },
-        {
-            "name": "Doctoral Studies & Research",
-            "short_name": "Ph.D. Studies",
-            "icon": "🎓",
-            "highlight": "Full-Time & Part-Time Doctoral Research Across All Specializations",
-            "programs": [
-                {
-                    "level": "Doctoral",
-                    "degrees": [
-                        "Ph.D. in Computer Science & Artificial Intelligence",
-                        "Ph.D. in Engineering (ECE, EEE, Mechanical, Civil)",
-                        "Ph.D. in Management & Business Studies",
-                        "Ph.D. in Agricultural Sciences",
-                        "Ph.D. in Basic Sciences & Humanities",
-                    ],
-                },
-            ],
-        },
-    ],
-}
+
+def _programs_offered_card() -> dict:
+    """The programmes card, built from the official 2027-28 fee card (13 Dec 2026, owner: "delete all the previous"
+    programmes). The old hand-written card listed programmes that are not on the card (M.Sc Physics, M.A. English,
+    B.Tech CSE Gaming / Precision Agriculture...)."""
+    from app.sru_agent import fees as _fees
+
+    progs = _fees.load_data()["programs"]
+
+    def names(keys):
+        out = []
+        for k in keys:
+            if k not in progs:
+                continue
+            parts = [x.strip() for x in progs[k]["name"].split(" / ")]
+            same = len(parts) > 1 and all(x.split(" ")[0] == parts[0].split(" ")[0] for x in parts)
+            out += parts if same else [progs[k]["name"].rstrip(".")]
+        return out
+
+    def group(name, short, icon, highlight, ug, pg):
+        levels = [{"level": "Undergraduate (UG)", "degrees": names(ug)}, {"level": "Postgraduate (PG)", "degrees": names(pg)}]
+        return {"name": name, "short_name": short, "icon": icon, "highlight": highlight,
+                "programs": [lv for lv in levels if lv["degrees"]]}
+
+    btech = [k for k in progs if k.startswith("btech_")]
+    schools = [
+        group("Engineering & Technology", "Engineering", "💻", "B.Tech and M.Tech programmes on the 2027-28 fee card",
+              btech, ["mtech"]),
+        group("Agriculture", "Agriculture", "🌾",
+              "School of Agriculture and B.Sc. (Hons.) Agriculture accredited by ICAR (NAEAB), valid five years from 16 March 2026",
+              ["bsc_agri"], ["mba_agri"]),
+        group("Business, Commerce & Hospitality", "Business", "📊", "Programmes on the 2027-28 fee card",
+              ["bba", "bba_specialised", "bcom", "bsc_hospitality"], ["mba"]),
+        group("Computing & Sciences", "Sciences", "🔬", "Programmes on the 2027-28 fee card",
+              ["bca", "bsc_cs", "bsc_maths_ai", "bsc_physics", "bsc_chemistry"], ["mca", "msc"]),
+        group("Design", "Design", "🎨", "Programme on the 2027-28 fee card", ["bdes"], []),
+        {"name": "Doctoral Studies & Research", "short_name": "Ph.D.", "icon": "🎓",
+         "highlight": "Ph.D. programmes: fee and dates from the Admissions Office (not on the fee card)",
+         "programs": [{"level": "Doctoral", "degrees": ["Ph.D."]}]},
+    ]
+    return {"type": "programs_offered", "title": "Programmes offered by SR University (2027-28 fee card)",
+            "subtitle": "Every programme on the official 2027-28 fee card, plus the Ph.D.",
+            "schools": [sc for sc in schools if sc["programs"]]}
+
+
+PROGRAMS_OFFERED_CARD = _programs_offered_card()
 
 
 # ---------------------------------------------------------------------------
@@ -1429,7 +1293,7 @@ def build_specialisation_card(program_key: str, step_label: str = "Choose a Spec
     return {
         "type": "counsellor_program_selection",
         "title": f"Which {short} specialisation are you interested in?",
-        "subtitle": f"The 2027-28 fee circular lists one tuition fee for every {short} specialisation.",
+        "subtitle": f"The 2027-28 fee card lists one tuition fee for every {short} specialisation.",
         "step_label": step_label,
         "level": None,
         "selected_program": None,
@@ -1438,8 +1302,8 @@ def build_specialisation_card(program_key: str, step_label: str = "Choose a Spec
     }
 
 
-# Areas of study for the programme catalogue card. Every programme comes from the fee circular data (fees.json); an
-# area only groups them. A programme the circular adds later and no area names is still shown, under "More programmes".
+# Areas of study for the programme catalogue card. Every programme comes from the fee card data (fees.json); an
+# area only groups them. A programme the fee card adds later and no area names is still shown, under "More programmes".
 _CATALOGUE_AREAS = {
     "ug": (
         ("Engineering (B.Tech)", lambda k: k.startswith("btech_")),

@@ -4,7 +4,7 @@ Every flow (fee intake, scholarship counselling, the admission journey, the AI's
 calculate_fee tools, the old chat endpoint) calls this module, so the answer can never differ between
 flows. No threshold is written anywhere else.
 
-Source of truth: ``fee_policy_2027_28.json`` (built from the official 2027-28 fee circular). Each programme has
+Source of truth: ``fee_policy_2027_28.json`` (built from the official 2027-28 fee card). Each programme has
 ONE ``min_percent``: 55% in Intermediate for B.Tech CSE and ECE (and their specialisations), 50% for every other
 UG programme, and 50% in the qualifying degree for PG (``min_percent_confirmed: false``: subject to confirmation).
 
@@ -89,7 +89,7 @@ def thresholds(program_key: str) -> dict:
     """The programme's minimum marks from the fee policy (one source, so floor == ceiling)."""
     prog = fees.load_data()["programs"][program_key]
     pct = float(prog["min_percent"])
-    sources = [{"source": f"the {config.ADMISSION_YEAR} fee circular", "percent": pct}]
+    sources = [{"source": f"the {config.ADMISSION_YEAR} fee card", "percent": pct}]
     return {"floor": pct, "ceiling": pct, "sources": sources, "conflict": False, "entrance_note": None,
             "confirmed": prog.get("min_percent_confirmed", True)}
 
@@ -166,7 +166,7 @@ def explain(result: dict, score_text: str | None = None) -> str:
         subjects = (f", and you studied the required subjects ({', '.join(req['any_of'])})"
                     if req.get("any_of") and result.get("stream_ok") else "")
         lines.append(f"{given} This meets the minimum marks (**{show_percent(result['ceiling'])}** in {qualifying}) "
-                     f"listed for **{name}** in the {config.ADMISSION_YEAR} fee circular{subjects}.")
+                     f"listed for **{name}** in the {config.ADMISSION_YEAR} fee card{subjects}.")
         if result.get("minimum_confirmed") is False:
             lines.append("The postgraduate minimum is subject to confirmation by the Admissions Office.")
     if req.get("any_of") and not result.get("stream_ok"):
@@ -236,7 +236,7 @@ def overview_text() -> str:
     """Eligibility for the main programmes, built from the data file (never hand-written thresholds)."""
     data = fees.load_data()["programs"]
     lines = [f"### Admission eligibility at SR University ({config.ADMISSION_YEAR})", "",
-             "Minimum marks from the 2027-28 fee circular. Meeting the minimum is not a guarantee of admission.", "",
+             "Minimum marks from the 2027-28 fee card. Meeting the minimum is not a guarantee of admission.", "",
              "| Programme | Qualification | Minimum marks |", "|---|---|---|"]
     for label, key in _OVERVIEW_ROWS:
         if key in data:

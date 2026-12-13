@@ -38,7 +38,7 @@ async def resolve_compound_plan(
         conc = next((c for c in fees.load_data().get("special_concessions", []) if c["key"] == "non_local"), None)
         if conc:
             resolved_parts.append(
-                f"Coming from outside Telangana and Andhra Pradesh? The {config.ADMISSION_YEAR} fee circular has a special concession "
+                f"Coming from outside Telangana and Andhra Pradesh? The {config.ADMISSION_YEAR} fee card has a special concession "
                 f"of **{fees.inr(int(conc['amount']))} a year** for students from outside Telangana and AP, applied after the "
                 "Admissions Office verifies your proof."
             )
