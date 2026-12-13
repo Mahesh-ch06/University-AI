@@ -131,14 +131,14 @@ class FakeModel:
             role="model", parts=[types.Part.from_text(text=self.reply)]))])
 
 
-def _run(monkeypatch, reply, message="Can I sit and study there on a Sunday evening?"):
+def _run(monkeypatch, reply, message="Can I sit and study there on a Sunday evening?", given=PASSAGES):
     fake = FakeModel(reply)
     monkeypatch.setattr(agent, "get_client", lambda *a, **k: fake)
     monkeypatch.setattr(agent.config, "GEMINI_API_KEYS", [], raising=False)
     monkeypatch.setattr(agent._ring, "next_key", lambda: None)
 
     async def passages(_query):
-        return PASSAGES
+        return given
     monkeypatch.setattr(agent, "_hybrid_handbook_context", passages)
 
     async def go():
@@ -239,3 +239,56 @@ def test_the_students_own_numbers_and_a_range_over_table_rows_are_supported():
     sel = citations.select(claim + " [P1a2b]", [{"passage_id": "P1a2b", "document_id": "handbook:elig", "text": rule}],
                            said="my son got 85% in inter MPC")
     assert sel["sources"] and not sel["contradicted"]
+
+
+# ---- 13 Dec 2026 (live check): hostel fees from the fee card got "I couldn't verify this" ------------------------
+HOSTEL_CLAIM = ("Hostel accommodation fees range from **₹1,20,000** to **₹1,60,000** per year depending on room type "
+                "(AC or Non-AC, and sharing capacity), alongside a ₹5,000 registration fee and applicable electricity "
+                "deposits.")
+TWO_TABLES = ("## Hostel accommodation (optional, per year)\n\n| Room type | Fee per year |\n|---|---:|\n"
+              "| Non-AC, 4-sharing | ₹1,20,000 |\n| Non-AC, 3-sharing | ₹1,30,000 |\n| AC, 4-sharing | ₹1,35,000 |\n"
+              "| AC, 3-sharing | ₹1,45,000 |\n| AC, 2-sharing | ₹1,60,000 |\n\n| One-time hostel charge | Amount |\n"
+              "|---|---:|\n| Hostel registration fee | ₹5,000 |\n| Electricity deposit (hostel), Non-AC room | ₹5,000 |\n"
+              "| Electricity deposit (hostel), AC room | ₹10,000 |")
+HOSTEL_LIFE_TITLE = "Synthetic Hostel Life"
+HOSTEL_LIFE = ("Hostel accommodation fees per year depend on the room type (AC or Non-AC, sharing), with a one-time "
+               "registration fee and electricity deposits.")
+HOSTEL_LIFE_ID = citations.passage_id(HOSTEL_LIFE_TITLE, HOSTEL_LIFE)
+HOSTEL_PASSAGES = f"[{HOSTEL_LIFE_TITLE} | source: synthetic-handbook | id: {HOSTEL_LIFE_ID}]\n{HOSTEL_LIFE}"
+
+
+def test_a_claim_over_two_short_neighbouring_tables_is_supported():
+    assert citations.supports(HOSTEL_CLAIM, TWO_TABLES)[0]
+    te = "హాస్టల్ ఫీజు సంవత్సరానికి ₹1,20,000 నుండి ₹1,60,000 వరకు, అలాగే ₹5,000 రిజిస్ట్రేషన్ ఫీజు."
+    assert citations.supports(te, TWO_TABLES)[0]
+    assert "|---|---:|" not in citations._passage_sentences(TWO_TABLES)      # a table rule is not a line
+    ok, why = citations.supports(HOSTEL_CLAIM.replace("1,60,000", "1,90,000"), TWO_TABLES)
+    assert not ok and why == "amount/date/time not in the source"
+
+
+def test_the_fee_card_backs_up_a_sentence_tagged_with_the_wrong_passage():
+    from app.services.card_service import HOSTEL_FEE_CARD
+
+    def sel(text, cards):
+        return response_builder.answer_citations(f"{text} [{HOSTEL_LIFE_ID}]", [], HOSTEL_PASSAGES, cards=cards)
+
+    alone = sel(HOSTEL_CLAIM, None)                                   # the named passage has no amounts
+    assert alone["contradicted"] and not alone["sources"]
+    with_card = sel(HOSTEL_CLAIM, [HOSTEL_FEE_CARD])                  # the card the code built has them
+    assert not with_card["contradicted"]
+    assert [s["title"] for s in with_card["sources"]] == ["SR University Fee Card 2027-28"]
+    wrong = sel(HOSTEL_CLAIM.replace("1,60,000", "1,90,000"), [HOSTEL_FEE_CARD])
+    assert wrong["contradicted"] and not wrong["sources"]             # a wrong amount is still caught
+    other = sel(HOSTEL_CLAIM, [{"type": "campus_tour", "title": "Campus", "spots": [{"desc": "₹1,60,000"}]}])
+    assert other["contradicted"]                                      # only fee cards are a source for amounts
+
+
+def test_agent_adds_no_unverified_note_to_hostel_fees_from_the_fee_card(monkeypatch):
+    events, _ = _run(monkeypatch, f"{HOSTEL_CLAIM} [{HOSTEL_LIFE_ID}]", message="What is the hostel fee per year?",
+                     given=HOSTEL_PASSAGES)
+    done = events[-1]
+    assert done["type"] == "done", done
+    assert any(c.get("type") == "fee_breakdown" for c in done["cards"]), done["cards"]
+    assert "₹1,20,000" in done["answer"]
+    assert citations.INSUFFICIENT_NOTE not in done["answer"], done["answer"]
+    assert "[P" not in done["answer"]

@@ -138,6 +138,28 @@ for management confirmation.
 Handbook pages 01, 05, 06, 08, 09, 10, 11, 12, 14, 17 and 18 changed, so the committed index was rebuilt with
 `python scripts/rebuild_handbook_index.py` (docs/71) and `chroma.sqlite3` + `handbook.sha256` committed.
 
+## Live check after the deploy (13 Dec 2026): hostel fees said "couldn't verify"
+
+The production check on a442efc found the hostel-fee answer correct (₹1,20,000 to ₹1,60,000 a year, ₹5,000
+registration, from the hostel fee card) but followed by "I couldn't verify this in SR University's official sources"
+in English and in Telugu. The model had put a handbook passage id after the sentence, and the support check
+(`citations.supports`, docs/59 finding 8) found the three amounts in no window of six neighbouring lines: handbook 08
+lists them in two short tables (room fees, then one-time charges), and each table's header and `|---|` rows used up
+the window. With no supported sentence, the agent added the note.
+
+Fixed in `citations.py` and `response_builder.py`:
+
+- a table's `|---|` rows are not lines, and up to eight neighbouring lines are read together, so a claim over two short
+  neighbouring tables is supported; an amount that is in neither table is still caught;
+- this turn's fee cards (`calculate_fee`, `fee_breakdown`, `fee_plan`, `fee_summary`, `special_concessions`) and the
+  fee tool results are sources marked `tool`: they have no id the model can cite, so when the passage the model named
+  does not support a sentence, a fee card or tool result with the same amounts does, and the source shown is
+  "SR University Fee Card 2027-28". A wrong amount is not on the card and still gets the note; other cards (a campus
+  tour) are never a source for amounts.
+
+Tests: `backend/tests/test_citations.py` (two tables, the card backing up a mis-tagged sentence, a wrong amount, and the
+agent turn for "What is the hostel fee per year?").
+
 ## Needs management confirmation
 
 - Meals included in the hostel fee (the card does not say).

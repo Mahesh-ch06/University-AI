@@ -497,8 +497,23 @@ def _reply_brief(
     return "\n".join(notes) or None
 
 
-def _source_candidates(evidence: list, passages: str = "") -> list[dict]:
-    """Every passage this turn's answer may cite, each with its id (citations.passage_id) and text."""
+_FEE_CARD_TYPES = ("calculate_fee", "fee_breakdown", "fee_plan", "fee_summary", "special_concessions")
+
+
+def _card_text(card: dict) -> str:
+    """A fee card as plain text for the support check: its title and each line's label, amount and note."""
+    items = card.get("items")
+    if isinstance(items, list) and items:
+        rows = [" ".join(str(it.get(k) or "") for k in ("category", "amount", "frequency", "note"))
+                for it in items if isinstance(it, dict)]
+        return " | ".join([str(card.get("title") or "")] + rows + [str(card.get("scholarship_note") or "")])
+    return json.dumps(card.get("data") or card, ensure_ascii=False, default=str)
+
+
+def _source_candidates(evidence: list, passages: str = "", cards: list | None = None) -> list[dict]:
+    """Every passage this turn's answer may cite, each with its id (citations.passage_id) and text. Tool results
+    and the fee cards the code built this turn are marked "tool": they have no id the model could cite, and back up
+    a sentence whose figures come from them (citations.select)."""
     from .citations import passage_id
 
     cands = []
@@ -557,6 +572,17 @@ def _source_candidates(evidence: list, passages: str = "") -> list[dict]:
                                              if tool == "get_contact_and_apply_links"
                                              else "SR University Fee Card 2027-28"),
                 "text": text,
+                "tool": True,
+            })
+    for card in cards or []:
+        if isinstance(card, dict) and card.get("type") in _FEE_CARD_TYPES:
+            text = _card_text(card)
+            cands.append({
+                "passage_id": passage_id("card", text),
+                "document_id": "fee-policy-2027-28",
+                "title": "SR University Fee Card 2027-28",
+                "text": text,
+                "tool": True,
             })
     for m in re.finditer(r"^\[(.+?) \| source: (.+?)(?: \| id: (P[0-9a-f]{4}))?\]\n(.*?)(?=^\[|\Z)",
                          passages or "", re.M | re.S):
@@ -585,13 +611,15 @@ def _source_candidates(evidence: list, passages: str = "") -> list[dict]:
     return cands
 
 
-def answer_citations(answer: str, evidence: list, passages: str = "", said: str = "") -> dict:
+def answer_citations(answer: str, evidence: list, passages: str = "", said: str = "",
+                     cards: list | None = None) -> dict:
     """The sources the answer's claims are supported by (citations.select): ids the model put after its sentences
     are followed and checked; sentences without an id are matched and checked the same way. said: the student's
-    message, whose own numbers (their marks, their rank) need no source."""
+    message, whose own numbers (their marks, their rank) need no source. cards: this turn's cards; a fee card the
+    code built is a source for the amounts it shows."""
     from . import citations
 
-    cands = _source_candidates(evidence, passages)
+    cands = _source_candidates(evidence, passages, cards)
     sel = citations.select(answer or "", cands, said=said)
     sel["had_passages"] = any(not c["document_id"].startswith("fee-policy") for c in cands)
     return sel
