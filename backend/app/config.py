@@ -93,6 +93,33 @@ class Settings(BaseSettings):
     SHOW_EARLY_BIRD_OFFER: bool = False
     ADMIN_API_KEY: str = "change-me-in-production"
 
+    # ---- Online application + CRM (docs/96) ----
+    # Every switch is off by default: with these defaults nothing about the chat changes. The application journey
+    # (the "Apply online" offer after the personalised fee card) runs only when APPLICATIONS_ENABLED is true AND a
+    # CRM is available. CRM_MODE: "off" (default), "mock" (the isolated sandbox CRM for development and tests: it is
+    # refused on a production server, so a real applicant never meets it) or "live" (the official SR University
+    # CRM; it stays unavailable until its API contract, sandbox and credentials are supplied, see docs/96).
+    APPLICATIONS_ENABLED: bool = False
+    CRM_MODE: str = "off"
+    # Payment links for the application fee (Easebuzz through the CRM). Off: the journey stops before payment.
+    APPLICATION_PAYMENTS_ENABLED: bool = False
+    # Show the CRM-validated SRU Buddy application-fee offer. The amount always comes from the CRM's quotation.
+    APPLICATION_OFFER_ENABLED: bool = False
+    # Where Easebuzz sends the student back: the chat page (e.g. https://srubuddy.onrender.com/).
+    APPLICATION_RETURN_URL: str = "http://localhost:5173/"
+    # Hosts a payment link may point to (comma-separated, https only). Easebuzz's hosts are confirmed with the CRM.
+    CRM_PAYMENT_HOSTS: str = "pay.easebuzz.in,testpay.easebuzz.in"
+    # The live CRM (supplied by the CRM team; never committed). Unused in "off" and "mock" modes.
+    CRM_BASE_URL: str = ""
+    CRM_API_KEY: str = ""
+    # Shared secret for signed CRM webhooks (HMAC-SHA256). Webhooks are refused while it is empty.
+    CRM_WEBHOOK_SECRET: str = ""
+    # Lead origin values sent to the CRM (its master data decides the final values).
+    CRM_LEAD_ORIGIN: str = "SRU Buddy"
+    CRM_LEAD_SUB_ORIGIN: str = "Chat application"
+    # A read-only staff key for Admin -> Applications (masked contact details, no actions). Optional.
+    APPLICATIONS_VIEWER_KEY: str = ""
+
     # ---- App ----
     APP_ENV: str = "development"
     APP_DEBUG: bool = True
