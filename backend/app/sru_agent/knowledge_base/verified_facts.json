@@ -175,12 +175,12 @@
       "fact_id": "fact.placements.packages_and_averages",
       "category": "placements",
       "academic_year": "2027-28",
-      "statement": "As reported by SR University's Centre for Student Services and Placements (CSSP), the average package is 6 to 6.5 LPA across graduating engineering disciplines (6 LPA in the October 2026 admissions presentation, 6.5 LPA on the university website). The highest package each year: ₹51 LPA in 2024 (Microsoft, Batch 2025), ₹46.38 LPA in 2025 (Amazon, Batch 2026) and ₹49.30 LPA in 2026 (ServiceNow, Batch 2027), each listed by SRU as \"including internship\". SRU reports 1,300+ job offers (offers, not students placed) from 150+ recruiters. A median package, the number of students placed and an on-campus / off-campus split are not published.",
+      "statement": "As reported by SR University's Centre for Student Services and Placements (CSSP), the average package is 6 to 6.5 LPA across graduating engineering disciplines (6 LPA in the October 2026 admissions presentation, 6.5 LPA on the university website). The highest package each year: ₹51 LPA in 2024 (Microsoft, Batch 2025), ₹46.38 LPA in 2025 (Amazon, Batch 2026) and ₹49.30 LPA in 2026 (ServiceNow, Batch 2027), each listed by SRU as \"including internship\". SRU names the students: B. Shiva Krishna (Software Engineer, Microsoft, 2024), Kencha Bhavana (Software Development Engineer, Amazon, 2025) and Mohammed Akramuddin (Associate Software Engineer, ServiceNow, 2026). SRU reports 1,300+ job offers (offers, not students placed) from 150+ recruiters. A median package, the number of students placed and an on-campus / off-campus split are not published.",
       "source": "Career and placement policy handbook (05); official website facts (11); strengths handbook (12); October 2026 admissions presentation (10). Figures as reported by SR University, not independently audited.",
       "verification_status": "university_reported",
       "valid_from": "2026-07-01",
       "valid_until": "2027-06-30",
-      "last_audited": "2026-12-12",
+      "last_audited": "2026-12-14",
       "metadata": {
         "average_lpa_min": 6.0,
         "average_lpa_max": 6.5,
@@ -190,19 +190,22 @@
             "company": "Microsoft",
             "package_lpa": 51.0,
             "year": "2024",
-            "batch": "2025"
+            "batch": "2025",
+            "name": "B. Shiva Krishna"
           },
           {
             "company": "Amazon",
             "package_lpa": 46.38,
             "year": "2025",
-            "batch": "2026"
+            "batch": "2026",
+            "name": "Kencha Bhavana"
           },
           {
             "company": "ServiceNow",
             "package_lpa": 49.3,
             "year": "2026",
-            "batch": "2027"
+            "batch": "2027",
+            "name": "Mohammed Akramuddin"
           }
         ],
         "short": "**Placements (as reported by SRU):** highest package **₹51 LPA (2024)**, **₹46.38 LPA (2025)** and **₹49.30 LPA (2026)**; average **6 to 6.5 LPA**; 1,300+ offers from 150+ recruiters",
@@ -221,7 +224,11 @@
           "servicenow",
           "2024",
           "2025",
-          "2026"
+          "2026",
+          "who",
+          "student",
+          "name",
+          "topper"
         ],
         "aspect": "placements",
         "priority": 9,
