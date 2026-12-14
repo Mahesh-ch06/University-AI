@@ -178,7 +178,7 @@
   var launcher = document.createElement("button");
   launcher.className = "launcher";
   launcher.type = "button";
-  launcher.setAttribute("aria-label", "Open SRU Buddy, the SR University admissions assistant");
+  launcher.setAttribute("aria-label", "Open SRU Buddy, your AI University Companion at SR University");
   launcher.setAttribute("aria-expanded", "false");
   launcher.setAttribute("aria-controls", "sru-buddy-panel");
 
@@ -243,7 +243,7 @@
     if (frame) return;
     frameReady = false;
     frame = document.createElement("iframe");
-    frame.title = "SRU Buddy, SR University admissions assistant";
+    frame.title = "SRU Buddy, your AI University Companion at SR University";
     frame.src = appUrl;
     // web-share: "Share fee card" can open the phone's share sheet from inside the widget; allow-downloads: the
     // "Download fee card" fallback works too (v4.17.1)
@@ -399,7 +399,7 @@
     unlockScroll();
     setResizesContent(false);
     launcher.setAttribute("aria-expanded", "false");
-    launcher.setAttribute("aria-label", "Open SRU Buddy, the SR University admissions assistant");
+    launcher.setAttribute("aria-label", "Open SRU Buddy, your AI University Companion at SR University");
     launcher.focus();
   }
   function toggle() {

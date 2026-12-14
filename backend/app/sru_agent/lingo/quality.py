@@ -40,6 +40,19 @@ def script_report(text: str, script: str) -> dict:
     return {"ok": ok, "native_share": round(share, 3), "expected": script}
 
 
+def foreign_scripts(text: str, script: str | None) -> set[str]:
+    """Scripts in the text that do not belong in a reply written in `script` (14 Dec 2026).
+
+    A Telugu or Tamil reply is its own script plus English letters (names, B.Tech, CSE); a Roman reply is English
+    letters only. The lite model sometimes slips a word of another Indian script into a reply ("Mee mind lo ഏത്
+    B.Tech branch undi?", Malayalam inside Roman Telugu; "பொருந்தும" with a Malayalam vowel sign inside Tamil):
+    those scripts are returned here, so the reply can be repaired instead of shown with the stray word."""
+    if not script:
+        return set()
+    allowed = {ROMAN} if script == ROMAN else {ROMAN, script}
+    return {code for code in script_counts(_strip_quoted(text)) if code not in allowed}
+
+
 def language_matches(text: str, language: str, script: str) -> bool | None:
     """True / False, or None when the reply is too short or too generic to tell."""
     body = _strip_quoted(text)
@@ -85,4 +98,5 @@ def _strip_quoted(text: str) -> str:
 def report(text: str, language: str, script: str) -> dict:
     rep = script_report(text, script)
     rep["language_ok"] = language_matches(text, language, script)
+    rep["foreign_scripts"] = sorted(foreign_scripts(text, script)) if language != ENGLISH else []
     return rep

@@ -12,6 +12,10 @@ batched call to the lite model, and:
   only the label shown changes. Translated labels never reach the backend as data.
 * nothing is translated when the reply language is English, when the model is unavailable, or after a timeout:
   the student then sees the English text, never an empty or invented one.
+* (14 Dec 2026) a translation that breaks a rule (most often one word in another Indian script, e.g. Malayalam
+  letters in Roman Telugu) is asked for ONCE more with the rule spelled out, before the English text is kept: a
+  Telugu student was shown a whole English reply because of one stray Malayalam word. repair_script() fixes the
+  same slip in a reply the MODEL wrote.
 """
 from __future__ import annotations
 
@@ -20,12 +24,13 @@ import hashlib
 import json
 import logging
 import re
+import time
 from collections import OrderedDict
 from typing import Awaitable, Callable
 
 from . import registry
 from .detect import native_share, script_counts
-from .quality import numbers_in, western_digits
+from .quality import foreign_scripts, numbers_in, western_digits
 from .registry import ENGLISH, LIMITED, ROMAN
 
 log = logging.getLogger("sru_agent")
@@ -36,7 +41,8 @@ _LOCAL: OrderedDict[str, str] = OrderedDict()
 _LOCAL_MAX = 5000
 CACHE_SECONDS = 30 * 24 * 3600
 TIMEOUT_SECONDS = 6.0
-PROMPT_VERSION = "loc-2026-12-10.1"
+PROMPT_VERSION = "loc-2026-12-14.1"
+RETRY_BUDGET_SECONDS = 4.0     # a retry is made only while this much of the turn's localisation time is left
 
 
 def _key(text: str, language: str, script: str) -> str:
@@ -48,7 +54,19 @@ def wanted(language: str | None, script: str | None) -> bool:
     return bool(language) and language != ENGLISH and registry.script_status(language, script) != LIMITED
 
 
-def build_prompt(texts: list[str], language: str, script: str) -> str:
+def script_rule(language: str, script: str) -> str:
+    """One line that pins the letters a reply may use (shared with the reply-language instruction)."""
+    lang = registry.get(language)
+    name = lang.name if lang else language
+    if script == ROMAN:
+        return (f"Use ONLY English letters (a-z) for the {name} words; never a single letter of any Indian script "
+                "(no Telugu, Tamil, Malayalam, Kannada or Devanagari letters anywhere).")
+    return (f"Use ONLY {registry.script_name(script)} letters for the {name} words (names, B.Tech, CSE and similar "
+            "terms may stay in English letters); never a single letter of any other Indian script (for example no "
+            "Malayalam or Kannada letters or vowel signs inside Telugu or Tamil).")
+
+
+def build_prompt(texts: list[str], language: str, script: str, retry_reason: str | None = None) -> str:
     lang = registry.get(language)
     name = lang.name if lang else language
     if script == ROMAN:
@@ -56,9 +74,13 @@ def build_prompt(texts: list[str], language: str, script: str) -> str:
                f"their phones, never in {registry.script_name(lang.native_script) if lang else 'native script'}")
     else:
         how = f"natural {name} in {registry.script_name(script)}"
+    again = (f"Your previous attempt was rejected ({retry_reason}). Follow every rule exactly this time.\n"
+             if retry_reason else "")
     return (
         "You localise short UI texts of SRU Buddy, SR University's admissions assistant, for a student.\n"
-        f"Rewrite each item in {how}. Rules:\n"
+        f"{again}Rewrite each item in {how}. Rules:\n"
+        f"- {script_rule(language, script)}\n"
+        "- Spell every word the standard way an educated native speaker writes it; no typos.\n"
         "- Keep the meaning exactly; do not add or drop information, greetings or questions.\n"
         "- Keep every number, amount (₹), percentage, date, phone number, e-mail address and URL EXACTLY as given, "
         "with Western digits.\n"
@@ -71,19 +93,30 @@ def build_prompt(texts: list[str], language: str, script: str) -> str:
     )
 
 
-def _valid(original: str, out: str | None, script: str | None = None) -> bool:
+def why_invalid(original: str, out: str | None, script: str | None = None) -> str | None:
+    """Why a localised text cannot be shown (None: it can). The reason is told to the model on the one retry."""
     if not isinstance(out, str) or not out.strip():
-        return False
+        return "the reply was empty"
     if script == ROMAN and native_share(out) > native_share(original):
-        return False                      # "Meeru ఏ program lo...": a Roman reply with native letters in it
+        return "it contained Indian-script letters; only English letters are allowed"   # "Meeru ఏ program lo..."
     if script and script != ROMAN and re.search(r"[A-Za-z]{3}", original) and not script_counts(out).get(script):
-        return False                      # asked for a native script, got none of it
+        return f"it was not written in {registry.script_name(script)}"
+    stray = foreign_scripts(out, script) - foreign_scripts(original, script)
+    if stray:
+        return ("it contained letters of another script (" + ", ".join(registry.script_name(c) for c in sorted(stray))
+                + ")")
     if numbers_in(original) != numbers_in(out):
-        return False
+        return "a number, amount, percentage, phone number or link was changed, added or dropped"
     if original.count("**") != out.count("**"):
-        return False
+        return "the **bold** markers were changed"
     ratio = len(out) / max(1, len(original))
-    return 0.3 <= ratio <= 3.5
+    if not 0.3 <= ratio <= 3.5:
+        return "the length changed too much"
+    return None
+
+
+def _valid(original: str, out: str | None, script: str | None = None) -> bool:
+    return why_invalid(original, out, script) is None
 
 
 def _parse(raw: str | None, n: int) -> list | None:
@@ -148,22 +181,71 @@ async def localize(texts: list[str], language: str | None, script: str | None,
             misses.append(i)
     if not misses:
         return out
-    batch = [texts[i] for i in misses]
-    try:
-        raw = await asyncio.wait_for(translate(build_prompt(batch, language, script)), timeout=TIMEOUT_SECONDS)
-    except Exception as exc:
-        log.info("localisation skipped (%s)", type(exc).__name__)
-        return out
-    parsed = _parse(raw, len(batch))
-    if parsed is None:
-        log.info("localisation reply unusable; English kept")
-        return out
-    for i, translated in zip(misses, parsed):
-        translated = western_digits(translated) if isinstance(translated, str) else translated
-        if _valid(texts[i], translated, script):
-            out[i] = translated.strip()
-            await _cache_put(_key(texts[i], language, script), out[i])
+    started = time.monotonic()
+    reason = None
+    for attempt in (1, 2):        # the second attempt only for the items the first one got wrong
+        batch = [texts[i] for i in misses]
+        try:
+            raw = await asyncio.wait_for(translate(build_prompt(batch, language, script, retry_reason=reason)),
+                                         timeout=TIMEOUT_SECONDS)
+        except Exception as exc:
+            log.info("localisation skipped (%s)", type(exc).__name__)
+            return out
+        parsed = _parse(raw, len(batch))
+        failed, reasons = [], []
+        if parsed is None:
+            failed, reasons = list(misses), ["the reply was not a JSON array of the same length"]
+        else:
+            for i, translated in zip(misses, parsed):
+                translated = western_digits(translated) if isinstance(translated, str) else translated
+                why = why_invalid(texts[i], translated, script)
+                if why is None:
+                    out[i] = translated.strip()
+                    await _cache_put(_key(texts[i], language, script), out[i])
+                else:
+                    failed.append(i)
+                    reasons.append(why)
+        if not failed:
+            break
+        log.info("localisation attempt %d rejected for %d item(s): %s", attempt, len(failed), reasons[0])
+        if attempt == 2 or time.monotonic() - started > RETRY_BUDGET_SECONDS:
+            break                                   # English kept for these items
+        misses, reason = failed, "; ".join(dict.fromkeys(reasons))
     return out
+
+
+def build_repair_prompt(text: str, language: str, script: str) -> str:
+    lang = registry.get(language)
+    name = lang.name if lang else language
+    stray = ", ".join(registry.script_name(c) for c in sorted(foreign_scripts(text, script)))
+    target = "English letters (Roman script)" if script == ROMAN else registry.script_name(script)
+    return (
+        f"This {name} reply, written in {target}, has a few words typed in the wrong script ({stray}) by mistake.\n"
+        f"Rewrite ONLY those words correctly in {name}, in {target}. {script_rule(language, script)}\n"
+        "Change nothing else: keep every other word, number, amount, percentage, phone number, link, Markdown mark "
+        "(**bold**, bullets, line breaks) and emoji exactly as it is.\n"
+        "Return ONLY a JSON array with the one corrected reply as a string.\n\n"
+        f"Reply: {json.dumps([text], ensure_ascii=False)}"
+    )
+
+
+async def repair_script(text: str, language: str | None, script: str | None,
+                        translate: Translator | None) -> str | None:
+    """A reply the model wrote, with words typed in another script rewritten in the right one; None when there is
+    nothing to repair or the repair is not safe (the original is then kept: a stray word beats a changed fact)."""
+    if not text or not wanted(language, script) or translate is None or not foreign_scripts(text, script):
+        return None
+    try:
+        raw = await asyncio.wait_for(translate(build_repair_prompt(text, language, script)), timeout=TIMEOUT_SECONDS)
+    except Exception as exc:
+        log.info("script repair skipped (%s)", type(exc).__name__)
+        return None
+    parsed = _parse(raw, 1)
+    fixed = western_digits(parsed[0]).strip() if parsed and isinstance(parsed[0], str) else None
+    if not fixed or foreign_scripts(fixed, script) or why_invalid(text, fixed, script) is not None:
+        log.info("script repair rejected; original reply kept")
+        return None
+    return fixed
 
 
 def clear_cache() -> None:

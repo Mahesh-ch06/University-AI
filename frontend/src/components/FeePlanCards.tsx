@@ -626,15 +626,25 @@ export function FeeSummaryCard({ card }: { card: any }) {
       </p>
 
       <div className="fp-totals">
+        {/* 14 Dec 2026 (owner): the headline is the semester fee (what is paid now), not the first-year total;
+            the rest of the card is unchanged. Older cards without payable_now keep the first-year figure. */}
         <div className="fp-total-main">
-          <span className="fp-hero-label">Payable now (confirmed)</span>
-          <span className="fp-hero-amount">{d.payable_confirmed}</span>
+          <span className="fp-hero-label">{d.payable_now ? "Payable now · Semester 1" : "Payable now (confirmed)"}</span>
+          <span className="fp-hero-amount">{d.payable_now || d.payable_confirmed}</span>
+          {d.payable_now && d.per_semester && (
+            <span className="fp-note">
+              Then {d.per_semester} per semester (year 1) · first year {d.payable_confirmed}
+            </span>
+          )}
         </div>
         {d.payable_after_approval && (
           <div className="fp-total-after">
             <span className="fp-hero-label">After pending approvals</span>
-            <span className="fp-after-amount">{d.payable_after_approval}</span>
-            <span className="fp-note">estimate, not yet approved</span>
+            <span className="fp-after-amount">{d.payable_now_after_approval || d.payable_after_approval}</span>
+            <span className="fp-note">
+              {d.payable_now_after_approval ? `Semester 1 · first year ${d.payable_after_approval} · ` : ""}
+              estimate, not yet approved
+            </span>
           </div>
         )}
       </div>
@@ -654,9 +664,9 @@ export function FeeSummaryCard({ card }: { card: any }) {
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => (
+            {rows.map((r, i) => (
               <tr
-                key={r.item}
+                key={`${r.item}-${i}`}
                 className={r.kind === "discount" ? "is-discount" : r.kind === "pending" ? "is-pending" : undefined}
               >
                 <td>
@@ -677,7 +687,7 @@ export function FeeSummaryCard({ card }: { card: any }) {
               <td className="fp-num">{d.total_approved_concessions}</td>
             </tr>
             <tr className="is-total">
-              <th scope="row">Payable now</th>
+              <th scope="row">{d.payable_now ? "First-year total" : "Payable now"}</th>
               <td className="fp-num">{d.payable_confirmed}</td>
             </tr>
           </tfoot>

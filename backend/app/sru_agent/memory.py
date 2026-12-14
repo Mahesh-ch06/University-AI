@@ -504,6 +504,21 @@ async def append_history(session_id: str, user_text: str, agent_text: str, conve
     await _set(_history_key(session_id, conversation_id), history[-MAX_HISTORY:])
 
 
+async def replace_last_reply(session_id: str, old_text: str, new_text: str,
+                             conversation_id: str | None = None) -> bool:
+    """The last reply in the history, corrected after it was sent (lingo.localize.repair_script: a word typed in
+    the wrong script). Only when the last reply is exactly old_text; True when it was replaced."""
+    history = await get_history(session_id, conversation_id)
+    for item in reversed(history):
+        if item.get("role") in ("model", "assistant"):
+            if item.get("text") != old_text:
+                return False
+            item["text"] = new_text
+            await _set(_history_key(session_id, conversation_id), history[-MAX_HISTORY:])
+            return True
+    return False
+
+
 async def get_conversation_state(session_id: str, conversation_id: str | None = None) -> dict:
     """Retrieve structured conversation state (e.g., pending_visit_date, awaiting_date_confirmation).
     Not in the cache (a conversation continued days later, or after a restart): read back from the database."""

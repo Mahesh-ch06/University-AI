@@ -2236,6 +2236,7 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                     yield {"type": "card", "card": card}
                 if extra:
                     ev["cards"] = list(ev.get("cards") or []) + extra
+                ev = await _script_repaired(ev, turn_lang, translate, session_id, conv)
                 ev = await _localized_done(ev, turn_lang, translate)
             yield ev
     finally:
@@ -2333,6 +2334,24 @@ async def _localized_cards(cards: list, res, translate) -> list:
             card["language"] = res.language
             card["script"] = res.script
     return cards
+
+
+async def _script_repaired(ev: dict, res, translate, session_id: str, conversation_id) -> dict:
+    """14 Dec 2026: a reply written in the student's language with a word typed in another script by the model
+    (Malayalam letters inside Telugu or Tamil) is repaired before the turn is saved; the widget shows the done
+    event's answer, so the student sees the corrected text. Kept as it is when the repair is not safe."""
+    answer = ev.get("answer")
+    if res is None or res.is_english or translate is None or not isinstance(answer, str) or not answer:
+        return ev
+    try:
+        fixed = await lingo_localize.repair_script(answer, res.language, res.script, translate)
+        if fixed and fixed != answer:
+            ev["answer"] = fixed
+            await memory.replace_last_reply(session_id, answer, fixed, conversation_id)
+            log.info("reply script repaired (%s)", res.language)
+    except Exception:
+        log.exception("script repair skipped")
+    return ev
 
 
 async def _localized_done(ev: dict, res, translate) -> dict:

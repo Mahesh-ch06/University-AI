@@ -275,8 +275,10 @@ async def test_localize_translates_validates_caches_and_falls_back():
     out = await localize.localize(["The hostel fee is ₹1,20,000.", "Another line with 5"], "te", "Latn", fake)
     assert out[0] == "Hostel fee ₹1,20,000 untundi."
     assert out[1] == "Another line with 5"              # the number changed: the original is kept
+    # 14 Dec 2026: the rejected item is asked once more with the reason (still wrong here, so English is kept)
+    assert len(calls) == 2 and "previous attempt was rejected" in calls[1] and "Another line with 5" in calls[1]
     again = await localize.localize(["The hostel fee is ₹1,20,000."], "te", "Latn", fake)
-    assert again == ["Hostel fee ₹1,20,000 untundi."] and len(calls) == 1   # cached, no second call
+    assert again == ["Hostel fee ₹1,20,000 untundi."] and len(calls) == 2   # cached, no new call
     assert await localize.localize(["Hi"], "en", "Latn", fake) == ["Hi"]     # English: nothing to do
 
     async def broken(prompt: str) -> str:

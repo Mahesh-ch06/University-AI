@@ -419,6 +419,14 @@ def evaluate(state: dict, profile: dict) -> dict | None:
         "total_approved_concessions": fees.inr(applied),
         "payable_confirmed": fees.inr(confirmed),
         "payable_after_approval": fees.inr(estimated) if estimated != confirmed else None,
+        # 14 Dec 2026 (owner): "payable now" is the Semester 1 fee, then the fee per semester; the first-year total
+        # (payable_confirmed above) stays on the card as the year's figure. Semester 1 carries the one-time and
+        # yearly items (enrolment, university charges, hostel, bus); Semester 2 is the regular semester of year 1.
+        "payable_now": confirmed_fee["semester_1"]["total"],
+        "per_semester": confirmed_fee["semester_2"]["total"],
+        "per_semester_items": " + ".join(i["item"].lower() for i in confirmed_fee["semester_2"]["items"]),
+        "payable_now_after_approval": (pending_fee["semester_1"]["total"] if estimated != confirmed else None),
+        "per_semester_after_approval": (pending_fee["semester_2"]["total"] if estimated != confirmed else None),
         "semesters": [{"semester": 1, **confirmed_fee["semester_1"]}, {"semester": 2, **confirmed_fee["semester_2"]}],
         "semesters_after_approval": ([{"semester": 1, **pending_fee["semester_1"]},
                                       {"semester": 2, **pending_fee["semester_2"]}]
@@ -440,11 +448,16 @@ def share_text(d: dict) -> str:
     for r in d["rows"]:
         tag = " (pending)" if r.get("kind") == "pending" else ""
         lines.append(f"- {r['item']}: {r['amount']}{tag}")
-    for sem in d.get("semesters") or []:
-        lines.append(f"Semester {sem['semester']}: {sem['total']}")
-    lines.append(f"First year, payable now (confirmed): {d['payable_confirmed']}")
+    if d.get("payable_now"):
+        lines.append(f"Payable now (Semester 1, confirmed): {d['payable_now']}")
+        lines.append(f"Then per semester (year 1): {d['per_semester']}")
+    else:
+        for sem in d.get("semesters") or []:
+            lines.append(f"Semester {sem['semester']}: {sem['total']}")
+    lines.append(f"First-year total (confirmed): {d['payable_confirmed']}")
     if d.get("payable_after_approval"):
-        lines.append(f"After pending approvals (estimate): {d['payable_after_approval']}")
+        lines.append(f"After pending approvals (estimate): Semester 1 {d.get('payable_now_after_approval')}, "
+                     f"first year {d['payable_after_approval']}")
     lines.append(f"Confirm with the Admissions Office: {config.ADMISSIONS_PHONE}.")
     return "\n".join(lines)
 
@@ -629,11 +642,15 @@ def final(state: dict, profile: dict, lead: str = "") -> dict:
         with_sch = (f"Your {pct_txt} scholarship is an estimate until your final marksheet, so ")
     else:
         with_sch = ""
+    # 14 Dec 2026 (owner): lead with what is paid now (Semester 1), then the fee per semester, then the year
+    now_line = (f"you pay **{data['payable_now']}** now for Semester 1, then **{data['per_semester']}** a semester "
+                f"(first-year total **{data['payable_confirmed']}**)")
     if data.get("payable_after_approval"):
-        summary = (f"{with_sch}you'd pay **{data['payable_confirmed']}** in the first year as things stand, and "
-                   f"**{data['payable_after_approval']}** if the pending items are approved.")
+        summary = (f"{with_sch}as things stand {now_line}. If the pending items are approved: "
+                   f"**{data['payable_now_after_approval']}** for Semester 1 (first-year total "
+                   f"**{data['payable_after_approval']}**).")
     else:
-        summary = f"{with_sch}your first-year total comes to **{data['payable_confirmed']}**."
+        summary = f"{with_sch}{now_line}."
     summary = summary[0].upper() + summary[1:]
     chips = []
     if data["special_consideration"]["status"] == "not_explored":
@@ -979,10 +996,18 @@ _SCHOLARSHIP_Q = re.compile(r"\b(?:how\s+much|what(?:'s|\s+is)?)\b.{0,25}\b(?:my
 
 
 def _concession_effect(st: dict, profile: dict) -> str | None:
-    """'₹2,80,000 → ₹2,65,000' for the student's current selections, or None."""
+    """'₹2,80,000 → ₹2,65,000 in the first year' for the student's current selections, or None.
+
+    The second figure is everything pending approved: the concession AND an academic scholarship that is still an
+    estimate (marks so far). That case says so (14 Dec 2026 chat: "₹50,000 comes off your fee: ₹3,65,000 →
+    ₹2,30,000" read as if the ₹1,35,000 difference were the concession alone)."""
     data = evaluate(st, profile) if st.get("program") else None
     if data and data.get("payable_after_approval"):
-        return f"**{data['payable_confirmed']} → {data['payable_after_approval']}** in the first year"
+        move = f"**{data['payable_confirmed']} → {data['payable_after_approval']}** in the first year"
+        if (data.get("scholarship") or {}).get("status") == "estimated":
+            move += (f" (this also counts your {data['scholarship']['label'].split(' ')[0]} scholarship, "
+                     "confirmed with your final marksheet)")
+        return move
     return None
 
 
