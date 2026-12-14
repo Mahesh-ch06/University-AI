@@ -156,6 +156,13 @@ HANDBOOK_DOCS = [
         "department": "Admissions & Finance",
         "effective_date": datetime(2026, 12, 12, tzinfo=timezone.utc),
     },
+    {
+        "file": "19_clubs_and_fests_details_dec2026.md",
+        "title": "SR University Clubs and Fests in Detail (technical clubs, coding communities, events)",
+        "document_type": "handbook",
+        "department": "Student Affairs",
+        "effective_date": datetime(2026, 12, 14, tzinfo=timezone.utc),
+    },
 ]
 
 
