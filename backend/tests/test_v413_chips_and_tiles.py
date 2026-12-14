@@ -86,6 +86,22 @@ def test_default_tiles_include_why_choose_sru_and_validate():
             app_settings.ChatSettings(welcome_tiles=bad)
 
 
+def test_a_tile_message_cut_at_the_old_120_character_limit_is_closed_cleanly():
+    # Dec 2026: the admin field stopped at 120 characters, so "Explore Campus" sent "... student life, c".
+    cut = ("I'm new to SR University and curious to explore the campus. Can you tell me about the campus "
+           "facilities, student life, c")
+    assert len(cut) == 120
+    tile = app_settings.WelcomeTile(id="campus", title="Explore Campus", prompt=cut)
+    assert tile.prompt == ("I'm new to SR University and curious to explore the campus. Can you tell me about the "
+                           "campus facilities, student life?")
+    # complete messages are never touched, and the limit is now 300 characters
+    long_ok = "Tell me about hostels, food, clubs and transport at SR University. " * 4
+    assert app_settings.WelcomeTile(id="a", title="A", prompt=long_ok).prompt == long_ok.strip()
+    assert app_settings.WelcomeTile(id="b", title="B", prompt="x" * 119 + "?").prompt == "x" * 119 + "?"
+    with pytest.raises(Exception):
+        app_settings.WelcomeTile(id="c", title="C", prompt="y " * 151)
+
+
 @pytest.mark.asyncio
 async def test_public_endpoint_serves_the_enabled_tiles_in_order():
     from app.main import app

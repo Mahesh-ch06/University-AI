@@ -20,7 +20,8 @@ async function openWidget(page: Page, width: number, dark: boolean) {
   });
   if (dark) await page.addInitScript(() => { document.documentElement.dataset.theme = "dark"; });
   await page.goto("/?mode=widget");
-  await expect(page.locator("form.lf-onboarding").filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Ask SRU Buddy" })).toBeVisible();
+  await expect(page.locator("form.lf-onboarding")).toHaveCount(0);       // no first-visit language form (14 Dec 2026)
 }
 
 /** Layout problems a phone would show: sideways scroll, small text fields, header pieces off screen or clipped. */
@@ -56,10 +57,9 @@ for (const width of [320, 360, 375, 390, 430]) {
     test(`widget fits a ${width}px phone${dark ? " (dark)" : ""}`, async ({ page }) => {
       await openWidget(page, width, dark);
       expect(await layoutProblems(page)).toEqual([]);
-      if (SHOTS) await page.screenshot({ path: `${SHOTS}/language-card-${name}.png` });
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/welcome-${name}.png` });
 
       // a question before the name and number: the lead form and the waiting input must fit as well
-      await page.locator("form.lf-onboarding").filter({ visible: true }).first().getByRole("button", { name: "Skip" }).click();
       await page.getByRole("textbox", { name: "Ask SRU Buddy" }).fill("What is the B.Tech fee?");
       await page.getByRole("textbox", { name: "Ask SRU Buddy" }).press("Enter");
       await expect(page.getByRole("heading", { name: "How can I call you?" }).first()).toBeVisible();

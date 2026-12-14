@@ -17,11 +17,6 @@
   color: var(--text-1, var(--text));
 }
 
-.lf-onboarding {
-  margin: 6px 0 4px 44px;
-  animation: lf-in 260ms ease-out both;
-}
-
 @keyframes lf-in {
   from {
     opacity: 0;
@@ -34,15 +29,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lf-onboarding,
   .lf-popover {
     animation: none;
-  }
-}
-
-@media (max-width: 520px) {
-  .lf-onboarding {
-    margin-left: 0;
   }
 }
 

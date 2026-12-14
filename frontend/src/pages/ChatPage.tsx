@@ -37,7 +37,6 @@ import { VoiceTypingButton, VoiceTypingStatus } from "../components/VoiceTypingB
 import { useLanguage } from "../hooks/useLanguage";
 import {
   GlobeIcon,
-  LanguageOnboardingCard,
   LanguageSettingsPanel,
 } from "../components/LanguageForm";
 import { safeLocal, safeSession } from "../utils/safeStorage";
@@ -216,8 +215,6 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   // Adaptive Language Intelligence (docs/75): settings, the first-visit form and the UI language
   const { t } = useI18n();
   const lang = useLanguage(sessionId, activeConvId);
-  const studentHasWritten = messages.some((m) => m.role === "user");
-  const showLanguageOnboarding = lang.needsOnboarding && !studentHasWritten;
   const langLabel = shortLanguageLabel(lang.turn?.language || lang.prefs.preferred_language,
     lang.turn?.script || lang.prefs.preferred_script);
   const langLongLabel = (() => {
@@ -1021,7 +1018,6 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     action: MessageAction = {}
   ) {
     if (inFlightSendRef.current) return;
-    if (showLanguageOnboarding) lang.skip();   // docs/75: the form is optional and never asked twice
     inFlightSendRef.current = true;
     isLoadingRef.current = true;
     const sendToken = {};
@@ -1570,13 +1566,6 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
               </div>
             ))}
 
-            {showLanguageOnboarding && !recovery && (
-              <LanguageOnboardingCard
-                initial={lang.choice}
-                onSubmit={(choice) => lang.save(choice, "onboarding")}
-                onSkip={lang.skip}
-              />
-            )}
 
             {recovery && (
               <WelcomeBackPanel
@@ -2115,13 +2104,6 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
                   </div>
                 ))}
 
-                {showLanguageOnboarding && !recovery && (
-                  <LanguageOnboardingCard
-                    initial={lang.choice}
-                    onSubmit={(choice) => lang.save(choice, "onboarding")}
-                    onSkip={lang.skip}
-                  />
-                )}
 
                 {recovery && (
                   <WelcomeBackPanel

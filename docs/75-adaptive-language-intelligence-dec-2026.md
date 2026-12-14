@@ -132,13 +132,9 @@ receives. Never used when the model is off (admin switch) or in tests with a scr
 
 ### Frontend
 
-* First visit (`LanguageOnboardingCard`): "Let's speak your language" / "Your Buddy. Your Language." / "Feel
-  comfortable asking me anything in the language you prefer.", a globe icon, a searchable combobox (English and native
-  names, aliases; Auto-detect first and default; Popular, All languages, More Indian languages; Beta tags; Other
-  language), the script choice once a language is chosen (English letters marked Default, native script(s) with that
-  language's example), "Let's get started", a quiet "Skip", "You can change your language anytime." It sits in the
-  chat (never blocks it), scrolls into view inside the chat, animates in (off with reduced motion), and is shown once:
-  never again after a choice or a skip (server profile + local copy).
+* No first-visit language form (removed 14 Dec 2026 at the owner's request; it was `LanguageOnboardingCard`). The
+  student's first message is answered at once; the language starts on Auto-detect and is changed only from the
+  globe selector in the chat header. Saved choices from earlier visits still apply.
 * Settings (globe button in both chat headers, with the current language code on wider screens): language and
   script, saved without a reload, a new chat or any lost state. A selected language holds for the whole chat; the
   adapt/keep toggle was removed on 13 Dec 2026 (its catalogue keys stay unused).
