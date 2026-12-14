@@ -652,14 +652,15 @@ _EXPLICIT_FEE_ASK = re.compile(
 )
 
 
-def _strip_unasked_fees(data: dict, ctx: dict | None, *, include_fees: bool = False) -> dict:
+def _strip_unasked_fees(data: dict, ctx: dict | None, *, include_fees: bool = False, force: bool = False) -> dict:
     """Withhold headline tuition/fee amounts unless the student explicitly asked about fees or money.
     Direct tool unit tests with empty ctx['message'] continue receiving full fields.
+    force=True: withheld whatever was asked (no mobile number on file yet, docs/85).
     """
     if not isinstance(data, dict) or include_fees:
         return data
     msg = str((ctx or {}).get("message") or "").strip()
-    if not msg or _EXPLICIT_FEE_ASK.search(msg):
+    if not force and (not msg or _EXPLICIT_FEE_ASK.search(msg)):
         return data
     cleaned = dict(data)
     for k in (
@@ -694,9 +695,15 @@ def _strip_unasked_fees(data: dict, ctx: dict | None, *, include_fees: bool = Fa
             "because the student did not ask for fees."
         )
     cleaned["fee_disclosure"] = (
+        "Withheld until the student adds a mobile number. Do NOT quote any fee, scholarship or concession figure; "
+        "if they asked about fees, ask them to add their mobile number in the form below." if force else
         "Withheld because the student did not ask for fees yet. Do NOT quote tuition figures; "
         "highlight value/outcomes, Apply Online, WhatsApp connect, and eligibility or merit scholarships (up to 40%)."
     )
+    if force:
+        ctx_msg = str((ctx or {}).get("message") or "")
+        if _EXPLICIT_FEE_ASK.search(ctx_msg) and isinstance(ctx, dict):
+            ctx["fee_phone_asked"] = True
     return cleaned
 
 
@@ -1541,11 +1548,36 @@ def select_tools_for_message(
     return selected[:max_tools]
 
 
+# docs/85 (owner's rule, Dec 2026): no fee details until the student's mobile number is on file. These tools give
+# fee amounts; the two after them give programme facts with the fee fields removed.
+_PHONE_FIRST_TOOLS = frozenset({"calculate_fee", "share_fee_estimate", "get_special_concessions"})
+_FEE_FIELDS_TOOLS = frozenset({"get_program_info", "compare_programs", "list_programs"})
+NEEDS_MOBILE = {
+    "status": "needs_mobile_number",
+    "note": ("Fee, scholarship and concession details are shared only after the student adds a 10-digit mobile "
+             "number. Do not state any amount, percentage or estimate. In one short, friendly sentence, ask them to "
+             "add their mobile number in the form below, and say you will share the fee details right after."),
+}
+
+
+def phone_needed_for_fees(ctx: dict | None) -> bool:
+    """True while the chat's contact rule applies (ctx['fee_needs_phone'], set by the agent's contact gate) and no
+    valid mobile number is on file. Direct tool calls (tests, scripts) have no such flag."""
+    ctx = ctx or {}
+    return bool(ctx.get("fee_needs_phone")) and not clean_phone((ctx.get("profile") or {}).get("phone") or "")
+
+
 async def run_tool(name: str, args: dict, ctx: dict) -> dict:
     if name not in TOOLS:
         return {"status": "unknown_tool"}
+    if name in _PHONE_FIRST_TOOLS and phone_needed_for_fees(ctx):
+        ctx["fee_phone_asked"] = True
+        return dict(NEEDS_MOBILE)
     try:
         ctx.pop("ignored_values", None)
-        return _attach_ignored(await TOOLS[name][0](args or {}, ctx), ctx)
+        result = await TOOLS[name][0](args or {}, ctx)
+        if name in _FEE_FIELDS_TOOLS and phone_needed_for_fees(ctx):
+            result = _strip_unasked_fees(result, ctx, force=True)
+        return _attach_ignored(result, ctx)
     except Exception as exc:
         return {"status": "failed", "problem": "The tool had an internal error.", "_error": str(exc)}

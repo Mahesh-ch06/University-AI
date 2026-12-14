@@ -27,11 +27,11 @@ function sessionIdsFrom(page: Page) {
   return ids;
 }
 
-async function chat(page: Page, text: string, firstMessage = false) {
+// docs/85 (Dec 2026): the first questions are answered at once, with no contact form before them.
+async function chat(page: Page, text: string) {
   const box = page.getByRole("textbox", { name: /Ask anything|Ask SRU Buddy/ }).filter({ visible: true }).first();
   await box.fill(text);
   await box.press("Enter");
-  if (firstMessage) await passContactStep(page);
   await expect(page.getByText(`Echo: ${text}`).first()).toBeVisible();
 }
 
@@ -44,15 +44,6 @@ async function mockChat(page: Page) {
     "/api/v1/agent/stream": (route, body) =>
       route.fulfill({ status: 200, contentType: "text/event-stream", body: sseAnswer(`Echo: ${body.message}`) }),
   });
-}
-
-/** The first message asks for a name and mobile number (synthetic) before the chat continues. */
-async function passContactStep(page: Page) {
-  const gate = page.getByRole("region", { name: "Student details" });
-  await gate.getByRole("textbox", { name: "Your Name" }).fill("Test Student");
-  await gate.getByRole("button", { name: /Continue/ }).click();
-  await gate.getByRole("textbox", { name: "Mobile Number" }).fill("9876543210");
-  await gate.getByRole("button", { name: /Continue/ }).click();
 }
 
 test("storage blocked: the widget opens and keeps one in-memory session ID", async ({ page }) => {
@@ -73,7 +64,7 @@ test("storage blocked: the widget opens and keeps one in-memory session ID", asy
   await page.goto("/");
   await expect(page.getByRole("textbox", { name: /Ask anything|Ask SRU Buddy/ }).filter({ visible: true }).first())
     .toBeVisible();   // the widget is not blank
-  await chat(page, "hello", true);
+  await chat(page, "hello");
   await chat(page, "what courses are there");
   expect(ids.length).toBeGreaterThanOrEqual(3);
   expect(new Set(ids).size).toBe(1);                                   // one stable ID for the page
@@ -85,7 +76,7 @@ test("normal storage: the session ID is saved and survives a reload", async ({ p
   const ids = sessionIdsFrom(page);
   await mockChat(page);
   await page.goto("/");
-  await chat(page, "hello", true);
+  await chat(page, "hello");
   const saved = await page.evaluate(() => window.localStorage.getItem("university_ai_session_id"));
   expect(saved).toMatch(/^[0-9a-f-]{36}$/);
   await page.reload();

@@ -1,5 +1,5 @@
 /*
- * docs/85: the name and number are asked with the contact form, never in text. When this browser already holds
+ * docs/85: the name and number are asked with the contact form, never in text (the number only for a fee question). When this browser already holds
  * them but the server lost them (an earlier save failed), the chat saves them again and sends the question again
  * once: no form and no repeated "please share your name" message. If the server still asks after that, the
  * contact form opens (never a loop).
@@ -8,10 +8,10 @@ import { expect, test, type Route } from "@playwright/test";
 import { mockApi, settle, sseAnswer } from "./mockApi";
 
 const QUESTION = "What is the B.Tech CSE tuition fee?";
-const GATE = "Before I can help, please fill in your full name and 10-digit mobile number in the form below, and "
-  + "I'll take it from there.";
+const GATE = "Happy to help with the fees! Please add your 10-digit mobile number in the form below, and I'll share "
+  + "the fee details right after.";
 const ANSWER = "B.Tech CSE tuition for 2027-28 is ₹3,40,000 a year, before any scholarship.";
-const CARD = { type: "contact_details_form", missing: ["name", "phone"], reason: "question" };
+const CARD = { type: "contact_details_form", missing: ["phone"], reason: "fee" };
 
 async function setUp(page: import("@playwright/test").Page, gateEveryTime: boolean) {
   const asked: string[] = [];

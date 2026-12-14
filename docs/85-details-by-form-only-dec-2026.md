@@ -82,3 +82,44 @@ The flow asks one thing at a time, in a form:
   status; chat 11 (560/1000, MPC) calculates without asking again.
 - Updated to the new rule: `test_scholarship_counselling_workflow.py`, `test_agentic_admission_journey.py`
   (17-19), `test_natural_conversation_branch_guidance.py` and `test_affordability_and_level_filtering.py`.
+
+## Contact timing (14 Dec 2026)
+
+The student is no longer asked for a name or number before the first answers. The details are asked when they help:
+
+| When | What is asked | Can the student skip it? |
+| --- | --- | --- |
+| first two answers | nothing | not asked |
+| after two answers (no name saved yet) | the name only, in a friendly card: "What can I call you?" | no: the chat input stays closed until the name is given; the card comes back after a reload |
+| a question about fees, scholarships, concessions, payment or cost | the 10-digit mobile number (and the name, if still missing) | yes, "Not now"; the question is then not answered with figures |
+
+**Rule: without a mobile number, no fee details.** Three layers enforce it:
+
+1. **The gate** (`agent._run_turn`): `details_forms.needs_phone(message)` recognises fee questions in English, Roman
+   Telugu, Hindi and Tamil ("fees entha", "kitni fees", "kattanam evlo", "scholarship") and in native script (₹, ఫీజు,
+   शुल्क, கட்டணம்...). With no number saved, the reply is the form with a short line ("Happy to help with the fees!
+   Please add your 10-digit mobile number in the form below...") and the question is held (`gate_pending`). Once the
+   number is saved, the held question is answered. Questions about packages, marks, seats, time or distance
+   ("how much is the highest package") are not fee questions.
+2. **The tools** (`tools.run_tool`): with no number, `calculate_fee`, `share_fee_estimate` and
+   `get_special_concessions` return `needs_mobile_number` instead of figures, and programme tools withhold their fee
+   fields.
+3. **The reply** (`agent.run_agent`): while the lock is on, any fee card is dropped before it is sent; if one was
+   dropped, the answer is replaced with the mobile-number line and the form.
+
+A number with the wrong length gets "That number has 9 digits, so it doesn't look like a mobile number...".
+
+The fee calculator window already asked for the number before showing a result; it is unchanged.
+
+**Frontend** (`ChatPage.tsx`, `ChatLeadForm.tsx`):
+
+- `ChatLeadForm` has a `mode="name"` (name step only, no skip, saved with `saveStudentDetails`, no lead created)
+  and a `reason` (`"fee"` shows "Thanks, Kiran! Your mobile number" and a fee line). The phone step has "Not now"
+  (`onSkip`), which closes the form and drops the held question.
+- The name card opens after two answers when the browser has no name; `sru_name_asked` in session storage keeps it
+  open after a reload. The old "details before the first message" check is removed.
+
+Tests: `backend/tests/test_contact_timing_dec2026.py` (fee words in each language, no ask on the first message, the
+phone form for a fee question, "Not now", a wrong number, tools refusing without a number, the reply lock) and
+`frontend/e2e/contact-timing.spec.ts` (name card after two answers with no skip, kept after reload, phone form with
+"Not now", held question answered once the number is given).

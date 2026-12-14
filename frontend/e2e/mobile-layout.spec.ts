@@ -6,10 +6,15 @@
  * the footer cut off on the right. With MOBILE_SHOTS=<dir> it saves screenshots. The API is mocked.
  */
 import { expect, test, type Page } from "@playwright/test";
-import { mockApi } from "./mockApi";
+import { mockApi, settle, sseAnswer } from "./mockApi";
 
 const SHOTS = process.env.MOBILE_SHOTS || "";
 test.use({ isMobile: true, hasTouch: true, ...(SHOTS ? { deviceScaleFactor: 2, reducedMotion: "reduce" as const } : {}) });
+
+// docs/85: a fee question before the mobile number gets the contact form (asked by the server, reason "fee")
+const FEE_GATE = sseAnswer("Happy to help with the fees! Please add your name and 10-digit mobile number in the form "
+  + "below, and I'll share the fee details right after.",
+  { cards: [{ type: "contact_details_form", missing: ["name", "phone"], reason: "fee" }] });
 
 async function openWidget(page: Page, width: number, dark: boolean) {
   await page.setViewportSize({ width, height: 760 });
@@ -17,6 +22,8 @@ async function openWidget(page: Page, width: number, dark: boolean) {
     "/api/v1/agent/language-preferences": (route) =>
       route.fulfill({ json: { status: "ok", preferences: { preferred_language: null, preferred_script: "Latn",
         auto_language_switch: true, language_lock: false, onboarding: null } } }),
+    "/api/v1/agent/stream": (route) =>
+      settle(route, { headers: { "Content-Type": "text/event-stream" }, body: FEE_GATE }),
   });
   if (dark) await page.addInitScript(() => { document.documentElement.dataset.theme = "dark"; });
   await page.goto("/?mode=widget");
@@ -59,11 +66,11 @@ for (const width of [320, 360, 375, 390, 430]) {
       expect(await layoutProblems(page)).toEqual([]);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/welcome-${name}.png` });
 
-      // a question before the name and number: the lead form and the waiting input must fit as well
+      // a fee question before the mobile number: the contact form and the waiting input must fit as well
       await page.getByRole("textbox", { name: "Ask SRU Buddy" }).fill("What is the B.Tech fee?");
       await page.getByRole("textbox", { name: "Ask SRU Buddy" }).press("Enter");
-      await expect(page.getByRole("heading", { name: "How can I call you?" }).first()).toBeVisible();
-      await expect(page.getByRole("textbox", { name: "Ask SRU Buddy" })).toHaveAttribute("placeholder", "Share your name & number above to chat");
+      await expect(page.getByRole("heading", { name: "What can I call you?" }).first()).toBeVisible();
+      await expect(page.getByRole("textbox", { name: "Ask SRU Buddy" })).toHaveAttribute("placeholder", "Add your number above, or tap Not now");
       expect(await layoutProblems(page)).toEqual([]);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/lead-form-${name}.png` });
     });

@@ -8,6 +8,11 @@ reply that still asks in text gets the form under it).
 Cards:
 - ``contact_details_form``: name and/or 10-digit mobile. The chat shows its contact form; a browser that
   already holds the details sends them again by itself and repeats the question once (docs/85).
+
+When (Dec 2026, owner's rule, docs/85): the first questions are answered without any details. The chat asks the
+name itself after a couple of answers ("What can I call you?"). The mobile number is asked only when the student
+asks about fees, scholarships or concessions: **no fee details are given without a mobile number on file**
+(``needs_phone`` here; the tools and the final cards check it again in ``tools.run_tool`` and ``agent.run_agent``).
 - ``counsellor_board_selection`` / ``counsellor_marks_input``: the existing academic step cards.
 """
 from __future__ import annotations
@@ -34,6 +39,50 @@ _ASKS_SCORE = re.compile(
 )
 _ACADEMIC_CARDS = {"counsellor_marks_input", "counsellor_board_selection", "academic_details_form",
                    "fee_scholarship_form", "counsellor_stage_selection"}
+
+
+# A question about fees, scholarships or concessions (English, Roman Telugu / Hindi / Tamil, native scripts).
+_FEE_WORDS = re.compile(
+    r"\b(?:fees?|fess|feez|tuition|cost(?:s|ing)?|costly|expensive|cheap(?:er|est)?|afford\w*|budget|price|"
+    r"charges?|payable|payment|instal+ments?|scholar\s*ships?|concessions?|waiver|discount|"
+    r"special\s+consideration|kharch\w*|karch\w*|kattal\w*|kattanam|dabbu\w*|paisa|paise|shulk\w*)\b"
+    r"|₹|ఫీ[జస]|శుల్క|ఖర్చ|స్కాలర్|రాయితీ|शुल्क|फ़ीस|फीस|छात्रवृत्ति|खर्च|கட்டண|உதவித்தொகை|ಶುಲ್ಕ|ഫീസ്",
+    re.I)
+# "How much / entha / kitna" is a fee question unless it is about a package, marks, seats or time.
+_HOW_MUCH = re.compile(r"\b(?:how\s+much|enta|entha|kitn[aie]|evlo|evvalavu)\b", re.I)
+_NOT_MONEY = re.compile(
+    r"\b(?:packages?|salary|salaries|ctc|lpa|stipend|placements?|marks?|percent\w*|rank|cut\s*off|seats?|"
+    r"time|days?|hours?|years?|acres?|area|distance|far|km|students?|courses?|branch\w*|programs?|programmes?|"
+    r"mandi|people|members?|clubs?|faculty|teachers?|labs?|buses|floors?|blocks?)\b", re.I)
+
+
+def needs_phone(message: str) -> bool:
+    """A question about fees, scholarships or concessions: answered only once a mobile number is on file."""
+    text = message or ""
+    if _FEE_WORDS.search(text):
+        return True
+    return bool(_HOW_MUCH.search(text)) and not _NOT_MONEY.search(text)
+
+
+def fee_phone_text(profile: dict | None, bad_digits: int = 0) -> str:
+    """What the reply says above the contact form when a fee question needs the mobile number."""
+    profile = profile or {}
+    has_name = len(str(profile.get("name") or "").strip()) >= 2
+    if bad_digits:
+        return (f"That number has {bad_digits} digits, so it doesn't look like a mobile number. Please enter your "
+                f"10-digit mobile number{'' if has_name else ' and your name'} in the form below, and I'll share "
+                "the fee details right after.")
+    if not has_name:
+        return ("Happy to help with the fees! Please add your name and 10-digit mobile number in the form below, "
+                "and I'll share the fee details right after.")
+    return "Happy to help with the fees! Please add your 10-digit mobile number in the form below, and I'll share " \
+           "the fee details right after."
+
+
+def is_fee_card(card) -> bool:
+    """A card that shows fee amounts (not a form that asks for details)."""
+    kind = str(card.get("type") or "") if isinstance(card, dict) else ""
+    return "fee" in kind and "form" not in kind and kind != CONTACT_CARD
 
 
 def contact_form_card(profile: dict | None = None, *, reason: str = "question") -> dict:
