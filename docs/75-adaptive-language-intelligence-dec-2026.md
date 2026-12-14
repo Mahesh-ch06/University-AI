@@ -230,3 +230,9 @@ related is installed or called today.
 4. Optional: `python evals/language/run_language_eval.py live --repeat 3` with a paid key, then `summary
    --write-status`, commit `lingo/quality.json`.
 5. Optional: have native speakers review `frontend/src/i18n/catalog/*.json` and set `"review": "native"`.
+
+## Update, 14 Dec 2026
+
+Replies and localised texts may not contain letters of another script; a rejected localisation is retried once
+with the words to fix, and a model reply with stray letters is repaired before it is saved. See
+`docs/95-course-count-and-language-script-check-dec-2026.md`.

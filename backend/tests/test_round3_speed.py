@@ -24,6 +24,8 @@ def test_agent_memory_reuses_application_redis_client():
         assert memory._client() is shared
     finally:
         memory.set_redis_client(None)
+    # 14 Dec 2026: clearing it (application shutdown) also forgets it, so a closed client is never reused
+    assert memory._redis is not shared and memory._client() is not shared
 
 
 @pytest.mark.asyncio

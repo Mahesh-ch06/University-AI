@@ -143,5 +143,5 @@ def test_vercel_csp_pins_exact_render_origin():
         if h["key"] == "Content-Security-Policy"
     )
     assert "https://university-ai-luwe.onrender.com" in csp_header        # the production backend
-    assert "https://university-ai-1-fby4.onrender.com" in csp_header      # the second backend, kept allowed
+    assert "https://university-ai-1-fby4.onrender.com" not in csp_header  # the second backend, deleted 14 Dec 2026
     assert "https://*.onrender.com" not in csp_header

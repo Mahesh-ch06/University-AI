@@ -45,6 +45,8 @@ _tasks: set = set()         # background tasks (kept so they are not garbage-col
 def set_redis_client(client):
     """Use the application-lifecycle Redis client when one is available."""
     global _shared_redis, _redis, _redis_loop
+    if client is None and _redis is _shared_redis:     # shutdown: the closed application client is not reused
+        _redis, _redis_loop = None, None
     _shared_redis = client
     if client is not None:
         _redis = client

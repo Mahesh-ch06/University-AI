@@ -148,5 +148,6 @@ checks in section 3, step 4.
   - The health check path and the pre-deploy command (section 4).
   - The production `CORS_ORIGIN_REGEX` setting, which allows every `*.vercel.app` site. The server already refuses
     it and uses its built-in pattern instead; removing the variable makes that explicit.
-- **The older free backend** `University-AI-1` (https://university-ai-1-fby4.onrender.com, Oregon) is still there and
-  is not used by either site. It is still listed in the Content-Security-Policy.
+- **The older free backend** `University-AI-1` (https://university-ai-1-fby4.onrender.com, Oregon) was not used by
+  either site. Update, 14 Dec 2026: deleted at the owner's request, and removed from the Content-Security-Policy in
+  `render.yaml` and `frontend/vercel.json`.
