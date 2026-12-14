@@ -7,10 +7,11 @@ Marathi reply is never shown a Telugu example.
 from __future__ import annotations
 
 from . import registry
+from .localize import ROMAN_SPELLINGS, script_rule
 from .registry import BETA, ENGLISH, LIMITED, ROMAN
 from .resolve import Resolution
 
-INSTRUCTION_VERSION = "lang-2026-12-10.3"   # bump when the wording below changes (recorded by the evaluation)
+INSTRUCTION_VERSION = "lang-2026-12-14.1"   # bump when the wording below changes (recorded by the evaluation)
 
 # "How are you?" written the way each language is typed (Roman) and in its own script (spec section 5)
 EXAMPLES: dict[str, tuple[str, str]] = {
@@ -32,6 +33,7 @@ EXAMPLES: dict[str, tuple[str, str]] = {
     "mai": ("Ahan kena chhi?", "अहाँ केना छी?"),
     "bho": ("Raua kaise bani?", "रउआ कइसे बानी?"),
 }
+
 
 # Words students use as they are, in every language (spec section 8)
 KEEP_TERMS = ("admission, scholarship, hostel, placement, fee, B.Tech, CSE, eligibility, university, semester, "
@@ -72,13 +74,16 @@ def instruction(res: Resolution) -> str:
                   f"do not copy slang beyond a friendly tone (never abusive words).")
     if res.script == ROMAN:
         ex = f' (e.g. "{roman_ex}")' if roman_ex else ""
+        spell = ROMAN_SPELLINGS.get(lang.code)
         text = (f"{lang.name} written in English letters (Roman script){ex}, the way students type it on their "
-                f"phones. Never {registry.script_name(lang.native_script)}." + style)
+                f"phones. Never {registry.script_name(lang.native_script)}. " + script_rule(lang.code, ROMAN)
+                + (f" Use the usual spellings: {spell}." if spell else "") + style)
     else:
         ex = f' (e.g. "{native_ex}")' if native_ex else ""
         text = (f"{lang.name} in {registry.script_name(res.script)}{ex}. Write \"SR University\" and \"SRU\" in "
                 f"English letters, never translated or transliterated; programme names, URLs, phone numbers and "
-                f"English abbreviations (B.Tech, CSE, AC) may stay in English letters too." + style)
+                f"English abbreviations (B.Tech, CSE, AC) may stay in English letters too. "
+                + script_rule(lang.code, res.script) + " Spell every word correctly, the standard way." + style)
     if status == BETA:
         text += (f" {lang.name} support is still being validated: prefer short, simple sentences, and if you are not "
                  f"sure how to say something accurately in {lang.name}, say that part in English.")

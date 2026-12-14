@@ -336,7 +336,7 @@ html[data-surface="widget"] .sru-widget-title-col {
 }
 
 /* v4.20.7: the Beta chip stays on every phone (320px and up). Tapping it shows the version on the line under
-   the title, in place of "Admissions assistant", so the header never needs extra width; tap again or wait a few
+   the title, in place of "Your AI University Companion", so the header never needs extra width; tap again or wait a few
    seconds to hide it. The chip keeps a finger-sized tap area (BetaBadge.css) without looking bigger. */
 html[data-surface="widget"] .sru-widget-title-row {
   position: relative;

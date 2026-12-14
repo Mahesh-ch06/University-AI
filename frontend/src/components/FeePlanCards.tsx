@@ -654,9 +654,9 @@ export function FeeSummaryCard({ card }: { card: any }) {
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => (
+            {rows.map((r, i) => (
               <tr
-                key={r.item}
+                key={`${r.item}-${i}`}
                 className={r.kind === "discount" ? "is-discount" : r.kind === "pending" ? "is-pending" : undefined}
               >
                 <td>

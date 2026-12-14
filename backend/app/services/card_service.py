@@ -1339,18 +1339,49 @@ def catalogue_label(key: str) -> str:
     return _CATALOGUE_LABELS.get(key) or _fees().short_name(key)
 
 
+def programme_counts() -> dict:
+    """How many programmes the fee card lists: in total, per study level and per area of study (14 Dec 2026).
+
+    Counted from the same list the programme buttons show (build_programme_catalogue_card), so the number a student
+    is told always matches the buttons they then see. Several entries carry specialisations (B.Tech CSE, M.Tech,
+    MBA, ...): an entry is counted once, as the fee card lists it.
+    {"academic_year", "total", "levels": {"ug": {"count", "areas": [{"label", "count"}]}, "pg": {...}}}"""
+    out: dict = {"academic_year": None, "total": 0, "levels": {}}
+    for level in ("ug", "pg"):
+        card = build_programme_catalogue_card(level)
+        out["academic_year"] = out["academic_year"] or card.get("academic_year")
+        areas = [{"label": g["label"], "count": len(g["programs"])} for g in card["groups"]]
+        areas.sort(key=lambda a: -a["count"])            # largest area first; ties keep the list's own order
+        out["levels"][level] = {"count": card["count"], "areas": areas}
+        out["total"] += card["count"]
+    return out
+
+
+def areas_text(areas: list[dict]) -> str:
+    """"Engineering (B.Tech) 10 · Computing & Sciences 5 · ..." for one level's areas (an area's own name may hold a
+    comma: "Business, Hospitality & Commerce")."""
+    return " · ".join(f"{a['label']} {a['count']}" for a in areas)
+
+
 def build_explore_level_card() -> dict:
-    """Explore Programmes, first question: Undergraduate or Postgraduate (the click sends the option's label)."""
+    """Explore Programmes, first question: Undergraduate or Postgraduate (the click sends the option's label).
+
+    Each option says how many programmes that level has and in which areas (14 Dec 2026: the student asked "how
+    many courses?" and was only shown the two buttons)."""
+    counts = programme_counts()
+    ug, pg = counts["levels"]["ug"], counts["levels"]["pg"]
+    year = counts.get("academic_year") or ""
     return {
         "type": "counsellor_choice",
         "step_label": "Explore Programmes",
         "title": "Which study level are you looking for?",
-        "subtitle": "Choose Undergraduate (UG) or Postgraduate (PG) to view the programmes offered at SR University.",
+        "subtitle": (f"SR University's {year} fee card lists {counts['total']} programmes. Choose Undergraduate (UG) "
+                     "or Postgraduate (PG) to see them, then tap one for its details.").replace("  ", " "),
         "options": [
             {"key": "ug", "label": LEVEL_UG_LABEL,
-             "desc": "After 10+2 / Intermediate: Engineering, Computing, Agriculture, Business, Design & Sciences"},
+             "desc": f"{ug['count']} programmes after 10+2 / Intermediate: {areas_text(ug['areas'])}"},
             {"key": "pg", "label": LEVEL_PG_LABEL,
-             "desc": "After graduation: Engineering, Computer Applications, Management & Sciences"},
+             "desc": f"{pg['count']} programmes after graduation: {areas_text(pg['areas'])}"},
         ],
     }
 

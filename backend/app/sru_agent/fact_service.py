@@ -262,7 +262,16 @@ def format_facts_for_prompt(facts: List[VerifiedFact]) -> str:
     for f in facts:
         label = "verified" if f.verification_status == "verified" else "as stated by SRU - attribute it"
         lines.append(f"- [{f.fact_id} | {label} | source: {f.source}] {f.statement}")
+    if any(getattr(f.category, "value", f.category) == "rankings" for f in facts):
+        lines.append(RANKINGS_RULE)
     return "\n".join(lines)
+
+
+# 14 Dec 2026 chat: "SR University holds top national and global rankings, including the 91st rank..." turned SRU's
+# own description into a claim (AGENTS.md rule 22). Sent with the ranking facts, not in the static prompt.
+RANKINGS_RULE = ("RANKINGS: open with the specific ranks and bands exactly as listed (ranking name, year, category, "
+                 "rank or band). Never sum them up as 'top', 'leading' or 'top national and global' rankings; SRU's "
+                 "own description of itself stays attributed ('SRU describes itself as...').")
 
 
 # Preload on import

@@ -979,10 +979,18 @@ _SCHOLARSHIP_Q = re.compile(r"\b(?:how\s+much|what(?:'s|\s+is)?)\b.{0,25}\b(?:my
 
 
 def _concession_effect(st: dict, profile: dict) -> str | None:
-    """'₹2,80,000 → ₹2,65,000' for the student's current selections, or None."""
+    """'₹2,80,000 → ₹2,65,000 in the first year' for the student's current selections, or None.
+
+    The second figure is everything pending approved: the concession AND an academic scholarship that is still an
+    estimate (marks so far). That case says so (14 Dec 2026 chat: "₹50,000 comes off your fee: ₹3,65,000 →
+    ₹2,30,000" read as if the ₹1,35,000 difference were the concession alone)."""
     data = evaluate(st, profile) if st.get("program") else None
     if data and data.get("payable_after_approval"):
-        return f"**{data['payable_confirmed']} → {data['payable_after_approval']}** in the first year"
+        move = f"**{data['payable_confirmed']} → {data['payable_after_approval']}** in the first year"
+        if (data.get("scholarship") or {}).get("status") == "estimated":
+            move += (f" (this also counts your {data['scholarship']['label'].split(' ')[0]} scholarship, "
+                     "confirmed with your final marksheet)")
+        return move
     return None
 
 

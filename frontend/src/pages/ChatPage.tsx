@@ -1439,12 +1439,12 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
                   <span className="sru-widget-title">SRU Buddy</span>
                   <BetaBadge className="sru-version-pill" />
                 </div>
-                {/* v4.19.2: one useful line. Online: what SRU Buddy is (the dot on the logo shows it is online);
+                {/* v4.19.2: one useful line (14 Dec 2026: "Your AI University Companion"). Online: what SRU Buddy is (the dot on the logo shows it is online);
                     busy: what it is doing. Read out to screen readers when it changes. */}
                 <span className={`sru-widget-status is-${currentStatus.type}`} aria-live="polite">
                   {currentStatus.type === "connected" ? (
                     <>
-                      Admissions assistant<span className="sru-visually-hidden">, online</span>
+                      Your AI University Companion<span className="sru-visually-hidden">, online</span>
                     </>
                   ) : (
                     currentStatus.text

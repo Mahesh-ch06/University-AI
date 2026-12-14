@@ -863,12 +863,18 @@ def _parse_explore_level(message: str, allow_numeric: bool = False) -> str | Non
 
 def _ask_explore_level(state: dict, name: str | None = None) -> dict:
     """Ask the user to choose Undergraduate (UG) or Postgraduate (PG) before listing programmes."""
-    from app.services.card_service import build_explore_level_card
+    from app.services.card_service import build_explore_level_card, programme_counts
     next_state = {k: v for k, v in state.items() if k not in ("program", "topic", "goal")}
     next_state["step"] = "explore_level"
     name_bit = f", {name}" if name else ""
+    # 14 Dec 2026: the number first (from the fee card, the same list the buttons open), then the choice; kept
+    # under 220 characters so tapping Explore again never turns it into an "As I shared just above" recap
+    counts = programme_counts()
+    ug, pg = counts["levels"]["ug"]["count"], counts["levels"]["pg"]["count"]
     return _ask(
-        f"Sure{name_bit}! Are you looking for **Undergraduate (UG)** or **Postgraduate (PG)** programmes at SR University?",
+        f"Sure{name_bit}! SR University's {counts.get('academic_year') or ''} fee card lists **{counts['total']} "
+        f"programmes**: **{ug} undergraduate (UG)** and **{pg} postgraduate (PG)**.\n\n"
+        "Would you like the **UG** or **PG** list, or details about one programme?",
         [],
         next_state,
         cards=[build_explore_level_card()],
@@ -884,8 +890,10 @@ def _explore_level_reply(level: str, state: dict) -> dict:
     from app.services.card_service import build_programme_catalogue_card
     card = build_programme_catalogue_card(level)
     word = "undergraduate" if card["level"] == "ug" else "postgraduate"
-    text = (f"Here are SR University's **{word} programmes** for {card.get('academic_year') or 'the coming year'}, "
-            "grouped by area. Tap one to see its eligibility, fees, curriculum and placements.")
+    # the count (14 Dec 2026), and still under 220 characters: a longer text shown again is cut to a recap (_say)
+    text = (f"Here are SR University's **{card['count']} {word} programmes** for "
+            f"{card.get('academic_year') or 'the coming year'}, grouped by area. Tap one to see its eligibility, "
+            "fees, curriculum and placements.")
     clean_state = {k: v for k, v in state.items() if k not in ("step", "intent", "topic", "goal")}
     # The list asks "which programme?": the student's next reply picks one, tapped or typed ("Cse").
     clean_state.update(catalogue_state(card["level"]))

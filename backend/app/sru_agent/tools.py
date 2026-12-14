@@ -757,7 +757,17 @@ async def tool_share_fee_estimate(args, ctx):
 async def tool_list_programs(args, ctx):
     st = (ctx or {}).get("conv_state") or {}
     level = (args or {}).get("level") or fees.said_study_level((ctx or {}).get("message") or "") or st.get("active_level")
-    return _strip_unasked_fees(fees.list_programs(level=level), ctx)
+    out = fees.list_programs(level=level)
+    if out.get("status") == "ok":   # 14 Dec 2026: "how many courses?" is answered with the exact count, never "over 25"
+        from app.services import card_service
+        counts = card_service.programme_counts()
+        out["programme_count"] = len(out.get("programs") or [])
+        if out["programme_count"] == counts["total"]:
+            out["ug_count"] = counts["levels"]["ug"]["count"]
+            out["pg_count"] = counts["levels"]["pg"]["count"]
+        out["count_note"] = ("programme_count is the exact number of entries on the fee card for this request (an entry "
+                             "with specialisations, e.g. B.Tech CSE, is one entry). Use it as it is when asked how many.")
+    return _strip_unasked_fees(out, ctx)
 
 
 async def tool_show_programmes(args, ctx):
@@ -769,18 +779,33 @@ async def tool_show_programmes(args, ctx):
     level = (args or {}).get("level")
     if level not in ("ug", "pg"):
         level = fees.said_study_level(ctx.get("message") or "") or st.get("active_level")
+    counts = card_service.programme_counts()
+    count_rule = (f"The counts come from SR University's {counts.get('academic_year')} fee card, each entry counted "
+                  "once (B.Tech CSE, M.Tech, MBA and some others carry several specialisations inside one entry). If "
+                  "the student asked HOW MANY programmes, courses or branches there are, start with the exact numbers "
+                  "given here, never rounded ('over 25', 'many'); for B.Tech branches use the Engineering (B.Tech) "
+                  "count.")
     if level not in ("ug", "pg"):
+        ug, pg = counts["levels"]["ug"], counts["levels"]["pg"]
         ctx["programme_card"] = card_service.build_explore_level_card()
-        return {"status": "ask_level",
-                "note": "The student now sees two buttons: Undergraduate (UG) and Postgraduate (PG). In one short "
-                        "sentence, ask which level they are looking for. Do not list programmes."}
+        return {"status": "ask_level", "academic_year": counts.get("academic_year"),
+                "programme_count": counts["total"], "ug_count": ug["count"], "pg_count": pg["count"],
+                "ug_areas": {a["label"]: a["count"] for a in ug["areas"]},
+                "pg_areas": {a["label"]: a["count"] for a in pg["areas"]},
+                "note": "The student now sees two buttons, Undergraduate (UG) and Postgraduate (PG), each with its "
+                        "number of programmes and areas. " + count_rule + " Then, in one sentence, ask whether they "
+                        "would like to see the list (tap UG or PG) or hear about one programme in detail (they can "
+                        "just name it). If they did not ask how many, ask in one short sentence which level they are "
+                        "looking for. Do not list the programmes."}
     card = card_service.build_programme_catalogue_card(level)
     ctx["programme_card"] = card
     return {"status": "ok", "level": level, "academic_year": card.get("academic_year"),
             "programme_count": card["count"], "areas": [g["label"] for g in card["groups"]],
+            "area_counts": {a["label"]: a["count"] for a in counts["levels"][level]["areas"]},
             "note": "The student now sees every programme of this level as tappable buttons grouped by these areas. "
-                    "Reply in one or two warm sentences that introduce the list (you may name the areas) and invite "
-                    "them to tap one. Do not list the programmes again and do not mention fees."}
+                    + count_rule + " Reply in one or two warm sentences that introduce the list (you may name the "
+                    "areas) and invite them to tap one for its details. Do not list the programmes again and do not "
+                    "mention fees."}
 
 
 async def tool_search_university_info(args, ctx):

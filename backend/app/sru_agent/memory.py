@@ -45,6 +45,8 @@ _tasks: set = set()         # background tasks (kept so they are not garbage-col
 def set_redis_client(client):
     """Use the application-lifecycle Redis client when one is available."""
     global _shared_redis, _redis, _redis_loop
+    if client is None and _redis is _shared_redis:     # shutdown: the closed application client is not reused
+        _redis, _redis_loop = None, None
     _shared_redis = client
     if client is not None:
         _redis = client
@@ -502,6 +504,21 @@ async def append_history(session_id: str, user_text: str, agent_text: str, conve
     history = await get_history(session_id, conversation_id)
     history += [{"role": "user", "text": user_text}, {"role": "model", "text": agent_text}]
     await _set(_history_key(session_id, conversation_id), history[-MAX_HISTORY:])
+
+
+async def replace_last_reply(session_id: str, old_text: str, new_text: str,
+                             conversation_id: str | None = None) -> bool:
+    """The last reply in the history, corrected after it was sent (lingo.localize.repair_script: a word typed in
+    the wrong script). Only when the last reply is exactly old_text; True when it was replaced."""
+    history = await get_history(session_id, conversation_id)
+    for item in reversed(history):
+        if item.get("role") in ("model", "assistant"):
+            if item.get("text") != old_text:
+                return False
+            item["text"] = new_text
+            await _set(_history_key(session_id, conversation_id), history[-MAX_HISTORY:])
+            return True
+    return False
 
 
 async def get_conversation_state(session_id: str, conversation_id: str | None = None) -> dict:
