@@ -1,6 +1,7 @@
 import { memo, useState, useMemo } from "react";
 import { submitFeedback } from "../services/api";
 import { RenderCard, deduplicateCards } from "./Cards";
+import ApplyCta from "./application/ApplyCta";
 import type { AcademicFormPayload } from "./Cards";
 import MarkdownContent from "./MarkdownContent";
 import { copyCleanText } from "../utils/cleanCopy";
@@ -56,6 +57,8 @@ interface Props {
   editBlockedReason?: string | null;
   onEditSubmit?: (messageId: string, text: string) => void;
   edited?: boolean;
+  /** Application preview (src/config/applicationPreview.ts): "Register online" under the latest fee card. */
+  applyCta?: { done: boolean; onClick: () => void } | null;
 }
 
 function MessageBubble({
@@ -71,6 +74,7 @@ function MessageBubble({
   isStreaming,
   isBusy,
   feeOutdated,
+  applyCta,
   onSuggestionClick,
   onReply,
   replyQuote,
@@ -299,6 +303,9 @@ function MessageBubble({
                 <RenderCard key={idx} card={card} onSelect={isBusy ? undefined : onSuggestionClick} />
               )
             ))}
+            {applyCta && !feeOutdated && cards.some((c) => FEE_CARD_TYPES.has(c?.type)) && (
+              <ApplyCta done={applyCta.done} onClick={applyCta.onClick} />
+            )}
           </div>
         )}
 
@@ -445,6 +452,9 @@ const areMessagePropsEqual = (previous: Props, next: Props): boolean =>
   previous.editBlockedReason === next.editBlockedReason &&
   previous.edited === next.edited &&
   previous.replyQuote?.label === next.replyQuote?.label &&
-  previous.replyQuote?.text === next.replyQuote?.text;
+  previous.replyQuote?.text === next.replyQuote?.text &&
+  // application preview: the Register button appears under the latest fee card and changes once registered
+  !!previous.applyCta === !!next.applyCta &&
+  previous.applyCta?.done === next.applyCta?.done;
 
 export default memo(MessageBubble, areMessagePropsEqual);
