@@ -145,3 +145,20 @@ def test_instruction_pins_script_and_spellings():
     assert "ONLY English letters" in roman and "unnayi" in roman and "enni" in roman
     native = instruct.instruction(_res("ta", "Taml"))
     assert "ONLY Tamil script letters" in native and "Spell every word correctly" in native
+
+
+# ---- 6. the retry names the words to fix; the Roman prompt carries the usual spellings ----------------------------
+def test_retry_reason_names_the_wrong_script_words():
+    why = localize.why_invalid("Which B.Tech branch do you have in mind?", "Meeku ఏ B.Tech branch mind లో ఉంది?", "Latn")
+    assert why.endswith("write these words in English letters: ఏ, లో, ఉంది")
+    why = localize.why_invalid("This fee applies to you.", MALAYALAM_SIGN_IN_TAMIL, "Taml")
+    assert "write these words in Tamil script: பொരுந்தும்" in why
+    # names and terms the original had are never listed
+    assert localize._stray_words("SRU ఏ", "SRU ఏ", "Latn") == []
+
+
+def test_roman_prompt_carries_the_usual_spellings_and_native_prompt_does_not():
+    roman = localize.build_prompt(["x"], "te", "Latn")
+    assert "Use the usual spellings:" in roman and "ye (which)" in roman
+    assert "Use the usual spellings:" not in localize.build_prompt(["x"], "te", "Telu")
+    assert instruct.ROMAN_SPELLINGS is localize.ROMAN_SPELLINGS

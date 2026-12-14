@@ -7,7 +7,7 @@ Marathi reply is never shown a Telugu example.
 from __future__ import annotations
 
 from . import registry
-from .localize import script_rule
+from .localize import ROMAN_SPELLINGS, script_rule
 from .registry import BETA, ENGLISH, LIMITED, ROMAN
 from .resolve import Resolution
 
@@ -34,16 +34,6 @@ EXAMPLES: dict[str, tuple[str, str]] = {
     "bho": ("Raua kaise bani?", "रउआ कइसे बानी?"),
 }
 
-# The usual Roman spelling of common words (14 Dec 2026 chats: "unayi" for unnayi, "matramu" (= only) for "and")
-ROMAN_SPELLINGS: dict[str, str] = {
-    "te": ("unnayi / undi (there are / there is), mariyu (and), meeru (you), mee (your), cheyyandi (please do), "
-           "kavali (need), ledu (no / is not), enni (how many), entha (how much), ekkada (where), eppudu (when), "
-           "ela (how), chala (many / very)"),
-    "ta": ("irukku (there is), matrum (and), neenga (you), ungal (your), venum (need), illai (no), ethanai (how "
-           "many), evvalavu (how much), enga (where), eppo (when), eppadi (how)"),
-    "hi": ("hai / hain (is / are), aur (and), aap (you), aapka (your), chahiye (need), nahi (no), kitne (how many), "
-           "kitna (how much), kahan (where), kab (when), kaise (how)"),
-}
 
 # Words students use as they are, in every language (spec section 8)
 KEEP_TERMS = ("admission, scholarship, hostel, placement, fee, B.Tech, CSE, eligibility, university, semester, "

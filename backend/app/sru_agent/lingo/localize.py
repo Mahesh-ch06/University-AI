@@ -41,7 +41,7 @@ _LOCAL: OrderedDict[str, str] = OrderedDict()
 _LOCAL_MAX = 5000
 CACHE_SECONDS = 30 * 24 * 3600
 TIMEOUT_SECONDS = 6.0
-PROMPT_VERSION = "loc-2026-12-14.1"
+PROMPT_VERSION = "loc-2026-12-14.2"
 RETRY_BUDGET_SECONDS = 4.0     # a retry is made only while this much of the turn's localisation time is left
 
 
@@ -52,6 +52,19 @@ def _key(text: str, language: str, script: str) -> str:
 
 def wanted(language: str | None, script: str | None) -> bool:
     return bool(language) and language != ENGLISH and registry.script_status(language, script) != LIMITED
+
+
+# The usual Roman spelling of common words, shared with the reply-language instruction (14 Dec 2026 chats: "unayi"
+# for unnayi, "matramu" (= only) for "and"; the lite model wrote "ఏ" for "ye" (which) inside Roman Telugu)
+ROMAN_SPELLINGS: dict[str, str] = {
+    "te": ("unnayi / undi (there are / there is), ye (which), mariyu (and), meeru (you), mee (your), cheyyandi "
+           "(please do), kavali (need), ledu (no / is not), enni (how many), entha (how much), ekkada (where), eppudu "
+           "(when), ela (how), chala (many / very)"),
+    "ta": ("irukku (there is), matrum (and), neenga (you), ungal (your), venum (need), illai (no), ethanai (how "
+           "many), evvalavu (how much), enga (where), eppo (when), eppadi (how)"),
+    "hi": ("hai / hain (is / are), aur (and), aap (you), aapka (your), chahiye (need), nahi (no), kitne (how many), "
+           "kitna (how much), kahan (where), kab (when), kaise (how)"),
+}
 
 
 def script_rule(language: str, script: str) -> str:
@@ -76,10 +89,13 @@ def build_prompt(texts: list[str], language: str, script: str, retry_reason: str
         how = f"natural {name} in {registry.script_name(script)}"
     again = (f"Your previous attempt was rejected ({retry_reason}). Follow every rule exactly this time.\n"
              if retry_reason else "")
+    spell = ROMAN_SPELLINGS.get(language) if script == ROMAN else None
+    spell_rule = f"- Use the usual spellings: {spell}.\n" if spell else ""
     return (
         "You localise short UI texts of SRU Buddy, SR University's admissions assistant, for a student.\n"
         f"{again}Rewrite each item in {how}. Rules:\n"
         f"- {script_rule(language, script)}\n"
+        f"{spell_rule}"
         "- Spell every word the standard way an educated native speaker writes it; no typos.\n"
         "- Keep the meaning exactly; do not add or drop information, greetings or questions.\n"
         "- Keep every number, amount (₹), percentage, date, phone number, e-mail address and URL EXACTLY as given, "
@@ -97,14 +113,15 @@ def why_invalid(original: str, out: str | None, script: str | None = None) -> st
     """Why a localised text cannot be shown (None: it can). The reason is told to the model on the one retry."""
     if not isinstance(out, str) or not out.strip():
         return "the reply was empty"
-    if script == ROMAN and native_share(out) > native_share(original):
-        return "it contained Indian-script letters; only English letters are allowed"   # "Meeru ఏ program lo..."
+    if script == ROMAN and native_share(out) > native_share(original):          # "Meeru ఏ program lo..."
+        return ("it contained Indian-script letters; only English letters are allowed"
+                + _stray_note(out, original, script))
     if script and script != ROMAN and re.search(r"[A-Za-z]{3}", original) and not script_counts(out).get(script):
         return f"it was not written in {registry.script_name(script)}"
     stray = foreign_scripts(out, script) - foreign_scripts(original, script)
     if stray:
         return ("it contained letters of another script (" + ", ".join(registry.script_name(c) for c in sorted(stray))
-                + ")")
+                + ")" + _stray_note(out, original, script))
     if numbers_in(original) != numbers_in(out):
         return "a number, amount, percentage, phone number or link was changed, added or dropped"
     if original.count("**") != out.count("**"):
@@ -113,6 +130,27 @@ def why_invalid(original: str, out: str | None, script: str | None = None) -> st
     if not 0.3 <= ratio <= 3.5:
         return "the length changed too much"
     return None
+
+
+def _stray_words(out: str, original: str, script: str | None) -> list[str]:
+    """The words of `out` written in a script the reply may not use (and not in the original), at most five."""
+    allowed = {ROMAN} if script == ROMAN else {ROMAN, script}
+    keep = set(original.split())
+    words = []
+    for word in out.split():
+        word = word.strip(".,!?;:()[]{}\"'*")
+        if word and word not in keep and word not in words and any(c not in allowed for c in script_counts(word)):
+            words.append(word)
+    return words[:5]
+
+
+def _stray_note(out: str, original: str, script: str | None) -> str:
+    """'; write these words in English letters: ఏ, లో' (told to the model on the one retry)."""
+    words = _stray_words(out, original, script)
+    if not words:
+        return ""
+    target = "English letters" if script == ROMAN else registry.script_name(script)
+    return f"; write these words in {target}: " + ", ".join(words)
 
 
 def _valid(original: str, out: str | None, script: str | None = None) -> bool:
