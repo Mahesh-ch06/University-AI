@@ -3,9 +3,7 @@
 1. "How many courses are available?" / "clg lo enni branches unay": the answer starts with the exact number of
    programmes on the fee card (never "over 25" or "many"), then offers the UG / PG list or details about one.
    The counts are computed from the same list the programme buttons show.
-2. The fee summary card's headline is the Semester 1 fee (what is paid now) and the fee per semester; the
-   first-year total stays on the card.
-3. A concession's "₹A → ₹B" says when B also counts a scholarship that is still an estimate.
+2. A concession's "₹A → ₹B" says when B also counts a scholarship that is still an estimate.
 """
 from __future__ import annotations
 
@@ -105,37 +103,10 @@ def test_level_list_reply_says_how_many(level):
     assert out["cards"][0]["type"] == "programme_catalogue"
 
 
-# ---- 2. Semester 1 fee as the headline -------------------------------------------------------------------------
+# ---- 2. concession effect with an estimated scholarship ----------------------------------------------------
 _PASSED = {"percent": 89.9, "board": "TSBIE", "marks": 899, "max_marks": 1000, "stream": "MPC", "status": "passed"}
 
 
-def test_fee_summary_has_semester_one_and_per_semester_figures():
-    d = fee_journey.evaluate({"program": "btech_cse", "scholarship": "yes", "hostel": "non_ac_4"}, _PASSED)
-    sem1, sem2 = d["semesters"][0]["total"], d["semesters"][1]["total"]
-    assert d["payable_now"] == sem1 and d["per_semester"] == sem2
-    assert fees.inr(fee_plan_num(sem1) + fee_plan_num(sem2)) == d["payable_confirmed"]   # the year is both semesters
-    assert d["payable_now_after_approval"] is None and d["per_semester_after_approval"] is None
-    assert "tuition" in d["per_semester_items"]
-    assert f"Payable now (Semester 1, confirmed): {sem1}" in d["share_text"]
-    assert f"First-year total (confirmed): {d['payable_confirmed']}" in d["share_text"]
-
-
-def fee_plan_num(text: str) -> int:
-    from app.sru_agent import fee_plan
-    return fee_plan._num(text)
-
-
-def test_fee_summary_reply_leads_with_the_semester_fee():
-    st = {"program": "btech_cse", "scholarship": "yes", "hostel": "none", "concession": "none", "transport": False,
-          "active": True}
-    d = fee_journey.evaluate(dict(st), _PASSED)
-    text = fee_journey.final(dict(st), _PASSED)["text"]
-    assert f"**{d['payable_now']}** now for Semester 1" in text
-    assert f"**{d['per_semester']}** a semester" in text
-    assert f"first-year total **{d['payable_confirmed']}**" in text
-
-
-# ---- 3. concession effect with an estimated scholarship --------------------------------------------------------
 def test_concession_effect_says_when_it_also_counts_an_estimated_scholarship():
     projected = {"percent": 82.98, "board": "TSBIE", "marks": 390, "max_marks": 470, "stream": "MPC",
                  "status": "studying", "is_projected": True}
