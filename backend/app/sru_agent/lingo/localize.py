@@ -30,7 +30,7 @@ from typing import Awaitable, Callable
 
 from . import registry
 from .detect import native_share, script_counts
-from .quality import foreign_scripts, numbers_in, western_digits
+from .quality import broken_words, foreign_scripts, numbers_in, western_digits
 from .registry import ENGLISH, LIMITED, ROMAN
 
 log = logging.getLogger("sru_agent")
@@ -41,7 +41,7 @@ _LOCAL: OrderedDict[str, str] = OrderedDict()
 _LOCAL_MAX = 5000
 CACHE_SECONDS = 30 * 24 * 3600
 TIMEOUT_SECONDS = 6.0
-PROMPT_VERSION = "loc-2026-12-14.2"
+PROMPT_VERSION = "loc-2026-12-14.3"
 RETRY_BUDGET_SECONDS = 4.0     # a retry is made only while this much of the turn's localisation time is left
 
 
@@ -122,6 +122,10 @@ def why_invalid(original: str, out: str | None, script: str | None = None) -> st
     if stray:
         return ("it contained letters of another script (" + ", ".join(registry.script_name(c) for c in sorted(stray))
                 + ")" + _stray_note(out, original, script))
+    broken = [w for w in broken_words(out, script) if w not in broken_words(original, script)]
+    if broken:
+        return ("an English letter was mixed into " + registry.script_name(script) + " letters inside a word; "
+                "spell these words correctly: " + ", ".join(broken))
     if numbers_in(original) != numbers_in(out):
         return "a number, amount, percentage, phone number or link was changed, added or dropped"
     if original.count("**") != out.count("**"):
@@ -256,10 +260,15 @@ def build_repair_prompt(text: str, language: str, script: str) -> str:
     lang = registry.get(language)
     name = lang.name if lang else language
     stray = ", ".join(registry.script_name(c) for c in sorted(foreign_scripts(text, script)))
+    broken = broken_words(text, script)
     target = "English letters (Roman script)" if script == ROMAN else registry.script_name(script)
+    problem = (f"a few words typed in the wrong script ({stray})" if stray else "") + (" and " if stray and broken
+                                                                                       else "")
+    if broken:
+        problem += "an English letter mixed into these words: " + ", ".join(broken)
     return (
-        f"This {name} reply, written in {target}, has a few words typed in the wrong script ({stray}) by mistake.\n"
-        f"Rewrite ONLY those words correctly in {name}, in {target}. {script_rule(language, script)}\n"
+        f"This {name} reply, written in {target}, has {problem} by mistake.\n"
+        f"Rewrite ONLY those words correctly spelled in {name}, in {target}. {script_rule(language, script)}\n"
         "Change nothing else: keep every other word, number, amount, percentage, phone number, link, Markdown mark "
         "(**bold**, bullets, line breaks) and emoji exactly as it is.\n"
         "Return ONLY a JSON array with the one corrected reply as a string.\n\n"
@@ -271,7 +280,8 @@ async def repair_script(text: str, language: str | None, script: str | None,
                         translate: Translator | None) -> str | None:
     """A reply the model wrote, with words typed in another script rewritten in the right one; None when there is
     nothing to repair or the repair is not safe (the original is then kept: a stray word beats a changed fact)."""
-    if not text or not wanted(language, script) or translate is None or not foreign_scripts(text, script):
+    if not text or not wanted(language, script) or translate is None or not (
+            foreign_scripts(text, script) or broken_words(text, script)):
         return None
     try:
         raw = await asyncio.wait_for(translate(build_repair_prompt(text, language, script)), timeout=TIMEOUT_SECONDS)
@@ -280,10 +290,23 @@ async def repair_script(text: str, language: str | None, script: str | None,
         return None
     parsed = _parse(raw, 1)
     fixed = western_digits(parsed[0]).strip() if parsed and isinstance(parsed[0], str) else None
-    if not fixed or foreign_scripts(fixed, script) or why_invalid(text, fixed, script) is not None:
+    if not fixed or foreign_scripts(fixed, script) or broken_words(fixed, script) or \
+            why_invalid(text, fixed, script) is not None:
         log.info("script repair rejected; original reply kept")
         return None
     return fixed
+
+
+async def translate_reply(text: str, language: str | None, script: str | None,
+                          translate: Translator | None) -> str | None:
+    """A whole reply the model wrote in English although the student chose another language (14 Dec 2026 live
+    check: Telugu chosen, "how many courses are available?" answered in English), in that language and script.
+    The same rules and checks as every localised text (numbers, amounts, names and Markdown kept; one retry);
+    None when it could not be done safely, and the English reply is then kept."""
+    if not text or not text.strip() or not wanted(language, script) or translate is None:
+        return None
+    out = (await localize([text], language, script, translate))[0]
+    return out if out and out != text else None
 
 
 def clear_cache() -> None:

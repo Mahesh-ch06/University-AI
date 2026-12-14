@@ -53,6 +53,35 @@ def foreign_scripts(text: str, script: str | None) -> set[str]:
     return {code for code in script_counts(_strip_quoted(text)) if code not in allowed}
 
 
+_WORD_SPLIT = re.compile(r"[\s\-\u2010-\u2015'\u2019/.,!?;:()\[\]{}\"*]+")
+
+
+def broken_words(text: str, script: str | None) -> list[str]:
+    """Words where one English letter is stuck to letters of the reply's own script, at most five (14 Dec 2026: the
+    lite model wrote "అత్య aధిగా" for అత్యధిక). Longer English parts with a suffix ("CSEలో") are normal and allowed."""
+    if not script or script == ROMAN:
+        return []
+    found: list[str] = []
+    for word in _WORD_SPLIT.split(_strip_quoted(text or "")):
+        kinds: list[list] = []                       # runs of [script code, length]; other marks are skipped
+        for ch in word:
+            counts = script_counts(ch)
+            if not counts:
+                continue
+            code = next(iter(counts))
+            if kinds and kinds[-1][0] == code:
+                kinds[-1][1] += 1
+            else:
+                kinds.append([code, 1])
+        for i, (code, length) in enumerate(kinds):
+            if code == ROMAN and length == 1 and any(0 <= j < len(kinds) and kinds[j][0] == script
+                                                     for j in (i - 1, i + 1)):
+                if word not in found:
+                    found.append(word)
+                break
+    return found[:5]
+
+
 def language_matches(text: str, language: str, script: str) -> bool | None:
     """True / False, or None when the reply is too short or too generic to tell."""
     body = _strip_quoted(text)
