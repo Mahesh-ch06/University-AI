@@ -104,6 +104,36 @@ Each cell: replies accepted / 6, then model calls (one batch; 2 means the retry 
   that set a stand-in client used to leave it behind and break two later tests when the suite runs without
   `TEST_REDIS_URL`.
 
+## 8. Live check after the release, and the follow-up fix
+
+Production checks on 14 Dec 2026 after deploying the release above (synthetic student, real model):
+
+| Check | Result |
+|---|---|
+| "how many courses are available?" (English) | Pass: "a total of **26** undergraduate and postgraduate programmes" |
+| "clg lo enni branches unay" (Roman Telugu, detected) | Count first, in Roman Telugu, but "21 undergraduate programmes (branches)": the UG count, not 26 |
+| Telugu chosen, "how many courses are available?" | **Fail: the model answered in English** (the same sentence as the English chat) |
+| Roman Telugu chosen, "which btech branches are there?" | Pass: Roman Telugu, no Telugu letters |
+| "how many ranking do sru have" | Pass: specific ranks (NIRF 2025 Engineering 91, University 101-150, THE band) |
+| "who is the student scored highest package" | Pass: names B. Shiva Krishna (Microsoft, 51 LPA) |
+
+The language resolved correctly (Telugu, Telugu script); the model ignored it. The release above only checked
+code-written texts and stray letters, not a whole reply in the wrong language. Follow-up (branch
+`fix/model-reply-language-check`):
+
+- `agent._language_checked`: when a reply is clearly not in the turn's language (`lingo.quality.language_matches`),
+  it is translated once by `lingo.localize.translate_reply`, with the same checks as every localised text (numbers,
+  ₹ amounts, names and Markdown kept, one retry). English is kept when that is not safe. The widget shows the done
+  event's answer and the saved history is corrected to match. Runs before the stray-letter repair.
+- `lingo.quality.broken_words`: one English letter stuck to letters of the reply's own script inside a word (the lite
+  model wrote "అత్య aధిగా" for అత్యధిక). Such a text is rejected with the words named, and the repair step fixes it
+  in model-written replies. Longer English parts with a suffix ("CSEలో") stay allowed. Prompt version loc-2026-12-14.3.
+
+Measured with the free-tier lite model, translating two of the English replies above: 6 / 6 translated into Telugu,
+Roman Telugu and Tamil (7 calls; one retry). One Telugu output had "అత్య aధిగా", which the new check now rejects;
+re-run: 2 / 2 Telugu, no retry, one readable but non-standard hyphen ("అత్య-ధిక"). Small sample, no native-speaker
+review.
+
 ## Tests
 
 - `tests/test_programme_count_and_concession_note.py`: counts match the fee card and the buttons; tool selection for
@@ -114,3 +144,6 @@ Each cell: replies accepted / 6, then model calls (one batch; 2 means the retry 
 - `tests/test_chat_audit_dec14_2026.py`: rankings rule, named top offers, Roman Telugu detection.
 - `tests/test_adaptive_language.py`: updated for the retry (the call count includes it).
 - `tests/test_round3_speed.py`: clearing the shared Redis client also forgets it.
+- `tests/test_reply_language_check.py`: an English reply is translated when another language was chosen (native
+  and Roman), replies already in the language and short ones are left alone, an unsafe translation keeps English,
+  the history matches, the order in `run_agent`, and the broken-word check and repair.

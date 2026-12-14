@@ -34,7 +34,7 @@ except ImportError:
 
 from . import affordability, ai_guard, config, details_forms, dialogue, eligibility, journey, faculty, fee_flow, fee_intake, fee_parts, fees, followups, hostel, intents, knowledge, memory, responses, tools
 from app.services import card_service, video_service
-from .lingo import localize as lingo_localize, normalize as lingo_normalize
+from .lingo import localize as lingo_localize, normalize as lingo_normalize, quality as lingo_quality
 from . import campus_life, citations, conduct, programme_catalogue, education_loans, language, names, language_turn, compound, library, fact_service, fee_coordinator, fee_journey, fee_plan, llm_loop, observability, policy_engine, policy_models, policy_service, postprocess, semantic_router, structured_flows, suggestion_policy, tool_runner, understanding
 from .llm_loop import (
     GeminiAgentProvider,
@@ -2236,6 +2236,7 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                     yield {"type": "card", "card": card}
                 if extra:
                     ev["cards"] = list(ev.get("cards") or []) + extra
+                ev = await _language_checked(ev, turn_lang, translate, session_id, conv)
                 ev = await _script_repaired(ev, turn_lang, translate, session_id, conv)
                 ev = await _localized_done(ev, turn_lang, translate)
             yield ev
@@ -2334,6 +2335,27 @@ async def _localized_cards(cards: list, res, translate) -> list:
             card["language"] = res.language
             card["script"] = res.script
     return cards
+
+
+async def _language_checked(ev: dict, res, translate, session_id: str, conversation_id) -> dict:
+    """14 Dec 2026 live check: with Telugu chosen, the model answered "how many courses are available?" in English.
+    A reply that is clearly not in the turn's language (lingo.quality.language_matches) is translated once with the
+    same checks as every localised text (lingo.localize.translate_reply); the English reply is kept when that is not
+    safe. The widget shows the done event's answer and the saved history is corrected to match."""
+    answer = ev.get("answer")
+    if res is None or res.is_english or translate is None or not isinstance(answer, str) or not answer.strip():
+        return ev
+    try:
+        if lingo_quality.language_matches(answer, res.language, res.script) is not False:
+            return ev
+        translated = await lingo_localize.translate_reply(answer, res.language, res.script, translate)
+        if translated:
+            ev["answer"] = translated
+            await memory.replace_last_reply(session_id, answer, translated, conversation_id)
+            log.info("reply translated to the chosen language (%s)", res.language)
+    except Exception:
+        log.exception("reply language check skipped")
+    return ev
 
 
 async def _script_repaired(ev: dict, res, translate, session_id: str, conversation_id) -> dict:
