@@ -23,6 +23,7 @@ decide() is pure: it returns what to do; agent.py does the I/O (state, profile, 
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 
 from . import config, fee_intake, fee_plan, fees
@@ -431,8 +432,27 @@ def evaluate(state: dict, profile: dict) -> dict | None:
                          if conc and sch["status"] in ("applied", "estimated") else None),
         "source": base.get("source"),
     }
+    data["semester_tuition"] = {
+        "standard": _tuition_of(base["semester_1"]),
+        "with_scholarship": _tuition_of(with_merit["semester_1"]) if pct else None,
+        "confirmed": [_tuition_of(confirmed_fee["semester_1"]), _tuition_of(confirmed_fee["semester_2"])],
+    }
+    hostel_item = next((i for i in base["semester_1"]["items"] if i.get("key") == "hostel"), None)
+    data["hostel_label"] = (re.sub(r"^Hostel\s*\((.*)\)$", r"\1", hostel_item["item"]) if hostel_item else None)
     data["share_text"] = share_text(data)
+    data["snapshot_id"] = snapshot_id(data)
     return data
+
+
+def _tuition_of(semester: dict) -> str | None:
+    return next((i["amount"] for i in semester.get("items") or [] if i.get("kind") == "tuition"), None)
+
+
+def snapshot_id(data: dict) -> str:
+    """The same calculator result gives the same id: the fee stages (docs/99) are three views of ONE snapshot, so
+    the chat marks an earlier fee card outdated only when the numbers changed, not when another stage is shown."""
+    body = {k: v for k, v in data.items() if k not in ("share_text", "snapshot_id", "stage")}
+    return hashlib.sha1(json.dumps(body, sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest()[:12]
 
 
 def share_text(d: dict) -> str:
@@ -609,7 +629,40 @@ def not_eligible(state: dict, profile: dict, lead: str = "") -> dict | None:
     return {"kind": "reply", "text": text, "chips": chips, "cards": [], "state": state}
 
 
-def final(state: dict, profile: dict, lead: str = "") -> dict:
+# Fee stages (docs/99, 14 Dec 2026): the student sees the fee step by step, every stage from one calculator snapshot.
+#   1 tuition per semester (fee_tuition) -> 2 payment schedule (fee_schedule) -> 3 complete breakdown (fee_summary)
+SCHEDULE_CHIP = "View payment schedule"
+SCHOLARSHIP_CHIP = "My scholarship details"
+ELIGIBILITY_CHIP = "Check additional eligibility"
+BREAKDOWN_CHIP = "View complete fee breakdown"
+LOAN_CHIP = "Education loan assistance"
+STAGE_CARD = {1: "fee_tuition", 2: "fee_schedule", 3: "fee_summary"}
+_SCHEDULE_Q = re.compile(
+    r"\b(?:(?:view\s+(?:my\s+)?)?payment\s+(?:schedule|plan)|semester[\s-]*wise|sem[\s-]*wise|"
+    r"semester\s+(?:split|break\s*-?\s*up|schedule)|(?:fee|payment)s?\s+(?:for\s+)?each\s+semester|"
+    r"(?:my\s+|fee\s+)?instal+ments?|when\s+(?:do|should|will|must)\s+i\s+(?:have\s+to\s+)?pay)\b", re.IGNORECASE)
+_BREAKDOWN_Q = re.compile(
+    r"\b(?:(?:complete|full|whole|entire|detailed)\s+(?:fee\s+)?(?:break\s*-?\s*(?:down|up)|details|chart|summary)|"
+    r"fee\s+break\s*-?\s*(?:down|up)|fee\s+chart|all\s+(?:the\s+)?charges)\b", re.IGNORECASE)
+# "What's my total?": the first-year total is on the payment schedule (stage 2).
+_TOTAL_Q = re.compile(
+    r"\b(?:(?:my\s+|the\s+)?total\s+(?:fee|fees|amount|payable|cost)|total\s+(?:i\s+)?pay|first[\s-]*year\s+(?:total|fee|fees)|"
+    r"(?:how\s+much|what)\b.{0,25}\b(?:in\s+total|altogether|overall)|full\s+amount)\b", re.IGNORECASE)
+_SCHOLARSHIP_DETAILS_Q = re.compile(
+    r"\b(?:my\s+)?scholarship\s+(?:details|explained|explanation|breakdown)\b|"
+    r"\bhow\s+(?:was|is|did)\s+(?:my\s+|the\s+)?scholarship\b.{0,25}\b(?:calculated|worked?|decided|applied)\b|"
+    r"\bexplain\s+(?:my\s+|the\s+)?scholarship\b", re.IGNORECASE)
+_ADDITIONAL_Q = re.compile(r"\b(?:check\s+)?additional\s+(?:eligibility|concessions?|discounts?)\b", re.IGNORECASE)
+
+
+def stage_card(data: dict, stage: int) -> dict:
+    """The card for one stage. Every stage carries the whole snapshot (the same numbers), plus `stage`."""
+    return {"type": STAGE_CARD.get(stage, "fee_tuition"), "data": {**data, "stage": stage}}
+
+
+def final(state: dict, profile: dict, lead: str = "", stage: int | None = None) -> dict:
+    """The student's fee. First the tuition per semester (stage 1); the chips open the payment schedule (2) and
+    the complete breakdown (3). A refreshed fee (new hostel, marks, programme) stays at the stage last shown."""
     blocked = not_eligible(state, profile, lead)
     if blocked:
         return blocked
@@ -618,9 +671,46 @@ def final(state: dict, profile: dict, lead: str = "") -> dict:
         state["program"] = None
         return _ask(state, "program", "I couldn't match that programme. Which one should I use?", PROGRAM_CHIPS)
     updated = bool(state.get("final_shown"))
+    # A fee chart asked for before its details (marks, concessions) were known, and the lowest-fee goal, open at
+    # the complete breakdown; a refreshed fee stays at the stage last shown; otherwise stage 1.
+    wanted = 3 if (state.pop("chart_wanted", None) or state.get("goal") == "lowest") else None
+    stage = stage or wanted or (state.get("fee_stage") if updated else None) or 1
     state["final_shown"] = True
+    state["fee_stage"] = stage
     state["awaiting"] = None
     state["asked_text"] = None
+    lead_text = lead.strip() + "\n\n" if lead.strip() else ""
+    if stage == 3:
+        return _breakdown(state, profile, data, lead_text, updated)
+    if stage == 2:
+        head = "Here's your updated payment schedule." if updated and state.get("fee_stage_shown", 0) >= 2 else \
+            "Here's your payment schedule for the first year."
+        state["fee_stage_shown"] = max(int(state.get("fee_stage_shown") or 0), 2)
+        total = f"**{data['payable_confirmed']}** in total" + (" as things stand" if data.get("payable_after_approval")
+                                                                 else "")
+        return {"kind": "final", "text": f"{lead_text}{head[:-1]}: {total}.", "chips": [BREAKDOWN_CHIP, LOAN_CHIP],
+                "cards": [stage_card(data, 2)], "state": state}
+    state["fee_stage_shown"] = max(int(state.get("fee_stage_shown") or 0), 1)
+    head = "Here's your updated tuition fee" if updated else "Here's your personalised tuition fee"
+    per_sem = (data.get("semester_tuition") or {}).get("confirmed") or [None]
+    text = lead_text + (f"{head}: **{per_sem[0]}** per semester" if per_sem[0] else head)
+    sch = data["scholarship"]
+    pct_txt = (sch.get("label") or "").split(" ")[0]
+    if sch["status"] == "applied":
+        text += f", after your {pct_txt} scholarship."
+    elif sch["status"] == "estimated":
+        text += (f". Your {pct_txt} scholarship is an estimate until your final marksheet, so it isn't deducted "
+                 "here yet.")
+    else:
+        text += "."
+    chips = [SCHEDULE_CHIP, SCHOLARSHIP_CHIP]
+    if data["special_consideration"]["status"] == "not_explored":
+        chips.append(ELIGIBILITY_CHIP)
+    return {"kind": "final", "text": text, "chips": chips, "cards": [stage_card(data, 1)], "state": state}
+
+
+def _breakdown(state: dict, profile: dict, data: dict, lead_text: str, updated: bool) -> dict:
+    """Stage 3: the complete fee breakdown, the existing fee summary card (v4.11.0)."""
     sch = data["scholarship"]
     pct_txt = sch["label"].split(" ")[0]
     if sch["status"] == "applied":
@@ -644,16 +734,62 @@ def final(state: dict, profile: dict, lead: str = "") -> dict:
         chips.append("Change hostel")
     chips += ["Documents needed for the concession" if state.get("concession") else "How do I apply for 2027-28?",
               "Talk to a counsellor"]
-    head = "Here's your updated fee summary." if updated else "Here's your personalised fee summary."
+    head = "Here's your updated fee summary." if updated and state.get("fee_stage_shown", 0) >= 3 else \
+        "Here's your complete fee breakdown." if state.get("fee_stage_shown") else "Here's your personalised fee summary."
+    state["fee_stage_shown"] = 3
     if state.get("goal") == "lowest":
         head = "✓ Done. Here's your lowest first-year fee."
         how, extra_chips = _lowest_explanation(state, profile, data)
         if how:
             summary = summary + "\n\n" + how
         chips = (extra_chips + chips)[:4]
-    text = (lead.strip() + "\n\n" if lead.strip() else "") + head + " " + summary
-    return {"kind": "final", "text": text, "chips": chips[:4],
-            "cards": [{"type": "fee_summary", "data": data}], "state": state}
+    return {"kind": "final", "text": lead_text + head + " " + summary, "chips": chips[:4],
+            "cards": [stage_card(data, 3)], "state": state}
+
+
+def scholarship_details(state: dict, profile: dict) -> dict:
+    """'My scholarship details': how the scholarship works, in words a parent can follow. Every figure is the
+    calculator's (the same snapshot as the fee card); the terms are the fee card's own."""
+    data = evaluate(state, profile) or {}
+    sch = data.get("scholarship") or {}
+    tuition = data.get("semester_tuition") or {}
+    lines = []
+    if sch.get("status") in ("applied", "estimated"):
+        pct_txt = sch["label"].split(" ")[0]
+        basis = re.sub(r"^Merit — |, \d+% slab$", "", data.get("category") or "") or "the marks given"
+        if sch["status"] == "applied":
+            lines.append(f"• **Why you get it:** your marks ({basis}) fall in the **{pct_txt} merit slab** of SR "
+                         f"University's {data.get('academic_year')} fee card.")
+        else:
+            lines.append(f"• **Why you get it:** your current marks ({basis}) point to the **{pct_txt} merit slab**. "
+                         "It's an estimate until your final marksheet confirms it.")
+        lines.append(f"• **What it reduces:** the tuition fee. Tuition per semester goes from **{tuition.get('standard')}** "
+                     f"to **{tuition.get('with_scholarship')}**, which is {sch['amount']} less in the first year.")
+        lines.append("• **What stays the same:** enrolment, examination and other university charges are paid in "
+                     "full.")
+        lines.append("• **Checked at admission:** the university verifies the marksheet before confirming it.")
+        lines.append("• **Later years:** tuition fees are subject to an annual increase, irrespective of the "
+                     "scholarship awarded.")
+        head = "Here's how the scholarship works, in simple terms:"
+    elif sch.get("status") == "not_evaluated":
+        head = ("The scholarship depends on the Intermediate (or qualifying) marks, which I don't have yet. Share "
+                "them and I'll check which slab applies.")
+    elif sch.get("status") == "not_requested":
+        head = "You chose to skip the scholarship check, so the fee shown is the standard tuition."
+    else:
+        head = (f"The marks given don't reach a merit slab on the {data.get('academic_year')} fee card, so the fee "
+                "shown is the standard tuition.")
+    cons = data.get("special_consideration") or {}
+    if cons.get("status") == "pending":
+        lines.append(f"• **Special consideration ({cons.get('category')}):** {cons.get('amount')} a year, pending "
+                     "verification. It's added only after the Admissions Office approves your proof.")
+    text = head + ("\n\n" + "\n".join(lines) if lines else "")
+    chips = [SCHEDULE_CHIP]
+    if cons.get("status") == "not_explored":
+        chips.append(ELIGIBILITY_CHIP)
+    chips.append("Talk to a counsellor")
+    state["asked_text"] = None
+    return {"kind": "reply", "text": text, "chips": chips, "cards": [], "state": state}
 
 
 def _answering(state: dict, history_last: str | None) -> bool:
@@ -819,6 +955,7 @@ def _decide(message: str, state: dict | None, profile: dict, ctx: dict) -> dict 
             # concessions, hostel); a chart at the standard fee would be shown and then replaced.
             if missing_marks:
                 st.update(scholarship="yes", marks_first=True)
+            st["chart_wanted"] = True          # docs/99: once the details are in, the chart is the full breakdown
             need = (["your Intermediate marks (for the merit scholarship)"] if missing_marks else []) + \
                 (["any special concession that applies to you"] if not st.get("concession_decided") else []) + \
                 (["your hostel choice"] if not st.get("hostel") else [])
@@ -826,7 +963,19 @@ def _decide(message: str, state: dict | None, profile: dict, ctx: dict) -> dict 
                           "Happy to. A couple of quick details first, so the chart shows your real fee: ",
                           "Let's build it. First I'll need "], seed) + ", then ".join(need) + "."
             return next_step(st, profile, lead, seed)
-        return final(st, profile)
+        return final(st, profile, stage=3 if (chart_request or _BREAKDOWN_Q.search(msg)) else
+                     2 if (_SCHEDULE_Q.search(msg) or _TOTAL_Q.search(msg)) else None)
+
+    if active and st.get("final_shown") and st.get("program") and not picked and not fees.find_program(msg):
+        if _BREAKDOWN_Q.search(msg):
+            return final(st, profile, stage=3)
+        if _SCHEDULE_Q.search(msg) or _TOTAL_Q.search(msg):
+            return final(st, profile, stage=2)
+        if _SCHOLARSHIP_DETAILS_Q.search(msg):
+            return scholarship_details(st, profile)
+        if _ADDITIONAL_Q.search(msg):
+            st.update(concession_decided=False, proof=None)
+            return next_step(st, profile, "", seed)
 
     about = _about_my_evaluation(msg, st if active else None, profile, ctx, seed)
     if about:
@@ -1086,9 +1235,10 @@ def after_scholarship(state: dict, profile: dict, assessment_text: str, eligible
     if specialization and st.get("program"):
         st["program_label"] = program_label(st["program"], specialization=specialization)
         for c in result.get("cards") or []:
-            if c.get("type") == "fee_summary":
+            if c.get("type") in STAGE_CARD.values():
                 c["data"]["course"] = st["program_label"]
                 c["data"]["share_text"] = share_text(c["data"])
+                c["data"]["snapshot_id"] = snapshot_id(c["data"])
     return with_plan(result, profile)
 
 

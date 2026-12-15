@@ -11,6 +11,8 @@ from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
+
+from tests.fee_stage_cards import is_card
 from google.genai import types
 from httpx import ASGITransport, AsyncClient
 
@@ -66,7 +68,7 @@ async def _chat(messages, sid=None, **profile):
 
 
 def _card(done, kind):
-    found = [c for c in done.get("cards") or [] if c.get("type") == kind]
+    found = [c for c in done.get("cards") or [] if is_card(c.get("type"), kind)]   # any fee stage (docs/99)
     return found[0]["data"] if found else None
 
 
@@ -408,7 +410,7 @@ async def test_is_my_concession_approved_and_proof_ready():
     out = await _chat(STEPS + [SRJC, "Not yet"] + DAY_SCHOLAR + ["is my concession approved?", "Yes, I have the proof"])
     assert out[-2]["answer"].startswith("Not yet") and "pending verification" in out[-2]["answer"]
     d = _card(out[-1], "fee_summary")
-    assert "proof ready" in d["special_consideration"]["label"] and "updated fee summary" in out[-1]["answer"]
+    assert "proof ready" in d["special_consideration"]["label"] and "updated tuition fee" in out[-1]["answer"]
 
 
 async def test_add_hostel_goes_to_the_hostel_question_even_with_open_steps():
@@ -435,7 +437,11 @@ async def test_every_button_the_fee_agent_offers_gets_a_relevant_answer(setup, l
               "Talk to a counsellor": "3210",  # v4.19 (P0-3): the confirmation names the number ending 3210
                   "Explore special concessions": "category",
               "How do I apply for 2027-28?": "apply", "Show my final fee": "fee summary",
-              "Yes, I have the proof": "proof", "Switch to Non-AC 4-sharing": "Non-AC, 4-sharing"}
+              "Yes, I have the proof": "proof", "Switch to Non-AC 4-sharing": "Non-AC, 4-sharing",
+              # fee stages (docs/99)
+              "View payment schedule": "payment schedule", "My scholarship details": "scholarship",
+              "Check additional eligibility": "categor", "View complete fee breakdown": "fee breakdown",
+              "Education loan assistance": "loan"}
     for chip in base["suggestions"]:
         before = model.calls
         out = (await _chat(setup + [chip]))[-1]

@@ -39,7 +39,6 @@ export function localeFrom(prefs: LanguagePreferences | null, turn: TurnLanguage
 
 export function useLanguage(sessionId: string, conversationId: string | null) {
   const [prefs, setPrefs] = useState<LanguagePreferences>(() => readLocal() || EMPTY);
-  const [known, setKnown] = useState<boolean>(() => Boolean(readLocal()?.onboarding));
   // the language of the latest reply, for this conversation only (a fresh chat starts from the saved settings)
   const [turnOf, setTurnOf] = useState<{ conv: string | null; value: TurnLanguage | null }>({ conv: null, value: null });
   const turn = turnOf.conv === conversationId ? turnOf.value : null;
@@ -59,9 +58,8 @@ export function useLanguage(sessionId: string, conversationId: string | null) {
         const merged = server.onboarding || server.preferred_language || !local ? { ...EMPTY, ...server } : local;
         setPrefs(merged);
         writeLocal(merged);
-        setKnown(true);
       })
-      .catch(() => setKnown(true));
+      .catch(() => undefined);
     return () => {
       alive = false;
     };
@@ -93,13 +91,6 @@ export function useLanguage(sessionId: string, conversationId: string | null) {
     [sessionId, conversationId, prefs.onboarding, setTurn],
   );
 
-  const skip = useCallback(() => {
-    const merged = { ...prefs, onboarding: "skipped" as const };
-    setPrefs(merged);
-    writeLocal(merged);
-    void saveLanguagePreferences(sessionId, { onboarding: "skipped", source: "onboarding" }).catch(() => undefined);
-  }, [prefs, sessionId]);
-
   const choice: LanguageChoice = {
     language: prefs.preferred_language || (prefs.preferred_language_other ? OTHER : AUTO),
     script: prefs.preferred_script || ROMAN,
@@ -111,11 +102,8 @@ export function useLanguage(sessionId: string, conversationId: string | null) {
     choice,
     turn,
     setTurn,
-    // shown once to a new student: only when neither this browser nor the server has an answer
-    needsOnboarding: known && !prefs.onboarding && !prefs.preferred_language,
     showSettings,
     setShowSettings,
     save,
-    skip,
   };
 }

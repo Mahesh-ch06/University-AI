@@ -39,7 +39,7 @@ class WelcomeTile(BaseModel):
     title: str = Field(..., min_length=1, max_length=32)
     badge: str = Field("", max_length=16, description="Short highlight on the tile (verified facts only)")
     icon: Literal[WELCOME_ICONS] = "building"  # type: ignore[valid-type]
-    prompt: str = Field(..., min_length=1, max_length=120, description="The message sent when the tile is tapped")
+    prompt: str = Field(..., min_length=1, max_length=300, description="The message sent when the tile is tapped")
     subtitle: str = Field("", max_length=48, description="Shown as the tile's tooltip")
     enabled: bool = True
 
@@ -50,6 +50,26 @@ class WelcomeTile(BaseModel):
         if re.search(r"[<>]", v):
             raise ValueError("no < or > characters")
         return v
+
+    @field_validator("prompt")
+    @classmethod
+    def _whole_prompt(cls, v: str) -> str:
+        return repair_cut_prompt(v)
+
+
+_OLD_PROMPT_LIMIT = 120
+_QUESTION_START = re.compile(r"^(can|could|would|will|what|which|how|why|where|when|who|is|are|do|does|tell)\b", re.I)
+
+
+def repair_cut_prompt(text: str) -> str:
+    """A tile message saved while the admin field stopped at 120 characters was cut mid-word ("... student life,
+    c"). Drop the broken word and close the sentence, so a tap sends a complete question. Anything else is kept
+    exactly as typed."""
+    if len(text) != _OLD_PROMPT_LIMIT or text[-1:] in ".?!)\"'" or " " not in text:
+        return text
+    head = text.rsplit(" ", 1)[0].rstrip(" ,;:-–")
+    last = re.split(r"(?<=[.?!])\s+", head)[-1]
+    return head + ("?" if _QUESTION_START.match(last) else ".")
 
 
 # Verified badges only: fee card slabs (up to 40%), NIRF 2025 Engineering #91, THE Research Quality #6 in India,

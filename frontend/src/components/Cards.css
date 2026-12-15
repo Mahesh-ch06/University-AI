@@ -4920,11 +4920,13 @@
   font-size: 0.82rem;
   font-weight: 650;
   line-height: 1.25;
-  /* v4.20.7: wrap between words only ("Special Consideratio/n" on 360px phones); a word too long for the tile
-     is hyphenated by the browser instead of being cut at a random letter */
+  /* Dec 2026: whole words only. hyphens:auto split fitting words ("Explore Cam-pus"); now a title wraps between
+     words, and only a single word wider than the whole tile (never at 320px+ with today's titles) may break */
   overflow-wrap: break-word;
   word-break: normal;
-  hyphens: auto;
+  hyphens: manual;
+  -webkit-hyphens: manual;
+  text-wrap: balance;
 }
 
 /* Phones up to 400px: a little less padding and a smaller icon, so the longest title word fits on one line */

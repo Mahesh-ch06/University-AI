@@ -305,6 +305,20 @@ The agent no longer caches answers (`AGENT_ANSWER_CACHE_SECONDS` is ignored). Se
 `concession_fee` and `fee_plan` (v4.10.0) are no longer produced; old chats still render them. The evaluation's
 selections are kept in the conversation state under `fee_eval` (not exposed by the API).
 
+**Fee stages (14 Dec 2026, `docs/99-fee-stages-dec-2026.md`).** The final fee is shown in three stages, each card
+carrying the SAME calculator snapshot (all the `fee_summary` fields above) plus:
+
+| `type` | Stage | Extra `data` |
+|---|---|---|
+| `fee_tuition` | 1: tuition per semester | `stage`: 1 |
+| `fee_schedule` | 2: Semester 1, Semester 2, first-year total | `stage`: 2 |
+| `fee_summary` | 3: the complete breakdown | `stage`: 3 |
+
+Every stage card also has `semester_tuition` {`standard`, `with_scholarship` (null without a slab), `confirmed`
+[semester 1, semester 2]}, `semesters` [{`semester`, `total`, `items`}], `hostel_label` (null without hostel) and
+`snapshot_id` (12 hex characters; the same numbers give the same id, so a later stage of one snapshot is not a newer
+estimate for `reply_to`).
+
 ## Security hardening (v4.7.0, `security/API_SECURITY.md`)
 
 | Change | Contract |

@@ -7,6 +7,8 @@ import { WELCOME_TILE_ICONS } from "../../data/welcomeTileIcons";
 import { WelcomeTileIcon } from "../WelcomeTileIcon";
 
 const MAX_TILES = 8;
+// Same limit as the backend (app_settings.WelcomeTile.prompt). It was 120, which cut longer messages mid-word.
+const PROMPT_MAX = 300;
 
 function newId(): string {
   return `tile-${Date.now().toString(36)}`.slice(0, 24);
@@ -87,8 +89,10 @@ export function WelcomeTilesEditor({
               </label>
               <label className="agc-tile-wide">
                 Message sent when tapped
-                <input value={t.prompt} maxLength={120} placeholder="e.g. Why should I choose SR University?"
-                       onChange={(e) => set(i, { prompt: e.target.value })} />
+                <textarea value={t.prompt} maxLength={PROMPT_MAX} rows={2}
+                          placeholder="e.g. Why should I choose SR University?"
+                          onChange={(e) => set(i, { prompt: e.target.value })} />
+                <small className="agc-tile-count">{t.prompt.length}/{PROMPT_MAX}</small>
               </label>
               <label>
                 Tooltip (optional)

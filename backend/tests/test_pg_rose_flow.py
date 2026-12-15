@@ -17,6 +17,8 @@ from __future__ import annotations
 import uuid
 
 import pytest
+
+from tests.fee_stage_cards import fee_card
 from google.genai import types
 
 from app.services import app_settings
@@ -296,9 +298,9 @@ async def test_rose_full_conversation_mtech_to_mca_yes_and_button_fee_summary():
     await _send("Yes, I have it")
     await _send("No hostel, I'm a day scholar")
     mtech_done = await _send("No, I'll manage")
-    mtech_cards = {c["type"]: c for c in mtech_done.get("cards") or []}
-    assert "fee_summary" in mtech_cards
-    assert mtech_cards["fee_summary"]["data"]["program_key"] == "mtech"
+    mtech_card = fee_card(mtech_done)                     # fee stage 1 (docs/99): the same snapshot
+    assert mtech_card is not None
+    assert mtech_card["data"]["program_key"] == "mtech"
 
     # Step B: Typed PG eligibility check for MCA with 78%.
     mca_elig = await _send("Am I eligible for MCA with 78%?", source="typed")
@@ -321,15 +323,15 @@ async def test_rose_full_conversation_mtech_to_mca_yes_and_button_fee_summary():
     assert "What percentage did you score" not in btn["answer"]
     assert "Only girl child" not in btn["answer"]
     assert "M.Tech" not in btn["answer"]
-    assert "fee_summary" not in {c.get("type") for c in (btn.get("cards") or [])}
+    assert fee_card(btn) is None
 
     # Step E: Complete the fresh MCA evaluation -> final fee_summary must be MCA ₹1,45,000 (not M.Tech).
     await _send("None of these apply")
     await _send("No hostel, I'm a day scholar")
     mca_done = await _send("No, I'll manage")
-    final_cards = {c["type"]: c for c in mca_done.get("cards") or []}
-    assert "fee_summary" in final_cards
-    summary_data = final_cards["fee_summary"]["data"]
+    final_card = fee_card(mca_done)
+    assert final_card is not None
+    summary_data = final_card["data"]
     assert summary_data["program_key"] == "mca"
     assert summary_data["original_tuition"] == "₹1,50,000"
     assert summary_data["payable_confirmed"] == "₹1,45,000"

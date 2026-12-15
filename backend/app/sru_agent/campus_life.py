@@ -1,6 +1,7 @@
 """Events, campus life, clubs, sports, hostel life and food (v4.14.0).
 
-Answers come only from facts the admissions team approved on 24 Nov 2026 (sru.edu.in Events / Campus Life / Clubs
+Answers come only from facts the admissions team approved on 24 Nov 2026 (more club and fest detail: the owner's
+descriptions of 14 Dec 2026, handbook 19) (sru.edu.in Events / Campus Life / Clubs
 pages, the admissions presentation of 30 Oct 2026, the hostel rules and fee documents, the official YouTube
 channel). The events themselves are the admin panel's list (Admin -> Campus media -> Events), so an event added
 or edited there is used in the very next answer. No source links are shown to students.
@@ -23,7 +24,7 @@ _OTHER_TOPIC = re.compile(
     r"apply|application|admission|placement\w*|package|lpa|salary|recruit\w*|rank\w*|nirf|naac|accredit\w*|"
     r"syllab\w*|curricul\w*|faculty|professor|callback|call me|visit|bus|transport|refund|deadline|document\w*|"
     r"loan|hall ticket|exam|room types?|sharing|ac rooms?|non-?ac|curfew|in-?time|out-?pass|rules?|warden|"
-    r"ragging|safety|security|laundry charge|deposit|quota|reservation|ncc|defence|disab\w*|orphan|single\s+parent)\b|"
+    r"ragging|safety|(?<!cyber\s)security|laundry charge|deposit|quota|reservation|ncc|defence|disab\w*|orphan|single\s+parent)\b|"
     r"\d+\s*%", re.I)
 # General-knowledge questions that only share a word with campus life ("who won the cricket world cup?").
 _WORLD = re.compile(
@@ -107,6 +108,69 @@ CLUBS = [
 ]
 CLUB_GROUPS = {"tech": "Tech clubs", "culture": "Culture & creativity clubs", "sports": "Sports & wellbeing clubs",
                "business": "Business & leadership clubs"}
+
+# ---- more about some clubs and fests: the owner's descriptions of 14 Dec 2026 (handbook 19) -----------------------
+CLUB_DETAILS = {
+    "Google Developers Club": [
+        "Explore Google technologies: Android, Flutter, Firebase, Google Cloud and AI/ML tools",
+        "Workshops, study jams and hands-on sessions led by peers and industry mentors",
+        "Build real-world projects and connect with the global developer community for networking and career growth",
+    ],
+    "Startup & Innovation Club": [
+        "Idea pitching sessions, startup talks, and workshops on business planning, product development and funding",
+        "Mentorship from founders, alumni and industry experts",
+        "Builds leadership, creativity and a problem-solving mindset",
+    ],
+    "GeeksforGeeks Club": [
+        "Programming, data structures and algorithms, and core computer science fundamentals",
+        "Coding contests, workshops and peer-learning sessions for technical interviews and placements",
+        "GeeksforGeeks resources, practice problems and guidance from mentors and seniors; competitive programming",
+    ],
+    "AI & ML Club": [
+        "Artificial intelligence, machine learning and deep learning with Python, TensorFlow and PyTorch",
+        "Projects on real-world problems such as image recognition, chatbots and predictive models",
+        "Talks and competitions on the latest trends in AI",
+    ],
+    "Coding Club": [
+        "Coding contests, weekly practice sessions, and workshops on languages, data structures and algorithms",
+        "Learn from peers and seniors while preparing for placements and competitive programming",
+        "Build projects together; welcoming for beginners and experienced coders alike",
+    ],
+    "Data Science Club": [
+        "Sessions on Python, statistics, data visualisation and machine learning",
+        "Hands-on projects with real-world datasets, Kaggle-style challenges and expert talks",
+        "Prepares students for careers in analytics, business intelligence and data-driven decision making",
+    ],
+    "Cyber Security Club": [
+        "Workshops on ethical hacking, network security, cryptography and secure coding",
+        "Capture the Flag (CTF) competitions and hands-on labs on real-world attacks and defences",
+        "Promotes responsible, ethical use of technology and safe digital habits on campus",
+    ],
+}
+EVENT_DETAILS = {
+    "sparkrill": ["Energetic dance performances, music, singing, fashion shows and exciting competitions",
+                  "A platform to express yourself, explore your talents and create unforgettable memories"],
+    "navadhara": ["Celebrates India's rich traditions, heritage and diversity",
+                  "Regional cultures showcased through traditional dance, music, art and performances",
+                  "Encourages cultural awareness and unity among students"],
+    "lumina": ["An evening of fun, entertainment and bonding for hostel students",
+               "DJ nights, dance performances, singing, ramp walks and engaging activities",
+               "Strengthens friendships and makes hostel life memorable"],
+    "swagatham": ["The grand welcome for freshers into the SR University family",
+                  "Newcomers showcase their talents through dance, music, singing and other performances",
+                  "A great start for new friendships"],
+    "pragathi": ["Students showcase technical projects, prototypes and ideas to faculty, peers and industry guests",
+                 "Participants receive feedback, evaluation and recognition for their work",
+                 "Builds confidence, presentation skills, creativity and collaboration across departments"],
+    "hackathon": ["Team coding competitions to build innovative solutions within a limited time",
+                  "Training and team-building for college, national and industry-level hackathons",
+                  "Sharpen coding, design thinking and rapid prototyping, with prizes and recognition to win"],
+}
+
+
+def _bullets(lines: list[str]) -> str:
+    return "\n".join(f"• {line}" for line in lines)
+
 _GROUP_WORDS = {"tech": r"tech\w*|technical|coding\s+clubs", "culture": r"cultur\w*|creativ\w*|arts?\b|fun\s+clubs",
                 "sports": r"sports?\s+clubs|fitness\s+clubs|wellbeing|well-being",
                 "business": r"business|management|leadership|non-?tech\w*"}
@@ -329,7 +393,9 @@ def _answer(key: str, message: str = "") -> Answer:
         w = _when(e)
         when = f"\n\n**{'Last held' if w.startswith('last held') else 'When'}:** {w.removeprefix('last held ')}" \
             if w else ""
-        text = (f"**{e['title']}**\n\n{e.get('summary') or ''}{when}\n\n"
+        more = EVENT_DETAILS.get(e["id"])
+        about = (e.get("summary") or "") + (f"\n\n{_bullets(more)}" if more else "")
+        text = (f"**{e['title']}**\n\n{about}{when}\n\n"
                 "Would you like to see the other events at SRU?")
         # the event's photo card carries its "Watch video" link: no second video card
         return Answer(text, ["Yes, show other events", "Hostel life", "Clubs at SRU"], [e["id"]], options=True)
@@ -340,7 +406,9 @@ def _answer(key: str, message: str = "") -> Answer:
         club = find_club(message)
         if club and not club_group(message):
             same = [c[1] for c in CLUBS if c[0] == club[0] and c[1] != club[1]][:4]
-            text = (f"Yes, SR University has the **{club[1]}**. {club[3]}\n\n"
+            more = CLUB_DETAILS.get(club[1])
+            about = f"{club[3]}\n\n{_bullets(more)}" if more else club[3]
+            text = (f"Yes, SR University has the **{club[1]}**. {about}\n\n"
                     f"Other {CLUB_GROUPS[club[0]].lower()}: {', '.join(same)}.\n\n"
                     "Would you like to see all 39 clubs?")
             return Answer(text, ["Yes, show all clubs", "Events at SRU"], [], options=True)

@@ -7,6 +7,8 @@ import { describeGap } from "../utils/timeAgo";
 import {
   choiceStillOffered,
   editableMessage,
+  feeSnapshotOf,
+  isFeeOutdated,
   isSavedMessage,
   replyPreviewFor,
   type LaterChoice,
@@ -38,7 +40,6 @@ import { VoiceTypingButton, VoiceTypingStatus } from "../components/VoiceTypingB
 import { useLanguage } from "../hooks/useLanguage";
 import {
   GlobeIcon,
-  LanguageOnboardingCard,
   LanguageSettingsPanel,
 } from "../components/LanguageForm";
 import { safeLocal, safeSession } from "../utils/safeStorage";
@@ -134,6 +135,9 @@ export function getInitialWelcomeMessage(_seed: string = ""): MessageData {
 export const DEFAULT_WELCOME_MESSAGE: MessageData = getInitialWelcomeMessage();
 
 const MESSAGE_RENDER_WINDOW = 60;
+// docs/85: "What can I call you?" after this many answers, when the name is not known yet (kept for this tab once shown)
+const NAME_AFTER_ANSWERS = 2;
+const NAME_ASKED_KEY = "sru_name_asked";
 // Minutes without a message after which a returning student is asked "continue or start new". The server
 // sends the value with /recovery-context (RECOVERY_RESUME_AFTER_MINUTES); this is only the fallback.
 const DEFAULT_RESUME_AFTER_MINUTES = 30;
@@ -204,13 +208,17 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   }, [widgetInput]);
 
   // Chat message state
-  const hasValidContactDetails = (): boolean => {
-    const details = readStudentDetails();
-    return Boolean(details?.name?.trim() && cleanPhone(details?.phone || ""));
-  };
-
   const [messages, setMessages] = useState<MessageData[]>(() => [getInitialWelcomeMessage(sessionId)]);
   const [showInlineLeadForm, setShowInlineLeadForm] = useState<boolean>(false);
+  // docs/85 (Dec 2026): the first questions are answered without any details. After NAME_AFTER_ANSWERS answers the
+  // chat asks "What can I call you?" (no skip: the input waits for the name). The mobile number is asked by the
+  // server only for a fee question, in the contact form, which keeps "Not now".
+  const [leadFormReason, setLeadFormReason] = useState<string | null>(null);
+  const [askName, setAskName] = useState<boolean>(
+    () => safeSession.getItem(NAME_ASKED_KEY) === "1" && !readStudentDetails()?.name?.trim(),
+  );
+  const answersRef = useRef(0);
+  const detailsFormOpen = showInlineLeadForm || askName;
   const [pendingQuestion, setPendingQuestion] = useState<string | null>(null);
   const pendingQuestionRef = useRef<string | null>(null);
   const [visibleMessageCount, setVisibleMessageCount] = useState(MESSAGE_RENDER_WINDOW);
@@ -219,8 +227,6 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   // Adaptive Language Intelligence (docs/75): settings, the first-visit form and the UI language
   const { t } = useI18n();
   const lang = useLanguage(sessionId, activeConvId);
-  const studentHasWritten = messages.some((m) => m.role === "user");
-  const showLanguageOnboarding = lang.needsOnboarding && !studentHasWritten;
   const langLabel = shortLanguageLabel(lang.turn?.language || lang.prefs.preferred_language,
     lang.turn?.script || lang.prefs.preferred_script);
   const langLongLabel = (() => {
@@ -295,8 +301,23 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     } catch {}
   };
 
+  const handleNameComplete = () => {
+    safeSession.removeItem(NAME_ASKED_KEY);
+    setAskName(false);
+  };
+
+  // "Not now" on the mobile number step: the form closes and the held (fee) question is dropped (docs/85).
+  const handleLeadFormSkip = () => {
+    setShowInlineLeadForm(false);
+    setLeadFormReason(null);
+    pendingQuestionRef.current = null;
+    setPendingQuestion(null);
+    pendingActionRef.current = {};
+  };
+
   const handleLeadFormComplete = () => {
     setShowInlineLeadForm(false);
+    setLeadFormReason(null);
     setError(null);
     const q = pendingQuestionRef.current || pendingQuestion;
     // Clear immediately so that it can never be submitted more than once
@@ -612,6 +633,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     if (offer?.ctx.conversation_id) markDismissed(offer.ctx.conversation_id);
     heldOfferRef.current = null;
     resetApplicationPreview();
+    answersRef.current = 0;
     setApplyDone(false);
     setApplyPreview(null);
     const freshId = startFreshSession();
@@ -768,12 +790,15 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     : shownMessages;
 
   // The newest message with a fee result: fee cards in earlier messages are marked outdated (v4.15.0).
-  const latestFeeMsgId = (() => {
+  const latestFeeMsg = (() => {
     for (let i = messages.length - 1; i >= 0; i -= 1) {
-      if ((messages[i].cards || []).some((c: any) => FEE_CARD_TYPES.has(c?.type))) return messages[i].id;
+      if ((messages[i].cards || []).some((c: any) => FEE_CARD_TYPES.has(c?.type))) return messages[i];
     }
     return null;
   })();
+  const latestFeeMsgId = latestFeeMsg?.id ?? null;
+  // docs/99: the fee stages are views of one snapshot, so stage 1 is not outdated when stage 2 follows it
+  const latestFeeSnapshot = feeSnapshotOf(latestFeeMsg);
 
   // Online application preview: offered after a fee card (a pop-up once per tab, then the button under the card)
   const [applyPreviewOn] = useState(() => applicationPreviewEnabled());
@@ -897,7 +922,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
         }
       });
     }
-  }, [messages, showInlineLeadForm]);
+  }, [messages, showInlineLeadForm, askName]);
 
   async function handleSendMessage(
     text: string,
@@ -925,7 +950,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     // The first message of a visit, with an earlier conversation on file: ask now, after this message, whether to
     // continue it or start fresh (the message is answered once the student chooses).
     const held = heldOfferRef.current;
-    if (held && !activeConvIdRef.current && !recoveryRef.current && hasValidContactDetails()) {
+    if (held && !activeConvIdRef.current && !recoveryRef.current) {
       heldOfferRef.current = null;
       if (held.conversation_id && !readDismissed().includes(held.conversation_id)) {
         const firstOffer: RecoveryOffer = { ctx: held, mode: "returning", status: "idle" };
@@ -979,24 +1004,8 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
       return;
     }
 
-    if (!hasValidContactDetails()) {
-      const userMsgId = crypto.randomUUID();
-      const tempUserMsg: MessageData = {
-        id: userMsgId,
-        role: "user",
-        content: trimmed,
-        created_at: new Date().toISOString(),
-      };
-      lastSentUserMsgIdRef.current = userMsgId;
-      setMessages((prev) => [...prev, { ...tempUserMsg, reply_to: action.replyTo || null }]);
-      setPendingQuestion(trimmed);
-      pendingQuestionRef.current = trimmed;
-      pendingSourceRef.current = source;
-      pendingActionRef.current = { replyTo: action.replyTo, shownUserMsgId: userMsgId };
-      setShowInlineLeadForm(true);
-      setError(null);
-      return;
-    }
+    // The name card is open: the input waits for the name (docs/85).
+    if (askName) return;
 
     await executeSendMessage(trimmed, false, form, source, action);
   }
@@ -1006,22 +1015,28 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
    * contact form, never typed in the chat. When this browser already holds them (the server lost them, e.g. an
    * earlier save failed), they are saved again and the question is sent again once, with no form at all.
    */
-  function handleContactFormRequest(question: string, source: "typed" | "button", gateMsgId: string) {
+  function handleContactFormRequest(question: string, source: "typed" | "button", gateMsgId: string,
+                                    reason: string | null = null) {
     const local = readStudentDetails();
     const showForm = () => {
       contactResentRef.current = null;
+      setLeadFormReason(reason);
+      // the contact form asks the name too when it is missing: the separate name card is not needed
+      safeSession.removeItem(NAME_ASKED_KEY);
+      setAskName(false);
       setPendingQuestion(question);
       pendingQuestionRef.current = question;
       pendingSourceRef.current = source;
       pendingActionRef.current = {};
       setShowInlineLeadForm(true);
     };
-    if (!local?.name?.trim() || !cleanPhone(local.phone || "") || contactResentRef.current === question) {
+    if (!cleanPhone(local?.phone || "") || (reason !== "fee" && !local?.name?.trim())
+        || contactResentRef.current === question) {
       showForm();
       return;
     }
     contactResentRef.current = question;
-    saveStudentDetails(sessionIdRef.current, { name: local.name, phone: local.phone })
+    saveStudentDetails(sessionIdRef.current, { name: local?.name || undefined, phone: local?.phone || "" })
       .then(() => {
         setMessages((prev) => prev.filter((m) => m.id !== gateMsgId));
         window.setTimeout(() => void executeSendMessage(question, true, undefined, source), 0);
@@ -1037,7 +1052,6 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     action: MessageAction = {}
   ) {
     if (inFlightSendRef.current) return;
-    if (showLanguageOnboarding) lang.skip();   // docs/75: the form is optional and never asked twice
     inFlightSendRef.current = true;
     isLoadingRef.current = true;
     const sendToken = {};
@@ -1282,10 +1296,18 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
         }
 
         // docs/85: name and number are asked with the contact form (or re-saved from this browser), never typed
-        if (finalCards.some((c: { type?: string }) => c?.type === "contact_details_form")) {
-          handleContactFormRequest(text, source, data.message_id || assistantMsgId);
+        const contactCard = finalCards.find((c: { type?: string }) => c?.type === "contact_details_form") as
+          { reason?: string } | undefined;
+        if (contactCard) {
+          handleContactFormRequest(text, source, data.message_id || assistantMsgId, contactCard.reason || null);
         } else {
           contactResentRef.current = null;
+          // docs/85: after a couple of answers, "What can I call you?" (once; it stays until the name is given)
+          answersRef.current += 1;
+          if (answersRef.current >= NAME_AFTER_ANSWERS && !readStudentDetails()?.name?.trim()) {
+            safeSession.setItem(NAME_ASKED_KEY, "1");
+            setAskName(true);
+          }
         }
       },
       onError: (err) => {
@@ -1370,7 +1392,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     if (!query) return;
     setIsWidgetOpen(true);
     setIsMinimized(false);
-    if (inFlightSendRef.current || isLoadingRef.current || showInlineLeadForm) return;
+    if (inFlightSendRef.current || isLoadingRef.current || detailsFormOpen) return;
     handleSendMessage(query);
     setDockQuery("");
   };
@@ -1379,7 +1401,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   const handleWidgetSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const input = widgetInput.trim();
-    if (!input || isLoading || showInlineLeadForm) return;
+    if (!input || isLoading || detailsFormOpen) return;
     voice.cancel(); // a late voice result must not refill the box after sending
     const replyTo = replyTarget?.id;
     setReplyTarget(null);
@@ -1416,7 +1438,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
 
   /** Edit the latest typed message: the server puts back the state from before it and answers the new text. */
   const submitEdit = (id: string, text: string) => {
-    if (isLoadingRef.current || isReplayingRef.current || showInlineLeadForm || recoveryRef.current) return;
+    if (isLoadingRef.current || isReplayingRef.current || detailsFormOpen || recoveryRef.current) return;
     const index = messages.findIndex((m) => m.id === id);
     if (index < 0 || !editable || id !== editable.id || editable.blocked) return;
     const original = messages[index];
@@ -1574,7 +1596,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
                   suggestionLabels={msg.suggestion_labels}
                   flow={msg.flow}
                   messageId={msg.id}
-                  feeOutdated={!!latestFeeMsgId && msg.id !== latestFeeMsgId}
+                  feeOutdated={isFeeOutdated(msg, latestFeeMsgId, latestFeeSnapshot)}
                   applyCta={applyCtaFor(msg)}
                   conversationId={activeConvId}
                   sessionId={sessionId}
@@ -1584,7 +1606,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
                   onReply={msg.role === "assistant" && isSavedMessage(msg, streamingMsgId) ? onReplyStable : undefined}
                   replyQuote={msg.role === "user" ? replyQuoteFor(msg.reply_to) : null}
                   onJumpToReply={msg.reply_to ? () => jumpToMessage(msg.reply_to as string) : undefined}
-                  canEdit={msg.id === editableId && !isLoading && !isReplaying && !showInlineLeadForm && !recovery}
+                  canEdit={msg.id === editableId && !isLoading && !isReplaying && !detailsFormOpen && !recovery}
                   editBlockedReason={msg.id === editableId && editable?.blocked ? EDIT_BLOCKED_AFTER_ACTION : null}
                   onEditSubmit={onEditStable}
                   edited={msg.edited}
@@ -1595,13 +1617,6 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
               </div>
             ))}
 
-            {showLanguageOnboarding && !recovery && (
-              <LanguageOnboardingCard
-                initial={lang.choice}
-                onSubmit={(choice) => lang.save(choice, "onboarding")}
-                onSkip={lang.skip}
-              />
-            )}
 
             {recovery && (
               <WelcomeBackPanel
@@ -1617,9 +1632,12 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
               />
             )}
 
-            {showInlineLeadForm && (
-              <ChatLeadForm onComplete={handleLeadFormComplete} pendingQuestion={pendingQuestion} />
-            )}
+            {showInlineLeadForm ? (
+              <ChatLeadForm onComplete={handleLeadFormComplete} pendingQuestion={pendingQuestion}
+                reason={leadFormReason} onSkip={handleLeadFormSkip} />
+            ) : askName && !isLoading ? (
+              <ChatLeadForm mode="name" onComplete={handleNameComplete} />
+            ) : null}
 
             {isLoading && !messages.some((m) => m.id === streamingMsgId && m.content && m.content.trim().length > 0) && (
               <div className="message-bubble-row assistant sru-thinking-bubble-row">
@@ -1659,7 +1677,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
           {/* Footer / Input Bar. While a phone keyboard is open the ad and the credits step aside, so the
               conversation keeps as much of the small screen as possible. */}
           <div className={`sru-widget-footer${isTypingOnPhone ? " is-typing" : ""}`}>
-            {!showInlineLeadForm && !isTypingOnPhone && <ChatAdStrip />}
+            {!detailsFormOpen && !isTypingOnPhone && <ChatAdStrip />}
             {replyTarget && !showInlineLeadForm && (
               <ReplyBar
                 preview={replyTarget.preview}
@@ -1673,8 +1691,10 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
                 ref={widgetTextareaRef}
                 className="sru-widget-textarea"
                 placeholder={
-                  showInlineLeadForm
-                    ? "Share your name & number above to chat"
+                  askName && !showInlineLeadForm
+                    ? "Tell me your name above to keep chatting"
+                    : showInlineLeadForm
+                    ? "Add your number above, or tap Not now"
                     : listening
                       ? t("voice.speak_now")
                       : replyTarget
@@ -1683,7 +1703,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
                 }
                 rows={1}
                 value={widgetInput}
-                disabled={showInlineLeadForm || isLoading}
+                disabled={detailsFormOpen || isLoading}
                 aria-label="Ask SRU Buddy"
                 onFocus={handleInputFocus}
                 onBlur={handleInputBlur}
@@ -1701,13 +1721,13 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
               />
 
               {voice.supported && (
-                <VoiceTypingButton listening={listening} disabled={showInlineLeadForm || isLoading} onToggle={voice.toggle} />
+                <VoiceTypingButton listening={listening} disabled={detailsFormOpen || isLoading} onToggle={voice.toggle} />
               )}
 
               <button
                 type="submit"
                 className="sru-widget-send-btn"
-                disabled={showInlineLeadForm || !widgetInput.trim() || isLoading}
+                disabled={detailsFormOpen || !widgetInput.trim() || isLoading}
                 title="Send Message"
                 aria-label="Send message"
               >
@@ -1943,7 +1963,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
             <input
               type="text"
               className="sru-dock-field"
-              placeholder={showInlineLeadForm ? "Share your name & mobile number in chat to continue" : "Ask anything about us...."}
+              placeholder={askName && !showInlineLeadForm ? "Tell me your name above to keep chatting" : showInlineLeadForm ? "Add your number above, or tap Not now" : "Ask anything about us...."}
               value={dockQuery}
               onChange={(e) => setDockQuery(e.target.value)}
             />
@@ -2129,7 +2149,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
                       suggestionLabels={msg.suggestion_labels}
                       flow={msg.flow}
                       messageId={msg.id}
-                      feeOutdated={!!latestFeeMsgId && msg.id !== latestFeeMsgId}
+                      feeOutdated={isFeeOutdated(msg, latestFeeMsgId, latestFeeSnapshot)}
                   applyCta={applyCtaFor(msg)}
                       conversationId={activeConvId}
                       sessionId={sessionId}
@@ -2139,7 +2159,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
                       onReply={msg.role === "assistant" && isSavedMessage(msg, streamingMsgId) ? onReplyStable : undefined}
                       replyQuote={msg.role === "user" ? replyQuoteFor(msg.reply_to) : null}
                       onJumpToReply={msg.reply_to ? () => jumpToMessage(msg.reply_to as string) : undefined}
-                      canEdit={msg.id === editableId && !isLoading && !isReplaying && !showInlineLeadForm && !recovery}
+                      canEdit={msg.id === editableId && !isLoading && !isReplaying && !detailsFormOpen && !recovery}
                       editBlockedReason={msg.id === editableId && editable?.blocked ? EDIT_BLOCKED_AFTER_ACTION : null}
                       onEditSubmit={onEditStable}
                       edited={msg.edited}
@@ -2150,13 +2170,6 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
                   </div>
                 ))}
 
-                {showLanguageOnboarding && !recovery && (
-                  <LanguageOnboardingCard
-                    initial={lang.choice}
-                    onSubmit={(choice) => lang.save(choice, "onboarding")}
-                    onSkip={lang.skip}
-                  />
-                )}
 
                 {recovery && (
                   <WelcomeBackPanel
@@ -2172,9 +2185,12 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
                   />
                 )}
 
-                {showInlineLeadForm && (
-                  <ChatLeadForm onComplete={handleLeadFormComplete} pendingQuestion={pendingQuestion} />
-                )}
+                {showInlineLeadForm ? (
+                  <ChatLeadForm onComplete={handleLeadFormComplete} pendingQuestion={pendingQuestion}
+                    reason={leadFormReason} onSkip={handleLeadFormSkip} />
+                ) : askName && !isLoading ? (
+                  <ChatLeadForm mode="name" onComplete={handleNameComplete} />
+                ) : null}
 
                 {isLoading && !messages.some((m) => m.id === streamingMsgId && m.content && m.content.trim().length > 0) && (
                   <div className="message-bubble-row assistant sru-thinking-bubble-row">
@@ -2213,7 +2229,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
 
               {/* Footer / Input Bar */}
               <div className="sru-widget-footer">
-                {!showInlineLeadForm && <ChatAdStrip />}
+                {!detailsFormOpen && <ChatAdStrip />}
                 {replyTarget && !showInlineLeadForm && (
                   <ReplyBar
                     preview={replyTarget.preview}
@@ -2227,8 +2243,10 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
                     ref={portalTextareaRef}
                     className="sru-widget-textarea"
                     placeholder={
-                      showInlineLeadForm
-                        ? "Share your name & number above to chat"
+                      askName && !showInlineLeadForm
+                        ? "Tell me your name above to keep chatting"
+                        : showInlineLeadForm
+                        ? "Add your number above, or tap Not now"
                         : listening
                       ? t("voice.speak_now")
                       : replyTarget
@@ -2237,7 +2255,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
                     }
                     rows={1}
                     value={widgetInput}
-                    disabled={showInlineLeadForm || isLoading}
+                    disabled={detailsFormOpen || isLoading}
                     aria-label="Ask SRU Buddy"
                     onChange={(e) => {
                       voice.cancel(); // typing takes over from voice typing
@@ -2253,13 +2271,13 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
                   />
 
                   {voice.supported && (
-                    <VoiceTypingButton listening={listening} disabled={showInlineLeadForm || isLoading} onToggle={voice.toggle} />
+                    <VoiceTypingButton listening={listening} disabled={detailsFormOpen || isLoading} onToggle={voice.toggle} />
                   )}
 
                   <button
                     type="submit"
                     className="sru-widget-send-btn"
-                    disabled={showInlineLeadForm || !widgetInput.trim() || isLoading}
+                    disabled={detailsFormOpen || !widgetInput.trim() || isLoading}
                     title="Send Message"
                     aria-label="Send message"
                   >

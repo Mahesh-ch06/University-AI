@@ -20,6 +20,9 @@ import {
  *  * FeePlanCard: the complete first-year fee chart with a Share button (older chats);
  *  * FeeSummaryCard (v4.11.0): the fee evaluation agent's final card. Confirmed amounts and pending
  *    evaluations are kept apart: a special consideration is never shown as approved.
+ *  * Fee stages (docs/99, 14 Dec 2026): the same calculator snapshot shown step by step. FeeTuitionCard (stage 1)
+ *    shows the tuition per semester; FeeScheduleCard (stage 2) Semester 1, Semester 2 and the first-year total;
+ *    FeeSummaryCard is stage 3, the complete breakdown. Nothing here is recalculated: every figure is the card's.
  */
 
 type Select = (text: string) => void;
@@ -723,6 +726,141 @@ export function FeeSummaryCard({ card }: { card: any }) {
         <FeeCardShare model={imageModel} fileName="sru-fee-summary.png" title={`SR University fee summary: ${d.program}`} />
         <span className="agent-card-source-tag">Source: SR University fee circular, {d.academic_year}.</span>
       </div>
+    </div>
+  );
+}
+
+/* ---------- fee stages (docs/99, 14 Dec 2026) ---------- */
+
+/** A semester's line items include the bus when the student chose it. */
+function hasBus(d: any): boolean {
+  return (semestersOf(d) || []).some((sem: any) =>
+    (sem?.items || []).some((i: any) => i?.key === "bus" || i?.key === "transport")
+  );
+}
+
+/** Notes shared by stages 1 and 2: what is still pending is never shown as deducted. */
+function pendingNotes(d: any): string[] {
+  const notes: string[] = [];
+  if (d.scholarship?.status === "estimated") {
+    notes.push("Your scholarship is an estimate until your final marksheet, so it isn't deducted yet.");
+  }
+  if (d.special_consideration?.status === "pending") {
+    notes.push("Your special concession is pending verification, so it isn't deducted yet.");
+  }
+  return notes;
+}
+
+function StageNotes({ notes }: { notes: string[] }) {
+  if (!notes.length) return null;
+  return (
+    <div className="fp-stage-pending" role="note">
+      {notes.map((n) => (
+        <p key={n}>{n}</p>
+      ))}
+    </div>
+  );
+}
+
+function StageFooter({ d }: { d: any }) {
+  return (
+    <div className="agent-card-footer fp-footer">
+      <span className="agent-card-source-tag">Source: SR University fee circular, {d.academic_year}.</span>
+    </div>
+  );
+}
+
+/** Stage 1: the tuition per semester, the scholarship included. No totals, percentages or savings here. */
+export function FeeTuitionCard({ card }: { card: any }) {
+  const d = card.data || {};
+  const tuition = d.semester_tuition || {};
+  const status = d.scholarship?.status;
+  const hero = (Array.isArray(tuition.confirmed) && tuition.confirmed[0]) || tuition.standard;
+  const struck = status === "applied" && tuition.standard && tuition.standard !== hero ? tuition.standard : null;
+  const included =
+    status === "applied"
+      ? "Scholarships and concessions included"
+      : status === "not_evaluated"
+        ? "Scholarship not checked yet: share your marks to check it"
+        : null;
+  return (
+    <div className="rich-card fp-card fp-stage fp-stage--tuition">
+      <div className="card-header">
+        <span className="card-badge">
+          <RupeeIcon size={14} /> Your tuition fee
+        </span>
+        <h4 className="card-title">{d.course || d.program}</h4>
+      </div>
+      <p className="fp-meta">Academic year {d.academic_year}</p>
+
+      <div className="fp-stage-hero">
+        {struck && (
+          <span className="fp-stage-was">
+            <span className="sr-only">Standard tuition: </span>
+            <s>{struck}</s>
+          </span>
+        )}
+        {struck && <span className="sr-only">Your tuition: </span>}
+        <span className="fp-stage-amount">{hero}</span>
+        <span className="fp-stage-unit">per semester</span>
+      </div>
+
+      {included && (
+        <p className={status === "applied" ? "fp-stage-ok" : "fp-stage-muted"}>
+          {status === "applied" && <CheckIcon size={14} />}
+          {included}
+        </p>
+      )}
+      <StageNotes notes={pendingNotes(d)} />
+      <ul className="fp-stage-lines">
+        <li>Other mandatory charges are additional.</li>
+        <li>Subject to university verification.</li>
+      </ul>
+      <StageFooter d={d} />
+    </div>
+  );
+}
+
+/** Stage 2: what is paid each semester in the first year, and the first-year total. */
+export function FeeScheduleCard({ card }: { card: any }) {
+  const d = card.data || {};
+  const sems: any[] = semestersOf(d) || [];
+  const extras = [d.hostel_label ? `your hostel (${d.hostel_label})` : "", hasBus(d) ? "the university bus" : ""]
+    .filter(Boolean)
+    .join(" and ");
+  return (
+    <div className="rich-card fp-card fp-stage fp-stage--schedule">
+      <div className="card-header">
+        <span className="card-badge">
+          <RupeeIcon size={14} /> Payment schedule
+        </span>
+        <h4 className="card-title">{d.course || d.program}</h4>
+      </div>
+      <p className="fp-meta">Academic year {d.academic_year} · first year</p>
+
+      <div className="fp-sem-tiles">
+        {sems.map((sem) => (
+          <div className="fp-sem-tile" key={sem.semester}>
+            <span className="fp-sem-tile-label">Semester {sem.semester}</span>
+            <span className="fp-sem-tile-amount">{sem.total}</span>
+          </div>
+        ))}
+      </div>
+      <div className="fp-year-total">
+        <span>First-year total</span>
+        <strong>{d.payable_confirmed}</strong>
+      </div>
+      {d.payable_after_approval && (
+        <p className="fp-stage-muted">
+          If the pending items are approved: <strong>{d.payable_after_approval}</strong> (estimate)
+        </p>
+      )}
+      <StageNotes notes={pendingNotes(d)} />
+      <ul className="fp-stage-lines">
+        <li>Includes applicable mandatory university charges{extras ? ` and ${extras}` : ""}.</li>
+        <li>Subject to university verification.</li>
+      </ul>
+      <StageFooter d={d} />
     </div>
   );
 }

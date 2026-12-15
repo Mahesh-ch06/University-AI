@@ -47,7 +47,8 @@ async def test_fee_question_runs_tool_and_returns_numbers():
 
 
 @pytest.mark.asyncio
-async def test_contact_gate_blocks_answers_until_name_and_phone_are_provided():
+async def test_contact_gate_holds_fees_until_a_mobile_number_is_provided():
+    # docs/85 (Dec 2026): only a fee question needs the details, and no fee is given before the mobile number
     events = [
         event async for event in run_agent(
             "What are the B.Tech fees?",
@@ -56,7 +57,9 @@ async def test_contact_gate_blocks_answers_until_name_and_phone_are_provided():
         )
     ]
     assert events[-1]["type"] == "done"
-    assert "Before I can help" in events[-1]["answer"]
+    assert "mobile number" in events[-1]["answer"] and "₹" not in events[-1]["answer"]
+    form = [c for c in events[-1]["cards"] if c.get("type") == "contact_details_form"]
+    assert form and form[0]["reason"] == "fee"
     assert not any(event["type"] == "error" for event in events)
 
     events = [

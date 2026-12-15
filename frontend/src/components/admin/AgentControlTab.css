@@ -390,8 +390,10 @@
 .agc-tile-order .agc-tile-remove { padding: 0 8px; color: #b91c1c; }
 .agc-tile-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .agc-tile-fields label { display: flex; flex-direction: column; gap: 3px; font-size: 0.76rem; color: #475569; }
-.agc-tile-fields input, .agc-tile-fields select { font: inherit; font-size: 0.85rem; padding: 6px 8px;
-  border: 1px solid #cbd5e1; border-radius: 6px; min-width: 0; }
+.agc-tile-fields input, .agc-tile-fields select, .agc-tile-fields textarea { font: inherit; font-size: 0.85rem;
+  padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 6px; min-width: 0; }
+.agc-tile-fields textarea { resize: vertical; min-height: 54px; line-height: 1.4; }
+.agc-tile-count { align-self: flex-end; font-size: 0.7rem; color: #64748b; font-variant-numeric: tabular-nums; }
 .agc-tile-fields .agc-tile-wide { grid-column: span 2; }
 .agc-tiles-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .agc-tiles-preview-frame { max-width: 400px; padding: 10px; border: 1px dashed #cbd5e1; border-radius: 10px;

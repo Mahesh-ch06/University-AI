@@ -37,7 +37,7 @@ def _types(done):
 async def test_the_reported_conversation_runs_the_whole_agentic_flow_with_the_new_cards_only():
     out = await _chat(["I want to join sru", "B.Tech", "AI & Robotics", "admission process", "any merit schorshipp",
                        "867", "Telangana State Board", "Completed", "MPC", "SR Junior College student",
-                       "Yes, I have it", "AC 3-sharing (₹1,45,000)"])
+                       "Yes, I have it", "AC 3-sharing (₹1,45,000)", "View complete fee breakdown"])
     assert all(OLD_FORM not in _types(d) for d in out)
     scholarship, marks = out[4], out[5]
     assert "Step 1 of 4: which board" in scholarship["answer"] and "counsellor_board_selection" in _types(scholarship)
@@ -45,6 +45,7 @@ async def test_the_reported_conversation_runs_the_whole_agentic_flow_with_the_ne
     result = out[8]["answer"]
     assert "**86.7%** (867/1000)" in result and "25% scholarship" in result
     assert "Before we finalise your fee" in result                      # the agentic flow continues by itself
+    assert "fee_tuition" in _types(out[-2])                             # stage 1 first (docs/99)
     final = out[-1]
     assert "fee_summary" in _types(final)
     # AI & Robotics, 25% (fee card 12 Dec 2026): 3,00,000 tuition + 5,000 enrolment + 15,000 other + 2 x 2,500 exam

@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import pytest
 
+from tests.fee_stage_cards import fee_card
+
 from app.services import app_settings
 from app.sru_agent import fees, journey
 from tests.test_agentic_admission_journey import Student
@@ -51,8 +53,10 @@ async def test_degree_marks_from_chat_a_are_reused_in_chat_b_for_the_fee_estimat
     assert p.get("degree_percent") == 78.0 and p.get("percent") is None and p.get("raw_marks") is None
 
     final = await s.say("Show my final fee")
-    assert MCA_78["first_year_total_payable"] in final["answer"]             # ₹1,45,000 from the engine
-    assert any(c.get("type") == "fee_summary" for c in final.get("cards") or [])
+    assert any(c.get("type") == "fee_tuition" for c in final.get("cards") or [])   # stage 1 (docs/99)
+    schedule = await s.say("View payment schedule")
+    assert MCA_78["first_year_total_payable"] in schedule["answer"]          # ₹1,45,000 from the engine
+    assert any(c.get("type") == "fee_schedule" for c in schedule.get("cards") or [])
 
 
 @pytest.mark.asyncio
@@ -88,7 +92,7 @@ async def test_same_chat_flow_is_unchanged():
     done = await _chat_a(s)
     assert done["suggestions"] == ["Show my final fee"]
     final = await s.say("Show my final fee")
-    assert MCA_78["first_year_total_payable"] in final["answer"]
+    assert fee_card(final)["data"]["payable_confirmed"] == MCA_78["first_year_total_payable"]
     assert not any(c.startswith("Use my saved details") for c in final.get("suggestions") or [])
 
 

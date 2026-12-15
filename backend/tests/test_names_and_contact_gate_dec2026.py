@@ -177,7 +177,9 @@ def _turns(monkeypatch, messages):
 def test_a_first_message_is_not_saved_as_a_name_when_nobody_asked(monkeypatch, first):
     done, profile, _state, _saved, _prompts = _turns(monkeypatch, [first])
     assert "name" not in profile
-    assert "full name" in done[0]["answer"]
+    # docs/85 (Dec 2026): the first message is simply answered; the chat asks the name itself later, in its card
+    assert not any(c.get("type") == "contact_details_form" for c in done[0].get("cards") or [])
+    assert "may i know your name" not in done[0]["answer"].lower()
 
 
 def test_a_bare_name_is_taken_once_the_gate_has_asked(monkeypatch):
@@ -185,16 +187,26 @@ def test_a_bare_name_is_taken_once_the_gate_has_asked(monkeypatch):
     assert profile.get("name") == "Asha Verma" and profile.get("phone") == PHONE
 
 
-def test_the_number_given_at_the_gate_is_not_a_callback_and_the_question_is_answered(monkeypatch):
+def test_a_question_that_is_not_about_fees_is_answered_without_any_details(monkeypatch):
     question = "I'm new to SR University and curious to explore the campus. Can you tell me about the facilities?"
-    done, profile, state, saved, prompts = _turns(monkeypatch, [question, "Asha Verma", PHONE])
-    assert "name" in done[0]["answer"].lower()                         # the gate asked
-    assert profile.get("name") == "Asha Verma" and profile.get("name") != "New"
+    done, profile, state, saved, prompts = _turns(monkeypatch, [question])
+    assert not any(c.get("type") == "contact_details_form" for c in done[0].get("cards") or [])
+    assert any("facilities" in p for p in prompts)                     # the question reached the model at once
+    assert saved == [] and not state.get("gate_asked") and not state.get("gate_pending")
+
+
+def test_the_number_given_at_the_gate_is_not_a_callback_and_the_fee_question_is_answered(monkeypatch):
+    done, profile, state, saved, _prompts = _turns(monkeypatch, ["What is the hostel fee?", "Asha Verma", PHONE])
+    first = done[0]
+    form = next(c for c in first["cards"] if c.get("type") == "contact_details_form")
+    assert form["reason"] == "fee" and form["missing"] == ["name", "phone"]     # asked in the form, before any fee
+    assert "₹" not in first["answer"] and "mobile number" in first["answer"]
+    assert profile.get("name") == "Asha Verma" and profile.get("phone") == PHONE
     last = done[-1]["answer"]
     assert "call" not in last.lower() and "Reply **Yes**" not in last  # no callback offer
     assert saved == [] and not state.get("pending_action")
-    assert any("facilities" in p for p in prompts)                     # the original question reached the model
     assert not state.get("gate_asked") and not state.get("gate_pending")
+    assert not any(c.get("type") == "contact_details_form" for c in done[-1].get("cards") or [])
 
 
 def test_a_request_made_before_the_gate_is_carried_out_after_it(monkeypatch):

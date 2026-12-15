@@ -9,6 +9,13 @@ import { safeSession } from "../utils/safeStorage";
 interface Props {
   onComplete: () => void;
   pendingQuestion?: string | null;
+  /** "name": only "What can I call you?" (asked by the chat after a couple of answers; no skip, docs/85).
+   *  "contact" (default): the name when it is missing, then the 10-digit mobile number. */
+  mode?: "name" | "contact";
+  /** Why the server asked ("fee": a fee question waits for the number). */
+  reason?: string | null;
+  /** "Not now" on the mobile number step: closes the form; the held question is dropped. */
+  onSkip?: () => void;
 }
 
 export function detectProgramInterest(text?: string | null): string | undefined {
@@ -88,17 +95,18 @@ export function detectProgramInterest(text?: string | null): string | undefined 
   return undefined;
 }
 
-export default function ChatLeadForm({ onComplete, pendingQuestion }: Props) {
+export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "contact", reason, onSkip }: Props) {
   const existing = readStudentDetails();
   const initialName = existing?.name?.trim() || "";
   const initialHasName = Boolean(initialName.length >= 2);
 
-  const [step, setStep] = useState<1 | 2>(initialHasName ? 2 : 1);
+  const [step, setStep] = useState<1 | 2>(mode === "name" || !initialHasName ? 1 : 2);
   const [name, setName] = useState(initialName);
   const [phone, setPhone] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const firstName = name.trim().split(/\s+/)[0] || "";
   const nameInputRef = useRef<HTMLInputElement>(null);
   const phoneInputRef = useRef<HTMLInputElement>(null);
 
@@ -110,7 +118,7 @@ export default function ChatLeadForm({ onComplete, pendingQuestion }: Props) {
     }
   }, [step]);
 
-  const handleStep1Submit = (e: React.FormEvent) => {
+  const handleStep1Submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const clean = name.trim();
     if (!clean || clean.length < 2) {
@@ -123,6 +131,20 @@ export default function ChatLeadForm({ onComplete, pendingQuestion }: Props) {
       return;
     }
     setError(null);
+    // The name is saved straight away (docs/85): it is kept even if the number is skipped with "Not now".
+    setIsSubmitting(true);
+    try {
+      await saveStudentDetails(getSessionId(), { name: clean });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Please enter your name.");
+      return;
+    } finally {
+      setIsSubmitting(false);
+    }
+    if (mode === "name") {
+      onComplete();
+      return;
+    }
     setStep(2);
   };
 
@@ -181,7 +203,7 @@ export default function ChatLeadForm({ onComplete, pendingQuestion }: Props) {
   };
 
   return (
-    <section className="chat-lead-form card-animate" aria-label="Student details">
+    <section className="chat-lead-form card-animate" aria-label={mode === "name" ? "Your name" : "Student details"}>
       {step === 1 ? (
         <form onSubmit={handleStep1Submit} className="chat-lead-step">
           <div className="chat-lead-form-heading">
@@ -189,8 +211,14 @@ export default function ChatLeadForm({ onComplete, pendingQuestion }: Props) {
               <UserIcon size={20} color="#0055a4" />
             </span>
             <div>
-              <h2>How can I call you?</h2>
-              <p>Please share your name to personalize your conversation with SRU Buddy.</p>
+              <h2>What can I call you?</h2>
+              <p>
+                {mode === "name"
+                  ? "I'd love to know your name, so I can help you better."
+                  : reason === "fee"
+                    ? "Tell me your name, and I'll share the fee details in a moment."
+                    : "Please share your name, so I can help you better."}
+              </p>
             </div>
           </div>
 
@@ -213,8 +241,8 @@ export default function ChatLeadForm({ onComplete, pendingQuestion }: Props) {
           {error && <p className="chat-lead-form-error" role="alert">{error}</p>}
 
           <div className="chat-lead-form-actions">
-            <button type="submit" className="chat-lead-submit-btn">
-              Continue →
+            <button type="submit" className="chat-lead-submit-btn" disabled={isSubmitting}>
+              {isSubmitting ? "Saving..." : "Continue →"}
             </button>
           </div>
         </form>
@@ -225,9 +253,11 @@ export default function ChatLeadForm({ onComplete, pendingQuestion }: Props) {
               <PhoneIcon size={20} color="#0055a4" />
             </span>
             <div>
-              <h2>Nice to meet you, {name}!</h2>
+              <h2>{firstName ? `Thanks, ${firstName}! ` : ""}Your mobile number</h2>
               <p className="chat-lead-tagline">
-                If chat is disconnected, we will connect you again.
+                {reason === "fee"
+                  ? "Fee details are shared once your mobile number is added. I'll show them right after."
+                  : "If chat is disconnected, we will connect you again."}
               </p>
             </div>
           </div>
@@ -257,16 +287,23 @@ export default function ChatLeadForm({ onComplete, pendingQuestion }: Props) {
             <button type="submit" className="chat-lead-submit-btn" disabled={isSubmitting}>
               {isSubmitting ? "Connecting..." : "Continue →"}
             </button>
-            <button
-              type="button"
-              className="chat-lead-back-btn"
-              onClick={() => {
-                setError(null);
-                setStep(1);
-              }}
-            >
-              ← Edit name
-            </button>
+            {onSkip && (
+              <button type="button" className="chat-lead-back-btn" onClick={onSkip} disabled={isSubmitting}>
+                Not now
+              </button>
+            )}
+            {!initialHasName && (
+              <button
+                type="button"
+                className="chat-lead-back-btn"
+                onClick={() => {
+                  setError(null);
+                  setStep(1);
+                }}
+              >
+                ← Edit name
+              </button>
+            )}
           </div>
         </form>
       )}

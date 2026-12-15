@@ -7,11 +7,37 @@
  */
 import type { MessageData } from "../services/api";
 
-/** Cards that show a fee result; only the newest one in the chat is current. */
 /** The fixed greeting shown before the student types anything; it is not an answer. */
 export const WELCOME_MESSAGE_ID = "welcome-sru-buddy";
 
-export const FEE_CARD_TYPES = new Set(["fee_summary", "calculate_fee", "concession_fee", "fee_plan"]);
+/** Cards that show a fee result; only the newest estimate in the chat is current. The fee stages (docs/99):
+ *  fee_tuition (1), fee_schedule (2) and fee_summary (3) are views of one calculator snapshot. */
+export const FEE_CARD_TYPES = new Set([
+  "fee_tuition",
+  "fee_schedule",
+  "fee_summary",
+  "calculate_fee",
+  "concession_fee",
+  "fee_plan",
+]);
+
+/** The calculator snapshot a message's fee card shows (fee stages carry one), or null. */
+export function feeSnapshotOf(message: Pick<MessageData, "cards"> | null | undefined): string | null {
+  const card = (message?.cards || []).find((c: any) => FEE_CARD_TYPES.has(c?.type));
+  const id = card?.data?.snapshot_id;
+  return typeof id === "string" && id ? id : null;
+}
+
+/** An earlier fee card is outdated unless it shows the same snapshot as the latest one (another stage of it). */
+export function isFeeOutdated(
+  message: Pick<MessageData, "id" | "cards">,
+  latestId: string | null,
+  latestSnapshot: string | null
+): boolean {
+  if (!latestId || message.id === latestId) return false;
+  const own = feeSnapshotOf(message);
+  return !(own && latestSnapshot && own === latestSnapshot);
+}
 
 export interface ReplyPreview {
   /** "Fee estimate", "SRU Buddy" or "You" */
@@ -51,6 +77,11 @@ export function feeCardSummary(card: any): string {
       : d.scholarship_percent
         ? `${d.scholarship_percent}% scholarship`
         : "";
+  if (card?.type === "fee_tuition") {
+    // stage 1 (docs/99): the tuition per semester, as the card shows it
+    const perSemester = money(d.semester_tuition?.confirmed?.[0] || d.semester_tuition?.standard);
+    return [program, perSemester ? `${perSemester} tuition per semester` : ""].filter(Boolean).join(" · ");
+  }
   const total = money(d.payable_confirmed || d.first_year_total || d.first_year_total_payable);
   return [program, scholarship, total ? `${total} first year` : ""].filter(Boolean).join(" · ");
 }

@@ -1,7 +1,7 @@
 /*
- * Adaptive language (docs/75): the first-visit language form (searchable list, Auto-detect default, script choice
- * with per-language examples, Let's get started, Skip, shown once), the UI following the chosen language without a
- * reload, the in-chat language settings, localized chip labels that still send the original value, and the admin
+ * Adaptive language (docs/75): no first-visit language form (removed 14 Dec 2026); the language button at the top
+ * (searchable list, Auto-detect default, script choice with per-language examples), the UI following the chosen
+ * language without a reload, the in-chat language settings, localized chip labels that still send the original value, and the admin
  * Language & Regional Insights section. With LANG_SHOTS=<dir> it saves screenshots (light and dark, desktop and
  * mobile). The API is mocked (e2e/mockApi.ts): no backend, model or network.
  */
@@ -59,71 +59,44 @@ for (const vp of [
   { name: "desktop-dark", width: 1280, height: 860, dark: true },
   { name: "mobile-dark", width: 390, height: 844, dark: true },
 ]) {
-  test(`first-visit language form (${vp.name})`, async ({ page }) => {
+  // No first-visit language form (removed 14 Dec 2026 at the owner's request): the chat opens straight away on
+  // Auto-detect, and a language is chosen only from the language button at the top.
+  test(`no first-visit language form; the top selector picks the language (${vp.name})`, async ({ page }) => {
     await page.setViewportSize({ width: vp.width, height: vp.height });
     const { puts } = await openChat(page, { dark: vp.dark });
-    const form = page.locator("form.lf-onboarding").filter({ visible: true }).first();
-    await expect(form.getByRole("heading", { name: "Let's speak your language" })).toBeVisible();
-    await expect(form.getByText("Your Buddy. Your Language.")).toBeVisible();
-    await expect(form.getByText("Feel comfortable asking me anything in the language you prefer.")).toBeVisible();
-    await expect(form.getByText("You can change your language anytime.")).toBeVisible();
-    const combo = form.getByRole("combobox", { name: "Preferred language" });
-    await expect(combo).toHaveValue(/Auto-detect/);                         // the default
-    await expect(form.locator(".lf-scripts")).toHaveCount(0);              // no script choice for Auto-detect
-    if (SHOTS) await form.screenshot({ path: `${SHOTS}/language-form-${vp.name}.png` });
+    await expect(page.getByText(/I'm SRU Buddy/).first()).toBeVisible();
+    await expect(page.locator("form.lf-onboarding")).toHaveCount(0);
+    expect(puts).toHaveLength(0);                                          // nothing saved on the student's behalf
 
-    // searchable: English names, native names and aliases
+    await page.locator("button.lf-hdr-btn").filter({ visible: true }).first().click();
+    const panel = page.locator(".lf-settings").filter({ visible: true }).first();
+    await expect(panel).toBeVisible();
+    const combo = panel.getByRole("combobox");
+    // the panel opens the list for typing, with Auto-detect (the default) highlighted
+    await expect(combo).toHaveAttribute("aria-activedescendant", /-auto$/);
+    if (SHOTS) await panel.screenshot({ path: `${SHOTS}/language-settings-${vp.name}.png` });
     await combo.click();
-    await expect(form.getByRole("option").first()).toBeVisible();
-    await combo.fill("తెలు");
-    await expect(form.getByRole("option", { name: /Telugu/ })).toBeVisible();
-    await combo.fill("tel");
-    await form.getByRole("option", { name: /Telugu/ }).first().click();
-
-    // script choice: Roman default, examples from the spec
-    const scripts = form.locator(".lf-scripts");
+    await combo.fill("తెలు");                                              // native names are searchable too
+    await expect(panel.getByRole("option", { name: /Telugu/ }).first()).toBeVisible();
+    await combo.fill("telugu");
+    await panel.getByRole("option", { name: /Telugu/ }).first().click();
+    const scripts = panel.locator(".lf-scripts");
     await expect(scripts.getByText("Meeru ela unnaru?")).toBeVisible();
     await expect(scripts.getByText("మీరు ఎలా ఉన్నారు?")).toBeVisible();
-    await expect(scripts.getByRole("radio").first()).toBeChecked();
-    if (SHOTS) await form.screenshot({ path: `${SHOTS}/language-form-telugu-${vp.name}.png` });
-
-    // Marathi shows Marathi examples, never Telugu ones
-    await combo.click();
-    await combo.fill("marathi");
-    await form.getByRole("option", { name: /Marathi/ }).first().click();
-    await expect(scripts.getByText("Tumhi kase aahat?")).toBeVisible();
-    await expect(scripts.getByText("Meeru ela unnaru?")).toHaveCount(0);
-
-    await combo.click();
-    await combo.fill("telugu");
-    await form.getByRole("option", { name: /Telugu/ }).first().click();
-    await form.getByRole("button", { name: "Let's get started" }).click();
+    await panel.locator("button.lf-primary").click();
     await expect.poll(() => puts.length).toBe(1);
-    // a language picked on the first-visit form holds for the whole chat (owner's rule, 13 Dec 2026)
-    expect(puts[0]).toMatchObject({ preferred_language: "te", preferred_script: "Latn", onboarding: "completed",
-      source: "onboarding", auto_language_switch: false });
-    await expect(page.locator("form.lf-onboarding")).toHaveCount(0);
+    expect(puts[0]).toMatchObject({ preferred_language: "te", preferred_script: "Latn", auto_language_switch: false,
+      source: "settings" });
     // the UI follows at once, without a reload or a new chat
     await expect(page.getByText(/Nenu SRU Buddy/).first()).toBeVisible();
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/chat-after-choice-${vp.name}.png` });
 
-    // returning student: never asked again
+    // returning student: still no form, the choice holds
     await page.reload();
     await expect(page.getByText(/Nenu SRU Buddy/).first()).toBeVisible();
     await expect(page.locator("form.lf-onboarding")).toHaveCount(0);
   });
 }
-
-test("skip hides the form for good and English stays", async ({ page }) => {
-  const { puts } = await openChat(page);
-  const form = page.locator("form.lf-onboarding").filter({ visible: true }).first();
-  await form.getByRole("button", { name: "Skip" }).click();
-  await expect(page.locator("form.lf-onboarding")).toHaveCount(0);
-  await expect.poll(() => puts.at(-1)?.onboarding).toBe("skipped");
-  await page.reload();
-  await expect(page.getByText(/I'm SRU Buddy/).first()).toBeVisible();
-  await expect(page.locator("form.lf-onboarding")).toHaveCount(0);
-});
 
 test("in-chat settings change language and script; chips show labels and send the original", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 860 });

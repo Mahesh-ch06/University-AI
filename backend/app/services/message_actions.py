@@ -25,12 +25,12 @@ from app.db.session import async_session_factory
 from app.models.conversation import Conversation
 from app.models.message import Message
 
-_FEE_CARDS = ("fee_summary", "calculate_fee", "fee_plan", "concession_fee", "fee_structure_detailed",
+_FEE_CARDS = ("fee_summary", "fee_tuition", "fee_schedule", "calculate_fee", "fee_plan", "concession_fee", "fee_structure_detailed",
               "detailed_fee_structure", "fee_breakdown")
 _CARD_KEYS = ("program", "course", "academic_year", "scholarship_percent", "scholarship", "first_year_total",
               "first_year_total_payable", "payable_confirmed", "payable_after_approval", "sem1_total_payable",
               "sem2_total_payable", "semester_1", "semester_2", "semesters", "hostel", "transport", "concession",
-              "pending", "full_course_total", "course_total", "category")
+              "pending", "full_course_total", "course_total", "category", "semester_tuition")
 
 
 _ACTION_DONE = ("This message started a request to the admissions team, which editing can't undo. "
@@ -76,8 +76,12 @@ async def reply_context(session_id: str, conversation_id, message_id) -> dict:
         raise MessageActionError("That message is not in this conversation.")
     m = msgs[idx]
     cards = [c for c in (m.metadata_ or {}).get("cards") or [] if isinstance(c, dict) and c.get("type") in _FEE_CARDS]
+    # docs/99: a later stage of the same calculator snapshot (schedule, breakdown) is the same estimate, not a newer one
+    own = {(c.get("data") or {}).get("snapshot_id") for c in cards} - {None}
     newer_estimate = any(
-        any(isinstance(c, dict) and c.get("type") in _FEE_CARDS for c in (later.metadata_ or {}).get("cards") or [])
+        any(isinstance(c, dict) and c.get("type") in _FEE_CARDS
+            and (c.get("data") or {}).get("snapshot_id") not in own
+            for c in (later.metadata_ or {}).get("cards") or [])
         for later in msgs[idx + 1:] if later.role == "assistant")
     return {"message_id": str(m.id), "role": m.role, "text": (m.content or "")[:1500],
             "fee_cards": [_card_brief(c) for c in cards][:2],
