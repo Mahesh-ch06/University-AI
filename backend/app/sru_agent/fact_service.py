@@ -92,7 +92,10 @@ def format_evidence_block(facts: List[VerifiedFact]) -> str:
 ASPECT_WORDS: Dict[str, tuple] = {
     "rankings": ("rank", "nirf", "qs ", "qs asia", "times higher", "the world", "top 100", "top 1000",
                  "number one", "no.1", "no 1", "#1", "rated", "position", "best university", "global",
-                 "tier 3", "tier-3", "other college", "other universit", "better than", "worth joining"),
+                 "tier 3", "tier-3", "other college", "other universit", "better than", "worth joining",
+                 # 15 Dec 2026 (owner's 2025-26 list): subject, Asia, SDG and green rankings
+                 "sdg", "sustainable development", "impact rating", "greenmetric", "green metric", "subject ranking",
+                 "achievement"),
     "accreditation": ("accredit", "nba", "icar", "ugc", "naac", "recogni", "approved", "valid degree",
                       "legit", "fake"),
     "placements": ("placement", "package", "lpa", "salary", "job", "recruit", "compan", "hire", "job offer", "offers",
@@ -105,7 +108,8 @@ ASPECT_WORDS: Dict[str, tuple] = {
     "campus": ("campus", "club", "sport", "fest", "event", "student life", "facilit", "lab", "green", "warangal"),
     "academics": ("curriculum", "industry", "project", "internship", "teaching", "mentor", "skill"),
     "scholarships": ("scholarship", "concession", "discount", "waiver", "afford", "higher", "expensive", "costly"),
-    "about": ("youngest", "history", "established", "founded", "too new", "too young", "new university"),
+    "about": ("youngest", "history", "established", "founded", "too new", "too young", "new university",
+              "founder", "chairman", "who started"),
     # Dec 2026 (beta audit): admission routes and the bus are topics of their own, so a question about them gets
     # their facts and never the university highlights.
     "admission_routes": ("management quota", "management seat", "quota", "entrance", "lateral", "diploma",

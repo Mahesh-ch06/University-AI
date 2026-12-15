@@ -91,12 +91,15 @@ async def _with_topic_videos(message: str, text: str, cards: list, session_id: s
         return cards
     if re.search(r"(?:^|\n)\s*Step\s+\d|\bwhich\s+(?:programme|program|board|branch)\b", text or "", re.I):
         return cards
-    if _CLOSED_QUESTION.match(message or "") and not explicit:
+    # A question about SRU's rankings or its founder is a new topic of its own: its videos show even when it is put as
+    # yes / no ("Is SRU ranked in NIRF?") or comes after fee questions (15 Dec 2026: ranking answers had no videos).
+    own_topic = video_service.video_topic(message) in (video_service.RANKINGS_TOPIC, video_service.FOUNDER_TOPIC)
+    if _CLOSED_QUESTION.match(message or "") and not explicit and not own_topic:
         return cards
     state = await memory.get_conversation_state(session_id, conversation_id)
     if state.get("fee_intake", {}) and (state.get("fee_intake") or {}).get("waiting_for") not in (None, "done"):
         return cards
-    if state.get("active_topic") in _MONEY_TOPICS and not explicit:
+    if state.get("active_topic") in _MONEY_TOPICS and not explicit and not own_topic:
         # the conversation is about fees / scholarships / eligibility: "sorry I meant BBA" changes the programme of
         # that question; programme videos under the answer are not what was asked (Dec 2026)
         return cards

@@ -609,9 +609,11 @@ def _leadership(message: str) -> QuickAnswer | None:
             lead = f"SRU's {role} is {line.split(':**', 1)[1].strip()}. "
     if lead:
         pass
-    elif re.search(r"\bfound(?:er|ed)\b|\bstarted\b|\bowner\b|\bowns\b", low):
-        lead = ("SRU comes from the **SR Educational group**, which **Sri A. Varada Reddy** started back in **1976**. "
-                "He's the university's Chancellor today. ")
+    elif re.search(r"\bfound(?:er|ers|ed)\b|\bstarted\b|\bowner\b|\bowns\b|\bchairman\b", low):
+        # 15 Dec 2026, the owner's wording (handbook 20): founder, Founder and Chairman of the society, Chancellor
+        lead = ("The founder of SR University is **Sri A. Varada Reddy**. He is the Founder and Chairman of the "
+                "**Sri Rajeshwara Educational Society (SR Educational Academy)**, which established SRU and oversees "
+                "its operations, and he started the group in **1976**. He also serves as SRU's **Chancellor**. ")
     others = [p for p in people if not (lead and p.split(":**", 1)[-1].strip() in lead)]
     text = lead + ("The rest of the leadership team:" if lead else "Here's who leads SRU:") + "\n\n• " + \
         "\n• ".join(others)

@@ -1,7 +1,7 @@
 {
-  "version": "2027-28.6",
+  "version": "2027-28.7",
   "academic_year": "2027-28",
-  "last_updated": "2026-12-12T15:00:00Z",
+  "last_updated": "2026-12-15T12:00:00Z",
   "facts": [
     {
       "fact_id": "fact.rankings.the_2027_research",
@@ -107,29 +107,31 @@
       "fact_id": "fact.rankings.qs_asia_2027",
       "category": "rankings",
       "academic_year": "2027-28",
-      "statement": "SR University debuted in the QS World University Rankings: Asia 2027 in the 701–710 band, 19th among private universities in India, on its first appearance.",
-      "source": "SR University Official Fee Structure & Merit Scholarship fee card, Academic Year 2027-28 (rankings section); Telangana Today, 5 Nov 2026",
+      "statement": "SR University debuted in the QS World University Rankings: Asia 2027 in the 701–710 band, in 19th position among State Private Universities in India, on its first appearance.",
+      "source": "SR University Official Fee Structure & Merit Scholarship fee card, Academic Year 2027-28 (rankings section); Telangana Today, 5 Nov 2026; \"Significant Achievements of SR University in 2025-26\", approved by the SR University owner on 15 Dec 2026 (data/handbook/20_rankings_achievements_and_founder_2025_26.md)",
       "verification_status": "verified",
       "valid_from": "2026-11-01",
       "valid_until": "2027-11-01",
-      "last_audited": "2026-11-23",
+      "last_audited": "2026-12-15",
       "metadata": {
         "qs_private_rank_india": 19,
         "qs_asia_band": "701-710",
-        "short": "**QS Asia University Rankings 2027:** debut in the **701–710 band** on its first attempt — **19th among private universities in India**",
+        "short": "**QS Asia University Rankings 2027:** debut in the **701–710 band** — **19th among State Private Universities in India**",
         "tags": [
-          "qs",
-          "qs asia",
+          "2027",
+          "701",
+          "710",
           "asia",
           "asian",
-          "2027",
           "debut",
           "private",
+          "qs",
+          "qs asia",
           "rank",
-          "ranking",
           "ranked",
-          "701",
-          "710"
+          "ranking",
+          "state private",
+          "state private universities"
         ],
         "aspect": "rankings",
         "priority": 10,
@@ -1223,6 +1225,123 @@
         "aspect": "loans",
         "priority": 5,
         "verified_on": "2026-12-12"
+      }
+    },
+    {
+      "fact_id": "fact.rankings.the_asia_and_subjects_2026",
+      "category": "rankings",
+      "academic_year": "2027-28",
+      "statement": "In the Times Higher Education (THE) World University Rankings Asia 2026, SR University is in the 351–400 band. In the THE Subject Rankings 2026 it is in the 601–800 band globally for Computer Science (21st among Indian universities) and in the 601–800 band globally for Engineering (18th among Indian universities).",
+      "source": "\"Significant Achievements of SR University in 2025-26\", approved by the SR University owner on 15 Dec 2026 (data/handbook/20_rankings_achievements_and_founder_2025_26.md); THE Asia 2026 band also in the admissions presentation, 30 Oct 2026 (data/handbook/09_verified_sru_facts.md)",
+      "verification_status": "university_reported",
+      "valid_from": "2025-10-01",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-12-15",
+      "metadata": {
+        "the_asia_band_2026": "351-400",
+        "the_subject_cs_2026": {
+          "global_band": "601-800",
+          "india_rank": 21
+        },
+        "the_subject_engineering_2026": {
+          "global_band": "601-800",
+          "india_rank": 18
+        },
+        "short": "**THE Asia 2026:** 351–400 band; **THE Subject Rankings 2026:** Computer Science 601–800 globally (**21st in India**), Engineering 601–800 globally (**18th in India**) (as reported by SRU)",
+        "tags": [
+          "the",
+          "times higher education",
+          "asia",
+          "asian",
+          "subject",
+          "subject ranking",
+          "subject rankings",
+          "computer science",
+          "cse",
+          "engineering",
+          "rank",
+          "ranking",
+          "ranked",
+          "2026",
+          "351",
+          "400",
+          "601",
+          "800"
+        ],
+        "aspect": "rankings",
+        "priority": 8
+      }
+    },
+    {
+      "fact_id": "fact.rankings.the_impact_sdg_2026",
+      "category": "rankings",
+      "academic_year": "2027-28",
+      "statement": "In the THE Sustainability Impact Ratings 2026 (contributions to the UN Sustainable Development Goals), SR University is in the 401–600 band globally and 24th among Indian institutions. Its best goal is Responsible Consumption and Production (SDG 12): 2nd in India and 76th globally. Other goals: Decent Work and Economic Growth (SDG 8) 7th in India (401–600 globally); Climate Action (SDG 13) and Life on Land (SDG 15) 12th in India (201–300); Affordable and Clean Energy (SDG 7) 13th in India (101–200); Reducing Inequalities (SDG 10) 17th in India (401–600); Industry, Innovation and Infrastructure (SDG 9) 23rd in India (301–400); Clean Water and Sanitation (SDG 6) 25th in India (201–300); Partnerships for the Goals (SDG 17) 34th in India (401–600); Quality Education (SDG 4) 39th in India (601–800); Gender Equality (SDG 5) 42nd in India (601–800); Good Health and Well-Being (SDG 3) 63rd in India (801–1000).",
+      "source": "\"Significant Achievements of SR University in 2025-26\", approved by the SR University owner on 15 Dec 2026 (data/handbook/20_rankings_achievements_and_founder_2025_26.md) (SDG numbers follow the UN numbering)",
+      "verification_status": "university_reported",
+      "valid_from": "2026-06-01",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-12-15",
+      "metadata": {
+        "short": "**THE Impact Ratings 2026:** 401–600 globally, **24th in India**; **2nd in India and 76th globally for Responsible Consumption and Production (SDG 12)** (as reported by SRU)",
+        "tags": [
+          "sdg",
+          "sdgs",
+          "sustainable development goals",
+          "impact",
+          "impact ratings",
+          "sustainability",
+          "responsible consumption",
+          "climate action",
+          "clean energy",
+          "gender equality",
+          "quality education",
+          "clean water",
+          "life on land",
+          "decent work",
+          "inequalities",
+          "partnerships",
+          "good health",
+          "rank",
+          "ranking",
+          "ranked",
+          "the",
+          "times higher education",
+          "un"
+        ],
+        "aspect": "rankings",
+        "priority": 6
+      }
+    },
+    {
+      "fact_id": "fact.about.founder",
+      "category": "about",
+      "academic_year": "2027-28",
+      "statement": "The founder of SR University (SRU), Warangal, Telangana, is Sri A. Varada Reddy. He is the Founder and Chairman of the Sri Rajeshwara Educational Society (SR Educational Academy), which established SR University and oversees its operations, and he also serves as SR University's Chancellor. The society has served education since 1976.",
+      "source": "\"Significant Achievements of SR University in 2025-26\", approved by the SR University owner on 15 Dec 2026 (data/handbook/20_rankings_achievements_and_founder_2025_26.md); sru.edu.in/about (data/handbook/11_official_website_facts_nov2026.md); handbook 01_campus_life_and_facilities.md",
+      "verification_status": "verified",
+      "valid_from": "2020-05-01",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-12-15",
+      "metadata": {
+        "short": "Founded by **Sri A. Varada Reddy**, Founder and Chairman of the **Sri Rajeshwara Educational Society** (since 1976) and SRU's **Chancellor**",
+        "tags": [
+          "founder",
+          "founders",
+          "founded",
+          "founded by",
+          "chairman",
+          "chancellor",
+          "varada reddy",
+          "sri rajeshwara educational society",
+          "sr educational academy",
+          "owner",
+          "started",
+          "history",
+          "1976"
+        ],
+        "aspect": "about",
+        "priority": 8
       }
     }
   ],
