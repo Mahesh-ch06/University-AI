@@ -270,9 +270,12 @@ const ACTION_ICONS: Record<string, React.ReactNode> = {
 export function HomeAwayCard({
   card,
   onSelect,
+  plain = false,
 }: {
   card: any;
   onSelect?: (text: string, payload?: HomeStatePayload) => void;
+  /** The widget (docs/101 Phase 4): the message and the choices as plain text and buttons, no card. */
+  plain?: boolean;
 }) {
   const [picked, setPicked] = useState<string | null>(null);
   const tx = useCardText(card);
@@ -280,6 +283,43 @@ export function HomeAwayCard({
   const to = card.to || { name: "SR University", place: "Warangal, Telangana" };
   const actions: { key: string; title: string; description: string; prompt: string }[] = card.actions || [];
   const sameState = card.category === "home";
+
+  if (plain) {
+    return (
+      <div className="widget-plain-block ha-plain" role="region" aria-label={card.title || "Your Home Away From Home"}>
+        {(card.greeting || card.message) && (
+          <p className="widget-plain-text">
+            {card.greeting && <strong>{/[.!?,]$/.test(card.greeting) ? card.greeting : `${card.greeting}!`} </strong>}
+            {card.message && tx(`home_away.message.${card.category || "out_of_state"}`, card.message)}
+          </p>
+        )}
+        <div className="widget-actions-row" role="group" aria-label="Plan your hostel life">
+          {actions.map((a) => (
+            <button
+              key={a.key}
+              type="button"
+              className={`widget-action ${picked === a.key ? "is-picked" : ""}`}
+              disabled={!onSelect}
+              onClick={() => {
+                setPicked(a.key);
+                onSelect?.(a.prompt);
+              }}
+            >
+              {tx(`home_away.action.${a.key}.title`, a.title)}
+            </button>
+          ))}
+          <button
+            type="button"
+            className="widget-action is-quiet"
+            disabled={!onSelect}
+            onClick={() => onSelect?.(card.change_prompt || "Change my home state", { home_state: { choice: "change" } })}
+          >
+            {tx("home_away.change_state", card.change_label)}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <section className="rich-card ha-card" aria-label={tx("home_away.title", card.title)}>

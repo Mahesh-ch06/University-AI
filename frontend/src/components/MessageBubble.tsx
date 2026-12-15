@@ -1,6 +1,7 @@
 import { memo, useState, useMemo } from "react";
 import { submitFeedback } from "../services/api";
 import { RenderCard, deduplicateCards } from "./Cards";
+import { surfaceCards } from "./widgetSurface";
 import ApplyCta from "./application/ApplyCta";
 import type { AcademicFormPayload } from "./Cards";
 import MarkdownContent from "./MarkdownContent";
@@ -118,7 +119,10 @@ function MessageBubble({
       : content
   );
 
-  const hasCards = Boolean(!isStreaming && role === "assistant" && cards && cards.length > 0);
+  // the widget leaves out cards whose facts the text already gives (docs/101 Phase 4): a reply whose cards are all
+  // left out has none
+  const shownCards = useMemo(() => surfaceCards(deduplicateCards(cards), content || ""), [cards, content]);
+  const hasCards = Boolean(!isStreaming && role === "assistant" && shownCards.length > 0);
   const { mainText, followupText } = useMemo(() => {
     if (!hasCards || !displayContent) {
       return { mainText: displayContent, followupText: null };
@@ -289,9 +293,9 @@ function MessageBubble({
         )}
 
         {/* Rich Interactive Cards (placed seamlessly under main response text) */}
-        {!isStreaming && role === "assistant" && cards && cards.length > 0 && (
+        {hasCards && cards && (
           <div className="message-cards-container">
-            {deduplicateCards(cards).map((card, idx) => (
+            {shownCards.map((card, idx) => (
               feeOutdated && FEE_CARD_TYPES.has(card?.type) ? (
                 <div key={idx} className="fee-card-outdated">
                   <div className="fee-card-outdated-note" role="note">

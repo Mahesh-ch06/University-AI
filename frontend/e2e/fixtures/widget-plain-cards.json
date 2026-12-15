@@ -1,0 +1,313 @@
+{
+ "comparison": {
+  "type": "comparison",
+  "title": "Comparison: B.Tech CSE (Core) vs B.Tech CSE (AI & ML)",
+  "columns": [
+   {
+    "name": "B.Tech Computer Science (Core)",
+    "badge": "Core Foundation",
+    "focus": "Broad computing foundation: Algorithms, System Architecture, Operating Systems, Database Systems, and Full-Stack Engineering.",
+    "careers": "Software Development Engineer (SDE), Cloud Architect, Systems Engineer, Backend Engineer",
+    "labs": "School of CS&AI Software Engineering, Systems & Cloud Computing Labs",
+    "eligibility": "Min 55% — 10+2 / Intermediate with Maths, Physics, Chemistry (MPC) (4 years)",
+    "key_advantage": "Maximum career versatility across all sectors of software and tech industries."
+   },
+   {
+    "name": "B.Tech CSE (AI & ML)",
+    "badge": "AI & ML Track",
+    "focus": "Algorithmic intelligence, Statistical Machine Learning, Generative AI, Deep Learning, NLP, and Computer Vision.",
+    "careers": "AI Engineer, Machine Learning Engineer, Data Scientist, NLP Specialist, GenAI Developer",
+    "labs": "Center for AI & Deep Learning (CAIDL), GPU computing clusters, AI & ML Lab",
+    "eligibility": "Min 55% — 10+2 / Intermediate with Maths, Physics, Chemistry (MPC) (4 years)",
+    "key_advantage": "Direct software-first preparation for high-demand AI, LLM, and data intelligence roles."
+   }
+  ]
+ },
+ "library": {
+  "type": "library_showcase",
+  "title": "SR University Library",
+  "subtitle": "An open-access library and digital learning hub",
+  "stats": [
+   {
+    "value": "53,111",
+    "label": "Books",
+    "note": "10,129 titles"
+   },
+   {
+    "value": "33,222 sq ft",
+    "label": "Library space",
+    "note": "Reading hall, reference & digital"
+   },
+   {
+    "value": "10 PM",
+    "label": "Reading Hall open till",
+    "note": "100 seats"
+   },
+   {
+    "value": "84",
+    "label": "Digital library systems",
+    "note": "Plus Wi-Fi"
+   },
+   {
+    "value": "8,496",
+    "label": "Members",
+    "note": "11 daily newspapers"
+   },
+   {
+    "value": "90%",
+    "label": "Users satisfied",
+    "note": "Yearly feedback survey"
+   }
+  ],
+  "hours": [
+   {
+    "label": "Weekdays",
+    "value": "8 AM – 8 PM"
+   },
+   {
+    "label": "Weekends & holidays",
+    "value": "10 AM – 4 PM"
+   },
+   {
+    "label": "Reading Hall",
+    "value": "8 AM – 10 PM"
+   }
+  ],
+  "eresources": [
+   "IEEE Xplore",
+   "J-Gate",
+   "DELNET",
+   "National Digital Library",
+   "Shodhganga"
+  ],
+  "services": [
+   "RFID issue and return",
+   "Open-access shelves",
+   "Online catalogue (Web OPAC)",
+   "Inter-library loan",
+   "Book bank",
+   "Internet and Wi-Fi"
+  ],
+  "source": "University Library Profile 2025-26"
+ },
+ "placement": {
+  "type": "placement_highlights",
+  "title": "Three Consecutive Years of Excellence in Highest Packages & Internships",
+  "subtitle": "SR University Campus Recruitment & Corporate Placement Highlights",
+  "image_url": "/placements-three-years.png",
+  "image_alt": "Three Consecutive Years of Excellence in Highest Packages & Internships",
+  "superstars": [
+   {
+    "name": "B. Shiva Krishna",
+    "role": "Software Engineer",
+    "company": "Microsoft",
+    "package": "51 LPA",
+    "stipend": "₹1.25L / month",
+    "batch": "Batch 2025",
+    "year": "2024",
+    "badge_color": "#10b981"
+   },
+   {
+    "name": "Kencha Bhavana",
+    "role": "Software Development Engineer",
+    "company": "Amazon",
+    "package": "46.38 LPA",
+    "stipend": "₹1.10L / month",
+    "batch": "Batch 2026",
+    "year": "2025",
+    "badge_color": "#0284c7"
+   },
+   {
+    "name": "Mohammed Akramuddin",
+    "role": "Associate Software Engineer",
+    "company": "ServiceNow",
+    "package": "49.30 LPA",
+    "stipend": "₹0.80L / month",
+    "batch": "Batch 2027",
+    "year": "2026",
+    "badge_color": "#6366f1"
+   }
+  ],
+  "stats": [
+   {
+    "label": "Total Job Offers",
+    "value": "1,300+",
+    "note": "Till April and counting"
+   },
+   {
+    "label": "Paid Internships",
+    "value": "3,500+",
+    "note": "Stipends up to ₹1.25L/month"
+   },
+   {
+    "label": "Average Package",
+    "value": "6 LPA",
+    "note": "Across graduating cohorts"
+   },
+   {
+    "label": "Highest Monthly Stipend",
+    "value": "₹1.25L / mo",
+    "note": "Microsoft (Batch 2025)"
+   },
+   {
+    "label": "Recruiters",
+    "value": "150+",
+    "note": "Including Microsoft, Amazon and ServiceNow"
+   },
+   {
+    "label": "Placement Support",
+    "value": "100%",
+    "note": "One Student–One Job + Dream option"
+   }
+  ],
+  "top_mnc_offers": [
+   {
+    "company": "Accenture",
+    "offers": 254
+   },
+   {
+    "company": "Cognizant",
+    "offers": 165
+   },
+   {
+    "company": "Brakes India",
+    "offers": 66
+   },
+   {
+    "company": "Capgemini",
+    "offers": 57
+   },
+   {
+    "company": "Virtusa",
+    "offers": 48
+   },
+   {
+    "company": "TCS",
+    "offers": 45
+   },
+   {
+    "company": "Savantis",
+    "offers": 43
+   },
+   {
+    "company": "Edufyi Tech",
+    "offers": 38
+   },
+   {
+    "company": "Infosys",
+    "offers": 22
+   }
+  ],
+  "marquee_offers": [
+   {
+    "student": "Thangallapally Nihal",
+    "batch": "CSE 2025",
+    "package": "44 LPA",
+    "company": "Salesforce"
+   },
+   {
+    "student": "Bijigiri Vignesh",
+    "batch": "CSE 2025",
+    "package": "44 LPA",
+    "company": "ServiceNow"
+   },
+   {
+    "student": "Ambati Krishna Sai",
+    "batch": "CSE 2025",
+    "package": "44 LPA",
+    "company": "ServiceNow"
+   },
+   {
+    "student": "Jonnadula Sahith",
+    "batch": "CSE 2025",
+    "package": "34.5 LPA",
+    "company": "PayPal"
+   },
+   {
+    "student": "Harsha Vardhan",
+    "batch": "CSE 2025",
+    "package": "34.5 LPA",
+    "company": "PayPal"
+   },
+   {
+    "student": "Repala Vignesh",
+    "batch": "CSE 2025",
+    "package": "25 LPA",
+    "company": "Cisco"
+   },
+   {
+    "student": "Suraram Hari Charan",
+    "batch": "CSE 2026",
+    "package": "19.75 LPA",
+    "company": "JPMorgan Chase"
+   },
+   {
+    "student": "Nadimadla Sanvitha",
+    "batch": "ECE 2026",
+    "package": "14.5 LPA",
+    "company": "Flipkart"
+   }
+  ]
+ },
+ "hostel_facilities": {
+  "type": "hostel_facilities",
+  "title": "SR University Residential Living & Campus Hostels",
+  "subtitle": "Safe, vibrant, and disciplined residential living on campus",
+  "room_types": [
+   {
+    "name": "2-Sharing, 3-Sharing & 4-Sharing AC",
+    "amenities": "Air-conditioned comfort, dedicated study desk, ergonomic chair, personal wardrobe & power backup"
+   },
+   {
+    "name": "3-Sharing & 4-Sharing Non-AC",
+    "amenities": "Well-ventilated spacious rooms, dedicated study desk, ergonomic chair, personal wardrobe & 24/7 Wi-Fi"
+   }
+  ],
+  "amenities": [
+   {
+    "icon": "wifi",
+    "title": "High-Speed Wi-Fi",
+    "desc": "24/7 campus fiber internet access across all rooms and study lounges"
+   },
+   {
+    "icon": "dining",
+    "title": "4,000-Seat Mega Dining",
+    "desc": "4 wholesome meals/day (Breakfast, Lunch, Snacks, Dinner) with unlimited veg/non-veg buffet"
+   },
+   {
+    "icon": "security",
+    "title": "24/7 Security & CCTV",
+    "desc": "Complete CCTV coverage, biometric attendance & dedicated security personnel"
+   },
+   {
+    "icon": "medical",
+    "title": "Health Center & Ambulance",
+    "desc": "On-campus health clinic, resident nurses, 24/7 stationed ambulance & tie-up with Aaditya Hospital"
+   },
+   {
+    "icon": "water",
+    "title": "Purified RO & Hot Water",
+    "desc": "RO stations on every floor; solar hot water supply (7:00–9:00 AM & 7:00–9:00 PM)"
+   },
+   {
+    "icon": "sports",
+    "title": "Gym & Indoor Sports",
+    "desc": "Fitness center, indoor gymnasium, badminton, table tennis & recreation halls"
+   }
+  ],
+  "rules_summary": [
+   "Curfew In-Time: 9:00 PM (Mon–Fri) | 9:30 PM (Weekends & Holidays)",
+   "Biometric Roll Call: 9:00 PM – 9:30 PM nightly across all blocks",
+   "Digital Out-Pass: Required via Sruniv portal with parent SMS verification",
+   "Zero Tolerance: 100% ragging-free campus, anti-substance policy & 10:00 PM silence hours"
+  ]
+ },
+ "contact": {
+  "status": "ok",
+  "apply_online": "https://admission.sru.edu.in/",
+  "phone": "833 100 3030",
+  "email": "info@sru.edu.in"
+ },
+ "placement_record_reply": "The average package is **6 to 6.5 LPA** across 1,300+ offers (as reported by SRU). The highest was **₹51 LPA** at Microsoft in 2024, **₹46.38 LPA** at Amazon in 2025 and **₹49.30 LPA** at ServiceNow in 2026.",
+ "placement_recruiters_reply": "Most offers came from **Accenture (254), Cognizant (165), Brakes India (66), Capgemini (57), Virtusa (48)**. The highest packages were from Microsoft, ServiceNow, Amazon, Salesforce and PayPal. 150+ companies recruit on campus."
+}

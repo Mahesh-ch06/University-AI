@@ -1,0 +1,134 @@
+/**
+ * Helpers for the widget's plain answers (15 Dec 2026, docs/101 Phase 4). Components are in WidgetPlainCards.tsx.
+ *
+ * In the widget, a card is either
+ *  - dropped, when the reply's text already says everything it shows (WIDGET_TEXT_ONLY), or
+ *  - turned into a plain table in the chat's one table style (widgetMarkdown), when it holds facts the text leaves
+ *    out (the library's hours and figures, the offers by company, the programme comparison).
+ */
+
+/** Cards whose facts the reply already gives in words (checked against the backend replies that send them). */
+export const WIDGET_TEXT_ONLY = new Set([
+  "hostel_facilities", // the hostel replies list rooms, dining and safety
+  "campus_tour", // the about-SRU / why-SRU replies are built from the same facts
+  "agent_plan", // the steps the fee agent took: the fee card that follows is the answer
+  "programs_offered", // renders nothing on any surface
+]);
+
+export function isWidgetSurface(): boolean {
+  return typeof document !== "undefined" && document.documentElement?.dataset?.surface === "widget";
+}
+
+const cell = (v: unknown) =>
+  String(v ?? "")
+    .replace(/\|/g, "/")
+    .replace(/\s*\n+\s*/g, " ")
+    .trim() || "—";
+
+const table = (head: string[], rows: string[][]) =>
+  [`| ${head.join(" | ")} |`, `| ${head.map(() => "---").join(" | ")} |`, ...rows.map((r) => `| ${r.join(" | ")} |`)].join(
+    "\n",
+  );
+
+/** The comparison as one markdown table (one row per programme), rendered like every other table in the chat. */
+export function comparisonMarkdown(card: any): string {
+  const columns: any[] = Array.isArray(card?.columns) ? card.columns : [];
+  if (!columns.length) return "";
+  const hasEligibility = columns.some((c) => c?.eligibility);
+  const head = ["Programme", "Focus", "Career paths", "Labs", ...(hasEligibility ? ["Eligibility & duration"] : []), "Key edge"];
+  const rows = columns.map((c) => [
+    `**${cell(c?.name)}**`,
+    cell(c?.focus),
+    cell(c?.careers),
+    cell(c?.labs),
+    ...(hasEligibility ? [cell(c?.eligibility)] : []),
+    cell(c?.key_advantage),
+  ]);
+  return table(head, rows);
+}
+
+/** The library card's hours and figures as one two-column table, then its e-resources and services in lines. */
+export function libraryMarkdown(card: any): string {
+  const hours: any[] = Array.isArray(card?.hours) ? card.hours : [];
+  const stats: any[] = Array.isArray(card?.stats) ? card.stats : [];
+  const hourRows = hours.filter((h) => h?.label && h?.value).map((h) => ({ label: String(h.label), value: cell(h.value) }));
+  const statRows: string[][] = [];
+  for (const s of stats.filter((x) => x?.label && x?.value)) {
+    // "Reading Hall open till 10 PM (100 seats)" repeats the Reading Hall hours: keep only its note, on that row
+    const same = hourRows.find((h) => String(s.label).toLowerCase().startsWith(h.label.toLowerCase()));
+    if (same) {
+      if (s.note) same.value = `${same.value} (${cell(s.note)})`;
+      continue;
+    }
+    statRows.push([cell(s.label), s.note ? `${cell(s.value)} (${cell(s.note)})` : cell(s.value)]);
+  }
+  const rows = [...hourRows.map((h) => [cell(h.label), h.value]), ...statRows];
+  if (!rows.length) return "";
+  const parts = [table(["Library", "Details"], rows)];
+  const eres: string[] = Array.isArray(card?.eresources) ? card.eresources.filter(Boolean) : [];
+  if (eres.length) parts.push(`**E-resources:** ${eres.map(cell).join(", ")}`);
+  const services: string[] = Array.isArray(card?.services) ? card.services.filter(Boolean) : [];
+  if (services.length) parts.push(`**Services:** ${services.map(cell).join(", ")}`);
+  if (card?.source) parts.push(`*Source: ${cell(card.source)}*`);
+  return parts.join("\n\n");
+}
+
+const topOffers = (card: any) =>
+  (Array.isArray(card?.top_mnc_offers) ? card.top_mnc_offers : [])
+    .filter((m: any) => m?.company && Number(m?.offers) > 0)
+    .sort((a: any, b: any) => Number(b.offers) - Number(a.offers))
+    .slice(0, 5);
+
+/** The offers by company (the part of the placement card the text does not give), university-reported. */
+export function placementMarkdown(card: any): string {
+  const top = topOffers(card);
+  if (!top.length) return "";
+  return [
+    "**Most offers by company** (as reported by SRU)",
+    table(["Company", "Offers"], top.map((m: any) => [cell(m.company), Number(m.offers).toLocaleString("en-IN")])),
+  ].join("\n\n");
+}
+
+/** A card the widget shows as a plain table: its markdown ("" = nothing to show); null = not one of them. */
+export function widgetMarkdown(card: any): string | null {
+  switch (card?.type) {
+    case "comparison":
+      return comparisonMarkdown(card);
+    case "library_showcase":
+      return libraryMarkdown(card);
+    case "placement_highlights":
+      return placementMarkdown(card);
+    default:
+      return null;
+  }
+}
+
+/** The answer already names the companies with their offer counts (the recruiters reply): no table needed. */
+function textHasOffers(card: any, answer: string): boolean {
+  const top = topOffers(card);
+  return top.length > 0 && top.every((m: any) => answer.includes(String(m.company)) && answer.includes(String(m.offers)));
+}
+
+/** The cards a reply shows on this surface: the widget drops the ones its text already covers. */
+export function surfaceCards<T extends { type?: string } | null | undefined>(cards: T[], answer = ""): T[] {
+  if (!isWidgetSurface()) return cards;
+  return cards.filter((c: any) => {
+    const type = String(c?.type || "");
+    if (WIDGET_TEXT_ONLY.has(type)) return false;
+    if (type === "placement_highlights" && textHasOffers(c, answer)) return false;
+    const md = widgetMarkdown(c);
+    return md === null || md !== "";
+  });
+}
+
+/** The admissions numbers and links, the same for the card and the plain buttons. */
+export function admissionsContact(d: any) {
+  const admissionsNum = d?.phone || "833 100 3030";
+  const rawDigits = String(admissionsNum).replace(/\D/g, "");
+  const admissionsClean = rawDigits.length >= 10 ? rawDigits.slice(-10) : "8331003030";
+  const rawWa = d?.whatsapp || "";
+  const whatsappUrl = rawWa
+    ? rawWa.replace(/wa\.me\/\+?[\d\s-]+/g, `wa.me/91${admissionsClean}`)
+    : `https://wa.me/91${admissionsClean}?text=${encodeURIComponent("Hi, I have a question about SR University admissions.")}`;
+  return { admissionsNum, admissionsClean, whatsappUrl };
+}

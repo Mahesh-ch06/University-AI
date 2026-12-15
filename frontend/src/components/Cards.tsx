@@ -33,6 +33,8 @@ import {
 import { AgentPlanCard, CounsellorConnectCard } from "./AgentCards";
 import { HomeAwayCard, HomeStateFormCard, type HomeStatePayload } from "./HostelCards";
 import { ProgrammeCatalogueCard } from "./ProgrammeCatalogueCard";
+import { ContactActions, PlainTable } from "./WidgetPlainCards";
+import { WIDGET_TEXT_ONLY, admissionsContact, isWidgetSurface, widgetMarkdown } from "./widgetSurface";
 import "./Cards.css";
 import { SemesterFeeTable } from "./SemesterFeeTable";
 import "./ChatCards.css";
@@ -953,13 +955,7 @@ export function FacultyCard({ card }: CardProps) {
 export function AgentContactLinksCard({ card }: CardProps) {
   const d = card.data || {};
   if (d.campus_visit && d.mode !== "admissions") return <VisitContactCard card={card} />;
-  const admissionsNum = d.phone || "833 100 3030";
-  const rawDigits = String(admissionsNum).replace(/\D/g, "");
-  const admissionsClean = rawDigits.length >= 10 ? rawDigits.slice(-10) : "8331003030";
-  const rawWa = d.whatsapp || "";
-  const whatsappUrl = rawWa
-    ? rawWa.replace(/wa\.me\/\+?[\d\s-]+/g, `wa.me/91${admissionsClean}`)
-    : `https://wa.me/91${admissionsClean}?text=${encodeURIComponent("Hi, I have a question about SR University admissions.")}`;
+  const { admissionsNum, admissionsClean, whatsappUrl } = admissionsContact(d);
   const targetProg = d.target_program ? String(d.target_program) : "";
 
   return (
@@ -2207,6 +2203,17 @@ export function WelcomeActionsCard({ card, onSelect }: { card: any; onSelect?: (
 
 export function RenderCard({ card, onSelect }: { card: any; onSelect?: (text: string, form?: AcademicFormPayload) => void }) {
   if (!card || !card.type) return null;
+
+  // 15 Dec 2026 (docs/101 Phase 4): the widget shows answers as text and tables, not informational cards
+  if (isWidgetSurface()) {
+    if (WIDGET_TEXT_ONLY.has(card.type)) return null;
+    const md = widgetMarkdown(card);
+    if (md !== null) return <PlainTable card={card} md={md} />;
+    if (card.type === "get_contact_and_apply_links" && !(card.data?.campus_visit && card.data?.mode !== "admissions")) {
+      return <ContactActions card={card} />;
+    }
+    if (card.type === "home_away_card") return <HomeAwayCard card={card} onSelect={onSelect} plain />;
+  }
 
   switch (card.type) {
     case "welcome_actions":
