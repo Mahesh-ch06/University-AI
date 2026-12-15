@@ -37,4 +37,4 @@ def test_other_wording_is_left_alone(text):
 
 def test_the_prompt_asks_for_the_rank_first():
     assert prompt.PROMPT_VERSION == "2026-12-15.1"
-    assert "opens with the first rank itself" in prompt.build_system_prompt()
+    assert "rankings open with the first rank itself, no praise" in prompt.build_system_prompt()
