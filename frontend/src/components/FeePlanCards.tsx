@@ -594,6 +594,7 @@ const STATUS_TEXT: Record<string, string> = {
 export function FeeSummaryCard({ card }: { card: any }) {
   const d = card.data || {};
   const rows: any[] = d.rows || [];
+  const sems: any[] = semestersOf(d) || [];
   const sch = useMemo(() => d.scholarship || {}, [d.scholarship]);
   const cons = d.special_consideration || {};
   const pending: string[] = useMemo(() => d.pending || [], [d.pending]);
@@ -605,7 +606,7 @@ export function FeeSummaryCard({ card }: { card: any }) {
       academicYear: d.academic_year,
       scholarship: sch.label || undefined,
       semesters: semestersOf(d),
-      confirmed: d.payable_confirmed ? { label: "First-year payable (confirmed)", value: d.payable_confirmed } : undefined,
+      confirmed: d.payable_confirmed ? { label: "First-year total (Semester 1 + Semester 2)", value: d.payable_confirmed } : undefined,
       pendingTotal: d.payable_after_approval
         ? { label: "If pending concessions are approved", value: d.payable_after_approval }
         : undefined,
@@ -628,23 +629,32 @@ export function FeeSummaryCard({ card }: { card: any }) {
         {d.academic_year} · first year · <strong>{d.category}</strong>
       </p>
 
-      <div className="fp-totals">
-        <div className="fp-total-main">
-          <span className="fp-hero-label">Payable now (confirmed)</span>
-          <span className="fp-hero-amount">{d.payable_confirmed}</span>
+      {/* 15 Dec 2026 (owner): the fee is paid semester by semester, so the headline is Semester 1 and Semester 2,
+          never the two semesters added up as "payable now". The first-year total is shown under them. */}
+      {sems.length > 0 ? (
+        <div className="fp-sem-tiles fp-sem-tiles--summary">
+          {sems.map((sem: any) => (
+            <div className="fp-sem-tile" key={sem.semester}>
+              <span className="fp-sem-tile-label">Semester {sem.semester}</span>
+              <span className="fp-sem-tile-amount">{sem.total}</span>
+            </div>
+          ))}
         </div>
-        {d.payable_after_approval && (
-          <div className="fp-total-after">
-            <span className="fp-hero-label">After pending approvals</span>
-            <span className="fp-after-amount">{d.payable_after_approval}</span>
-            <span className="fp-note">estimate, not yet approved</span>
-          </div>
-        )}
+      ) : null}
+      <div className="fp-year-total">
+        <span>{sems.length > 1 ? `First-year total (Semester 1 + Semester 2)` : "First-year total"}</span>
+        <strong>{d.payable_confirmed}</strong>
       </div>
+      {d.payable_after_approval && (
+        <p className="fp-stage-muted">
+          If the pending items are approved: <strong>{d.payable_after_approval}</strong> for the first year (estimate,
+          not yet approved)
+        </p>
+      )}
 
-      {Array.isArray(d.semesters) && d.semesters.length > 0 && (
+      {sems.length > 0 && (
         <div className="fp-sem-block">
-          <SemesterFeeTable semesters={d.semesters} caption="Payable now, semester by semester" compact />
+          <SemesterFeeTable semesters={sems} caption="What each semester includes" compact />
         </div>
       )}
 
@@ -680,7 +690,7 @@ export function FeeSummaryCard({ card }: { card: any }) {
               <td className="fp-num">{d.total_approved_concessions}</td>
             </tr>
             <tr className="is-total">
-              <th scope="row">Payable now</th>
+              <th scope="row">First-year total</th>
               <td className="fp-num">{d.payable_confirmed}</td>
             </tr>
           </tfoot>

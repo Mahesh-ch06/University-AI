@@ -66,6 +66,22 @@ async def test_the_complete_breakdown_is_stage_3_the_existing_card():
     assert "Talk to a counsellor" in out[-1]["suggestions"]
 
 
+async def test_the_complete_breakdown_gives_each_semester_not_one_amount_payable_now():
+    """15 Dec 2026 (owner): the breakdown named both semesters added up as "payable now". The fee is paid semester
+    by semester: the answer and the share text give Semester 1 and Semester 2, then the first-year total."""
+    out = await _chat(FINAL + [fee_journey.SCHEDULE_CHIP, fee_journey.BREAKDOWN_CHIP])
+    d = fee_card(out[-1])["data"]
+    engine = _engine()
+    sem1, sem2 = engine["semester_1"]["total"], engine["semester_2"]["total"]
+    assert [s["total"] for s in d["semesters"]] == [sem1, sem2]
+    answer = out[-1]["answer"]
+    assert f"**{sem1}** in Semester 1 and **{sem2}** in Semester 2" in answer
+    assert f"first-year total of **{d['payable_confirmed']}**" in answer
+    assert answer.index(sem1) < answer.index(d["payable_confirmed"])                  # semesters first
+    assert "payable now" not in answer.lower() and "payable now" not in d["share_text"].lower()
+    assert f"Semester 1: {sem1}" in d["share_text"] and f"Semester 2: {sem2}" in d["share_text"]
+
+
 async def test_a_total_question_after_the_fee_opens_the_schedule(model):
     out = await _chat(FINAL + ["what is my total fee for the first year?"])
     assert fee_card(out[-1])["type"] == "fee_schedule"

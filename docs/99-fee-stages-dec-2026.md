@@ -7,7 +7,7 @@ now shown in three short steps. Each step is one card; the chips under it open t
 |---|---|---|---|
 | 1 | `fee_tuition` | The programme (and specialisation), the academic year, the **tuition per semester** as the large figure (38px; 36px in a very narrow chat), the standard tuition struck through only when a scholarship is applied, "✓ Scholarships and concessions included", "Other mandatory charges are additional.", "Subject to university verification." No totals, breakdowns, percentages, savings or banners. | View payment schedule · My scholarship details · Check additional eligibility (only while special concessions are not explored) |
 | 2 | `fee_schedule` | Semester 1 and Semester 2 tiles (side by side; stacked in a narrow chat) and the first-year total, "Includes applicable mandatory university charges" (and the hostel and bus when chosen). | View complete fee breakdown · Education loan assistance |
-| 3 | `fee_summary` | The existing complete fee card (v4.11.0), unchanged: the owner preferred it to the new mobile mock-up. | Unchanged |
+| 3 | `fee_summary` | The existing complete fee card (v4.11.0). Since 15 Dec 2026 its headline is **Semester 1** and **Semester 2** side by side, with the first-year total (Semester 1 + Semester 2) under them: the owner asked that the two semesters are never shown added up as one amount "payable now". The answer and the share text follow the same order. | Unchanged |
 
 ## One calculator snapshot
 
