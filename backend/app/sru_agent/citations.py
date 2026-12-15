@@ -41,7 +41,10 @@ _ID = r"P[0-9a-f]{4,6}"
 _FACT_ID = r"f(?:act)?(?:\.[a-z0-9_]+)+"     # 12 Dec: the model also shortens "fact." to "f." ("[f.campus.life]")
 _FILE_REF = r"[a-z0-9][a-z0-9_.-]*\.(?:md|json|txt|csv|ya?ml|docx?|pdf)"
 _TOOL_REF = r"[a-z][a-z0-9]*(?:_[a-z0-9]+)+"          # a tool or status name: snake_case with at least one "_"
-_ANY_ID = rf"(?:{_ID}|{_FACT_ID}|{_FILE_REF}|{_TOOL_REF})"
+# 15 Dec: the model also copies a fact's status after its id ("[fact.campus.life | verified]"): a status word inside
+# the brackets is part of the marker.
+_STATUS = r"(?:verified|unverified|confirmed|reported|university\s+reported)"
+_ANY_ID = rf"(?:{_ID}|{_FACT_ID}|{_FILE_REF}|{_TOOL_REF}|{_STATUS})"
 # "(?!\()": the text of a markdown link ("[apply_online](https://...)") is never a marker.
 _ANY_MARKER = re.compile(rf"[ \t]?\[(?:source:\s*)?({_ANY_ID}(?:\s*[,;|]\s*(?:source:\s*)?{_ANY_ID})*)\](?!\()",
                          re.IGNORECASE)

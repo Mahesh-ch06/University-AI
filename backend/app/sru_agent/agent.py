@@ -5205,7 +5205,11 @@ async def _run_turn(
         final = final.rstrip() + "\n\n" + _FEE_CHART_OFFER
         conv_state.update(fee_chart_offered=True, offer="fee_chart")
     elif not pending and not action_note:
-        final = postprocess.strip_trailing_filler_question(final)
+        # 'next_steps' (15 Dec 2026): the closing question offering 2-3 options is what the owner asked for (its
+        # options become the buttons), so it is kept; the other modes still drop an "A or B?" closing question.
+        from app.services import app_settings
+        final = postprocess.strip_trailing_filler_question(
+            final, keep_question=app_settings.get("suggestion_chips") == "next_steps")
     if not streamed:
         for piece in _chunks(final):
             yield {"type": "token", "delta": piece}

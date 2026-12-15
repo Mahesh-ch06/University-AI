@@ -435,8 +435,8 @@ def _ask_aspect(key: str, state: dict, lead: str = "Sure! ", overview: bool = Fa
     p = _named(key)
     if (overview or _ABOUT_Q.search(_MESSAGE.get() or "")) and program_overview(key):
         text = (program_overview(key) + f"\n\nWhat would you like to explore about {p} next: eligibility, fees, "
-                                         f"curriculum, placements, faculty or labs?")
-        return _ask(text, ["Eligibility", "Fees", "Placements", "Curriculum"], state)
+                                         f"curriculum, placements, or how to join?")
+        return _ask(text, ["Eligibility", "Fees", "Placements", "I'm interested in joining"], state)
     if _AVAILABILITY_Q.search(_MESSAGE.get() or "") or re.search(r"\b(?:available|offered)\b", _MESSAGE.get() or "", re.I):
         lead = f"Yes, SR University offers {p}. "
     text = (f"{lead}What would you like to explore about {p}: admission eligibility, fees, curriculum, placements, "
@@ -1046,6 +1046,11 @@ def _decide(message: str, conv_state: dict, profile: dict, name: str | None = No
                 return _rewrite(opt[2], {"program": state.get("program")} if state.get("program") else {})
         elif step == "program_aspect":
             key = state.get("program")
+            if (key and not program_now and _JOIN.search(message or "") and not _ELIGIBILITY_Q.search(message or "")
+                    and not _read_marks(message, state)):
+                # "I'm interested in joining" right after a programme's overview means that programme (15 Dec).
+                return _ask_goal(key, state, name_first=f"It's great that you're interested in joining "
+                                                        f"{short_name(key)}! ")
             opt = _pick(message, PROGRAM_ASPECTS, "")
             if key and opt:
                 special = _resolve_special(opt[2], state, profile, message)

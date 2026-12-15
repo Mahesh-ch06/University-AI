@@ -19,7 +19,7 @@ class ChatSettingsUpdate(BaseModel):
     connect_enabled: Optional[bool] = None
     connect_any_time: Optional[bool] = None
     ai_answers: Optional[bool] = None
-    suggestion_chips: Optional[Literal["questions_only", "always"]] = None
+    suggestion_chips: Optional[Literal["next_steps", "questions_only", "always"]] = None
     fee_questions: Optional[Literal["evaluate_first", "fee_card"]] = None
     welcome_tiles: Optional[list[WelcomeTile]] = Field(None, max_length=8)
     event_highlights: Optional[list[EventHighlight]] = Field(None, max_length=16)
