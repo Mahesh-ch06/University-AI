@@ -51,7 +51,11 @@ awarded." A pending special consideration is mentioned as pending.
 - The tiles are labelled "Semester 1" and "Semester 2" (no dates).
 - Hostel charges fall in Semester 1 (`hostel_semester: 1`).
 - An **estimated** scholarship (projected marks) is not deducted at stage 1; the card says it is an estimate until the
-  final marksheet.
+  final marksheet. Marks are projected only when the student is still in 1st or 2nd year. "12th 92%" or "my 12th
+  marks are 92%" names which marks these are and no longer moves a student who chose "Completed Intermediate" back
+  to 2nd year (`fee_intake.parse_details`). "I'm in 12th", "studying 12th", "2nd year" and "expected" still mean the
+  marks are projected. The release journey found this: such a student was shown the standard tuition with the
+  scholarship "not deducted".
 - "The scholarship continues every year" is marked in the fee data as an unconfirmed assumption, so it is **not**
   said. The fee card's own term on annual increases is used instead.
 - The fee stages follow the mobile-number rule (`docs/85`): without the mobile number no fee card is shown, and every
@@ -65,4 +69,5 @@ awarded." A pending special consideration is mentioned as pending.
   in `Cards.tsx`, `FEE_CARD_TYPES` and `isFeeOutdated` in `frontend/src/utils/messageActions.ts`.
 - Tests: `backend/tests/test_fee_stages_dec2026.py`, `backend/tests/fee_stage_cards.py` (older fee tests accept any
   stage card, as all carry the same numbers), `frontend/e2e/fee-stages.spec.ts` (320, 390 and 1280 px, light and
-  dark; `FEE_STAGE_SHOTS=<dir>` saves screenshots).
+  dark; `FEE_STAGE_SHOTS=<dir>` saves screenshots), `frontend/e2e/release/journey.spec.ts` (the real backend:
+  stage 1, then the schedule, then the full breakdown, the hostel, sharing and reopening).

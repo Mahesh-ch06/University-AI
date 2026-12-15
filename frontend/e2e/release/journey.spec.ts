@@ -75,6 +75,7 @@ test("12th 92% -> scholarship -> hostel -> share -> reopen: the engine's amounts
   // stage 1: the tuition per semester with the 30% scholarship included
   await expect(page.getByText(/personalised tuition fee/).last()).toBeVisible();
   await expect(page.getByText(SEM_TUITION).last()).toBeVisible();
+  await expect(page.getByText(/isn't deducted/)).toHaveCount(0);       // applied, not an estimate
   await tap(page, "View payment schedule");
   // stage 2 (same estimate): Semester 1 + Semester 2 = the day scholar's first-year total, answer and card
   await expect(page.getByText(SEM1).last()).toBeVisible();
@@ -93,7 +94,8 @@ test("12th 92% -> scholarship -> hostel -> share -> reopen: the engine's amounts
   const share = page.getByRole("button", { name: "Share this fee card as an image" }).last();
   const card = share.locator("xpath=ancestor::*[.//strong][1]/..");
   await expect(card).toContainText(HOSTEL);
-  await expect(page.getByText(/After pending approvals/).last()).toBeVisible();
+  // the student completed Intermediate, so the 30% scholarship is applied, not pending ("12th 92%" names the marks)
+  await expect(card).not.toContainText(/After pending approvals/);
 
   // share the fee card: the image the student sends carries the same amount
   await share.click();

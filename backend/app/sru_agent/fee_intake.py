@@ -64,6 +64,14 @@ _STAGE_2ND = re.compile(
     r"\b(?:2nd\s*(?:year|yr)|second\s*(?:year|yr)|12th|class\s*12|senior\s*inter|inter\s*2nd)\b",
     re.IGNORECASE,
 )
+# Words that say the student is IN 2nd year now, or that the marks are expected (not just "12th" naming which
+# marks they give).
+_STAGE_2ND_WORDS = re.compile(
+    r"\b(?:2nd\s*(?:year|yr)|second\s*(?:year|yr)|senior\s*inter|inter\s*2nd|"
+    r"(?:i'?m|i\s+am|am|currently|now|still|studying|appearing|writing|pursuing|doing)\s+(?:in\s+|for\s+)?"
+    r"(?:the\s+|my\s+)?(?:12th|class\s*12)|expect(?:ed|ing))\b",
+    re.IGNORECASE,
+)
 _STAGE_COMPLETED = re.compile(
     r"\b(?:completed|passed(?:\s*out)?|finished|dropper|passed|already\s*passed|passout|10\+2\s*completed|"
     r"a(?:y)?ipo(?:y)?indi|complete\s*a(?:y)?indi|pass\s*a(?:y)?(?:y|i)(?:a|anu|indi)?|"
@@ -645,6 +653,14 @@ def parse_details(message: str) -> dict:
         has_concrete_score = bool(out.get("eapcet_rank") or out.get("jee_percentile"))
         if not is_broad and not has_concrete_score:
             out["counsellor_triggered"] = True
+    # "12th 92%", "my 12th marks are 920": "12th" names WHICH marks these are, not the year the student is in. With
+    # marks and no words about the current year it sets no stage, so a student who chose "Completed Intermediate"
+    # stays completed and their scholarship is applied, not an estimate (Dec 2026). "I'm in 12th", "studying 12th"
+    # and "2nd year" still set it.
+    if (out.get("academic_stage") == "2nd_year" and (out.get("percent") is not None or out.get("raw_marks") is not None)
+            and not _STAGE_2ND_WORDS.search(message or "")):
+        for k_s in ("academic_stage", "stage_label", "is_projected"):
+            out.pop(k_s, None)
     return out
 
 

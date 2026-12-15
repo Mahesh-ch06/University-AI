@@ -10,7 +10,9 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from app.sru_agent import details_forms, fee_journey, fee_plan, fees
+import pytest
+
+from app.sru_agent import details_forms, fee_intake, fee_journey, fee_plan, fees
 from tests.fee_stage_cards import fee_card
 from tests.test_v411_fee_evaluation_agent import STEPS, _chat, model  # noqa: F401
 
@@ -168,3 +170,27 @@ async def test_reply_to_a_stage_card_is_not_outdated_by_a_later_stage_of_the_sam
             await db.execute(delete(Message).where(Message.conversation_id == conv_id))
             await db.execute(delete(Conversation).where(Conversation.id == conv_id))
             await db.commit()
+
+
+# ------------------------------------------------------------------ "12th 92%" after "Completed Intermediate"
+@pytest.mark.parametrize("message, stage", [
+    ("12th 92%", None), ("my 12th marks are 92%", None), ("920 out of 1000 in 12th", None), ("class 12 95%", None),
+    ("I'm in 12th, expecting 90%", "2nd_year"), ("studying 12th 88%", "2nd_year"), ("2nd year 85%", "2nd_year"),
+    ("12th", "2nd_year"), ("12th passed 92%", "completed"),
+])
+def test_12th_with_marks_names_the_marks_not_the_current_year(message, stage):
+    assert fee_intake.parse_details(message).get("academic_stage") == stage
+
+
+async def test_a_student_who_completed_intermediate_and_types_12th_marks_gets_the_scholarship_applied():
+    # The release journey's path: "Completed" chosen, then the marks typed as "12th 92%". Before, "12th" moved the
+    # student back to 2nd year, so stage 1 showed the standard tuition and called the scholarship an estimate.
+    steps = STEPS[:4] + ["12th 92%"] + STEPS[5:] + [fee_journey.NONE_APPLY, NON_AC_4]
+    final = (await _chat(steps))[-1]
+    card = fee_card(final)
+    assert card and card["data"]["scholarship"]["status"] == "applied"
+    engine = fees.calculate_fee("btech_cse", percent=92, hostel="non_ac_4")
+    tuition = card["data"]["semester_tuition"]
+    assert tuition["confirmed"][0] == tuition["with_scholarship"] == _tuition(engine["semester_1"])   # ₹1,19,000
+    assert "after your 30% scholarship" in final["answer"] and "estimate" not in final["answer"]
+
