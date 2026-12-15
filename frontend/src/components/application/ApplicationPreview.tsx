@@ -270,7 +270,7 @@ export default function ApplicationPreview({ feeCard, from, onClose, onCompleted
             <p className="ap-save">Save {inr(saving)} when you register through SRU Buddy.</p>
             {app.programmeName && (
               <p className="ap-for">
-                For <strong>{app.programmeName}</strong> · {APPLICATION_PREVIEW.academicYear}
+                For <strong>{app.programmeName}</strong> · <span className="ap-nowrap">{APPLICATION_PREVIEW.academicYear}</span>
               </p>
             )}
             <div className="ap-actions">

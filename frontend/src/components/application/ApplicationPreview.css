@@ -150,6 +150,7 @@
 .ap-summary-total { background: var(--ap-tint); }
 .ap-summary-total dt { color: var(--ap-text); font-weight: 700; }
 .ap-summary-total dd { font-size: 1.15rem; font-weight: 800; color: var(--ap-blue); }
+.ap-nowrap { white-space: nowrap; }
 .ap-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.02em; }
 
 /* done */
