@@ -1,7 +1,8 @@
 /*
  * Release journey (Dec 2026 audit): production-default chat settings, the real backend and fee engine, a fake model.
- *   "Calculate my scholarship for B.Tech CSE" -> "12th 92%" -> board, group -> 30% scholarship -> final fee
- *   (day scholar) -> add a non-AC 4-sharing hostel -> share the fee card -> reopen the chat.
+ *   "Calculate my scholarship for B.Tech CSE" -> "12th 92%" -> board, group -> 30% scholarship -> final fee in stages
+ *   (day scholar: tuition per semester, payment schedule, full breakdown) -> add a non-AC 4-sharing hostel -> share
+ *   the fee card -> reopen the chat.
  * The exact rupee amounts are checked wherever the estimate appears: the answer, the fee card, the shared image and
  * the reopened chat. Expected amounts are the fee engine's own (e2e/fixtures/engine-btech-cse-92.json).
  */
@@ -10,6 +11,10 @@ import engine from "../fixtures/engine-btech-cse-92.json" with { type: "json" };
 
 const DAY = engine.by_hostel.none.first_year_total_payable as string;          // ₹2,63,000
 const HOSTEL = engine.by_hostel.non_ac_4.first_year_total_payable as string;   // ₹3,98,000 (incl. one-time hostel charges)
+// fee stages (docs/99): stage 1 is the tuition per semester, stage 2 the two semesters and the first-year total
+const SEM_TUITION = engine.by_hostel.none.per_semester_after_scholarship as string;  // ₹1,19,000
+const SEM1 = engine.by_hostel.none.sem1_total_payable as string;                     // ₹1,41,500
+const SEM2 = engine.by_hostel.none.sem2_total_payable as string;                     // ₹1,21,500
 
 async function say(page: Page, text: string) {
   const box = page.getByRole("textbox", { name: /Ask anything|Ask SRU Buddy/ }).filter({ visible: true }).first();
@@ -67,7 +72,18 @@ test("12th 92% -> scholarship -> hostel -> share -> reopen: the engine's amounts
   await expect(page.getByText(/30% scholarship/).last()).toBeVisible();
 
   await tap(page, "Show my final fee");
-  await expect(page.getByText(DAY).last()).toBeVisible();                 // day scholar, answer and card
+  // stage 1: the tuition per semester with the 30% scholarship included
+  await expect(page.getByText(/personalised tuition fee/).last()).toBeVisible();
+  await expect(page.getByText(SEM_TUITION).last()).toBeVisible();
+  await tap(page, "View payment schedule");
+  // stage 2 (same estimate): Semester 1 + Semester 2 = the day scholar's first-year total, answer and card
+  await expect(page.getByText(SEM1).last()).toBeVisible();
+  await expect(page.getByText(SEM2).last()).toBeVisible();
+  await expect(page.getByText(DAY).last()).toBeVisible();
+  await expect(page.getByText(/Outdated estimate/)).toHaveCount(0);      // stage 1 of the same estimate is not outdated
+  await tap(page, "View complete fee breakdown");
+  // stage 3: the complete breakdown card
+  await expect(page.getByRole("button", { name: "Share this fee card as an image" }).last()).toBeVisible();
 
   await tap(page, "Add hostel to my fee");
   await tap(page, /Non-AC 4-sharing/);
