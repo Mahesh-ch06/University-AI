@@ -53,7 +53,7 @@ _CONCEPTS: dict[str, tuple[str, ...]] = {
                   "രേഖകൾ", "নথি", "કાગળો", "ਦਸਤਾਵੇਜ਼", "kagzat", "kagaj", "patralu"),
     "how much": ("ఎంత", "ఎన్ని", "कितनी", "कितना", "कितने", "किती", "எவ்வளவு", "எத்தனை", "ಎಷ್ಟು", "എത്ര", "কত",
                  "કેટલી", "કેટલું", "કેટલા", "ਕਿੰਨੀ", "ਕਿੰਨਾ", "کتنی", "کتنا", "କେତେ", "কিমান", "कति", "entha", "enta",
-                 "enni", "kitni", "kitna", "kitne", "kiti", "evlo", "evvalavu", "evalavu", "ethana", "eshtu", "estu",
+                 "enni", "eni", "yenni", "kitni", "kitna", "kitne", "kiti", "evlo", "evvalavu", "evalavu", "ethana", "eshtu", "estu",
                  "ethra", "koto", "ketli", "ketlu", "ketla", "kinni", "kinna", "kete", "kiman", "kati"),
     "how": ("ఎలా", "कैसे", "कसा", "कसे", "कशी", "எப்படி", "ಹೇಗೆ", "എങ്ങനെ", "কিভাবে", "કેવી રીતે", "ਕਿਵੇਂ",
             "کیسے", "କିପରି", "ela", "elaa", "kaise", "kasa", "kase", "epdi", "eppadi", "hege", "engane", "kivabe",
@@ -110,16 +110,26 @@ def phrase_gloss(message: str) -> list[str]:
     return out
 
 
-def english_gloss(message: str) -> str:
-    """English words for the concepts the message names, in order, without repeats ('' when none / English)."""
+def concepts(message: str) -> list[str]:
+    """The _CONCEPTS names the message's own words carry ("enni" -> "how much", "కోర్సులు" -> "course"), in order,
+    without repeats. English words are not glossed (B.Tech, CSE and hostel need no gloss)."""
     text = message or ""
-    found: list[str] = phrase_gloss(text)
+    found: list[str] = []
     for term, concept in _NATIVE_TERMS:
         if term in text and concept not in found:
             found.append(concept)
     for word in re.findall(r"[a-zA-Z]+", text):
         concept = _ROMAN_INDEX.get(word.lower())
         if concept and concept not in found:
+            found.append(concept)
+    return found
+
+
+def english_gloss(message: str) -> str:
+    """English words for the concepts the message names, in order, without repeats ('' when none / English)."""
+    found: list[str] = phrase_gloss(message or "")
+    for concept in concepts(message):
+        if concept not in found:
             found.append(concept)
     # Latin words already in English (B.Tech, CSE, hostel) stay in the student's text and need no gloss
     return " ".join(found)
