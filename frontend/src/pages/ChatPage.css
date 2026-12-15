@@ -2798,6 +2798,17 @@
     margin: 0 !important;
   }
 
+  /* 15 Dec 2026: the pop-ups opened from the full-screen chat (fee calculator, "Register online" preview, share,
+     sign-in) sat at z-index 1000-1200, so on phones they opened unseen BEHIND the chat and every tap landed on
+     the chat underneath ("the button does nothing"). They come after the chat in the page, so the same z-index
+     puts them on top. */
+  .scholarship-modal-backdrop,
+  .share-modal-backdrop,
+  .lead-modal-backdrop,
+  .ap-backdrop {
+    z-index: 2147483647 !important;
+  }
+
   .sru-widget-header {
     position: sticky !important;
     top: 0 !important;
