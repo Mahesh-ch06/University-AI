@@ -9,6 +9,8 @@ import uuid
 from datetime import date
 
 import pytest
+
+from tests.fee_stage_cards import is_card
 from google.genai import types
 
 from app.sru_agent import agent, fact_service, fee_plan, fees, followups, memory
@@ -54,7 +56,7 @@ def _bullets(text):
 
 
 def _cards(done, kind):
-    return [c for c in done.get("cards") or [] if c.get("type") == kind]
+    return [c for c in done.get("cards") or [] if is_card(c.get("type"), kind)]   # any fee stage (docs/99)
 
 
 # ------------------------------------------------------------------ facts store and retrieval

@@ -637,3 +637,157 @@
   border-color: var(--o-brand, #194f90);
   outline: none;
 }
+
+/* ---------- fee stages (docs/99, 14 Dec 2026) ---------- */
+.fp-stage-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  margin: 4px 0 10px;
+}
+
+.fp-stage-was {
+  font-size: 0.95rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--chat-card-muted, var(--o-muted, #64748b));
+}
+
+.fp-stage-amount {
+  font-size: 38px; /* the one figure the student needs at this stage (36-40px) */
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  color: var(--chat-card-text-color, var(--o-text, #0a1b3a));
+  overflow-wrap: anywhere;
+}
+
+.fp-stage-unit {
+  font-size: var(--chat-card-small, 0.76rem);
+  font-weight: 600;
+  color: var(--chat-card-muted, var(--o-muted, #64748b));
+}
+
+.fp-stage-ok,
+.fp-stage-muted {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  font-size: var(--chat-card-text, 0.86rem);
+  line-height: 1.4;
+}
+
+/* text in the card's own text colour (the widget keeps cards light in dark mode), the tick in the brand colour */
+.fp-stage-ok {
+  font-weight: 650;
+  color: var(--chat-card-text-color, var(--o-text, #0a1b3a));
+}
+
+.fp-stage-ok svg {
+  flex: none;
+  color: var(--primary, var(--o-brand, #0055a4));
+}
+
+.fp-stage-muted {
+  display: block;
+  font-size: var(--chat-card-small, 0.76rem);
+  color: var(--chat-card-muted, var(--o-muted, #64748b));
+}
+
+.fp-stage-pending {
+  margin: 0 0 8px;
+  padding: 7px 10px;
+  border-radius: var(--chat-card-inner-radius, 10px);
+  background: rgba(234, 179, 8, 0.12); /* reads on a light or a dark card */
+  border: 1px solid rgba(234, 179, 8, 0.45);
+  color: var(--chat-card-text-color, var(--o-text, #0a1b3a));
+  font-size: var(--chat-card-small, 0.76rem);
+  line-height: 1.45;
+}
+
+.fp-stage-pending p {
+  margin: 0;
+}
+
+.fp-stage-pending p + p {
+  margin-top: 3px;
+}
+
+.fp-stage-lines {
+  margin: 0;
+  padding-left: 18px;
+  font-size: var(--chat-card-small, 0.76rem);
+  line-height: 1.5;
+  color: var(--chat-card-muted, var(--o-muted, #64748b));
+}
+
+.fp-sem-tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.fp-sem-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: var(--chat-card-inner-radius, 10px);
+  border: 1px solid var(--chat-card-border, var(--o-line, #e2e8f0));
+  background: var(--chat-card-inner-bg, var(--o-surface, #f6f8fc));
+}
+
+.fp-sem-tile-label {
+  font-size: var(--chat-card-label, 0.7rem);
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--primary, var(--o-brand, #0055a4));
+}
+
+.fp-sem-tile-amount {
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  color: var(--chat-card-text-color, var(--o-text, #0a1b3a));
+  overflow-wrap: anywhere;
+}
+
+.fp-year-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 8px;
+  padding: 9px 12px;
+  border-radius: var(--chat-card-inner-radius, 10px);
+  background: color-mix(in srgb, var(--primary, var(--o-brand, #0055a4)) 7%, transparent);
+  font-size: var(--chat-card-text, 0.86rem);
+  font-weight: 650;
+  color: var(--chat-card-text-color, var(--o-text, #0a1b3a));
+}
+
+.fp-year-total strong {
+  font-size: 1.1rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* narrow chats: the semester tiles stack and the hero shrinks a little */
+@container (max-width: 320px) {
+  .fp-sem-tiles {
+    grid-template-columns: 1fr;
+  }
+
+  .fp-stage-amount {
+    font-size: 36px;
+  }
+}
+

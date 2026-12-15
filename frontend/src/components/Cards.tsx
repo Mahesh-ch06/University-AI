@@ -22,7 +22,14 @@ import {
   SruHostelIcon,
   CheckIcon,
 } from "./Icons";
-import { ConcessionFeeCard, ConcessionsCard, FeePlanCard, FeeSummaryCard } from "./FeePlanCards";
+import {
+  ConcessionFeeCard,
+  ConcessionsCard,
+  FeePlanCard,
+  FeeScheduleCard,
+  FeeSummaryCard,
+  FeeTuitionCard,
+} from "./FeePlanCards";
 import { AgentPlanCard, CounsellorConnectCard } from "./AgentCards";
 import { HomeAwayCard, HomeStateFormCard, type HomeStatePayload } from "./HostelCards";
 import { ProgrammeCatalogueCard } from "./ProgrammeCatalogueCard";
@@ -2246,6 +2253,10 @@ export function RenderCard({ card, onSelect }: { card: any; onSelect?: (text: st
       return <FeePlanCard card={card} />;
     case "fee_summary": // the fee evaluation agent's final card (v4.11.0)
       return <FeeSummaryCard card={card} />;
+    case "fee_tuition":
+      return <FeeTuitionCard card={card} />;
+    case "fee_schedule":
+      return <FeeScheduleCard card={card} />;
     case "agent_plan": // the agent's visible plan (v4.12.0)
       return <AgentPlanCard card={card} />;
     case "counsellor_connect": // "talk to a counsellor" (v4.12.0)

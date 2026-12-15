@@ -497,7 +497,8 @@ def _reply_brief(
     return "\n".join(notes) or None
 
 
-_FEE_CARD_TYPES = ("calculate_fee", "fee_breakdown", "fee_plan", "fee_summary", "special_concessions")
+_FEE_CARD_TYPES = ("calculate_fee", "fee_breakdown", "fee_plan", "fee_summary", "fee_tuition", "fee_schedule",
+                   "special_concessions")
 
 
 def _card_text(card: dict) -> str:

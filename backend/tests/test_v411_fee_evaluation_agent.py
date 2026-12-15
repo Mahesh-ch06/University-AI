@@ -9,6 +9,8 @@ from __future__ import annotations
 import uuid
 
 import pytest
+
+from tests.fee_stage_cards import is_card
 from google.genai import types
 
 from app.sru_agent import agent, fee_journey, fee_plan, fees, memory
@@ -48,7 +50,7 @@ async def _chat(messages, sid=None, **profile):
 
 
 def _card(done, kind):
-    found = [c for c in done.get("cards") or [] if c.get("type") == kind]
+    found = [c for c in done.get("cards") or [] if is_card(c.get("type"), kind)]   # any fee stage (docs/99)
     return found[0]["data"] if found else None
 
 
@@ -143,7 +145,7 @@ async def test_changing_marks_recalculates_and_keeps_the_other_choices():
                                "Change my academic details", "Telangana State Board", "Completed", "960", "MPC"])
     before = _card(out[7], "fee_summary")
     after = _card(out[-1], "fee_summary")
-    assert before and after and "updated fee summary" in out[-1]["answer"]
+    assert before and after and "updated tuition fee" in out[-1]["answer"]
     assert "30%" in after["scholarship"]["label"] and "25%" in before["scholarship"]["label"]
     assert any("Non-AC, 4-sharing" in r["item"] for r in after["rows"])                # hostel kept
     assert after["payable_confirmed"] == fees.calculate_fee("btech_cse", percent=96, hostel="non_ac_4")[

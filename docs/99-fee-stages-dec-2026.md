@@ -1,0 +1,68 @@
+# Fee stages: the student's fee step by step (14 Dec 2026)
+
+The owner's brief: the full fee breakdown on a phone was too much at once, and parents found it confusing. The fee is
+now shown in three short steps. Each step is one card; the chips under it open the next.
+
+| Stage | Card `type` | Shows | Chips |
+|---|---|---|---|
+| 1 | `fee_tuition` | The programme (and specialisation), the academic year, the **tuition per semester** as the large figure (38px; 36px in a very narrow chat), the standard tuition struck through only when a scholarship is applied, "✓ Scholarships and concessions included", "Other mandatory charges are additional.", "Subject to university verification." No totals, breakdowns, percentages, savings or banners. | View payment schedule · My scholarship details · Check additional eligibility (only while special concessions are not explored) |
+| 2 | `fee_schedule` | Semester 1 and Semester 2 tiles (side by side; stacked in a narrow chat) and the first-year total, "Includes applicable mandatory university charges" (and the hostel and bus when chosen). | View complete fee breakdown · Education loan assistance |
+| 3 | `fee_summary` | The existing complete fee card (v4.11.0), unchanged: the owner preferred it to the new mobile mock-up. | Unchanged |
+
+## One calculator snapshot
+
+All three cards are made from one `fee_journey.evaluate()` result: every stage card carries the whole snapshot plus
+`stage`. Nothing is recalculated in the frontend and the model does no arithmetic. `snapshot_id` is a hash of the
+numbers (not of the stage), so:
+
+- the chat marks an earlier fee card "Outdated estimate" only when the numbers changed, not when the student opens
+  stage 2 of the same estimate (`frontend/src/utils/messageActions.ts`, `isFeeOutdated`);
+- replying to a stage 1 card is not told that "a newer estimate exists" because stage 2 of the same snapshot followed
+  it (`backend/app/services/message_actions.py`, `reply_context`).
+
+## Which stage opens
+
+| The student | Stage |
+|---|---|
+| finishes the fee evaluation (marks, concessions, hostel) or taps "Show my final fee" | 1 |
+| asks for the payment schedule, instalments, a semester-wise split, or the **total** ("what is my total fee?", "how much in total?") | 2 |
+| asks for the complete breakdown, a fee chart or "all the charges" | 3 |
+| asked for a fee chart before the details were known (the chart is shown once they are) | 3 |
+| asked for the lowest fee (the lowest-fee agent compares rooms, which only the breakdown shows) | 3 |
+| changes a detail after the fee (marks, hostel, bus, programme) | the stage last shown, with the new numbers |
+
+The reply text names the stage's main figure, taken from the same snapshot: stage 1 "Here's your personalised tuition
+fee: **₹1,27,500** per semester, after your 25% scholarship."; stage 2 "Here's your payment schedule for the first
+year: **₹4,15,000** in total.".
+
+## "My scholarship details"
+
+A short explanation a parent can follow, every figure from the same snapshot: why the student gets it (the slab of the
+fee card for the marks given; an estimate until the final marksheet when the marks are projected), what it reduces
+(tuition per semester from the standard to the reduced amount, and how much less in the first year), what stays the
+same (enrolment, examination and other university charges are paid in full), that it is checked at admission, and the
+fee card's own term for later years: "Tuition fees are subject to an annual increase, irrespective of the scholarship
+awarded." A pending special consideration is mentioned as pending.
+
+## Decisions (defaults; the owner can change them)
+
+- The special concession stays in **Semester 1** (`schedule.concession_semester: 1` in the fee data), and a
+  **pending** concession is never deducted: it is noted on stages 1 and 2 as pending verification.
+- The tiles are labelled "Semester 1" and "Semester 2" (no dates).
+- Hostel charges fall in Semester 1 (`hostel_semester: 1`).
+- An **estimated** scholarship (projected marks) is not deducted at stage 1; the card says it is an estimate until the
+  final marksheet.
+- "The scholarship continues every year" is marked in the fee data as an unconfirmed assumption, so it is **not**
+  said. The fee card's own term on annual increases is used instead.
+- The fee stages follow the mobile-number rule (`docs/85`): without the mobile number no fee card is shown, and every
+  stage card counts as a fee card for that lock (`details_forms.is_fee_card`).
+
+## Files
+
+- Backend: `backend/app/sru_agent/fee_journey.py` (`final`, `stage_card`, `snapshot_id`, `scholarship_details`, the
+  stage questions), `response_builder.py` and `agent.py` (the new types are fee cards), `services/message_actions.py`.
+- Frontend: `FeeTuitionCard` and `FeeScheduleCard` in `frontend/src/components/FeePlanCards.tsx` (+ CSS), the switch
+  in `Cards.tsx`, `FEE_CARD_TYPES` and `isFeeOutdated` in `frontend/src/utils/messageActions.ts`.
+- Tests: `backend/tests/test_fee_stages_dec2026.py`, `backend/tests/fee_stage_cards.py` (older fee tests accept any
+  stage card, as all carry the same numbers), `frontend/e2e/fee-stages.spec.ts` (320, 390 and 1280 px, light and
+  dark; `FEE_STAGE_SHOTS=<dir>` saves screenshots).

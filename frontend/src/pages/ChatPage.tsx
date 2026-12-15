@@ -7,6 +7,8 @@ import { describeGap } from "../utils/timeAgo";
 import {
   choiceStillOffered,
   editableMessage,
+  feeSnapshotOf,
+  isFeeOutdated,
   isSavedMessage,
   replyPreviewFor,
   type LaterChoice,
@@ -788,12 +790,15 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     : shownMessages;
 
   // The newest message with a fee result: fee cards in earlier messages are marked outdated (v4.15.0).
-  const latestFeeMsgId = (() => {
+  const latestFeeMsg = (() => {
     for (let i = messages.length - 1; i >= 0; i -= 1) {
-      if ((messages[i].cards || []).some((c: any) => FEE_CARD_TYPES.has(c?.type))) return messages[i].id;
+      if ((messages[i].cards || []).some((c: any) => FEE_CARD_TYPES.has(c?.type))) return messages[i];
     }
     return null;
   })();
+  const latestFeeMsgId = latestFeeMsg?.id ?? null;
+  // docs/99: the fee stages are views of one snapshot, so stage 1 is not outdated when stage 2 follows it
+  const latestFeeSnapshot = feeSnapshotOf(latestFeeMsg);
 
   // Online application preview: offered after a fee card (a pop-up once per tab, then the button under the card)
   const [applyPreviewOn] = useState(() => applicationPreviewEnabled());
@@ -1591,7 +1596,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
                   suggestionLabels={msg.suggestion_labels}
                   flow={msg.flow}
                   messageId={msg.id}
-                  feeOutdated={!!latestFeeMsgId && msg.id !== latestFeeMsgId}
+                  feeOutdated={isFeeOutdated(msg, latestFeeMsgId, latestFeeSnapshot)}
                   applyCta={applyCtaFor(msg)}
                   conversationId={activeConvId}
                   sessionId={sessionId}
@@ -2144,7 +2149,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
                       suggestionLabels={msg.suggestion_labels}
                       flow={msg.flow}
                       messageId={msg.id}
-                      feeOutdated={!!latestFeeMsgId && msg.id !== latestFeeMsgId}
+                      feeOutdated={isFeeOutdated(msg, latestFeeMsgId, latestFeeSnapshot)}
                   applyCta={applyCtaFor(msg)}
                       conversationId={activeConvId}
                       sessionId={sessionId}

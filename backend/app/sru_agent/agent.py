@@ -4770,7 +4770,7 @@ async def _run_turn(
             return False
         if any(t.get("name") in ("calculate_fee", "compare_programs", "get_special_concessions", "share_fee_estimate") for t in used):
             return False
-        if any(isinstance(c, dict) and c.get("type") in ("calculate_fee", "fee_breakdown", "fee_plan", "fee_summary", "special_concessions") for c in cards):
+        if any(isinstance(c, dict) and c.get("type") in ("calculate_fee", "fee_breakdown", "fee_plan", "fee_summary", "fee_tuition", "fee_schedule", "special_concessions") for c in cards):
             return False
         from app.services.guardrail_service import strip_unasked_fee_mentions
         clean_seg = text_seg.strip()
@@ -5176,7 +5176,7 @@ async def _run_turn(
     if (
         not allow_fee_text
         and not any(t.get("name") in ("calculate_fee", "compare_programs", "get_special_concessions", "share_fee_estimate") for t in used)
-        and not any(isinstance(c, dict) and c.get("type") in ("calculate_fee", "fee_breakdown", "fee_plan", "fee_summary", "special_concessions") for c in cards)
+        and not any(isinstance(c, dict) and c.get("type") in ("calculate_fee", "fee_breakdown", "fee_plan", "fee_summary", "fee_tuition", "fee_schedule", "special_concessions") for c in cards)
     ):
         stripped_final = strip_unasked_fee_mentions(final)
         if stripped_final:

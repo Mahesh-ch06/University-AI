@@ -92,7 +92,7 @@ async def test_correction_after_the_final_fee_recalculates():
                                   "No, these are not my marks. My actual marks are 671 out of 1000."],
                                  name="Mahesh Kumar", phone="9876543210")
     last = out[-1]["answer"]
-    assert "671/1000" in last and "15% scholarship" in last
+    assert "671/1000" in last and "**15%**" in last and "updated tuition fee" in last
     state = await memory.get_conversation_state(sid, conv)
     assert state["fee_intake"]["raw_marks"] == 671 and state["fee_intake"]["percent"] == 67.1
 
@@ -111,7 +111,7 @@ async def test_a_percentage_correction_clears_old_raw_marks():
     out, sid, conv = await _chat(["Calculate my scholarship", "B.Tech CSE", "CBSE", "Completed", "92%", "MPC",
                                   "None of these apply", "No hostel, I'm a day scholar", "No, I'll manage",
                                   "not 92, I got 82 percent"], name="Ravi Kumar", phone="9876543210")
-    assert "82%" in out[-1]["answer"] and "25% scholarship" in out[-1]["answer"]
+    assert "82%" in out[-1]["answer"] and "**25%**" in out[-1]["answer"]
     profile = await memory.get_profile(sid)
     assert profile.get("percent") == 82.0 and profile.get("raw_marks") is None
 

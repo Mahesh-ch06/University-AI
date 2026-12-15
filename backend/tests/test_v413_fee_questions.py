@@ -41,15 +41,16 @@ def _types(done):
 @pytest.mark.asyncio
 async def test_fee_question_runs_the_whole_evaluation_to_the_final_fee():
     out = await _chat(["B.Tech CSE fees", "Telangana State Board", "Completed", "870", "MPC", "None of these apply",
-                       "No hostel, I'm a day scholar", "No, I'll manage"])
+                       "No hostel, I'm a day scholar", "No, I'll manage", "View payment schedule"])
     first = out[0]
     assert first["answer"].startswith("Before I give you the **B.Tech CSE** fee, let's check your eligibility")
     assert "Step 1 of 4: which board" in first["answer"] and "counsellor_board_selection" in _types(first)
     assert "Just show the B.Tech CSE fee" in first["suggestions"]
     assert "calculate_fee" not in _types(first)                         # no fee card before the evaluation
     assert "25% scholarship" in out[4]["answer"] and "Before we finalise your fee" in out[4]["answer"]
+    assert "fee_tuition" in _types(out[-2])                             # stage 1 first (docs/99)
     final = out[-1]
-    assert "fee_summary" in _types(final) and "₹2,80,000" in final["answer"]
+    assert "fee_schedule" in _types(final) and "₹2,80,000" in final["answer"]
 
 
 @pytest.mark.asyncio
