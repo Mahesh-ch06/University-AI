@@ -1855,7 +1855,11 @@
   background-color: #ffffff;
   background-image: radial-gradient(rgba(0, 85, 164, 0.05) 1px, transparent 1px);
   background-size: 16px 16px;
-  scroll-behavior: smooth;
+  /* No "scroll-behavior: smooth" here (15 Dec 2026): the answer glide sets scrollTop every frame, and with smooth
+     scrolling each of those started its own animation, so the list lagged and fought the student's finger. Smooth
+     scrolls that want it pass behavior: "smooth" themselves. */
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
   color: var(--o-text, #0f172a);
 }
 

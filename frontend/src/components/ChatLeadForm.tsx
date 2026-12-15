@@ -16,6 +16,9 @@ interface Props {
   reason?: string | null;
   /** "Not now" on the mobile number step: closes the form; the held question is dropped. */
   onSkip?: () => void;
+  /** Name card: goes up each time the student taps or sends something while it is open. The card comes into view
+   *  and says the question will be answered right after the name (15 Dec 2026). */
+  nudge?: number;
 }
 
 export function detectProgramInterest(text?: string | null): string | undefined {
@@ -95,7 +98,7 @@ export function detectProgramInterest(text?: string | null): string | undefined 
   return undefined;
 }
 
-export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "contact", reason, onSkip }: Props) {
+export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "contact", reason, onSkip, nudge = 0 }: Props) {
   const existing = readStudentDetails();
   const initialName = existing?.name?.trim() || "";
   const initialHasName = Boolean(initialName.length >= 2);
@@ -109,6 +112,17 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
   const firstName = name.trim().split(/\s+/)[0] || "";
   const nameInputRef = useRef<HTMLInputElement>(null);
   const phoneInputRef = useRef<HTMLInputElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
+
+  // A tap held while the name card is open: bring the card into view and put the cursor in the name box.
+  useEffect(() => {
+    if (!nudge) return;
+    const frame = window.requestAnimationFrame(() => {
+      sectionRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      nameInputRef.current?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [nudge]);
 
   useEffect(() => {
     if (step === 1) {
@@ -203,7 +217,7 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
   };
 
   return (
-    <section className="chat-lead-form card-animate" aria-label={mode === "name" ? "Your name" : "Student details"}>
+    <section ref={sectionRef} className="chat-lead-form card-animate" aria-label={mode === "name" ? "Your name" : "Student details"}>
       {step === 1 ? (
         <form onSubmit={handleStep1Submit} className="chat-lead-step">
           <div className="chat-lead-form-heading">
@@ -213,7 +227,9 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
             <div>
               <h2>What can I call you?</h2>
               <p>
-                {mode === "name"
+                {mode === "name" && (nudge > 0 || pendingQuestion)
+                  ? "Tell me your name, and I'll answer your question right after."
+                  : mode === "name"
                   ? "I'd love to know your name, so I can help you better."
                   : reason === "fee"
                     ? "Tell me your name, and I'll share the fee details in a moment."
