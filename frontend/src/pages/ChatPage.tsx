@@ -217,6 +217,10 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   const [askName, setAskName] = useState<boolean>(
     () => safeSession.getItem(NAME_ASKED_KEY) === "1" && !readStudentDetails()?.name?.trim(),
   );
+  const askNameRef = useRef(askName);
+  askNameRef.current = askName;
+  // counts the taps held while the name card is open: each one brings the card into view with a short note
+  const [nameNudge, setNameNudge] = useState(0);
   const answersRef = useRef(0);
   const detailsFormOpen = showInlineLeadForm || askName;
   const [pendingQuestion, setPendingQuestion] = useState<string | null>(null);
@@ -303,7 +307,17 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
 
   const handleNameComplete = () => {
     safeSession.removeItem(NAME_ASKED_KEY);
+    askNameRef.current = false;
     setAskName(false);
+    // A question tapped or typed while the name card was open is answered now (its message is already shown).
+    const q = pendingQuestionRef.current;
+    pendingQuestionRef.current = null;
+    setPendingQuestion(null);
+    if (q) {
+      const action = pendingActionRef.current;
+      pendingActionRef.current = {};
+      window.setTimeout(() => void executeSendMessage(q, true, undefined, pendingSourceRef.current, action), 0);
+    }
   };
 
   // "Not now" on the mobile number step: the form closes and the held (fee) question is dropped (docs/85).
@@ -866,12 +880,13 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     glideFrameRef.current = window.requestAnimationFrame(step);
   };
 
-  // The student's own scrolling wins: a wheel, touch or key scroll stops the glide for this answer.
+  // The student's own scrolling wins: a wheel, touch or key scroll stops the glide for this answer (also the last
+  // glide that runs after the answer is complete).
   useEffect(() => {
     const container = messagesAreaRef.current;
     if (!container) return;
     const takeOver = () => {
-      if (!revealPendingRef.current) return;
+      if (!revealPendingRef.current && glideFrameRef.current === null) return;
       userScrolledSinceSendRef.current = true;
       stopGlide();
     };
@@ -881,13 +896,16 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     container.addEventListener("wheel", takeOver, { passive: true });
     container.addEventListener("touchstart", takeOver, { passive: true });
     container.addEventListener("keydown", onKey);
+    // No stopGlide() here: this runs after every render, and while an answer streams in that is every few
+    // milliseconds, so the glide was cancelled and restarted with each word (15 Dec 2026: jerky, "laggy" scroll
+    // that fought the student's own scrolling). The glide is stopped on unmount below.
     return () => {
       container.removeEventListener("wheel", takeOver);
       container.removeEventListener("touchstart", takeOver);
       container.removeEventListener("keydown", onKey);
-      stopGlide();
     };
   });
+  useEffect(() => () => stopGlide(), []);
 
   // Reveal as the answer comes in (its first words or cards) and once more when it is complete.
   useEffect(() => {
@@ -1004,8 +1022,22 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
       return;
     }
 
-    // The name card is open: the input waits for the name (docs/85).
-    if (askName) return;
+    // The name card is open (docs/85): the name is still required, but a tap or message is never dropped. It shows in
+    // the chat at once, the name card is brought into view, and the question is answered as soon as the name is
+    // given (15 Dec 2026: taps after two answers looked broken because nothing happened).
+    if (askNameRef.current) {
+      const userMsgId = crypto.randomUUID();
+      setMessages((prev) => [
+        ...prev,
+        { id: userMsgId, role: "user", content: trimmed, created_at: new Date().toISOString(), reply_to: action.replyTo || null },
+      ]);
+      pendingQuestionRef.current = trimmed;
+      setPendingQuestion(trimmed);
+      pendingSourceRef.current = source;
+      pendingActionRef.current = { replyTo: action.replyTo, shownUserMsgId: userMsgId };
+      setNameNudge((n) => n + 1);
+      return;
+    }
 
     await executeSendMessage(trimmed, false, form, source, action);
   }
@@ -1636,7 +1668,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
               <ChatLeadForm onComplete={handleLeadFormComplete} pendingQuestion={pendingQuestion}
                 reason={leadFormReason} onSkip={handleLeadFormSkip} />
             ) : askName && !isLoading ? (
-              <ChatLeadForm mode="name" onComplete={handleNameComplete} />
+              <ChatLeadForm mode="name" onComplete={handleNameComplete} nudge={nameNudge} pendingQuestion={pendingQuestion} />
             ) : null}
 
             {isLoading && !messages.some((m) => m.id === streamingMsgId && m.content && m.content.trim().length > 0) && (
@@ -2189,7 +2221,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
                   <ChatLeadForm onComplete={handleLeadFormComplete} pendingQuestion={pendingQuestion}
                     reason={leadFormReason} onSkip={handleLeadFormSkip} />
                 ) : askName && !isLoading ? (
-                  <ChatLeadForm mode="name" onComplete={handleNameComplete} />
+                  <ChatLeadForm mode="name" onComplete={handleNameComplete} nudge={nameNudge} pendingQuestion={pendingQuestion} />
                 ) : null}
 
                 {isLoading && !messages.some((m) => m.id === streamingMsgId && m.content && m.content.trim().length > 0) && (
