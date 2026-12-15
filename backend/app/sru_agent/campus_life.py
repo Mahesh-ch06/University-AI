@@ -186,6 +186,18 @@ def find_club(message: str) -> tuple | None:
     return best
 
 
+def find_clubs(message: str) -> list[tuple]:
+    """Every club the message names ("coding and startups" -> Coding Club, Startup & Innovation Club), in order."""
+    low = " " + re.sub(r"[^a-z0-9&+\- ]+", " ", (message or "").lower()) + " "
+    found = []
+    for club in CLUBS:
+        hits = [m.start() for alias in [club[1].lower()] + [a.strip() for a in club[2].split(",")] if alias
+                for m in [re.search(rf"(?<![a-z]){re.escape(alias)}(?![a-z])", low)] if m]
+        if hits:
+            found.append((min(hits), club))
+    return [c for _, c in sorted(found, key=lambda x: x[0])]
+
+
 def club_group(message: str) -> str | None:
     for key, words in _GROUP_WORDS.items():
         if re.search(rf"\b(?:{words})", message or "", re.I) and re.search(r"\bclubs?\b", message or "", re.I):
@@ -218,6 +230,8 @@ class Answer:
     video_ids: list[str] = field(default_factory=list)
     video_query: str = ""          # show official videos on this topic, picked at random (see video_service)
     options: bool = True           # the chips answer the question the reply asks
+    facts: str = ""                # what the model writes from, when it is not the text itself (Phase 3)
+    note: str = ""                 # how to write it
 
 
 def events() -> list[dict]:
@@ -277,6 +291,99 @@ def topic(message: str, waiting: bool = False) -> str | None:
     if _WELLNESS.search(text) and not re.search(r"\b(counsell?or|talk|connect|speak|call)\b", text, re.I):
         return "wellness"
     return None
+
+
+# ---- Clubs and events that build curiosity (Phase 3 of docs/101, 15 Dec 2026, owner) -----------------------------
+# Not the whole list at once: a few clubs or events that fit the student, the total, and an invitation to discover the
+# rest when they join. With AI answers on, the model picks from the full official list (so it can fit what the student
+# said); without it, the picks come from the student's programme, else the admin's featured clubs.
+_ALL_CLUBS = re.compile(r"\b(?:all|every|full|complete|whole|entire)\b.{0,20}\bclubs?\b|\bclubs?\s+list\b|"
+                        r"\blist\s+(?:of\s+)?(?:all\s+)?(?:the\s+)?clubs\b|\ball\s+39\b", re.I)
+# the clubs a programme's students most often look for first (a starting point; the model picks from the whole list)
+_PROGRAMME_GROUP = (
+    (r"\b(?:b\s?tech|m\s?tech|bca|mca|computer|cse|aiml|ai|data|cyber|ece|eee|robotics|engineering|it)\b", "tech"),
+    (r"\b(?:bba|mba|b\s?com|commerce|management|business|finance|marketing)\b", "business"),
+    (r"\b(?:b\s?des|design|fashion|media|arts?|journalism)\b", "culture"),
+)
+_GROUP_PICKS = {
+    "tech": ("Google Developers Club", "AI & ML Club", "Hackathon Club", "Sangeetam Club"),
+    "business": ("Startup & Innovation Club", "Finance Club", "Marketing Club", "Dance Club"),
+    "culture": ("Designing and Branding Club", "Photopedia Club", "Drama Club", "Startup & Innovation Club"),
+}
+# The official total (sru.edu.in/clubs-organisations, handbook 15 and 19). CLUBS names 38 of them; never count the
+# list for the total shown to students.
+CLUBS_TOTAL = 39
+_DEFAULT_FEATURED = ("Google Developers Club", "AI & ML Club", "Startup & Innovation Club", "Sangeetam Club")
+_GROUP_CHIPS = {"tech": "Tech clubs", "culture": "Culture & creativity clubs", "sports": "Sports & wellbeing clubs",
+                "business": "Business & leadership clubs"}
+
+
+def interest_group(interest: str | None) -> str | None:
+    """The club group that fits a programme (key or name), if any."""
+    low = re.sub(r"[_\-.]+", " ", str(interest or "")).lower()
+    return next((g for pat, g in _PROGRAMME_GROUP if re.search(pat, low)), None)
+
+
+def featured_clubs(interest: str | None = None, limit: int = 4) -> list[tuple]:
+    """3-4 clubs to highlight: by the student's programme, else the admin's featured clubs, else a mixed default."""
+    by_name = {c[1]: c for c in CLUBS}
+    group = interest_group(interest)
+    names = list(_GROUP_PICKS[group]) if group else \
+        [n for n in (app_settings.get("featured_clubs") or []) if n in by_name] or list(_DEFAULT_FEATURED)
+    return [by_name[n] for n in names if n in by_name][:limit]
+
+
+def _club_chips(interest: str | None = None) -> list[str]:
+    group = interest_group(interest)
+    order = [group] if group else []
+    order += [g for g in ("tech", "culture", "sports", "business") if g not in order]
+    return [_GROUP_CHIPS[g] for g in order[:3]] + ["All 39 clubs"]
+
+
+def clubs_teaser(interest: str | None = None) -> str:
+    picks = featured_clubs(interest)
+    rows = "\n".join(f"• **{c[1]}:** {c[3]}" for c in picks)
+    rest = CLUBS_TOTAL - len(picks)
+    kinds = [c.replace(" clubs", "").replace(" & creativity", "").replace(" & wellbeing", "").replace(
+        " & leadership", "").lower() for c in _club_chips(interest)[:3]]
+    return (f"SR University has **{CLUBS_TOTAL} student clubs**. A few you might enjoy:\n\n{rows}\n\n"
+            f"…and {rest} more across tech, culture, sports and business, for you to discover when you join. "
+            "See you on campus soon!\n\n"
+            f"Which would you like to explore: {kinds[0]}, {kinds[1]} or {kinds[2]} clubs, or all {CLUBS_TOTAL}?")
+
+
+def clubs_facts(lead: str = "") -> str:
+    """Every official club, for the model to pick from."""
+    lines = [f"- {c[1]} ({CLUB_GROUPS[c[0]]}): {c[3]}" for c in CLUBS]
+    return ((lead.strip() + "\n\n") if lead.strip() else "") + \
+        f"SR University has {CLUBS_TOTAL} official student clubs; these are the ones listed:\n" + "\n".join(lines)
+
+
+def clubs_note(picks: list[str]) -> str:
+    """The model's instruction for a general clubs question: the same 3-4 clubs the fixed answer highlights (the
+    student's programme group, else the admin's featured clubs), so the admin's choice holds with the model on too."""
+    return ("Highlight these clubs, in this order, one short line each in the facts' words: " + ", ".join(picks)
+            + f". Then say there are {CLUBS_TOTAL} clubs in all and the rest are theirs to discover when they join "
+              "(warm and brief, e.g. see you on campus soon). Never list all of them. End with ONE question offering "
+              "club kinds or the full list.")
+
+
+NAMED_CLUBS_NOTE = ("Describe each club named here in one short line in the facts' words, then say they are among "
+                    f"SR University's {CLUBS_TOTAL} clubs and the rest are theirs to discover when they join (warm and "
+                    f"brief, e.g. see you on campus soon). End by asking if they'd like to see all {CLUBS_TOTAL} clubs.")
+
+EVENTS_NOTE = ("Highlight only 3-4 of these events, the ones that best fit what you know about this student; give "
+               "each one short line with its date as written. Then say there are 50+ events a year and the rest are "
+               "theirs to enjoy when they join (warm and brief). End with ONE question asking which event they'd like "
+               "to know more about.")
+
+
+def events_facts() -> str:
+    lines = []
+    for e in events():
+        when = _when(e)
+        lines.append(f"- {e['title']}" + (f" ({when})" if when else "") + (f": {e['summary']}" if e.get("summary") else ""))
+    return "SR University holds 50+ events every year. The events:\n" + "\n".join(lines)
 
 
 # ---- the verified texts ------------------------------------------------------------------------------------
@@ -350,11 +457,12 @@ def _events_text() -> tuple[str, list[str]]:
     if not evs:
         return ("SR University holds **50+ events every year**, cultural, technical and sports. Would you like to "
                 "know about campus life or the clubs?", [])
-    top = evs[:7]
+    top = evs[:4]
     lines = [_event_line(e) for e in top]
-    rest = [_short(e) for e in evs[7:]]
-    more = f"\n\nAlso: {', '.join(rest)}." if rest else ""
-    return ("SR University holds **50+ events every year**. The highlights:\n\n" + "\n".join(lines) + more
+    rest = [_short(e) for e in evs[4:7]]
+    more = (f"\n\n…plus {', '.join(rest)} and more, all yours to enjoy when you join. See you on campus soon!"
+            if rest else "\n\nThey're all yours to enjoy when you join. See you on campus soon!")
+    return ("SR University holds **50+ events every year**. A few highlights:\n\n" + "\n".join(lines) + more
             + "\n\nWhich event would you like to know more about?", [e["id"] for e in evs])
 
 
@@ -371,8 +479,9 @@ _LEADS = {
 }
 
 
-def answer(key: str, message: str = "") -> Answer:
-    ans = _answer(key, message)
+def answer(key: str, message: str = "", interest: str | None = None) -> Answer:
+    """`interest`: the student's programme (key or name), used to pick the clubs to highlight."""
+    ans = _answer(key, message, interest)
     lead = _LEADS.get(key) if _EVALUATIVE.search(message or "") else None
     if lead and key == "campus_life" and not re.search(r"\bboring\b", message or "", re.I):
         lead = None
@@ -383,7 +492,7 @@ def answer(key: str, message: str = "") -> Answer:
     return ans
 
 
-def _answer(key: str, message: str = "") -> Answer:
+def _answer(key: str, message: str = "", interest: str | None = None) -> Answer:
     evs = {e["id"]: e for e in events()}
     if key.startswith("event:"):
         e = evs.get(key[6:])
@@ -401,9 +510,17 @@ def _answer(key: str, message: str = "") -> Answer:
         return Answer(text, ["Yes, show other events", "Hostel life", "Clubs at SRU"], [e["id"]], options=True)
     if key == "events":
         text, ids = _events_text()
-        return Answer(text, [_short(x) for x in events()[:3]], ids)
+        return Answer(text, [_short(x) for x in events()[:3]], ids,
+                      facts=events_facts() if events() else "", note=EVENTS_NOTE if events() else "")
     if key == "clubs":
         club = find_club(message)
+        several = find_clubs(message) if not club_group(message) else []
+        if len(several) >= 2:                       # "I like coding and startups": each club that fits
+            rows = "\n".join(f"• **{c[1]}:** {c[3]}" for c in several[:4])
+            text = (f"These clubs match what you're looking for:\n\n{rows}\n\n…and more among SR University's {CLUBS_TOTAL} "
+                    "clubs, for you to discover when you join. See you on campus soon!\n\n"
+                    f"Would you like to see all {CLUBS_TOTAL} clubs?")
+            return Answer(text, ["Yes, show all clubs", "Events at SRU"], [], options=True, note=NAMED_CLUBS_NOTE)
         if club and not club_group(message):
             same = [c[1] for c in CLUBS if c[0] == club[0] and c[1] != club[1]][:4]
             more = CLUB_DETAILS.get(club[1])
@@ -425,8 +542,11 @@ def _answer(key: str, message: str = "") -> Answer:
                     "can tell you once you join. ")
         elif re.search(r"\b(?:join|register|sign\s+up|apply)\b.{0,20}\bclubs?\b", (message or "").lower()):
             lead = "Yes, students can join SR University's clubs. "
-        return Answer(lead + _CLUBS_TEXT, ["Tech clubs", "Culture & creativity clubs", "Sports & wellbeing clubs"], [],
-                      video_query="")
+        if _ALL_CLUBS.search(message or ""):           # "show all clubs": the full list, grouped
+            return Answer(lead + _CLUBS_TEXT, ["Tech clubs", "Culture & creativity clubs", "Sports & wellbeing clubs"],
+                          [], video_query="")
+        return Answer(lead + clubs_teaser(interest), _club_chips(interest), [], video_query="",
+                      facts=clubs_facts(lead), note=clubs_note([c[1] for c in featured_clubs(interest)]))
     if key == "sports":
         ids = [i for i in ("sports_day",) if i in evs]
         low = (message or "").lower()
@@ -508,7 +628,8 @@ def _answer(key: str, message: str = "") -> Answer:
             "• **Innovation:** the SRiX incubator, with 171+ startups and maker spaces\n"
             "• **Living:** a 170+ acre green campus and hostels with a 4,000-seat dining hall\n"
             "• **Support:** 24/7 medical help and counsellors\n\n"
-            "What would you like to explore: events, clubs, hostel life or sports?")
+            "There's a lot to discover when you join. What would you like to explore: events, clubs, hostel life "
+            "or sports?")
     return Answer(text, ["Events", "Clubs", "Hostel life", "Sports"], list(evs)[:6])
 
 
@@ -538,7 +659,8 @@ def recap(key: str, full: "Answer", message: str = "") -> "Answer":
     e.g. the mess timings or a cricket ground, keeps its own answer)."""
     if key in ("food", "sports") and full.text not in (_FOOD_TEXT, _SPORTS_TEXT):
         return full
-    if key == "clubs" and (find_club(message) or club_group(message) or _unknown_club(message)):
+    if key == "clubs" and (find_club(message) or club_group(message) or _unknown_club(message)
+                           or _ALL_CLUBS.search(message or "")):
         return full                                      # a specific club or group is a new question
     text, chips = _RECAPS.get(key, (None, None))
     if not text:

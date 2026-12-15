@@ -45,6 +45,12 @@ _COUNT_OR_YEARS = re.compile(r"\b\d{1,2}\s+(?:reasons?|things?|points?|questions
 _CONTEXT_ONLY = re.compile(
     r"^\W*(?:(?:hey|hi|hello|sir|madam|ok|so)\W+)*(?:i\s*(?:am|'?m)\s+(?:from|leaving|coming|moving|relocating|shifting)"
     r"\b[^?]*|hey|hi|hello)\W*$", re.IGNORECASE)
+# What the student likes or is into ("I like coding and startups", "I'm into music"): context for the question that
+# follows, not a question of its own (15 Dec 2026). A bare word right after it ("startups") belongs to it.
+_PREFERENCE = re.compile(
+    r"^\W*(?:(?:hey|hi|hello|ok|so|well)\W+)*(?:i\s+(?:really\s+|also\s+|mostly\s+)?(?:like|love|enjoy|prefer)|"
+    r"i\s*(?:am|'?m)\s+(?:really\s+)?(?:into|passionate\s+about|a\s+fan\s+of|good\s+at)|"
+    r"my\s+(?:hobby|hobbies|interests?|passion)\s+(?:is|are|include)?)\b[^?]*$", re.IGNORECASE)
 
 # States and big cities outside Telangana and Andhra Pradesh: the fee card's ₹15,000 concession for students from
 # other states is then worth mentioning (it is applied only after proof is verified).
@@ -60,8 +66,23 @@ _ASKS = re.compile(r"\b(?:give|tell|show|what|how|why|which|when|where|can|could
 
 
 def context_only(part: str) -> bool:
-    """A part that only gives context ("I am from Delhi", "hi") and asks nothing."""
-    return bool(_CONTEXT_ONLY.match(part or "")) and not _ASKS.search(part or "")
+    """A part that only gives context ("I am from Delhi", "hi", "I like coding") and asks nothing."""
+    return bool(_CONTEXT_ONLY.match(part or "") or _PREFERENCE.match(part or "")) and not _ASKS.search(part or "")
+
+
+def _questions(parts: list[str]) -> list[str]:
+    """The parts that ask something: context parts are dropped, and so are the bare words that continue a stated
+    preference ("I like coding" + "startups")."""
+    out, after_preference = [], False
+    for p in parts:
+        if context_only(p):
+            after_preference = bool(_PREFERENCE.match(p or ""))
+            continue
+        if after_preference and not _ASKS.search(p or "") and len((p or "").split()) <= 3:
+            continue
+        after_preference = False
+        out.append(p)
+    return out
 
 
 def from_other_state(text: str) -> bool:
@@ -84,7 +105,7 @@ def model_note(message: str) -> str | None:
     text = (message or "").strip()
     if not text or not _is_compound_query(text):
         return None
-    parts = [p for p in _fast_split(text) if not context_only(p)]
+    parts = _questions(_fast_split(text))
     if len(parts) < 2:
         return None
     listed = "; ".join(f"{i}) {p.strip()}" for i, p in enumerate(parts, 1))

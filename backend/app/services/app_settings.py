@@ -315,6 +315,10 @@ class ChatSettings(BaseModel):
                     "question out, the topic's next steps still show; none after a short reply such as thanks or "
                     "goodbye), 'questions_only' (only when SRU Buddy asks the student something, plus the answer "
                     "options of a step) or 'always' (after every answer).")
+    featured_clubs: list[str] = Field(
+        default_factory=list, max_length=6,
+        description="Clubs to highlight first when a student asks about clubs and their programme isn't known (names "
+                    "as on the official list of 39; empty: SRU Buddy's own mix). A student's programme picks its own.")
     welcome_tiles: list[WelcomeTile] = Field(
         default_factory=lambda: [WelcomeTile(**t) for t in DEFAULT_WELCOME_TILES],
         description="The Quick Start tiles under the opening welcome message, in order (at most 8).")

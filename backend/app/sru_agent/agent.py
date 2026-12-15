@@ -3217,14 +3217,18 @@ async def _run_turn(
                                 or conv_state.get("pending_concession") or conv_state.get("offer")
                                 or (conv_state.get(fee_journey.KEY) or {}).get("awaiting"))
             campus_key = campus_life.topic(message, waiting=step_waiting)
+            campus_msg = message
             if campus_key is None and conv_state.get("campus_offer") and _AFFIRM.match(message or "") \
                     and len((message or "").split()) <= 4:
                 campus_key = conv_state.get("campus_offer")      # "yes" to "Would you like to see the other events?"
+                if campus_key == "clubs":
+                    campus_msg = "show all 39 clubs"             # "yes" to "Would you like to see all 39 clubs?"
             if campus_key and _one_question(message, profile):
-                ans = campus_life.answer(campus_key, message)
+                ans = campus_life.answer(campus_key, campus_msg,
+                                         interest=conv_state.get("active_program") or profile.get("program_interest"))
                 told = list(conv_state.get("campus_told") or [])
                 if campus_key in told and not campus_key.startswith("event:"):
-                    ans = campus_life.recap(campus_key, ans, message)  # asked again: a short recap, not the same block
+                    ans = campus_life.recap(campus_key, ans, campus_msg)  # asked again: a short recap, not the same block
                 told = (told + [campus_key])[-20:]
                 campus_cards = []
                 carousel = campus_life.event_cards(ans.event_ids)
@@ -3244,8 +3248,9 @@ async def _run_turn(
                                                        active_topic="campus_life", campus_told=told)
                 async for ev in _reply(ans.text, message, session_id, conversation_id, client=client, history=history,
                                        profile=profile, conv_state=conv_state, cards=campus_cards, suggestions=ans.chips,
-                                       exact_chips=ans.options,
-                                       note="Answer only from these facts; do not add links or sources."):
+                                       exact_chips=ans.options, facts=ans.facts or None,
+                                       note=((ans.note + " ") if ans.note else "")
+                                       + "Answer only from these facts; do not add links or sources."):
                     yield ev
                 return
 

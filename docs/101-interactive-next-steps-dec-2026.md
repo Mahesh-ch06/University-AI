@@ -1,4 +1,4 @@
-# 101. Interactive replies and next steps: the plan, Phase 1 and Phase 2 (15 Dec 2026)
+# 101. Interactive replies and next steps: the plan, Phases 1-3 (15 Dec 2026)
 
 On 15 December 2026 the owner reported that after an informational answer ("Tell me about agriculture") there was no
 way forward: no question and no buttons. They asked for a next-step question with a few buttons after informational
@@ -103,3 +103,47 @@ Checked on the real model (synthetic student, no leads created):
 | I want to join → B.Tech → CSE | warm joining steps, programme then branch then goal |
 
 Tests: `backend/tests/test_warm_replies_dec2026.py`; the joining text pin in `test_conversation_logic_audit.py`.
+
+## Phase 3: clubs, events and campus answers that build curiosity
+
+The owner asked that a clubs answer not dump all the clubs: highlight 3 or 4, then invite the student to discover the
+rest when they join. Again, nothing is scripted to their examples: the highlights depend on what the student says and
+studies, and the model writes the reply from the verified club list.
+
+- **Clubs, general question** ("what clubs are there?"): "SR University has **39 student clubs**. A few you might
+  enjoy:" + 4 clubs + "…and 35 more across tech, culture, sports and business, for you to discover when you join. See
+  you on campus soon!", then one question with buttons (the student's group first, then "All 39 clubs").
+- **Which 4 clubs:** the student's programme decides (computing → Google Developers, AI & ML, Hackathon, Sangeetam;
+  business → Startup & Innovation, Finance, Marketing, Dance; design/arts → Designing and Branding, Photopedia,
+  Drama, Startup & Innovation). With no programme, the admin's **featured clubs** (new setting `featured_clubs`, up
+  to 6 names from the official list; unknown names are ignored), else Google Developers, AI & ML, Startup &
+  Innovation, Sangeetam. A Phase 5 admin screen will set it; until then it is set through the chat-settings API.
+- **Clubs the student names or likes** ("I like coding and startups, what clubs are there?"): each matching club
+  (Coding Club, Startup & Innovation Club) with its description, the invitation, and "Would you like to see all 39
+  clubs?" A "yes" opens the full list.
+- **Understanding fix (general):** what a student says they like or are into ("I like…", "I love…", "I'm into…", "my
+  hobby is…") is now context for their question, not a separate question. Before, "I like coding and startups, what
+  clubs are there?" was split into three "questions" and answered with general reasons to choose SRU.
+- **Full list on request** ("all clubs", "list of all 39 clubs") and a single club, a group or a club that isn't on the
+  official list (for example chess) answer as before.
+- **Events:** the top 4 highlights, "…plus {3 more} and more, all yours to enjoy when you join. See you on campus
+  soon!", then "Which event would you like to know more about?" with the event photo cards.
+- **The count is 39** (the official figure). The verified list names 38 clubs, so the answer never counts the list.
+- **With the model on** (admin "AI answers"), the model writes from the full verified club list and is told to
+  highlight the same clubs as above (so the programme fit and the admin's featured clubs still hold), then invite the
+  student; the answer check still rejects unverified numbers, and the fixed text above is the fallback.
+
+Checked on the real model with AI answers on (synthetic student, no leads created):
+
+| Student says | Reply (short) |
+| --- | --- |
+| what clubs are there? | 39 clubs; Google Developers, AI & ML, Startup & Innovation, Sangeetam; "see you on campus soon"; buttons |
+| I love music and photography. Which clubs can I join? | Sangeetam and Photopedia, the invitation, "Would you like to see all 39 clubs?" |
+| Tell me about BBA → what clubs can I join? | Startup & Innovation, Finance, Marketing, Dance; Business clubs button first |
+| I like coding and startups, what clubs are there? | Coding Club and Startup & Innovation Club (before: general reasons to choose SRU) |
+| what events happen at SRU | 50+ events, 4 highlights with dates, the invitation, event photo cards |
+| is there a dance club → yes | the Dance Club, then the full list of 39 |
+
+Tests: `backend/tests/test_curious_campus_dec2026.py` (teaser, programme fit, featured clubs, full list, named and
+liked clubs, stated interests as context, events, campus overview, the "yes" after a club answer).
+
