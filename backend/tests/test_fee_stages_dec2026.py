@@ -10,13 +10,10 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timedelta, timezone
 
-import pytest
-
 from app.sru_agent import details_forms, fee_journey, fee_plan, fees
 from tests.fee_stage_cards import fee_card
 from tests.test_v411_fee_evaluation_agent import STEPS, _chat, model  # noqa: F401
 
-pytestmark = pytest.mark.asyncio
 
 NON_AC_4 = "Non-AC 4-sharing (₹1,20,000)"
 FINAL = STEPS + [fee_journey.NONE_APPLY, NON_AC_4]          # 870/1000 (87%): 25% slab, Non-AC 4-sharing hostel
