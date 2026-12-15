@@ -314,4 +314,14 @@ ok(findByClass(vp.host, "backdrop").length === 1, "A backdrop element exists beh
 ok(/\.open-mobile \.backdrop\{display:block;position:fixed[^}]*background:#fff/.test(vpStyle), "…shown in white on phones while the chat is open");
 ok(/\.backdrop\{display:none\}/.test(vpStyle), "…and hidden otherwise");
 
+// (4) 15 Dec 2026: on phones the chat fills the screen at the highest z-index, so every pop-up opened from it must
+// sit at that z-index too (later in the page = on top). At 1000-1200 the fee calculator and the "Register online"
+// preview opened unseen behind the chat and every tap landed on the chat underneath.
+const chatCss = fs.readFileSync(path.resolve("src/pages/ChatPage.css"), "utf8");
+const phoneTop = chatCss.match(/((?:\.[\w-]+,\s*)*\.[\w-]+)\s*\{\s*z-index:\s*2147483647\s*!important;\s*\}/g) || [];
+for (const overlay of ["scholarship-modal-backdrop", "share-modal-backdrop", "lead-modal-backdrop", "ap-backdrop"]) {
+  const onTop = phoneTop.some((rule) => rule.split("{")[0].split(",").map((sel) => sel.trim()).includes(`.${overlay}`));
+  ok(onTop, `On phones .${overlay} sits above the full-screen chat`);
+}
+
 console.log(`widget: all ${passed} checks passed.`);
