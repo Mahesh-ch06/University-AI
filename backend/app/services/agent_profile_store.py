@@ -113,7 +113,8 @@ async def load_history(session_id: str, conversation_id: str) -> list:
         if owner != session_id:
             return []  # never read another student's conversation
         messages = await conversation_service.get_recent_messages(db, conv_uuid, limit=12)
-    return [{"role": "user" if m["role"] == "user" else "model", "text": m["content"]}
+    return [{"role": "user" if m["role"] == "user" else "model", "text": m["content"],
+             **{k: v for k, v in (m.get("metadata") or {}).items() if k in ("applicant", "scenario") and v}}
             for m in messages if m.get("content")]
 
 

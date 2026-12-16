@@ -78,14 +78,21 @@ async def reply_context(session_id: str, conversation_id, message_id) -> dict:
     cards = [c for c in (m.metadata_ or {}).get("cards") or [] if isinstance(c, dict) and c.get("type") in _FEE_CARDS]
     # docs/99: a later stage of the same calculator snapshot (schedule, breakdown) is the same estimate, not a newer one
     own = {(c.get("data") or {}).get("snapshot_id") for c in cards} - {None}
+    scope = (cards[0].get("data") or {}) if cards else (m.metadata_ or {})
+    owner = scope.get("applicant", "self")
+    scenario = bool(scope.get("scenario"))
     newer_estimate = any(
         any(isinstance(c, dict) and c.get("type") in _FEE_CARDS
+            and (c.get("data") or {}).get("applicant", "self") == owner
+            and not (c.get("data") or {}).get("scenario")
             and (c.get("data") or {}).get("snapshot_id") not in own
             for c in (later.metadata_ or {}).get("cards") or [])
         for later in msgs[idx + 1:] if later.role == "assistant")
     return {"message_id": str(m.id), "role": m.role, "text": (m.content or "")[:1500],
             "fee_cards": [_card_brief(c) for c in cards][:2],
-            "is_latest_estimate": bool(cards) and not newer_estimate}
+            **({"applicant": owner} if scope.get("applicant") else {}),
+            **({"scenario": True} if scenario else {}),
+            "is_latest_estimate": bool(cards) and not (newer_estimate or scenario)}
 
 
 async def check_edit(session_id: str, conversation_id, message_id, snapshot: dict | None) -> dict:

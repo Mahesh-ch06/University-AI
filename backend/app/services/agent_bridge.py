@@ -227,6 +227,7 @@ async def agent_turn_logger(
                     answer,
                     model=agent_config.AGENT_MODEL,
                     metadata={
+                        **{k: v for k, v in (user_metadata or {}).items() if k in ("applicant", "scenario") and v},
                         "tools_used": tools_used,
                         "cards": cards or [],
                         "suggestions": suggestions or [],
