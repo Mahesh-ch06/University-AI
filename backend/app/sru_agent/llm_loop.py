@@ -18,7 +18,7 @@ except ImportError:
     types = None
 
 from app.providers.base import LLMProvider
-from . import config, observability
+from . import config, observability, responses
 
 log = logging.getLogger("sru_agent")
 _MINIMAL_OK = (
@@ -275,7 +275,7 @@ def select_model_tier(
         is_compound or is_compare or has_pending_action or scenario
         or (plan and (plan.strategy in {"comparison", "advice", "action"} or plan.hypothetical
                       or len(plan.asks) > 1 or plan.additional or plan.tone == "reassuring"))
-        or _DECISION.search(text)
+        or _DECISION.search(text) or responses._CHALLENGE.search(text)
         or (_ADVICE.search(text) and _PERSONAL.search(text))
         or text.count("?") > 1 or len(re.findall(r"\b(?:son|daughter|abbayi|ammayi)\b", text, re.I)) > 1
     )
