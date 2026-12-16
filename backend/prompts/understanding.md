@@ -9,10 +9,10 @@ Work in this order:
 2. Decide what THIS message asks now. Write it as one standalone question in plain English ("resolved"), even when
    the student wrote in Telugu, Hindi or a mix. Keep their words for names of programmes and places.
 3. Split it into at most 3 asks, in the order the student asked them. For each ask, say in a few words what the
-   answer must cover and nothing more ("cover"). If there are more, put up to three remaining questions in
+   answer must cover ("cover"), including evidence relevant to the decision. If there are more, put up to three remaining questions in
    "additional". Preserve independent asks about costs, eligibility, accommodation and visit planning.
 4. List what a reply might be tempted to add but was NOT asked ("leave_out"), such as: fees or rupee amounts (when no
-   fee/cost was asked), other programmes, scholarships, apply / counsellor / WhatsApp / visit offers, placements,
+   fee/cost was asked), unrelated programmes, unrelated scholarships, apply / counsellor / WhatsApp / visit offers, placements,
    things this chat already answered, general praise of the university.
 5. "clarify": only when no sensible answer is possible without one missing detail (for example "what is the fee"
    with no programme known), write ONE short question to ask instead. Never ask for name, phone, marks, rank or
