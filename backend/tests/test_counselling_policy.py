@@ -13,6 +13,7 @@ from tests.test_applicant_context import chat
 
 
 @pytest.mark.parametrize("question", [
+    "Why is SRU bad?", "Is this college a waste of money?", "Is SRU’s reputation poor?",
     "Worth it?", "Will everyone get 51 LPA?", "Worth the cost?", "Why SRU instead of KITSW?",
     "I'm worried about placements", "Is my daughter safe?", "What if I get 52%?",
     "Can I join with BiPC?", "Fees too expensive", "SRU lo placements nijanga baguntaya?",
@@ -232,3 +233,33 @@ async def test_hypothetical_wa_and_unknown_application_never_become_actions():
     ctx = {"preview": True, "profile": {}}
     assert (await tools.run_tool("share_fee_estimate", {}, ctx))["status"] == "preview_only"
     assert (await tools.run_tool("request_counsellor_callback", {}, ctx))["status"] == "preview_only"
+
+
+@pytest.mark.parametrize("question", [
+    "What CGPA do I need to sit for placements?",
+    "What GPA is required for campus recruitment?",
+    "Can I get a placement with a backlog?",
+    "Placements ki minimum CGPA entha?",
+])
+async def test_placement_requirements_keep_general_and_top_recruiter_rules_together(question):
+    model = Recorder([_text("Check the recruitment criteria for your drive.")])
+    events = [e async for e in agent.run_agent(question, uuid.uuid4().hex, "c", client=model,
+                                               source="typed", require_contact_details=True)]
+    assert events[-1]["type"] == "done"
+    prompt = model.prompts[0]
+    assert "05_career_and_placement_policy.md" in prompt
+    assert all(term in prompt for term in ("general campus placements", "6.0", "Top Recruiters", "7.5", "no active backlogs"))
+
+
+@pytest.mark.parametrize("question", ["And the average?", "What is the average package?", "Average salary entha?"])
+async def test_placement_average_keeps_both_sources_in_view(question):
+    query = agent._contextual_query(question, active_topic="placements")
+    context = await agent._hybrid_handbook_context(query)
+    assert "11_official_website_facts_nov2026.md" in context
+    assert all(term in context for term in ("website shows", "6.5 LPA", "admissions presentation", "6 LPA"))
+
+
+def test_grades_and_averages_on_other_topics_do_not_pull_in_placement_rules():
+    for question in ("How do I convert CGPA to percentage?", "What is the average hostel fee?"):
+        query = agent._contextual_query(question, active_topic="placements")
+        assert "general campus placements" not in query and "graduating engineering disciplines" not in query
