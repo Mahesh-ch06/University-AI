@@ -1,14 +1,15 @@
 import React, { lazy, Suspense, useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { ChatAdStrip } from "../components/CampusCards";
-import MessageBubble, { FEE_CARD_TYPES } from "../components/MessageBubble";
+import MessageBubble from "../components/MessageBubble";
 import ChatLeadForm from "../components/ChatLeadForm";
 import WelcomeBackPanel, { type WelcomeBackStatus } from "../components/WelcomeBackPanel";
 import { describeGap } from "../utils/timeAgo";
 import {
   choiceStillOffered,
   editableMessage,
-  feeSnapshotOf,
-  isFeeOutdated,
+  applicationFee,
+  latestFeesByApplicant,
+  outdatedForApplicant,
   isSavedMessage,
   replyPreviewFor,
   type LaterChoice,
@@ -803,24 +804,15 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     ? shownMessages.slice(-visibleMessageCount)
     : shownMessages;
 
-  // The newest message with a fee result: fee cards in earlier messages are marked outdated (v4.15.0).
-  const latestFeeMsg = (() => {
-    for (let i = messages.length - 1; i >= 0; i -= 1) {
-      if ((messages[i].cards || []).some((c: any) => FEE_CARD_TYPES.has(c?.type))) return messages[i];
-    }
-    return null;
-  })();
-  const latestFeeMsgId = latestFeeMsg?.id ?? null;
-  // docs/99: the fee stages are views of one snapshot, so stage 1 is not outdated when stage 2 follows it
-  const latestFeeSnapshot = feeSnapshotOf(latestFeeMsg);
+  const latestFees = useMemo(() => latestFeesByApplicant(messages), [messages]);
 
   // Online application preview: offered after a fee card (a pop-up once per tab, then the button under the card)
   const [applyPreviewOn] = useState(() => applicationPreviewEnabled());
   const [applyPreview, setApplyPreview] = useState<{ card: any; from: "popup" | "button" } | null>(null);
   const [applyDone, setApplyDone] = useState(() => loadPreviewApplication()?.step === "done");
   const applyCtaFor = (msg: MessageData) => {
-    if (!applyPreviewOn || msg.id !== latestFeeMsgId) return null;
-    const card = (msg.cards || []).find((c: any) => FEE_CARD_TYPES.has(c?.type));
+    if (!applyPreviewOn || msg.id !== latestFees.get("self")?.id) return null;
+    const card = (msg.cards || []).find(applicationFee);
     return card ? { done: applyDone, onClick: () => setApplyPreview({ card, from: "button" }) } : null;
   };
 
@@ -1244,7 +1236,8 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
           triggerConfetti();
         }
 
-        const rawCards = data.cards?.length ? data.cards : accumulatedCards;
+        // An empty final list is authoritative too. Never resurrect a filtered or gated card.
+        const rawCards = Array.isArray(data.cards) ? data.cards : accumulatedCards;
         const finalCards = deduplicateCards(rawCards);
 
         // v4.17.1 Edit: replay the next earlier button choice if this answer still offers it
@@ -1320,7 +1313,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
         }
 
         // Application preview: a new fee card brings the registration offer (once per tab; "Not now" stops it)
-        const feeCard = finalCards.find((c: { type?: string }) => FEE_CARD_TYPES.has(c?.type || ""));
+        const feeCard = finalCards.find(applicationFee);
         if (applyPreviewOn && feeCard && !offerDismissed() && loadPreviewApplication()?.step !== "done") {
           window.setTimeout(() => {
             if (!stale()) setApplyPreview((open) => open || { card: feeCard, from: "popup" });
@@ -1628,7 +1621,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
                   suggestionLabels={msg.suggestion_labels}
                   flow={msg.flow}
                   messageId={msg.id}
-                  feeOutdated={isFeeOutdated(msg, latestFeeMsgId, latestFeeSnapshot)}
+                  feeOutdated={outdatedForApplicant(msg, latestFees)}
                   applyCta={applyCtaFor(msg)}
                   conversationId={activeConvId}
                   sessionId={sessionId}
@@ -2181,7 +2174,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
                       suggestionLabels={msg.suggestion_labels}
                       flow={msg.flow}
                       messageId={msg.id}
-                      feeOutdated={isFeeOutdated(msg, latestFeeMsgId, latestFeeSnapshot)}
+                      feeOutdated={outdatedForApplicant(msg, latestFees)}
                   applyCta={applyCtaFor(msg)}
                       conversationId={activeConvId}
                       sessionId={sessionId}
