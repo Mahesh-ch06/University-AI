@@ -50,6 +50,9 @@ async def _with_topic_videos(message: str, text: str, cards: list, session_id: s
     another path keep to the same rule unless the student asked for videos: never a video or a video topic the
     chat has already shown (Dec 2026: hostel follow-ups showed the same hostel videos again)."""
     from app.services import video_service
+    from . import card_budget
+    if card_budget.focused(message) and not video_service.is_explicit_video_query(message or ""):
+        return card_budget.relevant(cards, message)
 
     types = {c.get("type") for c in cards if isinstance(c, dict)}
     explicit = video_service.is_explicit_video_query(message or "")

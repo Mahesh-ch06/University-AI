@@ -172,11 +172,67 @@ def _handbook_context(query: str) -> str:
         return ""
     top = max(f.get("score", 0) for f in sorted_found) or 1.0
     parts = [
-        _passage_block(f["title"].split(" > ")[-1], f.get("source") or "SR University handbook", f["text"][:550])
+        _passage_block(f["title"].split(" > ")[-1], f.get("source") or "SR University handbook", _excerpt(f["text"], query))
         for f in sorted_found
         if f.get("score", 0) >= 0.40 * top or len(sub_questions) > 1
     ]
     return "\n\n".join(parts)
+
+
+def _excerpt(text: str, query: str, limit: int = 550) -> str:
+    """Keep a contiguous, attributed window around the strongest matching line, including qualifiers."""
+    if len(text) <= limit:
+        return text
+    tokens = set(knowledge._tokens(query))
+    if not tokens:
+        return text[:limit]
+    best, start = 0, 0
+    for line in re.finditer(r"[^\n]+", text):
+        words = set(knowledge._tokens(line.group()))
+        # Prefix matching covers abbreviations e.g. gym/gymnasium without expanding the token budget.
+        score = sum(1 / (1 + knowledge._doc_freq.get(w, 0)) for w in words
+                    if w in tokens or any(len(t) >= 3 and w.startswith(t) for t in tokens))
+        if score > best:
+            best, start = score, line.start()
+    if start < limit and text.find("\n", start, limit) != -1:
+        return text[:limit]
+    first = max(0, min(start, len(text) - limit))
+    if first and first < start:
+        first = text.rfind("\n", first, start) + 1 or first
+    return text[first:first + limit]
+
+
+def recover_passage(query: str, passages: str, resolved: str = "") -> str:
+    """At most one local lookup for missing concepts. Keep the existing budget and source IDs."""
+    target = (resolved or query)[:300]
+    if not target or _is_fee_schedule_passage({"text": target}):
+        return passages
+    words = set(knowledge._tokens(target))
+    seen = set(knowledge._tokens(passages))
+    missing = [w for w in sorted(words - seen) if len(w) >= 4 and w in knowledge._doc_freq and not w.isdigit()]
+    if passages and not missing:
+        return passages
+    if not passages and not resolved:
+        return passages
+    anchors = [w for w in sorted(words & seen) if len(w) > 2 and not w.isdigit()]
+    search = " ".join(missing[:5] + anchors[:2]) if passages else target
+    results = _filter_fee_passages(knowledge.search(search, k=4, min_score=1.0), query)
+    blocks = passages.split("\n\n[") if passages else []
+    screened = ai_guard.screen_passages(results, "handbook")
+    # An explicit limitation from the same document is stronger than a second overview.
+    screened.sort(key=lambda h: not ((h.get("source") or "") in passages and
+                  re.search(r"not stated|not covered|limitations?|exceptions?", h.get("title", ""), re.I)))
+    for hit in screened:
+        excerpt = _excerpt(hit["text"], search)
+        matched = set(knowledge._tokens(excerpt))
+        if passages and (not matched.intersection(missing) or not (matched & (words & seen) or (hit.get("source") and hit["source"] in passages))):
+            continue
+        if excerpt in passages:
+            continue
+        found = _passage_block(hit["title"].split(" > ")[-1], hit.get("source") or "SR University handbook", excerpt)
+        # No extra model request. At most one secondary passage, replacing the lowest ranked of three.
+        return "\n\n".join(p for p in ("\n\n[".join(blocks[:2]), found) if p)
+    return passages
 
 
 def _passage_block(title: str, source: str, text: str) -> str:
@@ -244,6 +300,6 @@ async def _hybrid_handbook_context(query: str) -> str:
         return ""
     return "\n\n".join(
         _passage_block((f.get("title") or "SRU Document").split(" > ")[-1],
-                       f.get("source") or "SR University knowledge base", (f.get("text") or "")[:550])
+                       f.get("source") or "SR University knowledge base", _excerpt(f.get("text") or "", query))
         for f in ranked
     )

@@ -28,6 +28,7 @@ sr sru university campus student students have has had not no yes
 
 # Words students use -> words the handbook uses. Applied to the QUESTION only.
 _SYNONYMS = {
+    "visa": ["transfer", "credits"],
     "fees": ["fee"], "fess": ["fee"], "cost": ["fee", "tuition"], "price": ["fee"], "tuition": ["fee"],
     "scholarships": ["scholarship"], "scholorship": ["scholarship"], "concession": ["scholarship", "concessions"],
     "discount": ["scholarship"], "waiver": ["scholarship"],
@@ -63,7 +64,7 @@ _SYNONYMS = {
     "attendance": ["detention", "condonation"], "backlog": ["supplementary", "examination"],
     "exam": ["examination"], "exams": ["examination"], "grading": ["cgpa", "grade"],
     "phd": ["ph.d", "doctoral", "research"], "abroad": ["international", "iep"], "foreign": ["international"],
-    "gym": ["sports", "fitness"], "library": ["library"], "wifi": ["wi-fi"], "laundry": ["laundry"],
+    "gym": ["gymnasium", "sports", "fitness"], "library": ["library"], "wifi": ["wi-fi"], "laundry": ["laundry"],
     "refund": ["refund", "withdrawal"], "cancel": ["refund", "withdrawal"], "loan": ["loan", "bank"],
     "branches": ["programs", "b.tech"], "courses": ["programs"], "course": ["program"],
     "cse": ["computer", "science"], "aiml": ["ai", "ml"], "eligibility": ["eligible", "minimum"],

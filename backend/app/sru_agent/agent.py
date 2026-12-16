@@ -32,7 +32,7 @@ except ImportError:
     genai = None
     types = None
 
-from . import affordability, ai_guard, config, details_forms, dialogue, eligibility, journey, faculty, fee_flow, fee_intake, fee_parts, fees, followups, hostel, intents, knowledge, memory, responses, tools
+from . import admission_answers, applicants, card_budget, affordability, ai_guard, config, details_forms, dialogue, eligibility, journey, faculty, fee_flow, fee_intake, fee_parts, fees, followups, hostel, intents, knowledge, memory, responses, tools
 from app.services import card_service, video_service
 from .lingo import localize as lingo_localize, normalize as lingo_normalize, quality as lingo_quality
 from . import campus_life, citations, conduct, programme_catalogue, education_loans, language, names, language_turn, compound, library, fact_service, fee_coordinator, fee_journey, fee_plan, llm_loop, observability, policy_engine, policy_models, policy_service, postprocess, semantic_router, structured_flows, suggestion_policy, tool_runner, understanding
@@ -563,6 +563,7 @@ async def _say(text, message, session_id, conversation_id, used=(), cards=(), su
                                                   _TURN_TRANSLATOR.get()))[0]
         except Exception:
             log.exception("fixed reply not localised")
+    cards = card_budget.relevant(cards, message)
     for c in cards:
         yield {"type": "card", "card": c}
     t_started = _TURN_STARTED.get()
@@ -897,6 +898,15 @@ async def _small_talk_reply(kind: str, message, session_id, conversation_id, *, 
     """A greeting, thanks, "how are you", "bye", "who are you": written by the model for this conversation (no
     greeting bank). Without the model (or when no_llm=True): one plain line (_SMALL_TALK_FALLBACK)."""
     text = None
+    # Honour the same supplied provider as a regular answer. A local adapter can be usable
+    # without a Gemini key. Never acquire the default provider for a no-model turn.
+    if not no_llm and client is None and get_client is not _DEFAULT_GET_CLIENT:
+        from app.services import app_settings
+        if app_settings.get("ai_answers"):
+            try:
+                client = get_client()
+            except Exception:
+                log.debug("Small talk adapter unavailable")
     if not no_llm and _use_model(client):
         brief = "REPLY BRIEF: " + _SMALL_TALK_BRIEFS.get(kind, _SMALL_TALK_BRIEFS["greeting"])
         text = await _model_words(brief, message, session_id, history=history, profile=profile,
@@ -1701,6 +1711,9 @@ def fees_num(v) -> str:
 async def _sync_marks(message: str, session_id: str, conversation_id, profile: dict, conv_state: dict) -> dict:
     """Read marks given in this message and make them the only marks on file (see above). Returns the profile."""
     _MARKS_NOTE.set("")
+    if re.search(r"\d\s*%\s*(?:merit |academic )?(?:scholarship|waiver|discount|concession)|"
+                 r"(?:scholarship|waiver|discount|concession)\s+(?:of |is )?\d+\s*%", message or "", re.I):
+        return profile  # a slab or concession percentage is not an exam result
     d = fee_intake.parse_details(message or "")
     new_raw, new_max, new_pct = d.get("raw_marks"), d.get("max_marks"), d.get("percent")
     if (new_raw is None and new_pct is None) or d.get("jee_percentile") is not None or d.get("eapcet_rank") is not None:
@@ -2194,6 +2207,7 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
 
     home_state: a submission of the home state form (docs/74): {"choice": "select"|"later"|"change",
     "state_code": ...}. After every answer, hostel.after_turn may add the home state form or the Home Away card."""
+    applicants.close()
     home_state = kwargs.pop("home_state", None)
     writer = _hostel_writer(kwargs.get("client"))
     # docs/75: the reply language and script of this turn, resolved once and used by everything it writes
@@ -2216,9 +2230,13 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
             log.exception("home state form check skipped")
     try:
         if home_state:
+            stored = await memory.get_conversation_state(session_id, conversation_id)
+            if stored.get("active_applicant"):
+                applicants.start("", session_id, conversation_id, await memory.get_profile(session_id), stored, form=True)
             async for ev in _home_state_turn(home_state, message, session_id, conversation_id, writer):
                 if isinstance(ev, dict) and ev.get("type") == "done":
                     ev = await _localized_done(ev, turn_lang, translate)
+                    await memory.finish_applicant_turn(session_id, conversation_id)
                 yield ev
             return
         fee_lock = {"on": False}
@@ -2235,7 +2253,9 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                         yield {"type": "card", "card": form}
                 ev = await _checked_chips(ev, message, session_id, conv)
                 try:
-                    extra = await hostel.after_turn(ev, message, session_id, conv, writer=writer)
+                    view = applicants.current(session_id, conv)
+                    extra = [] if (view and view.temporary) else await hostel.after_turn(
+                        ev, message, session_id, conv, writer=writer)
                 except Exception:
                     log.exception("hostel personalization skipped")
                     extra = []
@@ -2247,9 +2267,18 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                     ev["cards"] = list(ev.get("cards") or []) + extra
                 ev = await _language_checked(ev, turn_lang, translate, session_id, conv)
                 ev = await _script_repaired(ev, turn_lang, translate, session_id, conv)
+                if view:
+                    ev["_applicant_scope"] = {"applicant": view.person, "scenario": bool(view.scenario or view.clarify)}
+                    for card in ev.get("cards") or []:
+                        if details_forms.is_fee_card(card) and isinstance(card.get("data"), dict):
+                            card["data"] = {**card["data"], "applicant": view.person, "scenario": view.temporary}
+                    # Public settings always describe the contact, never a child or a simulation.
+                    ev.pop("profile", None)
+                await memory.finish_applicant_turn(session_id, conv)
                 ev = await _localized_done(ev, turn_lang, translate)
             yield ev
     finally:
+        applicants.close()
         language_turn.set_current(None)
         _TURN_TRANSLATOR.set(None)
         _FEE_LOCK.set(None)
@@ -2334,7 +2363,7 @@ def _understander(client=None):
     return call
 
 
-async def _understanding_note(task, telemetry=None) -> str | None:
+async def _answer_plan(task, telemetry=None) -> understanding.Understanding | None:
     """The finished understanding plan as a prompt note (docs/90), or None. How the message was read (shape, number
     of asks, clarify, end) and how long the answer waited for the plan go on the turn's telemetry; no text."""
     if task is None:
@@ -2349,10 +2378,10 @@ async def _understanding_note(task, telemetry=None) -> str | None:
         plan = None
     if telemetry is not None:
         telemetry.understanding = (
-            {"shape": plan.shape, "asks": len(plan.asks), "clarify": bool(plan.clarify), "end_with": plan.end_with}
+            {"shape": plan.shape, "asks": len(plan.asks) + len(plan.additional), "clarify": bool(plan.clarify), "end_with": plan.end_with}
             if plan is not None else {"skipped": True})
         telemetry.understanding["wait_ms"] = round((time.perf_counter() - waited) * 1000, 1)
-    return understanding.render(plan)
+    return plan
 
 
 def _language_meta(res) -> dict | None:
@@ -2552,16 +2581,38 @@ async def _run_turn(
                                         "response_mode": "deterministic"}):
             yield ev
         return
+    # A typed mobile may finish a held what-if question. Resolve the held question BEFORE any
+    # academic sync, while the contact gate still receives the real, unmodified contact message.
+    if not form and not reply_context:
+        message = applicants.resume_rank(message, conv_state)
+    topic = message
+    held = conv_state.get("gate_pending") if require_contact_details and not form else None
+    if held and (phone := tools.find_phone(message)) and _only_contact_details(
+            message, intents.extract_name(message, bare_ok=True), phone):
+        topic = held
+    view = applicants.start(topic, session_id, conversation_id, profile, conv_state, source=source,
+                            form=bool(form), switch=_switch_target_program(topic), reference=reply_context)
+    if view:
+        profile, conv_state, history = view.profile, view.state, view.history(history)
+        if view.clarify:
+            _MARKS_NOTE.set("")
+            async for ev in _say(view.clarify, message, session_id, conversation_id, plain=True, resume=False):
+                yield ev
+            return
     try:
-        profile = await _sync_conversation_scope(message, session_id, conversation_id, profile, conv_state, source=source)
+        profile = await _sync_conversation_scope(topic, session_id, conversation_id, profile, conv_state, source=source)
     except Exception:
         log.exception("scope sync failed for session %s", (session_id or "")[:8])
     try:
-        profile = await _sync_marks(message, session_id, conversation_id, profile, conv_state)
+        profile = await _sync_marks(topic, session_id, conversation_id, profile, conv_state)
     except Exception:
         log.exception("marks sync failed for session %s", (session_id or "")[:8])
+    if view:
+        profile = await applicants.capture(topic, view, profile, conv_state)
+        if view.temporary:
+            _MARKS_NOTE.set("")
     ctx = {"session_id": session_id, "conversation_id": conversation_id, "profile": profile, "message": message,
-           "conv_state": conv_state, "history": history, "source": source}   # conv_state / history: for the counsellor's case summary
+           "conv_state": conv_state, "history": history, "source": source, "preview": bool(view and view.temporary)}   # conv_state / history: for the counsellor's case summary
     natural_name = _natural_first_name(profile, history)
     # True while the contact gate is waiting on this conversation (set whenever the gate asks; cleared once both
     # details are on file). Read by the gate below and by the callback flow further down.
@@ -2602,7 +2653,9 @@ async def _run_turn(
         # Dec 2026 (owner's rule, docs/85): questions are answered without any details first; the chat asks the name
         # itself after a couple of answers. Only a question about fees, scholarships or concessions needs the
         # mobile number: no fee details are given until one is on file (the tools and the final cards check too).
-        fee_ask = details_forms.needs_phone(message)
+        fee_ask = details_forms.needs_phone(message) or bool(
+            view and view.scenario and conv_state.get("active_program") and re.search(r"%|rank|marks?", message, re.I)
+            and not re.search(r"eligib|qualify", message, re.I))
         ctx["fee_needs_phone"] = not existing_phone
         lock = _FEE_LOCK.get()
         if lock is not None:
@@ -2617,7 +2670,7 @@ async def _run_turn(
             await memory.update_conversation_state(session_id, conversation_id, gate_pending=None)
             ctx["profile"] = profile
             natural_name = _natural_first_name(profile, history)
-            message = gate_pending
+            message = ctx["message"] = gate_pending
         elif existing_phone and gate_pending:
             # The number arrived through the contact form and the question came again with it (or the student
             # asked something new): it is answered now, so a later "hi" does not repeat the old question.
@@ -2642,6 +2695,26 @@ async def _run_turn(
             # The student moved on without adding the number ("Not now"): the held fee question is dropped.
             conv_state["gate_pending"] = None
             await memory.update_conversation_state(session_id, conversation_id, gate_pending=None, gate_asked=False)
+
+    if view and view.pending_rank:
+        async for ev in _say("Is that an EAPCET rank or a JEE Main rank?", message, session_id, conversation_id,
+                             plain=True, resume=False, suggestions=["EAPCET", "JEE Main"], exact_chips=True):
+            yield ev
+        return
+
+    # Restore an interrupted intake or answer linked admissions questions from one verified snapshot.
+    if (source == "typed" or (view and view.scenario and view.original_state.get("rank_question"))) and not (
+            form or reply_context or ctx.get("fee_needs_phone")):
+        result = admission_answers.resolve(message, profile, conv_state, view)
+        if result:
+            if result.get("state") and not (view and view.temporary):
+                await memory.update_conversation_state(session_id, conversation_id, fee_eval=result["state"],
+                                                       active_program=result["state"].get("program"), active_topic="fee")
+            async for ev in _say(result["text"], message, session_id, conversation_id, profile=profile,
+                                 cards=result.get("cards") or [], suggestions=result.get("chips") or [],
+                                 exact_chips=True, plain=True, resume=False):
+                yield ev
+            return
 
     rewritten = False   # the message was rewritten from a form / "use my saved details" (a structured turn)
     # ---- Academic details form submitted: validate, store as this conversation's details, then continue as
@@ -2749,7 +2822,7 @@ async def _run_turn(
     # keyword or phrase decides what a typed question means. The fixed flows below run only for STRUCTURED
     # turns: a button / chip / card the bot itself offered, a submitted form, or an answer to the question the
     # bot has just asked (see _structured_turn). Fee amounts still come only from the fee engine (tools).
-    structured = None if reply_context else _structured_turn(source, rewritten, conv_state, message, step_answer,
+    structured = None if reply_context or (source == "typed" and view and view.scenario) else _structured_turn(source, rewritten, conv_state, message, step_answer,
                                                              dlg_busy)
     model_first = structured is None
     # ---- Deterministic fast-path before model_first (Phase 2: 0 LLM calls for small talk, quick_facts, contact/apply)
@@ -2769,7 +2842,7 @@ async def _run_turn(
                 history=history, profile=profile, conv_state=conv_state,
                 # v4.19.2: mid-conversation small talk is written by the model with the history ("Hi" then "Hello"
                 # got the same fixed line); only the very first greeting uses the quick template.
-                suggestions=fast_chips, no_llm=not history,
+                suggestions=fast_chips, no_llm=not history, client=client,
             ):
                 yield ev
             return
@@ -2836,7 +2909,7 @@ async def _run_turn(
                 },
             })
         off_card = programme_catalogue.not_on_card(message)
-        named_prog = None if (is_compare_pair or off_card) else fees.find_program(message)  # context for the model, never an answer by itself
+        named_prog = None if (is_compare_pair or off_card) else (_switch_target_program(message) or fees.find_program(message))  # context for the model, never an answer by itself
         if named_prog:
             st_upd = {}
             named_lvl = fees.program_level(named_prog)
@@ -4701,7 +4774,7 @@ async def _run_turn(
     use_faq_cache = (client is None and get_client is _DEFAULT_GET_CLIENT) or getattr(client, "enable_faq_cache", False)
     faq_key = (
         memory.faq_cache_key(message, ctx.get("profile"), conv_state, has_history=bool(history))
-        if (model_first and use_faq_cache and not reply_context)   # a reply is about ITS message: never cached
+        if (model_first and use_faq_cache and not reply_context and not view)   # a reply is about ITS message: never cached
         else None
     )
     if faq_key:
@@ -4776,6 +4849,8 @@ async def _run_turn(
         clean_seg = text_seg.strip()
         return strip_unasked_fee_mentions(clean_seg) != clean_seg
 
+    plan = None
+    repeated = False
     try:
         if link["fixed"] is None and get_client is not _DEFAULT_GET_CLIENT:
             link["fixed"] = get_client()
@@ -4809,7 +4884,28 @@ async def _run_turn(
             )
             else None
         )
-        understanding_note = await _understanding_note(understand_task, turn_telemetry)
+        plan = await _answer_plan(understand_task, turn_telemetry)
+        understanding_note = understanding.render(plan)
+        repeated = any(h.get("role") == "user" and h.get("text", "").strip().casefold() == message.casefold()
+                       for h in history[-6:])
+        notes = [understanding_note] if understanding_note else []
+        if view and view.person != "self":
+            notes.append("Only use the current applicant's supplied details. Do not infer any family member's scores.")
+        if view and plan and plan.hypothetical:
+            view.scenario = True
+        if (view and view.temporary) or (plan and plan.hypothetical):
+            ctx["preview"] = True
+            notes.append("Temporary enquiry. Keep the real admission plan unchanged. Do not request or claim actions.")
+        if repeated:
+            notes.append("This was asked again. Resolve the missing detail first. Avoid repeating the overview or referral.")
+        understanding_note = "\n".join(notes) or None
+        if not (fee_args or want_spec_faculty) and (plan or repeated or card_budget.focused(message)):
+            from .handbook_context import recover_passage
+            try:
+                passages = recover_passage(message, passages, plan.resolved if plan else "")
+            except Exception:
+                log.warning("Local passage recovery skipped")
+
         for round_no in range(config.AGENT_MAX_TOOL_ROUNDS + 1):
             last_round = round_no == config.AGENT_MAX_TOOL_ROUNDS
             prompt_kwargs = dict(
@@ -5319,6 +5415,8 @@ async def _run_turn(
             cards_coro=_cards_coro(),
             suggestions_coro=_sugg_coro(),
         )
+        cards[:] = card_budget.relevant(cards, message, narrow=repeated or bool(plan and
+                                            (plan.repeat or plan.strategy in ("fact", "conversation", "unknown"))))
         from app.services.card_service import get_session_shown_cards
         card_scope = f"{session_id}:{conversation_id or ''}"
         delivered = {c.get("type") for c in cards if isinstance(c, dict)}
