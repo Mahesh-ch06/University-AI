@@ -1,8 +1,9 @@
 /*
  * Hostel interest and regional personalization (docs/74). The cards are the backend's own (e2e/fixtures, written by
  * app/services/card_service.py). Checks the home state form (searchable list, keyboard, Continue only after a
- * valid choice, structured submission, Maybe later) and the Home Away From Home card (journey, four actions that
- * ask the agent, Change state), on desktop and mobile. With HOSTEL_SHOTS=<dir> it also saves screenshots.
+ * valid choice, structured submission, Maybe later) and the Home Away From Home choices (four actions that ask the
+ * agent, Change state), on desktop and mobile. The widget shows them as plain text and buttons (docs/101 Phase 4);
+ * the full website keeps the card with its journey. With HOSTEL_SHOTS=<dir> it also saves screenshots.
  */
 import { expect, test, type Page } from "@playwright/test";
 import { mockApi, sseAnswer } from "./mockApi";
@@ -11,7 +12,7 @@ import awayCard from "./fixtures/home-away-card.json" with { type: "json" };
 
 const SHOTS = process.env.HOSTEL_SHOTS || "";
 
-async function openChat(page: Page, sent: any[]) {
+async function openChat(page: Page, sent: any[], path = "/?mode=widget") {
   await mockApi(page, {
     "/api/v1/agent/profile": (route) =>
       route.fulfill({ json: { status: "ok", profile: { name: "Test Student", phone: "9876543210" } } }),
@@ -43,7 +44,7 @@ async function openChat(page: Page, sent: any[]) {
       });
     },
   });
-  await page.goto("/?mode=widget");
+  await page.goto(path);
   const box = page.getByRole("textbox", { name: /Ask anything|Ask SRU Buddy/ }).filter({ visible: true }).first();
   await box.fill("I am planning to stay in the hostel");
   await box.press("Enter");
@@ -96,9 +97,10 @@ for (const viewport of [{ name: "desktop", width: 1280, height: 860 }, { name: "
     expect(sent[1].form).toBeUndefined();
     expect(sent[1].message).toBe("My home state: Karnataka");
 
+    // the widget: the welcome and the four choices as plain text and buttons, no card
     const card = page.getByRole("region", { name: "Your Home Away From Home" }).last();
-    await expect(card.getByText("A new place. New friendships. A new beginning.")).toBeVisible();
-    await expect(card.getByRole("img", { name: /from Karnataka to SR University/ })).toBeVisible();
+    await expect(card.getByText(/Moving to a new state is a big step/)).toBeVisible();
+    await expect(card.locator(".ha-path-flow")).toHaveCount(0);
     for (const title of ["Your New Home", "Comfort & Food", "Find Your Community", "Plan Your Journey"]) {
       await expect(card.getByRole("button", { name: new RegExp(title) })).toBeVisible();
     }
@@ -127,10 +129,32 @@ test("Maybe later is sent as a choice and the form closes", async ({ page }) => 
   await expect(page.locator("form.hs-card")).toHaveCount(0);
 });
 
+async function chooseState(page: Page, sent: any[], text: string) {
+  const form = page.locator("form.hs-card").last();
+  const input = form.getByRole("combobox", { name: "Home state" });
+  await input.fill(text);
+  await input.press("ArrowDown");
+  await input.press("Enter");
+  await form.getByRole("button", { name: "Continue" }).click();
+  await expect.poll(() => sent.length).toBe(2);
+}
+
+test("the full website keeps the Home Away card with its journey", async ({ page }) => {
+  const sent: any[] = [];
+  await openChat(page, sent, "/");
+  await chooseState(page, sent, "kar");
+  const card = page.getByRole("region", { name: "Your Home Away From Home" }).last();
+  await expect(card.getByText("A new place. New friendships. A new beginning.")).toBeVisible();
+  await expect(card.getByRole("img", { name: /from Karnataka to SR University/ })).toBeVisible();
+  for (const title of ["Your New Home", "Comfort & Food", "Find Your Community", "Plan Your Journey"]) {
+    await expect(card.getByRole("button", { name: new RegExp(title) })).toBeVisible();
+  }
+});
+
 test("reduced motion stops the journey animation", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const sent: any[] = [];
-  await openChat(page, sent);
+  await openChat(page, sent, "/");
   const form = page.locator("form.hs-card").last();
   const input = form.getByRole("combobox", { name: "Home state" });
   await input.fill("tamil");
