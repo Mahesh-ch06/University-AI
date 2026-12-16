@@ -92,7 +92,7 @@ DEFAULT_WELCOME_TILES = [
 VIDEO_TOPICS = ("Campus Life & Fests", "Hostels & Living", "Sports & Activities", "Campus Tour & Infrastructure",
                 "Placements & Careers", "CS, AI & Technology", "MBA & Business", "School of Agriculture",
                 "Startups & Innovation (SRiX)", "International Programs", "International Student Experience",
-                "Testimonials & Reviews")
+                "Testimonials & Reviews", "Rankings & Achievements", "Founder & Leadership")
 _YOUTUBE_ID = r"^[A-Za-z0-9_-]{11}$"
 
 

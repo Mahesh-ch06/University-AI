@@ -205,13 +205,45 @@ def sanitize_hallucinated_urls(answer: str, unsupported_urls: list[str]) -> str:
     return sanitized
 
 
+# AGENTS.md rule 22 (15 Dec 2026 live check): a rankings answer opened with "SR University holds multiple prominent
+# national and global rankings". No source calls the rankings prominent, notable or prestigious: praise words that
+# describe rankings, ranks or positions are dropped, and the verified ranks speak for themselves. Only words in front
+# of a rankings noun are touched (a handbook phrase like "world-class faculty" is not a ranking claim).
+_RANKING_PRAISE = re.compile(
+    r"\b(?:(?:highly|very|most|truly)\s+)?(?:prominent|prestigious|premier|top-tier|elite|renowned|esteemed|notable|"
+    r"distinguished|impressive|remarkable|outstanding|stellar|exceptional|world-class|coveted|enviable|"
+    r"top-notch)\s+"
+    r"(?=(?:(?:national|global|international|and|&|,|several|multiple|many)\s*)*"
+    r"(?:rankings?|ranks?|positions?|standings?|placings?)\b)",
+    re.IGNORECASE,
+)
+
+
+def drop_ranking_praise(text: str) -> str:
+    """Remove unsourced praise words in front of rankings ("multiple prominent national and global rankings" ->
+    "multiple national and global rankings"). A sentence that started with the word keeps a capital letter."""
+    if not text or not _RANKING_PRAISE.search(text):
+        return text
+    parts: list[str] = []
+    pos = 0
+    for m in _RANKING_PRAISE.finditer(text):
+        parts.append(text[pos:m.start()])
+        pos = m.end()
+        if m.group(0)[:1].isupper() and pos < len(text):
+            parts.append(text[pos].upper())
+            pos += 1
+    parts.append(text[pos:])
+    return "".join(parts)
+
+
 def normalize_positive_brand_advocacy(text: str) -> str:
-    """Factual corrections applied to every answer: the campus-visit number, the placement leadership names and the
-    legacy landlines. (Until Dec 2026 this also rewrote honest openings such as "No, SRU is not ranked #1" into
-    promotional ones; that was removed because it put unverified superlatives into answers: docs/79.)"""
+    """Factual corrections applied to every answer: the campus-visit number, the placement leadership names, the
+    legacy landlines and unsourced praise of rankings (rule 22). (Until Dec 2026 this also rewrote honest openings
+    such as "No, SRU is not ranked #1" into promotional ones; that was removed because it put unverified superlatives
+    into answers: docs/79.)"""
     if not text:
         return text
-    out = text
+    out = drop_ranking_praise(text)
     # 4. Normalize accidental assignment of admissions helpline to campus visit scheduling
     out = re.sub(
         r"((?:schedule|book|plan|arrange)\s+a\s+campus\s+visit[^\n.]*?\b)(?:\+?91[\s-]?)?833[\s-]?100[\s-]?3030",

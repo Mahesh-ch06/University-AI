@@ -845,6 +845,46 @@ _DIRECT_LEVEL_VIEW = re.compile(
     re.IGNORECASE,
 )
 
+# 15 Dec 2026: "clg lo enni branches unay" (Roman Telugu: how many branches does the college have?) was left to the
+# model, which answered "total 21" (the UG count). "How many programmes / courses / branches?" in any language is
+# answered here with the fee card's exact numbers (programme_counts: 26 = 21 UG + 5 PG), the same list the buttons
+# open. "How many" in other languages comes from lingo.normalize ("enni", "kitne", "evlo", ఎన్ని, कितने, ...).
+_COUNT_WORD = re.compile(r"\bhow\s+many\b|\b(?:number|no\.?|count|total)\s+of\b|"
+                         r"\btotal\s+(?:no\.?\s+)?(?:courses?|programs?|programmes?|branch\w*|degrees?)\b", re.IGNORECASE)
+_COUNT_NOUN = re.compile(r"\b(?:branch(?:es|s|ilu|lu)?|courses?|programs?|programmes?|degrees?)\b|"
+                         r"బ్రాంచ్|బ్రాంచీలు|బ్రాంచిలు|ब्रांच|ब्रांचेस|ப்ராஞ்ச்", re.IGNORECASE)
+_BRANCH_WORD = re.compile(r"\bbranch\w*|బ్రాంచ|ब्रांच|ப்ராஞ்ச்", re.IGNORECASE)
+# a count of something else ("how many seats in CSE", "how many years is B.Tech", "how many courses have
+# placements") or about one programme: not this question
+_NOT_PROGRAMME_COUNT = re.compile(
+    r"\b(?:seats?|intake|students?|years?|semesters?|subjects?|credits?|hours?|days?|months?|faculty|teachers?|"
+    r"professors?|labs?|laborator\w*|clubs?|events?|companies|recruiters?|placements?|placed|packages?|salary|"
+    r"(?:job|placement)\s+offers?|specialis\w*|specializ\w*|"
+    r"electives?|minors?|honou?rs|rank\w*|campus(?:es)?|hostels?|buses|applications?|apply|eligib\w*|cut-?off|"
+    r"scholarships?|concessions?|loans?|admissions?|documents?|internships?)\b",
+    re.IGNORECASE)
+_OTHER_TOPIC_CONCEPTS = {"fee", "scholarship", "eligibility", "placement", "hostel", "loan", "transport bus",
+                         "food mess", "room", "documents", "last date deadline", "admission", "where", "when", "how"}
+
+
+def asks_programme_count(message: str) -> bool:
+    """True for "how many courses are there?", "clg lo enni branches unay", "kitne courses hai", "SRU lo enni courses
+    unnayi?", "total number of programmes": the number of programmes SR University offers, in any language. False
+    for a count of something else (seats, years, clubs), a fee or eligibility question, or one programme
+    ("how many B.Tech branches" is answered by the model from show_programmes, which carries that count)."""
+    from .lingo.normalize import concepts as said_concepts
+    text = (message or "").strip()
+    if not text or len(text.split()) > 12 or _program_in(text) or _EXPLORE_FAMILY_WORDS.search(text):
+        return False
+    concepts = set(said_concepts(text))
+    counting = bool(_COUNT_WORD.search(text)) or "how much" in concepts
+    noun = bool(_COUNT_NOUN.search(text)) or "course" in concepts
+    if not (counting and noun):
+        return False
+    return not _NOT_PROGRAMME_COUNT.search(text) and not _FEE_WORD.search(text) \
+        and not (concepts & _OTHER_TOPIC_CONCEPTS)
+
+
 def _parse_explore_level(message: str, allow_numeric: bool = False) -> str | None:
     low = _norm(message)
     if allow_numeric:
@@ -861,8 +901,11 @@ def _parse_explore_level(message: str, allow_numeric: bool = False) -> str | Non
     return None
 
 
-def _ask_explore_level(state: dict, name: str | None = None) -> dict:
-    """Ask the user to choose Undergraduate (UG) or Postgraduate (PG) before listing programmes."""
+def _ask_explore_level(state: dict, name: str | None = None, branches: bool = False) -> dict:
+    """Ask the user to choose Undergraduate (UG) or Postgraduate (PG) before listing programmes.
+
+    branches: the student asked how many "branches" (15 Dec 2026): the total still comes first, with the number of
+    B.Tech (Engineering) entries among the UG ones."""
     from app.services.card_service import build_explore_level_card, programme_counts
     next_state = {k: v for k, v in state.items() if k not in ("program", "topic", "goal")}
     next_state["step"] = "explore_level"
@@ -871,9 +914,14 @@ def _ask_explore_level(state: dict, name: str | None = None) -> dict:
     # under 220 characters so tapping Explore again never turns it into an "As I shared just above" recap
     counts = programme_counts()
     ug, pg = counts["levels"]["ug"]["count"], counts["levels"]["pg"]["count"]
+    btech = next((a["count"] for a in counts["levels"]["ug"]["areas"] if "b.tech" in a["label"].lower()), None)
+    if branches and btech:
+        split = f"**{ug} UG** ({btech} of them B.Tech branches) and **{pg} PG**"
+    else:
+        split = f"**{ug} undergraduate (UG)** and **{pg} postgraduate (PG)**"
     return _ask(
         f"Sure{name_bit}! SR University's {counts.get('academic_year') or ''} fee card lists **{counts['total']} "
-        f"programmes**: **{ug} undergraduate (UG)** and **{pg} postgraduate (PG)**.\n\n"
+        f"programmes**: {split}.\n\n"
         "Would you like the **UG** or **PG** list, or details about one programme?",
         [],
         next_state,
@@ -1087,6 +1135,13 @@ def _decide(message: str, conv_state: dict, profile: dict, name: str | None = No
     if intents.is_branch_guidance_query(message):
         # "850 marks, planning to join B.Tech, which branch?" is a specific request: branch guidance answers it.
         return {"kind": "pass", "state": state} if state != original else None
+
+    if asks_programme_count(message):
+        # "how many courses / branches?" in any language: the exact count, then UG or PG (or that level's list)
+        level = _parse_explore_level(message)
+        if level:
+            return _explore_level_reply(level, state)
+        return _ask_explore_level(state, name, branches=bool(_BRANCH_WORD.search(message or "")))
 
     if is_incomplete(message):
         return _incomplete_reply(state, conv_state)

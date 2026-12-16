@@ -558,7 +558,17 @@ def _select_semantic_results(
 # works from each video's own title, category and keywords, so a relevant video is always found.
 # v4.15.1: whole words only ("airport" is not "ai", "label" is not "lab", "roommate" is not "room"), and the more
 # specific topic first ("hostel night" is an event, "placements for CSE" is placements).
+RANKINGS_TOPIC = "Rankings & Achievements"
+FOUNDER_TOPIC = "Founder & Leadership"
 _TOPIC_CATEGORIES = (
+    # 15 Dec 2026: ranking questions got no video at all (no such topic, and "rank" or a year blocked videos)
+    (r"\b(?:rankings?|ranked|nirf|qs\s+(?:asia|world|rank\w*)|times\s+higher(?:\s+education)?|greenmetric|"
+     r"green\s*metric|impact\s+ratings?|sdgs?|(?:sru|sr\s+university|university|college|national|global|world|india)'?s?"
+     r"\s+rank|rank\s+of\s+(?:sru|sr\s+university|the\s+(?:university|college)|this\s+(?:university|college))|"
+     r"achievements?\s+of\s+(?:sru|sr\s+university|the\s+university)|"
+     r"(?:sru|sr\s+university|university)'?s?\s+achievements?)\b", RANKINGS_TOPIC),
+    (r"\b(?:founders?|founded|chairman|(?<!vice[- ])(?<!pro[- ])chancellor(?!'?s?\s+(?:merit|scholarship))|"
+     r"varad(?:h)?a\s+reddy)\b", FOUNDER_TOPIC),
     (r"\b(?:fests?|festivals?|events?|cultural|sparkrill|navadhara|navdhara|swagatam|freshers?|celebrat\w*|lumina|"
      r"bathukamma|diwali|deepavali|bonalu|dussehra|mun|model\s+united\s+nations|junoon|hostel\s+night|flash\s*mob|"
      r"convocation|graduation\s+day|dance|music\s+night)\b", "Campus Life & Fests"),
@@ -589,6 +599,19 @@ _NO_VIDEO_Q = re.compile(
     r"station|bus\s+stand|located|location|address|map|route)\b|\d", re.IGNORECASE)
 
 
+_RANK_AND_NUMBERS = re.compile(r"\brank\w*|\d[\d,.\-–]*", re.IGNORECASE)
+
+
+def no_video_question(text: str) -> bool:
+    """True for a fee / application / request / location question, which is answered without videos. In a question
+    about the university's rankings the word "rank" and numbers ("NIRF 2025", "801-1000") are part of the topic, not
+    an EAPCET rank or marks (15 Dec 2026)."""
+    text = text or ""
+    if video_topic(text) == RANKINGS_TOPIC:
+        text = _RANK_AND_NUMBERS.sub(" ", text)
+    return bool(_NO_VIDEO_Q.search(text))
+
+
 def video_topic(text: str) -> str | None:
     """The one video topic (catalog category) a question is about, or None (v4.15.1)."""
     for rx, cat in _TOPIC_RX:
@@ -606,7 +629,7 @@ def topic_videos(question: str, exclude: "set[str] | frozenset[str]" = frozenset
                  ) -> tuple[str | None, list[dict]]:
     """(topic, up to `limit` videos) for an informational question, only from that topic's own videos; (None, [])
     when the question is about a fee / application / request or has no clear video topic (v4.15.1)."""
-    if _NO_VIDEO_Q.search(question or ""):
+    if no_video_question(question):
         return None, []
     topic = video_topic(question)
     if not topic:
@@ -662,7 +685,7 @@ def get_keyword_videos(text: str, limit: int = 2, prefer_campus: bool = False,
                        exclude: "set[str] | frozenset[str]" = frozenset()) -> list[dict]:
     """Videos whose title, category or keywords match the request. No AI call, never irrelevant:
     returns [] when nothing matches (the caller decides on a campus-tour fallback)."""
-    if _NO_VIDEO_Q.search(text or "") and not is_explicit_video_query(text or ""):
+    if no_video_question(text) and not is_explicit_video_query(text or ""):
         return []          # a fee, location, safety or request question: no videos (v4.15.1)
     low = " " + re.sub(r"[^a-z0-9& ]+", " ", (text or "").lower()) + " "
     words = [w for w in low.split() if w not in _VIDEO_STOP and len(w) > 2]
@@ -936,6 +959,7 @@ _TOPIC_TITLES = {
     "Startups & Innovation": "Startups & innovation (SRiX)", "International Student Experience": "International students at SRU",
     "International Programs": "Study abroad pathways", "Testimonials & Reviews": "Students & parents on SRU",
     "CS, AI & Technology": "CSE, AI & technology at SRU", "Campus Tour & Infrastructure": "Campus tour",
+    RANKINGS_TOPIC: "SRU rankings", FOUNDER_TOPIC: "SRU's founder and Chancellor",
 }
 
 

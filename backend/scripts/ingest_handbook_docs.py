@@ -163,6 +163,13 @@ HANDBOOK_DOCS = [
         "department": "Student Affairs",
         "effective_date": datetime(2026, 12, 14, tzinfo=timezone.utc),
     },
+    {
+        "file": "20_rankings_achievements_and_founder_2025_26.md",
+        "title": "SR University Rankings, Achievements and Founder 2025-26 (NIRF, QS, THE, SDG impact, GreenMetric)",
+        "document_type": "handbook",
+        "department": "Office of the Registrar",
+        "effective_date": datetime(2026, 12, 15, tzinfo=timezone.utc),
+    },
 ]
 
 

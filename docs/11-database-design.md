@@ -139,3 +139,22 @@ The profile is the source of truth; the browser keeps a copy only for the first 
   no rights for `anon` / `authenticated`. Deleted with the profile (`DELETE /api/v1/agent/profile`).
 
 The same schema for the Supabase SQL Editor: `supabase/adaptive_language.sql` (idempotent, additive only).
+
+### Supabase SQL Editor: the complete schema (15 Dec 2026)
+
+`supabase/full_schema.sql` is the whole schema at the Alembic head (16 migrations, 15 tables plus `alembic_version`),
+for running by hand in the Supabase SQL Editor. It is generated, not hand-written:
+`backend/scripts/make_supabase_schema_sql.py` turns a `pg_dump --schema-only` of a database built with
+`alembic upgrade head` into additive, re-runnable SQL (the steps are in that script's docstring).
+
+* Only adds: `CREATE TABLE IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS`, constraints and indexes only when missing,
+  `user_memories.memory_value` changed to `text` only if it is not text yet. No `DROP`, no `DELETE`; existing rows stay.
+* Row Level Security on every table, no policies, no rights for `anon` / `authenticated` (as migration
+  `j0k1l2m3n456`), and the event trigger that turns RLS on for tables created later.
+* Sets `alembic_version` to the head, so `alembic upgrade head` at start-up has nothing left to apply.
+* The paused CRM tables are not in it (they are not migrations on `main` yet).
+* `tests/test_supabase_full_schema_sql.py` fails when a model table or column, or a new Alembic head, is missing
+  from the file: regenerate it with every new migration.
+
+The backend already runs `alembic upgrade head` at start-up (`RUN_MIGRATIONS_ON_START`), so on a database it has
+started against, this script normally changes nothing. It is for a new or restored database, or to check one.
