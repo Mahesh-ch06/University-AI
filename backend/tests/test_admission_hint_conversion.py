@@ -33,7 +33,7 @@ class _FakeGemini:
 
 def test_prompt_enforces_relevant_admission_conversion_and_keeps_scope():
     static = build_static_prefix()
-    assert PROMPT_VERSION == "2026-12-16.3"
+    assert PROMPT_VERSION == "2026-12-16.4"
     assert "HONEST, BALANCED ANSWERS" in static and "DEFENDER OF SR UNIVERSITY" not in static
     assert "NO UNASKED FEE DISCLOSURE" in static
     assert "HUMAN ADMISSIONS CLOSER" in static
