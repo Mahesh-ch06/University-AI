@@ -9,6 +9,7 @@ except ImportError:
 
 
 DEFAULT_LLM_MODEL = "gemini-3.5-flash-lite"
+DEFAULT_AGENT_MODEL = "gemini-3.6-flash"
 GEMINI_MODEL_ALIASES = {
     "gemini-2.0-flash": DEFAULT_LLM_MODEL,
     "gemini-2.0-flash-lite": DEFAULT_LLM_MODEL,
@@ -19,7 +20,7 @@ GEMINI_MODEL_ALIASES = {
     "gemini-1.5-flash-8b": DEFAULT_LLM_MODEL,
     "gemini-1.5-pro": DEFAULT_LLM_MODEL,
 }
-GEMINI_FALLBACK_MODELS = (DEFAULT_LLM_MODEL, "gemini-3.5-flash", "gemini-3.8-flash")
+GEMINI_FALLBACK_MODELS = (DEFAULT_LLM_MODEL, DEFAULT_AGENT_MODEL, "gemini-3.8-flash")
 
 
 def gemini_base_url_problem(raw_url: str | None) -> str | None:
@@ -57,6 +58,10 @@ class Settings(BaseSettings):
     LLM_PROVIDER: str = "gemini"
     LLM_BASE_URL: str = "http://localhost:11434"
     LLM_MODEL: str = "gemini-3.5-flash-lite"
+    # Agent-only settings. The legacy provider keeps its own LLM_MODEL.
+    AGENT_MODEL: str = ""
+    AGENT_LITE_MODEL: str = DEFAULT_LLM_MODEL
+    FEE_CONTACT_POLICY: str = "strict"
     LLM_API_KEY: str = ""
     GEMINI_API_KEY: str = ""
     GEMINI_API_KEYS: str = ""  # Comma-separated list of Gemini API keys for pooling/rotation
