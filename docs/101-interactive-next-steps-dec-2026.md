@@ -171,3 +171,52 @@ before (clubs, campus life, tours and similar).
 Tests: `backend/tests/test_understand_students_dec2026.py` (gloss in Hindi, Telugu, Tamil and Kannada; other
 phrasings; hobbies vs courses; the source of discovery vs a video request; the single-club invitation; the default; the
 prompt rule).
+
+
+## Placement poster, video suggestions and the welcome back (16 Dec 2026)
+
+The owner's brief: "For placements keep the poster (three consecutive years); visual is more important than the
+text. Give the poster and the placement videos. Improve where videos should and should not be suggested. Whenever
+the student comes again, greet them."
+
+### The placement poster and its videos
+
+* Every placement answer shows the **placement poster** (`placement_highlights`: the three-year highest-package
+  poster; in the widget with three headline figures and the "Most offers by company" table under it, docs/102)
+  **and one card of official placement videos** beside it, poster first. This is the
+  only reply that keeps two information cards (`sru_agent/card_budget.py`); every other reply still keeps one.
+* The poster shows **once per conversation**, whichever route answered (the placements fast path, the "what would
+  you like to know about placements?" question, the keyword cards): `card_service.placement_poster_once`.
+* A general placement question leads with the topic's **featured** video (`"featured": true` in
+  `app/data/university_videos.json`; for placements "Highlights of the Past Three Years", the same story as the
+  poster), then one more at random. A named question ("PayPal 34.4 LPA") gets the videos that name it.
+
+### When videos are suggested, and when not
+
+| The student asks | Videos |
+| --- | --- |
+| a general topic question ("how are placements?", "how is hostel life?", "tell me about the fests") | yes, once per topic per chat |
+| a yes/no question about placements, rankings, the founder or SRU itself ("Is placement good?", "Is SRU good?") | yes: these are topics of their own |
+| "is SRU good?", "should I join SRU?", "would you recommend SRU?" | testimonial videos (what students and parents say) |
+| numbers that are part of a placement question ("highest package in 2025", "placement percentage", "51 LPA") | yes: the numbers are the topic |
+| the student's own marks or rank ("I got 85%, will I get placed?", "my rank is 5000") | no |
+| fees, applications, callbacks, locations | no |
+| "show me hostel videos" | the asked-for videos come first, before a hostel card added on keywords |
+
+### Welcome back
+
+* The first reply after a break of **30 minutes or more** (`RECOVERY_RESUME_AFTER_MINUTES`, the same break after
+  which the page offers to continue or start fresh) opens with **"Welcome back, {first name}!"**, once. It applies to
+  every route (`agent._WelcomeBack` in `run_agent`): the start of the reply is held back for a fraction of a second,
+  so a reply that already greets is not greeted twice, and the saved text matches what was shown.
+* Only for a student whose name is known and may be used (not after "Start afresh", never a placeholder name).
+  In another language the model is told the student is back and welcomes them in that language.
+* The model is told in CONVERSATION STATE that the student is back and how long they were away ("a few hours",
+  "3 days"); in English the app writes the welcome, so the model does not greet again.
+* When the page shows its own welcome-back panel ("Hey Kiran! Welcome back. Continue or start fresh?"), the reply
+  that follows does not repeat it: fetching the recovery context counts as the greeting.
+* `last_active_at` (epoch seconds, profile key, already in `DURABLE_KEYS`) is written at the end of a turn by
+  `memory.touch_active`, at most once every 5 minutes and only for a named student. The model never sees it
+  (`_HIDDEN_PROFILE_KEYS`, and the `remember_student_details` result).
+
+Tests: `backend/tests/test_videos_poster_welcome_dec2026.py`.

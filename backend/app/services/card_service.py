@@ -689,6 +689,16 @@ def record_session_card(session_id: str, card_type: str) -> None:
             pass
 
 
+def placement_poster_once(scope: str) -> dict | None:
+    """The placement poster for a placement turn that is not answered by the model path (the "what would you like to
+    know about placements?" question), at most once per conversation (scope = "session:conversation"), like the
+    keyword path in generate_cards (16 Dec 2026, owner: "the poster must be there for placements")."""
+    if scope and "placement_highlights" in get_session_shown_cards(scope):
+        return None
+    record_session_card(scope, "placement_highlights")
+    return dict(PLACEMENT_EXCELLENCE_CARD)
+
+
 async def record_session_card_async(session_id: str, card_type: str) -> None:
     """Record a shown card directly in Redis and local cache."""
     if not (session_id and card_type):
@@ -981,7 +991,10 @@ def generate_cards(
             if not relevant_videos and is_explicit_req:
                 relevant_videos = get_keyword_videos("campus tour", limit=2)
             if relevant_videos:
-                cards.append(create_video_card(relevant_videos, is_explicit=is_explicit_req))
+                # "show me hostel videos": the videos are what was asked, so they come first (one card per reply
+                # keeps the first; 16 Dec 2026 the hostel card was kept and the videos dropped)
+                cards.insert(0 if is_explicit_req else len(cards),
+                             create_video_card(relevant_videos, is_explicit=is_explicit_req))
 
     return cards
 

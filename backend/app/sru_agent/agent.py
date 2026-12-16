@@ -471,6 +471,72 @@ class _Plain(Exception):
     """Skips the recap / step-prefix rewriting in _say for a plain reply."""
 
 
+# A reply that already greets: it is not opened with "Welcome back" as well.
+_GREETED_ALREADY = re.compile(r"\bwelcome\b|\b(?:good|nice|great|lovely)\s+to\s+(?:see|have)\s+you\b"
+                              r"|^\W*(?:hi+|hey+|hello+|namaste|namaskaram)\b", re.I)
+_FILLER_OPENING = re.compile(r"^\s*(?:sure|okay|ok|of course)[!,.]\s*", re.I)
+_WELCOME_HOLD = 80   # characters of a reply held back to see how it opens (a fraction of a second)
+
+
+class _WelcomeBack:
+    """The first reply after a break opens with "Welcome back, {first}!" (16 Dec 2026, owner: "whenever the
+    student comes again, greet them"). Every reply passes through here (run_agent), whether the code or the model
+    wrote it; the start of the reply is held back briefly so one that already greets is not greeted twice. The
+    'done' text, which the chat shows and saves, gets the same opening. English turns only: in another language the
+    model was told the student is back (_conversation_note) and welcomes them in that language."""
+
+    def __init__(self, back: tuple[str, float] | None):
+        self.line = f"Welcome back, {back[0]}!" if back else ""
+        self.first = back[0].lower() if back else ""
+        self.held: list[dict] = []
+        self.text = ""
+        self.decided = not back
+        self.add = False
+
+    def _decide(self, text: str) -> None:
+        self.decided = True
+        head = text.lstrip()[:160]
+        self.add = bool(head) and not _GREETED_ALREADY.search(head) and self.first not in head[:120].lower()
+
+    def _opened(self, text: str) -> str:
+        body = _FILLER_OPENING.sub("", text.lstrip(), count=1)
+        body = body[:1].upper() + body[1:]
+        return f"{self.line}\n\n{body}" if body else self.line
+
+    def _flush(self) -> list[dict]:
+        held, self.held = self.held, []
+        if not held:
+            return []
+        text = "".join(ev.get("delta") or "" for ev in held)
+        return [{"type": "token", "delta": self._opened(text) if self.add else text}]
+
+    def feed(self, ev) -> list:
+        """The events to send now, in order."""
+        if self.decided and not self.held:
+            if self.add and isinstance(ev, dict) and ev.get("type") == "done":
+                return [self._done(ev)]
+            return [ev]
+        kind = ev.get("type") if isinstance(ev, dict) else None
+        if kind == "token":
+            self.held.append(ev)
+            self.text += ev.get("delta") or ""
+            if len(self.text) < _WELCOME_HOLD:
+                return []
+            self._decide(self.text)
+            return self._flush()
+        if kind == "done":
+            self._decide(self.text or str(ev.get("answer") or ""))
+            out = self._flush()
+            return out + [self._done(ev) if self.add else ev]
+        return [ev]   # cards, tool and status events are not held
+
+    def _done(self, ev: dict) -> dict:
+        answer = str(ev.get("answer") or "")
+        if answer and not answer.lstrip().startswith(self.line):
+            ev = dict(ev, answer=self._opened(answer))
+        return ev
+
+
 async def _say(text, message, session_id, conversation_id, used=(), cards=(), suggestions=(), telemetry=None, profile=None,
                eligible=None, exact_chips=False, resume=True, plain=False, localised=False):
     """Stream a reply the code wrote itself (no model call), remember it, and finish the turn.
@@ -736,15 +802,55 @@ def _conversation_note(conv_state: dict | None, profile: dict | None, history: l
     if st.get("active_topic"):
         lines.append(f"- Topic being discussed: {str(st['active_topic']).replace('_', ' ')}")
     replies = sum(1 for h in (history or []) if h.get("role") in ("model", "assistant"))
-    if replies:
+    back = _returning(pr)
+    if back:
+        # 16 Dec 2026 (owner: "whenever the student comes again, greet them")
+        turn_lang = language_turn.current()
+        if turn_lang is None or turn_lang.is_english:
+            lines.append(f"- {back[0]} is back after {_gap_words(back[1])} away. The app opens this reply with "
+                         f"\"Welcome back, {back[0]}!\", so do not greet or welcome them again: answer what they asked "
+                         f"(if they only said hello, offer in a few words to pick up the open topic or step, or ask "
+                         f"what they would like to know)")
+        else:
+            lines.append(f"- {back[0]} is back after {_gap_words(back[1])} away: open this reply with one short, warm "
+                         f"welcome back by first name (only this once), then answer what they asked; if a topic or "
+                         f"step was open, offer in a few words to pick it up")
+        if replies:
+            lines.append(f"- You replied {replies} time(s) earlier in this chat, before the break")
+    elif replies:
         lines.append(f"- You have already replied {replies} time(s) in this chat: the student has been greeted")
     if not lines:
         return ""
     return "CONVERSATION STATE (from the app; trust it over guesses):\n" + "\n".join(lines)
 
 
+def _returning(profile: dict | None) -> tuple[str, float] | None:
+    """(first name, minutes away) when a student whose name is known comes back after a break of at least
+    RECOVERY_RESUME_AFTER_MINUTES (the same break after which the chat offers to continue or start afresh)."""
+    pr = profile or {}
+    away = memory.minutes_away(pr)
+    if away is None or away < max(1, config.RECOVERY_RESUME_AFTER_MINUTES):
+        return None
+    first = _first_name(pr.get("name")) if pr.get("address_by_name") is not False else ""
+    if not first or tools.is_placeholder_name(first):
+        return None
+    return first, away
+
+
+def _gap_words(minutes: float) -> str:
+    hours = minutes / 60
+    if hours < 2:
+        return "a little while"
+    if hours < 20:
+        return "a few hours"
+    days = round(hours / 24)
+    return "a day" if days <= 1 else f"{days} days"
+
+
 _SMALL_TALK_BRIEFS = {
-    "greeting": "The student's message is a greeting. If this is the start of the chat, welcome them warmly to SR "
+    "greeting": "The student's message is a greeting. If CONVERSATION STATE says the student is back after a break, "
+                "follow what it says about the welcome, and offer to pick up where they left off or help with something new. "
+                "Otherwise, if this is the start of the chat, welcome them warmly to SR "
                 "University in one short sentence and invite their question (admissions, campus life or anything about SRU). "
                 "If you have already replied in this chat, do NOT welcome them or introduce yourself again: acknowledge "
                 "briefly and carry on with the open step or the topic being discussed. One or two short sentences, no "
@@ -851,7 +957,8 @@ async def _model_words(brief: str, message: str, session_id: str, *, history=Non
         cfg = types.GenerateContentConfig(
             system_instruction=build_system_prompt(
                 _prompt_profile(pr), variant_id=(len(openings) % 6) + 1, used_openings=openings,
-                name_used_recently=bool(first_name and re.search(rf"\b{re.escape(first_name)}\b", last_reply, re.I)),
+                name_used_recently=bool(first_name and not _returning(pr)
+                                        and re.search(rf"\b{re.escape(first_name)}\b", last_reply, re.I)),
                 conversation_note=_conversation_note(conv_state, pr, history), reply_brief=brief,
                 reply_language=language_turn.for_message(message, pr, conv_state)),
             temperature=0.3,
@@ -910,7 +1017,13 @@ async def _small_talk_reply(kind: str, message, session_id, conversation_id, *, 
             text = _vary([text, "😄 Anything else you'd like to know?", "🙂 Shall we look at something else about SRU?"],
                          session_id, message, len(history or []))
         first = _first_name((profile or {}).get("name")) if (profile or {}).get("address_by_name") is not False else ""
-        if key in ("greeting", "greeting_again") and first and not tools.is_placeholder_name(first):
+        back = _returning(profile) if key in ("greeting", "greeting_again") else None
+        if back:
+            topic = str((conv_state or {}).get("active_topic") or "").replace("_", " ")
+            text = (f"Welcome back, {back[0]}! Shall we pick up where we left off on {topic}, or is there something "
+                    f"new you'd like to know?" if topic and greeted else
+                    f"Welcome back, {back[0]}! What would you like to know about SR University today?")
+        elif key in ("greeting", "greeting_again") and first and not tools.is_placeholder_name(first):
             seed = (session_id, message, len(history or []))
             text = (_vary([f"Hi again, {first}! What would you like to know next?",
                            f"Hello again, {first}! What else can I help you with?",
@@ -2217,12 +2330,19 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                 (message or "").strip(), await memory.get_conversation_state(session_id, conversation_id))
         except Exception:
             log.exception("home state form check skipped")
+    welcome = _WelcomeBack(None)
+    if turn_lang is None or turn_lang.is_english:
+        try:   # read before the turn: the turn itself marks the student as here again (memory.append_history)
+            welcome = _WelcomeBack(_returning(await memory.get_profile(session_id)))
+        except Exception:
+            log.exception("welcome back skipped")
     try:
         if home_state:
             async for ev in _home_state_turn(home_state, message, session_id, conversation_id, writer):
                 if isinstance(ev, dict) and ev.get("type") == "done":
                     ev = await _localized_done(ev, turn_lang, translate)
-                yield ev
+                for out in welcome.feed(ev):
+                    yield out
             return
         fee_lock = {"on": False}
         _FEE_LOCK.set(fee_lock)
@@ -2251,7 +2371,8 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                 ev = await _language_checked(ev, turn_lang, translate, session_id, conv)
                 ev = await _script_repaired(ev, turn_lang, translate, session_id, conv)
                 ev = await _localized_done(ev, turn_lang, translate)
-            yield ev
+            for out in welcome.feed(ev):
+                yield out
     finally:
         language_turn.set_current(None)
         _TURN_TRANSLATOR.set(None)
@@ -3193,16 +3314,16 @@ async def _run_turn(
                     "", message or "", flags=re.I))) <= 2):
             # (a guarantee question keeps its approved answer; "this branch" needs the programme; a bare "placements"
             # still asks which aspect, as designed for broad topics)
-            from app.services.card_service import PLACEMENT_EXCELLENCE_CARD, get_session_shown_cards, record_session_card
+            from app.services.card_service import placement_poster_once
             p_text, p_chips, _aspect = responses.placement_reply(message, f"{session_id}{len(history)}")
             p_prog = fees.find_program(message or "")
             if p_prog and _aspect == "record":
                 p_text = (f"Yes. SRU's placement support (training and campus drives with 150+ recruiters) is for every "
                           f"programme, including **{fees.short_name(p_prog)}**. " + p_text)
-            p_scope = f"{session_id}:{conversation_id or ''}"
-            p_cards = [] if "placement_card" in get_session_shown_cards(p_scope) else [PLACEMENT_EXCELLENCE_CARD]
-            if p_cards:
-                record_session_card(p_scope, "placement_card")
+            # One "already shown" marker for the poster on every path (16 Dec 2026: this path kept its own, so a
+            # placement follow-up showed the poster a second time)
+            p_poster = placement_poster_once(f"{session_id}:{conversation_id or ''}")
+            p_cards = [p_poster] if p_poster else []
             await memory.update_conversation_state(session_id, conversation_id, active_topic="placements")
             async for ev in _reply(p_text, message, session_id, conversation_id, client=client, history=history,
                                    profile=profile, conv_state=conv_state, cards=p_cards, suggestions=p_chips):
@@ -3245,7 +3366,11 @@ async def _run_turn(
                              if isinstance(c, dict) for v in (c.get("videos") or []) if isinstance(v, dict)}
                     vids = get_keyword_videos(ans.video_query, limit=2, exclude=shown)
                 if vids:
-                    campus_cards.append(create_video_card(vids[:2]))
+                    # A question about events gets the events carousel first; any other campus question ("how is
+                    # hostel life?") is answered more directly by its own video, so that comes first (one card per
+                    # reply keeps the first: 16 Dec 2026).
+                    about_events = campus_key in ("events", "campus_life") or campus_key.startswith("event:")
+                    campus_cards.insert(len(campus_cards) if about_events else 0, create_video_card(vids[:2]))
                 offer = "events" if campus_key.startswith("event:") else (
                     "clubs" if ans.text.rstrip().endswith("all 39 clubs?") else None)
                 await memory.update_conversation_state(session_id, conversation_id, campus_offer=offer,
@@ -3279,8 +3404,16 @@ async def _run_turn(
                     profile = await memory.update_profile(session_id, **dlg["profile_updates"])
                     ctx["profile"] = profile
                 if dlg["kind"] == "reply":
+                    dlg_cards = list(dlg.get("cards") or [])
+                    if (new_dialogue or {}).get("step") == "topic_aspect" \
+                            and (new_dialogue or {}).get("topic") in ("placements", "internships"):
+                        # "tell me about placements": the poster with the question (visual first, 16 Dec 2026)
+                        from app.services.card_service import placement_poster_once
+                        poster = placement_poster_once(f"{session_id}:{conversation_id or ''}")
+                        if poster:
+                            dlg_cards.insert(0, poster)
                     async for ev in _say(dlg["text"], message, session_id, conversation_id,
-                                         cards=dlg.get("cards") or [],
+                                         cards=dlg_cards,
                                          suggestions=dlg.get("chips") or [], profile=profile, exact_chips=True,
                                          eligible=dlg.get("eligible")):
                         yield ev
@@ -4801,8 +4934,9 @@ async def _run_turn(
         )
         student_name = ctx["profile"].get("name") or ""
         first_name = _first_name(student_name)
-        name_used_recently = bool(
-            first_name and re.search(rf"\b{re.escape(first_name)}\b", last_assistant_text, re.IGNORECASE)
+        name_used_recently = bool(   # after a break the student is welcomed back by name (_conversation_note)
+            first_name and not _returning(ctx["profile"])
+            and re.search(rf"\b{re.escape(first_name)}\b", last_assistant_text, re.IGNORECASE)
         )
 
         exemplar_block = await _lookup_exemplar_block(message)

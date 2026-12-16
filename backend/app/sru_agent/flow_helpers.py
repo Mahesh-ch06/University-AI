@@ -93,7 +93,9 @@ async def _with_topic_videos(message: str, text: str, cards: list, session_id: s
         return cards
     # A question about SRU's rankings or its founder is a new topic of its own: its videos show even when it is put as
     # yes / no ("Is SRU ranked in NIRF?") or comes after fee questions (15 Dec 2026: ranking answers had no videos).
-    own_topic = video_service.video_topic(message) in (video_service.RANKINGS_TOPIC, video_service.FOUNDER_TOPIC)
+    # Placements ("Is placement good at SRU?") and what students and parents say ("Is SRU good?") too (16 Dec 2026).
+    own_topic = video_service.video_topic(message) in (video_service.RANKINGS_TOPIC, video_service.FOUNDER_TOPIC,
+                                                       video_service.PLACEMENTS_TOPIC, video_service.TESTIMONIALS_TOPIC)
     if _CLOSED_QUESTION.match(message or "") and not explicit and not own_topic:
         return cards
     state = await memory.get_conversation_state(session_id, conversation_id)

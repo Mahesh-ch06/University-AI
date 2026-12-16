@@ -16,7 +16,9 @@ _HIDDEN_PROFILE_KEYS = ("phone_saved", "last_lead_id", "last_lead_key", "last_le
                        # details from an EARLIER conversation: never used unless the student asks to reuse them
                        "saved_academic", "saved_academic_conv", "academic_conv", "welcome_actions_shown",
                        # hostel personalization bookkeeping (docs/74); home_state itself stays visible
-                       "hostel_interest_at", "state_captured_at", "state_form_declined")
+                       "hostel_interest_at", "state_captured_at", "state_form_declined",
+                       # when the student last wrote (epoch seconds); the welcome back reads it, never the model
+                       "last_active_at")
 
 # Tone only: the SHAPE of an answer follows its content (see FORMAT), never a fixed template.
 _STYLES = """  * 1 = DIRECT: straight to the point.
