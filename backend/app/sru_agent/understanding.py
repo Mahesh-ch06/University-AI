@@ -24,6 +24,7 @@ PROMPT_NAME = "understanding"
 WHO = ("applicant", "parent", "current_student", "alumni", "visitor", "unknown")
 SHAPES = ("one_line", "short", "list", "table", "steps")
 ENDS = ("none", "question", "next_step")
+STYLES = ("fact", "guided", "comparison", "advice", "action", "conversation", "unknown")
 TONES = ("neutral", "warm", "reassuring", "calm")
 
 # The JSON the model must return (Gemini structured output).
@@ -31,6 +32,10 @@ SCHEMA: dict = {
     "type": "object",
     "properties": {
         "resolved": {"type": "string"},
+        "strategy": {"type": "string", "enum": list(STYLES)},
+        "additional": {"type": "array", "items": {"type": "string"}},
+        "hypothetical": {"type": "boolean"},
+        "repeat": {"type": "boolean"},
         "asks": {
             "type": "array",
             "items": {
@@ -94,10 +99,15 @@ class Understanding:
     end_with: str = "none"
     who: str = "unknown"
     tone: str = "neutral"
+    strategy: str = ""
+    additional: list[str] = field(default_factory=list)
+    hypothetical: bool = False
+    repeat: bool = False
 
     def as_dict(self) -> dict:
         return {"resolved": self.resolved, "asks": self.asks, "leave_out": self.leave_out, "clarify": self.clarify,
-                "shape": self.shape, "end_with": self.end_with, "who": self.who, "tone": self.tone}
+                "shape": self.shape, "end_with": self.end_with, "who": self.who, "tone": self.tone, "strategy": self.strategy, "additional": self.additional,
+                "hypothetical": self.hypothetical, "repeat": self.repeat}
 
 
 def parse(raw: str | None) -> Understanding | None:
@@ -117,7 +127,8 @@ def parse(raw: str | None) -> Understanding | None:
             data = json.loads(m.group(0))
         except (ValueError, TypeError):
             return None
-    if not isinstance(data, dict):
+    if not isinstance(data, dict) or any(k in data and not isinstance(data[k], list)
+                                         for k in ("asks", "leave_out", "additional")):
         return None
     asks = []
     for item in (data.get("asks") or [])[:3]:
@@ -134,7 +145,13 @@ def parse(raw: str | None) -> Understanding | None:
             leave_out.append(s)
         if len(leave_out) == 5:
             break
+    remaining = list(data.get("additional", [])[:3])
+    for item in data.get("asks", [])[3:6]:
+        remaining.append(item.get("ask") if isinstance(item, dict) else item)
     u = Understanding(
+        strategy=data.get("strategy") if data.get("strategy") in STYLES else "",
+        additional=[_clean(item, 100) for item in remaining[:3] if isinstance(item, str) and item.strip()],
+        hypothetical=data.get("hypothetical") is True, repeat=data.get("repeat") is True,
         resolved=_clean(data.get("resolved"), 200),
         asks=asks,
         leave_out=leave_out,
@@ -144,7 +161,7 @@ def parse(raw: str | None) -> Understanding | None:
         who=data.get("who") if data.get("who") in WHO else "unknown",
         tone=data.get("tone") if data.get("tone") in TONES else "neutral",
     )
-    if not (u.resolved or u.asks or u.clarify):
+    if not (u.resolved or u.asks or u.additional or u.clarify):
         return None
     if u.clarify and not u.clarify.endswith("?"):
         u.clarify += "?"
@@ -160,7 +177,7 @@ def render(u: Understanding | None) -> str | None:
     who = _WHO_TEXT.get(u.who, "")
     if u.resolved:
         lines.append(f"- They are asking{' (' + who + ')' if who else ''}: {u.resolved}")
-    if u.clarify and not u.asks:
+    if u.clarify and not (u.asks or u.additional):
         lines.append(f"- One detail is missing: ask only this, briefly, and answer nothing else yet: {u.clarify}")
     else:
         if u.asks:
@@ -169,6 +186,19 @@ def render(u: Understanding | None) -> str | None:
             lines.append("- Answer exactly this, in this order: " + "; ".join(parts))
         if u.clarify:
             lines.append(f"- If the sources cannot answer it without one detail, ask only: {u.clarify}")
+    if u.additional:
+        lines.append("- Also answer these parts of the same message: " + ", ".join(u.additional))
+    if u.strategy:
+        lines.append("- Response style: " + u.strategy + ".")
+    if u.strategy in ("advice", "unknown"):
+        lines.append("- Address the decision or risk first. Distinguish an unconfirmed outcome from a refusal. "
+                     "If sources differ, keep dates, group and authority with each claim. "
+                     "Suggest one specific question or written confirmation that would settle the issue. "
+                     "Never invent a fallback, guarantee or contact.")
+    if u.repeat:
+        lines.append("- Address the unresolved detail first. Distinguish the exact scope from the broader answer.")
+    if u.hypothetical:
+        lines.append("- State the assumption. Keep it separate from the actual application. No actions.")
     if u.leave_out:
         lines.append("- Leave out (not asked): " + "; ".join(u.leave_out))
     lines.append(f"- Shape: {_SHAPE_TEXT.get(u.shape, _SHAPE_TEXT['short'])}; {_END_TEXT.get(u.end_with, _END_TEXT['none'])}.")
@@ -176,7 +206,7 @@ def render(u: Understanding | None) -> str | None:
     if tone:
         lines.append(f"- Tone: {tone}.")
     lines.append("- Dates, numbers and rules exactly as the sources word them (\"July/August\" stays \"July/August\"); "
-                 "when the sources don't state it, say so plainly and give the Admissions Office.")
+                 "if missing, say so plainly. Give the closest verified fact, identify the precise gap and a practical next step. Label general advice. Refer only if needed.")
     lines.append("- Before sending, remove any sentence that answers something not listed above.")
     return "\n".join(lines)
 
@@ -212,6 +242,8 @@ def known_facts(profile: dict | None, conv_state: dict | None) -> dict:
         "level": s.get("active_level"),
         "programme": s.get("active_program") or p.get("program_interest"),
         "topic": s.get("active_topic"),
+        "discussion": s.get("discussion_program"),
+        "waiting_for": (s.get("fee_intake") or {}).get("waiting_for") or (s.get("fee_eval") or {}).get("awaiting"),
     }
 
 

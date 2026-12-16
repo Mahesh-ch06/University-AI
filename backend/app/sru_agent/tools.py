@@ -380,7 +380,8 @@ def _student_scores(args: dict, ctx: dict, tool: str = "calculate_fee", *, progr
     the saved value (or none: the standard fee) is used. A score the model assumed ("say 85%") never changes a fee
     or the saved details. Dropped scores are listed in ctx["ignored_values"] for the tool result."""
     p = ctx.get("profile") or {}
-    numbers = _said_numbers(_student_words(ctx))
+    # An older value can be a superseded mark or a hypothetical, not authorization to reuse it.
+    numbers = _said_numbers(ctx.get("message") or "") if ctx.get("source") == "typed" else _said_numbers(_student_words(ctx))
     is_pg = fees.is_pg_program(program_key)
     out = {}
     for key in _SCORE_KEYS:
@@ -425,6 +426,8 @@ def _program_grounded(key: str | None, ctx: dict) -> bool:
     chosen = {fees.find_program(str(v)) for v in (st.get("active_program"), p.get("program_interest")) if v}
     if key in chosen:
         return True
+    if chosen and ctx.get("source") == "typed":
+        return fees.find_program(ctx.get("message") or "") == key
     said = [ctx.get("message") or ""] + [h.get("text", "") for h in (ctx.get("history") or [])
                                          if h.get("role") == "user"]
     return any(fees.find_program(t) == key for t in said if t)
@@ -606,7 +609,9 @@ async def tool_check_eligibility(args, ctx):
     )["percent"]
     res = fees.check_eligibility(prog_arg, percent, stream=p.get("stream"))
     if res.get("status") == "ok":
-        res_prog = fees.find_program(str(res.get("program") or "")) or prog_key
+        # A display label can contain an alias for a different branch ("Electronics" inside EEE).
+        # The calculator already resolved the authoritative key. Never reclassify that key via the label.
+        res_prog = prog_key or fees.find_program(str(res.get("program") or ""))
         # v4.19.3 audit: a check is often a "what if" ("would I also be eligible for BBA?"). It saves the marks the
         # student gave, but never deletes a finished fee evaluation or moves the saved programme away from it;
         # switching programmes is decided by the agent (one place), not by this read-only tool.
@@ -1570,6 +1575,9 @@ def phone_needed_for_fees(ctx: dict | None) -> bool:
 async def run_tool(name: str, args: dict, ctx: dict) -> dict:
     if name not in TOOLS:
         return {"status": "unknown_tool"}
+    if ctx.get("preview") and name in ACTION_TOOLS | {"remember_student_details", "note_hostel_interest",
+                                                     "start_guided_check", "share_fee_estimate"}:
+        return {"status": "preview_only", "note": "This is a temporary enquiry. No action was taken."}
     if name in _PHONE_FIRST_TOOLS and phone_needed_for_fees(ctx):
         ctx["fee_phone_asked"] = True
         return dict(NEEDS_MOBILE)

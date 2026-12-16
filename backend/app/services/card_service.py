@@ -731,11 +731,14 @@ def generate_cards(
     keyword_videos: bool = False,
 ) -> list[dict]:
     """Generate structured interactive cards based on message context and student profile."""
+    from app.sru_agent import card_budget
     cards = []
     msg_lower = user_message.lower()
     ans_lower = answer.lower()
 
     def _can_show(card_type: str) -> bool:
+        if card_type in {"hostel_facilities", "campus_tour", "video_recommendations"} and card_budget.focused(user_message):
+            return False
         if session_id and card_type in get_session_shown_cards(session_id):
             return False
         if seen_card_types and card_type in seen_card_types:

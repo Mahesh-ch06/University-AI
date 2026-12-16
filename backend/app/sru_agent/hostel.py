@@ -33,6 +33,9 @@ def set_lead_syncer(fn):
 
 async def sync_lead(profile: dict) -> None:
     """Best effort, never breaks the chat: the profile keeps the values, and a lead created later copies them."""
+    from . import applicants
+    if applicants.separate_contact():
+        return  # a parent's shared number must not update a sibling's lead
     if _lead_syncer is None or not (profile.get("phone") or profile.get("last_lead_id")):
         return
     try:

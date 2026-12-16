@@ -312,7 +312,7 @@ async def _get(key, default):
     item = _local.get(key)
     if not item or item[0] < time.time():
         return default
-    return item[1]
+    return copy.deepcopy(item[1])
 
 
 async def _set(key, value):
@@ -413,6 +413,10 @@ async def _save_profile_now(session_id: str):
 
 
 async def _save_profile(session_id: str, profile: dict):
+    from . import applicants
+    if view := applicants.current(session_id):
+        view.profile = copy.deepcopy(profile)
+        return
     await _set(f"sru:profile:{session_id}", profile)
     if not _profile_saver:
         return
@@ -426,6 +430,9 @@ async def _save_profile(session_id: str, profile: dict):
 
 
 async def get_profile(session_id: str) -> dict:
+    from . import applicants
+    if view := applicants.current(session_id):
+        return copy.deepcopy(view.profile)
     profile = await _get(f"sru:profile:{session_id}", None)
     if profile is None:
         profile = {}
@@ -482,6 +489,15 @@ def _state_key(session_id: str, conversation_id: str | None = None) -> str:
 
 
 async def get_history(session_id: str, conversation_id: str | None = None) -> list:
+    from . import applicants
+    history = await _raw_history(session_id, conversation_id)
+    view = applicants.current(session_id, conversation_id)
+    if view:
+        return view.history(history)
+    return [h for h in history if not h.get("scenario")]
+
+
+async def _raw_history(session_id: str, conversation_id: str | None = None) -> list:
     """Retrieve history for the specific active conversation.
 
     When nothing is cached (first message after a restart, or a chat reopened days later) the
@@ -501,8 +517,13 @@ async def get_history(session_id: str, conversation_id: str | None = None) -> li
 
 async def append_history(session_id: str, user_text: str, agent_text: str, conversation_id: str | None = None):
     """Append history strictly scoped to the active conversation."""
-    history = await get_history(session_id, conversation_id)
-    history += [{"role": "user", "text": user_text}, {"role": "model", "text": agent_text}]
+    from . import applicants
+    history = list(await _raw_history(session_id, conversation_id))
+    view = applicants.current(session_id, conversation_id)
+    tags = {"applicant": view.person} if view else {}
+    if view and (view.scenario or view.clarify):
+        tags["scenario"] = True
+    history += [{"role": "user", "text": user_text, **tags}, {"role": "model", "text": agent_text, **tags}]
     await _set(_history_key(session_id, conversation_id), history[-MAX_HISTORY:])
 
 
@@ -510,7 +531,7 @@ async def replace_last_reply(session_id: str, old_text: str, new_text: str,
                              conversation_id: str | None = None) -> bool:
     """The last reply in the history, corrected after it was sent (lingo.localize.repair_script: a word typed in
     the wrong script). Only when the last reply is exactly old_text; True when it was replaced."""
-    history = await get_history(session_id, conversation_id)
+    history = await _raw_history(session_id, conversation_id)
     for item in reversed(history):
         if item.get("role") in ("model", "assistant"):
             if item.get("text") != old_text:
@@ -524,6 +545,9 @@ async def replace_last_reply(session_id: str, old_text: str, new_text: str,
 async def get_conversation_state(session_id: str, conversation_id: str | None = None) -> dict:
     """Retrieve structured conversation state (e.g., pending_visit_date, awaiting_date_confirmation).
     Not in the cache (a conversation continued days later, or after a restart): read back from the database."""
+    from . import applicants
+    if view := applicants.current(session_id, conversation_id):
+        return copy.deepcopy(view.state)
     key = _state_key(session_id, conversation_id)
     state = await _get(key, None)
     if state is None:
@@ -544,6 +568,26 @@ async def update_conversation_state(session_id: str, conversation_id: str | None
     """Update structured conversation state (cache now, database in the background when it changed)."""
     state = await get_conversation_state(session_id, conversation_id)
     state.update(fields)
+    from . import applicants
+    if view := applicants.current(session_id, conversation_id):
+        view.state = state
+        return state
+    return await _store_state(session_id, conversation_id, state)
+
+
+async def finish_applicant_turn(session_id, conversation_id):
+    """Commit the permitted fields once, before the router publishes the final public profile."""
+    from . import applicants
+    if view := applicants.current(session_id, conversation_id):
+        contact, state = view.result()
+        applicants.close()
+        if contact != view.original_profile:
+            await _save_profile(session_id, contact)
+        if state != view.original_state:
+            await _store_state(session_id, conversation_id, state)
+
+
+async def _store_state(session_id, conversation_id, state):
     key = _state_key(session_id, conversation_id)
     await _set(key, state)
     if _state_saver and conversation_id:
@@ -763,7 +807,9 @@ def faq_cache_key(
         return None
     st = conv_state or {}
     if (
-        (st.get("fee_eval") or {}).get("active")
+        st.get("active_applicant")
+        or st.get("discussion_program")
+        or (st.get("fee_eval") or {}).get("active")
         or (st.get("fee_intake") or {}).get("waiting_for")
         or (st.get("dialogue") or {}).get("step")
         or st.get("pending_action")

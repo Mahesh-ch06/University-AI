@@ -361,7 +361,9 @@ def evaluate(state: dict, profile: dict) -> dict | None:
     )
     if concs:
         proof = state.get("proof")
-        cat_label = " + ".join(c["label"] for c in concs)
+        # Approval is pending. Only categories counted by the engine belong next to the discounted amount.
+        applied_names = [c["category"] for c in pending_fee.get("concessions_applied", [])]
+        cat_label = " + ".join(applied_names or [c["label"] for c in concs])
         cons = {"status": "pending", "category": cat_label, "amount": fees.inr(eff_conc_amt),
                 "label": ("Pending verification — proof ready to submit" if proof == "ready" else
                           "Pending verification — proof to be submitted")}
@@ -392,7 +394,7 @@ def evaluate(state: dict, profile: dict) -> dict | None:
     if sch["status"] == "estimated":
         pending.append(f"Academic scholarship {pct}%: confirmed with your final marksheet")
     if conc:
-        pending.append(f"{conc['label']} ({cons['amount']}/year): verified by the Admissions Office after you "
+        pending.append(f"{cons['category']} ({cons['amount']}/year): verified by the Admissions Office after you "
                        "submit proof")
     if cons["status"] == "not_explored":
         pending.append("Special concessions: not explored yet")
@@ -416,6 +418,7 @@ def evaluate(state: dict, profile: dict) -> dict | None:
         "rows": rows,
         "original_tuition": fees.inr(tuition),
         "scholarship": sch,
+        "merit_percent": pct,
         "special_consideration": cons,
         "total_approved_concessions": fees.inr(applied),
         "payable_confirmed": fees.inr(confirmed),
@@ -426,7 +429,7 @@ def evaluate(state: dict, profile: dict) -> dict | None:
                                      if estimated != confirmed else None),
         "course_total": confirmed_fee.get("full_course_total"),
         "duration_years": confirmed_fee.get("duration_years"),
-        "flags": with_merit.get("flags") or [],
+        "flags": list(dict.fromkeys((with_merit.get("flags") or []) + (pending_fee.get("flags") or []))),
         "pending": pending,
         "combine_note": (fee_plan.COMBINE_NOTE.format(phone=config.ADMISSIONS_PHONE)
                          if conc and sch["status"] in ("applied", "estimated") else None),
@@ -1029,6 +1032,9 @@ def _decide(message: str, state: dict | None, profile: dict, ctx: dict) -> dict 
         st["hostel"] = hostel_now
         if hostel_now != "none":
             st["transport"] = False
+        if aw == "hostel" and st.get("chart_wanted") and st.get("final_shown"):
+            # The user already asked for an inclusive total. Keep unreviewed concessions pending.
+            return final(st, profile, stage=3)
         lead = ("Okay, no hostel." if hostel_now == "none" else
                 f"Added the {fees.HOSTEL_LABELS[hostel_now]} hostel room.")
         return next_step(st, profile, lead, seed)

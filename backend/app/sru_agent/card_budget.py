@@ -56,3 +56,23 @@ def trim(cards, answer: str | None = None) -> list:
             has_info = True
             kept.append(card)
     return kept
+
+
+def focused(message: str) -> bool:
+    """Specific constraints, dates, counts and locations don't need a general overview."""
+    return bool(re.search(
+        r"\b(?:how many (?:\w+ ){0,3}(?:students?|enrol\w*|learners?|seats?)|number of students|enrolment count|"
+        r"where (?:is|are|can|do)|inside|within|located|in the (?:girls?|boys?)['’]? hostel|"
+        r"which (?:building|block|floor)|when (?:can|does|is)|what time|"
+        r"(?:visit|come to campus).{0,35}(?:today|tomorrow|weekend|(?:mon|tues|wednes|thurs|fri|satur|sun)day))\b",
+        message or "", re.I))
+
+
+def relevant(cards, message: str, *, narrow=False) -> list:
+    """Run before the count budget, so an unrelated card never crowds out an actionable one."""
+    from app.services import video_service
+    if not (narrow or focused(message)) or video_service.is_explicit_video_query(message or ""):
+        return list(cards or [])
+    extras = {"hostel_facilities", "campus_tour", "video_recommendations", "get_university_videos",
+              "curriculum", "event_highlights"}
+    return [c for c in cards or [] if not isinstance(c, dict) or c.get("type") not in extras]

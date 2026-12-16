@@ -265,8 +265,8 @@ async def agent_stream(req: AgentRequest, request: Request = None):
             except Exception:
                 pass  # Fall back to req.conversation_id
 
-        lock_key = conv_id or req.session_id
-        # several instances: one turn of a conversation at a time everywhere, each key read from Redis once (docs/91)
+        # The contact profile is shared across this session's tabs. Serialize its read-modify-write too.
+        lock_key = req.session_id
         async with _conv_lock(lock_key), memory.turn_reads():
             if await _client_disconnected(request):
                 return
@@ -345,6 +345,7 @@ async def agent_stream(req: AgentRequest, request: Request = None):
                         except Exception:
                             event["profile"] = {}
                     if event["type"] == "done":
+                        user_metadata.update(event.pop("_applicant_scope", {}))
                         event.update(message_id=message_id, user_message_id=user_message_id, user_metadata=user_metadata)
                         # a turn that completed an external action (callback / visit request) cannot be edited later
                         try:

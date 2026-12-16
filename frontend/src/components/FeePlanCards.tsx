@@ -49,20 +49,28 @@ function buildConcessionSelectionMessage(picked: string[]): string {
   return `Apply the ${picked.map((p) => `"${p}"`).join(" and ")} concessions to my fee`;
 }
 
+/** The engine tests a second concession against this programme's band. It never clips the first. */
+function selectionPolicy(data: any) {
+  const maxAllowed = Math.max(1, Number(data.max_concessions ?? 2));
+  const band = Number(data.band_limit) || null;
+  const hint = maxAllowed === 1
+    ? "One special concession can apply to this programme."
+    : band
+      ? `A second concession applies only if the scholarship and both concessions together are at most ${formatInr(band)} a year. Otherwise, only the larger concession counts.`
+      : "Select the applicable categories to check the programme’s concession rules.";
+  return { maxAllowed, band, hint };
+}
+
 /**
  * Grouped picker (v4.12.0): five folded groups, one open at a time, so a student reads only the group that
- * may apply. "None of these apply" (during a fee evaluation) is one tap. Supports multi-select per policy rules:
- * max 2 (combined cap ₹1,44,000) below 40% scholarship, or max 1 (uncapped) at 40% scholarship.
+ * may apply. "None of these apply" (during a fee evaluation) is one tap.
  */
 export function GroupedConcessionsCard({ card, onSelect }: { card: any; onSelect?: Select }) {
   const data = card.data || card;
   const groups: { key: string; title: string; hint: string; private?: boolean; items: { category: string; per_year: string }[] }[] =
     data.groups || [];
-  const scholarshipPct = Number(data.scholarship_percent || 0);
   const scholarshipAmt = Number(data.scholarship_amount || 0);
-  const maxAllowed = Math.max(1, Number(data.max_concessions ?? (scholarshipPct >= 40 ? 1 : 2)));
-  const combinedCap: number | null =
-    data.combined_cap !== undefined ? data.combined_cap : scholarshipPct >= 40 ? null : 144000;
+  const { maxAllowed, band, hint } = selectionPolicy(data);
 
   const [open, setOpen] = useState<string | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
@@ -78,7 +86,7 @@ export function GroupedConcessionsCard({ card, onSelect }: { card: any; onSelect
   }, [groups]);
 
   const selectedTotal = picked.reduce((sum, cat) => sum + (amountByCategory.get(cat) || 0), 0);
-  const overCap = combinedCap !== null && scholarshipAmt + selectedTotal > combinedCap;
+  const overCap = picked.length > 1 && band !== null && scholarshipAmt + selectedTotal > band;
 
   const toggle = (category: string) => {
     if (locked) return;
@@ -113,9 +121,7 @@ export function GroupedConcessionsCard({ card, onSelect }: { card: any; onSelect
       <p className="fp-hint">
         Open a group to see its categories ({data.academic_year || "2027-28"}, per year). Each one is approved only
         after your proof is verified.{" "}
-        {maxAllowed === 1
-          ? "With a 40% merit scholarship, you may select 1 special concession (no ₹1,44,000 cap)."
-          : `You may select up to ${maxAllowed} special concessions (combined merit scholarship + concessions capped at ${formatInr(combinedCap ?? 144000)}/yr).`}
+        {hint}
       </p>
       <div className="fp-groups">
         {groups.map((g) => {
@@ -183,9 +189,7 @@ export function GroupedConcessionsCard({ card, onSelect }: { card: any; onSelect
       {picked.length > 0 && (
         <p className="fp-hint" style={{ marginTop: "8px" }}>
           Selected ({picked.length}/{maxAllowed}): {picked.join(", ")}
-          {overCap && combinedCap !== null
-            ? ` — combined merit + concessions will be capped at ${formatInr(combinedCap)}/yr.`
-            : ""}
+          {overCap ? " — only the larger concession can apply." : ""}
         </p>
       )}
       {(data.all_categories || []).some((r: any) => r.selectable === false) && (
@@ -239,8 +243,7 @@ export function ConcessionsTableCard({ card, onSelect }: { card: any; onSelect?:
   const byRecommendation: { category: string; per_year: string }[] = (data.all_categories || []).filter(
     (r: any) => r.selectable === false
   );
-  const scholarshipPct = Number(data.scholarship_percent || 0);
-  const maxAllowed = Math.max(1, Number(data.max_concessions ?? (scholarshipPct >= 40 ? 1 : 2)));
+  const { maxAllowed, hint } = selectionPolicy(data);
   const [picked, setPicked] = useState<string[]>([]);
   const [applied, setApplied] = useState(false);
 
@@ -272,9 +275,7 @@ export function ConcessionsTableCard({ card, onSelect }: { card: any; onSelect?:
         </h4>
       </div>
       <p className="fp-hint">
-        {maxAllowed === 1
-          ? "With a 40% merit scholarship, you may select 1 special concession (no ₹1,44,000 cap)."
-          : `Select up to ${maxAllowed} that apply to you (combined merit + concessions capped at ₹1,44,000/yr).`}
+        {hint}
       </p>
       <div className="fp-table-wrap">
         <table className="fp-table fp-select-table">
@@ -780,7 +781,7 @@ function StageFooter({ d }: { d: any }) {
   );
 }
 
-/** Stage 1: the tuition per semester, the scholarship included. No totals, percentages or savings here. */
+/** Stage 1 uses the confirmed semester amount and annual merit saving from a single snapshot. */
 export function FeeTuitionCard({ card }: { card: any }) {
   const d = card.data || {};
   const tuition = d.semester_tuition || {};
@@ -789,7 +790,9 @@ export function FeeTuitionCard({ card }: { card: any }) {
   const struck = status === "applied" && tuition.standard && tuition.standard !== hero ? tuition.standard : null;
   const included =
     status === "applied"
-      ? "Scholarships and concessions included"
+      ? d.merit_percent && d.scholarship?.amount
+        ? `${d.merit_percent}% merit scholarship · ${d.scholarship.amount} off first-year tuition`
+        : "Scholarships and concessions included"
       : status === "not_evaluated"
         ? "Scholarship not checked yet: share your marks to check it"
         : null;
@@ -797,7 +800,7 @@ export function FeeTuitionCard({ card }: { card: any }) {
     <div className="rich-card fp-card fp-stage fp-stage--tuition">
       <div className="card-header">
         <span className="card-badge">
-          <RupeeIcon size={14} /> Your tuition fee
+          <RupeeIcon size={14} /> {d.scenario ? "What-if estimate" : "Your tuition fee"}
         </span>
         <h4 className="card-title">{d.course || d.program}</h4>
       </div>
