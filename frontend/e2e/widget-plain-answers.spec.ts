@@ -2,9 +2,10 @@
  * The widget answers with text and tables, not informational cards (docs/101 Phase 4). The cards are the backend's
  * own (e2e/fixtures/widget-plain-cards.json: comparisons.build_comparison_card, library.card(), the placement and
  * hostel cards of app/services/card_service.py, and responses.placement_reply). Checks, in the widget:
- *  - the comparison, the library and the offers by company are plain tables with their facts;
+ *  - the comparison and the library are plain tables with their facts;
  *  - the hostel facilities card is left out (the hostel reply already says it all);
- *  - the offers table is skipped when the reply already lists the companies;
+ *  - placements keep the visual: the three-year highest-package poster, three headline figures and a full-size view,
+ *    with the offers by company as a table under it (not repeated when the reply already lists them);
  *  - the admissions contact is a row of buttons, "Apply online" first;
  * and that the full website still shows every card.
  */
@@ -53,15 +54,50 @@ test("widget: the library's hours and figures are a table with its source", asyn
   await expect(reply.getByText(`Source: ${fx.library.source}`)).toBeVisible();
 });
 
-test("widget: offers by company under the record reply, not under the recruiters reply", async ({ page }) => {
-  const record = await ask(page, "/?mode=widget", fx.placement_record_reply, [fx.placement]);
-  await expect(record.getByText("Most offers by company")).toBeVisible();
-  await expect(record.getByRole("table").getByText("Accenture")).toBeVisible();
+test("widget: placements show the three-year poster and the offers by company under it", async ({ page }) => {
+  for (const [answer, tableShown] of [
+    [fx.placement_record_reply, true],
+    // the recruiters reply already lists each company with its offers: the poster stays, the table is not repeated
+    [fx.placement_recruiters_reply, false],
+  ] as const) {
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    const reply = await ask(page, "/?mode=widget", answer, [fx.placement]);
+    const poster = reply.getByRole("button", { name: "View the placement poster full size" });
+    await expect(poster).toBeVisible();
+    await expect(poster.locator("img")).toHaveAttribute("alt", /51 LPA at Microsoft \(2024\).*46\.38 LPA at Amazon \(2025\).*49\.30 LPA at ServiceNow \(2026\)/);
+    const stats = reply.locator(".widget-poster-stats li");
+    await expect(stats).toHaveCount(3);
+    await expect(stats.filter({ hasText: "Total Job Offers" })).toContainText("1,300+");
+    await expect(reply.getByText(/As reported by SR University/)).toBeVisible();
+    if (tableShown) {
+      await expect(reply.getByText("Most offers by company")).toBeVisible();
+      const table = reply.getByRole("table");
+      await expect(table.getByRole("cell", { name: "Accenture", exact: true })).toBeVisible();
+      await expect(table.getByRole("cell", { name: "254", exact: true })).toBeVisible();
+      await expect(table.locator("tbody tr")).toHaveCount(5);
+      // the order: the poster, then the table
+      const posterBox = await poster.boundingBox();
+      const tableBox = await table.boundingBox();
+      expect(posterBox && tableBox && tableBox.y > posterBox.y).toBeTruthy();
+    } else {
+      await expect(reply.getByText("Most offers by company")).toHaveCount(0);
+      await expect(reply.getByRole("table")).toHaveCount(0);
+    }
+  }
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  expect(overflow).toBe(false);
+});
 
-  await page.unrouteAll({ behavior: "ignoreErrors" });
-  const recruiters = await ask(page, "/?mode=widget", fx.placement_recruiters_reply, [fx.placement]);
-  await expect(recruiters.getByRole("table")).toHaveCount(0);
-  await expect(recruiters.locator(".rich-card")).toHaveCount(0);
+test("widget: the poster opens full size and closes with Escape, focus back on the poster", async ({ page }) => {
+  const reply = await ask(page, "/?mode=widget", fx.placement_record_reply, [fx.placement]);
+  const poster = reply.getByRole("button", { name: "View the placement poster full size" });
+  await poster.click();
+  const viewer = page.getByRole("dialog");
+  await expect(viewer).toBeVisible();
+  await expect(viewer.getByRole("button", { name: /Close/ })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(viewer).toHaveCount(0);
+  await expect(poster).toBeFocused();
 });
 
 test("widget: the admissions contact is a row of buttons", async ({ page }) => {

@@ -33,7 +33,7 @@ import {
 import { AgentPlanCard, CounsellorConnectCard } from "./AgentCards";
 import { HomeAwayCard, HomeStateFormCard, type HomeStatePayload } from "./HostelCards";
 import { ProgrammeCatalogueCard } from "./ProgrammeCatalogueCard";
-import { ContactActions, PlainTable } from "./WidgetPlainCards";
+import { ContactActions, PlacementPoster, PlainTable } from "./WidgetPlainCards";
 import { WIDGET_TEXT_ONLY, admissionsContact, isWidgetSurface, widgetMarkdown } from "./widgetSurface";
 import "./Cards.css";
 import { SemesterFeeTable } from "./SemesterFeeTable";
@@ -2213,6 +2213,7 @@ export function RenderCard({ card, onSelect }: { card: any; onSelect?: (text: st
       return <ContactActions card={card} />;
     }
     if (card.type === "home_away_card") return <HomeAwayCard card={card} onSelect={onSelect} plain />;
+    if (card.type === "placement_highlights") return <PlacementPoster card={card} />;
   }
 
   switch (card.type) {

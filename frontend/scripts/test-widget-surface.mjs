@@ -1,8 +1,9 @@
 // Checks for the widget's plain answers (src/components/widgetSurface.ts, docs/101 Phase 4).
 //   npm run test:surface
 // 1. The full website keeps every card; the widget drops only the cards its text already covers.
-// 2. The comparison, the library and the offers by company become plain markdown tables with every fact kept.
-// 3. The offers table is skipped when the reply already names each company with its offers.
+// 2. The comparison and the library become plain markdown tables with every fact kept.
+// 3. The placement card always stays, as the poster with three headline figures and the offers-by-company table
+//    (16 Dec 2026).
 import assert from "node:assert/strict";
 import {
   WIDGET_TEXT_ONLY,
@@ -10,6 +11,8 @@ import {
   comparisonMarkdown,
   libraryMarkdown,
   placementMarkdown,
+  posterAlt,
+  posterStats,
   surfaceCards,
   widgetMarkdown,
 } from "../src/components/widgetSurface.ts";
@@ -48,6 +51,19 @@ const library = {
 };
 const placement = {
   type: "placement_highlights",
+  title: "Three Consecutive Years of Excellence in Highest Packages & Internships",
+  stats: [
+    { label: "Total Job Offers", value: "1,300+" },
+    { label: "Paid Internships", value: "3,500+" },
+    { label: "Average Package", value: "6 LPA" },
+    { label: "Highest Monthly Stipend", value: "₹1.25L / mo" },
+    { label: "Recruiters", value: "150+" },
+  ],
+  superstars: [
+    { name: "B. Shiva Krishna", company: "Microsoft", package: "51 LPA", year: "2024" },
+    { name: "Kencha Bhavana", company: "Amazon", package: "46.38 LPA", year: "2025" },
+    { name: "Mohammed Akramuddin", company: "ServiceNow", package: "49.30 LPA", year: "2026" },
+  ],
   top_mnc_offers: [
     { company: "Cognizant", offers: 165 },
     { company: "Accenture", offers: 254 },
@@ -71,9 +87,14 @@ const shown = surfaceCards(all, "The average package is 6 to 6.5 LPA.");
 for (const c of kept) ok(shown.includes(c), `the widget keeps ${c.type}`);
 for (const c of dropped) ok(!shown.includes(c), `the widget leaves out ${c.type}`);
 ok(shown.includes(comparison) && shown.includes(library), "the comparison and the library stay (as tables)");
-ok(shown.includes(placement), "the offers table stays under a reply without the offers");
-const recruiters = "Most offers came from **Accenture (254), Cognizant (165), Brakes India (66), Capgemini (57), Virtusa (48)**.";
-ok(!surfaceCards([placement], recruiters).length, "the offers table is skipped when the reply already lists them");
+ok(shown.includes(placement), "the placement poster stays");
+ok(surfaceCards([placement]).length === 1, "the placement poster stays whatever the reply says");
+ok(!surfaceCards([placement], "The average package is 6 to 6.5 LPA.")[0].offers_in_text, "the offers table shows under the record reply");
+const listed = "Most offers came from Accenture (254), Cognizant (165), Brakes India (66), Capgemini (57), Virtusa (48).";
+const recruiters = surfaceCards([placement], listed);
+ok(recruiters.length === 1 && recruiters[0].offers_in_text === true, "the poster stays under the recruiters reply, its table is not repeated");
+ok(placement.offers_in_text === undefined, "the card itself is not changed");
+ok(widgetMarkdown(placement) === null, "the placement card is a picture, not a table");
 ok(!surfaceCards([{ type: "comparison", columns: [] }]).length, "an empty comparison shows nothing");
 
 // --- 2. the tables ------------------------------------------------------------------------------------------------
@@ -96,11 +117,21 @@ ok(lib.includes("**E-resources:** IEEE Xplore, J-Gate"), "library: the e-resourc
 ok(lib.includes("**Services:** RFID issue and return, Book bank"), "library: the services are listed");
 ok(lib.includes("Source: University Library Profile 2025-26"), "library: the source is named");
 
-const pl = placementMarkdown(placement);
-ok(pl.includes("as reported by SRU"), "offers: the figures are attributed to the university");
-const order = ["Accenture", "Cognizant", "Brakes India", "Capgemini", "Virtusa"].map((c) => pl.indexOf(c));
-ok(order.every((i, n) => i > 0 && (n === 0 || i > order[n - 1])), "offers: the top five, most offers first");
-ok(!pl.includes("Wipro"), "offers: only the top five");
+// --- the placement poster -----------------------------------------------------------------------------------------
+const figures = posterStats(placement);
+ok(figures.map((f) => f.value).join(" ") === "1,300+ 3,500+ 150+", "poster: offers, paid internships and recruiters");
+ok(!figures.some((f) => /average|highest/i.test(f.label)), "poster: the packages the reply gives are not repeated");
+ok(posterStats({ stats: [{ label: "A", value: "1" }, { label: "B", value: "2" }] }).length === 2, "poster: other figures when those are missing");
+const alt = posterAlt(placement);
+ok(["51 LPA at Microsoft (2024)", "46.38 LPA at Amazon (2025)", "49.30 LPA at ServiceNow (2026)"].every((t) => alt.includes(t)),
+  "poster: the description names each year's highest package for a screen reader");
+ok(posterAlt({}) === "SR University placement highlights", "poster: a plain description without data");
+const offers = placementMarkdown(placement).split("\n");
+ok(offers[0] === "**Most offers by company** (as reported by SRU)", "offers: the heading names the source");
+ok(offers[2] === "| Company | Offers |", "offers: company and offers columns");
+ok(offers[4] === "| Accenture | 254 |" && offers.length === 9, "offers: the top five, most offers first");
+ok(!placementMarkdown(placement).includes("Wipro"), "offers: only five companies");
+ok(placementMarkdown({}) === "", "offers: nothing without data");
 
 ok(widgetMarkdown({ type: "fee_plan" }) === null, "other cards are not turned into tables");
 

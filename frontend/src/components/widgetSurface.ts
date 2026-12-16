@@ -4,7 +4,10 @@
  * In the widget, a card is either
  *  - dropped, when the reply's text already says everything it shows (WIDGET_TEXT_ONLY), or
  *  - turned into a plain table in the chat's one table style (widgetMarkdown), when it holds facts the text leaves
- *    out (the library's hours and figures, the offers by company, the programme comparison).
+ *    out (the library's hours and figures, the programme comparison).
+ * The placement card is the one exception (16 Dec 2026, owner: "for placements the visual is more important than the
+ * text"): it stays a picture, the three-year highest-package poster with three headline figures, and under it the
+ * offers-by-company table (PlacementPoster).
  */
 
 /** Cards whose facts the reply already gives in words (checked against the backend replies that send them). */
@@ -79,7 +82,8 @@ const topOffers = (card: any) =>
     .sort((a: any, b: any) => Number(b.offers) - Number(a.offers))
     .slice(0, 5);
 
-/** The offers by company (the part of the placement card the text does not give), university-reported. */
+/** The offers by company (the part of the placement card the text does not give), university-reported. Shown under
+ * the poster. */
 export function placementMarkdown(card: any): string {
   const top = topOffers(card);
   if (!top.length) return "";
@@ -89,6 +93,35 @@ export function placementMarkdown(card: any): string {
   ].join("\n\n");
 }
 
+/** The answer already names the companies with their offer counts (the recruiters reply): the table would repeat it. */
+export function textHasOffers(card: any, answer: string): boolean {
+  const top = topOffers(card);
+  return top.length > 0 && top.every((m: any) => answer.includes(String(m.company)) && answer.includes(String(m.offers)));
+}
+
+/** The poster's three headline figures, university-reported: offers, paid internships and recruiters (the reply
+ * itself gives the average and highest packages, so they are not repeated here). */
+export function posterStats(card: any): { value: string; label: string }[] {
+  const stats: any[] = (Array.isArray(card?.stats) ? card.stats : []).filter((s: any) => s?.value && s?.label);
+  const wanted = [/offers/i, /internships?/i, /recruiters?/i];
+  const picked = wanted
+    .map((re) => stats.find((s) => re.test(String(s.label))))
+    .filter(Boolean) as any[];
+  return (picked.length === wanted.length ? picked : stats.slice(0, 3)).map((s) => ({
+    value: cell(s.value),
+    label: cell(s.label),
+  }));
+}
+
+/** What the poster shows, in words, for a screen reader: the highest package of each of the three years. */
+export function posterAlt(card: any): string {
+  const stars: any[] = (Array.isArray(card?.superstars) ? card.superstars : []).filter((s: any) => s?.package && s?.company);
+  const base = card?.image_alt || card?.title || "SR University placement highlights";
+  if (!stars.length) return String(base);
+  const years = stars.map((s) => `${s.package} at ${s.company}${s.year ? ` (${s.year})` : ""}${s.name ? `, ${s.name}` : ""}`);
+  return `${base}: highest packages ${years.join("; ")}`;
+}
+
 /** A card the widget shows as a plain table: its markdown ("" = nothing to show); null = not one of them. */
 export function widgetMarkdown(card: any): string | null {
   switch (card?.type) {
@@ -96,29 +129,26 @@ export function widgetMarkdown(card: any): string | null {
       return comparisonMarkdown(card);
     case "library_showcase":
       return libraryMarkdown(card);
-    case "placement_highlights":
-      return placementMarkdown(card);
     default:
       return null;
   }
 }
 
-/** The answer already names the companies with their offer counts (the recruiters reply): no table needed. */
-function textHasOffers(card: any, answer: string): boolean {
-  const top = topOffers(card);
-  return top.length > 0 && top.every((m: any) => answer.includes(String(m.company)) && answer.includes(String(m.offers)));
-}
-
-/** The cards a reply shows on this surface: the widget drops the ones its text already covers. */
+/** The cards a reply shows on this surface: the widget drops the ones its text already covers. The placement
+ * poster always stays (it is the picture of what the text says); its offers table is marked to be left out only when
+ * the reply already lists every company with its offers. */
 export function surfaceCards<T extends { type?: string } | null | undefined>(cards: T[], answer = ""): T[] {
   if (!isWidgetSurface()) return cards;
-  return cards.filter((c: any) => {
-    const type = String(c?.type || "");
-    if (WIDGET_TEXT_ONLY.has(type)) return false;
-    if (type === "placement_highlights" && textHasOffers(c, answer)) return false;
-    const md = widgetMarkdown(c);
-    return md === null || md !== "";
-  });
+  return cards
+    .filter((c: any) => {
+      const type = String(c?.type || "");
+      if (WIDGET_TEXT_ONLY.has(type)) return false;
+      const md = widgetMarkdown(c);
+      return md === null || md !== "";
+    })
+    .map((c: any) =>
+      c?.type === "placement_highlights" && textHasOffers(c, answer) ? ({ ...c, offers_in_text: true } as T) : c,
+    );
 }
 
 /** The admissions numbers and links, the same for the card and the plain buttons. */

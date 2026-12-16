@@ -1081,3 +1081,123 @@ html[data-surface="widget"] .widget-action.is-primary:hover {
   }
 }
 
+
+/* ==========================================================================
+   16 Dec 2026: the placement answer is a picture (owner: "for placements the visual is more important than the
+   text"): the three-year highest-package poster, tap to view it full size, then three headline figures.
+   ========================================================================== */
+html[data-surface="widget"] .widget-poster {
+  margin: 2px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+html[data-surface="widget"] .widget-poster-open {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 1px solid var(--o-line, #e4e6eb);
+  border-radius: 10px;
+  overflow: hidden;
+  background: #ffffff;
+  cursor: zoom-in;
+}
+html[data-surface="widget"] .widget-poster-open img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1020 / 525;
+}
+html[data-surface="widget"] .widget-poster-open:focus-visible {
+  outline: 2px solid var(--o-action, #297de5);
+  outline-offset: 2px;
+}
+html[data-surface="widget"] .widget-poster-caption {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+html[data-surface="widget"] .widget-poster-stats {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+html[data-surface="widget"] .widget-poster-stats li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 6px;
+  border-radius: 8px;
+  background: var(--o-tint, #eff8ff);
+  border: 1px solid var(--o-tint-border, #c1e3fc);
+  text-align: center;
+  min-width: 0;
+}
+html[data-surface="widget"] .widget-poster-stats strong {
+  color: var(--o-brand, #194f90);
+  font: 800 1rem/1.2 var(--o-font);
+}
+html[data-surface="widget"] .widget-poster-stats span {
+  color: var(--o-text-2, #3a3b45);
+  font: 600 0.72rem/1.25 var(--o-font);
+  overflow-wrap: anywhere;
+}
+/* The offers by company under the poster, in the chat's one table style */
+html[data-surface="widget"] .widget-poster-offers {
+  min-width: 0;
+  max-width: 100%;
+  margin-top: 4px;
+}
+html[data-surface="widget"] .widget-poster-offers .markdown-content {
+  margin: 0;
+}
+
+/* Full size: over the whole chat, the poster fitted to the screen, one large Close button */
+.widget-poster-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 16px;
+  background: rgba(15, 15, 17, 0.88);
+  animation: widget-poster-in 0.18s ease-out;
+}
+.widget-poster-viewer img {
+  max-width: 100%;
+  max-height: calc(100% - 76px);
+  object-fit: contain;
+  border-radius: 8px;
+  background: #ffffff;
+}
+.widget-poster-close {
+  min-height: 44px;
+  min-width: 120px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #194f90;
+  font: 700 0.9rem/1 inherit;
+  cursor: pointer;
+}
+.widget-poster-close:focus-visible {
+  outline: 3px solid #8dbbf0;
+  outline-offset: 2px;
+}
+@keyframes widget-poster-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .widget-poster-viewer { animation: none; }
+}
