@@ -10,7 +10,7 @@ from . import config, names
 
 # Change this whenever the wording below changes, so a chat log can be matched to the prompt
 # that produced it (AGENTS.md rule 13: prompts are versioned).
-PROMPT_VERSION = "2026-12-16.3"  # .3 (16 Dec): scope evidence gaps and criticism. .1 (16 Dec): specific uncertainty and next checks. .1 (12 Dec): HOW TO ANSWER steps + the UNDERSTANDING plan (docs/90); no value pitch on admission intent, ONE next step; no 50-word minimum, no filler closing question; .4 (11 Dec): FORMS ONLY (name, mobile, marks, rank, board never typed); duplicate one-question line removed (size budget); .3 (11 Dec): target capture only on a stated wish to join (a bare programme name is exploring); .2 (11 Dec): programme lists via show_programmes (buttons, never typed); hostel/bus alone -> only that charge; .1 (11 Dec): honest, balanced answers replace "defender" advocacy (rule 4); fixed identity line; .1 (10 Dec): lessons from 1,007 real student chats (no invented marks or programmes); .2 (04 Dec): whole-university scope, UNDERSTAND FIRST, conversion only on admission intent; .1 (04 Dec): REPLY LANGUAGE per message (language.py); .7: Restore exact prompt regression rules alongside multilingual & unasked-fee guards
+PROMPT_VERSION = "2026-12-16.4"  # .4 (16 Dec): parent-specific safety and hostel guidance. .3: scope evidence gaps and criticism. .1 (16 Dec): specific uncertainty and next checks. .1 (12 Dec): HOW TO ANSWER steps + the UNDERSTANDING plan (docs/90); no value pitch on admission intent, ONE next step; no 50-word minimum, no filler closing question; .4 (11 Dec): FORMS ONLY (name, mobile, marks, rank, board never typed); duplicate one-question line removed (size budget); .3 (11 Dec): target capture only on a stated wish to join (a bare programme name is exploring); .2 (11 Dec): programme lists via show_programmes (buttons, never typed); hostel/bus alone -> only that charge; .1 (11 Dec): honest, balanced answers replace "defender" advocacy (rule 4); fixed identity line; .1 (10 Dec): lessons from 1,007 real student chats (no invented marks or programmes); .2 (04 Dec): whole-university scope, UNDERSTAND FIRST, conversion only on admission intent; .1 (04 Dec): REPLY LANGUAGE per message (language.py); .7: Restore exact prompt regression rules alongside multilingual & unasked-fee guards
 
 _HIDDEN_PROFILE_KEYS = ("phone_saved", "last_lead_id", "last_lead_key", "last_lead_type", "last_fee",
                        # details from an EARLIER conversation: never used unless the student asks to reuse them
@@ -28,7 +28,7 @@ _STYLES = """  * 1 = DIRECT: straight to the point.
 
 _PERSONA_GUIDES = {
     "parent": (
-        "THE USER IS A PARENT: acknowledge the specific worry. Relate costs or safety measures to their child. "
+        "THE USER IS A PARENT: acknowledge the specific worry. Relate verified facts about campus safety, hostels, costs or outcomes to their child. "
         "Separate typical outcomes from exceptional ones. Never promise absolute safety."
     ),
     "in_a_hurry": "THE USER IS IN A HURRY: Ultra-crisp (20-50 words). Key figures straight away in 1-2 brief sentences or clean bullets.",
