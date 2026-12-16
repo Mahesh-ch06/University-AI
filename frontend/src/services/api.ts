@@ -375,9 +375,8 @@ export function sendMessageStream(
             callbacks.onToken?.(parsed.delta);
           } else if (parsed.type === "tool") {
             callbacks.onTool?.(parsed);
-            if (parsed.status === "done" && parsed.result) {
-              callbacks.onCard?.({ type: parsed.name, data: parsed.result });
-            }
+            // Tool results have not passed the server's presentation and privacy checks.
+            // Only explicit card events and the final card list are displayable.
           } else if (parsed.type === "card") {
             callbacks.onCard?.(parsed.card || { type: parsed.name, data: parsed.result });
           } else if (parsed.type === "done") {
