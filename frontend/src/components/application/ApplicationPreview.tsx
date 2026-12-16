@@ -7,7 +7,6 @@
  * the dialog and tapping "Register online" again continues where the student left off.
  */
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import bundledFeeConfig from "../../data/feeConfig.json";
 import { HOME_STATE_NAMES } from "../../data/homeStates";
 import { DISTRICT_SUGGESTIONS } from "../../data/districts";
 import { cleanPhone, readStudentDetails } from "../../utils/studentProfile";
@@ -30,11 +29,8 @@ interface Programme {
   level?: string;
 }
 
-const PROGRAMMES: Programme[] = ((bundledFeeConfig as any).programs || []).map((p: any) => ({
-  id: String(p.id),
-  name: String(p.name),
-  level: p.level,
-}));
+declare const __PROGRAMME_LABELS__: Programme[];
+const PROGRAMMES = __PROGRAMME_LABELS__;
 
 const STEPS: { key: PreviewStep; label: string }[] = [
   { key: "programme", label: "Programme" },
