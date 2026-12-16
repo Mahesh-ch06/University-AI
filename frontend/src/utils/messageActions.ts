@@ -10,7 +10,7 @@ import type { MessageData } from "../services/api";
 /** The fixed greeting shown before the student types anything; it is not an answer. */
 export const WELCOME_MESSAGE_ID = "welcome-sru-buddy";
 
-/** Cards that show a fee result; only the newest estimate in the chat is current. The fee stages (docs/99):
+/** Cards that show a fee result; each applicant has their own current estimate. The fee stages (docs/99):
  *  fee_tuition (1), fee_schedule (2) and fee_summary (3) are views of one calculator snapshot. */
 export const FEE_CARD_TYPES = new Set([
   "fee_tuition",
@@ -37,6 +37,34 @@ export function isFeeOutdated(
   if (!latestId || message.id === latestId) return false;
   const own = feeSnapshotOf(message);
   return !(own && latestSnapshot && own === latestSnapshot);
+}
+
+type FeeMessage = Pick<MessageData, "id" | "cards">;
+
+function confirmedFee(message: FeeMessage) {
+  return message.cards?.find((c: any) => FEE_CARD_TYPES.has(c?.type) && !c.data?.scenario);
+}
+
+/** Hypothetical estimates stay visible without replacing the original. */
+export function latestFeesByApplicant(messages: FeeMessage[]) {
+  const latest = new Map<string, FeeMessage>();
+  for (const message of messages) {
+    const card = confirmedFee(message);
+    if (card) latest.set(card.data?.applicant || "self", message);
+  }
+  return latest;
+}
+
+export function outdatedForApplicant(message: FeeMessage, latest: Map<string, FeeMessage>): boolean {
+  const card = confirmedFee(message);
+  if (!card) return false;
+  const current = latest.get(card.data?.applicant || "self");
+  return isFeeOutdated(message, current?.id ?? null, feeSnapshotOf(current));
+}
+
+/** The application demo has a single saved student. Don't pre-fill it with another person's estimate. */
+export function applicationFee(card: any): boolean {
+  return FEE_CARD_TYPES.has(card?.type) && !card.data?.scenario && (card.data?.applicant || "self") === "self";
 }
 
 export interface ReplyPreview {
