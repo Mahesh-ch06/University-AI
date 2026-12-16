@@ -92,7 +92,9 @@ async def test_pg_joining_is_welcomed_too():
 # ------------------------------------------------------------------ the general rule, not scripts
 def test_prompt_has_one_general_warmth_rule_and_no_scripted_replies():
     text = prompt.build_system_prompt()
-    assert "first acknowledge it in one genuine sentence that fits what they said; no unsourced claims" in text
+    assert "first acknowledge it in one genuine sentence that fits what they said (no unsourced claims)" in text
+    # 16 Dec 2026 (owner: "understand and answer, not blindly"): a bare acknowledgement ends the conversation
+    assert "if they asked nothing, ask ONE question about their plans" in text
     for scripted in ("glad you came from our ads", "I'm really impressed", "Mr. Mahesh", "it's good to hear you are"):
         assert scripted.lower() not in text.lower()
     assert "never use informal nicknames" in text.lower()

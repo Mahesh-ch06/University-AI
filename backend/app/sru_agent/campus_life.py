@@ -57,6 +57,18 @@ _CAMPUS_LIFE = re.compile(
     r"\blife\s+(?:at|in)\s+(?:sru|sr\s+university|the\s+campus|campus|this\s+college|the\s+college|your\s+college)\b|"
     r"\bhow\s+(?:is|are|was)\s+(?:the\s+)?(?:campus|college|university|sru)\s*(?:here|life)?\s*[?!.]*$|"
     r"\bwhat\s+(?:do|can)\s+(?:students|we|i)\s+do\s+(?:after|beyond|outside)\s+(?:classes|class|college)\b|"
+    # 16 Dec 2026 (real-model probe): "what do students even do for fun there?", "how do students spend their free
+    # time?", "anything to do outside class?": the same question in other words. Never "after B.Tech" (a career one).
+    r"\b(?:students?|we|i|you|people|they)\b.{0,30}\bdo\b.{0,20}\b(?:for\s+fun|in\s+(?:their|my|our|the)\s+"
+    r"(?:free|spare|leisure)\s+time|on\s+weekends?|in\s+the\s+evenings?|after\s+(?:classes|class|lectures|college\s+hours))\b|"
+    r"\b(?:spend|use)\b.{0,25}\b(?:free|spare|leisure)\s+time\b|"
+    r"\b(?:free|spare|leisure)\s+time\b.{0,30}\b(?:sru|campus|college|university|students?|here|there|hostel)\b|"
+    r"\b(?:anything|things|stuff|something|activities)\s+(?:to\s+do\s+)?(?:for\s+fun|outside\s+(?:the\s+)?"
+    r"(?:class|classes|classroom|lectures|academics|studies))\b|"
+    r"\b(?:outside|beyond|apart\s+from)\s+(?:the\s+)?(?:class|classes|classroom|lectures|academics|studies)\b.{0,40}"
+    r"\b(?:do|activities|fun|enjoy|involved|participate)\b|"
+    r"\bfor\s+fun\s+(?:at|in|on)\s+(?:sru|the\s+campus|campus|college|university|there|here)\b|"
+    r"\b(?:is\s+there|any)\s+(?:fun|entertainment)\b|"
     r"\b(?:fun|enjoy\w*|activities)\s+(?:at|in|on)\s+(?:sru|the\s+campus|campus|college)\b|"
     r"\bstudent\s+activities\b|\bis\s+(?:sru|the\s+campus|campus)\s+(?:fun|boring|good\s+for\s+students)\b", re.I)
 _WELLNESS = re.compile(
@@ -256,6 +268,14 @@ def find_event(message: str) -> dict | None:
     return best
 
 
+_HOBBY = re.compile(
+    r"\b(?:i|we)\s*(?:'?m|am|are)?\s*(?:really\s+|so\s+|very\s+)?(?:love|like|enjoy|into|interested\s+in|passionate\s+"
+    r"about|crazy\s+about|fond\s+of|a\s+fan\s+of|good\s+at)\b|\bmy\s+(?:hobby|hobbies|passion|interests?)\b", re.I)
+_STUDY_WORDS = re.compile(
+    r"\b(?:course|courses|programmes?|programs?|degree|major|speciali[sz]ation|branch|study|studies|pursue|career|"
+    r"jobs?|b\.?\s?tech|m\.?\s?tech|mba|bba|bca|mca|b\.?\s?sc|m\.?\s?sc|b\.?\s?com|b\.?\s?des)\b", re.I)
+
+
 def topic(message: str, waiting: bool = False) -> str | None:
     """What the message asks about, or None. `waiting`: a step of a workflow waits for an answer, so a bare
     word ("sports", "yes") is that answer, not a question about campus life."""
@@ -281,6 +301,10 @@ def topic(message: str, waiting: bool = False) -> str | None:
             and not re.search(r"\b(?:course|programme|program|degree|speciali[sz]ation|b\.?\s?tech|m\.?\s?tech|mba|bba|"
                               r"bca|mca|b\.?\s?sc|m\.?\s?sc|b\.?\s?com|b\.?\s?des|fees?|got|placed|placements?|jobs?|"
                               r"offers?|hired|hiring|package|recruit\w*|internships?)\b", text, re.I):
+        return "clubs"
+    # 16 Dec 2026 (owner: "understand, don't answer blindly"): a hobby the student shares, asked as a question ("I
+    # love dancing, is there anything for me?") is about the club for it, unless they mean a course or a career.
+    if find_club(text) and _QUESTIONISH.search(text) and _HOBBY.search(text) and not _STUDY_WORDS.search(text):
         return "clubs"
     if _EVENTS.search(text):
         return "events"
@@ -525,9 +549,11 @@ def _answer(key: str, message: str = "", interest: str | None = None) -> Answer:
             same = [c[1] for c in CLUBS if c[0] == club[0] and c[1] != club[1]][:4]
             more = CLUB_DETAILS.get(club[1])
             about = f"{club[3]}\n\n{_bullets(more)}" if more else club[3]
+            # 16 Dec 2026 (owner: "you have to give: you can also enjoy..."): an invitation, not a bare list
             text = (f"Yes, SR University has the **{club[1]}**. {about}\n\n"
-                    f"Other {CLUB_GROUPS[club[0]].lower()}: {', '.join(same)}.\n\n"
-                    "Would you like to see all 39 clubs?")
+                    f"You can also enjoy the other {CLUB_GROUPS[club[0]].lower()}, like {', '.join(same)}, and "
+                    f"discover the rest of the {CLUBS_TOTAL} clubs when you join. See you on campus soon!\n\n"
+                    f"Would you like to see all {CLUBS_TOTAL} clubs?")
             return Answer(text, ["Yes, show all clubs", "Events at SRU"], [], options=True)
         group = club_group(message)
         if group:

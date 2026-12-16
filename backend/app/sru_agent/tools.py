@@ -1515,7 +1515,8 @@ def select_tools_for_message(
     if _RE_CALLBACK.search(text):
         add("request_counsellor_callback")
         add("get_contact_and_apply_links")
-    if _RE_VIDEO.search(text):
+    from .intents import without_source_mention    # "found SRU on YouTube" is where they heard of SRU, not a video ask
+    if _RE_VIDEO.search(without_source_mention(text)):
         add("get_university_videos")
     if _RE_PROGS.search(text):
         add("show_programmes")      # "show me UG courses": the same programme buttons as Explore Programmes

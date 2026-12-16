@@ -308,8 +308,10 @@ _EXPLICIT_VIDEO_RX = re.compile(
 
 
 def is_explicit_video_query(message: str) -> bool:
-    """Return True if message explicitly asks to watch or see videos/tours."""
-    return bool(_EXPLICIT_VIDEO_RX.search(message or ""))
+    """Return True if message explicitly asks to watch or see videos/tours. "I came across SRU on YouTube" says where
+    the student found SRU, not that they want videos (16 Dec 2026)."""
+    from app.sru_agent.intents import without_source_mention
+    return bool(_EXPLICIT_VIDEO_RX.search(without_source_mention(message or "")))
 
 
 def is_video_topic_query(message: str) -> bool:

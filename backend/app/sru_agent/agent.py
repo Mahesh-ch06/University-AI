@@ -3216,8 +3216,12 @@ async def _run_turn(
             step_waiting = not side_q and bool(dlg_busy or (conv_state.get("dialogue") or {}).get("step")
                                 or conv_state.get("pending_concession") or conv_state.get("offer")
                                 or (conv_state.get(fee_journey.KEY) or {}).get("awaiting"))
-            campus_key = campus_life.topic(message, waiting=step_waiting)
-            campus_msg = message
+            # 16 Dec 2026 (owner: "understand whatever the student asks"): the English gloss of the student's own
+            # words, so "क्या यहाँ म्यूजिक क्लब है?" finds the Sangeetam club as "is there a music club?" does. The
+            # reply still answers the student's message, in their language.
+            campus_seen = lingo_normalize.understood(message)
+            campus_key = campus_life.topic(campus_seen, waiting=step_waiting)
+            campus_msg = campus_seen
             if campus_key is None and conv_state.get("campus_offer") and _AFFIRM.match(message or "") \
                     and len((message or "").split()) <= 4:
                 campus_key = conv_state.get("campus_offer")      # "yes" to "Would you like to see the other events?"

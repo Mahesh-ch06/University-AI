@@ -332,8 +332,11 @@ class ChatSettings(BaseModel):
     videos: VideoSettings = Field(
         default_factory=VideoSettings,
         description="Changes to the official YouTube videos the chat shows: hidden, topic changed, added.")
+    # On by default since 16 Dec 2026 (owner: "understand whatever the student asks... like talking with a human"):
+    # the verified texts are worded for the student's own message, language and conversation. Off sends them as they
+    # are (no AI call for them, e.g. when the daily AI quota runs low).
     ai_answers: bool = Field(
-        False, description="Answers written by the AI from the verified facts (on), or the verified texts as they "
+        True, description="Answers written by the AI from the verified facts (on), or the verified texts as they "
                           "are (off: no AI call for them, e.g. when the daily AI quota runs low). Cards, numbers and "
                           "workflows are the same either way.")
     connect_wait_seconds: int = Field(30, ge=10, le=120, description="How long the student waits for a counsellor.")

@@ -147,3 +147,27 @@ Checked on the real model with AI answers on (synthetic student, no leads create
 Tests: `backend/tests/test_curious_campus_dec2026.py` (teaser, programme fit, featured clubs, full list, named and
 liked clubs, stated interests as context, events, campus overview, the "yes" after a club answer).
 
+
+## Phase 6: understand what the student asks (16 Dec 2026)
+
+The owner's brief: "Understand whatever the user asks and answer it properly, not blindly; it should feel like
+talking with a person, not an AI." A real-model check with a synthetic student found where SRU Buddy missed the
+meaning. Each fix is a general rule about how students ask, not a reply written for one example message.
+
+| What went wrong | Why | Fix (general rule) |
+| --- | --- | --- |
+| "क्या यहाँ म्यूजिक क्लब है?" got a general answer in Roman Hindi with no club named | the campus-life answers read only English words | the campus-life routing now reads the student's words plus their English gloss (`lingo/normalize.understood`); new gloss concepts: clubs, music, dance, sports and events in 10+ Indian scripts and common Roman spellings |
+| "what do students even do for fun there" went to search and got "over 30 clubs" and a "couldn't verify" note | only a few phrasings counted as campus-life questions | other ways of asking count too: for fun, free or spare time, weekends, evenings, outside or apart from class. Career questions ("what can I do after B.Tech?") and fee questions do not |
+| "I love dancing, is there anything for me?" got a guess | a hobby counted only with the word "club" | a hobby the student shares and asks about ("I love…", "I'm into…", "my hobby is…") is about its club, unless they mean a course, branch or career |
+| "I came across SRU on YouTube, what's special about it?" got the virtual-tour text | the word "YouTube" alone meant "show videos" | where the student found SRU (on YouTube, from an ad, through Google…) is context, not a request; the rest of the message is the question. "Show me campus videos" still gets the videos |
+| "Is there a dance club?" listed other clubs flatly | fixed text | "You can also enjoy the other culture & creativity clubs, like …, and discover the rest of the 39 clubs when you join. See you on campus soon!" |
+| "My elder brother finished here last year…" got only an acknowledgement | the prompt said to acknowledge, nothing more | prompt 2026-12-16.1: acknowledge what the student shares in one genuine sentence; if they asked nothing, ask ONE question about their plans |
+| Clubs or campus answers in Telugu or Hindi came back in English | with **AI answers** off, fixed texts are sent as they are | **AI answers is now on by default**: the verified text is worded for the student's message and language; with the model unavailable or rate-limited, the fixed text is the fallback |
+
+**After deploying:** check Admin → 🤖 Agent → **Answers written by the AI**. A value saved earlier in the admin panel
+overrides the new default, so if it shows Off, switch it On. It adds one Gemini call to answers that were fixed text
+before (clubs, campus life, tours and similar).
+
+Tests: `backend/tests/test_understand_students_dec2026.py` (gloss in Hindi, Telugu, Tamil and Kannada; other
+phrasings; hobbies vs courses; the source of discovery vs a video request; the single-club invitation; the default; the
+prompt rule).
