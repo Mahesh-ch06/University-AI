@@ -207,7 +207,7 @@ def render(u: Understanding | None) -> str | None:
         lines.append(f"- Tone: {tone}.")
     lines.append("- Dates, numbers and rules exactly as the sources word them (\"July/August\" stays \"July/August\"); "
                  "if missing, say so plainly. Give the closest verified fact, identify the precise gap and a practical next step. Label general advice. Refer only if needed.")
-    lines.append("- Before sending, remove any sentence that answers something not listed above.")
+    lines.append("- Keep relevant decision evidence and verified alternatives. Cut unrelated material.")
     return "\n".join(lines)
 
 

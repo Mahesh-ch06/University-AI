@@ -150,6 +150,8 @@ class Turn:
         if self.temporary:
             state = dict(self.original_state)
             state.pop("rank_question", None)
+            if self.scenario:
+                state["preview_last"] = True
             if self.pending_rank and self.person == self.original_state.get("active_applicant", "self"):
                 state["rank_question"] = self.pending_rank
             for k in COMMON_STATE | {"gate_pending", "gate_asked", "active_topic", "shown_chips"}:
@@ -201,6 +203,27 @@ def resume_rank(message, state):
     if isinstance(rank, int) and re.fullmatch(r"(?:(?:TG|AP|TS) )?(?:EAPCET|EAMCET|JEE(?: Main)?)", message.strip(), re.I):
         return f"What if I get {message.strip()} rank {rank}?"
     return message
+
+
+def separate_results(message: str, state: dict) -> list[str]:
+    """Only distinct, explicitly owned result statements. Ambiguous clauses still need clarification."""
+    matches = list(_RELATION.finditer(message))
+    if (len(matches) != 2 or message[:matches[0].start()].strip() or _CONDITIONAL.search(message)
+            or "?" in message or not re.search(r"[.!;]\s*$", message[:matches[1].start()])):
+        return []
+    parts = [message[:matches[1].start()], message[matches[1].start():]]
+    known = set(state.get("other_applicants") or {}) | {state.get("active_applicant", "self")}
+    owners = set()
+    for part in parts:
+        owner, clarify = _resolve(part, "self", known)
+        if (clarify or owner == "self" or owner in owners or not _RESULT.search(part)
+                or re.search(r"\b(?:I|me|mine|we|they|both)\b", part, re.I)
+                or re.search(r"\b(?:he|him|his)\b" if "daughter" in owner else r"\b(?:she|her|hers)\b", part, re.I)
+                or len(re.findall(r"\d+(?:\.\d+)?\s*%", part)) != 1 or _COMPARISON.search(part)
+                or re.search(r"\b(?:scholarship|rank|fees?|callback|call|visit|apply|percentile|discount)\b", part, re.I)):
+            return []
+        owners.add(owner)
+    return parts if len(owners | known) <= MAX_APPLICANTS else []
 
 
 def start(message, session, conversation, profile, state, *, source=None, form=False, switch=None, reference=None):

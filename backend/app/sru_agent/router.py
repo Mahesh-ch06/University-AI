@@ -12,12 +12,12 @@ import time
 from datetime import datetime, timezone
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Path, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.schemas.chat import ConversationRecoveryContext, ResetSessionRequest, ResetSessionResponse
-from . import config, fees, memory
+from . import config, details_forms, fees, memory
 from .agent import run_agent
 from app import security
 from app.security import SESSION_ID_PATTERN
@@ -384,16 +384,32 @@ async def agent_stream(req: AgentRequest, request: Request = None):
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
+async def fee_profile(response: Response, x_session_id: str | None = Header(None)) -> dict:
+    response.headers["Cache-Control"] = "private, no-store"
+    if not x_session_id:
+        return {}
+    return await memory.get_profile(get_session_id(x_session_id, None))
+
+
 @router.post("/calculate")
-async def calculate(req: FeeRequest):
+async def calculate(req: FeeRequest, profile: dict = Depends(fee_profile)):
     """Same calculation the agent uses. Point the Fee & Scholarship Calculator here
     so the chat and the calculator can never disagree."""
+    if details_forms.contact_required(profile):
+        key = fees.find_program(req.program)
+        if key and not details_forms.contact_required(profile, standard=True) and set(req.model_dump(exclude_defaults=True)) == {"program"}:
+            return details_forms.public_fee(key)
+        raise HTTPException(status_code=403, detail="needs_mobile_number")
     return fees.calculate_fee(**req.model_dump())
 
 
 @router.get("/programs")
-async def programs():
-    return fees.list_programs()
+async def programs(profile: dict = Depends(fee_profile)):
+    items = fees.list_programs()
+    if details_forms.contact_required(profile, standard=True):
+        for row in items["programs"]:
+            row.pop("tuition_per_year", None)
+    return items
 
 
 INVALID_NAME_MESSAGE = "Please enter your own name (letters only), as the admissions team should address you."
@@ -551,10 +567,12 @@ async def official_videos():
 
 
 @router.get("/fee-config")
-async def fee_config():
+async def fee_config(profile: dict = Depends(fee_profile)):
     """Everything the Fee & Scholarship Calculator needs to draw itself: programs, the exams each
     one accepts, scholarship slabs, hostel and one-time fees. Read from the same fee file the
     agent uses, so the calculator never carries its own copy of the numbers."""
+    if details_forms.contact_required(profile):
+        return {**await programs(profile), "status": "needs_mobile_number"}
     return fees.fee_config()
 
 

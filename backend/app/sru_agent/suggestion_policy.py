@@ -230,6 +230,9 @@ def admissions_step_open(conv_state: dict | None) -> bool:
 def select(chips, *, message: str, answer: str, options: bool = False, shown_before=(), names_programme: bool = False,
            admissions_open: bool = False, limit: int = MAX_CHIPS) -> list[str]:
     """The chips to show, in order (see the module docstring)."""
+    from . import intents
+    if intents.is_cancel_contact(message):
+        return []
     chips = [c for c in (chips or []) if isinstance(c, str) and c.strip()]
     question = _closing_question(answer)
     msg_words, q_words = subject_words(message), subject_words(question)

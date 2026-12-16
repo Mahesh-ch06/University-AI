@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import random
+import re
 import time
 import weakref
 from collections.abc import AsyncIterator
@@ -237,6 +238,17 @@ def _with_thinking(cfg, link: dict, model: str):
     return cfg.model_copy(update={"thinking_config": thinking})
 
 
+# A short objection or a counterfactual can require more reasoning than a long factual lookup.
+_DECISION = re.compile(
+    r"\b(?:worth|roi|afford\w*|budget|cheaper|expensive|costly|value for money|why (?:should|pay|choose|sru)|"
+    r"better|instead of|versus|vs|compar\w*|recommend\w*|guarantee\w*|really|everyone|tension|worried|"
+    r"anxious|scared|afraid|safe\w*|emergency|no placement|what if|suppose|hypothetic\w*|"
+    r"nijam\w*|nijang\w*|nammoch\w*|vast[h]?e|aithe|bagunt\w*|avvacha|enduku|karchu)\b"
+    r"|నిజం|వస్తే|అయితే|ఎందుకు|ఖర్చు|సురక్షి|ఉద్యోగం|పోల్చ|భయం", re.I)
+_PERSONAL = re.compile(r"%|\b(?:marks?|rank|percent\w*|mpc|bipc|diploma|my|son|daughter|chance)\b", re.I)
+_ADVICE = re.compile(r"elig\w*|qualif\w*|scholar\w*|can .+ (?:join|study|apply)|options?|join|waiver", re.I)
+
+
 def select_model_tier(
     message: str,
     *,
@@ -246,13 +258,10 @@ def select_model_tier(
     is_compare: bool = False,
     speculative_single_round: bool = False,
     has_pending_action: bool = False,
+    plan=None,
+    scenario: bool = False,
 ) -> tuple[list[str], str, str]:
-    """Select (ordered_models, thinking_level, tier_name) based on query complexity.
-
-    Simple synthesis turns (no tools needed, speculative single-round synthesis where
-    tools already ran, or short single-question informational queries without comparisons
-    or compound sub-questions) route to AGENT_LITE_MODEL with MINIMAL thinking.
-    """
+    """Use the existing understanding pass when available. Tool count and length are not difficulty."""
     base_models: list[str] = []
     for m in (config.AGENT_MODEL, *fallback_models):
         if m and m not in base_models:
@@ -261,18 +270,16 @@ def select_model_tier(
     if not config.AGENT_MODEL_TIERING:
         return base_models, (config.AGENT_THINKING_LEVEL or "MINIMAL"), "standard"
 
-    word_count = len((message or "").split())
-    simple_synthesis = (
-        not is_compound
-        and not is_compare
-        and not has_pending_action
-        and (
-            not has_tools
-            or speculative_single_round
-            or word_count <= 14
-        )
+    text = message or ""
+    complex_turn = (
+        is_compound or is_compare or has_pending_action or scenario
+        or (plan and (plan.strategy in {"comparison", "advice", "action"} or plan.hypothetical
+                      or len(plan.asks) > 1 or plan.additional or plan.tone == "reassuring"))
+        or _DECISION.search(text)
+        or (_ADVICE.search(text) and _PERSONAL.search(text))
+        or text.count("?") > 1 or len(re.findall(r"\b(?:son|daughter|abbayi|ammayi)\b", text, re.I)) > 1
     )
-    if simple_synthesis and config.AGENT_LITE_MODEL:
+    if not complex_turn and config.AGENT_LITE_MODEL:
         lite_models: list[str] = []
         for m in (config.AGENT_LITE_MODEL, *base_models):
             if m and m not in lite_models:

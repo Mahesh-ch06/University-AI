@@ -411,6 +411,17 @@ def _approved_local_corpus() -> str:
                     parts.append(path.read_text(encoding="utf-8"))
             except Exception:
                 pass
+            # Auto-seeding indexes this approved FAQ. Preserve the same evidence on a cold index.
+            try:
+                from app.config import settings
+                from scripts.parse_university_docx import parse_university_docx
+                faq = Path(settings.DATA_DIR, "SRU Agentic AI.docx")
+                if faq.is_file():
+                    parts.extend(entry.answer for entry in parse_university_docx(faq)
+                                 if _PERSON.search(entry.answer))
+            except Exception:
+                # A missing or unreadable FAQ never counts as positive evidence.
+                pass
             _corpus_cache.update(at=now, text=" \n ".join(_norm_text(p) for p in parts))
         return _corpus_cache["text"]
 

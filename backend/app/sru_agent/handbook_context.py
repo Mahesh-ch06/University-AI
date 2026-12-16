@@ -22,6 +22,10 @@ def _contextual_query(
 ) -> str:
     """Build a search query enriched with conversational context for follow-up questions."""
     low = (message or "").lower().strip()
+    # Retrieve the rules and support services together, even on long turns.
+    if re.search(r"\b(?:hostels?|residen\w*|campus|girls?|daughter)\b", low) and re.search(
+            r"\b(?:safe\w*|secur\w*|supervis\w*|protection)\b", low):
+        return message + " hostel security CCTV biometric curfew roll call warden emergency ambulance"
     words = low.split()
 
     if len(words) > 7 and not re.search(r"\b(?:it|this|that|these|those)\b", low):

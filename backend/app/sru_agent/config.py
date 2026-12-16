@@ -21,7 +21,11 @@ try:
     _default_key = _default_keys[0] if _default_keys else ""
     _default_base_url = getattr(settings, "GEMINI_BASE_URL", "")
     _default_redis = settings.REDIS_URL or ""
-    _default_model = getattr(settings, "LLM_MODEL", "gemini-3.5-flash-lite")
+    from app.config import DEFAULT_LLM_MODEL, DEFAULT_AGENT_MODEL
+    _default_model = settings.AGENT_MODEL or (
+        settings.LLM_MODEL if settings.LLM_MODEL != DEFAULT_LLM_MODEL else DEFAULT_AGENT_MODEL)
+    _lite_model = settings.AGENT_LITE_MODEL
+    FEE_CONTACT_POLICY = settings.FEE_CONTACT_POLICY.strip().lower()
 except Exception:
     def normalize_gemini_base_url(raw_url: str | None) -> str:
         url = (raw_url or "").strip().rstrip("/")
@@ -33,7 +37,9 @@ except Exception:
     _default_key = ""
     _default_base_url = ""
     _default_redis = ""
-    _default_model = "gemini-3.5-flash-lite"
+    _default_model = "gemini-3.6-flash"
+    _lite_model = "gemini-3.5-flash-lite"
+    FEE_CONTACT_POLICY = "strict"
 
 _raw_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or _default_key
 GEMINI_API_KEY = _raw_key.split(",")[0].strip() if _raw_key else ""
@@ -58,7 +64,7 @@ GEMINI_BASE_URL = normalize_gemini_base_url(os.getenv("GEMINI_BASE_URL") or _def
 # Map any legacy or deprecated model name to active production Gemini models
 _raw_model = os.getenv("AGENT_MODEL") or _default_model
 AGENT_MODEL = MODEL_ALIASES.get(_raw_model, _raw_model) or "gemini-3.5-flash-lite"
-_raw_lite_model = os.getenv("AGENT_LITE_MODEL") or "gemini-3.5-flash-lite"
+_raw_lite_model = os.getenv("AGENT_LITE_MODEL") or _lite_model
 AGENT_LITE_MODEL = MODEL_ALIASES.get(_raw_lite_model, _raw_lite_model) or "gemini-3.5-flash-lite"
 AGENT_MODEL_TIERING = os.getenv("AGENT_MODEL_TIERING", "true").strip().lower() in ("1", "true", "yes", "on")
 AGENT_MAX_TOOL_ROUNDS = int(os.getenv("AGENT_MAX_TOOL_ROUNDS", "4"))
