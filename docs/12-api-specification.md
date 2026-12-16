@@ -201,8 +201,8 @@ Use consistent error schemas and HTTP status codes.
 ```http
 POST /api/v1/agent/stream        # SSE: start, tool, token, done, error
 POST /api/v1/agent/calculate     # fee + scholarship for one student (same code the agent uses)
-GET  /api/v1/agent/programs      # programs with tuition and minimum marks
-GET  /api/v1/agent/fee-config    # everything the Fee & Scholarship Calculator draws from
+GET  /api/v1/agent/programs      # programmes and minimum marks, tuition when permitted
+GET  /api/v1/agent/fee-config    # calculator table or a locked programme list
 ```
 
 `POST /api/v1/agent/stream` body: `session_id`, `message`, `conversation_id?`, `channel?`
@@ -231,6 +231,22 @@ clients ignore comment lines. The widget treats a stream that sends nothing at a
 long to answer. Please tap Retry." when no words had arrived). A request with no response at all within 100 seconds
 is given up as well. See `docs/69-stream-stall-dec-2026.md`.
 `message` is the readable summary shown in the chat.
+
+### Calculator access
+
+Set `FEE_CONTACT_POLICY` on the backend. It defaults to `strict` and unknown values also require a valid mobile number. Calculator clients send the existing `X-Session-Id` header on all three requests. A missing header means an anonymous visitor. The server checks the saved profile, not a phone or an access flag in a calculation request. Send the number through the existing `PUT /api/v1/agent/profile` route. Successful calculator responses use `Cache-Control: private, no-store`. Never cache them across sessions.
+
+| Policy without a saved mobile | GET programs | GET fee-config | POST calculate |
+| --- | --- | --- | --- |
+| `strict` | No tuition | Redacted programme list | 403 |
+| `value_first` | Includes annual tuition | Programme list with tuition | Public first-year tuition for a programme-only request, otherwise 403 |
+| `optional` | Full | Full | Full |
+
+Both locked tables return HTTP 200, `status=needs_mobile_number`, `academic_year` and `programs`. No slabs or charges are returned. A denied calculation returns HTTP 403 with `detail=needs_mobile_number`. A public quote includes only `status`, `academic_year`, `program_key`, `program` and `tuition_first_year`. The full contract below applies to sessions with a valid number and to optional mode. Deploy the client and API together. A 10-digit number is a contact requirement, not verification of identity or consent to call. Callback requests and cancellations retain their own confirmation flow.
+
+The widget uses `/api/v1/agent/stream`. The older `POST /api/v1/chat` and `POST /api/v1/chat/stream` return HTTP 403 for explicit fee enquiries while personal access is locked. They direct clients to the agent route, which supports the contact form and public quotes.
+
+### Full calculation
 
 `POST /api/v1/agent/calculate` body: `program` (required), `percent`, `board`
 (`state_board` | `cbse`), `eapcet_rank`, `jee_percentile`, `ib_score`, `hostel`
