@@ -311,11 +311,11 @@ def _score_text(known: dict) -> str | None:
 
 def format_ineligible_response(known: dict, state: dict, prog_key: str | None = None) -> dict:
     """Clear, polite reply when the marks are below the minimum. No fee or scholarship details, and no
-    alternative pathways (none are documented in the official sources)."""
+    invented exceptions. Suggest other catalogue entries only from the shared assessment."""
     from . import eligibility
     pct = _known_percent(known) or 0.0
     if prog_key:
-        rejection_text = eligibility.explain(eligibility.assess(prog_key, pct), _score_text(known))
+        rejection_text = eligibility.explain(eligibility.assess(prog_key, pct, known.get("stream")), _score_text(known))
     else:
         level = known.get("level") or "ug"
         floor = eligibility.show_percent(eligibility.lowest_minimum_any_program(level))
@@ -336,7 +336,9 @@ def format_ineligible_response(known: dict, state: dict, prog_key: str | None = 
         floor = eligibility.show_percent(eligibility.thresholds(prog_key)["floor"])
         rejection_text = (f"Your {eligibility.show_percent(pct)} is still below the {floor} minimum for {name}, so a "
                           f"fee or scholarship estimate isn't possible yet. If your marks have changed, tap "
-                          f"**Change my academic details**; or I can suggest programmes that fit your marks.")
+                          f"**Change my academic details**.")
+        rejection_text += "\n\n" + eligibility.options_text(pct, known.get("stream"), exclude=prog_key,
+                                                          level=fees.program_level(prog_key))
     state_out = dict(state)
     state_out["waiting_for"] = None
     state_out["ineligible"] = True
@@ -664,6 +666,10 @@ def parse_details(message: str) -> dict:
         has_concrete_score = bool(out.get("eapcet_rank") or out.get("jee_percentile"))
         if not is_broad and not has_concrete_score:
             out["counsellor_triggered"] = True
+    if re.search(r"\b(?:diploma|polytechnic)\b", low) and not re.search(r"\b(?:intermediate|inter|12th|10\+2)\b", low):
+        # A diploma result cannot be used as Intermediate marks for a scholarship.
+        for field in ("percent", "raw_marks", "max_marks"):
+            out.pop(field, None)
     # "12th 92%", "my 12th marks are 920": "12th" names WHICH marks these are, not the year the student is in. With
     # marks and no words about the current year it sets no stage, so a student who chose "Completed Intermediate"
     # stays completed and their scholarship is applied, not an estimate (Dec 2026). "I'm in 12th", "studying 12th"

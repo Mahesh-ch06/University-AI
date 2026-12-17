@@ -130,11 +130,131 @@ def assess(program_key: str | None, percent=None, stream: str | None = None) -> 
         # Asked only when the marks do not already rule the student out.
         "needs_stream": bool(req.get("any_of")) and stream is None and status != BELOW,
         "eligible": (False if status == BELOW or stream_ok is False else
-                     True if status == MEETS and (stream_ok or not req.get("any_of")) else None),
+                     True if status == MEETS and not req.get("unstated") and (stream_ok or not req.get("any_of")) else None),
     }
 
 
-def explain(result: dict, score_text: str | None = None) -> str:
+def alternatives(percent=None, stream=None, *, level="ug", exclude=None, interest="", qualification="",
+                 year=None) -> list[dict]:
+    """Rank catalogue entries. A marks match is distinct from verified subjects or a final offer."""
+    from . import programme_catalogue as catalogue
+
+    data = fees.load_data()
+    if (year or config.ADMISSION_YEAR) != data["academic_year"]:
+        return []
+    if percent is not None and not 0 <= float(percent) <= 100:
+        return []
+    diploma = bool(re.search(r"\b(?:diploma|polytechnic|ecet|lateral)\b", qualification, re.I))
+    if level == "pg" and (diploma or re.search(r"\b(?:intermediate|inter|12th|10\+2)\b", qualification, re.I)):
+        return []
+    if level == "ug" and re.search(r"\b(?:degree|bachelor|graduation)\b", qualification, re.I):
+        return []
+    # Use the catalogue's own interests and aliases, including fields outside the fee card.
+    related = catalogue.not_on_card(interest) if interest else None
+    preferred = {catalogue.real_key(k) for k in related.alternatives} if related else set()
+    def terms(text):
+        return set(re.findall(r"[a-z]{3,}", text.lower())) - {"and", "the", "with", "for", "tech", "inter", "she", "her", "study", "what", "can", "got", "intermediate", "sru", "join", "son", "daughter"}
+    wants = terms(interest)
+    if exclude and not stream:
+        wants |= terms(fees.clean_program_name(exclude))
+    rows = []
+    for key, entry in data["programs"].items():
+        if key == exclude or entry.get("level", "ug") != level:
+            continue
+        note = entry.get("eligibility_note", "")
+        req = stream_requirement(key)
+        rule = thresholds(key)
+        if diploma:
+            # Diploma marks are never Intermediate marks. Branch mapping for ECET is unpublished.
+            if "diploma" not in note.lower() or not re.search(r"agri|seed", qualification, re.I):
+                continue
+        elif percent is not None and assess(key, percent, stream)["status"] != MEETS:
+            continue
+        groups = req.get("any_of", [])
+        if stream == "MEC" and req.get("unstated") and key.startswith("btech_"):
+            continue  # no evidence a non-science stream satisfies engineering prerequisites
+        if not diploma and groups and stream and stream not in groups:
+            continue
+        if level == "pg" and "corresponding discipline" in note and not any(
+                d in note.lower() for d in re.findall(r"b\.?sc|b\.?tech|b\.?e\b|m\.?sc|mca", qualification.lower())):
+            continue
+        name = fees.short_name(key)
+        if stream == "BiPC" and "for applied chemistry" in note.lower():
+            name = catalogue.display_name(key + ":chemistry")
+        fit = "check" if diploma or req.get("unstated") or not rule["confirmed"] else (
+            "matched" if groups and stream else "unknown" if groups else "marks")
+        words = terms(" ".join([entry["name"], *entry.get("aliases", [])]))
+        relevance = 4 * (key in preferred) + len(wants & words)
+        rows.append(dict(key=key, name=name, minimum=None if diploma else rule["floor"], fit=fit,
+                         requirement=note, relevance=relevance, year=data["academic_year"]))
+    order = {"matched": 0, "marks": 1, "unknown": 2, "check": 3}
+    return sorted(rows, key=lambda row: (-row["relevance"], order[row["fit"]]))
+
+
+def options_text(percent=None, stream=None, *, level="ug", exclude=None, interest="", qualification="", year=None):
+    rows = alternatives(percent, stream, level=level, exclude=exclude, interest=interest,
+                        qualification=qualification, year=year)
+    if not rows:
+        if year and year != fees.load_data()["academic_year"]:
+            return f"I only have the {config.ADMISSION_YEAR} criteria for this comparison."
+        if level == "pg":
+            return "The qualifying degree and programme-specific prerequisites need confirmation for postgraduate study."
+        lowest = lowest_minimum_any_program(level)
+        if percent is not None and float(percent) < lowest and not qualification:
+            return f"The lowest listed Intermediate minimum is **{show_percent(lowest)}** for {config.ADMISSION_YEAR}."
+        return ""
+    items = []
+    for row in rows[:3]:
+        detail = show_percent(row["minimum"]) if row["minimum"] is not None else ""
+        if row["fit"] == "check":
+            detail += (" · " if detail else "") + row["requirement"]
+        elif row["fit"] == "unknown":
+            detail += " · " + " or ".join(stream_requirement(row["key"])["any_of"])
+        elif row["fit"] == "matched":
+            detail += f" · {stream} accepted"
+        items.append(f"- **{row['name']}** ({detail})")
+    intro = f"Options to explore for {rows[0]['year']}"
+    if percent is not None and level == "ug" and rows[0]["minimum"] is not None:
+        intro = f"At **{show_percent(percent)}**, you meet the marks requirement for these {rows[0]['year']} options"
+    end = ("The degree requirements and provisional PG minimum still need confirmation." if level == "pg" else
+           "Which subjects did you study in Intermediate?" if not stream and not qualification else
+           "Admission depends on the required subjects, document checks and available seats.")
+    if not exclude and level == "ug" and percent is not None and not qualification:
+        higher = [(name, thresholds(key)["floor"]) for name, key in _OVERVIEW_ROWS
+                  if not fees.is_pg_program(key) and thresholds(key)["floor"] > float(percent)]
+        if higher:
+            name, minimum = min(higher, key=lambda item: item[1])
+            end = f"The minimum for {name} is **{show_percent(minimum)}**. " + end
+    return intro + ":\n" + "\n".join(items) + "\n\n" + end
+
+
+def guidance(message: str, profile: dict, program=None, level=None) -> str:
+    """Evidence for personal subject/marks questions, including an unknown target programme."""
+    level = fees.program_level(program) if program else level or "ug"
+    stream = parse_stream(message) or profile.get("stream")
+    pct = fees.pg_degree_percent(profile) if level == "pg" else profile.get("percent")
+    if re.search(r"\b(?:polytechnic|ecet|lateral|diploma)\b", message, re.I):
+        from . import fact_service
+        lateral = fact_service.get_fact("fact.admissions.lateral_entry")
+        # The fee concession is unrelated to the entrance requirement.
+        route = lateral.statement.split(" Lateral entry students pay")[0] if lateral else ""
+        return (route + "\n" + options_text(qualification=message, level=level)).strip()
+    if not program:
+        if pct is None and not stream:
+            return ""
+        return options_text(pct, stream, level=level, interest=message,
+                            qualification=profile.get("qualifying_degree") or "")
+    verdict = assess(program, pct, stream)
+    if verdict.get("eligible") is False:
+        return explain(verdict, interest=message)
+    req = stream_requirement(program)
+    if pct is None and stream and req.get("any_of") and stream not in req["any_of"]:
+        return (f"**{fees.short_name(program)}** requires {req['label']}. With {stream}, you don't meet "
+                "its subject requirement.\n\n" + options_text(stream=stream, exclude=program, interest=message))
+    return ""
+
+
+def explain(result: dict, score_text: str | None = None, *, interest="") -> str:
     """The wording every flow uses for an eligibility result. Never claims more than the data supports."""
     status = result.get("status")
     if status in (UNKNOWN_PROGRAM, NEED_MARKS):
@@ -145,16 +265,18 @@ def explain(result: dict, score_text: str | None = None) -> str:
     given = f"Based on the {score_text} you provided, your percentage is **{pct}**." if score_text else \
         f"Your percentage is **{pct}**."
     floor = show_percent(result["floor"])
-    if status == BELOW:
-        return (f"{given} That's below the official **{floor} minimum** for **{name}**, so you do not currently "
-                f"meet the general eligibility criteria with these marks. If the marks aren't right, or to talk "
-                f"about options, contact {ADMISSIONS_CONTACT}.")
-    if result.get("stream_ok") is False:
-        req = result["stream_requirement"]["label"]
-        studied = _STREAM_LABEL.get(result.get("stream"), result.get("stream"))
-        return (f"{given} But **{name}** needs {req}, and you took {studied}, so you don't meet its subject "
-                f"requirement. The Admissions Office ({ADMISSIONS_CONTACT.split('(')[1].rstrip(')')}) can suggest "
-                f"programmes that fit.")
+    if status == BELOW or result.get("stream_ok") is False:
+        if status == BELOW:
+            reason = (f"{given} That's below the official **{floor} minimum** for **{name}** on the fee card, so you do not "
+                      f"currently meet the general eligibility criteria for this programme.")
+            if not result.get("minimum_confirmed"):
+                reason += " This PG minimum is provisional and needs confirmation from Admissions."
+        else:
+            req = result["stream_requirement"]["label"]
+            reason = f"**{name}** requires {req}. With {result['stream']}, you don't meet its subject requirement."
+        options = options_text(result["percent"], result.get("stream"), level=result["level"],
+                               exclude=result["program_key"], interest=interest)
+        return (reason + "\n\n" + options).strip()
     lines = []
     req = result.get("stream_requirement") or {}
     if status == CONFIRM:

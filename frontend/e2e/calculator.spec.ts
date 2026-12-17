@@ -187,3 +187,39 @@ test("room switched before the earlier answer arrives: the later room wins every
   expect(text).toContain(`Total 1st year: ${NON_AC_3}`);
   expect(text).not.toContain(NON_AC_4);
 });
+
+for (const publicPrice of [false, true]) {
+  test(`calculator respects the server contact rule (public tuition ${publicPrice})`, async ({ page }) => {
+    let unlocked = false;
+    let leads = 0;
+    await mockApi(page, {
+      "/api/v1/agent/fee-config": async (route) => {
+        expect(route.request().headers()["x-session-id"]).toBeTruthy();
+        if (unlocked) {
+          const { default: config } = await import("../src/data/feeConfig.json", { with: { type: "json" } });
+          return route.fulfill({ json: config });
+        }
+        return route.fulfill({ json: { status: "needs_mobile_number", programs: [
+          { key: "btech_cse", name: "B.Tech CSE", tuition_per_year: publicPrice ? "₹3,40,000" : undefined },
+        ] } });
+      },
+      "/api/v1/agent/profile": (route, body) => {
+        if (route.request().method() === "PUT") unlocked = body.phone === "9876543210";
+        return route.fulfill({ json: { profile: {} } });
+      },
+      "/api/v1/leads": (route) => { leads++; return route.fulfill({ json: {} }); },
+    });
+    await openCalculator(page);
+    const phone = page.locator("#fee-phone");
+    await expect(phone).toBeVisible();
+    await expect(scoreInput(page)).toHaveCount(0);
+    await expect(page.getByText("₹3,40,000")).toHaveCount(publicPrice ? 1 : 0);
+    await phone.fill("123");
+    await page.getByRole("button", { name: "View calculator" }).click();
+    await expect(page.getByRole("alert")).toContainText("10-digit");
+    await phone.fill("9876543210");
+    await page.getByRole("button", { name: "View calculator" }).click();
+    await expect(scoreInput(page)).toBeVisible();
+    expect(leads).toBe(0);
+  });
+}

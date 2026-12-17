@@ -22,6 +22,23 @@ def _contextual_query(
 ) -> str:
     """Build a search query enriched with conversational context for follow-up questions."""
     low = (message or "").lower().strip()
+    # Retrieve the rules and support services together, even on long turns.
+    if re.search(r"\b(?:hostels?|residen\w*|campus|girls?|daughter)\b", low) and re.search(
+            r"\b(?:safe\w*|secur\w*|supervis\w*|protection)\b", low):
+        return message + " hostel security CCTV biometric curfew roll call warden emergency ambulance"
+    # Keep each placement figure with its scope. Bare searches can rank the top-recruiter
+    # cutoff above the general rule, or return a single school average without its source.
+    terms = set(knowledge._tokens(low))
+    placement = terms & {"placement", "recruitment", "recruiter", "package", "ctc", "lpa", "hiring"}
+    requirements = {"cgpa", "gpa", "backlog", "eligibility", "eligible", "cutoff"}
+    averages = {"average", "avg", "typical"}
+    follow_up = active_topic == "placements" and terms <= requirements | averages | {
+        "minimum", "required", "salary", "pay", "criteria", "then"}
+    if placement or follow_up or (terms & averages and terms & {"salary", "pay"}):
+        if terms & requirements:
+            return message + " general campus placements minimum CGPA active backlogs"
+        if terms & averages:
+            return message + " website average package graduating engineering disciplines"
     words = low.split()
 
     if len(words) > 7 and not re.search(r"\b(?:it|this|that|these|those)\b", low):

@@ -603,6 +603,10 @@ def check_eligibility(program: str, percent=None, stream: str | None = None) -> 
             out["required_subjects"] = prog["eligibility_note"]
         if prog.get("min_percent") is not None:
             out["minimum_percent"] = prog["min_percent"]
+        if stream and (guidance := eligibility.guidance("", {"stream": stream}, key)):
+            out.update(eligible=False, explanation=guidance)
+            out.pop("ask_student", None)
+            return out
         if out.get("required_subjects"):
             out["answer_first"] = ("If the student asked about their stream or subjects, answer that from "
                                    "required_subjects before asking for marks.")
