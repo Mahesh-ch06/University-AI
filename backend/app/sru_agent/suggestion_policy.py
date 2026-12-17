@@ -167,7 +167,9 @@ def options_from_question(answer: str) -> list[str]:
         return []                 # "Which school would you like details on (eligibility, fees, or syllabus)?"
     body = re.sub(r"^(?:the|our|more\s+about|about)\s+", "", body.strip(), flags=re.I)
     parts = [p.strip(" .,:;") for p in re.split(r",\s*|\s+or\s+", body) if p.strip(" .,:;")]
-    parts = [re.sub(r"^(?:and|or|the|about)\s+", "", p, flags=re.I) for p in parts]
+    # "...timings, membership rules, or our digital database access?": a button never starts with "our"/"your"
+    parts = [re.sub(r"^(?:and\s+|or\s+)?(?:the|about|our|your|its|their)\s+", "",
+                    re.sub(r"^(?:and|or)\s+", "", p, flags=re.I), flags=re.I) for p in parts]
     if len(parts) < 2 or len(parts) > 4:
         return []
     if any(len(p.split()) > 4 or len(p) > 32 or _VERB_START.match(p) or _PREP_START.match(p) or "?" in p

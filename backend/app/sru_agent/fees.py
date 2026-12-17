@@ -67,6 +67,7 @@ def _normalise(text: str) -> str:
     # "agreeculter", "agricilture", "agrisulture" (12 Dec 2026 chats: "Bsc agreeculter" was told "not offered")
     t = re.sub(r"\bagr[a-z]{0,4}[cs][a-z]{0,3}t[a-z]{0,2}r[a-z]{0,3}\b",
                lambda m: m.group(0) if m.group(0).startswith("agricultur") else "agriculture", t)
+    t = re.sub(r"\baml\b", "aiml", t)
     return " " + re.sub(r"\s+", " ", t).strip() + " "
 
 
@@ -154,7 +155,7 @@ _SPEC_WORDS = {
     "CSE": r"cse|computer\s+science",
     "Computer Science": r"cse|computer\s+science|\bcs\b",
     "Data Science": r"data\s*science|\bds\b",
-    "AIML": r"aiml|ai\s*(?:&|and|/)?\s*ml|artificial\s+intelligence|machine\s+learning",
+    "AIML": r"aiml|aml|ai\s*(?:&|and|/)?\s*ml|artificial\s+intelligence|machine\s+learning",
     "Electronic Design Technology": r"electronic\s+design|\bedt\b",
     "Embedded Systems": r"embedded",
     "Advanced Manufacturing Systems": r"(?:advanced\s+)?manufacturing",
@@ -210,7 +211,7 @@ def unnamed_specialisations(key: str | None, text: str | None) -> list[str]:
 # specialisation names.
 _BTECH_SPEC_WORDS = {
     "Robotics and Automation": r"robotics?|automation",
-    "AIML": r"aiml|ai\s*(?:&|and|/)?\s*ml|machine\s+learning",
+    "AIML": r"aiml|aml\b|ai\s*(?:&|and|/)?\s*ml|machine\s+learning",
     "Data Science": r"data\s*science",
     "Cyber Security": r"cyber\s*security",
     "Quantum AI": r"quantum",
@@ -244,6 +245,20 @@ def specialisation_not_offered(key: str | None, text: str | None) -> tuple[str, 
     return None
 
 
+def unqualified_aiml(text: str) -> bool:
+    """A shared specialisation alone must not silently select the first matching B.Tech."""
+    if not re.search(r"\b(?:ai\s*(?:&|and|/|-)?\s*ml|aml|machine learning)\b", text, re.I):
+        return False
+    remainder = re.sub(r"\b(?:artificial intelligence\s*(?:and|&)?\s*machine learning|ai\s*(?:&|and|/|-)?\s*ml|aml|machine learning)\b", " ", text, flags=re.I)
+    return not find_program(remainder) and not re.search(r"\b(?:compare|vs|versus|difference|syllabus|meaning|full form|robotics)\b", text, re.I)
+
+
+def chosen_spec(key: str | None, text: str, state: dict) -> str | None:
+    """Use only the current applicant's choice for this exact programme."""
+    selected = state.get("active_spec") or {}
+    return named_specialisation(key, text) or (selected.get("name") if selected.get("program") == key else None)
+
+
 def _is_generic_btech(text: str) -> bool:
     t = _normalise(text)
     return " btech " in t or " engineering " in t
@@ -272,6 +287,11 @@ def clean_program_name(key: str, specialization: str | bool | None = None, user_
         return "B.Tech in Artificial Intelligence & Robotics"
 
     if key == "btech_ece":
+        selected = named_specialisation(key, spec or low_text)
+        if selected == "AIML":
+            return "B.Tech ECE (Artificial Intelligence & Machine Learning)"
+        if selected:
+            return f"B.Tech ECE ({selected})"
         return "B.Tech Electronics & Communication Engineering (ECE)"
 
     if key == "btech_eee":
@@ -939,6 +959,8 @@ def calculate_fee(program: str, percent=None, board="state_board", eapcet_rank=N
     """
     data = load_data()
     key = find_program(program)                                                          # step 1
+    if key in ("btech_cse", "btech_ece") and (picked := named_specialisation(key, program)):
+        specialization = picked
     if not key:
         return {"status": "unknown_program",
                 "ask_student": "Ask which course or branch they mean.",

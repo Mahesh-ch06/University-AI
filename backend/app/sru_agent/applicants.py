@@ -261,6 +261,12 @@ def start(message, session, conversation, profile, state, *, source=None, form=F
     selected = base.get("active_program") or (base.get("fee_eval") or {}).get("program") or (base.get("fee_intake") or {}).get("program")
     if not selected and person == "self":
         selected = profile.get("program_interest")
+    shared_spec = not form and fees.unqualified_aiml(text)
+    if shared_spec:
+        if selected and "AIML" in fees.specialisations(selected):
+            named = selected
+        else:
+            named = None
     transfer = guidance.transfer_risk(text)
     if transfer and not form and re.search(r"\?|\b(?:if|can|could|would|what|how|will|agar|jar)\b", text, re.I):
         scenario = True
@@ -280,7 +286,7 @@ def start(message, session, conversation, profile, state, *, source=None, form=F
     if anonymous:
         scenario = True
         person, clarify = prior, None
-    if not (clarify or scenario or aside or person != "self" or state.get("active_applicant") or state.get("rank_question")
+    if not (shared_spec or clarify or scenario or aside or person != "self" or state.get("active_applicant") or state.get("rank_question")
             or capture_facts or (source == "typed" and named and choice)):
         return None
     local = copy.deepcopy(state)

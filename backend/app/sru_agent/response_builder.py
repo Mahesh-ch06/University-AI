@@ -38,6 +38,12 @@ def _asks_question(answer) -> bool:
     return "?" in tail
 
 
+def _informational(answer) -> bool:
+    """The reply gives information (a few sentences or a list), not a one-line acknowledgement."""
+    text = re.sub(r"[*_`>#|-]+", " ", str(answer or ""))
+    return len(re.findall(r"\w+", text)) >= 18
+
+
 def _chip_words(text: str) -> set:
     words = set()
     for w in re.findall(r"[a-z]{3,}", str(text or "").lower()):
@@ -57,6 +63,12 @@ def _chips_for(answer, suggestions, options: bool) -> list:
     resume = [c for c in chips if c == fee_journey.RESUME]
     others = [c for c in chips if c != fee_journey.RESUME]
     if not _asks_question(answer):
+        # 'next_steps' (the default since 15 Dec 2026): an informational answer always leaves the student a way
+        # forward. The model is asked to end with a next-step question (its options become the buttons); when it
+        # doesn't, the topic's next steps (already checked against this chat by suggestion_policy) still show. A
+        # short reply (thanks, goodbye, "noted") gets none.
+        if app_settings.get("suggestion_chips") == "next_steps" and _informational(answer):
+            return others[:3] + resume
         return resume
     text = re.sub(r"[*_`>#]+", "", str(answer or "")).strip()
     question = next((s for s in reversed(re.split(r"(?<=[.!?])\s+", text)) if "?" in s), "")
@@ -439,6 +451,17 @@ def situation_note(message: str) -> str | None:
     return None
 
 
+def source_note(message: str) -> str | None:
+    """16 Dec 2026 (real-model probe): "I came across SRU on YouTube, what's special about it?" and "I saw your ad on
+    Instagram. Is SRU good for CSE?" were answered without a word about where the student found SRU."""
+    from .intents import _SOURCE_MENTION
+    found = _SOURCE_MENTION.search(message or "")
+    if not found:
+        return None
+    return (f"THE STUDENT SAYS WHERE THEY FOUND SRU (\"{found.group(0).strip()[:80]}\"): open with one short, genuine "
+            "line acknowledging it (no claims about what the video, ad or post showed), then answer what they asked.")
+
+
 def _reply_brief(
     message: str,
     reply_context: dict | None,
@@ -470,6 +493,7 @@ def _reply_brief(
             # the reply language is the REPLY LANGUAGE line (lingo.instruct), given once per prompt (docs/75)
             understanding_note,
             tone_note,
+            source_note(message),
             no_fee_rule,
             target_capture_brief,
             comp_brief,

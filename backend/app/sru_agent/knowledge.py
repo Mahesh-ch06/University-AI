@@ -177,10 +177,15 @@ def _split(md: str, source: str) -> list:
 def reload(directory=None) -> int:
     """(Re)read the handbook from disk. Returns the number of passages indexed."""
     global _chunks, _doc_freq, _avg_len, _loaded_from, _postings
+    supplement = Path(__file__).with_name("knowledge_base") if directory is None else None
     directory = Path(directory) if directory else _handbook_dir()
     chunks = []
     if directory and directory.is_dir():
-        for path in sorted(directory.glob("*.md")):
+        # Approved updates ship alongside verified facts, independent of the persisted embeddings.
+        paths = sorted(directory.glob("*.md"))
+        if supplement:
+            paths.extend(sorted(supplement.glob("*.md")))
+        for path in paths:
             try:
                 chunks += _split(path.read_text(encoding="utf-8"), path.name)
             except OSError:
