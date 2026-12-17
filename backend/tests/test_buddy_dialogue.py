@@ -249,3 +249,40 @@ async def test_overall_rank_never_borrows_a_category_win(chat):
     assert "101–150" in result["answer"] and "engineering" in result["answer"]
     assert result["sources"] and not result["cards"]
     assert not focused_answers.read("Was SRU first in ARIIA?", [], source="typed")
+
+
+@pytest.mark.parametrize("question", [
+    "Who leads admissions at SRU?", "Who heads the admissions office?",
+    "Who is the Senior Director of Admissions and Marketing?", "SRU admissions director?",
+])
+async def test_public_office_uses_the_leadership_faq(chat, question):
+    reply = await chat(question)
+    assert "Deshmukh" in reply["answer"] and "Senior Director" in reply["answer"]
+    assert "Leadership" in reply["sources"][0]["title"]
+    assert not chat.model.calls and not reply["cards"]
+
+
+def test_no_office_holder_without_a_unique_role_match(monkeypatch):
+    assert "Director of Evaluation" in focused_answers.read(
+        "Who is the Director of Evaluation?", [], source="typed").text
+    monkeypatch.setattr(focused_answers, "_OFFICE_HOLDERS", {})
+    assert not focused_answers.read("Who runs admissions?", [], source="typed")
+
+
+@pytest.mark.parametrize("question", [
+    "Who leads admissions at another college?", "Who heads MBA admissions?",
+    "Who is the director of admissions and how can I apply?", "Give me the director's private number",
+    "Is SRU bad for CSE placements?", "Why is SRU bad at resolving complaints?",
+    "What are the disadvantages of SRU and can you book a visit?",
+])
+def test_extra_scope_never_receives_a_generic_opinion_or_office_holder(question):
+    assert not focused_answers.read(question, [], source="typed")
+
+
+async def test_broad_criticism_gets_a_real_tradeoff_and_a_followup(chat):
+    answer = await chat("Why is SRU bad?")
+    assert all(term in answer["answer"] for term in ("75%", "attendance", "NIRF", "91st", "median"))
+    assert len(answer["sources"]) == 2 and not answer["cards"]
+    again = await chat("What are the downsides of SRU?")
+    assert "75%" not in again["answer"] and "students placed" in again["answer"]
+    assert not chat.model.calls
