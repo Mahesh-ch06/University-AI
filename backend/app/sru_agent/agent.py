@@ -2723,7 +2723,8 @@ async def _run_turn(
 
     if focused and message == topic:
         async for ev in _say(focused.text, message, session_id, conversation_id, plain=True, resume=False,
-                             profile=profile, sources=focused.sources, localised=focused.localised):
+                             profile=profile, sources=focused.sources, localised=focused.localised,
+                             suggestions=focused.chips, exact_chips=bool(focused.chips)):
             yield ev
         return
 
@@ -5201,7 +5202,9 @@ async def _run_turn(
             # subquestions are eligible for a verified shortcut, never generated text.
             if bare and not turn.multi:
                 public_fact = conversation.independent_fact(message, profile, conv_state) if repeated else ""
-                final = (public_fact or admission_answers.fallback(message, profile, conv_state, view, prefetched_fee, repeated=repeated)
+                final = (public_fact or admission_answers.fallback(
+                    message, profile, conv_state, view, prefetched_fee, repeated=repeated,
+                    previous_answer=last_assistant_text or "")
                          or guidance.helpful_gap(scoped_query, passages, repeated=repeated))
                 marked_model_text = model_text = final
             elif (bare or missed) and len(asks) <= conversation.MAX_ASKS:

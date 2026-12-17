@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from . import conversation, education_loans, fact_service, fee_intake, fees, guidance, programme_catalogue, quick_facts
+from . import conversation, education_loans, fact_service, fee_intake, fee_journey, fees, guidance, programme_catalogue, quick_facts
 
 _CAMPUS = "01_campus_life_and_facilities.md"
 _HOSTEL = "04_hostels_rules_and_discipline_code.md"
@@ -31,6 +31,7 @@ class Reply:
     text: str
     sources: tuple[dict, ...] = ()
     localised: bool = False
+    chips: tuple[str, ...] = ()
 
 
 def _source(document: str, title: str) -> dict:
@@ -320,6 +321,14 @@ def _one(text: str, previous: str, *, roman: str = "") -> Reply | None:
 
 def read(message: str, history: list, *, source: str, roman: str = "") -> Reply | None:
     text = message.strip().casefold()
+    if source == "button" and text == fee_journey.LOAN_CHIP.casefold():
+        bank = education_loans._fact(education_loans.BANK_FACT)
+        if bank and bank.verification_status == "verified" and fact_service._is_active(bank):
+            return Reply("For an education loan, take your SRU admission letter and official fee structure "
+                         "to a bank. Ask how much of the remaining fee it can cover after scholarships. "
+                         "The bank decides the amount and terms.",
+                         (_source(education_loans.BANK_FACT, "Education loan options"),),
+                         chips=tuple(education_loans.chips(text)))
     if source == "button" and _SCHEME.fullmatch(text):
         return _scheme()
     if source != "typed" or len(text) > 480 or re.search(r"\b(?:call me|call[- ]?back|contact me|book|reserve|register me)\b", text):

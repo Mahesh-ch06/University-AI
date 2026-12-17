@@ -10,7 +10,7 @@ import re
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from . import conversation, education_loans, eligibility, fee_coordinator, fee_journey, fee_plan, fees, guidance, tools
+from . import conversation, education_loans, eligibility, fee_coordinator, fee_intake, fee_journey, fee_plan, fees, guidance, tools
 from .lingo.normalize import understood
 
 _MONEY = re.compile(r"\b(?:fees?|tuition|scholarships?|cost|payable|payment schedule|pay|waiver)\b", re.I)
@@ -101,7 +101,7 @@ def _programme_overview(program, text):
     return ""
 
 
-def fallback(message, profile, state, view, fee, *, repeated=False):
+def fallback(message, profile, state, view, fee, *, repeated=False, previous_answer=""):
     """Recover a useful verified headline if the model only referred the family elsewhere."""
     if state.get("pending_action") or state.get("confirm_lead"):
         return ""
@@ -117,7 +117,27 @@ def fallback(message, profile, state, view, fee, *, repeated=False):
             detail = (f" after the {fee['scholarship_percent']}% merit scholarship, subject to verification"
                       if fee.get("scholarship_percent") else " before any scholarship")
             return f"First-year tuition for {fee['program']} is **{amount}**{detail}."
-    program = (view.named if view else None) or fees.find_program(text) or state.get("active_program")
+    named = fees.find_program(text)
+    program = (view.named if view else None) or named or state.get("active_program")
+    # A side question asks for the named course's public rule. Never apply the active
+    # applicant's school score to a graduate programme or switch their fee snapshot.
+    if (named and re.search(r"\beligibility\b", text, re.I)
+            and not (_MONEY.search(text) or _UNRELATED.search(text) or re.search(
+                r"[\d%]|\b(?:my|his|her|our|can|meets?|qualify|am i|what if|scholarship|pm[- ]?vidya)\b", text, re.I))):
+        return eligibility.rule_text(named, invite_check=False)
+    if (not program and not (view and view.temporary) and not _UNRELATED.search(text)
+            and not re.search(r"\b(?:jee|eapcet|eamcet|rank|percentile|discount|scholarship|concession)\b", text, re.I)):
+        details = fee_intake.parse_details(text)
+        raw = details.get("raw_marks")
+        if raw and not details.get("max_marks") and not details.get("percent"):
+            return (f"What was the maximum for **{raw} marks**, and which board was it? "
+                    "I need both to check the percentage and scholarship slab.")
+        if details.get("percent") is not None and re.search(r"\b(?:inter(?:mediate)?|class 12|12th|cbse|mpc|bipc)\b", text, re.I):
+            return (f"Which programme are you considering with **{eligibility.show_percent(details['percent'])}**? "
+                    "The minimum marks and required subjects vary by programme.")
+        if re.fullmatch(r"(?:what(?:'s| is) (?:the )?)?(?:total |full |complete )?(?:course |programme? )?"
+                        r"(?:cost|fees?|tuition)[ ?.]*", text, re.I):
+            return "Which programme and branch should I use for the fee estimate?"
     if not program or program not in fees.load_data()["programs"] or (view and view.temporary):
         return ""
     if re.fullmatch(r"(?:what (?:is|are) (?:the )?)?(?:eligibility(?: criteria)?|am i eligible)[ ?.]*", text, re.I):
@@ -132,6 +152,9 @@ def fallback(message, profile, state, view, fee, *, repeated=False):
             return eligibility.explain(assessed)
         who = f"your {view.person}" if view and view.person in ("son", "daughter") else "you"
         if repeated and assessed.get("needs_stream") and who == "you":
+            if "remaining check" in previous_answer:
+                return (f"Your **{assessed['percent_text']}** clears the marks requirement. "
+                        f"Did you take {assessed['stream_requirement']['label']}?")
             return (f"I have **{assessed['percent_text']}** for {fees.short_name(program)}. "
                     f"The remaining check is {assessed['stream_requirement']['label']}. Which subjects did you study?")
         reply = _eligibility_line(program, profile)
