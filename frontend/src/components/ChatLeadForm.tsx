@@ -232,7 +232,7 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
                   : mode === "name"
                   ? "I'd love to know your name, so I can help you better."
                   : reason === "fee"
-                    ? "Tell me your name, and I'll share the fee details in a moment."
+                    ? "Fee and scholarship estimates need a name and mobile number. You can skip this and keep chatting."
                     : "Please share your name, so I can help you better."}
               </p>
             </div>
@@ -260,6 +260,11 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
             <button type="submit" className="chat-lead-submit-btn" disabled={isSubmitting}>
               {isSubmitting ? "Saving..." : "Continue →"}
             </button>
+            {reason === "fee" && onSkip && (
+              <button type="button" className="chat-lead-back-btn" onClick={onSkip} disabled={isSubmitting}>
+                Not now
+              </button>
+            )}
           </div>
         </form>
       ) : (
