@@ -297,7 +297,9 @@ def test_widget_and_chat_page_fixes_present():
     # 2. Ready handshake instead of fixed 350ms timer
     assert "sru-buddy:ready" in widget and "sru-buddy:ready" in chat_page
     assert "sru-buddy:ping" in widget and "sru-buddy:ping" in chat_page
-    assert "pendingRegister" in widget
+    assert "pendingRegister" not in widget
+    assert "sru-buddy:register" not in widget and "sru-buddy:register" not in chat_page
+    assert "Ask SRU Buddy" in widget and "Ask SRU Buddy" in chat_page
     # 3. e.source verified on postMessage
     assert "e.source !== frame.contentWindow" in widget
     # 4. clearPanelVV resets inline height/top

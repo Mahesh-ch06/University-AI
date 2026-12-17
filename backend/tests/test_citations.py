@@ -154,7 +154,9 @@ def test_agent_does_not_cite_a_passage_that_contradicts_the_answer(monkeypatch):
     assert done["type"] == "done", done
     assert any(LIB_ID in p for p in fake.prompts)                       # the model was given the passage id
     assert done["sources"] == []
-    assert citations.INSUFFICIENT_NOTE in done["answer"]                 # says it could not be verified
+    assert citations.INSUFFICIENT_NOTE not in done["answer"]
+    assert "opens on Sunday" not in done["answer"]
+    assert "confirm the library hours" in done["answer"] and "library desk" in done["answer"]
     shown = "".join(e.get("delta", "") for e in events if e["type"] == "token")
     assert "[P" not in done["answer"] and "[P" not in shown
 
@@ -292,3 +294,17 @@ def test_agent_adds_no_unverified_note_to_hostel_fees_from_the_fee_card(monkeypa
     assert "₹1,20,000" in done["answer"]
     assert citations.INSUFFICIENT_NOTE not in done["answer"], done["answer"]
     assert "[P" not in done["answer"]
+
+def test_mixed_answer_withholds_only_the_unsupported_claim(monkeypatch):
+    events, _ = _run(monkeypatch, f"The library closes at 6 PM on Sunday evenings [{LIB_ID}]. "
+                                  f"The library opens on Sunday evenings [{LIB_ID}].")
+    done = events[-1]
+    assert "closes at 6 PM" in done["answer"] and "opens on Sunday" not in done["answer"]
+    assert done["sources"] and "833 100 3030" not in done["answer"]
+
+
+def test_old_warning_does_not_reappear_with_a_supported_answer(monkeypatch):
+    events, _ = _run(monkeypatch, f"The library closes at 6 PM on Sunday evenings [{LIB_ID}].\n\n"
+                                  + citations.INSUFFICIENT_NOTE)
+    assert events[-1]["answer"] == "The library closes at 6 PM on Sunday evenings."
+    assert events[-1]["sources"]

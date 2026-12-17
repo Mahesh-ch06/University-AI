@@ -26,7 +26,7 @@ def test_line_with_a_sum_the_engine_did_not_make_is_removed():
     assert "Other Fees & Exam Fee" not in out
     for kept in ("₹2,55,000", "₹5,000", "₹2,80,000", "25% merit scholarship"):
         assert kept in out
-    assert answer_check.NOTE.split("{")[0] not in out  # removed, not flagged
+    assert "couldn't verify" not in out
     assert any("₹20,000" in p for p in problems)
 
 
@@ -58,10 +58,10 @@ def test_amount_in_a_handbook_passage_is_not_the_engines():
     assert out == "- **First-year total:** ₹2,80,000\n" and problems
 
 
-def test_only_sentence_with_a_made_up_sum_is_kept_but_flagged():
+def test_even_a_standalone_invented_sum_is_withheld():
     text = "Your other fees come to ₹20,000 in the first year."
     out, problems = answer_check.check(text, fee_result=_calc(), sources=[])
-    assert out.startswith(text) and answer_check.NOTE.split("{")[0] in out
+    assert "₹20,000" not in out and "couldn't verify" in out and "?" in out
     assert any("₹20,000" in p for p in problems)
 
 
