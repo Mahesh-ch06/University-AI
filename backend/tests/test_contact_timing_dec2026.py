@@ -196,3 +196,19 @@ async def test_split_price_never_reaches_the_stream_before_the_policy_check(monk
         assert "55%" in events[-1]["answer"] and not events[-1]["cards"]
     else:
         assert events[-1]["cards"][0]["reason"] == "fee"
+
+
+@pytest.mark.parametrize("message", ["What is the hostel fee?", "B.Tech CSE tuition", "Any scholarships?"])
+def test_fee_first_accepts_only_phone_and_resumes_without_a_name(monkeypatch, message):
+    replies, profile, state, saved, _ = _turns(monkeypatch, [message, PHONE])
+    form = next(c for c in replies[0]["cards"] if c.get("type") == "contact_details_form")
+    assert form["reason"] == "fee" and form["missing"] == ["phone"]
+    assert "name" not in replies[0]["answer"].lower() and "₹" not in replies[0]["answer"]
+    assert profile.get("phone") == PHONE and not profile.get("name")
+    assert not state.get("gate_pending") and not saved
+    assert not any(c.get("type") == "contact_details_form" for c in replies[-1].get("cards", []))
+
+
+def test_fee_retry_and_callback_have_distinct_requirements():
+    assert "name" not in details_forms.fee_phone_text({}, bad_digits=8).lower()
+    assert details_forms.contact_form_card({}, reason="callback")["missing"] == ["name", "phone"]
