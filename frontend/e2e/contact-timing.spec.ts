@@ -66,6 +66,21 @@ test("an old name prompt cannot lock the input after reload", async ({ page }) =
   await expect(page.getByRole("textbox", { name: "Ask SRU Buddy" })).toBeEnabled();
 });
 
+test("a student can decline before giving a name and continue chatting", async ({ page }) => {
+  const chat = await open(page);
+  await chat.ask(FEE_Q);
+  const form = page.getByRole("region", { name: "Student details" });
+  await expect(form.getByLabel("Your Name")).toBeVisible();
+  await form.getByRole("button", { name: "Not now" }).click();
+  await expect(form).toHaveCount(0);
+  await expect(chat.box).toBeEnabled();
+  await chat.ask("What about eligibility?");
+  await expect(page.getByText(/here is what I found about what about eligibility/i)).toBeVisible();
+  await expect(page.getByText(FEE_ANSWER)).toHaveCount(0);
+  expect(chat.sent).toEqual([FEE_Q, "What about eligibility?"]);
+  expect(chat.puts).toEqual([]);
+});
+
 test("a fee question asks the mobile number first; Not now closes the form and no fee is shown", async ({ page }) => {
   const chat = await open(page, { name: "Kiran Rao" });
   await chat.ask(FEE_Q);
