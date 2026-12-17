@@ -95,6 +95,12 @@ def concern(query: str) -> Concern | None:
         block = "girls’ hostel" if has(r"girls?\b|women") else "boys’ hostel" if has(r"boys?\b") else "hostel"
         return Concern(f"whether the {facility} is inside the {block} itself",
                        f"the exact block and who can use the {facility} with the hostel warden")
+    if (has(r"how many|number of|percentage|proportion|rate") and has(r"\b(?:fail(?:ed|ures?)?|pass(?:ed)?|cleared)\b")
+            and has(r"\b(?:semester|exams?|examinations?|subjects?|backlogs?|pass rate|failure rate)\b")):
+        return Concern("the exam results for that group",
+                       "the examination office’s results for the programme, semester and year. "
+                       "Ask for distinct students who sat and passed, since one student can fail several papers",
+                       "exam_results")
     if has(r"how many|number of|strength|enrolment|enrollment|class size|intake") and has(r"student|intake|enrol|seats?|class size|class strength"):
         key = fees.find_program(text)
         programme = fees.short_name(key) if key else "the programme"

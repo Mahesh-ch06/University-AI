@@ -8,11 +8,11 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from . import conversation, education_loans, fact_service, fee_intake, fee_journey, fees, guidance, programme_catalogue, quick_facts
+from . import conversation, education_loans, fact_service, fee_intake, fee_journey, fees, guidance, library, programme_catalogue, quick_facts
 
 _CAMPUS = "01_campus_life_and_facilities.md"
 _HOSTEL = "04_hostels_rules_and_discipline_code.md"
-_CAREERS = "05_career_and_placement_policy.md"
+CAREER_POLICY = "05_career_and_placement_policy.md"
 _CURRICULUM = "06_curricula_and_course_structures.md"
 _VERIFIED = "09_verified_sru_facts.md"
 _ACADEMIC = "02_academic_regulations_and_examinations.md"
@@ -109,6 +109,65 @@ def _degree_followup(text: str, previous: str) -> Reply | None:
                  "The tuition and eligibility rules depend on the degree.")
 
 
+def _placement_rule() -> str:
+    lines = " ".join(quick_facts._lines(CAREER_POLICY, "general campus placements", "Top Recruiters Placement Drives"))
+    floors = re.findall(r"minimum CGPA of (\d+(?:\.\d+)?) ", lines)
+    if len(floors) != 2 or lines.count("no active backlogs") != 2:
+        return ""
+    return (f"SRU lists **{floors[0]} CGPA** for general placement drives and **{floors[1]}** for "
+            "top recruiters. Both require no active backlogs.")
+
+
+def _placement_detail(text: str, roman: str) -> Reply | None:
+    """Distinguish general from restricted drives, and the highest offer from the latest."""
+    if re.search(r"\b(?:placements?|recruiters?|recruitment|drives?)\b", text) and "cgpa" in text:
+        if re.search(r"\d|\b(?:scholarship|fees?|loan|hostel|marks|attendance|admission|package|salary|"
+                     r"compare|inter[nm]|batch|placement training|calculate|convert|and|or)\b", text):
+            return None
+        if not re.search(r"\b(?:minimum|min|required|need|cut[- ]?off|criteria|threshold|what|how much|for)\b", text):
+            return None
+        rule = _placement_rule()
+        if rule:
+            return Reply(rule + " Your eligibility also depends on training attendance, registration "
+                         "and the recruiter’s requirements.", (_source(CAREER_POLICY, "Placement eligibility"),))
+    # Limit the record comparison to institution-wide questions. The maximum from a
+    # campus poster cannot settle a specific branch, company, batch, or median.
+    normalized = re.sub(r"[^a-z0-9]+", " ", text).strip()
+    if not re.search(r"\b(?:highest|higest|maximum|biggest|top) (?:placement )?(?:package|pakage|ctc|offer)\b", normalized):
+        return None
+    public_words = set("what whats is was the a at in of sru sr university how much highest higest maximum biggest "
+                       "top placement package pakage ctc offer ever recorded reported by has been offered tell me about "
+                       "lo entha enta undi ka ki kya hai kitna sabse bada madhye kiti aahe wat please".split())
+    if not set(normalized.split()) <= public_words:
+        return None
+    from app.services.card_service import PLACEMENT_EXCELLENCE_CARD
+    records = PLACEMENT_EXCELLENCE_CARD.get("superstars", [])
+    lines = " ".join(quick_facts._lines(CAREER_POLICY, " LPA** —"))
+    confirmed = []
+    for row in records:
+        amount, year, company = (row.get(k, "") for k in ("package", "year", "company"))
+        if not (re.fullmatch(r"\d+(?:\.\d+)? LPA", amount) and re.fullmatch(r"20\d{2}", year) and company
+                and f"**{year} ({row.get('batch')})**: **{amount}**" in lines and f"**{company}**" in lines):
+            return None
+        confirmed.append((float(amount.split()[0]), year, f"{amount} ({company}, {year})"))
+    if len(confirmed) < 2:
+        return None
+    peak = max(confirmed)
+    latest = max(confirmed, key=lambda item: item[1])
+    result = {
+        "te": f"SRU ichina ganankala prakaaram, atyadhika package **{peak[2]}**.",
+        "hi": f"SRU ke aankdon ke mutabik, sabse bada package **{peak[2]}** tha.",
+        "mr": f"SRU chya aakdevarinusar sarvat mothe package **{peak[2]}** hote.",
+    }
+    reply = result.get(roman, f"The highest package in SRU’s published figures was **{peak[2]}**.")
+    if peak != latest:
+        reply += {"te": f" Chivari report lo atyadhika package {latest[2]}.",
+                  "hi": f" Sabse nayi report ka highest package {latest[2]} tha.",
+                  "mr": f" Navin ahwalat sarvat mothe package {latest[2]} hote."}.get(
+                      roman, f" The latest year shown had a high of {latest[2]}.")
+    return Reply(reply, (_source(CAREER_POLICY, "University-reported placement results"),), roman in result)
+
+
 def _campus_detail(text: str, previous: str) -> Reply | None:
     """Use the scope of each handbook section. A later change to the handbook must fail closed."""
     if re.search(r"\b(?:fees?|cost|tuition|prices?|charges?|refund|payment|call|call[- ]?back|contact|phone|register|cancel|book|"
@@ -162,20 +221,42 @@ def _campus_detail(text: str, previous: str) -> Reply | None:
                              "could miss out on placement training or company interviews?")
             return Reply("I can’t verify an SRU rule that groups students by performance into ‘star batches’. "
                          "Do you mean regular classes, placement training or who can attend recruitment drives?")
-        criteria = " ".join(quick_facts._lines(_CAREERS, "general campus placements", "Top Recruiters Placement Drives"))
-        minimums = re.findall(r"CGPA of ([\d.]+) ", criteria)
-        if len(minimums) == 2 and criteria.count("no active backlogs") == 2:
-            return Reply("I can’t verify separate training batches. For placement drives, the policy lists "
-                         f"**{minimums[0]} CGPA** for general drives and **{minimums[1]}** for top recruiters, "
-                         "with no active backlogs. Other conditions apply too. Ask the placement cell whether "
-                         "a training group affects which drives you can attend.",
-                         (_source(_CAREERS, "Placement eligibility"),))
+        rule = _placement_rule()
+        if rule:
+            return Reply("I can’t verify separate training batches. " + rule +
+                         " Ask the placement cell whether a training group affects which drives you can attend.",
+                         (_source(CAREER_POLICY, "Placement eligibility"),))
     return None
 
 
 def _policy_detail(text: str, previous: str) -> Reply | None:
     if re.search(r"\b(?:book|register|call|cancel|apply now|change|remove|edit|submit|refund|add|pay now)\b|[₹@]", text):
         return None
+    if re.fullmatch(r"(?:is |was )?(?:sru|sr university) (?:ranked |rank )?(?:the )?"
+                    r"(?:number (?:one|1)|#1|first|1st)(?: overall)?(?: in india)?(?: overall)?[ ?.]*", text):
+        line = " ".join(quick_facts._lines(_VERIFIED, "**NIRF 2025**"))
+        rankings = re.search(r"\*\*NIRF (\d{4})\*\*.*?\*\*(\d+\w+) rank in NIRF for the Engineering category"
+                             r".*?\*\*([\d–-]+) band in the University category", line)
+        if rankings:
+            year, engineering, university = rankings.groups()
+            return Reply(f"The rankings I can verify don’t place SRU first overall in India. In NIRF {year}, "
+                         f"SRU was in the **{university} band** for universities and **{engineering}** for "
+                         "engineering. A first-place result in a narrower category has a different scope.",
+                         (_source(_VERIFIED, "NIRF rankings by category"),))
+    if re.fullmatch(r"(?:(?:what(?:'s| is)|how much(?: is)?|tell me|is there) (?:the |an |a )?)?"
+                    r"(?:sru )?application (?:form )?(?:fees?|charge|cost)(?: at sru)?[ ?.]*", text):
+        line = " ".join(quick_facts._lines(_FEES, "no application form fee"))
+        year = fees.load_data().get("academic_year")
+        if year and year in line and "no application form fee" in line:
+            return Reply(f"The application form fee is not listed on SRU’s {year} fee card. "
+                         "That doesn’t establish whether applying is free. Confirm the amount with Admissions "
+                         "before paying. Enrolment charges are separate.",
+                         (_source(_FEES, "Application fee disclosure"),))
+    if (re.search(r"\b(?:salary|remuneration|pay|earn\w*|paid)\b", text)
+            and re.search(r"\b(?:vice[- ]?chancellor|chancellor|registrar|dean|vc)\b", text)
+            and not re.search(r"\b(?:placements?|fees?|tuition|scholarship|job|internship|and|or)\b", text)):
+        return Reply("I cannot verify the salary for that office. For an official figure, check whether "
+                     "the university’s annual report or a public pay disclosure lists that position separately.")
     if (re.search(r"\b(?:registration|application) fees?\b", text)
             and re.search(r"discount|waiver|debit card|off\b", text)
             and not re.search(r"hostel|tuition|scholarship|exam", text)):
@@ -233,7 +314,25 @@ _FALLBACK_ROMAN = {
 def _one(text: str, previous: str, *, roman: str = "") -> Reply | None:
     if _SCHEME.fullmatch(text):
         return _scheme()
-    detail = _policy_detail(text, previous) or _campus_detail(text, previous)
+    if roman in {"te", "hi", "mr"} and re.fullmatch(
+            r"(?:sru )?library (?:timings?|hours?)(?: cheppa?ndi| cheppu| enti| batao| bataiye| kya hai| sanga| kay aahet)?[ ?.]*", text):
+        hours = library.facts()
+        if hours and all(hours.get(k) for k in ("weekdays", "weekends", "reading_hall")):
+            weekday, weekend, hall = (hours[k] for k in ("weekdays", "weekends", "reading_hall"))
+            local = {
+                "te": f"Library weekdays lo **{weekday}** open untundi. Weekends, holidays lo **{weekend}**. "
+                      f"Reading hall matram **{hall}** open untundi.",
+                "hi": f"Library weekdays par **{weekday}** aur weekends aur chhuttiyon par **{weekend}** "
+                      f"khuli rehti hai. Reading hall ka samay **{hall}** hai.",
+                "mr": f"Library somvar te shukravar **{weekday}** aani shanivar, ravivar va suttyanchya "
+                      f"divashi **{weekend}** ughadi aste. Reading hall chi vel **{hall}** aahe.",
+            }
+            return Reply(local[roman], (_source(library._FILE.name, library.SOURCE),), True)
+    if re.search(r"\b(?:failed|failure|failures|passed|pass rate)\b", text) and not _ACTION.search(text):
+        issue = guidance.concern(text)
+        if issue and issue.kind == "exam_results":
+            return Reply(issue.gap())
+    detail = _placement_detail(text, roman) or _policy_detail(text, previous) or _campus_detail(text, previous)
     if detail:
         return detail
     if fee_intake.ambiguous_exam_score(text):
@@ -338,9 +437,10 @@ def read(message: str, history: list, *, source: str, roman: str = "") -> Reply 
     if degree:
         return degree
     if not re.search(
-            r"bus|transport|medium|teach|taught|instruction|lecture|class|pay|accept|lateral|"
+            r"bus|transport|medium|teach|taught|instruction|lecture|class|pay|accept|lateral|library|fail|pass|"
             r"fee|tuition|cost|vidya|iep|international|\+|%|percent|offer|available|have|out[- ]?pass|"
-            r"menu|veg|guest|batch|group|placement|scholarship|20\d\d|\d\d[a-z]{2,4}\d", text):
+            r"menu|veg|guest|batch|group|placement|package|pakage|ctc|cgpa|salary|earn|paid|remuneration|"
+            r"application|scholarship|number|first|1st|#1|20\d\d|\d\d[a-z]{2,4}\d", text):
         return None
     asks = conversation.parts(text)
     if not 1 <= len(asks) <= conversation.MAX_ASKS:

@@ -2722,7 +2722,14 @@ async def _run_turn(
             await memory.update_conversation_state(session_id, conversation_id, gate_pending=None, gate_asked=False)
 
     if focused and message == topic:
-        async for ev in _say(focused.text, message, session_id, conversation_id, plain=True, resume=False,
+        topic_cards = []
+        if any(s.get("document_id") == focused_answers.CAREER_POLICY for s in focused.sources):
+            from app.services.card_service import PLACEMENT_EXCELLENCE_CARD, get_session_shown_cards, record_session_card
+            scope = f"{session_id}:{conversation_id or ''}"
+            if not get_session_shown_cards(scope).intersection({"placement_highlights", "placement_card"}):
+                topic_cards.append(PLACEMENT_EXCELLENCE_CARD)
+                record_session_card(scope, "placement_highlights")
+        async for ev in _say(focused.text, message, session_id, conversation_id, plain=True, resume=False, cards=topic_cards,
                              profile=profile, sources=focused.sources, localised=focused.localised,
                              suggestions=focused.chips, exact_chips=bool(focused.chips)):
             yield ev
