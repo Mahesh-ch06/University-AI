@@ -281,13 +281,20 @@ def _policy_detail(text: str, previous: str) -> Reply | None:
         return Reply("Try comparing the same branch at both colleges. Include hostel or travel in the total "
                      "cost, then ask for the number of students placed out of the graduating class and the "
                      "median salary for that batch. Which branch are you considering?")
-    if concern or re.fullmatch(r"(?:is |was )?(?:sru|sr university) (?:ranked |rank )?(?:the )?"
+    nirf = re.fullmatch(
+        r"(?:(?:what(?:'s| is|’s)|tell me|show me) (?:the )?)?(?:(?:sru|sr university)(?:['’]s)? )?"
+        r"nirf(?: 2025)?(?: engineering)?(?: rank(?:ing)?s?)?(?: (?:of|for|at) (?:sru|sr university))?[ ?.]*", text)
+    if nirf or concern or re.fullmatch(r"(?:is |was )?(?:sru|sr university) (?:ranked |rank )?(?:the )?"
                                r"(?:number (?:one|1)|#1|first|1st)(?: overall)?(?: in india)?(?: overall)?[ ?.]*", text):
         line = " ".join(quick_facts._lines(_VERIFIED, "**NIRF 2025**"))
         rankings = re.search(r"\*\*NIRF (\d{4})\*\*.*?\*\*(\d+\w+) rank in NIRF for the Engineering category"
                              r".*?\*\*([\d–-]+) band in the University category", line)
         if rankings:
             year, engineering, university = rankings.groups()
+            if nirf:
+                return Reply(f"In NIRF {year}, SRU ranked **{engineering} in Engineering**. "
+                             f"In the University category, SRU was in the **{university} band**.",
+                             (_source(_VERIFIED, "NIRF rankings by category"),))
             if concern:
                 rule = " ".join(quick_facts._lines(_ACADEMIC, "**Minimum Permitted Attendance**"))
                 minimum = re.search(r"minimum of (\d+%) attendance\*\* in each course", rule)
@@ -519,7 +526,7 @@ def read(message: str, history: list, *, source: str, roman: str = "") -> Reply 
             r"bus|transport|medium|teach|taught|instruction|lecture|class|pay|accept|lateral|library|fail|pass|"
             r"fee|tuition|cost|vidya|iep|international|\+|%|percent|offer|available|have|out[- ]?pass|"
             r"menu|veg|guest|batch|group|placement|package|pakage|ctc|cgpa|salary|earn|paid|remuneration|"
-            r"director|admissions?|dean|bad|downsides|drawbacks|disadvantages|cons\b|"
+            r"director|admissions?|dean|bad|downsides|drawbacks|disadvantages|cons\b|nirf|"
             r"application|scholarship|number|first|1st|#1|20\d\d|\d\d[a-z]{2,4}\d", text):
         return None
     asks = conversation.parts(text)

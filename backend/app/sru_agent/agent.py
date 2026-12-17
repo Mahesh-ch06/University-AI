@@ -1125,14 +1125,9 @@ _SENSITIVE_DETAIL = re.compile(r"₹|\bRs\.?\s?\d|\b\d[\d,.]*\s?%|\b\d+(?:\.\d+)
 # A Markdown table in an answer (its header separator row, e.g. "|---|---|").
 _HAS_MD_TABLE = re.compile(r"^\s*\|?\s*:?-{2,}:?\s*(?:\|\s*:?-{2,}:?\s*)+\|?\s*$", re.MULTILINE)
 _LIMIT_REPLY_OPTIONS = [
-    ("I'm getting a lot of questions right now, so I couldn't read yours properly. Please send it again in a "
-     "minute and I'll answer it fully. Meanwhile, the buttons below work straight away, or call the Admissions "
-     f"Office at {config.ADMISSIONS_PHONE}."),
-    ("Sorry, I'm handling many students at the moment and couldn't answer that just now. Please try again in a "
-     "minute. The buttons below still work, and the Admissions Office is on "
-     f"{config.ADMISSIONS_PHONE}."),
-    ("I'm a little busy right now and didn't want to give you a guessed answer. Please ask again in a minute. "
-     f"You can use the buttons below meanwhile, or call Admissions at {config.ADMISSIONS_PHONE}."),
+    "I'm getting a lot of questions right now. Please try again in a minute. The fee calculator is still available.",
+    "I'm handling many students at the moment. Please try again shortly, or use one of the options below.",
+    "I'm a little busy right now. Please ask again in a minute. You can still use the options below.",
 ]
 # Buttons that work without the model: the calculator opens in the browser; the others run fixed flows.
 _BUSY_CHIPS = ("Open fee calculator", "Calculate my scholarship", "Talk to a counsellor", "Plan a campus visit")
@@ -5091,7 +5086,8 @@ async def _run_turn(
                                     hold_from = next_sens.start() if next_sens else None
                         limit = len(streamed) - 12 if hold_from is None else min(hold_from, len(streamed) - 12)
                         limit = citations.safe_stream_cut(streamed, limit)   # never half a [Pa3f1] id
-                        if limit > shown and not ai_guard.leak_reason(streamed):
+                        # Keep a short opening fragment until there is enough text to show.
+                        if limit > shown and (shown or len(streamed) >= 32) and not ai_guard.leak_reason(streamed):
                             if turn_telemetry.first_token_ms is None:
                                 turn_telemetry.first_token_ms = round((time.perf_counter() - started) * 1000, 2)
                             yield {"type": "token", "delta": citations.strip_markers(streamed[shown:limit])}
@@ -5282,6 +5278,29 @@ async def _run_turn(
                                  telemetry=turn_telemetry.to_dict()):
                 yield ev
             return
+        # An explicit, single calculation has already returned a verified result. No new
+        # tool call, inference from a partial answer, or change to the contact gate.
+        if (model_first and not used and not (pending or action_note or multiple or fee_part or is_compare_q)
+                and prefetched_fee and fee_args and fee_args.get("percent") is not None
+                and not shown and not (view and view.temporary)
+                and re.search(r"\b(?:calculate|compute|estimate)\b", message, re.I)
+                and not re.search(r"\b(?:hostel|transport|bus|waiver|special|except|without|not|don't|rank|percentile|"
+                                  r"jee|eapcet|ssc|10th|degree|first year marks)\b", message, re.I)
+                and (details := fee_intake.parse_details(message)).get("board_key") in ("ts_state_board", "ap_state_board", "cbse")
+                and details.get("percent") == fee_args["percent"]
+                and details.get("program") and details["program"] == prefetched_fee.get("program_key")
+                and (price_policy := fees.load_data()).get("verified")):
+            summary = admission_answers.fallback(message, profile, conv_state, view, prefetched_fee)
+            if summary:
+                for ev in _tool_events("calculate_fee", prefetched_fee):
+                    yield ev
+                async for ev in _say(summary, message, session_id, conversation_id,
+                                     [{"name": "calculate_fee", "status": "ok", "is_action": False}],
+                                     [{"type": "calculate_fee", "data": prefetched_fee}],
+                                     profile=profile, plain=True, telemetry=turn_telemetry,
+                                     sources=[{"document_id": price_policy["policy_id"], "title": price_policy["source"]}]):
+                    yield ev
+                return
         if shown > 0 and streamed.strip():
             # Tokens were already streamed to the browser before the stream timed out: verify any held-back
             # tail, flush safe text, close with a brief interruption note if mid-sentence, and emit `done`
@@ -5292,7 +5311,9 @@ async def _run_turn(
                 str(item.get("result") or "") for item in turn_evidence
             ]
             safe_tail = ""
-            if tail and not ai_guard.leak_reason(streamed):
+            conflict = "[" in streamed and answer_citations(
+                streamed, turn_evidence, passages, said=message, cards=cards).get("contradicted")
+            if tail and not conflict and not ai_guard.leak_reason(streamed):
                 checked_tail, tail_probs = answer_check.check(
                     tail, fee_result=_turn_fee_result(turn_evidence, prefetched_fee), sources=ev_sources, said=message,
                     fee_sources=_fee_engine_sources(turn_evidence, fee_note))
@@ -5302,12 +5323,19 @@ async def _run_turn(
                     safe_tail = tail
             note = ""
             combined_so_far = (citations.strip_markers(streamed[:shown]) + safe_tail).rstrip()
-            if combined_so_far and not combined_so_far.endswith((".", "!", "?", "…", ")", '"', "**")):
-                note = "\n\n*(Response was interrupted — tap Retry or ask a follow-up for the rest.)*"
-            delta = safe_tail + note
+            if conflict or ai_guard.leak_reason(streamed):
+                combined_so_far = ""
+            if not combined_so_far.endswith((".", "!", "?", "।", "。", "؟")):
+                # Never save a dangling phrase, incomplete price or half-written claim as an answer.
+                end = max((m.end() for m in re.finditer(r"[.!?।。؟](?=\s)", combined_so_far)), default=0)
+                combined_so_far = combined_so_far[:end].rstrip()
+                if combined_so_far:
+                    note = "\n\n*(Response was interrupted. Please try again for the rest.)*"
+            prefix = citations.strip_markers(streamed[:shown])
+            delta = (combined_so_far[len(prefix):] + note) if combined_so_far.startswith(prefix) else ""
             if delta:
                 yield {"type": "token", "delta": delta}
-            final_partial = (combined_so_far + note).strip()
+            final_partial = (combined_so_far + note).strip() or get_limit_reply(session_id)
             turn_telemetry.total_latency_ms = round((time.perf_counter() - started) * 1000, 2)
             observability.attach_response_metadata(
                 turn_telemetry, answer=final_partial, cards=cards, suggestions=list(_BUSY_CHIPS),
@@ -5317,7 +5345,7 @@ async def _run_turn(
                 observability.record_policy_telemetry(turn_telemetry, persist_db=_should_persist_telemetry_db())
                 _TURN_TELEMETRY_RECORDED.set(True)
             yield _done(conversation_id, final_partial, used, cards, list(_BUSY_CHIPS),
-                        telemetry=turn_telemetry.to_dict(), profile=profile, sources=[])
+                        telemetry=turn_telemetry.to_dict(), profile=profile, sources=[], options=True)
             return
         # v4.17.0: no keyword-matched answer when the model can't be reached. A canned text picked from the
         # words of the question was often about something else; the student is told plainly that the assistant

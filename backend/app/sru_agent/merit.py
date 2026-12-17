@@ -26,6 +26,24 @@ def _program_label(label):
     return re.sub(r"[^a-z0-9]", "", label.casefold()).removeprefix("btech")
 
 
+def _recent_result(history, profile, *, board_answer):
+    """Only reuse an immediately preceding school result for this applicant."""
+    turns = (h for h in reversed(history or []) if h.get("role") == "user")
+    if board_answer:
+        next(turns, None)  # the scholarship question between the score and board choice
+    previous = next(turns, {})
+    text = understood(previous.get("text") or "")
+    if (previous.get("scenario") or profile.get("is_projected") or _OTHER.search(text)
+            or not re.search(r"\b(?:inter(?:mediate)?|class 12|12th|cbse|isc|tsbie|bieap)\b", text, re.I)):
+        return {}
+    data = fee_intake.parse_details(previous["text"])
+    if data.get("percent") is not None and data["percent"] == profile.get("percent"):
+        return data
+    if data.get("raw_marks") is not None and data["raw_marks"] == profile.get("raw_marks"):
+        return data
+    return {}
+
+
 def estimate(message, history, profile, state, view):
     """Use only the active applicant's score. A board alone can complete the immediately preceding question."""
     if (view and view.temporary) or state.get("pending_action") or state.get("confirm_lead"):
@@ -71,6 +89,10 @@ def estimate(message, history, profile, state, view):
             or question.count("?") > 1):
         return
     score = {**prior, **current}
+    if (score.get("raw_marks") is None and score.get("percent") is None
+            and not re.search(r"\d\s*%|\b(?:which|types?|list|all|available|criteria|polic\w*|maximum)\b", question, re.I)
+            and (_MERIT.search(text) or step == "board")):
+        score = {**_recent_result(history, profile, board_answer=not _MERIT.search(text)), **score}
     raw, total = score.get("raw_marks"), score.get("max_marks")
     if raw is None and score.get("percent") is None:
         return
@@ -82,7 +104,8 @@ def estimate(message, history, profile, state, view):
     if not key and total == 1000:
         key = "ts_state_board"
     if not key:
-        return {"text": "Which board issued the Intermediate or Class 12 result? The merit bands vary by board.",
+        known = f"I have **{eligibility.show_percent(score['percent'])}**. " if raw is None else ""
+        return {"text": known + "Which board issued the Intermediate or Class 12 result? The merit bands vary by board.",
                 "chips": _CHOICES, "next": "board"}
     if key not in ("ts_state_board", "ap_state_board", "cbse", "icse"):
         return
