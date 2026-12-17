@@ -1,0 +1,161 @@
+"""Synthetic end-to-end checks for typed questions, public facts, and chip navigation."""
+import json
+import uuid
+
+import pytest
+
+from app.sru_agent import conversation, focused_answers, guidance, memory, postprocess, quick_facts, router
+from tests.test_applicant_context import chat  # noqa: F401
+from tests.test_language_and_answer_quality import _chat
+
+BARE = "Official university records do not explicitly specify this information. Please contact Admissions."
+
+
+@pytest.mark.parametrize("message,required", [
+    ("What is on the hostel menu?", ("vegetarian", "rice", "dal")),
+    ("This week’s mess menu?", ("current", "mess supervisor")),
+    ("Is non veg served every day in the hostel?", ("non-vegetarian", "which days")),
+    ("How do I get a festival outpass?", ("Sruniv", "SMS", "warden", "deadline")),
+    ("Can parents stay in the campus guest house?", ("overnight", "reception")),
+    ("What is 23EE301SC101?", ("Basics of EV Systems", "23EE301SC101")),
+    ("Is there WiFi in hostel? How do I apply for an out-pass?", ("Wi-Fi", "Sruniv", "guardian")),
+    ("What is the medium of teaching at SRU? Is there a gym inside the girls' hostel?",
+     ("English", "girls", "trainers", "warden")),
+    ("How much to complete lateral entry for ECE?", ("6 semesters", "3 years")),
+])
+async def test_answers_all_of_the_question_without_generation(chat, message, required):
+    reply = await chat(message)
+    assert all(word in reply["answer"] for word in required)
+    assert chat.model.calls == 0 and not reply["cards"]
+
+
+def test_handbook_content_must_still_exist(monkeypatch):
+    monkeypatch.setattr(quick_facts, "_lines", lambda *a: [])
+    for q in ("Hostel menu?", "How do I get an outpass?", "What is 23EE301SC101?"):
+        assert not focused_answers.read(q, [], source="typed")
+
+
+@pytest.mark.parametrize("q", [
+    "Show the hostel menu and book a visit", "Hostel menu? How much is CSE tuition?",
+    "Can I get an outpass? Call me back", "What is my scholarship? What is the outpass process?",
+    "Is a visa required for IEP?", "What is my JEE rank scholarship?",
+])
+def test_action_or_uncovered_question_continues_through_the_agent(q):
+    assert not focused_answers.read(q, [], source="typed")
+
+
+async def test_application_discount_and_tuition_are_not_student_marks(chat):
+    await chat("My son has 90% in Inter and wants B.Tech CSE")
+    before = await chat.state()
+    reply = await chat("Does a 50% discount apply to my application fee?")
+    assert "checkout" in reply["answer"] and "₹" not in reply["answer"]
+    merit = await chat("Can I get a 100% scholarship?")
+    assert all(k in merit["answer"] for k in ("100%", "JEE Main", "1,000", "tuition only"))
+    assert (await chat.state())["applicant_details"] == before["applicant_details"]
+
+
+async def test_transfer_outcomes_and_fallback_are_separate(chat):
+    q = "What is the success rate of the IEP transfer to the USA?"
+    first = await chat(q)
+    second = await chat(q)
+    assert "cohort" in first["answer"] and "graduated" in first["answer"]
+    assert "rate" in second["answer"] and "credits" not in second["answer"]
+    after = await chat("If IEP visa is denied can I return to regular CSE? Will I lose all credits?")
+    assert all(x in after["answer"] for x in ("credits", "fees", "semesters"))
+    assert not after["cards"] and chat.model.calls == 0
+
+
+async def test_auto_detect_switches_languages_for_same_concern(chat):
+    for question, code, word in [
+        ("IEP lo US vellakapothe regular CSE ki marochha? Fee difference untunda?", "te", "adagandi"),
+        ("IEP mein visa reject ho gaya toh kya hoga?", "hi", "poochhiye"),
+        ("IEP sathi visa nahi milala tar kay hoil?", "mr", "vichara"),
+    ]:
+        reply = await chat(question)
+        assert reply["language"]["language"] == code
+        assert all(x in reply["answer"] for x in (word, "credits", "fees"))
+        assert not reply["cards"]
+
+
+async def test_explicit_language_choice_wins(chat):
+    await memory.update_profile(chat.sid, preferred_language="en", preferred_script="Latn")
+    reply = await chat("IEP mein visa reject ho gaya toh kya hoga?")
+    assert reply["language"]["language"] == "en" and "I can't confirm" in reply["answer"]
+
+
+def test_only_uninterrupted_followups_keep_the_iep_topic():
+    history = [{"role": "user", "text": q} for q in (
+        "Which degree do you get for the 2+2 IEP?", "Can I finish in India if I cannot go to the US?")]
+    q = "Will my completed credits count?"
+    assert "credit mapping" in guidance.helpful_gap(conversation.read(q, history).search(q), "")
+    history.append({"role": "user", "text": "I want BBA."})
+    assert "iep" not in conversation.read(q, history).search(q).lower()
+
+
+def test_programme_overview_then_specific_followup(monkeypatch):
+    turns, _ = _chat(monkeypatch, [BARE] * 12, [
+        "Tell me about M.Tech in CSE", "Are M.Tech admissions still open for 2026?",
+        "I meant the year 2026", "B.Tech EEE electric vehicles", "What is 23EE301SC101?", "Eligibility criteria"])
+    replies = [t[-1]["answer"] for t in turns]
+    assert "Data Science" in replies[0] and "Manufacturing" not in replies[0]
+    assert "2026 intake" in replies[1] and "2026 intake" in replies[2] and replies[1] != replies[2]
+    assert "Battery Management" in replies[3] and "EV Systems" in replies[4]
+    assert "EEE" in replies[5] and "50%" in replies[5]
+
+
+def test_missing_board_and_low_marks_never_get_an_assumed_price(monkeypatch):
+    turns, _ = _chat(monkeypatch, [BARE] * 10, [
+        "My son has 94% in MPC and wants B.Tech CSE", "What if I ask about the Mechanical block?",
+        "How much for his CSE again?", "My daughter has 49% in Inter and wants EEE"])
+    answers = [t[-1]["answer"] for t in turns]
+    assert "Mechanical" in answers[1]
+    assert all(x in answers[2] for x in ("CSE", "94%", "board"))
+    assert all(x in answers[3] for x in ("49%", "50%", "EEE"))
+    assert all("₹" not in a for a in answers)
+
+
+def test_repeated_raw_marks_get_a_specific_next_question(monkeypatch):
+    turns, _ = _chat(monkeypatch, [BARE] * 5,
+                     ["I got 875 marks in Telangana Intermediate, interested in CSE"] * 2)
+    a, b = [t[-1]["answer"] for t in turns]
+    assert "87.5%" in a and "55%" in a
+    assert a != b and "subjects" in b and "87.5%" in b
+
+
+async def test_placement_clarification_is_not_a_salary_question(chat):
+    a = await chat("What are star batches?")
+    b = await chat("Are students divided into batches based on performance?")
+    c = await chat("During placements")
+    assert a["answer"] != b["answer"]
+    assert all(s in c["answer"] for s in ("training", "CGPA", "backlogs"))
+    assert "salary" not in c["answer"]
+
+
+def test_do_not_treat_a_referral_as_a_fact_or_strip_factual_caveats():
+    assert guidance.empty_referral(BARE)
+    assert guidance.empty_referral("This is not explicitly mentioned in the provided handbook passages.")
+    assert guidance.empty_referral("The official source does not specify how 2+2 credits transfer.")
+    assert not guidance.empty_referral("The hostel serves lunch. I can't confirm today's menu.")
+    assert not guidance.empty_referral("Official policy does not allow that change.")
+    assert postprocess.accreditation_wording("Top-tier Tier-1 NBA accreditation") == "Tier-1 NBA accreditation"
+
+
+@pytest.mark.parametrize("channel", ["web", "widget"])
+async def test_stream_uses_the_same_answer_and_sources_for_both_surfaces(monkeypatch, channel):
+    monkeypatch.setattr(router, "_conversation_resolver", None)
+    monkeypatch.setattr(router, "_on_turn_complete", None)
+    session = uuid.uuid4().hex
+    await memory.update_profile(session, name="Test Parent", phone="9876543210", welcome_actions_shown=True)
+    for source, message, expected in [
+        ("typed", "What is the medium of teaching? How do I get an out-pass?", ("English", "Sruniv")),
+        ("button", "Check PM-Vidyalaxmi eligibility", ("merit", "bank")),
+    ]:
+        req = router.AgentRequest(session_id=session, conversation_id=session, channel=channel,
+                                  source=source, message=message)
+        response = await router.agent_stream(req)
+        events = [json.loads(row.removeprefix("data: ")) async for row in response.body_iterator
+                  if row.startswith("data: ")]
+        assert events[-1]["type"] == "done" and events[-1]["sources"]
+        assert "".join(e["delta"] for e in events if e["type"] == "token") == events[-1]["answer"]
+        assert all(word in events[-1]["answer"] for word in expected)
+        assert not events[-1].get("cards")
