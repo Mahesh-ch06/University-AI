@@ -116,10 +116,10 @@ def test_missing_board_and_low_marks_never_get_an_assumed_price(monkeypatch):
 
 def test_repeated_raw_marks_get_a_specific_next_question(monkeypatch):
     turns, _ = _chat(monkeypatch, [BARE] * 5,
-                     ["I got 875 marks in Telangana Intermediate, interested in CSE"] * 2)
-    a, b = [t[-1]["answer"] for t in turns]
+                     ["I got 875 marks in Telangana Intermediate, interested in CSE"] * 3)
+    a, b, c = [t[-1]["answer"] for t in turns]
     assert "87.5%" in a and "55%" in a
-    assert a != b and "subjects" in b and "87.5%" in b
+    assert len({a, b, c}) == 3 and "subjects" in b and "87.5%" in b
 
 
 async def test_placement_clarification_is_not_a_salary_question(chat):
@@ -159,3 +159,29 @@ async def test_stream_uses_the_same_answer_and_sources_for_both_surfaces(monkeyp
         assert "".join(e["delta"] for e in events if e["type"] == "token") == events[-1]["answer"]
         assert all(word in events[-1]["answer"] for word in expected)
         assert not events[-1].get("cards")
+
+
+async def test_loan_button_keeps_the_next_steps(chat):
+    result = await chat("Education loan assistance", source="button")
+    assert all(word in result["answer"] for word in ("bank", "admission letter", "fee structure"))
+    assert "₹" not in result["answer"] and "Check PM-Vidyalaxmi eligibility" in result["suggestions"]
+    assert result["sources"] and chat.model.calls == 0
+
+
+def test_marks_before_course_get_the_next_missing_detail(monkeypatch):
+    turns, _ = _chat(monkeypatch, [BARE] * 6, [
+        "My son got 670 marks in inter", "Total course cost", "My son got 84% in Inter"])
+    a, b, c = [t[-1]["answer"] for t in turns]
+    assert "670" in a and "maximum" in a and "board" in a and "67%" not in a
+    assert "programme" in b and "branch" in b
+    assert "84%" in c and "programme" in c and "₹" not in c
+
+
+def test_grad_rule_detour_does_not_evaluate_a_school_score(monkeypatch):
+    turns, _ = _chat(monkeypatch, [BARE] * 8, [
+        "My son got 94% in Inter. Calculate his B.Tech CSE fee with AC 3-sharing hostel.",
+        "I want to know about MBA eligibility", "OK", "What if he gets a 1,500 rank in EAPCET?"])
+    first, rule, ack, last = [t[-1]["answer"] for t in turns]
+    assert ack == "Got it."
+    assert "MBA" in rule and "Bachelor" in rule and "94%" not in rule
+    assert "CSE" in first and "CSE" in last
