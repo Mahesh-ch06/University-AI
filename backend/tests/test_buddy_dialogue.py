@@ -185,3 +185,67 @@ def test_grad_rule_detour_does_not_evaluate_a_school_score(monkeypatch):
     assert ack == "Got it."
     assert "MBA" in rule and "Bachelor" in rule and "94%" not in rule
     assert "CSE" in first and "CSE" in last
+
+
+async def test_general_placement_threshold_and_top_recruiters_differ(chat):
+    first = await chat("What CGPA do I need to sit for placements?")
+    assert all(k in first["answer"] for k in ("6.0", "general", "7.5", "top recruiters", "backlogs"))
+    assert any(c["type"] == "placement_highlights" for c in first["cards"])
+    second = await chat("Highest package at SRU?")
+    assert not any(c["type"] == "placement_highlights" for c in second["cards"])
+    assert "51 LPA" in second["answer"] and "49.30 LPA" in second["answer"]
+
+
+@pytest.mark.parametrize("q,lang", [
+    ("What is the highest package at SRU?", "en"),
+    ("SRU lo highest package entha?", "te"),
+    ("SRU ka highest package kitna hai?", "hi"),
+])
+async def test_highest_reported_package_is_not_the_latest(chat, q, lang):
+    reply = await chat(q)
+    assert reply["language"]["language"] == lang
+    assert "51 LPA (Microsoft, 2024)" in reply["answer"]
+    assert "49.30 LPA (ServiceNow, 2026)" in reply["answer"]
+    assert reply["sources"] and not chat.model.calls
+
+
+@pytest.mark.parametrize("q", [
+    "What is the highest package for MBA?", "What is the highest package in 2025?",
+    "Highest package and average package?", "How do I pay the application fee?",
+    "Is there a refund on the application form fee?", "Do I need a minimum CGPA to keep my scholarship?",
+])
+def test_scoped_questions_must_not_receive_the_overall_record(q):
+    assert not focused_answers.read(q, [], source="typed")
+
+
+async def test_missing_fee_is_not_zero_and_executive_pay_is_not_a_placement(chat):
+    fee = await chat("What is the application form fee?")
+    assert "not listed" in fee["answer"] and "₹" not in fee["answer"] and fee["sources"]
+    salary = await chat("How much does the vice chancellor earn?")
+    assert "cannot verify" in salary["answer"] and "salary" in salary["answer"]
+    assert "does not publish" not in salary["answer"] and not salary["cards"]
+
+
+async def test_result_counts_are_different_from_intake(chat):
+    reply = await chat("How many students failed the semester exams last year?")
+    assert "exam results" in reply["answer"] and "semester" in reply["answer"]
+    assert "enrolment" not in reply["answer"] and "class size" not in reply["answer"]
+
+
+@pytest.mark.parametrize("question, word", [
+    ("library timings cheppandi", "untundi"),
+    ("library timings kya hai?", "khuli"),
+    ("library timings kay aahet?", "ughadi"),
+])
+async def test_roman_library_hours_keep_the_verified_times(chat, question, word):
+    result = await chat(question)
+    assert all(w in result["answer"] for w in ("8:00 AM", "4:00 PM", "10:00 PM", word))
+    assert result["sources"] and chat.model.calls == 0
+
+
+async def test_overall_rank_never_borrows_a_category_win(chat):
+    result = await chat("Is SRU ranked number one in India?")
+    assert "first overall" in result["answer"] and "91st" in result["answer"]
+    assert "101–150" in result["answer"] and "engineering" in result["answer"]
+    assert result["sources"] and not result["cards"]
+    assert not focused_answers.read("Was SRU first in ARIIA?", [], source="typed")
