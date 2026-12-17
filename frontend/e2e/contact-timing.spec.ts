@@ -1,12 +1,4 @@
-/*
- * Contact timing (docs/85, owner's rule, Dec 2026). The API is mocked; names and numbers are synthetic.
- *
- * - The first questions are answered at once: no form before them.
- * - After two answers the chat asks "What can I call you?" in its own small card. There is no skip: the input waits
- *   until a name is given, and only the name is saved.
- * - A fee question before the mobile number gets the contact form from the server. Its number step keeps "Not now",
- *   which closes the form and drops the held fee question; with the number, the question is sent again and answered.
- */
+// Public chat stays open without registration. Explicit contact requests use synthetic, mocked details.
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { mockApi, settle, sseAnswer } from "./mockApi";
 
@@ -52,38 +44,26 @@ async function open(page: Page, opts: { name?: string; phone?: string } = {}) {
   return { box, ask, sent, puts };
 }
 
-test("the first questions are answered at once, then the chat asks the name, with no skip", async ({ page }) => {
+test("a third question works without registration or profile writes", async ({ page }) => {
   const chat = await open(page);
-  await chat.ask("Tell me about the library");
-  await expect(page.getByText("Here is what I found about tell me about the library.")).toBeVisible();
-  await expect(page.getByRole("region", { name: "Your name" })).toHaveCount(0);       // nothing asked yet
-  await expect(page.getByRole("region", { name: "Student details" })).toHaveCount(0);
-
-  await chat.ask("What clubs are there?");
-  await expect(page.getByText("Here is what I found about what clubs are there?.")).toBeVisible();
-  const card = page.getByRole("region", { name: "Your name" });
-  await expect(card.getByRole("heading", { name: "What can I call you?" })).toBeVisible();
-  await expect(card.getByRole("button", { name: /not now|skip/i })).toHaveCount(0);   // no skip for the name
-  await expect(chat.box).toBeDisabled();
-  await expect(chat.box).toHaveAttribute("placeholder", "Tell me your name above to keep chatting");
-
-  await card.getByLabel("Your Name").fill("Kiran Rao");
-  await card.getByRole("button", { name: "Continue →" }).click();
-  await expect(card).toHaveCount(0);
-  expect(chat.puts).toEqual([expect.objectContaining({ name: "Kiran Rao", phone: null })]);   // the name only
-  await expect(chat.box).toBeEnabled();
-  expect(chat.sent).toEqual(["Tell me about the library", "What clubs are there?"]);     // nothing sent for it
+  const prompts = ["Tell me about the library", "What clubs are there?", "And sports?"];
+  for (const question of prompts) {
+    await chat.ask(question);
+    await expect(page.getByText("Here is what I found about " + question.toLowerCase() + ".")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Your name" })).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Student details" })).toHaveCount(0);
+    await expect(chat.box).toBeEnabled();
+  }
+  expect(chat.sent).toEqual(prompts);
+  expect(chat.puts).toEqual([]);
 });
 
-test("the name card stays after a reload until a name is given", async ({ page }) => {
-  const chat = await open(page);
-  await chat.ask("Tell me about the library");
-  await expect(page.getByText("Here is what I found about tell me about the library.")).toBeVisible();
-  await chat.ask("What clubs are there?");
-  await expect(page.getByRole("region", { name: "Your name" })).toBeVisible();
+test("an old name prompt cannot lock the input after reload", async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => sessionStorage.setItem("sru_name_asked", "1"));
   await page.reload();
-  await expect(page.getByRole("region", { name: "Your name" })).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "Ask SRU Buddy" })).toBeDisabled();
+  await expect(page.getByRole("region", { name: "Your name" })).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "Ask SRU Buddy" })).toBeEnabled();
 });
 
 test("a fee question asks the mobile number first; Not now closes the form and no fee is shown", async ({ page }) => {
