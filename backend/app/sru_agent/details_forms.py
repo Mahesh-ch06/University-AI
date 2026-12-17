@@ -56,9 +56,69 @@ _NOT_MONEY = re.compile(
     r"mandi|people|members?|clubs?|faculty|teachers?|labs?|buses|floors?|blocks?)\b", re.I)
 
 
+def contact_required(profile: dict | None, *, standard=False) -> bool:
+    """Server policy. Only a public, non-personalised lookup qualifies for value-first access."""
+    from . import config, tools
+    if config.FEE_CONTACT_POLICY == "optional" or (standard and config.FEE_CONTACT_POLICY == "value_first"):
+        return False
+    return not tools.clean_phone((profile or {}).get("phone") or "")
+
+
+def standard_query(message: str) -> bool:
+    """A published tuition enquiry without individual inputs or a second request."""
+    from . import comparisons
+    text = message or ""
+    if not re.search(r"\b(?:fees?|tuition|fess|feez)\b|ఫీజు", text, re.I):
+        return False
+    if (re.search(r"%|₹|\d{2,}|\b(?:my|his|her|calculate|estimate|scholar\w*|waiver|concession\w*|"
+                  r"rank|marks|hostel|transport|bus|application|exam|total|eligible|why|compare|vs|and|"
+                  r"refund|pay|breakdown|payment|worth|share|send|discount|callback)\b", text, re.I)
+            or comparisons.extract_targets(text)):
+        return False
+    return not re.search(r"\b(?:deadline|install?ments?|last date|structure|schedule|payment|loan|when|where)\b", text, re.I)
+
+
+def public_program(message: str) -> str | None:
+    """Never infer the programme or a score from a saved estimate."""
+    from . import fees
+    return fees.find_program(message) if standard_query(message) else None
+
+
+def public_fee(key: str) -> dict:
+    """Quote only public tuition, even when academic details are already saved."""
+    from . import fees
+    fee = fees.calculate_fee(key)
+    return {k: fee[k] for k in ("status", "program", "program_key", "academic_year", "tuition_first_year")
+            if k in fee}
+
+
+def requested_topic(message: str) -> str:
+    """Ignore a rejected topic in a correction, retaining the positive request."""
+    topic = re.sub(r"\b(?:not|instead of|rather than|forget|skip)\s+(?:the\s+)?"
+                  r"(?:fees?|scholarships?|concessions?|tuition)\b", "", message or "", flags=re.I)
+    return topic if re.search(r"\w", topic) else message
+
+
+def declines_number(message: str) -> bool:
+    """Only a standalone refusal. A new question in the message still gets its own answer."""
+    return bool(re.fullmatch(
+        r"\s*(?:i\s+)?(?:do\s*not|don['’]?t|won['’]?t|prefer not to|rather not|no)"
+        r"(?:\s+want to)?(?:\s+(?:give|provide|enter|share|add))?\s+(?:my\s+|a\s+)?"
+        r"(?:phone|mobile|contact)(?:\s+(?:number|no))?[.!\s]*", message or "", re.I))
+
+
+def contains_fee_amount(text: str) -> bool:
+    """Check text-only replies too. Placement figures, marks and admission cutoffs stay visible."""
+    from app.services.guardrail_service import strip_unasked_fee_mentions
+    clean = (text or "").strip()
+    return any(strip_unasked_fee_mentions(line.strip()) != line.strip() for line in clean.splitlines()) or bool(re.search(
+        r"(?:\d+\s*%\s*(?:merit |academic )?(?:scholarship|waiver|discount|concession)|"
+        r"(?:scholarship|waiver|discount|concession)\s*(?:of|is|:)?\s*\d+\s*%)", clean, re.I))
+
+
 def needs_phone(message: str) -> bool:
     """A question about fees, scholarships or concessions: answered only once a mobile number is on file."""
-    text = message or ""
+    text = requested_topic(message)
     if _FEE_WORDS.search(text):
         return True
     return bool(_HOW_MUCH.search(text)) and not _NOT_MONEY.search(text)
@@ -82,7 +142,7 @@ def fee_phone_text(profile: dict | None, bad_digits: int = 0) -> str:
 def is_fee_card(card) -> bool:
     """A card that shows fee amounts (not a form that asks for details)."""
     kind = str(card.get("type") or "") if isinstance(card, dict) else ""
-    return "fee" in kind and "form" not in kind and kind != CONTACT_CARD
+    return ("fee" in kind and "form" not in kind) or kind == "special_concessions"
 
 
 def contact_form_card(profile: dict | None = None, *, reason: str = "question") -> dict:

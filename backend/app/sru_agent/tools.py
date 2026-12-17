@@ -577,7 +577,7 @@ def _fee_summary(fee: dict) -> dict:
     """The few lines of a fee estimate worth sharing with a parent."""
     hostel = fee.get("hostel") or {}
     return {
-        "program": fee.get("program"), "academic_year": fee.get("academic_year"),
+        "program": fee.get("program"), "program_key": fee.get("program_key"), "academic_year": fee.get("academic_year"),
         "scholarship_percent": fee.get("scholarship_percent"),
         "scholarship_basis": fee.get("scholarship_basis_text") or fee.get("scholarship_basis"),
         "tuition_first_year": fee.get("tuition_first_year"),
@@ -607,7 +607,9 @@ async def tool_check_eligibility(args, ctx):
         "check_eligibility",
         program_key=prog_key,
     )["percent"]
-    res = fees.check_eligibility(prog_arg, percent, stream=p.get("stream"))
+    from . import eligibility
+    stream = eligibility.parse_stream(ctx.get("message", "")) or p.get("stream")
+    res = fees.check_eligibility(prog_arg, percent, stream=stream)
     if res.get("status") == "ok":
         # A display label can contain an alias for a different branch ("Electronics" inside EEE).
         # The calculator already resolved the authoritative key. Never reclassify that key via the label.
@@ -737,12 +739,41 @@ async def tool_compare_programs(args, ctx):
         jee_rank=scores["jee_rank"]), ctx)
 
 
+def share_link_text(result: dict) -> str:
+    return f"[Open this estimate in WhatsApp]({result['whatsapp_share_url']}) and choose who to send it to."
+
+
 async def tool_share_fee_estimate(args, ctx):
     """A ready-to-send WhatsApp message with the student's latest fee estimate (to show parents)."""
-    fee = ctx.get("last_fee") or (ctx.get("profile") or {}).get("last_fee")
-    if not fee:
-        return {"status": "no_estimate", "note": "No fee has been calculated in this chat yet. "
-                "Call calculate_fee first, then call this tool again."}
+    state = ctx.get("conv_state") or {}
+    profile = ctx.get("profile") or {}
+    active = state.get("active_program") or profile.get("program_interest")
+    ref = ctx.get("reply_context") or {}
+    requested = fees.find_program(ctx.get("message") or "")
+    if (ctx.get("preview") or state.get("preview_last") or (ref and not ref.get("is_latest_estimate"))
+            or (ref.get("applicant") and ref["applicant"] != ctx.get("applicant"))
+            or (requested and active and requested != active)):
+        return {"status": "choose_estimate", "note": "Open the exact fee card to share it. No message was sent."}
+    # Use exactly the snapshot shown to this applicant. Never reconstruct a different estimate to share.
+    snapshot = state.get("shareable_fee") or {}
+    fee = ctx.get("last_fee") or snapshot or profile.get("last_fee") or {}
+    key = fee.get("program_key") or fees.find_program(str(fee.get("program") or ""))
+    if (not fee or (active and key != active) or (requested and key != requested)
+            or (fee.get("academic_year") != config.ADMISSION_YEAR)
+            or (snapshot and snapshot.get("owner") != ctx.get("applicant", "self"))):
+        return {"status": "no_estimate", "note": "Ask which programme to calculate. No message was sent."}
+    text = fee.get("share_text") or _share_summary(fee)
+    out = {"status": "ok", "share_text": text,
+           "whatsapp_share_url": "https://wa.me/?text=" + urllib.parse.quote(text),
+           "how_to_present": "Give the student the whatsapp_share_url as a markdown link, e.g. "
+                             "[Send this estimate on WhatsApp](URL). Do not paste the long URL as plain text."}
+    if config.ADMISSIONS_WHATSAPP:
+        out["ask_admissions_url"] = (f"https://wa.me/{config.ADMISSIONS_WHATSAPP}?text="
+                                     + urllib.parse.quote("Hi, I have a question about this estimate:\n" + text))
+    return out
+
+
+def _share_summary(fee: dict) -> str:
     lines = [f"SR University {fee.get('academic_year', config.ADMISSION_YEAR)} fee estimate",
              f"Course: {fee.get('program')}"]
     if fee.get("scholarship_percent"):
@@ -755,15 +786,7 @@ async def tool_share_fee_estimate(args, ctx):
               f"Year 1 total: {fee.get('first_year_total_payable')}",
               "Estimate only. Scholarship is subject to marksheet verification.",
               f"Admissions Office: {config.ADMISSIONS_PHONE} | Apply: {config.APPLY_URL}"]
-    text = "\n".join(lines)
-    out = {"status": "ok", "share_text": text,
-           "whatsapp_share_url": "https://wa.me/?text=" + urllib.parse.quote(text),
-           "how_to_present": "Give the student the whatsapp_share_url as a markdown link, e.g. "
-                             "[Send this estimate on WhatsApp](URL). Do not paste the long URL as plain text."}
-    if config.ADMISSIONS_WHATSAPP:
-        out["ask_admissions_url"] = (f"https://wa.me/{config.ADMISSIONS_WHATSAPP}?text="
-                                     + urllib.parse.quote("Hi, I have a question about this estimate:\n" + text))
-    return out
+    return "\n".join(lines)
 
 
 async def tool_list_programs(args, ctx):
@@ -1505,7 +1528,7 @@ def select_tools_for_message(
         add("compare_programs")
     if _RE_CONCESSION.search(text):
         add("get_special_concessions")
-    if _RE_SHARE.search(text) and pr.get("last_fee"):
+    if _RE_SHARE.search(text) and (pr.get("last_fee") or st.get("shareable_fee")):
         add("share_fee_estimate")
     if _RE_FEE.search(text):
         add("calculate_fee")
@@ -1579,6 +1602,11 @@ async def run_tool(name: str, args: dict, ctx: dict) -> dict:
                                                      "start_guided_check", "share_fee_estimate"}:
         return {"status": "preview_only", "note": "This is a temporary enquiry. No action was taken."}
     if name in _PHONE_FIRST_TOOLS and phone_needed_for_fees(ctx):
+        from . import details_forms
+        if name == "calculate_fee" and not details_forms.contact_required(ctx.get("profile"), standard=True):
+            key = details_forms.public_program(ctx.get("message") or "")
+            if key and fees.find_program(str(args.get("program", ""))) == key:
+                return details_forms.public_fee(key)
         ctx["fee_phone_asked"] = True
         return dict(NEEDS_MOBILE)
     try:

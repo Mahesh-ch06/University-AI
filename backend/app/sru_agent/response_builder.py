@@ -111,15 +111,15 @@ _ADMISSION_HINTS: tuple[tuple[str, str, str], ...] = (
     ),
     (
         r"\b(?:my\s+parents|parents\s+(?:are|want|worry|worried)|campus\s+safety|safe\s+for\s+(?:girls|students))\b",
-        "Parent/safety reassurance hint: lead with verified hostel security (biometric roll call, curfews, 24/7 wardens, zero-tolerance anti-ragging), accreditation/placements, and offer a counsellor callback.",
-        "Parent/safety reassurance hint (PG): highlight verified hostel/campus security, PG accreditation/placements, and offer a counsellor callback.",
+        "Parent/safety reassurance hint: address their concern with verified safeguards and practical ways to get help. Never promise absolute safety.",
+        "Parent/safety reassurance hint (PG): explain relevant safeguards from the handbook and their limits.",
     ),
     (
         r"\b(?:fees?|cost|tuition|charges?)\b.{0,35}\b(?:higher|more|costly|expensive|high|worth)\b|"
         r"\b(?:higher|more\s+expensive|costlier)\b.{0,35}\b(?:other\s+(?:universit|colleg)\w*|fees?|cost)\b|"
         r"\bother\s+(?:universit|colleg)\w*.{0,30}\b(?:less|cheaper|low(?:er)?)\b",
-        "Fee-concern hint: take the concern seriously and answer it honestly. Say that the listed tuition is before scholarships and that merit scholarships (10%–40%) and special concessions can lower it, give only verified facts that bear on value, never compare other institutions' fees, and offer to work out their own net fee.",
-        "Fee-concern hint (PG): take the concern seriously and answer it honestly. Say that the listed PG tuition is before scholarships and concessions, give only verified facts that bear on value, never compare other institutions' fees, and offer to work out their exact PG net fee.",
+        "Fee-concern hint: take the concern seriously and answer it honestly. Say that the listed tuition is before scholarships and that merit scholarships (10%–40%) and special concessions can lower it, give only verified facts that bear on value, compare only like-for-like verified figures, and offer to work out their own net fee.",
+        "Fee-concern hint (PG): take the concern seriously and answer it honestly. Say that the listed PG tuition is before scholarships and concessions, give only verified facts that bear on value, compare only like-for-like verified figures, and offer to work out their exact PG net fee.",
     ),
     (
         r"\b(?:warangal|tier[- ]?[23]\s*city|remote|why\s+not\s+hyderabad|outside\s+hyderabad)\b|"
@@ -462,8 +462,7 @@ def _reply_brief(
         None
         if (ask_fee or target_capture_brief or comp_brief)
         else (
-            "NO UNASKED FEE DISCLOSURE (MANDATORY): The student did NOT ask for fees, tuition, or costs. "
-            "Do NOT mention, remind, or quote ANY tuition/semester/annual fee rupee amounts (even from chat history or documents)."
+            "NO UNASKED FEE DISCLOSURE (MANDATORY): Omit fee amounts, including those in history."
         )
     )
     notes = [

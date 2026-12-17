@@ -1,3 +1,4 @@
+import { getSessionId } from "../hooks/useSession";
 import { safeSession } from "../utils/safeStorage";
 import { fetchWithin, readOrStall, ResponseWaitTimeout, RESPONSE_WAIT_MS, STREAM_IDLE_MS, STREAM_STALLED } from "../utils/streamWatchdog";
 export const API_BASE = (
@@ -203,7 +204,7 @@ const numberOrNull = (value: number | undefined): number | null =>
 export async function calculateAgentFee(params: AgentFeeParams, signal?: AbortSignal): Promise<AgentFeeResult> {
   const res = await fetch(`${API_BASE}/api/v1/agent/calculate`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...sessionHeader(getSessionId()) },
     signal,
     body: JSON.stringify({
       program: params.program,
@@ -225,40 +226,12 @@ export async function calculateAgentFee(params: AgentFeeParams, signal?: AbortSi
  * read live from the official fee file on the backend.
  */
 export async function fetchFeeConfig<T = unknown>(signal?: AbortSignal): Promise<T> {
-  if (!feeConfigRequest) {
-    feeConfigRequest = fetch(`${API_BASE}/api/v1/agent/fee-config`)
-      .then((res) => handleResponse<T>(res, "Failed to load fee table"))
-      .catch((error) => {
-        feeConfigRequest = null;
-        throw error;
-      });
-  }
-
-  if (!signal) return feeConfigRequest as Promise<T>;
-  if (signal.aborted) {
-    throw new DOMException("The fee table request was aborted.", "AbortError");
-  }
-
-  return await new Promise<T>((resolve, reject) => {
-    const abort = () => {
-      signal.removeEventListener("abort", abort);
-      reject(new DOMException("The fee table request was aborted.", "AbortError"));
-    };
-    signal.addEventListener("abort", abort, { once: true });
-    (feeConfigRequest as Promise<T>).then(
-      (value) => {
-        signal.removeEventListener("abort", abort);
-        resolve(value);
-      },
-      (error) => {
-        signal.removeEventListener("abort", abort);
-        reject(error);
-      },
-    );
+  // Eligibility for a full table is session-specific. Never reuse a response after a reset.
+  const response = await fetch(`${API_BASE}/api/v1/agent/fee-config`, {
+    headers: sessionHeader(getSessionId()), cache: "no-store", signal,
   });
+  return handleResponse<T>(response, "Failed to load fee table");
 }
-
-let feeConfigRequest: Promise<unknown> | null = null;
 
 /**
  * Send a chat message with Server-Sent Events (SSE) streaming tokens in real time.

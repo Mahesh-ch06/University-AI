@@ -600,34 +600,11 @@ def not_eligible(state: dict, profile: dict, lead: str = "") -> dict | None:
     if verdict.get("eligible") is not False:
         return None
     stream = (profile or {}).get("stream")
-    options = []
-    for key, prog in fees.load_data()["programs"].items():
-        if prog.get("level", "ug") != verdict.get("level", "ug") or key == program:
-            continue
-        v = eligibility.assess(key, float(pct), stream)
-        if v.get("status") == eligibility.MEETS and v.get("stream_ok") is not False:
-            options.append(key)
-    name = fees.short_name(program)
-    floor = eligibility.show_percent(verdict["floor"]) if verdict.get("floor") is not None else None
-    if verdict.get("status") == eligibility.BELOW:
-        why = (f"with **{verdict['percent_text']}**, you're below the **{floor}** minimum for **{name}**, so I can't "
-               f"show you a fee for it: you wouldn't be able to join {name} with these marks.")
-    else:
-        why = f"**{name}** needs a different Intermediate group from yours, so I can't show you a fee for it."
-    text = (lead.strip() + "\n\n" if lead.strip() else "") + "I'm sorry, " + why
-    if options:
-        text += ("\n\nThe good news: your marks meet the minimum for these programmes" +
-                 ("" if stream else " (depending on your Intermediate group)") + ":\n\n• " +
-                 "\n• ".join(fees.short_name(k) for k in options[:8]) +
-                 "\n\nWould you like the fee for one of these, or shall a counsellor help you find the right fit?")
-        chips = [f"{fees.short_name(k)} fees" for k in options[:2]] + ["Talk to a counsellor"]
-    else:
-        lowest = eligibility.show_percent(eligibility.lowest_minimum_any_program(verdict.get("level", "ug")))
-        text += (f"\n\nAll of SRU's {'undergraduate' if verdict.get('level', 'ug') == 'ug' else 'postgraduate'} "
-                 f"programmes ask for at least **{lowest}**, so I'd suggest talking to a counsellor: they can tell you "
-                 f"what's possible with your marks ({config.ADMISSIONS_PHONE}).")
-        chips = ["Talk to a counsellor"]
-    text += "\n\nIf your marks are different, just tell me the correct ones."
+    options = eligibility.alternatives(pct, stream, level=verdict["level"], exclude=program)
+    text = (lead.strip() + "\n\n" if lead.strip() else "") + eligibility.explain(verdict)
+    text += f"\n\nI can't show you a fee for {fees.short_name(program)} on these details."
+    chips = [f"{row['name']} fees" for row in options[:2] if row["fit"] in {"matched", "marks"}]
+    chips.append("Talk to a counsellor")
     state.update(awaiting=None, asked_text=None, final_shown=False, blocked=program)
     return {"kind": "reply", "text": text, "chips": chips, "cards": [], "state": state}
 

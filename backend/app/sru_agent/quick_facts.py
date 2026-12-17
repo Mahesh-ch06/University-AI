@@ -484,36 +484,11 @@ def _pg_research(message: str) -> QuickAnswer | None:
 def _after_stream(message: str) -> QuickAnswer:
     """Which undergraduate programmes a student's 10+2 group allows, from the fee card's eligibility notes only:
     "open" when the note allows the group, "ask" when the note says "required subjects as per university norms"."""
-    low = (message or "").lower()
-    bipc = bool(re.search(r"bipc|bi\.?p\.?c|biology|pcb", low))
-    mec = bool(re.search(r"\b(?:mec|cec|hec|commerce|arts|humanities)\b", low))
-    science_name = re.compile(r"physics|chemistry|math|computer|biotech|food|engineering|agri", re.I)
-    open_, ask = [], []
-    for k, p in _data()["programs"].items():
-        if p.get("level") == "pg":
-            continue
-        name, note = fees.short_name(k), (p.get("eligibility_note") or "").lower()
-        has_mpc = bool(re.search(r"maths|pcm|mpc", note))
-        has_bipc = bool(re.search(r"pcb|bipc", note))
-        norms = "required subjects" in note
-        plain = not (has_mpc or has_bipc or norms)
-        if mec:
-            if k.startswith("btech_") or k == "bsc_agri":
-                continue                                   # engineering / agriculture: a science group is required
-            if plain and not science_name.search(p.get("name") or ""):
-                open_.append(name)
-            elif norms or plain:
-                ask.append(name)
-        elif bipc:
-            if has_bipc or plain:
-                open_.append(name)
-            elif norms and not k.startswith("btech_"):
-                ask.append(name)
-        else:                                              # MPC
-            if has_mpc or plain or norms:
-                open_.append(name)
-    open_, ask = list(dict.fromkeys(open_)), list(dict.fromkeys(ask))
-    stream = "BiPC" if bipc else ("a non-science group (MEC / CEC / HEC)" if mec else "MPC")
+    from . import eligibility
+    stream = eligibility.parse_stream(message) or "MPC"
+    matches = eligibility.alternatives(stream=stream, interest=message)
+    open_ = [r["name"] for r in matches if r["fit"] in {"matched", "marks"}]
+    ask = [r["name"] for r in matches if r["fit"] == "check"]
     # "commerce students" names the stream, not the B.Com programme ("can a commerce student do bcom" still names it)
     named = fees.find_program(re.sub(r"\b(?:commerce|arts|humanities)\b(?:\s+(?:students?|stream|group))?", " ",
                                      message or "", flags=re.I))
@@ -531,7 +506,7 @@ def _after_stream(message: str) -> QuickAnswer:
     if named and fees.short_name(named) in open_:
         return QuickAnswer(lead + "Would you like its fees or to check your eligibility with your marks?",
                            ["Check my eligibility", f"{fees.short_name(named)} fees", "Programmes offered"])
-    text = lead + f"With **{stream}** in Intermediate, the {config.ADMISSION_YEAR} fee card allows:\n\n• " + "\n• ".join(open_)
+    text = lead + f"With **{stream}** in Intermediate, the {config.ADMISSION_YEAR} fee card allows these options subject to marks and document checks:\n\n• " + "\n• ".join(open_)
     if ask:
         text += ("\n\nTo confirm with the Admissions Office (the fee card says \"required subjects as per university "
                  "norms\"):\n\n• " + "\n• ".join(ask))
@@ -589,6 +564,19 @@ def _section(file: str, heading: str) -> list[str]:
         return []
     m = re.search(r"^##\s+" + re.escape(heading) + r".*?$(.*?)(?=^##\s|\Z)", text, re.M | re.S)
     return [ln.strip()[2:].strip() for ln in (m.group(1).splitlines() if m else []) if ln.strip().startswith(("- ", "* "))]
+
+
+def application_steps() -> str:
+    """Use the numbered handbook process, with the portal link if the section moves."""
+    try:
+        source = (_HANDBOOK / "11_official_website_facts_nov2026.md").read_text(encoding="utf-8")
+        section = source.split("## 5. How to apply", 1)[1].split("\n## ", 1)[0]
+        steps = re.findall(r"^\d+\. .+$", section, re.M)
+        if steps:
+            return "\n".join(steps)
+    except (IndexError, OSError):
+        pass
+    return f"Apply online at {config.APPLY_URL}."
 
 
 def _leadership(message: str) -> QuickAnswer | None:
@@ -1320,6 +1308,9 @@ def answer(message: str, profile: dict | None = None, conv_state: dict | None = 
 
 def _answer(message: str, profile: dict | None = None, conv_state: dict | None = None) -> QuickAnswer | None:
     from . import programme_catalogue
+    if re.fullmatch(r"(?:what happens (?:in|during) (?:a |an )?|is there (?:a |an )?|do you have (?:a |an )?)"
+                    r"(?:medical emergency|ambulance|health cent(?:re|er))(?: on campus)?[ ?.]*", message, re.I):
+        return _from_lines(_lines("01_campus_life_and_facilities.md", "**Health Centre**:", "**Emergency Care**:"))
     na = _not_on_card_answer(message) if programme_catalogue.is_course_question(message) else None
     if na:
         return na

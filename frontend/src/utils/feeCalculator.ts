@@ -3,8 +3,7 @@
  *
  * Every rupee shown comes from the ONE fee engine in the backend (app/sru_agent/fees.py):
  *   - /api/v1/agent/fee-config gives, for every programme and scholarship slab, the semester-wise
- *     payable the engine worked out (a generated copy is bundled as src/data/feeConfig.json so the
- *     calculator can draw instantly);
+ *     payable the engine worked out after the server applies the contact policy;
  *   - /api/v1/agent/calculate gives the exact schedule for the student's own score and options
  *     (hostel, bus).
  * This file only understands what the student typed, finds the matching slab row, and reads the
@@ -56,7 +55,7 @@ export interface FeeCharge {
 }
 
 export interface FeeConfig {
-  status: string;
+  status: "ok";
   academic_year: string;
   source: string;
   charges: Record<string, FeeCharge>;

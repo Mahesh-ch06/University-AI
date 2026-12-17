@@ -22,6 +22,7 @@ from app.schemas.chat import (
 )
 from app.schemas.common import ErrorResponse
 from app.services import chat_service, conversation_service
+from app.sru_agent import details_forms, memory
 from app.services.rag_service import RAGService
 from app import security
 from app.security import SESSION_ID_PATTERN
@@ -40,6 +41,13 @@ async def _enforce_ai_limits(http_request: Request | None, session_id: str) -> N
         refusal = None if await agent_memory.allow_request(f"chat:{session_id}") else security.BUSY_MESSAGE
     if refusal:
         raise HTTPException(status_code=429, detail=refusal)
+
+
+async def _check_fee_access(request: ChatRequest):
+    # Legacy chat has no contact card and no public-only calculation contract.
+    if details_forms.needs_phone(request.message) and details_forms.contact_required(
+            await memory.get_profile(request.session_id)):
+        raise HTTPException(status_code=403, detail="Use /api/v1/agent/stream for fee enquiries.")
 
 
 @router.post(
@@ -64,6 +72,7 @@ async def send_message(
     # Same limits as the agent endpoint (per student, per IP, daily budget): this route also
     # consumes model capacity.
     await _enforce_ai_limits(http_request, request.session_id)
+    await _check_fee_access(request)
 
     try:
         return await chat_service.handle_chat(db, request, llm, rag, redis_client=redis)
@@ -99,6 +108,7 @@ async def send_message_stream(
     """Send a chat message and stream tokens via Server-Sent Events (SSE)."""
     # Same limits as the agent endpoint: this route also spends Gemini quota.
     await _enforce_ai_limits(http_request, request.session_id)
+    await _check_fee_access(request)
     return StreamingResponse(
         chat_service.handle_chat_stream(db, request, llm, rag, redis_client=redis),
         media_type="text/event-stream",

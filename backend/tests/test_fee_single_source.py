@@ -6,13 +6,15 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.sru_agent import fees
-from app.sru_agent.router import router
+from app.sru_agent.router import fee_profile, router
 
 
 @pytest.fixture(scope="module")
 def api():
     app = FastAPI()
     app.include_router(router)
+    # These parity checks cover an unlocked calculator. Anonymous access has separate policy tests.
+    app.dependency_overrides[fee_profile] = lambda: {"phone": "9876543210"}
     return TestClient(app)
 
 

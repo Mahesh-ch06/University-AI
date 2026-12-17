@@ -15,7 +15,6 @@ import {
   InfoIcon,
 } from "./Icons";
 import { createLead, calculateAgentFee, fetchFeeConfig } from "../services/api";
-import bundledFeeConfig from "../data/feeConfig.json";
 import {
   calculateParams,
   estimateFromBackend,
@@ -27,7 +26,7 @@ import {
 } from "../utils/feeCalculator";
 import type { Estimate, FeeConfig } from "../utils/feeCalculator";
 import { getSessionId } from "../hooks/useSession";
-import { saveStudentDetails } from "../utils/studentProfile";
+import { cleanPhone, saveStudentDetails } from "../utils/studentProfile";
 import "./ScholarshipCalculatorModal.css";
 import { SemesterFeeTable } from "./SemesterFeeTable";
 import { safeLocal, safeSession } from "../utils/safeStorage";
@@ -37,8 +36,7 @@ import { safeLocal, safeSession } from "../utils/safeStorage";
  *
  * This component holds NO fee amounts and does NO fee arithmetic. Every rupee comes from the ONE fee
  * engine (backend/app/sru_agent/fees.py, reading fee_policy_2027_28.json): the day-scholar estimate for
- * each slab is in the fee table (GET /api/v1/agent/fee-config, bundled as src/data/feeConfig.json so
- * the calculator opens instantly), and the exact schedule for the student's score, hostel and bus comes
+ * each slab is in the fee table (GET /api/v1/agent/fee-config), and the exact schedule for the student's score, hostel and bus comes
  * from POST /api/v1/agent/calculate.
  *
  * To change a fee: edit fee_policy_2027_28.json, run `python scripts/export_fee_config.py` in backend/.
@@ -59,6 +57,7 @@ interface Quote {
   includeBus: boolean;
   display: string;
   estimate?: Estimate;
+  eligibility?: string;
 }
 
 /** The estimate on screen: the table, the total, WhatsApp and "Ask SRU Buddy" all read this one object. */
@@ -70,7 +69,93 @@ interface Shown {
 }
 const HOSTEL_ORDER = ["non_ac_4", "non_ac_3", "ac_4", "ac_3", "ac_2"];
 
-export default function ScholarshipCalculatorModal({ onClose, onAskBuddy }: Props) {
+type LockedTable = {
+  status: "needs_mobile_number";
+  programs: { key: string; name: string; tuition_per_year?: string }[];
+};
+
+export default function ScholarshipCalculatorModal(props: Props) {
+  const [table, setTable] = useState<FeeConfig | LockedTable | null>(null);
+  const [phone, setPhone] = useState("");
+  const [program, setProgram] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchFeeConfig<FeeConfig | LockedTable>(controller.signal)
+      .then((data) => {
+        if (!data?.programs?.length || !["ok", "needs_mobile_number"].includes(data.status)) {
+          throw new Error("Missing table");
+        }
+        if (!controller.signal.aborted) setTable(data);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setError("The fee table is unavailable. Please retry.");
+      })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [attempt]);
+
+  if (table?.status === "ok") return <Calculator {...props} initialProgram={program} config={table} />;
+  const choices = table?.status === "needs_mobile_number" ? table.programs : [];
+  const selected = choices.find((p) => p.key === program) || choices[0];
+  const retry = () => {
+    setError("");
+    setLoading(true);
+    setAttempt((a) => a + 1);
+  };
+  const unlock = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!cleanPhone(phone)) {
+      setError("Please enter a valid 10-digit mobile number.");
+      return;
+    }
+    setLoading(true);
+    try {
+      await saveStudentDetails(getSessionId(), { phone });
+      retry();
+    } catch {
+      setError("Please check your number and try again.");
+      setLoading(false);
+    }
+  };
+  return (
+    <div className="scholarship-modal-backdrop" onClick={props.onClose}>
+      <div className="scholarship-modal-card" role="dialog" aria-label="Fee calculator" onClick={(e) => e.stopPropagation()}>
+        <div className="calc-header">
+          <h3 className="calc-title">Fee &amp; Scholarship Calculator</h3>
+          <button type="button" onClick={props.onClose} aria-label="Close"><CloseIcon size={20} /></button>
+        </div>
+        <form className="calc-input-section" onSubmit={unlock}>
+          <div className="calc-input-box">
+            {selected?.tuition_per_year && <>
+              <label className="calc-input-label" htmlFor="public-course">Standard first-year tuition</label>
+              <select id="public-course" value={selected.key} onChange={(e) => setProgram(e.target.value)}>
+                {choices.map((item) => <option key={item.key} value={item.key}>{item.name}</option>)}
+              </select>
+              <p><strong>{selected.tuition_per_year}</strong> before scholarships. Other charges are additional.</p>
+            </>}
+            {loading ? <p role="status">Checking fee access…</p> : table ? <>
+              <label className="calc-input-label" htmlFor="fee-phone">Mobile number for a personalised estimate</label>
+              <p>Adding your number does not request a call.</p>
+              <div className="calc-input-action-row">
+                <input type="tel" className="calc-main-input" id="fee-phone" value={phone} autoComplete="tel"
+                  onChange={(e) => setPhone(e.target.value)} />
+                <button className="calc-submit-btn" type="submit">View calculator</button>
+              </div>
+              <button type="button" onClick={props.onClose}>Not now</button>
+            </> : <button type="button" className="calc-submit-btn" onClick={retry}>Retry</button>}
+            {error && <p role="alert">{error}</p>}
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { config: FeeConfig; initialProgram: string }) {
   // Details saved earlier by the "verify" step, if any
   const savedLead = useMemo(() => {
     try {
@@ -89,22 +174,8 @@ export default function ScholarshipCalculatorModal({ onClose, onAskBuddy }: Prop
 
   const [isVerified, setIsVerified] = useState<boolean>(Boolean(savedLead?.name && savedLead?.phone));
 
-  // The fee table: bundled copy first, then the live one from the backend
-  const [config, setConfig] = useState<FeeConfig>(bundledFeeConfig as unknown as FeeConfig);
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchFeeConfig<FeeConfig>(controller.signal)
-      .then((live) => {
-        if (live?.status === "ok" && Array.isArray(live.programs) && live.programs.length > 0) setConfig(live);
-      })
-      .catch(() => {
-        /* keep the bundled table */
-      });
-    return () => controller.abort();
-  }, []);
-
   // What the student chose and typed
-  const [selectedProgramId, setSelectedProgramId] = useState<string>("btech_cse");
+  const [selectedProgramId, setSelectedProgramId] = useState<string>(initialProgram || "btech_cse");
   const [selectedExamKey, setSelectedExamKey] = useState<string>("state_board");
   const [enteredScore, setEnteredScore] = useState<string>("");
   const [showSlabsPreview, setShowSlabsPreview] = useState<boolean>(false);
@@ -115,7 +186,7 @@ export default function ScholarshipCalculatorModal({ onClose, onAskBuddy }: Prop
   // Optional callback request
   const [studentName, setStudentName] = useState<string>(savedLead?.name || "");
   const [studentPhone, setStudentPhone] = useState<string>(savedLead?.phone || "");
-  const [consentAgreed, setConsentAgreed] = useState<boolean>(true);
+  const [consentAgreed, setConsentAgreed] = useState<boolean>(false);
   const [leadSuccessMsg, setLeadSuccessMsg] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null); // about the score
   const [callbackError, setCallbackError] = useState<string | null>(null); // about the callback form
@@ -161,7 +232,8 @@ export default function ScholarshipCalculatorModal({ onClose, onAskBuddy }: Prop
         .then((res) => {
           if (stale) return;
           setQuote(res?.status === "ok"
-            ? { ...asked, status: "ok", estimate: estimateFromBackend(res) }
+            ? { ...asked, status: "ok", estimate: estimateFromBackend(res),
+                eligibility: (res as { admission_eligibility?: { explanation?: string } }).admission_eligibility?.explanation }
             : { ...asked, status: "error" });
         })
         .catch(() => {
@@ -480,7 +552,7 @@ export default function ScholarshipCalculatorModal({ onClose, onAskBuddy }: Prop
                 </span>
               </div>
             )}
-            {hasScore && pct === 0 && (
+            {hasScore && !belowMinimum && pct === 0 && (
               <div className="calc-matched-badge below-cutoff">
                 <InfoIcon size={14} />
                 <span>
@@ -494,9 +566,8 @@ export default function ScholarshipCalculatorModal({ onClose, onAskBuddy }: Prop
               <div className="calc-matched-badge below-cutoff">
                 <InfoIcon size={14} />
                 <span>
-                  {parsed.value as number}% is below the {program.minimum_percent}% minimum for this course on the
-                  2027-28 fee card, so you do not meet the general eligibility on these marks. Please contact the
-                  Admissions Office ({UNIVERSITY_CONFIG.admissionsPhone}) to discuss your options.
+                  {current?.eligibility?.replaceAll("**", "") ||
+                    `${parsed.value}% is below the ${program.minimum_percent}% minimum for this course.`}
                 </span>
               </div>
             )}
@@ -573,7 +644,7 @@ export default function ScholarshipCalculatorModal({ onClose, onAskBuddy }: Prop
         )}
 
         {/* 4b. The estimate */}
-        {hasScore && (
+        {hasScore && !belowMinimum && (
           <div className="calc-results-container">
             <div className="calc-results-header">
               <div className="calc-status-badge-wrap">

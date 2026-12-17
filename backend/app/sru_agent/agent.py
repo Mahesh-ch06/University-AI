@@ -33,6 +33,7 @@ except ImportError:
     types = None
 
 from . import admission_answers, applicants, card_budget, affordability, ai_guard, config, details_forms, dialogue, eligibility, journey, faculty, fee_flow, fee_intake, fee_parts, fees, followups, hostel, intents, knowledge, memory, responses, tools
+from app.config import GEMINI_FALLBACK_MODELS as _FALLBACK_MODELS
 from app.services import card_service, video_service
 from .lingo import localize as lingo_localize, normalize as lingo_normalize, quality as lingo_quality
 from . import conversation, focused_answers, guidance, merit
@@ -107,7 +108,6 @@ CARD_TOOLS = {"calculate_fee", "check_eligibility", "request_counsellor_callback
 # When one of these ran, the answer is about this student's own numbers, so the generic
 # "B.Tech CSE fee" table from card_service must not be shown underneath it.
 _FEE_TOOLS = {"calculate_fee", "compare_programs", "get_program_info", "get_special_concessions"}
-_FALLBACK_MODELS = ("gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash")
 # Campus visits: SRU Buddy never books or confirms one (admissions brief, Nov 2026). It points to the
 # admissions team (sru.edu.in/visit-us) and can pass the student's number on as a callback request.
 def _visit_guide(date_text: str | None = None) -> str:
@@ -1849,13 +1849,19 @@ _ELIGIBILITY_ASK_RE = re.compile(
 
 async def _eligibility_note(message: str, named_prog: str | None, conv_state: dict, ctx: dict) -> str | None:
     """The eligibility engine's answer for an eligibility question, for the prompt (never the model's memory)."""
-    if not _ELIGIBILITY_ASK_RE.search(message or ""):
+    if not (_ELIGIBILITY_ASK_RE.search(message or "") or re.search(
+            r"\b(?:what|which)\s+(?:can .+ study|courses?|programmes?|options?)\b", message, re.I)):
         return None
     prog = named_prog or conv_state.get("active_program")
     if not prog and fees._is_generic_btech(message or ""):
         return ("ELIGIBILITY RULES (2027-28 fee card; answer from these, never another minimum):\n"
                 + eligibility.overview_text()
                 + "\nB.Tech minimums differ by branch: ask which branch (one question) before judging their marks.")
+    guidance = eligibility.guidance(message, ctx.get("profile") or {}, prog, conv_state.get("active_level"))
+    if guidance:
+        ctx["eligibility_guidance"] = guidance
+        return (f"ELIGIBILITY ALREADY CHECKED ({config.ADMISSION_YEAR} fee card). Answer from these criteria "
+                "and relevant options. Separate subject matches from marks alone:\n" + guidance)
     if not prog:
         return None
     try:
@@ -2278,6 +2284,20 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                             card["data"] = {**card["data"], "applicant": view.person, "scenario": view.temporary}
                     # Public settings always describe the contact, never a child or a simulation.
                     ev.pop("profile", None)
+                if not (view and view.temporary):
+                    for card in ev.get("cards") or []:
+                        data = card.get("data") or {}
+                        if not details_forms.is_fee_card(card) or not data.get("program_key"):
+                            continue
+                        if data.get("share_text"):
+                            snapshot = {k: data.get(k) for k in ("program_key", "academic_year", "share_text")}
+                        elif card.get("type") == "calculate_fee":
+                            snapshot = tools._fee_summary(data)
+                        else:
+                            continue
+                        snapshot["owner"] = view.person if view else "self"
+                        await memory.update_conversation_state(session_id, conv, shareable_fee=snapshot, preview_last=False)
+                        break
                 await memory.finish_applicant_turn(session_id, conv)
                 ev = await _localized_done(ev, turn_lang, translate)
             yield ev
@@ -2297,7 +2317,7 @@ async def _fee_locked(ev: dict, message: str, session_id: str, conversation_id) 
     question is held and answered once the number is added."""
     cards = [c for c in ev.get("cards") or [] if isinstance(c, dict)]
     kept = [c for c in cards if not details_forms.is_fee_card(c)]
-    if len(kept) == len(cards):
+    if len(kept) == len(cards) and not details_forms.contains_fee_amount(ev.get("answer") or ""):
         return ev, None
     profile = ev.get("profile") if isinstance(ev.get("profile"), dict) else await memory.get_profile(session_id)
     text = details_forms.fee_phone_text(profile)
@@ -2548,6 +2568,13 @@ async def _run_turn(
             yield ev
         return
 
+    corrected_topic = False
+    # A correction is about its positive topic, including for retrieval and the contact gate.
+    if source == "typed" and not form:
+        corrected = details_forms.requested_topic(message).strip(" ,.!?")
+        if corrected and corrected != message.strip(" ,.!?"):
+            message = corrected
+            corrected_topic = True
     # Three independent reads, done together (each one may need a trip to Redis or the database), plus the
     # admin panel's chat settings (cached; reloaded at most every 20 seconds).
     from app.services import app_settings
@@ -2610,6 +2637,38 @@ async def _run_turn(
     if focused:
         _MARKS_NOTE.set("")
     else:
+        if source == "typed" and not (form or reply_context or tools.find_phone(topic)):
+            parts = applicants.separate_results(topic, conv_state)
+            if parts:
+                # Stage both in the normal per-applicant views. Publish only after both validate.
+                summaries = []
+                contact, state = profile, conv_state
+                for index, part in enumerate(parts):
+                    child = applicants.start(part, session_id, conversation_id, contact, state, source=source)
+                    if not child or child.temporary:
+                        applicants.close()
+                        break
+                    details = await _sync_marks(part, session_id, conversation_id, child.profile, child.state)
+                    details = await applicants.capture(part, child, details, child.state)
+                    if details.get("percent") is None:
+                        applicants.close()
+                        break
+                    course = child.state.get("active_program")
+                    label = fees.short_name(course) if course else details.get("stream")
+                    summaries.append(f"{child.person.replace('_', ' ').title()} — {eligibility.show_percent(details['percent'])}"
+                                     + (f" ({label})" if label else ""))
+                    if index == 0:
+                        contact, state = child.result()
+                        applicants.close()
+                else:
+                    _MARKS_NOTE.set("")
+                    # Compare the final composite view with the state before either child was staged.
+                    child.original_state = conv_state
+                    await memory.finish_applicant_turn(session_id, conversation_id)
+                    async for ev in _say("\n".join(summaries) + "\n\nWhich applicant should we look at first?",
+                                         message, session_id, conversation_id, plain=True, resume=False):
+                        yield ev
+                    return
         view = applicants.start(topic, session_id, conversation_id, profile, conv_state, source=source,
                                 form=bool(form), switch=_switch_target_program(topic), reference=reply_context)
         if view:
@@ -2656,6 +2715,7 @@ async def _run_turn(
         return
     ctx = {"session_id": session_id, "conversation_id": conversation_id, "profile": profile, "message": message,
            "conv_state": conv_state, "history": history, "source": source, "preview": bool(view and view.temporary)}   # conv_state / history: for the counsellor's case summary
+    ctx.update(reply_context=reply_context, applicant=view.person if view else "self")
     natural_name = _natural_first_name(profile, history)
     # True while the contact gate is waiting on this conversation (set whenever the gate asks; cleared once both
     # details are on file). Read by the gate below and by the callback flow further down.
@@ -2699,10 +2759,40 @@ async def _run_turn(
         fee_ask = details_forms.needs_phone(message) or bool(
             view and view.scenario and conv_state.get("active_program") and re.search(r"%|rank|marks?", message, re.I)
             and not re.search(r"eligib|qualify", message, re.I))
-        ctx["fee_needs_phone"] = not existing_phone
+        public_key = details_forms.public_program(message) if fee_ask and not (form or reply_context) else None
+        locked = details_forms.contact_required(profile)
+        if not form and details_forms.declines_number(message):
+            await memory.update_conversation_state(session_id, conversation_id, gate_pending=None, gate_asked=False)
+            text = "That's fine. You can ask about programmes, eligibility or campus life without adding a number."
+            async for ev in _say(text, message, session_id, conversation_id, plain=True, resume=False):
+                yield ev
+            return
+        if conv_state.get("public_tuition_pending"):
+            await memory.update_conversation_state(session_id, conversation_id, public_tuition_pending=None)
+            if not (form or reply_context or fee_ask) and fees.find_program(message) and not re.search(
+                    r"[?%]|\b(?:placements?|eligib\w*|hostel|duration|syllabus|apply|courses?)\b", message, re.I):
+                public_key = details_forms.public_program(message + " tuition")
+        if (locked and not details_forms.contact_required(profile, standard=True)
+                and not (form or reply_context) and details_forms.standard_query(message) and not public_key):
+            await memory.update_conversation_state(session_id, conversation_id, public_tuition_pending=True)
+            async for ev in _say("Which programme’s standard tuition would you like to see?", message,
+                                 session_id, conversation_id, plain=True, resume=False):
+                yield ev
+            return
+        if public_key and locked and not details_forms.contact_required(profile, standard=True):
+            result = details_forms.public_fee(public_key)
+            await memory.update_conversation_state(session_id, conversation_id, gate_pending=None, gate_asked=False)
+            text = (f"Standard tuition for **{result['program']}** is **{result['tuition_first_year']}** "
+                    f"for the first year ({result['academic_year']}). Mandatory charges are additional. "
+                    "Would you like a personalised estimate?")
+            async for ev in _say(text, message, session_id, conversation_id, plain=True, resume=False,
+                                 suggestions=["Calculate my fee"], exact_chips=True):
+                yield ev
+            return
+        ctx["fee_needs_phone"] = locked
         lock = _FEE_LOCK.get()
         if lock is not None:
-            lock["on"] = not existing_phone
+            lock["on"] = locked
         if gate_answered and existing_phone:
             await memory.update_conversation_state(session_id, conversation_id, gate_asked=False)
 
@@ -2719,7 +2809,7 @@ async def _run_turn(
             # asked something new): it is answered now, so a later "hi" does not repeat the old question.
             conv_state["gate_pending"] = None
             await memory.update_conversation_state(session_id, conversation_id, gate_pending=None)
-        elif not existing_phone and (fee_ask or (gate_pending and (only_details or bad_phone))):
+        elif locked and (fee_ask or (gate_pending and (only_details or bad_phone))):
             if fee_ask and not only_details:
                 conv_state["gate_pending"] = message
                 await memory.update_conversation_state(session_id, conversation_id, gate_pending=message)
@@ -2756,6 +2846,23 @@ async def _run_turn(
     if view and view.pending_rank:
         async for ev in _say("Is that an EAPCET rank or a JEE Main rank?", message, session_id, conversation_id,
                              plain=True, resume=False, suggestions=["EAPCET", "JEE Main"], exact_chips=True):
+            yield ev
+        return
+
+    if (source == "typed" and not form and tools._RE_SHARE.search(message)
+            and re.search(r"\b(?:estimate|quote|breakdown|fee)\b", message, re.I)
+            and not re.search(r"\b(?:don['’]?t|not|never|cancel|and|calculate)\b", message, re.I)
+            and not compound.model_note(message) and not ctx.get("fee_needs_phone")
+            and not re.search(r"\b(?:how|where|why)\b", message, re.I)):
+        share = await tools.run_tool("share_fee_estimate", {}, ctx)
+        if share.get("status") == "ok":
+            text = tools.share_link_text(share)
+        elif not (conv_state.get("shareable_fee") or profile.get("last_fee")):
+            text = "There’s no estimate to share yet. Which programme would you like to calculate?"
+        else:
+            text = "Please open the specific fee card you want to share. Nothing has been sent."
+        async for ev in _say(text, message, session_id, conversation_id, plain=True, resume=False,
+                             used=[{"name": "share_fee_estimate", "status": share["status"], "is_action": False}]):
             yield ev
         return
 
@@ -2942,7 +3049,7 @@ async def _run_turn(
                     yield ev
                 return
             if re.match(
-                r"^\s*(?:how\s+(?:do\s+i|to)\s+apply|apply\s+link|application\s+link|"
+                r"^\s*(?:how\s+(?:do\s+i|can\s+i|to)\s+apply(?:\s+for\s+admissions?)?|apply\s+link|application\s+link|"
                 r"admissions?\s+(?:contact|phone|number|email|helpline)|contact\s+(?:details|number|admissions?))\s*[?!.]*\s*$",
                 message or "",
                 re.I,
@@ -2956,6 +3063,8 @@ async def _run_turn(
                     f"• **Email:** {config.ADMISSIONS_EMAIL}\n"
                     f"• **Campus Visit Helpline:** {config.CAMPUS_VISIT_PHONE}"
                 )
+                if re.match(r"^\s*how\b", message, re.I):
+                    contact_text = quick_facts.application_steps()
                 async for ev in _say(
                     contact_text, message, session_id, conversation_id,
                     used=used, cards=cards,
@@ -4828,6 +4937,9 @@ async def _run_turn(
         active_level=conv_state.get("active_level"),
     )
 
+    if model_first and fee_args and details_forms.public_program(message):
+        fee_args["standard_fee"] = True
+
     async def _run_spec_fee():
         return await tools.run_tool("calculate_fee", fee_args, ctx) if fee_args else None
 
@@ -4909,8 +5021,10 @@ async def _run_turn(
     if target_suppress_guided:
         selected_tools = [t for t in selected_tools if t != "start_guided_check"]
     tool_decl = _tool_declarations(selected_tools)
+    deadline = time.monotonic() + max(1.0, config.AGENT_TOTAL_TIMEOUT)
     models, tier_thinking, model_tier = llm_loop.select_model_tier(
-        message,
+        lingo_normalize.understood(message),
+        plan=plan, scenario=bool(view and (view.scenario or set(view.archive) - {"self"})),
         fallback_models=_FALLBACK_MODELS,
         has_tools=bool(tool_decl),
         is_compound=multiple,
@@ -4923,11 +5037,12 @@ async def _run_turn(
     marked_model_text = ""  # the same with the passage ids it cited ([Pa3f1]); the student never sees the ids
     link = {"fixed": client, "key": None, "models": models, "model_idx": 0, "error_kind": None,
             "thinking": True, "thinking_level": tier_thinking, "model_tier": model_tier,
-            "deadline": time.monotonic() + max(1.0, config.AGENT_TOTAL_TIMEOUT),
+            "deadline": deadline,
             "static_prefix": build_static_prefix(), "cache_tag": ",".join(selected_tools)}
     # Words are shown while Gemini writes them, except when the reply is about a callback / visit
     # request or a cancellation: those are checked for honesty first and only then shown.
-    live_ok = not (pending or action_note or _CANCEL_ASK.search(message) or intents.is_callback_request(message))
+    live_ok = not (pending or action_note or _CANCEL_ASK.search(message) or intents.is_callback_request(message)
+                   or tools._RE_SHARE.search(message))
     streamed = ""
     # Dec 2026: the reply language is decided by THIS message (language.py), never carried over from the history;
     # a message with no language of its own ("ok", "92%", "MPC") keeps the previous one.
@@ -4947,6 +5062,8 @@ async def _run_turn(
     )
 
     def _has_unasked_fee_block(text_seg: str) -> bool:
+        if tools.phone_needed_for_fees(ctx) and details_forms.contains_fee_amount(text_seg):
+            return True
         if allow_fee_text:
             return False
         if any(t.get("name") in ("calculate_fee", "compare_programs", "get_special_concessions", "share_fee_estimate") for t in used):
@@ -5350,6 +5467,26 @@ async def _run_turn(
         # v4.17.0: no keyword-matched answer when the model can't be reached. A canned text picked from the
         # words of the question was often about something else; the student is told plainly that the assistant
         # is busy, with buttons that work without the model (each one runs its own fixed flow).
+        if (corrected_topic and model_first and not used and not named_prog and not compound.model_note(message)
+                and fact_service.detect_aspects(message) == ["placements"] and picked):
+            # The visitor corrected the topic. Use only the relevant, attributed facts without a sales opener.
+            text = "\n".join(f"• {f.metadata['short']}" for f in picked[:2])
+            async for ev in _say(text, message, session_id, conversation_id, plain=True, resume=False):
+                yield ev
+            return
+        if (ctx.get("eligibility_guidance") and not used and not compound.model_note(message)
+                and not details_forms.needs_phone(message) and not is_compare_q):
+            async for ev in _say(ctx["eligibility_guidance"], message, session_id, conversation_id,
+                                 plain=True, resume=False, telemetry=turn_telemetry.to_dict()):
+                yield ev
+            return
+        if model_first and not used and prefetched_fee and (fee_args or {}).get("standard_fee"):
+            text = (f"**{prefetched_fee['program']}** standard first-year tuition is "
+                    f"**{prefetched_fee['tuition_first_year']}** ({prefetched_fee['academic_year']}). "
+                    "Mandatory charges are additional.")
+            async for ev in _say(text, message, session_id, conversation_id, plain=True, resume=False):
+                yield ev
+            return
         if not model_first and not used and prefetched_fee:
             # A button / step whose fee the engine already calculated for this turn: that calculation is shown
             # as it is (exact engine figures, nothing read from the words of a typed question).
@@ -5426,6 +5563,14 @@ async def _run_turn(
         await clear_pending()
 
     final = final or canned_action_text or get_fallback_text(session_id)
+    if tools._RE_SHARE.search(message):
+        # Model text cannot attest to delivery. Only this turn's tool can supply the URL.
+        link_result = next((e.get("result") for e in turn_evidence if e.get("tool") == "share_fee_estimate"
+                            and isinstance(e.get("result"), dict) and e["result"].get("whatsapp_share_url")), None)
+        if link_result:
+            final = tools.share_link_text(link_result)
+        elif re.search(r"\b(?:sent|forwarded|delivered|shared)\b.{0,70}\bwhatsapp\b|wa\.me/\?text=", final, re.I):
+            final = "I can prepare a WhatsApp link for you to open and send. No message has been sent."
     if model_text and final == model_text:
         # Self-check (v4.12.0): the model's numbers against this turn's verified data before sending.
         from . import answer_check
