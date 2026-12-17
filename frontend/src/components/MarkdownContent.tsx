@@ -91,6 +91,8 @@ export default function MarkdownContent({ content, isStreaming }: Props) {
     const tokens = rawStr.split(emojiRegex);
     return tokens.map((token, tokIdx) => {
       if (!token) return null;
+      // Keep the greeting's wave in the text for screen readers and copying.
+      if (token === "👋") return token;
       const icon = renderUniIcon(token, 15, "inline-uni-icon");
       if (icon) {
         return (
