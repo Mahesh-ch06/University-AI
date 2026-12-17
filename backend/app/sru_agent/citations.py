@@ -16,9 +16,7 @@ Now:
   * a sentence the model tagged with a passage that does not support it is still supported when this turn's tool
     result or fee card (data the code computed, which has no id) does (13 Dec 2026, hostel fees);
   * when the model cites a source for a claim that the source contradicts (the opposite statement, another
-    amount / date / day) and nothing else in the answer is supported, the answer says it could not be verified
-    (`contradicted`; the note is in the reply language, language.not_verified_note). A friendly sentence that only
-    shares a few words with a passage never triggers it (Dec 2026: "That is great to hear..." got the note);
+    amount / date / day) the reply keeps supported claims and explains the gap without publishing the conflicting assertion;
   * the model may also cite a verified fact by its id ("[fact.rankings.the_2027_research]") or a handbook file
     ("[12_strengths_faculty_and_visits_nov2026.md]"): those count as citations and are never shown to the student.
 """
@@ -31,6 +29,7 @@ CITE_RULE = ("Each passage has an id. After a sentence that uses a passage, add 
              "\"... on Sunday evenings [Pa3f1].\" Keep the ids when you answer in Telugu or Hindi. Never put an id "
              "after a sentence the passage does not say (the student never sees the ids). A tool result has no id: "
              "write no tag or bracket after its sentences.")
+# Legacy transcript marker only. Never append this to a new answer.
 INSUFFICIENT_NOTE = ("I couldn't verify this in SR University's official sources, so please confirm it with the "
                      "Admissions Office (833 100 3030).")
 
@@ -283,7 +282,7 @@ def select(answer_with_markers: str, candidates: list[dict], limit: int = 4, sai
     chosen: list[dict] = []
     rejected: list[tuple[str, str, str]] = []
     contradicted: list[tuple[str, str, str]] = []
-    supported = 0
+    supported_claims: list[str] = []
     for sentence, ids in parts:
         # an id the model mistyped ("Pa4253" for "P4253") still names its passage; a tool name or a data file
         # names none, and the sentence is then matched like a sentence without an id
@@ -318,7 +317,8 @@ def select(answer_with_markers: str, candidates: list[dict], limit: int = 4, sai
         if named and not hit:
             # the model named a source for this sentence and none of the named sources supports it
             contradicted.extend(m for m in misses if m[2] in _CONTRADICTIONS)
-        supported += int(hit)
+        if hit:
+            supported_claims.append(sentence)
     sources, seen = [], set()
     for c in chosen:
         key = c.get("document_id") or c.get("passage_id")
@@ -328,7 +328,8 @@ def select(answer_with_markers: str, candidates: list[dict], limit: int = 4, sai
         sources.append({k: v for k, v in c.items() if v and k != "text"})
         if len(sources) >= limit:
             break
-    return {"answer": strip_markers(answer_with_markers).strip(), "sources": sources, "supported": supported,
+    return {"answer": strip_markers(answer_with_markers).strip(), "sources": sources, "supported": len(supported_claims),
+            "supported_claims": supported_claims,
             "rejected": rejected, "marked": marked, "contradicted": contradicted}
 
 

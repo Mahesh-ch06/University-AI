@@ -214,6 +214,24 @@ def missing_parts(asks: list[str], answer: str) -> list[int]:
     return missing if len(missing) < len(asks) else []
 
 
+def conflict_reply(query: str, cite: dict, passages: str, *, repeated=False) -> str:
+    """Keep only supported sentences. Give one concrete way to resolve the missing piece."""
+    kept = " ".join(cite.get("supported_claims") or [])
+    issue = " ".join(row[0] for row in cite.get("contradicted") or [])
+    if re.search(r"\blibrary\b", issue, re.I) and re.search(r"open|clos|hours?|sunday|weekend", issue, re.I):
+        gap = ("I can’t confirm the library hours for that visit. Check the day’s closing time with the "
+               "library desk before you travel.")
+    elif re.search(r"scholarship|merit (?:band|slab)", issue, re.I):
+        gap = ("I can’t confirm that scholarship rate. The board, final marks and programme determine "
+               "which merit band applies. I can check those against the fee card.")
+    elif re.search(r"date|deadline|last day|close[sd]? on", issue, re.I):
+        gap = ("I can’t confirm the deadline. Check the dated notice for your programme and intake before "
+               "planning around it.")
+    else:
+        gap = helpful_gap(query, passages or "", repeated=repeated)
+    return "\n\n".join(filter(None, (kept, gap)))
+
+
 def helpful_gap(query: str, passages: str, *, repeated: bool = False) -> str:
     """A final safety net for a bare referral. No invented counts, costs or guarantees."""
     issue = concern(query)

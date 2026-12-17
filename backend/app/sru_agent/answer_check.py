@@ -4,8 +4,8 @@ Before an AI-written answer is sent, its numbers are checked against what the co
   * a scholarship percentage stated next to the student's own fee calculation must be the calculator's;
     a different one is corrected;
   * every rupee amount must appear in a verified source of this turn (the fee calculation, the cards, the
-    handbook / facts passages) or in the official fee data; if one does not, a short note asks the student to
-    confirm with the Admissions Office (the text is not silently rewritten).
+    handbook / facts passages) or in the official fee data. Withhold unsupported prices and ask a specific
+    follow-up when the answer would be incomplete.
 Answers written by the code itself come from the same data and pass unchanged.
 """
 from __future__ import annotations
@@ -24,8 +24,13 @@ _RUPEES = re.compile(r"(?:₹|rs\.?|inr)\s?(\d[\d,]*(?:\.\d+)?)", re.IGNORECASE)
 _NOT_A_FEE = re.compile(r"\s*\+?\s*(?:lpa\b|l\b|lakhs?\b|lacs?\b|cr\b|crores?\b|k\b|/\s*(?:month|mo)\b|per\s+month\b)",
                         re.IGNORECASE)
 _PCT_SCHOLARSHIP = re.compile(r"\b(\d{1,3})\s?%\s*(?:merit\s+)?(?:scholarship|waiver|fee\s+waiver)", re.IGNORECASE)
-NOTE = ("\n\n_I couldn't verify every amount above against the official fee data; please confirm with the "
-        "Admissions Office ({phone})._")
+
+def _fee_gap(text: str) -> str:
+    if re.search(r"\b(?:hostel|mess|room|housing)\b", text, re.I):
+        return ("I couldn't verify the accommodation charge. Which room type and sharing option should I check?")
+    if re.search(r"\blibrary\b", text, re.I):
+        return ("I couldn't verify that library charge. Are you asking about membership, borrowing or a late fee?")
+    return "I couldn't verify that amount. Which charge and academic year should I check?"
 
 
 # The first figure of a range whose last figure is a salary / funding figure ("₹6 to ₹6.5 LPA", "₹6–6.5 LPA").
@@ -356,18 +361,21 @@ def check(text: str, *, fee_result: dict | None = None, sources: list | None = N
             out = trimmed
             dropped += dropped_text
         elif dropped_text:
-            # nothing would be left: keep the answer, flagged, rather than send an empty one
+            # A warning must never leave an unsupported amount visible.
             problems.append("unverified amounts: " + ", ".join(fees.inr(a) for a in dropped_text[:5]))
-            return out.rstrip() + NOTE.format(phone=config.ADMISSIONS_PHONE), problems
+            return _fee_gap(out), problems
         if dropped:
             problems.append("amounts not from this fee calculation removed: "
                             + ", ".join(fees.inr(a) for a in sorted(set(dropped))[:5]))
+        if not out.strip() and dropped:
+            return _fee_gap(text), problems
         turn_verified |= engine
     verified = set(_fee_data_amounts()) | turn_verified
     unknown = sorted(a for a in _amounts(out) if a not in verified)
     if unknown:
         problems.append("unverified amounts: " + ", ".join(fees.inr(a) for a in unknown[:5]))
-        out = out.rstrip() + NOTE.format(phone=config.ADMISSIONS_PHONE)
+        kept, _ = _drop_uncalculated_fee_sentences(out, verified)
+        out = "\n\n".join(filter(None, (kept.strip(), _fee_gap(out))))
     return out, problems
 
 

@@ -35,7 +35,7 @@ except ImportError:
 from . import admission_answers, applicants, card_budget, affordability, ai_guard, config, details_forms, dialogue, eligibility, journey, faculty, fee_flow, fee_intake, fee_parts, fees, followups, hostel, intents, knowledge, memory, responses, tools
 from app.services import card_service, video_service
 from .lingo import localize as lingo_localize, normalize as lingo_normalize, quality as lingo_quality
-from . import conversation, focused_answers, guidance
+from . import conversation, focused_answers, guidance, merit
 from . import campus_life, citations, conduct, programme_catalogue, education_loans, language, names, language_turn, compound, library, fact_service, fee_coordinator, fee_journey, fee_plan, llm_loop, observability, policy_engine, policy_models, policy_service, postprocess, semantic_router, structured_flows, suggestion_policy, tool_runner, understanding
 from .llm_loop import (
     GeminiAgentProvider,
@@ -2636,6 +2636,29 @@ async def _run_turn(
             profile = await applicants.capture(topic, view, profile, conv_state)
             if view.temporary:
                 _MARKS_NOTE.set("")
+    # Public merit questions start in free text. Calculator commands keep the guided
+    # intake. A tap can answer the last question, including from an older conversation.
+    estimate = None
+    if (source == "typed" or conv_state.get("merit_step") or merit.board_reply(message)) and not (
+            focused or form or reply_context or tools.find_phone(message) or intents.is_callback_request(message)):
+        estimate = merit.estimate(message, history, profile, conv_state, view)
+    if estimate or conv_state.get("merit_step"):
+        changes = {"merit_step": estimate.get("next") if estimate else None}
+        if estimate and estimate.get("program"):
+            changes["active_program"] = estimate["program"]
+        await memory.update_conversation_state(session_id, conversation_id, **changes)
+    if estimate:
+        if estimate.get("updates"):
+            profile = await memory.update_profile(session_id, **estimate["updates"])
+        if conv_state.get("gate_pending"):
+            await memory.update_conversation_state(session_id, conversation_id, gate_pending=None, gate_asked=False)
+        _MARKS_NOTE.set("")
+        async for ev in _say(estimate["text"], message, session_id, conversation_id, profile=profile,
+                             plain=True, resume=False, suggestions=estimate.get("chips") or (), exact_chips=True,
+                             sources=estimate.get("sources") or (),
+                             telemetry={"detected_intent": "MERIT_BAND", "response_mode": "deterministic"}):
+            yield ev
+        return
     ctx = {"session_id": session_id, "conversation_id": conversation_id, "profile": profile, "message": message,
            "conv_state": conv_state, "history": history, "source": source, "preview": bool(view and view.temporary)}   # conv_state / history: for the counsellor's case summary
     natural_name = _natural_first_name(profile, history)
@@ -4741,7 +4764,8 @@ async def _run_turn(
     )
     if faq_key:
         cached_faq = await memory.get_faq_cache(faq_key)
-        if cached_faq and cached_faq.get("answer"):
+        if cached_faq and cached_faq.get("answer") and not any(
+                note in cached_faq["answer"] for note in language.ALL_NOT_VERIFIED_NOTES):
             async for ev in _say(
                 cached_faq["answer"],
                 message,
@@ -5048,6 +5072,9 @@ async def _run_turn(
                                 ev_sources = [passages or "", facts_note or "", fee_note or "", faculty_note or ""] + [
                                     str(item.get("result") or "") for item in turn_evidence
                                 ]
+                                # Keep a cited line back if its own source disagrees.
+                                cited_conflict = "[" in seg and answer_citations(
+                                    seg, turn_evidence, passages, said=message, cards=cards).get("contradicted")
                                 seg = citations.strip_markers(seg)
                                 checked_seg, seg_probs = answer_check.check(
                                     seg, fee_result=_turn_fee_result(turn_evidence, prefetched_fee),
@@ -5055,7 +5082,7 @@ async def _run_turn(
                                     fee_sources=_fee_engine_sources(turn_evidence, fee_note))
                                 if not seg_probs:
                                     _, seg_probs = await answer_check.check_people(checked_seg, evidence=ev_sources)
-                                if not seg_probs and checked_seg == seg and not ai_guard.leak_reason(streamed) and not _has_unasked_fee_block(seg):
+                                if not cited_conflict and not seg_probs and checked_seg == seg and not ai_guard.leak_reason(streamed) and not _has_unasked_fee_block(seg):
                                     if turn_telemetry.first_token_ms is None:
                                         turn_telemetry.first_token_ms = round((time.perf_counter() - started) * 1000, 2)
                                     yield {"type": "token", "delta": seg}
@@ -5398,21 +5425,26 @@ async def _run_turn(
         stripped_final = strip_unasked_fee_mentions(final)
         if stripped_final:
             final = stripped_final
-    # Dec 2026 audit (finding 8): cite only passages that support the claims; say so when none does
+    # A reply copied from older history may contain the retired blanket referral.
+    # Check the remaining claims with their original markers, including mixed answers.
+    marked = marked_model_text if model_text and final == model_text else final
+    legacy = False
+    for note in language.ALL_NOT_VERIFIED_NOTES:
+        if note in final:
+            legacy = True
+            final = final.replace(note, "").strip()
+            marked = marked.replace(note, "").strip()
     try:
-        cite = answer_citations(marked_model_text if (model_text and final == model_text) else final,
-                                turn_evidence, passages, said=message, cards=cards)
+        cite = answer_citations(marked, turn_evidence, passages, said=message, cards=cards)
     except Exception:
         log.exception("source references skipped")
         cite = {"sources": [], "rejected": [], "had_passages": False}
-    # Only when the model cited a source that says something else (another amount / date, the opposite) and nothing
-    # in the answer is supported; a greeting or a sentence that merely shares words with a passage never gets it.
-    if (cite.get("contradicted") and not cite.get("sources")
-            and not any(isinstance(c, dict) and c.get("type") == "calculate_fee" for c in cards)
-            and not any(n in final for n in language.ALL_NOT_VERIFIED_NOTES)):
-        log.info("a cited source contradicts the answer: %s", [r[2] for r in cite["contradicted"]][:3])
-        final = final.rstrip() + "\n\n" + language.not_verified_note(reply_lang)
+    if cite.get("contradicted"):
+        log.info("unsupported cited detail withheld: %s", [r[2] for r in cite["contradicted"]][:3])
+        final = guidance.conflict_reply(scoped_query, cite, passages, repeated=repeated)
         turn_telemetry.verification_failures += 1
+    elif legacy and (not final or not cite.get("sources")):
+        final = guidance.helpful_gap(scoped_query, passages or "", repeated=repeated)
     # A fee with hostel or transport added: offer the complete fee chart once per conversation.
     offered_chart = await _offer_fee_chart(session_id, conversation_id, cards)
     if offered_chart:

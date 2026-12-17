@@ -9,7 +9,7 @@ import logging
 import re
 from dataclasses import dataclass
 
-from . import conversation, education_loans, fact_service, fee_intake, fee_journey, fees, guidance, library, programme_catalogue, quick_facts
+from . import conversation, education_loans, eligibility, fact_service, fee_intake, fee_journey, fees, guidance, library, programme_catalogue, quick_facts
 
 _CAMPUS = "01_campus_life_and_facilities.md"
 _HOSTEL = "04_hostels_rules_and_discipline_code.md"
@@ -494,6 +494,23 @@ def read(message: str, history: list, *, source: str, roman: str = "") -> Reply 
         return _scheme()
     if source != "typed" or len(text) > 480 or re.search(r"\b(?:call me|call[- ]?back|contact me|book|reserve|register me)\b", text):
         return None
+    # A concern about missing the minimum is not enough evidence to decide eligibility.
+    if re.fullmatch(r"(?:(?:hi|hey|buddy)[, !]*)*(?:i am|i[’']m|i think i am) (?:not eligible|ineligible) "
+                    r"for (?:the )?[a-z. ]{2,24}[.!? ]*", text):
+        key = fees.find_program(text)
+        policy = fees.load_data()
+        if key and fees.is_pg_program(key) and policy.get("verified"):
+            minimum = eligibility.show_percent(eligibility.thresholds(key)["floor"])
+            return Reply(f"Which requirement are you concerned about? For {fees.short_name(key)}, "
+                         f"the minimum is **{minimum}** in the qualifying degree. "
+                         "Your Intermediate marks alone don’t decide postgraduate eligibility.",
+                         (_source("fee-policy-" + policy["academic_year"], policy["source"]),))
+    if re.fullmatch(r"(?:where (?:is|are)|how (?:can|do) i (?:reach|find)) (?:the )?"
+                    r"[a-z. ]{2,48} (?:block|building|department|laboratory|lab)s?"
+                    r"(?: located)?(?: (?:on|in) (?:the )?campus)?[.?! ]*", text) and not re.search(
+                        r"\b(?:and|or|also|fees|hostel|bus|placement)\b", text):
+        return Reply(guidance.helpful_gap(text, "", repeated=bool(history and any(
+            h.get("role") == "user" and (h.get("text") or "").casefold() == text for h in history[-4:]))))
     previous = next((h.get("text") or "" for h in reversed(history) if h.get("role") == "user"), "")
     degree = _degree_followup(text, previous)
     if degree:
