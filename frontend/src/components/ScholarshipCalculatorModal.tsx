@@ -176,6 +176,7 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
 
   // What the student chose and typed
   const [selectedProgramId, setSelectedProgramId] = useState<string>(initialProgram || "btech_cse");
+  const [specialisation, setSpecialisation] = useState("");
   const [selectedExamKey, setSelectedExamKey] = useState<string>("state_board");
   const [enteredScore, setEnteredScore] = useState<string>("");
   const [showSlabsPreview, setShowSlabsPreview] = useState<boolean>(false);
@@ -211,12 +212,16 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
     () => estimateFromConfig(config, program, localPercent, examKey),
     [config, program, localPercent, examKey]
   );
-  const needsBackend = includeHostel || includeBus;
+  const specialisations = program.id.startsWith("btech_")
+    ? (program.name.match(/\(([^()]*,[^()]*)\)/)?.[1] || "").split(",").map((s) => s.trim()).filter(Boolean)
+    : [];
+  const specSelected = specialisations.includes(specialisation);
+  const needsBackend = includeHostel || includeBus || (specSelected && program.specialization_fee_applies);
 
   // Confirm with the backend (the same engine the chat agent uses). Each answer is stored with the exact
   // inputs it was asked for (and the attempt number, for Retry); an answer for anything else - an older
   // score, the room picked before the current one - is never shown or shared.
-  const inputsKey = `${program.id}|${examKey}|${hasScore ? parsed.value : ""}|${hostelChoice}|${includeBus}`;
+  const inputsKey = specialisation + "|" + `${program.id}|${examKey}|${hasScore ? parsed.value : ""}|${hostelChoice}|${includeBus}`;
   const [attempt, setAttempt] = useState(0);
   const quoteKey = `${inputsKey}#${attempt}`;
   const [quote, setQuote] = useState<Quote | null>(null);
@@ -228,7 +233,7 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
       key: quoteKey, status: "loading", hostelChoice, includeBus, display: parsed.display,
     };
     const timer = window.setTimeout(() => {
-      calculateAgentFee(calculateParams(program.id, parsed, hostelChoice, includeBus), controller.signal)
+      calculateAgentFee({ ...calculateParams(program.id, parsed, hostelChoice, includeBus), specialization: specSelected }, controller.signal)
         .then((res) => {
           if (stale) return;
           setQuote(res?.status === "ok"
@@ -267,7 +272,8 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
   const belowMinimum =
     hasScore && (examKey === "state_board" || examKey === "cbse") && (parsed.value as number) < program.minimum_percent;
   const year = config.academic_year;
-  const shortProgramName = program.name.split(" (")[0];
+  const shortProgramName = program.name.split(" (")[0] + (specSelected ? " · " + specialisation : "");
+  const selectedName = specialisations.length ? shortProgramName : program.name;
   const shownHostelLabel = shown && shown.hostelChoice !== "none"
     ? config.hostel_labels[shown.hostelChoice] || shown.hostelChoice
     : "";
@@ -295,6 +301,7 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
   const handleProgramChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const next = config.programs.find((p) => p.id === e.target.value);
     setSelectedProgramId(e.target.value);
+    setSpecialisation("");
     if (next && !next.exams.some((x) => x.key === selectedExamKey)) setSelectedExamKey(next.exams[0].key);
     setValidationError(null);
   };
@@ -330,7 +337,7 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
       await createLead({
         name: savedLead.name,
         phone: savedLead.phone,
-        program_interest: program.name,
+        program_interest: selectedName,
         score: parsed.display,
         exam_type: exam.label,
         source: "scholarship_calculator",
@@ -373,7 +380,7 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
       await createLead({
         name: cleanName,
         phone: cleanPhone,
-        program_interest: program.name,
+        program_interest: selectedName,
         score: parsed.display || "Direct Inquiry",
         exam_type: exam.label,
         source: "scholarship_calculator_callback",
@@ -399,7 +406,7 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
     if (!hasScore || !shown) return; // hostel / bus total not confirmed yet: nothing to share
     const e = shown.estimate;
     const lines = [
-      `Hello SR University Admissions! I calculated my fee estimate for ${program.name} (Admissions ${year}).`,
+      `Hello SR University Admissions! I calculated my fee estimate for ${selectedName} (Admissions ${year}).`,
       `• Score/Rank: ${shown.display}`,
       `• Merit scholarship: ${e.scholarshipPercent}%`,
       `• Net tuition: ${inr(e.netSem)}/sem (${inr(e.netYear)}/year)`,
@@ -484,6 +491,19 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
               </select>
             </div>
           </div>
+
+          {specialisations.length > 0 && (
+            <div className="calc-select-group">
+              <label htmlFor="calc-specialisation">Specialisation</label>
+              <div className="calc-select-wrap">
+                <select id="calc-specialisation" value={specialisation} className="calc-select-modern"
+                  onChange={(event) => setSpecialisation(event.target.value)}>
+                  <option value="">General programme</option>
+                  {specialisations.map((name) => <option key={name} value={name}>{name}</option>)}
+                </select>
+              </div>
+            </div>
+          )}
 
           <div className="calc-select-group">
             <label htmlFor="calc-exam-select">Qualifying Exam / Board</label>
@@ -813,8 +833,8 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
                 <div className="note-item">
                   <FlaskIcon size={15} />
                   <div>
-                    <strong>Specialisation Fee:</strong> {inr(charge("specialization_fee"))} per year from the 2nd
-                    year where a specialisation applies (not included above).
+                    <strong>Specialisation fee</strong> {inr(charge("specialization_fee"))} per year from Year 2.
+                    {specSelected ? " Your first-year amount stays the same." : " Applies only if you choose a specialisation."}
                   </div>
                 </div>
               )}
@@ -940,7 +960,7 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
                     ? `, with ${shownHostelLabel} hostel (first-year total ${inr(shown.estimate.firstYearTotal)})`
                     : "";
                   onAskBuddy(
-                    `I used the fee calculator for ${program.name} with ${shown.display}. It shows a ` +
+                    `I used the fee calculator for ${selectedName} with ${shown.display}. It shows a ` +
                       `${shown.estimate.scholarshipPercent}% merit scholarship and ${inr(shown.estimate.netSem)} ` +
                       `tuition per semester${hostelText}. Please confirm this and tell me the next steps for admission.`
                   );
