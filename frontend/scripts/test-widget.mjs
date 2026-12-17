@@ -243,7 +243,8 @@ ok(!findByClass(moved.host, "panel")[0].classList.contains("open"), "The new hos
 ok(/^[\x00-\x7F]*$/.test(WIDGET_CODE), "widget.js is plain ASCII (no garbled characters when served without a charset)");
 const ux = mountWidget();
 const uxReg = findByClass(ux.host, "register-btn")[0];
-ok(uxReg.textContent === "Register now" && uxReg.children.length === 0, "Register reads as one line: \"Register now\"");
+ok(uxReg.textContent === "Get guidance" && uxReg.children.length === 0, "Guidance label uses a single text node: \"Get guidance\"");
+ok(uxReg.getAttribute("aria-label").startsWith("Get guidance"), "Accessible name starts with the visible label");
 const uxLauncher = findByClass(ux.host, "launcher")[0];
 ok(findByClass(uxLauncher, "x").length === 1, "The bubble carries a close (x) icon for the open state");
 ux.win.SRUBuddy.open();
@@ -315,7 +316,7 @@ ok(/\.open-mobile \.backdrop\{display:block;position:fixed[^}]*background:#fff/.
 ok(/\.backdrop\{display:none\}/.test(vpStyle), "…and hidden otherwise");
 
 // (4) 15 Dec 2026: on phones the chat fills the screen at the highest z-index, so every pop-up opened from it must
-// sit at that z-index too (later in the page = on top). At 1000-1200 the fee calculator and the "Register online"
+// sit at that z-index too (later in the page = on top). At 1000-1200 the fee calculator and the "Preview application"
 // preview opened unseen behind the chat and every tap landed on the chat underneath.
 const chatCss = fs.readFileSync(path.resolve("src/pages/ChatPage.css"), "utf8");
 const phoneTop = chatCss.match(/((?:\.[\w-]+,\s*)*\.[\w-]+)\s*\{\s*z-index:\s*2147483647\s*!important;\s*\}/g) || [];
