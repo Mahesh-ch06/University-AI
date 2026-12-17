@@ -5,7 +5,7 @@ code: workflow steps ("Which programme are you interested in?"), quick facts, co
 chips. For a student whose reply language is not English those are put into their language and script by ONE
 batched call to the lite model, and:
 
-* every amount, percentage, phone number, e-mail and link must come back exactly (quality.numbers_in), or the
+* every amount, percentage, phone number, e-mail and link must come back exactly (quality.protected_values), or the
   English original is used;
 * results are cached (this server + Redis, 30 days), so the same fixed sentence is never translated twice;
 * a chip keeps its English text as its VALUE (what is sent back when it is tapped, which the fixed flows read);
@@ -30,7 +30,7 @@ from typing import Awaitable, Callable
 
 from . import registry
 from .detect import native_share, script_counts
-from .quality import broken_words, foreign_scripts, numbers_in, western_digits
+from .quality import broken_words, foreign_scripts, language_matches, protected_values, western_digits
 from .registry import ENGLISH, LIMITED, ROMAN
 
 log = logging.getLogger("sru_agent")
@@ -41,7 +41,7 @@ _LOCAL: OrderedDict[str, str] = OrderedDict()
 _LOCAL_MAX = 5000
 CACHE_SECONDS = 30 * 24 * 3600
 TIMEOUT_SECONDS = 6.0
-PROMPT_VERSION = "loc-2026-12-14.3"
+PROMPT_VERSION = "loc-2026-12-16.1"
 RETRY_BUDGET_SECONDS = 4.0     # a retry is made only while this much of the turn's localisation time is left
 
 
@@ -65,6 +65,15 @@ ROMAN_SPELLINGS: dict[str, str] = {
     "hi": ("hai / hain (is / are), aur (and), aap (you), aapka (your), chahiye (need), nahi (no), kitne (how many), "
            "kitna (how much), kahan (where), kab (when), kaise (how)"),
 }
+
+
+def uncertainty_style(language: str) -> str:
+    example = {
+        "te": "Aa vishayam inka confirm kaaledu.",
+        "hi": "Is baat ki abhi pushti nahi hui hai.",
+        "mr": "Yachi ajun khatri zaleli nahi.",
+    }.get(language)
+    return f' For uncertainty only, use everyday phrasing like "{example}"' if example else ""
 
 
 def script_rule(language: str, script: str) -> str:
@@ -94,12 +103,12 @@ def build_prompt(texts: list[str], language: str, script: str, retry_reason: str
     return (
         "You localise short UI texts of SRU Buddy, SR University's admissions assistant, for a student.\n"
         f"{again}Rewrite each item in {how}. Rules:\n"
-        f"- {script_rule(language, script)}\n"
+        f"- {script_rule(language, script)}{uncertainty_style(language) if script == ROMAN else ''}\n"
         f"{spell_rule}"
         "- Spell every word the standard way an educated native speaker writes it; no typos.\n"
         "- Keep the meaning exactly; do not add or drop information, greetings or questions.\n"
         "- Keep every number, amount (₹), percentage, date, phone number, e-mail address and URL EXACTLY as given, "
-        "with Western digits.\n"
+        "with Western digits and the same order and units. Keep each amount tied to the same item.\n"
         "- Keep programme and university names (SR University, B.Tech CSE, EAPCET, JEE Main, ...) and common "
         "English academic words students use as they are (admission, scholarship, hostel, fee, placement, "
         "eligibility, semester, campus).\n"
@@ -126,8 +135,8 @@ def why_invalid(original: str, out: str | None, script: str | None = None) -> st
     if broken:
         return ("an English letter was mixed into " + registry.script_name(script) + " letters inside a word; "
                 "spell these words correctly: " + ", ".join(broken))
-    if numbers_in(original) != numbers_in(out):
-        return "a number, amount, percentage, phone number or link was changed, added or dropped"
+    if protected_values(original) != protected_values(out):
+        return "a number, amount, percentage, phone number, link or programme code was changed, reordered, added or dropped"
     if original.count("**") != out.count("**"):
         return "the **bold** markers were changed"
     ratio = len(out) / max(1, len(original))
@@ -212,15 +221,18 @@ async def localize(texts: list[str], language: str | None, script: str | None,
     if not texts or not wanted(language, script) or translate is None:
         return texts
     out = list(texts)
-    misses: list[int] = []
+    indices: dict[str, list[int]] = {}
     for i, t in enumerate(texts):
-        if not t.strip():
-            continue
-        hit = await _cache_get(_key(t, language, script))
-        if hit is not None:
-            out[i] = hit
+        if t.strip():
+            indices.setdefault(t, []).append(i)
+    hits = await asyncio.gather(*(_cache_get(_key(t, language, script)) for t in indices))
+    misses = []
+    for (t, positions), hit in zip(indices.items(), hits):
+        if hit is None or why_invalid(t, hit, script) or language_matches(hit, language, script) is False:
+            misses.append(positions[0])
         else:
-            misses.append(i)
+            for i in positions:
+                out[i] = hit
     if not misses:
         return out
     started = time.monotonic()
@@ -229,24 +241,29 @@ async def localize(texts: list[str], language: str | None, script: str | None,
         batch = [texts[i] for i in misses]
         try:
             raw = await asyncio.wait_for(translate(build_prompt(batch, language, script, retry_reason=reason)),
-                                         timeout=TIMEOUT_SECONDS)
+                                         timeout=max(0, TIMEOUT_SECONDS - (time.monotonic() - started)))
         except Exception as exc:
             log.info("localisation skipped (%s)", type(exc).__name__)
             return out
         parsed = _parse(raw, len(batch))
-        failed, reasons = [], []
+        failed, reasons, writes = [], [], []
         if parsed is None:
             failed, reasons = list(misses), ["the reply was not a JSON array of the same length"]
         else:
             for i, translated in zip(misses, parsed):
                 translated = western_digits(translated) if isinstance(translated, str) else translated
                 why = why_invalid(texts[i], translated, script)
+                if why is None and language_matches(translated, language, script) is False:
+                    why = "the answer was in a different language"
                 if why is None:
-                    out[i] = translated.strip()
-                    await _cache_put(_key(texts[i], language, script), out[i])
+                    for pos in indices[texts[i]]:
+                        out[pos] = translated.strip()
+                    writes.append(_cache_put(_key(texts[i], language, script), out[i]))
                 else:
                     failed.append(i)
                     reasons.append(why)
+        if writes:
+            await asyncio.gather(*writes)
         if not failed:
             break
         log.info("localisation attempt %d rejected for %d item(s): %s", attempt, len(failed), reasons[0])

@@ -7,11 +7,11 @@ Marathi reply is never shown a Telugu example.
 from __future__ import annotations
 
 from . import registry
-from .localize import ROMAN_SPELLINGS, script_rule
+from .localize import ROMAN_SPELLINGS, script_rule, uncertainty_style
 from .registry import BETA, ENGLISH, LIMITED, ROMAN
 from .resolve import Resolution
 
-INSTRUCTION_VERSION = "lang-2026-12-14.1"   # bump when the wording below changes (recorded by the evaluation)
+INSTRUCTION_VERSION = "lang-2026-12-16.1"   # bump when the wording below changes (recorded by the evaluation)
 
 # "How are you?" written the way each language is typed (Roman) and in its own script (spec section 5)
 EXAMPLES: dict[str, tuple[str, str]] = {
@@ -75,6 +75,7 @@ def instruction(res: Resolution) -> str:
     if res.script == ROMAN:
         ex = f' (e.g. "{roman_ex}")' if roman_ex else ""
         spell = ROMAN_SPELLINGS.get(lang.code)
+        style += uncertainty_style(lang.code)
         text = (f"{lang.name} written in English letters (Roman script){ex}, the way students type it on their "
                 f"phones. Never {registry.script_name(lang.native_script)}. " + script_rule(lang.code, ROMAN)
                 + (f" Use the usual spellings: {spell}." if spell else "") + style)

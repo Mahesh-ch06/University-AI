@@ -117,7 +117,7 @@ _ROMAN_WORDS: dict[str, str] = {
           dekhein paas maza kayse kaisey kese kesa kesi kaysa ka ki ke ko se me kay bulau bulaun bulaye bulana
           hamko humein hamein apko aapko apne aapne""",
     "mr": """aahe ahe aahet ahet aahat ahat kay kasa kashi kase kiti mala tumhi tumhala sanga sangal sangu kontya kuthe
-          kevha pan ani mhanje ghenyasathi sathi madhe madhye milel karayche karaycha karaychi hoil nako pahije havay
+          kevha pan ani mhanje ghenyasathi sathi madhe madhye milel milala milali milale karayche karaycha karaychi hoil nako pahije havay
           hava ithe tithe jaycha shikshan pravesh mazha majha mazhi majhi tumcha tumchi tumche aamhi amhi kahi kalel
           samjavun sangen ghya bagha hoto hote asel aslyas punha kiva kinva mhanu shakto shakta shakte karnyasathi
           ata aata nivda sapadla sapadli zala zhala zali jhali dya""",

@@ -87,19 +87,34 @@ def language_matches(text: str, language: str, script: str) -> bool | None:
     body = _strip_quoted(text)
     if len(body.split()) < 6:
         return None
-    if script != ROMAN:
-        det = detect(body)
-        lang = registry.get(language)
-        return det.language == language or (lang is not None and det.script in lang.scripts)
     det = detect(body)
-    if language == ENGLISH:
-        return det.language in (ENGLISH, None) or not det.confident
-    if det.language is None:
-        return None
-    return det.language == language or not (det.language == ENGLISH and det.confident)
+    # Hindi and Marathi share a script. Roman replies share one with English.
+    # A confident language mismatch cannot be excused by matching letters.
+    if det.language and det.confident and det.language != language:
+        return False
+    if script == ROMAN:
+        if native_share(body) > 0.15:
+            return False
+        return True if det.language else None
+    lang = registry.get(language)
+    return bool(lang and det.script in lang.scripts and det.script == script)
 
 
 _NUMBERS = re.compile(r"(?:₹\s?)?\d[\d,]*(?:\.\d+)?\s?%?|https?://\S+|\b[\w.+-]+@[\w-]+\.[\w.]+\b")
+
+
+_PROGRAMME_CODES = re.compile(r"\b(?:CSE|ECE|EEE|IEP|MPC|BiPC|BBA|BCA|MBA|MCA|CBSE|EAPCET|JEE|AC)\b")
+
+
+def protected_values(text: str) -> tuple[list[str], list[str]]:
+    """Exact digits and academic abbreviations, in order and with multiplicity.
+
+    Comparing sets alone lets swapped fees, repeated amounts and the loss of a
+    rupee sign pass. Allow spacing and Indic digits without relaxing units.
+    """
+    text = western_digits(text or "")
+    values = [re.sub(r"\s", "", m.group().rstrip("., ")) for m in _NUMBERS.finditer(text)]
+    return values, _PROGRAMME_CODES.findall(text)
 
 
 def numbers_in(text: str) -> set[str]:
