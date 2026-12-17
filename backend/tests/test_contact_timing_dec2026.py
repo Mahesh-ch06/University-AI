@@ -117,3 +117,82 @@ def test_fee_cards_are_told_apart_from_forms():
     assert not details_forms.is_fee_card({"type": "fee_scholarship_form"})
     assert not details_forms.is_fee_card({"type": "contact_details_form"})
     assert not details_forms.is_fee_card({"type": "placement_highlights"}) and not details_forms.is_fee_card(None)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("extra", [
+    "He can get a 30% scholarship.",
+    "He can get a **30% tuition scholarship**.",
+    "His merit scholarship is **30%**.",
+    "The course fee is ₹3,40,000.",
+])
+async def test_eligibility_after_resuming_does_not_turn_into_fee_intake(extra):
+    from .test_v417_model_first import Recorder, _text
+
+    sid, conv = uuid.uuid4().hex, "returning"
+    await memory.append_history(sid, "Does my daughter qualify for BBA?", "She has 82% in CBSE.", conv)
+    question = "My son scored 92% in Intermediate MPC. Is he eligible for B.Tech CSE?"
+    model = Recorder([_text("His 92% meets the 55% eligibility requirement for B.Tech CSE. " + extra)])
+    events = [ev async for ev in agent.run_agent(question, sid, conv, client=model, source="typed",
+                                                 require_contact_details=True)]
+    answer = events[-1]["answer"]
+    stream = "".join(ev["delta"] for ev in events if ev["type"] == "token")
+    assert "92%" in answer and "55%" in answer and "CSE" in answer and "82%" not in answer
+    assert all(word not in stream + answer for word in ("30%", "₹", "mobile number"))
+    assert not any(card["type"] == details_forms.CONTACT_CARD for card in events[-1]["cards"])
+    assert (await memory.get_history(sid, conv))[-1]["text"] == answer
+    state = await memory.get_conversation_state(sid, conv)
+    assert not state.get("gate_pending") and not state.get("gate_asked")
+
+
+@pytest.mark.asyncio
+async def test_price_card_cannot_force_a_contact_request_on_an_academic_answer():
+    sid = uuid.uuid4().hex
+    question = "What is the eligibility for BBA?"
+    text = "BBA requires at least 50% in Class 12."
+    event = {"answer": text, "cards": [{"type": "fee_breakdown"}]}
+    result, form = await agent._fee_locked(event, question, sid, "chat")
+    assert result["answer"] == text and result["cards"] == [] and not form
+
+
+@pytest.mark.asyncio
+async def test_explicit_scholarship_eligibility_still_needs_contact():
+    question = "Is my son eligible for a scholarship with 92% in Intermediate MPC?"
+    sid = uuid.uuid4().hex
+    events = [ev async for ev in agent.run_agent(question, sid, "chat", source="typed",
+                                                 require_contact_details=True)]
+    assert events[-1]["cards"][0]["reason"] == "fee"
+    assert "30%" not in events[-1]["answer"]
+
+
+@pytest.mark.parametrize("text", [
+    "B.Tech CSE requires at least **55%** in Intermediate.",
+    "The highest package is ₹51 LPA.",
+    "With 92%, you can ask about scholarship options.",
+])
+def test_general_figures_are_not_private_prices(text):
+    assert not details_forms.contains_fee_amount(text)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("question", ["Show my plan", "Is he eligible for B.Tech CSE?"])
+async def test_split_price_never_reaches_the_stream_before_the_policy_check(monkeypatch, question):
+    sid = uuid.uuid4().hex
+    parts = ["The result is ", "**3", "0%", " tuition scholar", "ship**."]
+
+    async def reply(message, session_id, conversation_id, **kwargs):
+        agent._FEE_LOCK.get()["on"] = True
+        for part in parts:
+            yield {"type": "token", "delta": part}
+        yield {"type": "done", "answer": "".join(parts), "conversation_id": conversation_id,
+               "cards": [], "profile": {"percent": 92, "stream": "MPC"}}
+
+    monkeypatch.setattr(agent, "_run_turn", reply)
+    events = [ev async for ev in agent.run_agent(question, sid, "chat", source="typed",
+                                                 require_contact_details=True)]
+    stream = "".join(ev["delta"] for ev in events if ev["type"] == "token")
+    assert "30%" not in stream and "30%" not in events[-1]["answer"]
+    if "eligible" in question:
+        assert "55%" in events[-1]["answer"] and not events[-1]["cards"]
+    else:
+        assert events[-1]["cards"][0]["reason"] == "fee"
