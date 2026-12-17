@@ -128,14 +128,10 @@ def needs_phone(message: str) -> bool:
 
 def fee_phone_text(profile: dict | None, bad_digits: int = 0) -> str:
     """What the reply says above the contact form when a fee question needs the mobile number."""
-    profile = profile or {}
-    has_name = len(str(profile.get("name") or "").strip()) >= 2
     if bad_digits:
-        return (f"That number has {bad_digits} digits, so it doesn't look like a mobile number. Please enter your "
-                f"10-digit mobile number{'' if has_name else ' and your name'} in the form below, and I'll share "
-                "the fee details right after.")
-    needed = "your 10-digit mobile number" if has_name else "your name and 10-digit mobile number"
-    return (f"To see fee or scholarship details, add {needed} in the form below. "
+        return (f"That number has {bad_digits} digits. Please enter your 10-digit mobile number "
+                "in the form below to continue with the fee details.")
+    return ("To see fee or scholarship details, add your 10-digit mobile number in the form below. "
             "You can choose **Not now** and keep chatting about eligibility or campus life.")
 
 
@@ -146,7 +142,9 @@ def is_fee_card(card) -> bool:
 
 
 def contact_form_card(profile: dict | None = None, *, reason: str = "question") -> dict:
-    """The contact form card, naming only what is still missing."""
+    """Fee access only needs a mobile. Actions such as callbacks have separate requirements."""
+    if reason == "fee":
+        return {"type": CONTACT_CARD, "missing": ["phone"], "reason": reason}
     profile = profile or {}
     digits = re.sub(r"\D", "", str(profile.get("phone") or ""))
     missing = [k for k, ok in (("name", len(str(profile.get("name") or "").strip()) >= 2),
