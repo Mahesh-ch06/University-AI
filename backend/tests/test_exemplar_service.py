@@ -1,5 +1,7 @@
 """Tests for ExemplarService self-improvement and few-shot memory."""
 
+import asyncio
+import threading
 import uuid
 from unittest.mock import AsyncMock, MagicMock
 import pytest
@@ -18,6 +20,7 @@ def mock_embedding_provider():
 async def test_exemplar_registration_and_matching(mock_embedding_provider):
     service = ExemplarService(mock_embedding_provider)
     mock_collection = MagicMock()
+    mock_collection.count.return_value = 0
     service._get_collection = MagicMock(return_value=mock_collection)
 
     msg_id = uuid.uuid4()
@@ -52,12 +55,38 @@ async def test_exemplar_registration_and_matching(mock_embedding_provider):
 async def test_exemplar_removal(mock_embedding_provider):
     service = ExemplarService(mock_embedding_provider)
     mock_collection = MagicMock()
+    mock_collection.count.return_value = 1
     service._get_collection = MagicMock(return_value=mock_collection)
 
     msg_id = uuid.uuid4()
     success = await service.remove_exemplar(msg_id)
     assert success is True
     mock_collection.delete.assert_called_once_with(ids=[str(msg_id)])
+
+
+@pytest.mark.asyncio
+async def test_exemplar_collection_initialization_does_not_block_event_loop():
+    service = ExemplarService()
+    started = threading.Event()
+    release = threading.Event()
+    collection = MagicMock()
+
+    def blocking_collection_lookup():
+        started.set()
+        release.wait(timeout=2)
+        return collection
+
+    service._get_collection = blocking_collection_lookup
+    lookup = asyncio.create_task(service.get_collection())
+    assert await asyncio.to_thread(started.wait, 1)
+
+    try:
+        await asyncio.sleep(0)
+        assert not lookup.done()
+    finally:
+        release.set()
+
+    assert await lookup is collection
 
 
 @pytest.mark.asyncio

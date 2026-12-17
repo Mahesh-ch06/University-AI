@@ -92,7 +92,7 @@ DEFAULT_WELCOME_TILES = [
 VIDEO_TOPICS = ("Campus Life & Fests", "Hostels & Living", "Sports & Activities", "Campus Tour & Infrastructure",
                 "Placements & Careers", "CS, AI & Technology", "MBA & Business", "School of Agriculture",
                 "Startups & Innovation (SRiX)", "International Programs", "International Student Experience",
-                "Testimonials & Reviews")
+                "Testimonials & Reviews", "Rankings & Achievements", "Founder & Leadership")
 _YOUTUBE_ID = r"^[A-Za-z0-9_-]{11}$"
 
 
@@ -308,10 +308,17 @@ class ChatSettings(BaseModel):
         description="A fee question ('B.Tech CSE fees'): 'evaluate_first' checks the student's marks and eligibility, "
                     "merit scholarship and special concessions, then gives the final fee (a 'Just show the fee' "
                     "button gives the standard fee at once); 'fee_card' shows the standard fee card at once.")
-    suggestion_chips: Literal["questions_only", "always"] = Field(
-        "questions_only",
-        description="Quick-response buttons under an answer: 'questions_only' (when SRU Buddy asks the student "
-                    "something, plus the answer options of a step) or 'always' (after every answer).")
+    suggestion_chips: Literal["next_steps", "questions_only", "always"] = Field(
+        "next_steps",
+        description="Quick-response buttons under an answer: 'next_steps' (15 Dec 2026, owner: an informational "
+                    "answer ends with a next-step question and its options as buttons; when the model leaves the "
+                    "question out, the topic's next steps still show; none after a short reply such as thanks or "
+                    "goodbye), 'questions_only' (only when SRU Buddy asks the student something, plus the answer "
+                    "options of a step) or 'always' (after every answer).")
+    featured_clubs: list[str] = Field(
+        default_factory=list, max_length=6,
+        description="Clubs to highlight first when a student asks about clubs and their programme isn't known (names "
+                    "as on the official list of 39; empty: SRU Buddy's own mix). A student's programme picks its own.")
     welcome_tiles: list[WelcomeTile] = Field(
         default_factory=lambda: [WelcomeTile(**t) for t in DEFAULT_WELCOME_TILES],
         description="The Quick Start tiles under the opening welcome message, in order (at most 8).")
@@ -325,8 +332,11 @@ class ChatSettings(BaseModel):
     videos: VideoSettings = Field(
         default_factory=VideoSettings,
         description="Changes to the official YouTube videos the chat shows: hidden, topic changed, added.")
+    # On by default since 16 Dec 2026 (owner: "understand whatever the student asks... like talking with a human"):
+    # the verified texts are worded for the student's own message, language and conversation. Off sends them as they
+    # are (no AI call for them, e.g. when the daily AI quota runs low).
     ai_answers: bool = Field(
-        False, description="Answers written by the AI from the verified facts (on), or the verified texts as they "
+        True, description="Answers written by the AI from the verified facts (on), or the verified texts as they "
                           "are (off: no AI call for them, e.g. when the daily AI quota runs low). Cards, numbers and "
                           "workflows are the same either way.")
     connect_wait_seconds: int = Field(30, ge=10, le=120, description="How long the student waits for a counsellor.")

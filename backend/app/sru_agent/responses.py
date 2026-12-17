@@ -779,9 +779,11 @@ def placement_reply(message: str, seed: str) -> tuple[str, list[str], str]:
     stats = {s["label"]: s["value"] for s in card.get("stats", [])}
     offers = stats.get("Total Job Offers", "1,300+")
     interns = stats.get("Paid Internships", "3,500+")
-    top = sorted(card.get("top_mnc_offers", []), key=lambda m: -int(m["offers"]))[:5]
-    top_txt = ", ".join(f"{m['company']} ({m['offers']})" for m in top)
+    from . import campus_guide
+    guide = campus_guide.read(message, {})
     aspect = placement_aspect(message)
+    if aspect == "record" and guide and guide.topic == "placements" and re.search(r"\b(?:selections?|top packages|packages)\b", message, re.I):
+        aspect = "recruiters"
     if aspect == "guarantee":
         text = _pick([
             f"SRU gives **100% placement assistance**: training by CSSP and the Career Guidance Cell, and campus drives "
@@ -795,12 +797,10 @@ def placement_reply(message: str, seed: str) -> tuple[str, list[str], str]:
             f"Students who want to start up get incubation at SRiX (DST-backed).",
         ], seed)
     elif aspect == "recruiters":
-        text = _pick([
-            f"Most offers came from **{top_txt}**. The highest packages were from Microsoft, ServiceNow, Amazon, "
-            f"Salesforce and PayPal. 150+ companies recruit on campus.",
-            f"150+ companies recruit at SRU. By number of offers the top ones are **{top_txt}**; for the biggest "
-            f"packages, Microsoft, ServiceNow, Amazon, Salesforce and PayPal.",
-        ], seed)
+        groups = campus_guide.recruiter_groups()
+        if guide and guide.card["initial"]:
+            groups.reverse()
+        text = "\n".join(f"- **{g['label']}** — {', '.join(g['items'])}" for g in groups)
     elif aspect == "training":
         text = _pick([
             "Placement prep is run by **CSSP** and the Career Guidance Cell from 2nd year: coding practice, aptitude, "

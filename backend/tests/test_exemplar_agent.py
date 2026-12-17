@@ -18,7 +18,6 @@ def test_build_dynamic_suffix_includes_exemplar_block():
 @pytest.mark.asyncio
 async def test_lookup_exemplar_block_returns_match():
     fake_svc = MagicMock()
-    fake_svc._exemplar_count = 1
     fake_svc.find_matching_exemplar = AsyncMock(
         return_value={"question": "Why SRU?", "answer": "Approved VC response."}
     )
@@ -32,10 +31,9 @@ async def test_lookup_exemplar_block_returns_match():
 @pytest.mark.asyncio
 async def test_lookup_exemplar_block_skips_when_empty():
     fake_svc = MagicMock()
-    fake_svc._exemplar_count = 0
-    fake_svc.find_matching_exemplar = AsyncMock()
+    fake_svc.find_matching_exemplar = AsyncMock(return_value=None)
     with patch("app.api.v1.deps.get_embedding_provider", return_value=MagicMock()), \
          patch("app.services.exemplar_service.ExemplarService", return_value=fake_svc):
         block = await _lookup_exemplar_block("Why should I choose SRU?")
     assert block == ""
-    fake_svc.find_matching_exemplar.assert_not_awaited()
+    fake_svc.find_matching_exemplar.assert_awaited_once()

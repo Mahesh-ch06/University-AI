@@ -38,29 +38,16 @@ class ExemplarService:
 
     def __init__(self, embedding_provider: EmbeddingProvider | None = None):
         self.embeddings = embedding_provider
-        self._exemplar_count: int = 0
-        try:
-            from app.db.chroma import get_chroma_client
-            self._chroma_client = get_chroma_client()
-        except Exception as e:
-            logger.warning("Could not connect to ChromaDB for exemplars: %s", e)
-            self._chroma_client = None
-        self._refresh_exemplar_count()
-
-    def _refresh_exemplar_count(self) -> None:
-        """Read the exemplar collection size and cache it; safe to call at startup."""
-        try:
-            collection = self._get_collection()
-            if collection is not None:
-                self._exemplar_count = collection.count()
-        except Exception as e:  # pragma: no cover
-            logger.warning("Could not refresh exemplar count: %s", e)
-            self._exemplar_count = 0
+        self._exemplar_count: int | None = None
+        self._chroma_client = None
+        self._collection = None
 
     def _get_collection(self) -> chromadb.Collection | None:
-        if not self._chroma_client:
-            return None
         try:
+            if self._chroma_client is None:
+                from app.db.chroma import get_chroma_client
+
+                self._chroma_client = get_chroma_client()
             return self._chroma_client.get_or_create_collection(
                 name=EXEMPLAR_COLLECTION_NAME,
                 metadata={"hnsw:space": "cosine"},
@@ -68,6 +55,21 @@ class ExemplarService:
         except Exception as e:
             logger.warning("Failed to access exemplar collection: %s", e)
             return None
+
+    async def get_collection(self) -> chromadb.Collection | None:
+        """Get the exemplar collection without blocking the async event loop."""
+        if self._collection is None:
+            from app.db.chroma import run_chroma
+
+            self._collection = await run_chroma(self._get_collection)
+        return self._collection
+
+    async def _load_exemplar_count(self, collection: chromadb.Collection) -> int:
+        if self._exemplar_count is None:
+            from app.db.chroma import run_chroma
+
+            self._exemplar_count = await run_chroma(collection.count)
+        return self._exemplar_count
 
     async def register_exemplar(
         self,
@@ -79,13 +81,17 @@ class ExemplarService:
         if not self.embeddings or not question.strip() or not answer.strip():
             return False
 
-        collection = self._get_collection()
+        collection = await self.get_collection()
         if not collection:
             return False
 
         try:
+            count = await self._load_exemplar_count(collection)
             embedding = await self.embeddings.embed_single(question)
-            collection.upsert(
+            from app.db.chroma import run_chroma
+
+            await run_chroma(
+                collection.upsert,
                 ids=[str(message_id)],
                 embeddings=[embedding],
                 documents=[question],
@@ -95,7 +101,7 @@ class ExemplarService:
                     "answer": answer[:3000],
                 }],
             )
-            self._exemplar_count += 1
+            self._exemplar_count = count + 1
             logger.info("Successfully registered verified exemplar for query: %s", question[:60])
             return True
         except Exception as e:
@@ -104,13 +110,16 @@ class ExemplarService:
 
     async def remove_exemplar(self, message_id: UUID) -> bool:
         """Remove a previously stored exemplar if marked negative."""
-        collection = self._get_collection()
+        collection = await self.get_collection()
         if not collection:
             return False
 
         try:
-            collection.delete(ids=[str(message_id)])
-            self._exemplar_count = max(0, self._exemplar_count - 1)
+            count = await self._load_exemplar_count(collection)
+            from app.db.chroma import run_chroma
+
+            await run_chroma(collection.delete, ids=[str(message_id)])
+            self._exemplar_count = max(0, count - 1)
             logger.info("Removed exemplar: %s", message_id)
             return True
         except Exception as e:
@@ -119,7 +128,7 @@ class ExemplarService:
 
     async def retire_obsolete(self) -> int:
         """Remove every stored exemplar whose answer predates the 2027-28 fee card. Returns how many went."""
-        collection = self._get_collection()
+        collection = await self.get_collection()
         if not collection:
             return 0
         try:
@@ -155,15 +164,13 @@ class ExemplarService:
         if not self.embeddings or not query.strip():
             return None
 
-        # Fast-path: skip embedding + DB round-trip when collection is empty.
-        if self._exemplar_count == 0:
-            return None
-
-        collection = self._get_collection()
+        collection = await self.get_collection()
         if not collection:
             return None
 
         try:
+            if await self._load_exemplar_count(collection) == 0:
+                return None
             if precomputed_embedding is not None:
                 query_embedding = precomputed_embedding
             else:

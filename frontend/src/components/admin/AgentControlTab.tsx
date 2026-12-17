@@ -353,12 +353,13 @@ function SettingsPanel({ adminKey }: { adminKey: string }) {
         <div>
           <div className="agc-setting-title">Quick-response buttons under answers</div>
           <div className="agc-muted">
-            Only when asked (recommended): buttons appear when SRU Buddy asks the student something (Yes / No, room
-            types, boards...) and for the steps of a flow; not after plain answers. After every answer: as before.
+            Next steps (recommended): every informational answer ends with a short next-step question and its options
+            as buttons; none after a short reply such as thanks or goodbye. Only when asked: buttons only when SRU
+            Buddy asks the student something (Yes / No, room types, boards...). After every answer: as before.
           </div>
         </div>
         <div className="agc-segment" role="radiogroup" aria-label="Quick-response buttons">
-          {(["questions_only", "always"] as const).map((mode) => (
+          {(["next_steps", "questions_only", "always"] as const).map((mode) => (
             <button
               key={mode}
               type="button"
@@ -368,7 +369,7 @@ function SettingsPanel({ adminKey }: { adminKey: string }) {
               disabled={busy}
               onClick={() => settings.suggestion_chips !== mode && save({ suggestion_chips: mode })}
             >
-              {mode === "questions_only" ? "Only when asked (recommended)" : "After every answer"}
+              {mode === "next_steps" ? "Next steps (recommended)" : mode === "questions_only" ? "Only when asked" : "After every answer"}
             </button>
           ))}
         </div>

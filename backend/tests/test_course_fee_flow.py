@@ -277,7 +277,10 @@ async def test_exact_selected_program_aiml_reply():
     await memory.clear_profile(session_id)
     await memory.clear_conversation_state(session_id, conv_id)
 
-    events = await _run("What is the fee for AIML?", session_id, conv_id)
+    choice = (await _run("What is the fee for AIML?", session_id, conv_id))[-1]
+    assert "B.Tech ECE AIML fees" in choice["suggestions"]
+    assert "₹" not in choice["answer"]
+    events = await _run("What is the fee for CSE AIML?", session_id, conv_id)
     assert events[-1]["type"] == "done"
     answer = events[-1]["answer"]
     cards = events[-1]["cards"]

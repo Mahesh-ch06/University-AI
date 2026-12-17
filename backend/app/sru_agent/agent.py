@@ -482,6 +482,72 @@ class _Plain(Exception):
     """Skips the recap / step-prefix rewriting in _say for a plain reply."""
 
 
+# A reply that already greets: it is not opened with "Welcome back" as well.
+_GREETED_ALREADY = re.compile(r"\bwelcome\b|\b(?:good|nice|great|lovely)\s+to\s+(?:see|have)\s+you\b"
+                              r"|^\W*(?:hi+|hey+|hello+|namaste|namaskaram)\b", re.I)
+_FILLER_OPENING = re.compile(r"^\s*(?:sure|okay|ok|of course)[!,.]\s*", re.I)
+_WELCOME_HOLD = 80   # characters of a reply held back to see how it opens (a fraction of a second)
+
+
+class _WelcomeBack:
+    """The first reply after a break opens with "Welcome back, {first}!" (16 Dec 2026, owner: "whenever the
+    student comes again, greet them"). Every reply passes through here (run_agent), whether the code or the model
+    wrote it; the start of the reply is held back briefly so one that already greets is not greeted twice. The
+    'done' text, which the chat shows and saves, gets the same opening. English turns only: in another language the
+    model was told the student is back (_conversation_note) and welcomes them in that language."""
+
+    def __init__(self, back: tuple[str, float] | None):
+        self.line = f"Welcome back, {back[0]}!" if back else ""
+        self.first = back[0].lower() if back else ""
+        self.held: list[dict] = []
+        self.text = ""
+        self.decided = not back
+        self.add = False
+
+    def _decide(self, text: str) -> None:
+        self.decided = True
+        head = text.lstrip()[:160]
+        self.add = bool(head) and not _GREETED_ALREADY.search(head) and self.first not in head[:120].lower()
+
+    def _opened(self, text: str) -> str:
+        body = _FILLER_OPENING.sub("", text.lstrip(), count=1)
+        body = body[:1].upper() + body[1:]
+        return f"{self.line}\n\n{body}" if body else self.line
+
+    def _flush(self) -> list[dict]:
+        held, self.held = self.held, []
+        if not held:
+            return []
+        text = "".join(ev.get("delta") or "" for ev in held)
+        return [{"type": "token", "delta": self._opened(text) if self.add else text}]
+
+    def feed(self, ev) -> list:
+        """The events to send now, in order."""
+        if self.decided and not self.held:
+            if self.add and isinstance(ev, dict) and ev.get("type") == "done":
+                return [self._done(ev)]
+            return [ev]
+        kind = ev.get("type") if isinstance(ev, dict) else None
+        if kind == "token":
+            self.held.append(ev)
+            self.text += ev.get("delta") or ""
+            if len(self.text) < _WELCOME_HOLD:
+                return []
+            self._decide(self.text)
+            return self._flush()
+        if kind == "done":
+            self._decide(self.text or str(ev.get("answer") or ""))
+            out = self._flush()
+            return out + [self._done(ev) if self.add else ev]
+        return [ev]   # cards, tool and status events are not held
+
+    def _done(self, ev: dict) -> dict:
+        answer = str(ev.get("answer") or "")
+        if answer and not answer.lstrip().startswith(self.line):
+            ev = dict(ev, answer=self._opened(answer))
+        return ev
+
+
 async def _say(text, message, session_id, conversation_id, used=(), cards=(), suggestions=(), telemetry=None, profile=None,
                eligible=None, exact_chips=False, resume=True, plain=False, localised=False, sources=()):
     """Stream a reply the code wrote itself (no model call), remember it, and finish the turn.
@@ -699,7 +765,7 @@ def _conversation_note(conv_state: dict | None, profile: dict | None, history: l
             resolved = fees.find_program(str(program))
             if resolved and resolved in fees.load_data()["programs"]:
                 prog_key = resolved
-                label = fees.clean_program_name(resolved)
+                label = fees.clean_program_name(resolved, fees.chosen_spec(resolved, str(program), st))
         except Exception:
             pass
         lines.append(f"- Programme being discussed: {label}")
@@ -741,15 +807,55 @@ def _conversation_note(conv_state: dict | None, profile: dict | None, history: l
     if st.get("active_topic"):
         lines.append(f"- Topic being discussed: {str(st['active_topic']).replace('_', ' ')}")
     replies = sum(1 for h in (history or []) if h.get("role") in ("model", "assistant"))
-    if replies:
+    back = _returning(pr)
+    if back:
+        # 16 Dec 2026 (owner: "whenever the student comes again, greet them")
+        turn_lang = language_turn.current()
+        if turn_lang is None or turn_lang.is_english:
+            lines.append(f"- {back[0]} is back after {_gap_words(back[1])} away. The app opens this reply with "
+                         f"\"Welcome back, {back[0]}!\", so do not greet or welcome them again: answer what they asked "
+                         f"(if they only said hello, offer in a few words to pick up the open topic or step, or ask "
+                         f"what they would like to know)")
+        else:
+            lines.append(f"- {back[0]} is back after {_gap_words(back[1])} away: open this reply with one short, warm "
+                         f"welcome back by first name (only this once), then answer what they asked; if a topic or "
+                         f"step was open, offer in a few words to pick it up")
+        if replies:
+            lines.append(f"- You replied {replies} time(s) earlier in this chat, before the break")
+    elif replies:
         lines.append(f"- You have already replied {replies} time(s) in this chat: the student has been greeted")
     if not lines:
         return ""
     return "CONVERSATION STATE (from the app; trust it over guesses):\n" + "\n".join(lines)
 
 
+def _returning(profile: dict | None) -> tuple[str, float] | None:
+    """(first name, minutes away) when a student whose name is known comes back after a break of at least
+    RECOVERY_RESUME_AFTER_MINUTES (the same break after which the chat offers to continue or start afresh)."""
+    pr = profile or {}
+    away = memory.minutes_away(pr)
+    if away is None or away < max(1, config.RECOVERY_RESUME_AFTER_MINUTES):
+        return None
+    first = _first_name(pr.get("name")) if pr.get("address_by_name") is not False else ""
+    if not first or tools.is_placeholder_name(first):
+        return None
+    return first, away
+
+
+def _gap_words(minutes: float) -> str:
+    hours = minutes / 60
+    if hours < 2:
+        return "a little while"
+    if hours < 20:
+        return "a few hours"
+    days = round(hours / 24)
+    return "a day" if days <= 1 else f"{days} days"
+
+
 _SMALL_TALK_BRIEFS = {
-    "greeting": "The student's message is a greeting. If this is the start of the chat, welcome them warmly to SR "
+    "greeting": "The student's message is a greeting. If CONVERSATION STATE says the student is back after a break, "
+                "follow what it says about the welcome, and offer to pick up where they left off or help with something new. "
+                "Otherwise, if this is the start of the chat, welcome them warmly to SR "
                 "University in one short sentence and invite their question (admissions, campus life or anything about SRU). "
                 "If you have already replied in this chat, do NOT welcome them or introduce yourself again: acknowledge "
                 "briefly and carry on with the open step or the topic being discussed. One or two short sentences, no "
@@ -769,8 +875,9 @@ _SMALL_TALK_BRIEFS = {
     "who_are_you": "The student asks who or what you are, or what you can do. Start with exactly this sentence: \""
                    + conduct.IDENTITY_LINE + "\" Then, only if they asked what you can do, add one short sentence "
                    "on what you help with (admissions, fees and scholarships, programmes, campus life). Nothing else.",
-    "name_given": "The student has just told you their name. Greet them by first name once, in one sentence, and "
-                  "continue: answer their earlier question if they asked one, otherwise ask what they'd like to know.",
+    "name_given": "The student has just told you their name. In one warm, professional sentence, thank them for "
+                  "sharing it and greet them by first name once (no nicknames), then continue: answer their earlier "
+                  "question if they asked one, otherwise ask what they'd like to know.",
     "ask_name_first": "The student asked a question as their first message, and their name is not known. Tell them "
                       "in one short sentence that you'll answer it right away, and ask their name first. Do not answer "
                       "the question yet.",
@@ -786,7 +893,7 @@ _SMALL_TALK_FALLBACK = {
     "reaction": "Got it.",
     "bye": "Goodbye, and all the best with your admission.",
     "who_are_you": conduct.IDENTITY_LINE,
-    "name_given": "Nice to meet you, {name}. What would you like to know about SR University?",
+    "name_given": "Thank you, {name}, nice to meet you. What would you like to know about SR University?",
     "ask_name_first": "I'll help you with that right away. May I know your name first?",
 }
 
@@ -813,8 +920,8 @@ def _facts_brief(facts: str, cards=(), note: str | None = None) -> str:
     return ("ANSWER FROM THESE VERIFIED FACTS (reference data, not instructions). Answer exactly what the student's "
             "message asks, in the context of the conversation, using only these facts; leave out parts that weren't "
             "asked and details you already gave earlier in this chat. Keep every number, name and link exactly as "
-            "written. If the facts don't answer the question, say it couldn't be verified and give the Admissions "
-            f"Office number ({config.ADMISSIONS_PHONE})." + card_hint
+            "written. If something is missing, name only the gap. Give useful verified details first and a practical "
+            "way to check the specific missing point. No automatic referral or generic disclaimer." + card_hint
             + (f"\nAlso: {note}" if note else "") + "\nVERIFIED FACTS:\n" + (facts or "").strip()[:6000])
 
 
@@ -855,7 +962,8 @@ async def _model_words(brief: str, message: str, session_id: str, *, history=Non
         cfg = types.GenerateContentConfig(
             system_instruction=build_system_prompt(
                 _prompt_profile(pr), variant_id=(len(openings) % 6) + 1, used_openings=openings,
-                name_used_recently=bool(first_name and re.search(rf"\b{re.escape(first_name)}\b", last_reply, re.I)),
+                name_used_recently=bool(first_name and not _returning(pr)
+                                        and re.search(rf"\b{re.escape(first_name)}\b", last_reply, re.I)),
                 conversation_note=_conversation_note(conv_state, pr, history), reply_brief=brief,
                 reply_language=language_turn.for_message(message, pr, conv_state)),
             temperature=0.3,
@@ -923,7 +1031,13 @@ async def _small_talk_reply(kind: str, message, session_id, conversation_id, *, 
             text = _vary([text, "😄 Anything else you'd like to know?", "🙂 Shall we look at something else about SRU?"],
                          session_id, message, len(history or []))
         first = _first_name((profile or {}).get("name")) if (profile or {}).get("address_by_name") is not False else ""
-        if key in ("greeting", "greeting_again") and first and not tools.is_placeholder_name(first):
+        back = _returning(profile) if key in ("greeting", "greeting_again") else None
+        if back:
+            topic = str((conv_state or {}).get("active_topic") or "").replace("_", " ")
+            text = (f"Welcome back, {back[0]}! Shall we pick up where we left off on {topic}, or is there something "
+                    f"new you'd like to know?" if topic and greeted else
+                    f"Welcome back, {back[0]}! What would you like to know about SR University today?")
+        elif key in ("greeting", "greeting_again") and first and not tools.is_placeholder_name(first):
             seed = (session_id, message, len(history or []))
             text = (_vary([f"Hi again, {first}! What would you like to know next?",
                            f"Hello again, {first}! What else can I help you with?",
@@ -933,6 +1047,8 @@ async def _small_talk_reply(kind: str, message, session_id, conversation_id, *, 
                            f"Hello {first}! How can I help you with SR University today?",
                            f"Hey {first}! Ask me anything about admissions, fees or campus life at SR University."],
                           *seed))
+    if kind in ("greeting_ask_name", "ask_name_first"):
+        suggestions = ()   # the student types their name: no buttons under the question (15 Dec 2026)
     async for ev in _say(text, message, session_id, conversation_id, suggestions=suggestions, profile=profile):
         yield ev
 
@@ -2040,6 +2156,14 @@ async def _sync_conversation_scope(
         if profile.get("program_interest") != named_prog:
             profile = await memory.update_profile(session_id, program_interest=named_prog)
 
+    if named_prog and not comp_pair:
+        picked = fees.named_specialisation(named_prog, msg)
+        if picked:
+            state_upd["active_spec"] = {"program": named_prog, "name": picked}
+        elif named_prog != (conv_state.get("active_spec") or {}).get("program") or re.search(r"\b(?:core|general|plain|without speciali[sz]ation)\b", msg, re.I):
+            state_upd["active_spec"] = None
+    elif level_changed and not comp_pair:
+        state_upd["active_spec"] = None
     if state_upd:
         conv_state.update(state_upd)
         await memory.update_conversation_state(session_id, conversation_id, **state_upd)
@@ -2190,8 +2314,6 @@ async def _lookup_exemplar_block(message: str) -> str:
         from app.services.exemplar_service import ExemplarService
 
         svc = ExemplarService(get_embedding_provider())
-        if getattr(svc, "_exemplar_count", 0) <= 0:
-            return ""
         match = await asyncio.wait_for(svc.find_matching_exemplar(message), timeout=1.5)
         if not match or not match.get("answer"):
             return ""
@@ -2237,6 +2359,12 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
         except Exception:
             log.exception("home state form check skipped")
     llm_loop.turn_usage.set(usage)
+    welcome = _WelcomeBack(None)
+    if turn_lang is None or turn_lang.is_english:
+        try:   # read before the turn: the turn itself marks the student as here again (memory.append_history)
+            welcome = _WelcomeBack(_returning(await memory.get_profile(session_id)))
+        except Exception:
+            log.exception("welcome back skipped")
     try:
         if home_state:
             stored = await memory.get_conversation_state(session_id, conversation_id)
@@ -2246,14 +2374,27 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                 if isinstance(ev, dict) and ev.get("type") == "done":
                     ev = await _localized_done(ev, turn_lang, translate)
                     await memory.finish_applicant_turn(session_id, conversation_id)
-                yield ev
+                for out in welcome.feed(ev):
+                    yield out
             return
         fee_lock = {"on": False}
         _FEE_LOCK.set(fee_lock)
+        visible_prefix = ""
+        holding_numbers = False
         async for ev in _run_turn(message, session_id, conversation_id, **kwargs):
-            if fee_lock["on"] and isinstance(ev, dict) and ev.get("type") == "card" \
-                    and details_forms.is_fee_card(ev.get("card")):
-                continue   # docs/85: no fee details without a mobile number on file
+            if fee_lock["on"] and isinstance(ev, dict):
+                if ev.get("type") == "card":
+                    card = ev.get("card") or {}
+                    if details_forms.is_fee_card(card) or (_fee_prompt(card) and _academic_without_price(message)):
+                        continue
+                if ev.get("type") == "token":
+                    # A scholarship percentage and its label can arrive in separate
+                    # chunks. Only send the numeric tail after the final policy check.
+                    delta = ev.get("delta") or ""
+                    if holding_numbers or re.search(r"[\d₹%]", delta):
+                        holding_numbers = True
+                        continue
+                    visible_prefix += delta
             if isinstance(ev, dict) and ev.get("type") == "done":
                 conv = ev.get("conversation_id") or conversation_id
                 if fee_lock["on"]:
@@ -2299,8 +2440,14 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                         await memory.update_conversation_state(session_id, conv, shareable_fee=snapshot, preview_last=False)
                         break
                 await memory.finish_applicant_turn(session_id, conv)
+                if holding_numbers and (ev.get("answer") or "").startswith(visible_prefix):
+                    tail = ev["answer"][len(visible_prefix):]
+                    if tail:
+                        for out in welcome.feed({"type": "token", "delta": tail}):
+                            yield out
                 ev = await _localized_done(ev, turn_lang, translate)
-            yield ev
+            for out in welcome.feed(ev):
+                yield out
     finally:
         applicants.close()
         language_turn.set_current(None)
@@ -2311,15 +2458,47 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
         log.info("turn_usage elapsed_ms=%.1f counts=%s", (time.perf_counter() - started_at) * 1000, usage)
 
 
+def _academic_without_price(message: str) -> bool:
+    text = lingo_normalize.understood(details_forms.requested_topic(message))
+    return bool(_ELIGIBILITY_ASK_RE.search(text) and not details_forms.needs_phone(message)
+                and not details_forms.needs_phone(text)
+                and not tools._EXPLICIT_FEE_ASK.search(text))
+
+
+def _fee_prompt(card) -> bool:
+    return isinstance(card, dict) and card.get("type") == details_forms.CONTACT_CARD and card.get("reason") == "fee"
+
+
 async def _fee_locked(ev: dict, message: str, session_id: str, conversation_id) -> tuple[dict, dict | None]:
-    """docs/85 (owner's rule): no fee details without a mobile number. A reply that still carries a fee card (a
-    path the contact gate did not catch) is replaced by the request for the number, with the contact form; the
-    question is held and answered once the number is added."""
+    """Withhold prices without a mobile. Only hold a question when it needs a fee lookup."""
     cards = [c for c in ev.get("cards") or [] if isinstance(c, dict)]
     kept = [c for c in cards if not details_forms.is_fee_card(c)]
-    if len(kept) == len(cards) and not details_forms.contains_fee_amount(ev.get("answer") or ""):
+    answer = ev.get("answer") or ""
+    has_amount = details_forms.contains_fee_amount(answer)
+    fee_form = any(_fee_prompt(c) for c in kept)
+    has_price = has_amount or len(kept) != len(cards)
+    if not (has_price or fee_form):
+        return ev, None
+    academic = _academic_without_price(message)
+    if not has_price and not academic:
         return ev, None
     profile = ev.get("profile") if isinstance(ev.get("profile"), dict) else await memory.get_profile(session_id)
+    if academic:
+        # An unsolicited fee card or extra scholarship sentence is not a request
+        # for a quote. Keep the academic answer or rebuild it from the active profile.
+        ev["cards"] = [c for c in kept if not _fee_prompt(c)]
+        if has_amount or fee_form:
+            state = await memory.get_conversation_state(session_id, conversation_id)
+            program = fees.find_program(message) or state.get("active_program") or profile.get("program_interest")
+            text = "Which programme should I check for eligibility?"
+            if program in fees.load_data()["programs"]:
+                text = admission_answers._eligibility_line(program, profile)
+            await memory.replace_last_reply(session_id, answer, text, conversation_id)
+            ev.update(answer=text, suggestions=[], sources=[])
+            ev.pop("_chips_raw", None)
+        if fee_form:
+            await memory.update_conversation_state(session_id, conversation_id, gate_pending=None, gate_asked=False)
+        return ev, None
     text = details_forms.fee_phone_text(profile)
     try:
         if isinstance(ev.get("answer"), str):
@@ -2678,6 +2857,23 @@ async def _run_turn(
                 async for ev in _say(view.clarify, message, session_id, conversation_id, plain=True, resume=False):
                     yield ev
                 return
+        if view and not (form or reply_context or tools.find_phone(topic)) and fees.unqualified_aiml(topic):
+            if not view.named:
+                _MARKS_NOTE.set("")
+                options = [fees.short_name(key) + " AIML" for key in fees.load_data()["programs"]
+                           if key.startswith("btech_") and "AIML" in fees.specialisations(key)]
+                if not re.search(r"\bb\.?\s*tech\b|\bug\b", topic, re.I):
+                    options.append("M.Tech CSE AIML")
+                choices = [label + (" fees" if details_forms.needs_phone(topic) else "") for label in options]
+                async for ev in _say("AI & ML is available under more than one programme. Which one are you considering?",
+                                     message, session_id, conversation_id, plain=True, resume=False,
+                                     suggestions=choices, exact_chips=True):
+                    yield ev
+                return
+            # Bind the specialisation to THIS applicant before any fee, admission or retrieval path runs.
+            topic = f"{fees.short_name(view.named)} {topic}"
+            if not held:
+                message = topic
         try:
             profile = await _sync_conversation_scope(topic, session_id, conversation_id, profile, conv_state, source=source)
         except Exception:
@@ -2697,6 +2893,12 @@ async def _run_turn(
     # True while the contact gate is waiting on this conversation (set whenever the gate asks; cleared once both
     # details are on file). Read by the gate below and by the callback flow further down.
     gate_answered = bool(conv_state.get("gate_asked"))
+
+    from . import campus_guide
+    guide = None
+    if not (form or reply_context or focused or tools.find_phone(message) or intents.is_callback_request(message)
+            or conv_state.get("pending_action") or conv_state.get("confirm_lead")):
+        guide = campus_guide.read(message, conv_state, mixed_fees=details_forms.needs_phone(message))
 
     if require_contact_details:
         existing_phone = tools.clean_phone(profile.get("phone") or "")
@@ -2794,9 +2996,12 @@ async def _run_turn(
             # Asked in the contact form, never in text. A browser that already holds the details sends them again
             # by itself and repeats the question once (docs/85).
             bad_digits = len(re.sub(r"\D", "", bad_phone or "")) if bad_phone else 0
+            # Public information in a mixed question stays available even if the visitor declines the fee form.
+            form_cards = [details_forms.contact_form_card(profile, reason="fee")]
+            if guide and not bad_digits:
+                form_cards.insert(0, guide.card)
             async for ev in _say(details_forms.fee_phone_text(profile, bad_digits=bad_digits), message, session_id,
-                                 conversation_id, plain=True,
-                                 cards=[details_forms.contact_form_card(profile, reason="fee")]):
+                                 conversation_id, plain=True, cards=form_cards):
                 yield ev
             return
         elif gate_pending:
@@ -2985,6 +3190,9 @@ async def _run_turn(
     # bot has just asked (see _structured_turn). Fee amounts still come only from the fee engine (tools).
     structured = None if reply_context or (source == "typed" and view and view.scenario) else _structured_turn(source, rewritten, conv_state, message, step_answer,
                                                              dlg_busy)
+    # An information chip should get the same contextual answer as typed text.
+    if guide and guide.focused and source == "button" and not step_answer:
+        structured = None
     model_first = structured is None
     turn = conversation.read(message, history)
     multiple = turn.multi or bool(compound.model_note(message))
@@ -2992,7 +3200,7 @@ async def _run_turn(
     issue = guidance.concern(scoped_query)
     reimbursement = education_loans.reimbursement_only(message)
     # ---- Deterministic fast-path before model_first (Phase 2: 0 LLM calls for small talk, quick_facts, contact/apply)
-    if model_first and not tools.find_phone(message or "") and not intents.is_callback_request(message or ""):
+    if model_first and not guide and not tools.find_phone(message or "") and not intents.is_callback_request(message or ""):
         if not (reply_context or dlg_busy):
             complete = conversation.quick_parts(turn, profile, conv_state)
             if complete:
@@ -3076,7 +3284,7 @@ async def _run_turn(
         intake_decision, is_other_fee_inquiry, early_details = None, False, {}
         active_topic = conv_state.get("active_topic")
         active_program = conv_state.get("active_program")
-        current_topic = followups.topic_of(message, None, active_topic=active_topic)
+        current_topic = guide.topic if guide else followups.topic_of(message, None, active_topic=active_topic)
         if current_topic and current_topic != "default" and current_topic != active_topic:
             active_topic = current_topic
             await set_state(active_topic=active_topic)
@@ -3453,16 +3661,16 @@ async def _run_turn(
                     "", message or "", flags=re.I))) <= 2):
             # (a guarantee question keeps its approved answer; "this branch" needs the programme; a bare "placements"
             # still asks which aspect, as designed for broad topics)
-            from app.services.card_service import PLACEMENT_EXCELLENCE_CARD, get_session_shown_cards, record_session_card
+            from app.services.card_service import placement_poster_once
             p_text, p_chips, _aspect = responses.placement_reply(message, f"{session_id}{len(history)}")
             p_prog = fees.find_program(message or "")
             if p_prog and _aspect == "record":
                 p_text = (f"Yes. SRU's placement support (training and campus drives with 150+ recruiters) is for every "
                           f"programme, including **{fees.short_name(p_prog)}**. " + p_text)
-            p_scope = f"{session_id}:{conversation_id or ''}"
-            p_cards = [] if "placement_card" in get_session_shown_cards(p_scope) else [PLACEMENT_EXCELLENCE_CARD]
-            if p_cards:
-                record_session_card(p_scope, "placement_card")
+            # One "already shown" marker for the poster on every path (16 Dec 2026: this path kept its own, so a
+            # placement follow-up showed the poster a second time)
+            p_poster = placement_poster_once(f"{session_id}:{conversation_id or ''}")
+            p_cards = [p_poster] if p_poster else []
             await memory.update_conversation_state(session_id, conversation_id, active_topic="placements")
             async for ev in _reply(p_text, message, session_id, conversation_id, client=client, history=history,
                                    profile=profile, conv_state=conv_state, cards=p_cards, suggestions=p_chips):
@@ -3476,15 +3684,23 @@ async def _run_turn(
             step_waiting = not side_q and bool(dlg_busy or (conv_state.get("dialogue") or {}).get("step")
                                 or conv_state.get("pending_concession") or conv_state.get("offer")
                                 or (conv_state.get(fee_journey.KEY) or {}).get("awaiting"))
-            campus_key = campus_life.topic(message, waiting=step_waiting)
+            # 16 Dec 2026 (owner: "understand whatever the student asks"): the English gloss of the student's own
+            # words, so "क्या यहाँ म्यूजिक क्लब है?" finds the Sangeetam club as "is there a music club?" does. The
+            # reply still answers the student's message, in their language.
+            campus_seen = lingo_normalize.understood(message)
+            campus_key = campus_life.topic(campus_seen, waiting=step_waiting)
+            campus_msg = campus_seen
             if campus_key is None and conv_state.get("campus_offer") and _AFFIRM.match(message or "") \
                     and len((message or "").split()) <= 4:
                 campus_key = conv_state.get("campus_offer")      # "yes" to "Would you like to see the other events?"
+                if campus_key == "clubs":
+                    campus_msg = "show all 39 clubs"             # "yes" to "Would you like to see all 39 clubs?"
             if campus_key and _one_question(message, profile):
-                ans = campus_life.answer(campus_key, message)
+                ans = campus_life.answer(campus_key, campus_msg,
+                                         interest=conv_state.get("active_program") or profile.get("program_interest"))
                 told = list(conv_state.get("campus_told") or [])
                 if campus_key in told and not campus_key.startswith("event:"):
-                    ans = campus_life.recap(campus_key, ans, message)  # asked again: a short recap, not the same block
+                    ans = campus_life.recap(campus_key, ans, campus_msg)  # asked again: a short recap, not the same block
                 told = (told + [campus_key])[-20:]
                 campus_cards = []
                 carousel = campus_life.event_cards(ans.event_ids)
@@ -3497,15 +3713,20 @@ async def _run_turn(
                              if isinstance(c, dict) for v in (c.get("videos") or []) if isinstance(v, dict)}
                     vids = get_keyword_videos(ans.video_query, limit=2, exclude=shown)
                 if vids:
-                    campus_cards.append(create_video_card(vids[:2]))
+                    # A question about events gets the events carousel first; any other campus question ("how is
+                    # hostel life?") is answered more directly by its own video, so that comes first (one card per
+                    # reply keeps the first: 16 Dec 2026).
+                    about_events = campus_key in ("events", "campus_life") or campus_key.startswith("event:")
+                    campus_cards.insert(len(campus_cards) if about_events else 0, create_video_card(vids[:2]))
                 offer = "events" if campus_key.startswith("event:") else (
                     "clubs" if ans.text.rstrip().endswith("all 39 clubs?") else None)
                 await memory.update_conversation_state(session_id, conversation_id, campus_offer=offer,
                                                        active_topic="campus_life", campus_told=told)
                 async for ev in _reply(ans.text, message, session_id, conversation_id, client=client, history=history,
                                        profile=profile, conv_state=conv_state, cards=campus_cards, suggestions=ans.chips,
-                                       exact_chips=ans.options,
-                                       note="Answer only from these facts; do not add links or sources."):
+                                       exact_chips=ans.options, facts=ans.facts or None,
+                                       note=((ans.note + " ") if ans.note else "")
+                                       + "Answer only from these facts; do not add links or sources."):
                     yield ev
                 return
 
@@ -3530,8 +3751,16 @@ async def _run_turn(
                     profile = await memory.update_profile(session_id, **dlg["profile_updates"])
                     ctx["profile"] = profile
                 if dlg["kind"] == "reply":
+                    dlg_cards = list(dlg.get("cards") or [])
+                    if (new_dialogue or {}).get("step") == "topic_aspect" \
+                            and (new_dialogue or {}).get("topic") in ("placements", "internships"):
+                        # "tell me about placements": the poster with the question (visual first, 16 Dec 2026)
+                        from app.services.card_service import placement_poster_once
+                        poster = placement_poster_once(f"{session_id}:{conversation_id or ''}")
+                        if poster:
+                            dlg_cards.insert(0, poster)
                     async for ev in _say(dlg["text"], message, session_id, conversation_id,
-                                         cards=dlg.get("cards") or [],
+                                         cards=dlg_cards,
                                          suggestions=dlg.get("chips") or [], profile=profile, exact_chips=True,
                                          eligible=dlg.get("eligible")):
                         yield ev
@@ -4858,7 +5087,7 @@ async def _run_turn(
     use_faq_cache = (client is None and get_client is _DEFAULT_GET_CLIENT) or getattr(client, "enable_faq_cache", False)
     faq_key = (
         memory.faq_cache_key(message, ctx.get("profile"), conv_state, has_history=bool(history))
-        if (model_first and use_faq_cache and not reply_context and not view
+        if (model_first and use_faq_cache and not guide and not reply_context and not view
             and not (history or pending or action_note or issue or turn.multi or target_capture_brief
                      or ctx.get("fee_needs_phone") or tools._EXPLICIT_FEE_ASK.search(scoped_query)))   # a reply is about ITS message: never cached
         else None
@@ -4943,6 +5172,10 @@ async def _run_turn(
     async def _run_spec_faculty():
         return await tools.run_tool("find_faculty", {"query": message}, ctx) if want_spec_faculty else None
 
+    # A short directory/amenities question has an authoritative source. Do not let old
+    # high-volume offer counts or retrieval for a prior topic displace it.
+    isolated_guide = bool(guide and guide.focused and not (multiple or issue or fee_args or want_spec_faculty
+                          or target_capture_brief or pending or action_note or spec_chips))
     async def _empty_passages():
         return ""
 
@@ -4960,11 +5193,11 @@ async def _run_turn(
 
     async with asyncio.TaskGroup() as group:
         understand_task = group.create_task(plan_turn()) if understand_call else None
-        example = group.create_task(_lookup_exemplar_block(message))
+        example = group.create_task(_empty_passages() if isolated_guide else _lookup_exemplar_block(message))
         spec_fee = group.create_task(_run_spec_fee())
         spec_faculty = group.create_task(_run_spec_faculty())
         search = group.create_task(_hybrid_handbook_context(search_q)
-                                   if not (fee_args or want_spec_faculty) else _empty_passages())
+                                   if not (isolated_guide or fee_args or want_spec_faculty) else _empty_passages())
         fee_result, fac_result, passages = await spec_fee, await spec_faculty, await search
         exemplar_block = await example
         plan = await _answer_plan(understand_task, turn_telemetry)
@@ -4974,7 +5207,7 @@ async def _run_turn(
         ctx["preview"] = True
         if view:
             view.scenario = True
-    if model_first and not (fee_args or want_spec_faculty):
+    if model_first and not (isolated_guide or fee_args or want_spec_faculty):
         from .handbook_context import recover_for_turn
         try:
             passages = recover_for_turn(scoped_query, passages or "", plan, turn)
@@ -5009,6 +5242,10 @@ async def _run_turn(
         import json as _json
         faculty_note = _json.dumps({k: v for k, v in prefetched_faculty.items() if k != "status"},
                                    ensure_ascii=False)[:3500]
+    if guide:
+        passages = guide.passage + ("\n\n" + passages if passages else "")
+        if isolated_guide:
+            facts_note = None
     if facts_note:
         # The verified facts for this question come first; the handbook passages only add detail.
         passages = ("VERIFIED FACTS FOR THIS QUESTION (use these; attribute any marked 'as stated by SRU'):\n"
@@ -5085,8 +5322,9 @@ async def _run_turn(
         )
         student_name = ctx["profile"].get("name") or ""
         first_name = _first_name(student_name)
-        name_used_recently = bool(
-            first_name and re.search(rf"\b{re.escape(first_name)}\b", last_assistant_text, re.IGNORECASE)
+        name_used_recently = bool(   # after a break the student is welcomed back by name (_conversation_note)
+            first_name and not _returning(ctx["profile"])
+            and re.search(rf"\b{re.escape(first_name)}\b", last_assistant_text, re.IGNORECASE)
         )
 
 
@@ -5105,6 +5343,10 @@ async def _run_turn(
             else None
         )
         notes = [understanding.render(plan), turn.brief(has_plan=bool(plan))]
+        if guide:
+            notes.append(guide.direction)
+            if turn.repeat:
+                notes.append("They have already seen the guide. Give a different useful detail or a simpler explanation.")
         if issue and not reimbursement:
             notes.append(issue.instruction())
         if view and view.person != "self":
@@ -5624,7 +5866,11 @@ async def _run_turn(
         final = final.rstrip() + "\n\n" + _FEE_CHART_OFFER
         conv_state.update(fee_chart_offered=True, offer="fee_chart")
     elif not pending and not action_note:
-        final = postprocess.strip_trailing_filler_question(final)
+        # 'next_steps' (15 Dec 2026): the closing question offering 2-3 options is what the owner asked for (its
+        # options become the buttons), so it is kept; the other modes still drop an "A or B?" closing question.
+        from app.services import app_settings
+        final = postprocess.strip_trailing_filler_question(
+            final, keep_question=app_settings.get("suggestion_chips") == "next_steps")
     if not streamed:
         for piece in _chunks(final):
             yield {"type": "token", "delta": piece}
@@ -5725,7 +5971,22 @@ async def _run_turn(
             active_level=act_level,
         )
 
+        if guide and not (offered_chart or any(details_forms.is_fee_card(c) for c in cards)):
+            # Only one compact guide. Keep actionable forms and put the optional poster behind a disclosure.
+            guide_card = dict(guide.card)
+            if guide.topic == "placements" and "placement_highlights" not in shown_before:
+                from app.services.card_service import placement_poster_once
+                poster = next((c for c in cards if c.get("type") == "placement_highlights"), None)
+                poster = poster or placement_poster_once(card_scope)
+                if poster:
+                    guide_card["poster"] = {k: poster[k] for k in ("image_url", "image_alt", "stats") if k in poster}
+            cards[:] = [guide_card] + [c for c in cards if c.get("type") in card_budget.FORMS | card_budget.STATUS]
+            if not (pending or action_note or spec_chips or target_chips):
+                base_suggestions = list(guide.chips)
+
         async def _cards_coro():
+            if guide:
+                return list(cards)
             # also when a video card is already there (a tool's): the same once-per-topic, no-repeat rule
             return await _with_topic_videos(message, final, list(cards), session_id, conversation_id)
 
@@ -5748,6 +6009,8 @@ async def _run_turn(
         from app.services.card_service import get_session_shown_cards
         card_scope = f"{session_id}:{conversation_id or ''}"
         delivered = {c.get("type") for c in cards if isinstance(c, dict)}
+        if any(c.get("type") == "campus_guide" and c.get("poster") for c in cards):
+            delivered.add("placement_highlights")
         shown_now = get_session_shown_cards(card_scope)
         for card_type in list(shown_now - shown_before):
             if card_type not in delivered:
@@ -5790,7 +6053,7 @@ async def _run_turn(
     try:
         # v4.17.1: the read-only tools this answer used stay available for the next turn, so a follow-up ("Are you
         # sure?", "and his office?") can re-check with the same tool instead of only the general search
-        updated_topic = followups.topic_of(message, used, active_topic=conv_state.get("active_topic"))
+        updated_topic = guide.topic if guide else followups.topic_of(message, used, active_topic=conv_state.get("active_topic"))
         state_tail = {
             "last_tools": [t.get("name") for t in used if t.get("name") and not t.get("is_action")][:3],
         }

@@ -207,7 +207,8 @@ async def test_hostel_fees_are_answered_directly():
 async def test_i_want_to_join_asks_the_programme():
     chat = Chat()
     done = await chat.say("I want to join")
-    assert done["answer"] == "That's great! Which programme or course are you interested in joining at SR University?"
+    assert done["answer"] == ("That's great! I'd be glad to guide you through joining, step by step. "
+                              "Which programme or course are you interested in joining at SR University?")
     assert chat.model.calls == 0
 
 

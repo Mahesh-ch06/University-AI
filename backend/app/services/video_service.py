@@ -308,8 +308,10 @@ _EXPLICIT_VIDEO_RX = re.compile(
 
 
 def is_explicit_video_query(message: str) -> bool:
-    """Return True if message explicitly asks to watch or see videos/tours."""
-    return bool(_EXPLICIT_VIDEO_RX.search(message or ""))
+    """Return True if message explicitly asks to watch or see videos/tours. "I came across SRU on YouTube" says where
+    the student found SRU, not that they want videos (16 Dec 2026)."""
+    from app.sru_agent.intents import without_source_mention
+    return bool(_EXPLICIT_VIDEO_RX.search(without_source_mention(message or "")))
 
 
 def is_video_topic_query(message: str) -> bool:
@@ -558,7 +560,17 @@ def _select_semantic_results(
 # works from each video's own title, category and keywords, so a relevant video is always found.
 # v4.15.1: whole words only ("airport" is not "ai", "label" is not "lab", "roommate" is not "room"), and the more
 # specific topic first ("hostel night" is an event, "placements for CSE" is placements).
+RANKINGS_TOPIC = "Rankings & Achievements"
+FOUNDER_TOPIC = "Founder & Leadership"
 _TOPIC_CATEGORIES = (
+    # 15 Dec 2026: ranking questions got no video at all (no such topic, and "rank" or a year blocked videos)
+    (r"\b(?:rankings?|ranked|nirf|qs\s+(?:asia|world|rank\w*)|times\s+higher(?:\s+education)?|greenmetric|"
+     r"green\s*metric|impact\s+ratings?|sdgs?|(?:sru|sr\s+university|university|college|national|global|world|india)'?s?"
+     r"\s+rank|rank\s+of\s+(?:sru|sr\s+university|the\s+(?:university|college)|this\s+(?:university|college))|"
+     r"achievements?\s+of\s+(?:sru|sr\s+university|the\s+university)|"
+     r"(?:sru|sr\s+university|university)'?s?\s+achievements?)\b", RANKINGS_TOPIC),
+    (r"\b(?:founders?|founded|chairman|(?<!vice[- ])(?<!pro[- ])chancellor(?!'?s?\s+(?:merit|scholarship))|"
+     r"varad(?:h)?a\s+reddy)\b", FOUNDER_TOPIC),
     (r"\b(?:fests?|festivals?|events?|cultural|sparkrill|navadhara|navdhara|swagatam|freshers?|celebrat\w*|lumina|"
      r"bathukamma|diwali|deepavali|bonalu|dussehra|mun|model\s+united\s+nations|junoon|hostel\s+night|flash\s*mob|"
      r"convocation|graduation\s+day|dance|music\s+night)\b", "Campus Life & Fests"),
@@ -574,7 +586,15 @@ _TOPIC_CATEGORIES = (
      "International Student Experience"),
     (r"\b(?:study\s+abroad|iep|twinning|2\s*\+\s*2|3\s*\+\s*1|abroad|foreign\s+universit\w*)\b", "International Programs"),
     (r"\b(?:reviews?|testimonials?|student\s+voices?|experiences?|parents?\s+(?:say|reviews?|opinion)|why\s+(?:sru|choose)|"
-     r"worth\s+it|toppers?|gold\s+medal\w*|rank\s+holders?|academic\s+excellence|achievers?)\b", "Testimonials & Reviews"),
+     r"worth\s+it|toppers?|gold\s+medal\w*|rank\s+holders?|academic\s+excellence|achievers?|"
+     # 16 Dec 2026: "is SRU good?", "should I join SRU?" ask what students and parents think: their own words, not a
+     # campus drone video
+     r"(?:is|was)\s+(?:sru|sr\s+university|this\s+(?:university|college)|the\s+(?:university|college))\s+"
+     r"(?:really\s+)?(?:good|worth\w*|nice|great|any\s+good|ok(?:ay)?)|"
+     r"how\s+good\s+is\s+(?:sru|sr\s+university|the\s+(?:university|college))|"
+     r"should\s+i\s+(?:join|choose|pick)\s+(?:sru|sr\s+university)|"
+     r"(?:do|would)\s+you\s+recommend\s+(?:me\s+)?(?:to\s+join\s+)?(?:sru|sr\s+university))\b",
+     "Testimonials & Reviews"),
     (r"\b(?:hostels?|mess|food|dining|rooms?|accommodation|stay(?:ing)?\s+(?:on|in)\s+campus)\b", "Hostels & Living"),
     (r"\b(?:campus|tour|infrastructure|buildings?|library|labs?|laborator\w*|classrooms?|green\s+campus|night\s+view)\b",
      "Campus Tour & Infrastructure"),
@@ -587,6 +607,30 @@ _NO_VIDEO_Q = re.compile(
     r"admission\s+process|documents?|refund|loan|callback|call\s+me|counsell?or|phone|number|marks?|percent\w*|rank|"
     r"percentile|safe(?:ty)?|security|ragging|curfew|timings?|in-?time|near|nearest|distance|reach|airport|railway|"
     r"station|bus\s+stand|located|location|address|map|route)\b|\d", re.IGNORECASE)
+
+
+PLACEMENTS_TOPIC = "Placements & Careers"
+TESTIMONIALS_TOPIC = "Testimonials & Reviews"
+_RANK_AND_NUMBERS = re.compile(r"\brank\w*|\d[\d,.\-–]*", re.IGNORECASE)
+# In a placement question numbers and percentages are the topic ("highest package in 2025", "51 LPA", "placement
+# percentage"), not the student's marks (16 Dec 2026).
+_PLACEMENT_NUMBERS = re.compile(r"\bpercent\w*|\d[\d,.\-–]*\s*(?:%|lpa|lakhs?|l\b)?", re.IGNORECASE)
+_STUDENT_SCORE = re.compile(r"\b(?:i|my|me)\b[^.?!]{0,30}\b(?:got|scored?|have|marks?|rank|percent\w*)\b|"
+                            r"\d+\s*%\s*(?:in|marks)", re.IGNORECASE)
+
+
+def no_video_question(text: str) -> bool:
+    """True for a fee / application / request / location question, which is answered without videos. In a question
+    about the university's rankings the word "rank" and numbers ("NIRF 2025", "801-1000") are part of the topic, not
+    an EAPCET rank or marks (15 Dec 2026); in a placement question so are years, packages and percentages, unless the
+    student is giving their own marks or rank (16 Dec 2026)."""
+    text = text or ""
+    topic = video_topic(text)
+    if topic == RANKINGS_TOPIC:
+        text = _RANK_AND_NUMBERS.sub(" ", text)
+    elif topic == PLACEMENTS_TOPIC and not _STUDENT_SCORE.search(text):
+        text = _PLACEMENT_NUMBERS.sub(" ", text)
+    return bool(_NO_VIDEO_Q.search(text))
 
 
 def video_topic(text: str) -> str | None:
@@ -606,7 +650,7 @@ def topic_videos(question: str, exclude: "set[str] | frozenset[str]" = frozenset
                  ) -> tuple[str | None, list[dict]]:
     """(topic, up to `limit` videos) for an informational question, only from that topic's own videos; (None, [])
     when the question is about a fee / application / request or has no clear video topic (v4.15.1)."""
-    if _NO_VIDEO_Q.search(question or ""):
+    if no_video_question(question):
         return None, []
     topic = video_topic(question)
     if not topic:
@@ -620,6 +664,14 @@ def topic_videos(question: str, exclude: "set[str] | frozenset[str]" = frozenset
             if _same_category(v.get("category"), topic)]
     if words and any(named(v) for v in vids):
         vids = [v for v in vids if named(v)]   # "what is lumina": the LUMINA videos, not other events
+    else:
+        # A general question about the topic ("how are placements?"): the topic's featured video first (marked
+        # "featured" in the catalog: for placements the three-year highlights, the same story as the poster), then
+        # one of the others at random (16 Dec 2026).
+        lead = next((v for v in catalog() if v.get("featured") and _same_category(v.get("category"), topic)
+                     and v.get("id") not in exclude), None)
+        if lead:
+            vids = [lead] + [v for v in vids if v.get("id") != lead.get("id")]
     fresh = [v for v in vids if v.get("id") not in exclude]
     return topic, fresh[:limit]
 
@@ -662,7 +714,7 @@ def get_keyword_videos(text: str, limit: int = 2, prefer_campus: bool = False,
                        exclude: "set[str] | frozenset[str]" = frozenset()) -> list[dict]:
     """Videos whose title, category or keywords match the request. No AI call, never irrelevant:
     returns [] when nothing matches (the caller decides on a campus-tour fallback)."""
-    if _NO_VIDEO_Q.search(text or "") and not is_explicit_video_query(text or ""):
+    if no_video_question(text) and not is_explicit_video_query(text or ""):
         return []          # a fee, location, safety or request question: no videos (v4.15.1)
     low = " " + re.sub(r"[^a-z0-9& ]+", " ", (text or "").lower()) + " "
     words = [w for w in low.split() if w not in _VIDEO_STOP and len(w) > 2]
@@ -936,6 +988,7 @@ _TOPIC_TITLES = {
     "Startups & Innovation": "Startups & innovation (SRiX)", "International Student Experience": "International students at SRU",
     "International Programs": "Study abroad pathways", "Testimonials & Reviews": "Students & parents on SRU",
     "CS, AI & Technology": "CSE, AI & technology at SRU", "Campus Tour & Infrastructure": "Campus tour",
+    RANKINGS_TOPIC: "SRU rankings", FOUNDER_TOPIC: "SRU's founder and Chancellor",
 }
 
 
@@ -949,10 +1002,13 @@ def create_video_card(videos: list[dict], is_explicit: bool = False, topic: str 
     allowed = {v.get("id"): v for v in catalog()}
     videos = [allowed[v.get("id")] for v in videos if v.get("id") in allowed]
 
-    return {
+    card = {
         "type": "video_recommendations",
         "title": title,
         "channel_name": "SR University Official",
         "channel_url": "https://www.youtube.com/@SRUniversity/videos",
         "videos": videos,
     }
+    if is_explicit:
+        card["asked"] = True   # the student asked to see videos: the reply's first card (card_budget)
+    return card

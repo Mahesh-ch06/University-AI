@@ -36,8 +36,10 @@ Start with configurable top-k retrieval. Evaluate several values rather than ass
 one is optimal.
 
 Blocking ChromaDB operations must run through `app.db.chroma.run_chroma` so they do not
-stall the async server loop. Answer identity checks should retrieve only documents relevant
-to the names being checked rather than loading the full vector collection.
+stall the async server loop; calls taking at least one second emit a `CHROMA_CALL_SLOW`
+warning with thread-queue, lock-wait, and execution durations. Answer identity checks should
+retrieve only a bounded set of documents relevant to the names being checked rather than
+loading the full vector collection.
 
 ## Grounding
 The generation prompt must distinguish:

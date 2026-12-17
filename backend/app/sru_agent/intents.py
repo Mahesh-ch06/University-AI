@@ -136,6 +136,25 @@ _VIRTUAL_TOUR_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
+# "I came across SRU on YouTube", "saw your ad on Instagram", "heard about you from a YouTube video": where the
+# student FOUND SRU, not a request for videos (16 Dec 2026, real-model probe). The rest of the message is the question.
+_SOURCE_MENTION = re.compile(
+    r"\b(?:came\s+(?:across|to\s+know(?:\s+(?:of|about))?)|come\s+across|saw|seen|found|find|heard(?:\s+(?:of|about))?|"
+    r"discovered|noticed|watched|got\s+to\s+know(?:\s+(?:of|about))?|know\s+(?:of|about)|learn[te]d?\s+about)\b"
+    r"[^.?!,;]{0,40}?\b(?:on|through|via|from|in|at|by)\s+(?:an?\s+|the\s+|your\s+|ur\s+|their\s+|sru'?s?\s+)?"
+    r"(?:(?:youtube|yt|instagram|insta|facebook|fb|google|linkedin|whatsapp|social\s+media|tv|television|newspaper|"
+    r"online)(?:\s+(?:ads?|advert\w*|videos?|reels?|posts?|shorts?|channel|page|search))?|ads?|advert\w*|"
+    r"(?:a\s+)?(?:videos?|reels?|posts?|shorts?)\s+(?:on|in)\s+(?:youtube|yt|instagram|insta|facebook|fb))\b",
+    re.IGNORECASE,
+)
+
+
+def without_source_mention(message: str) -> str:
+    """The message without where the student found SRU ("I came across SRU on YouTube, what's special?" -> "...,
+    what's special?"), so the source is acknowledged by the reply but never routes the question."""
+    return _SOURCE_MENTION.sub(" ", message or "")
+
+
 _IN_PERSON_TOUR_PATTERN = re.compile(
     r"\b(?:in[\s-]?person(?:\s+(?:campus\s+)?visit)?|physical(?:\s+campus)?\s+visit|visit\s+in\s+person|come\s+to\s+campus)\b",
     re.IGNORECASE,
@@ -539,7 +558,8 @@ def classify_agent_intent(message: str, state: dict | None = None) -> AgentInten
         return "CAMPUS_VISIT_BOOKING"
 
     # 5b. Explicit Virtual Tour / Video inquiry
-    if _VIRTUAL_TOUR_PATTERN.search(msg) and any(k in msg for k in ("tour", "campus", "walkthrough", "info", "sru")):
+    tour_msg = without_source_mention(msg)          # "found SRU on YouTube" is the source, not a video request
+    if _VIRTUAL_TOUR_PATTERN.search(tour_msg) and any(k in tour_msg for k in ("tour", "campus", "walkthrough", "info", "sru")):
         return "CAMPUS_TOUR_VIRTUAL"
 
     # 5c. Explicit In-Person Campus Visit inquiry

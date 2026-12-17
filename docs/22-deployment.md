@@ -64,6 +64,11 @@ JWT_SECRET
      volume such as `/data/chroma_data`) is used exactly as given for every index read and write and for the
      handbook fingerprint (`handbook.sha256`), even though the repository also bundles `backend/chroma_data`;
      a relative path keeps finding the bundled index (`app/db/chroma.py: persist_dir`).
+   - Render's `RENDER=true` disables automatic handbook vector re-indexing on startup; the admissions agent reads
+     handbook files directly and builds its BM25 index. Set `CHROMA_AUTO_INDEX_HANDBOOK_ON_RENDER=true` only when
+     automatic Chroma indexing is desired.
+   - Chroma operations taking at least one second emit `CHROMA_CALL_SLOW` warnings with thread-queue, lock-wait, and
+     execution durations, so slow storage/index operations can be distinguished from model or stream delays in logs.
 2. **Neon.tech (Free Serverless PostgreSQL)**:
    - Provides free `DATABASE_URL` (`postgresql+asyncpg://...`).
 3. **Upstash (Free Serverless Redis)**:

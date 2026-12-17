@@ -39,6 +39,7 @@ def _service_with(collection) -> ExemplarService:
     svc._chroma_client = MagicMock()
     svc._chroma_client.get_or_create_collection.return_value = collection
     svc._exemplar_count = 3
+    svc._collection = None
     return svc
 
 
@@ -80,7 +81,7 @@ async def test_sync_does_not_restore_an_obsolete_answer_from_postgres():
     col = MagicMock()
     col.get.return_value = {"ids": []}
     svc = MagicMock()
-    svc._get_collection.return_value = col
+    svc.get_collection = AsyncMock(return_value=col)
     svc.register_exemplar = AsyncMock(return_value=True)
     with patch("app.db.session.async_session_factory", return_value=ctx), \
          patch("app.providers.factory.create_embedding_provider", return_value=MagicMock()), \

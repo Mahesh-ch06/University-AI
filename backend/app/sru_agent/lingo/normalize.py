@@ -53,7 +53,7 @@ _CONCEPTS: dict[str, tuple[str, ...]] = {
                   "രേഖകൾ", "নথি", "કાગળો", "ਦਸਤਾਵੇਜ਼", "kagzat", "kagaj", "patralu"),
     "how much": ("ఎంత", "ఎన్ని", "कितनी", "कितना", "कितने", "किती", "எவ்வளவு", "எத்தனை", "ಎಷ್ಟು", "എത്ര", "কত",
                  "કેટલી", "કેટલું", "કેટલા", "ਕਿੰਨੀ", "ਕਿੰਨਾ", "کتنی", "کتنا", "କେତେ", "কিমান", "कति", "entha", "enta",
-                 "enni", "kitni", "kitna", "kitne", "kiti", "evlo", "evvalavu", "evalavu", "ethana", "eshtu", "estu",
+                 "enni", "eni", "yenni", "kitni", "kitna", "kitne", "kiti", "evlo", "evvalavu", "evalavu", "ethana", "eshtu", "estu",
                  "ethra", "koto", "ketli", "ketlu", "ketla", "kinni", "kinna", "kete", "kiman", "kati"),
     "how": ("ఎలా", "कैसे", "कसा", "कसे", "कशी", "எப்படி", "ಹೇಗೆ", "എങ്ങനെ", "কিভাবে", "કેવી રીતે", "ਕਿਵੇਂ",
             "کیسے", "କିପରି", "ela", "elaa", "kaise", "kasa", "kase", "epdi", "eppadi", "hege", "engane", "kivabe",
@@ -77,6 +77,20 @@ _CONCEPTS: dict[str, tuple[str, ...]] = {
     "visit": ("సందర్శన", "भेट", "sandarsana"),
     "same": ("అదే", "वही", "तेच", "ade", "wahi"),
     "again": ("మళ్లీ", "మళ్ళీ", "दोबारा", "फिर से", "पुन्हा", "malli", "phirse", "dobara", "punha"),
+    # Campus life (16 Dec 2026, owner: "understand whatever the student asks"): "क्या यहाँ म्यूजिक क्लब है?" and
+    # "క్లబ్స్ ఏమి ఉన్నాయి?" are the same questions as "is there a music club?" / "what clubs are there?".
+    "clubs": ("క్లబ్", "క్లబ్స్", "క్లబ్బులు", "क्लब", "क्लब्स", "கிளப்", "கிளப்புகள்", "ಕ್ಲಬ್", "ಕ್ಲಬ್‌ಗಳು", "ക്ലബ്",
+              "ক্লাব", "ક્લબ", "ਕਲੱਬ", "کلب", "କ୍ଲବ"),
+    "music": ("సంగీతం", "మ్యూజిక్", "संगीत", "म्यूजिक", "म्यूज़िक", "இசை", "மியூசிக்", "ಸಂಗೀತ", "ಮ್ಯೂಸಿಕ್", "സംഗീതം",
+              "സംഗീത", "সংগীত", "সঙ্গীত", "સંગીત", "મ્યુઝિક", "ਸੰਗੀਤ", "موسیقی", "ସଙ୍ଗୀତ", "sangeet", "sangeetham",
+              "sangitam", "isai"),
+    "dance": ("నృత్యం", "డాన్స్", "डांस", "नृत्य", "நடனம்", "டான்ஸ்", "ನೃತ್ಯ", "ಡ್ಯಾನ್ಸ್", "നൃത്തം", "ഡാൻസ്", "নাচ",
+              "নৃত্য", "ડાન્સ", "નૃત્ય", "ਡਾਂਸ", "ਨਾਚ", "رقص", "ନୃତ୍ୟ", "nrityam", "natyam", "naach", "nach", "natanam"),
+    "sports": ("క్రీడలు", "ఆటలు", "స్పోర్ట్స్", "खेल", "खेलकूद", "स्पोर्ट्स", "விளையாட்டு", "ஸ்போர்ட்ஸ்", "ಕ್ರೀಡೆ",
+               "ಸ್ಪೋರ್ಟ್ಸ್", "കായികം", "സ്പോർട്സ്", "খেলাধুলা", "খেলা", "રમતગમત", "ਖੇਡਾਂ", "کھیل", "ଖେଳ", "khel",
+               "kridalu", "aatalu", "vilayattu"),
+    "events": ("ఈవెంట్స్", "ఫెస్ట్", "उत्सव", "इवेंट", "इवेंट्स", "फेस्ट", "कार्यक्रम", "நிகழ்ச்சி", "ஃபெஸ்ட்", "ಕಾರ್ಯಕ್ರಮ",
+               "ಫೆಸ್ಟ್", "പരിപാടി", "ফেস্ট", "অনুষ্ঠান", "કાર્યક્રમ", "ਸਮਾਗਮ", "karyakram", "utsav"),
     "when": ("ఎప్పుడు", "कब", "केव्हा", "எப்போது", "ಯಾವಾಗ", "എപ്പോൾ", "কখন", "ક્યારે", "ਕਦੋਂ", "کب", "eppudu",
              "kab", "kevha", "eppo", "yavaga", "eppol", "kokhon", "kyare", "kado"),
 }
@@ -121,16 +135,26 @@ def phrase_gloss(message: str) -> list[str]:
     return out
 
 
-def english_gloss(message: str) -> str:
-    """English words for the concepts the message names, in order, without repeats ('' when none / English)."""
+def concepts(message: str) -> list[str]:
+    """The _CONCEPTS names the message's own words carry ("enni" -> "how much", "కోర్సులు" -> "course"), in order,
+    without repeats. English words are not glossed (B.Tech, CSE and hostel need no gloss)."""
     text = message or ""
-    found: list[str] = phrase_gloss(text)
+    found: list[str] = []
     for term, concept in _NATIVE_TERMS:
         if term in text and concept not in found:
             found.append(concept)
     for word in re.findall(r"[a-zA-Z]+", text):
         concept = _ROMAN_INDEX.get(word.lower())
         if concept and concept not in found:
+            found.append(concept)
+    return found
+
+
+def english_gloss(message: str) -> str:
+    """English words for the concepts the message names, in order, without repeats ('' when none / English)."""
+    found: list[str] = phrase_gloss(message or "")
+    for concept in concepts(message):
+        if concept not in found:
             found.append(concept)
     # Latin words already in English (B.Tech, CSE, hostel) stay in the student's text and need no gloss
     return " ".join(found)

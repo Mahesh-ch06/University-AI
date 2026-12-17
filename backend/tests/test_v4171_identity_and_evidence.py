@@ -155,15 +155,21 @@ async def test_people_check_queries_only_matching_documents_without_blocking_eve
 
     answer_check._corpus_cache.update(at=0.0, text="")
     answer_check._name_corpus_cache.clear()
-    started = threading.Event()
-    release = threading.Event()
-    ticked_before_release = threading.Event()
+    loop = asyncio.get_running_loop()
+    loop_thread = threading.get_ident()
+    lookup_finished = threading.Event()
 
     class MockCollection:
         def get(self, **kwargs):
-            assert kwargs["where_document"] == {"$contains": "Quorvak"}
-            started.set()
-            release.wait(timeout=2)
+            assert kwargs["where_document"] == {"$contains": "Zed Quorvak"}
+            assert kwargs["limit"] == 12
+            # Check the actual lookup, after the local evidence cache has warmed.
+            # A timer started before loading the handbook can tick too early.
+            assert threading.get_ident() != loop_thread
+            tick = threading.Event()
+            loop.call_soon_threadsafe(tick.set)
+            assert tick.wait(timeout=2)
+            lookup_finished.set()
             return {"documents": ["Dr. Zed Quorvak attended the programme."]}
 
     class MockClient:
@@ -171,19 +177,10 @@ async def test_people_check_queries_only_matching_documents_without_blocking_eve
             return MockCollection()
 
     monkeypatch.setattr("app.db.chroma.get_chroma_client", lambda: MockClient())
-    loop = asyncio.get_running_loop()
-    timer = threading.Timer(0.1, release.set)
-    timer.start()
-    loop.call_later(0.01, lambda: ticked_before_release.set() if not release.is_set() else None)
-    try:
-        checked, problems = await answer_check.check_people("Dr. Zed Quorvak attended.")
-        assert started.is_set()
-        assert ticked_before_release.is_set()
-        assert checked == "Dr. Zed Quorvak attended."
-        assert not problems
-    finally:
-        release.set()
-        timer.cancel()
+    checked, problems = await answer_check.check_people("Dr. Zed Quorvak attended.")
+    assert lookup_finished.is_set()
+    assert checked == "Dr. Zed Quorvak attended."
+    assert not problems
 
 
 @pytest.mark.asyncio

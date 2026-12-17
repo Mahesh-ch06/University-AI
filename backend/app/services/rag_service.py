@@ -143,16 +143,18 @@ class RAGService:
         llm_provider: LLMProvider,
         embedding_provider: EmbeddingProvider,
     ):
-        from app.db.chroma import get_chroma_client
-
         self.llm = llm_provider
         self.embeddings = embedding_provider
         self.exemplars = ExemplarService(embedding_provider)
-        self._chroma_client = get_chroma_client()
+        self._chroma_client = None
         self.last_query_embedding: list[float] | None = None
 
     def _get_collection(self) -> chromadb.Collection:
         """Get or create the university documents collection."""
+        if self._chroma_client is None:
+            from app.db.chroma import get_chroma_client
+
+            self._chroma_client = get_chroma_client()
         return self._chroma_client.get_or_create_collection(
             name=COLLECTION_NAME,
             metadata={"hnsw:space": "cosine"},
@@ -229,10 +231,9 @@ class RAGService:
             top_k = getattr(settings, "RAG_TOP_K", 8)
 
         query_embedding = await self.embeddings.embed_single(query)
-        collection = self._get_collection()
-
         from app.db.chroma import run_chroma
 
+        collection = await run_chroma(self._get_collection)
         results = await run_chroma(
             collection.query,
             query_embeddings=[query_embedding],

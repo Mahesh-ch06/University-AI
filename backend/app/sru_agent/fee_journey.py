@@ -103,7 +103,7 @@ def program_label(key: str | None, text: str | None = None, specialization: str 
 
 def _set_program(st: dict, key: str, text: str | None = None) -> None:
     """Record the programme and the name to show; a new choice replaces the old name."""
-    if st.get("program") != key or text:
+    if st.get("program") != key or fees.named_specialisation(key, text) or not st.get("program_label"):
         st["program_label"] = program_label(key, text)
     st["program"] = key
 
@@ -314,10 +314,11 @@ def evaluate(state: dict, profile: dict) -> dict | None:
     hostel = state.get("hostel") if state.get("hostel") not in (None, "none") else "none"
     transport = bool(state.get("transport"))
     merit = _merit(profile, program=program) if state.get("scholarship") != "no" else {}
-    with_merit = fees.calculate_fee(program, hostel=hostel, transport=transport,
+    spec = fees.named_specialisation(program, state.get("program_label"))
+    with_merit = fees.calculate_fee(program, hostel=hostel, transport=transport, specialization=spec,
                                     **{k: v for k, v in merit.items() if k != "board"},
                                     board=merit.get("board") or "state_board")
-    base = fees.calculate_fee(program, hostel=hostel, transport=transport)
+    base = fees.calculate_fee(program, hostel=hostel, transport=transport, specialization=spec)
     if with_merit.get("status") != "ok" or base.get("status") != "ok":
         return None
     num = fee_plan._num
@@ -351,7 +352,7 @@ def evaluate(state: dict, profile: dict) -> dict | None:
     pending_fee = confirmed_fee
     if sch["status"] == "estimated" or concs:
         args = {k: v for k, v in merit.items() if k != "board"} if sch["status"] in ("applied", "estimated") else {}
-        pending_fee = fees.calculate_fee(program, hostel=hostel, transport=transport, board=merit.get("board") or
+        pending_fee = fees.calculate_fee(program, hostel=hostel, transport=transport, specialization=spec, board=merit.get("board") or
                                          "state_board", concessions=conc_keys, **args)
 
     eff_conc_amt = (
@@ -465,7 +466,7 @@ def share_text(d: dict) -> str:
         lines.append(f"- {r['item']}: {r['amount']}{tag}")
     for sem in d.get("semesters") or []:
         lines.append(f"Semester {sem['semester']}: {sem['total']}")
-    lines.append(f"First year, payable now (confirmed): {d['payable_confirmed']}")
+    lines.append(f"First-year total (Semester 1 + Semester 2): {d['payable_confirmed']}")
     if d.get("payable_after_approval"):
         lines.append(f"After pending approvals (estimate): {d['payable_after_approval']}")
     lines.append(f"Confirm with the Admissions Office: {config.ADMISSIONS_PHONE}.")
@@ -699,7 +700,16 @@ def _breakdown(state: dict, profile: dict, data: dict, lead_text: str, updated: 
         with_sch = (f"Your {pct_txt} scholarship is an estimate until your final marksheet, so ")
     else:
         with_sch = ""
-    if data.get("payable_after_approval"):
+    # 15 Dec 2026 (owner): the fee is paid semester by semester, so the answer gives Semester 1 and Semester 2 first
+    # and the first-year total after them, never the two semesters added up as one amount "payable now".
+    sems = [s for s in data.get("semesters") or [] if s.get("total")]
+    split = " and ".join(f"**{s['total']}** in Semester {s['semester']}" for s in sems)
+    if split and data.get("payable_after_approval"):
+        summary = (f"{with_sch}you'd pay {split} as things stand (first-year total **{data['payable_confirmed']}**), "
+                   f"and **{data['payable_after_approval']}** for the first year if the pending items are approved.")
+    elif split:
+        summary = f"{with_sch}you pay {split}: a first-year total of **{data['payable_confirmed']}**."
+    elif data.get("payable_after_approval"):
         summary = (f"{with_sch}you'd pay **{data['payable_confirmed']}** in the first year as things stand, and "
                    f"**{data['payable_after_approval']}** if the pending items are approved.")
     else:

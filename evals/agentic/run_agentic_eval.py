@@ -161,6 +161,9 @@ def score_chat(chat: dict, records: list[dict], topics: dict) -> list[dict]:
         cards_ok = turn.get("cards_ok", [])
         for card in rec["cards"]:
             ctype = card.get("type")
+            if ctype == "campus_guide":
+                # The new compact guide must match the expected subject just like the old full card.
+                ctype = {"placements": "placement_highlights", "hostel": "hostel_facilities"}.get(card.get("topic"), ctype)
             if ctype in VIDEO_CARDS:
                 vids = _videos(card)
                 if not media:

@@ -7,14 +7,14 @@
 # upgrades weekly as pull requests, so each upgrade runs the full test suite before it can reach production.
 # Python version: see .python-version (also used by CI, the Dockerfile and Render).
 
-fastapi==0.165.1
-uvicorn[standard]==0.55.0
+fastapi==0.167.0
+uvicorn[standard]==0.56.0
 pydantic==2.14.4
 pydantic-settings==2.16.4
 
 # Database
 # Async event loop (faster than default asyncio loop)
-uvloop==0.23.0
+uvloop==0.24.0
 sqlalchemy[asyncio]==2.1.10
 asyncpg==0.32.0
 alembic==1.20.1
@@ -46,4 +46,4 @@ pytest==9.2.0
 pytest-asyncio==1.5.0
 
 # AI Agent & Function Calling (Official Google GenAI SDK for SRU Buddy tool execution)
-google-genai==3.7.0
+google-genai==3.9.0

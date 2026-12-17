@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getUiLocale, t, useI18n } from "../i18n";
+import { CampusGuide } from "./CampusGuide";
 import { EventHighlightsCard } from "./CampusCards";
 import { WELCOME_QUICK_ACTIONS } from "../data/welcomeQuickActions";
 import { WelcomeTileIcon } from "./WelcomeTileIcon";
@@ -646,11 +647,10 @@ export function ProgramsOfferedCard(_props: CardProps) {
 
 export function cleanDisplayProgramName(name: string, specialization?: string): string {
   if (!name) return name;
-  if (name.includes("(AIML,") || name.includes("Robotics and Automation, Quantum AI")) {
-    if (specialization) {
-      return `B.Tech CSE (${specialization})`;
-    }
-    return "B.Tech Computer Science & Engineering (CSE)";
+  const branch = /^B\.Tech (CSE|ECE) \(AIML,/i.exec(name)?.[1]?.toUpperCase();
+  if (branch) {
+    if (typeof specialization === "string" && specialization) return "B.Tech " + branch + " (" + specialization + ")";
+    return branch === "ECE" ? "B.Tech Electronics & Communication Engineering (ECE)" : "B.Tech Computer Science & Engineering (CSE)";
   }
   return name;
 }
@@ -2203,6 +2203,7 @@ export function WelcomeActionsCard({ card, onSelect }: { card: any; onSelect?: (
 
 export function RenderCard({ card, onSelect }: { card: any; onSelect?: (text: string, form?: AcademicFormPayload) => void }) {
   if (!card || !card.type) return null;
+  if (card.type === "campus_guide") return <CampusGuide card={card} />;
 
   // 15 Dec 2026 (docs/101 Phase 4): the widget shows answers as text and tables, not informational cards
   if (isWidgetSurface()) {
