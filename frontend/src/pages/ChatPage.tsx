@@ -285,7 +285,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     } catch {}
   };
 
-  // "Not now" on the mobile number step: the form closes and the held (fee) question is dropped (docs/85).
+  // "Not now" on either fee contact step: the form closes and the held (fee) question is dropped (docs/85).
   const handleLeadFormSkip = () => {
     setShowInlineLeadForm(false);
     setLeadFormReason(null);
