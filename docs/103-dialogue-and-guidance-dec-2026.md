@@ -14,6 +14,12 @@ When someone supplies a board score and asks about merit, the assistant uses the
 
 A calculation can be supported by the policy even if a handbook paragraph omits the applicant’s marks. If a cited passage actually conflicts with an answer, keep the supported parts and give a concrete next step for the gap. Withhold unverified amounts. Discard cached answers containing the retired blanket referral. Saved past conversations are unchanged.
 
+An immediate scholarship follow-up can reuse a school result when the previous message and the active applicant’s saved marks agree. A change of applicant, hypothetical or unrelated turn breaks that link. A direct SRU NIRF question uses the handbook year, Engineering rank and University band together.
+
+## Interrupted replies
+
+The widget replaces any text in progress with the final answer. If generation stops, keep complete sentences that passed the checks. An unfinished opening gets a short retry prompt with working buttons. For a single explicit fee calculation with a matching programme, board result and completed fee calculation, the verified result can be shown if the model fails before displaying text. The assistant does not repeat tools or send a new application.
+
 ## Conversation handling
 
 - For a named public office, the bundled leadership FAQ supplies the answer only when the role matches one entry. More specific requests and ambiguous roles continue through regular search. A broad question about drawbacks gets an attendance constraint, the scope of the engineering ranking and practical ways to compare outcomes. A branch-specific concern keeps its own scope.
