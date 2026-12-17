@@ -2250,10 +2250,22 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
             return
         fee_lock = {"on": False}
         _FEE_LOCK.set(fee_lock)
+        visible_prefix = ""
+        holding_numbers = False
         async for ev in _run_turn(message, session_id, conversation_id, **kwargs):
-            if fee_lock["on"] and isinstance(ev, dict) and ev.get("type") == "card" \
-                    and details_forms.is_fee_card(ev.get("card")):
-                continue   # docs/85: no fee details without a mobile number on file
+            if fee_lock["on"] and isinstance(ev, dict):
+                if ev.get("type") == "card":
+                    card = ev.get("card") or {}
+                    if details_forms.is_fee_card(card) or (_fee_prompt(card) and _academic_without_price(message)):
+                        continue
+                if ev.get("type") == "token":
+                    # A scholarship percentage and its label can arrive in separate
+                    # chunks. Only send the numeric tail after the final policy check.
+                    delta = ev.get("delta") or ""
+                    if holding_numbers or re.search(r"[\d₹%]", delta):
+                        holding_numbers = True
+                        continue
+                    visible_prefix += delta
             if isinstance(ev, dict) and ev.get("type") == "done":
                 conv = ev.get("conversation_id") or conversation_id
                 if fee_lock["on"]:
@@ -2300,6 +2312,10 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                         break
                 await memory.finish_applicant_turn(session_id, conv)
                 ev = await _localized_done(ev, turn_lang, translate)
+                if holding_numbers and (ev.get("answer") or "").startswith(visible_prefix):
+                    tail = ev["answer"][len(visible_prefix):]
+                    if tail:
+                        yield {"type": "token", "delta": tail}
             yield ev
     finally:
         applicants.close()
@@ -2311,15 +2327,47 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
         log.info("turn_usage elapsed_ms=%.1f counts=%s", (time.perf_counter() - started_at) * 1000, usage)
 
 
+def _academic_without_price(message: str) -> bool:
+    text = lingo_normalize.understood(details_forms.requested_topic(message))
+    return bool(_ELIGIBILITY_ASK_RE.search(text) and not details_forms.needs_phone(message)
+                and not details_forms.needs_phone(text)
+                and not tools._EXPLICIT_FEE_ASK.search(text))
+
+
+def _fee_prompt(card) -> bool:
+    return isinstance(card, dict) and card.get("type") == details_forms.CONTACT_CARD and card.get("reason") == "fee"
+
+
 async def _fee_locked(ev: dict, message: str, session_id: str, conversation_id) -> tuple[dict, dict | None]:
-    """docs/85 (owner's rule): no fee details without a mobile number. A reply that still carries a fee card (a
-    path the contact gate did not catch) is replaced by the request for the number, with the contact form; the
-    question is held and answered once the number is added."""
+    """Withhold prices without a mobile. Only hold a question when it needs a fee lookup."""
     cards = [c for c in ev.get("cards") or [] if isinstance(c, dict)]
     kept = [c for c in cards if not details_forms.is_fee_card(c)]
-    if len(kept) == len(cards) and not details_forms.contains_fee_amount(ev.get("answer") or ""):
+    answer = ev.get("answer") or ""
+    has_amount = details_forms.contains_fee_amount(answer)
+    fee_form = any(_fee_prompt(c) for c in kept)
+    has_price = has_amount or len(kept) != len(cards)
+    if not (has_price or fee_form):
+        return ev, None
+    academic = _academic_without_price(message)
+    if not has_price and not academic:
         return ev, None
     profile = ev.get("profile") if isinstance(ev.get("profile"), dict) else await memory.get_profile(session_id)
+    if academic:
+        # An unsolicited fee card or extra scholarship sentence is not a request
+        # for a quote. Keep the academic answer or rebuild it from the active profile.
+        ev["cards"] = [c for c in kept if not _fee_prompt(c)]
+        if has_amount or fee_form:
+            state = await memory.get_conversation_state(session_id, conversation_id)
+            program = fees.find_program(message) or state.get("active_program") or profile.get("program_interest")
+            text = "Which programme should I check for eligibility?"
+            if program in fees.load_data()["programs"]:
+                text = admission_answers._eligibility_line(program, profile)
+            await memory.replace_last_reply(session_id, answer, text, conversation_id)
+            ev.update(answer=text, suggestions=[], sources=[])
+            ev.pop("_chips_raw", None)
+        if fee_form:
+            await memory.update_conversation_state(session_id, conversation_id, gate_pending=None, gate_asked=False)
+        return ev, None
     text = details_forms.fee_phone_text(profile)
     try:
         if isinstance(ev.get("answer"), str):

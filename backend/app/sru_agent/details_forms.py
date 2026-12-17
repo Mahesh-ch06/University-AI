@@ -108,10 +108,14 @@ def declines_number(message: str) -> bool:
 def contains_fee_amount(text: str) -> bool:
     """Check text-only replies too. Placement figures, marks and admission cutoffs stay visible."""
     from app.services.guardrail_service import strip_unasked_fee_mentions
-    clean = (text or "").strip()
+    # Markdown may split the figure from its label. Match the visible words.
+    clean = re.sub(r"[*_~]+", "", text or "").strip()
     return any(strip_unasked_fee_mentions(line.strip()) != line.strip() for line in clean.splitlines()) or bool(re.search(
-        r"(?:\d+\s*%\s*(?:merit |academic )?(?:scholarship|waiver|discount|concession)|"
-        r"(?:scholarship|waiver|discount|concession)\s*(?:of|is|:)?\s*\d+\s*%)", clean, re.I))
+        r"(?:\d+(?:\.\d+)?\s*%\s*(?:(?:merit|academic|tuition|fee)\s+){0,3}"
+        r"(?:scholarship|waiver|discount|concession)|"
+        r"(?:scholarship|waiver|discount|concession)\s*(?:of|is|:|up to)?\s*\d+(?:\.\d+)?\s*%|"
+        r"\b(?:tuition|fees?|scholarship|waiver|discount|concession|charges?)\b"
+        r"[^\n.!?₹]{0,36}(?:₹|rs\.?|inr)\s*\d)", clean, re.I))
 
 
 def needs_phone(message: str) -> bool:
