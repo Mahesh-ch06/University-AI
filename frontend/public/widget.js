@@ -172,8 +172,8 @@
   var regBtn = document.createElement("button");
   regBtn.className = "register-btn";
   regBtn.type = "button";
-  regBtn.setAttribute("aria-label", "Register Now for SR University Admissions");
-  regBtn.textContent = "Register now";
+  regBtn.setAttribute("aria-label", "Get guidance from SR University Admissions");
+  regBtn.textContent = "Get guidance";
 
   var launcher = document.createElement("button");
   launcher.className = "launcher";

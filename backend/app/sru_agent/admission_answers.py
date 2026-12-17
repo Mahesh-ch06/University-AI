@@ -10,7 +10,7 @@ import re
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from . import eligibility, fee_coordinator, fee_journey, fees, tools
+from . import conversation, education_loans, eligibility, fee_coordinator, fee_intake, fee_journey, fee_plan, fees, guidance, tools
 from .lingo.normalize import understood
 
 _MONEY = re.compile(r"\b(?:fees?|tuition|scholarships?|cost|payable|payment schedule|pay|waiver)\b", re.I)
@@ -22,7 +22,7 @@ _RECALL = re.compile(r"\b(?:again|previous|last|earlier|original|recalculate|bac
 _FULL = re.compile(r"\b(?:full|complete|entire|detailed|all charges|breakdown|including|include)\b", re.I)
 _UNRELATED = re.compile(
     r"\b(?:where|why|placements?|visa|international|iep|compar\w*|or|vs|transport|bus|loan|"
-    r"refund\w*|discount|concession\w*|apply now|application|register|call|callback|book|reserve|"
+    r"refund\w*|apply now|application|register|call|callback|book|reserve|"
     r"safety|safe|gym|available rooms|food|mess|wifi|wi-fi|curfew|deadline|documents?|labs?|courses|"
     r"ranking|assistance|facilities|speciali[sz]ation|how does|what happens|if not|what else)\b", re.I)
 
@@ -76,17 +76,127 @@ def _quote_state(state, program):
                                  transport=previous.get("transport"))
 
 
+def _programme_overview(program, text):
+    """When generation fails, describe the requested branch from the fee card, without changing it."""
+    policy = fees.load_data()
+    if not policy.get("verified") or _UNRELATED.search(text) or _MONEY.search(text):
+        return ""
+    name = policy["programs"][program]["name"]
+    if program == "mtech":
+        branch = re.search(r"\bm\.?\s*tech\s+(?:in\s+)?(cse|ece|eee|me|ce)\b", text, re.I)
+        if branch:
+            group = re.search(r"\b" + branch[1].upper() + r" \(([^)]+)\)", name)
+            if group:
+                return (f"**M.Tech {branch[1].upper()}** lists {group[1]} for {policy['academic_year']}. "
+                        "Would you like the entry requirements or the tuition for this programme?")
+    if program == "btech_eee" and re.search(r"electric vehicles?|\bev\b", text, re.I):
+        from . import quick_facts
+        if "Electric Vehicles" in name:
+            result = "SRU lists **Electric Vehicles** under **B.Tech EEE**."
+            track = quick_facts._lines("06_curricula_and_course_structures.md", "**Electric Mobility**")
+            if track and "Basics of EV Systems" in track[0] and "Battery Management Systems" in track[0]:
+                result += (" The R23 curriculum includes Basics of EV Systems and Battery Management Systems. "
+                           "Check the course list for your intake before choosing the track.")
+            return result
+    return ""
+
+
+def fallback(message, profile, state, view, fee, *, repeated=False, previous_answer=""):
+    """Recover a useful verified headline if the model only referred the family elsewhere."""
+    if state.get("pending_action") or state.get("confirm_lead"):
+        return ""
+    text = understood(message)
+    if _VISIT.search(text) and not (_MONEY.search(text) or _UNRELATED.search(text)):
+        return _visit_line(text)
+    if fee and _MONEY.search(text):
+        eligibility_info = fee.get("admission_eligibility") or {}
+        if eligibility_info.get("status") == "below_minimum":
+            return eligibility_info.get("explanation", "")
+        amount = fee.get("tuition_first_year_after_scholarship") or fee.get("tuition_first_year")
+        if amount and fee.get("program"):
+            detail = (f" after the {fee['scholarship_percent']}% merit scholarship, subject to verification"
+                      if fee.get("scholarship_percent") else " before any scholarship")
+            return f"First-year tuition for {fee['program']} is **{amount}**{detail}."
+    named = fees.find_program(text)
+    program = (view.named if view else None) or named or state.get("active_program")
+    # A side question asks for the named course's public rule. Never apply the active
+    # applicant's school score to a graduate programme or switch their fee snapshot.
+    if (named and re.search(r"\beligibility\b", text, re.I)
+            and not (_MONEY.search(text) or _UNRELATED.search(text) or re.search(
+                r"[\d%]|\b(?:my|his|her|our|can|meets?|qualify|am i|what if|scholarship|pm[- ]?vidya)\b", text, re.I))):
+        return eligibility.rule_text(named, invite_check=False)
+    if (not program and not (view and view.temporary) and not _UNRELATED.search(text)
+            and not re.search(r"\b(?:jee|eapcet|eamcet|rank|percentile|discount|scholarship|concession)\b", text, re.I)):
+        details = fee_intake.parse_details(text)
+        raw = details.get("raw_marks")
+        if raw and not details.get("max_marks") and not details.get("percent"):
+            return (f"What was the maximum for **{raw} marks**, and which board was it? "
+                    "I need both to check the percentage and scholarship slab.")
+        if details.get("percent") is not None and re.search(r"\b(?:inter(?:mediate)?|class 12|12th|cbse|mpc|bipc)\b", text, re.I):
+            return (f"Which programme are you considering with **{eligibility.show_percent(details['percent'])}**? "
+                    "The minimum marks and required subjects vary by programme.")
+        if re.fullmatch(r"(?:what(?:'s| is) (?:the )?)?(?:total |full |complete )?(?:course |programme? )?"
+                        r"(?:cost|fees?|tuition)[ ?.]*", text, re.I):
+            return "Which programme and branch should I use for the fee estimate?"
+    if not program or program not in fees.load_data()["programs"] or (view and view.temporary):
+        return ""
+    if re.fullmatch(r"(?:what (?:is|are) (?:the )?)?(?:eligibility(?: criteria)?|am i eligible)[ ?.]*", text, re.I):
+        return _eligibility_line(program, profile)
+    if _UNRELATED.search(text) or _MONEY.search(text):
+        return ""
+    if (not fees.is_pg_program(program) and profile.get("percent") is not None
+            and re.search(r"%|\b\d{2,4}\s*(?:marks?|out of)\b", text, re.I)
+            and not re.search(r"\b(?:jee|eapcet|eamcet|percentile|rank)\b", text, re.I)):
+        assessed = eligibility.assess(program, profile["percent"], profile.get("stream"))
+        if assessed.get("eligible") is False or assessed.get("conflict"):
+            return eligibility.explain(assessed)
+        who = f"your {view.person}" if view and view.person in ("son", "daughter") else "you"
+        if repeated and assessed.get("needs_stream") and who == "you":
+            if "remaining check" in previous_answer:
+                return (f"Your **{assessed['percent_text']}** clears the marks requirement. "
+                        f"Did you take {assessed['stream_requirement']['label']}?")
+            return (f"I have **{assessed['percent_text']}** for {fees.short_name(program)}. "
+                    f"The remaining check is {assessed['stream_requirement']['label']}. Which subjects did you study?")
+        reply = _eligibility_line(program, profile)
+        if assessed.get("needs_stream"):
+            return reply + (" Which subjects did they study?" if who != "you" else " Which subjects did you study?")
+        if not profile.get("board"):
+            return reply + " Which board should I use for the scholarship estimate?"
+        return reply + f" Would you like me to estimate tuition for {who}?"
+    if fees.find_program(text) and not re.search(r"\b(?:how|when|why|which|can|is|do|does)\b", text, re.I):
+        return _programme_overview(program, text)
+    return ""
+
+
 def resolve(message, profile, state, view):
     """A personal fee replay, a temporary calculation, or several linked questions."""
     text = understood(message)
+    if education_loans.reimbursement_only(text) or guidance.transfer_risk(text):
+        return None
     if state.get("pending_action") or state.get("confirm_lead") or _UNRELATED.search(text):
         return None
     family = bool(view and view.person != "self")
     hypothetical = bool(view and view.scenario)
     program = (view.named if view else None) or state.get("active_program") or profile.get("program_interest")
+    benefit = re.search(r"\b(?:discount|scholarship|concessions?|off|deduct\w*|savings?)\b|₹", text, re.I)
+    categories = fee_plan.described_concessions(text) if benefit and hypothetical else []
+    if not categories and re.search(r"\b(?:discount|concessions?)\b", text, re.I):
+        return None
+    # A fee calculation cannot settle another request, even if both mention a course.
+    asks = conversation.parts(message)
+    if len(asks) > 1 and any(not any(rx.search(understood(part)) for rx in (_ELIG, _ROOM, _VISIT, _MONEY, _RECALL))
+                             and not (hypothetical and re.search(r"[%₹]|\brank\b", part, re.I))
+                             and not (categories and (fee_plan.described_concessions(part)
+                                      or re.search(r"\b(?:discount|concessions?|off)\b", part, re.I))) for part in asks):
+        return None
+    # A prior exploratory programme mention is insufficient for a discount quote.
+    if categories and (not program or not (view.named or state.get("selected_program") or family
+                                           or state.get("fee_eval") or state.get("last_fee_args"))):
+        return {"text": "Which programme should I use? Tuition and scholarship amounts depend on it."}
     if not program or program not in fees.load_data()["programs"]:
         return None
-    money, elig = bool(_MONEY.search(text)), bool(_ELIG.search(text))
+    recall_price = bool(_RECALL.search(text) and re.search(r"\bhow much (?:for|is|was|would)\b", text, re.I))
+    money, elig = bool(_MONEY.search(text) or categories or recall_price), bool(_ELIG.search(text))
     room, visit = bool(_ROOM.search(text)), bool(_VISIT.search(text))
     recall = bool(_RECALL.search(text))
     marks = fee_journey.has_marks(profile, program)
@@ -107,7 +217,7 @@ def resolve(message, profile, state, view):
     if not update and not money and not (hypothetical and not elig and marks and re.search(r"%|rank|marks?", text, re.I)):
         if not (recall and state.get("fee_eval") and not (elig or visit or room)):
             return None
-    combined = money and (elig or (room and visit)) and (marks or family)
+    combined = money and (elig or (room and visit) or bool(requested_room)) and (marks or family)
     if not (update or hypothetical or combined or (recall and marks) or (family and marks and money)):
         return None
     if not marks or (room and not (update or combined or _FULL.search(text) or hypothetical or "tuition" in text.lower())):
@@ -117,8 +227,16 @@ def resolve(message, profile, state, view):
     if not fees.is_pg_program(program) and not profile.get("board") and profile.get("percent") is not None:
         # Board thresholds differ. Never silently pick the larger or smaller scholarship.
         if not profile.get("eapcet_rank") and not profile.get("jee_percentile"):
+            if recall_price:
+                assessed = eligibility.assess(program, profile["percent"], profile.get("stream"))
+                if assessed.get("eligible") is False:
+                    return {"text": eligibility.explain(assessed)}
+                return {"text": f"I have **{fees.short_name(program)}** and **{assessed['percent_text']}**. "
+                        "Which board should I use for the scholarship estimate?"}
             return None
     quote = _quote_state(state, program)
+    if categories and hypothetical:
+        quote["concessions"] = categories
     if hypothetical and marks:
         quote["scholarship"] = "yes"
     if requested_room:
@@ -144,9 +262,27 @@ def resolve(message, profile, state, view):
         if hypothetical:
             title = "What-if estimate for " + title
             result["chips"] = []
-        parts.append(f"**{title}** — " + result["text"])
+        headline = result["text"]
+        if family or hypothetical:
+            headline = headline.replace("Here's your personalised tuition fee: ", "").replace("your ", "the ")
+        parts.append(f"**{title}** — " + headline)
         if stage == 1 and d["scholarship"]["status"] == "applied":
             parts.append(f"That's **{d['scholarship']['amount']}** off first-year tuition.")
+        if categories and hypothetical and d["special_consideration"]["status"] == "pending":
+            pending = d["special_consideration"]
+            savings = fee_plan._num(pending["amount"]) + fee_plan._num(d["scholarship"].get("amount"))
+            parts.append(f"{pending['category']} could add {pending['amount']} off after proof verification. "
+                         f"If approved, the estimated first-year tuition saving is **{fees.inr(savings)}**.")
+            parts.extend(f for f in d["flags"] if "second concession" in f or "Only one special" in f)
+            if savings > (fees.concession_band_limit(program) or savings) and fees.max_concessions_for(program) > 1:
+                parts.append("The calculator checks the merit band when adding a second special concession. "
+                             "Confirm the combination before counting on this saving.")
+    elif hypothetical and not fees.is_pg_program(program) and eligibility.assess(
+            program, profile.get("percent"), profile.get("stream")).get("status") == "below_minimum":
+        check = eligibility.assess(program, profile.get("percent"), profile.get("stream"))
+        parts.append(f"In that scenario, **{check['percent_text']}** falls below the "
+                     f"**{eligibility.show_percent(check['ceiling'])}** minimum for {fees.short_name(program)}. "
+                     "The calculator can't give a personal quote for that scenario. The original marks are unchanged.")
     else:
         parts.append(result["text"])
     if hypothetical and profile.get("jee_rank") and result["kind"] == "final":

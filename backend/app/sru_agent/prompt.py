@@ -10,7 +10,7 @@ from . import config, names
 
 # Change this whenever the wording below changes, so a chat log can be matched to the prompt
 # that produced it (AGENTS.md rule 13: prompts are versioned).
-PROMPT_VERSION = "2026-12-16.1"  # .1 (16 Dec): specific uncertainty and next checks. .1 (12 Dec): HOW TO ANSWER steps + the UNDERSTANDING plan (docs/90); no value pitch on admission intent, ONE next step; no 50-word minimum, no filler closing question; .4 (11 Dec): FORMS ONLY (name, mobile, marks, rank, board never typed); duplicate one-question line removed (size budget); .3 (11 Dec): target capture only on a stated wish to join (a bare programme name is exploring); .2 (11 Dec): programme lists via show_programmes (buttons, never typed); hostel/bus alone -> only that charge; .1 (11 Dec): honest, balanced answers replace "defender" advocacy (rule 4); fixed identity line; .1 (10 Dec): lessons from 1,007 real student chats (no invented marks or programmes); .2 (04 Dec): whole-university scope, UNDERSTAND FIRST, conversion only on admission intent; .1 (04 Dec): REPLY LANGUAGE per message (language.py); .7: Restore exact prompt regression rules alongside multilingual & unasked-fee guards
+PROMPT_VERSION = "2026-12-16.2"  # .2 (16 Dec): decision-aware answers and follow-ups. .1 (16 Dec): specific uncertainty and next checks. .1 (12 Dec): HOW TO ANSWER steps + the UNDERSTANDING plan (docs/90); no value pitch on admission intent, ONE next step; no 50-word minimum, no filler closing question; .4 (11 Dec): FORMS ONLY (name, mobile, marks, rank, board never typed); duplicate one-question line removed (size budget); .3 (11 Dec): target capture only on a stated wish to join (a bare programme name is exploring); .2 (11 Dec): programme lists via show_programmes (buttons, never typed); hostel/bus alone -> only that charge; .1 (11 Dec): honest, balanced answers replace "defender" advocacy (rule 4); fixed identity line; .1 (10 Dec): lessons from 1,007 real student chats (no invented marks or programmes); .2 (04 Dec): whole-university scope, UNDERSTAND FIRST, conversion only on admission intent; .1 (04 Dec): REPLY LANGUAGE per message (language.py); .7: Restore exact prompt regression rules alongside multilingual & unasked-fee guards
 
 _HIDDEN_PROFILE_KEYS = ("phone_saved", "last_lead_id", "last_lead_key", "last_lead_type", "last_fee",
                        # details from an EARLIER conversation: never used unless the student asks to reuse them
@@ -219,7 +219,7 @@ def build_dynamic_suffix(
 
     if isinstance(used_openings, list):
         openings_list = [op.strip() for op in used_openings if op and op.strip()]
-        openings_str = ("\n".join(f"- \"{op}\"" for op in openings_list[-5:])
+        openings_str = ("\n".join(f"- \"{op[:85]}\"" for op in openings_list[-3:])
                         if openings_list else "None yet (first reply in chat)")
     elif isinstance(used_openings, str) and used_openings.strip():
         openings_str = used_openings.strip()

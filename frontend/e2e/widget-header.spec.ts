@@ -9,6 +9,25 @@ import { mockApi } from "./mockApi";
 
 test.use({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 760 } });
 
+for (const path of ["/?mode=widget", "/"]) {
+  test(`new chat shows the short multilingual greeting on ${path}`, async ({ page }) => {
+    await mockApi(page);
+    await page.goto(path);
+    if (path === "/") {
+      await expect(page.getByRole("button", { name: /register now/i })).toHaveCount(0);
+      await expect(page.locator(".sru-dock-register-btn")).toHaveAccessibleName("Get guidance");
+      await page.getByRole("button", { name: "Open SRU Buddy AI Assistant" }).click();
+    }
+    const greeting = page.locator(".message-text-bubble.assistant").filter({ visible: true }).first();
+    await expect(greeting.locator(".chat-paragraph")).toHaveText([
+      "Hi! 👋 I'm SRU Buddy,",
+      "your AI companion at a Next-Gen Living and Learning Campus.",
+      "Ask me anything: in English, తెలుగు or हिंदी.",
+    ]);
+    await expect(page.getByText("Quick start").first()).toBeVisible();
+  });
+}
+
 test("widget header has no profile button and the welcome greeting has no copy or rating buttons", async ({ page }) => {
   await mockApi(page, {
     "/api/v1/agent/language-preferences": (route) =>

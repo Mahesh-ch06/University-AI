@@ -211,7 +211,7 @@ def _minimum_cell(program_key: str) -> str:
     return show_percent(t["floor"]) + ("" if t["confirmed"] else " (subject to confirmation)")
 
 
-def rule_text(program_key: str) -> str:
+def rule_text(program_key: str, *, invite_check: bool = True) -> str:
     """The eligibility rule for one programme, from the data file (v4.13.0): qualification, minimum marks (every
     documented minimum when the sources differ), the entrance note, and the closing caveat."""
     prog = fees.load_data()["programs"][program_key]
@@ -227,8 +227,9 @@ def rule_text(program_key: str) -> str:
         lines.append(f"- Minimum marks: {_minimum_cell(program_key)}")
     if t.get("entrance_note"):
         lines.append(f"- Entrance: {t['entrance_note']}")
-    lines += ["", "Final admission depends on document verification and seat availability.",
-              "", "Shall I check yours with your marks?"]
+    lines += ["", "Final admission depends on document verification and seat availability."]
+    if invite_check:
+        lines += ["", "Shall I check yours with your marks?"]
     return "\n".join(lines)
 
 

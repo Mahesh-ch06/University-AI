@@ -220,11 +220,37 @@ def _listing_line() -> str:
     return line + ". Listing makes a student eligible to apply; it is not a loan approval."
 
 
+def reimbursement_only(message: str | None) -> bool:
+    """Separate reimbursement eligibility from borrowing. A combined question keeps both."""
+    from .lingo.normalize import understood
+    text = understood(message or "")
+    return bool(re.search(r"\b(?:reimburs\w*|e[ -]?pass)\b", text, re.I) and not re.search(
+        r"\b(?:loans?|borrow\w*|bank\w*|emi|csis|vidh?ya\s*la\w*|interest|collateral)\b", text, re.I))
+
+
+def reimbursement_guidance(message: str) -> str:
+    fact = _fact(GOV_FACT)
+    portal = re.search(r"https://telanganaepass[.]cgg[.]gov[.]in/", fact.statement) if fact else None
+    pieces = ["I can't confirm that this SRU seat qualifies for government fee reimbursement."]
+    if portal and fact.verification_status == "verified" and fact_service._is_active(fact) and ("telangana" in message.lower()
+            or not re.search(r"\bandhra|\bap\b", message, re.I)):
+        pieces.append(f"For Telangana, check the current ePASS rules at {portal.group()}")
+    if re.search(r"\bandhra|\bap\b", message, re.I):
+        pieces.append("For Andhra Pradesh, check the current state scholarship portal separately.")
+    pieces.append("Check the course, admission route, domicile, category and income criteria before counting on it.")
+    return "\n\n".join(pieces)
+
+
 def turn_note(message: str | None, profile: dict | None = None) -> str | None:
     """The note for a loan / financial-assistance turn: what to answer, shaped by what was asked."""
     if not is_loan_question(message):
         return None
     from .lingo.normalize import understood
+    if reimbursement_only(message):
+        return ("STATE FEE REIMBURSEMENT ONLY. SRU seat coverage is NOT verified. Never promise it. "
+                "Focus on this scheme. Do not redirect to borrowing. Do not collect documents, category or "
+                "income in chat. If needed, ask only which state or route applies, unless already known. "
+                + reimbursement_guidance(message))
     ask = read(understood(message or ""))
     guarantee = terms().get("credit_guarantee_percent")
     guarantee_bit = f"{guarantee}% government-backed credit guarantee to lenders; " if guarantee else ""
@@ -309,5 +335,7 @@ _CHIPS = [
 def chips(message: str | None) -> list[str]:
     """Follow-up chips for a loan turn: the next useful financial questions, never the one just asked."""
     from .lingo.normalize import understood
+    if reimbursement_only(message):
+        return []
     ask = read(understood(message or ""))
     return [label for label, keep in _CHIPS if keep(ask)][:4]

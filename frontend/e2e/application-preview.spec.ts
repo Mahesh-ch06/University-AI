@@ -1,6 +1,6 @@
 /*
  * Online application PREVIEW (frontend only, sample data; src/config/applicationPreview.ts, docs/97): after a fee
- * card the registration offer pops up (50% off the application registration fee), "Register now" walks through
+ * card the registration offer pops up (50% off the application registration fee), "Start application" walks through
  * programme, details, verification and payment to a confirmation, and nothing reaches the server. It is off unless
  * the page is opened with ?apply_preview=1. With APPLY_SHOTS=<dir> it saves screenshots. The API is mocked.
  */
@@ -46,7 +46,7 @@ test("off by default: no pop-up and no Register button after a fee card", async 
   await expect(page.getByText("Here is your personalised fee estimate.").first()).toBeVisible();
   await page.waitForTimeout(1500);
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /Register online/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Preview application/ })).toHaveCount(0);
 });
 
 for (const vp of [
@@ -70,7 +70,7 @@ for (const vp of [
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/apply-offer-${vp.name}.png` });
 
     posts.length = 0;                                               // from here on, the registration alone
-    await dialog.getByRole("button", { name: "Register now" }).click();
+    await dialog.getByRole("button", { name: "Start application" }).click();
     await expect(dialog.getByRole("heading", { name: "Your selected programme" })).toBeVisible();
     await expect(dialog.getByText("Undergraduate · Academic year 2027–28")).toBeVisible();
     await dialog.getByRole("button", { name: "Yes, continue" }).click();
@@ -131,7 +131,7 @@ test("Not now closes the offer; the Register button under the fee card reopens i
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Not now" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  const cta = page.getByRole("button", { name: /Register online/ });
+  const cta = page.getByRole("button", { name: /Preview application/ });
   await expect(cta).toBeVisible();
   if (SHOTS) await cta.screenshot({ path: `${SHOTS}/apply-cta.png` });
   await cta.click();
@@ -144,7 +144,7 @@ test("the form keeps fields 16px and the inputs fit a 320px phone", async ({ pag
   await page.setViewportSize({ width: 320, height: 640 });
   await openChat(page, "&apply_preview=1");
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "Register now" }).click();
+  await dialog.getByRole("button", { name: "Start application" }).click();
   await dialog.getByRole("button", { name: "Yes, continue" }).click();
   await expect(dialog.getByRole("heading", { name: "Your application details" })).toBeVisible();
   const issues = await page.evaluate(() => {

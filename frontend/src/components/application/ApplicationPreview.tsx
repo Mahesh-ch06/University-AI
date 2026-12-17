@@ -4,7 +4,7 @@
  * One dialog: the SRU Buddy offer (50% off the application registration fee), then four short steps
  * (programme, your details, verify mobile, pay) and a confirmation. Every step is a sample: nothing is sent to the
  * server, the CRM or a payment gateway, and each screen says so. Progress is kept for this browser tab, so closing
- * the dialog and tapping "Register online" again continues where the student left off.
+ * the dialog and tapping "Preview application" again continues where the student left off.
  */
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import bundledFeeConfig from "../../data/feeConfig.json";
@@ -274,7 +274,7 @@ export default function ApplicationPreview({ feeCard, from, onClose, onCompleted
               </p>
             )}
             <div className="ap-actions">
-              <button type="button" className="ap-btn ap-primary" onClick={() => go("programme")}>Register now</button>
+              <button type="button" className="ap-btn ap-primary" onClick={() => go("programme")}>Start application</button>
               <button type="button" className="ap-btn ap-text" onClick={close}>Not now</button>
             </div>
           </div>

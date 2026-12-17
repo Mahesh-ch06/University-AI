@@ -47,7 +47,7 @@
  "chat.latest": "लेटेस्ट",
  "chat.error_generic": "कुछ गड़बड़ हो गई। कृपया फिर से कोशिश करें।",
  "chat.status_online": "एडमिशन असिस्टेंट",
- "welcome.text": "SR University में आपका स्वागत है! 👋\nमैं SRU Buddy हूं, Next-Gen Living and Learning Campus में आपका AI साथी।\n\n🏆 Telangana और AP में टॉप प्राइवेट यूनिवर्सिटी\n\nआप किस प्रोग्राम में इंटरेस्टेड हैं? मैं आपको एलिजिबिलिटी, फीस, स्कॉलरशिप और कैंपस लाइफ के बारे में गाइड करूंगा।\n\n🌐 English, हिंदी, तेलुगु या किसी भी भाषा में पूछें।",
+ "welcome.text": "Hi! 👋 मैं SRU Buddy हूं, Next-Gen Living and Learning Campus में आपका AI साथी।\n\nAsk me anything: in English, తెలుగు or हिंदी.",
  "welcome.quick_start": "क्विक स्टार्ट",
  "home_state_form.title": "आइए आपको थोड़ा और जानें",
  "home_state_form.subtitle": "पर्सनलाइज्ड हॉस्टल सहायता",
