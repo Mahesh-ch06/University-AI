@@ -1,5 +1,7 @@
 """Async SQLAlchemy engine and session factory."""
 
+from sqlalchemy.engine import make_url
+
 try:
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 except ImportError:
@@ -7,6 +9,7 @@ except ImportError:
     from sqlalchemy.orm import sessionmaker as async_sessionmaker
 
 from app.config import settings
+
 
 def get_database_url() -> str:
     url = (settings.DATABASE_URL or "").strip().strip('"').strip("'")
@@ -25,24 +28,34 @@ def alembic_database_url() -> str:
     return get_database_url().replace("%", "%%")
 
 
-_db_url = get_database_url()
-_connect_args = {}
-if ":6543" in _db_url:
-    _connect_args["prepared_statement_cache_size"] = 0
-elif _db_url.startswith("sqlite"):
-    _connect_args["check_same_thread"] = False
+def _build_engine(database_url: str):
+    url = make_url(database_url)
+    connect_args = {}
+    pool_size, max_overflow = 10, 20
+    if url.get_backend_name() == "postgresql":
+        if url.port == 6543:
+            connect_args["prepared_statement_cache_size"] = 0
+        elif url.port in (None, 5432) and (url.host or "").lower().rstrip(".").endswith(".pooler.supabase.com"):
+            # Session mode holds a server slot even when our connection is idle.
+            # Two workers plus two draining during a rollout share 15 slots (docs/91).
+            pool_size, max_overflow = 3, 0
+    elif url.get_backend_name() == "sqlite":
+        connect_args["check_same_thread"] = False
 
-try:
-    engine = create_async_engine(
-        _db_url,
+    return create_async_engine(
+        url,
         echo=settings.APP_DEBUG,
         pool_pre_ping=True,
-        pool_size=10,
-        max_overflow=20,
+        pool_size=pool_size,
+        max_overflow=max_overflow,
         pool_timeout=30,
         pool_recycle=1800,
-        connect_args=_connect_args,
+        connect_args=connect_args,
     )
+
+
+try:
+    engine = _build_engine(get_database_url())
     async_session_factory = async_sessionmaker(
         engine,
         class_=AsyncSession,
