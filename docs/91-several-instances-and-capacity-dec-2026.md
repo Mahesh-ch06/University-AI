@@ -79,6 +79,22 @@ edit/reply snapshots, chat settings (re-read from the database every few seconds
 content). Per-instance and fine: the Gemini key ring's rate-limit memory and the 40-turn gate (so the total is
 40 × instances, against one shared Gemini quota).
 
+## Database connections during rollouts (17 Dec 2026)
+
+During a rollout a student could see an answer but lose it on refresh. The Supabase session pooler
+reported `EMAXCONNSESSION` when the app tried to save turns. Each worker could keep 10 connections open
+and open 20 more. Idle sessions also count toward the 15-client limit.
+
+For Supabase session endpoints (`*.pooler.supabase.com`, PostgreSQL default port 5432), each worker now
+reuses up to three connections with no overflow. Additional work queues for up to 30 seconds. Two
+single-worker instances use at most six slots. With two old instances draining, all four workers use
+at most 12, leaving three slots for migrations and other clients. Direct connections and transaction
+pooling on port 6543 keep their previous limits.
+
+Before increasing the worker or instance count, recalculate the peak including draining workers and
+other clients. After deployment, send two messages, reload the chat, check both answers and inspect
+the backend logs for `EMAXCONNSESSION` and pool timeouts.
+
 ## How to run two or more instances
 
 1. Set `AGENT_LOCAL_CACHE=false` on the backend and deploy. Check a few chats (memory, edit, reply, fee card).
