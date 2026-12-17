@@ -8,6 +8,7 @@
 //    English when the browser refuses the language.
 // 6. Browser errors become short, plain reasons.
 import assert from "node:assert/strict";
+import { mock } from "node:test";
 import { createVoiceTyping, joinDictation, speechLangFor, transcriptOf } from "../src/utils/voiceTyping.ts";
 
 let passed = 0;
@@ -19,7 +20,9 @@ const eq = (a, b, label) => {
   assert.deepEqual(a, b, label);
   passed++;
 };
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Control the silence timer and final-result grace period independently. A real
+// 80 ms wait races the end of two consecutive 40 ms timers on a busy runner.
+mock.timers.enable({ apis: ["setTimeout"] });
 
 /** A stand-in for the browser's SpeechRecognition that the test drives by hand. */
 class FakeRecognition {
@@ -117,9 +120,13 @@ eq(speechLangFor("bho"), "en-IN", "unsupported language listens in English");
   ok(r.continuous, "computers keep listening through pauses");
   r.say([["what is the", true], [" placement record", false]]);
   eq(state.text, "what is the placement record", "finished and in-progress phrases in order");
-  await sleep(80);
+  mock.timers.tick(39);
+  ok(!r.stopped, "a short pause keeps listening");
+  mock.timers.tick(1);
   ok(r.stopped, "a silence stops listening");
   eq(state.listening, [true, false], "button back to the mic at once");
+  mock.timers.tick(39);
+  eq(state.ended, 0, "the final phrase can still arrive during the grace period");
   r.say([["what is the", true], [" placement record of CSE", true]]); // the last words arrive after stop
   r.end();
   eq(state.text, "what is the placement record of CSE", "the last words after stop are kept");
@@ -133,9 +140,11 @@ eq(speechLangFor("bho"), "en-IN", "unsupported language listens in English");
   voice.stop();
   ok(last().stopped, "tap stops");
   ok(!voice.isListening(), "not listening after the tap");
-  await sleep(60); // no end event
+  mock.timers.tick(30); // no end event
   eq(state.text, "hostel in time", "the words heard stay when the end event never comes");
   eq(state.ended, 1, "finished anyway");
+  last().say([["unrelated late result", true]]);
+  eq(state.text, "hostel in time", "a result after the grace period is ignored");
 }
 
 // --- 4: typing / sending cancels; late results are ignored -------------------------------------------------------
@@ -215,7 +224,7 @@ for (const [code, mapped] of [["not-allowed", "blocked"], ["service-not-allowed"
 {
   const { voice, state } = setup({ noSpeechMs: 30 });
   voice.start("en-IN");
-  await sleep(60);
+  mock.timers.tick(30);
   eq(state.errors, ["no_speech"], "nothing heard: a hint, and it stops");
   ok(last().stopped, "stopped after hearing nothing");
 }
@@ -242,4 +251,5 @@ for (const [code, mapped] of [["not-allowed", "blocked"], ["service-not-allowed"
   ok(voice.start("en-IN") === false && errors[0] === "failed" && states.length === 0, "a refused start is reported, not shown as listening");
 }
 
+mock.timers.reset();
 console.log(`voice typing: ${passed} checks passed`);
