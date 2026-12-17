@@ -68,6 +68,22 @@ def test_the_handbook_fingerprint_is_written_beside_the_index_it_describes(volum
     assert asyncio.run(auto_seed.refresh_handbook_if_changed()) is False     # unchanged: no second refresh
 
 
+def test_render_startup_skips_automatic_handbook_reindex(monkeypatch):
+    monkeypatch.setenv("RENDER", "true")
+    monkeypatch.delenv("CHROMA_AUTO_INDEX_HANDBOOK_ON_RENDER", raising=False)
+    monkeypatch.setattr(auto_seed, "_fingerprint_file", lambda: pytest.fail("must not inspect or reindex Chroma"))
+
+    assert auto_seed._should_auto_index_handbook() is False
+    assert asyncio.run(auto_seed.refresh_handbook_if_changed()) is False
+
+
+def test_render_handbook_indexing_can_be_explicitly_enabled(monkeypatch):
+    monkeypatch.setenv("RENDER", "true")
+    monkeypatch.setenv("CHROMA_AUTO_INDEX_HANDBOOK_ON_RENDER", "true")
+
+    assert auto_seed._should_auto_index_handbook() is True
+
+
 def test_a_relative_setting_keeps_finding_the_bundled_index(monkeypatch):
     monkeypatch.setattr(settings, "CHROMA_PERSIST_DIR", "./chroma_data")
     assert chroma.persist_dir().resolve() == BUNDLED.resolve()

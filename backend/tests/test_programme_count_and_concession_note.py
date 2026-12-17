@@ -116,3 +116,72 @@ def test_concession_effect_says_when_it_also_counts_an_estimated_scholarship():
 
     st_passed = {"program": "btech_cse", "scholarship": "yes", "hostel": "none"}
     assert fee_journey._concession_effect(st_passed, _PASSED) is None    # nothing pending: no change to show
+
+
+# ---- 3. "how many courses / branches?" in any language (15 Dec 2026) -----------------------------------------
+# "clg lo enni branches unay" was left to the model, which answered "total 21" (the UG count). The count question
+# is now answered in code with the fee card's numbers, whatever the language.
+_COUNT_QUESTIONS = [
+    "clg lo enni branches unay", "Clg lo eni branch unayi", "SRU lo enni courses unnayi?", "kitne courses hai",
+    "evlo courses iruku", "ఎన్ని కోర్సులు ఉన్నాయి", "कितने कोर्स हैं", "how many courses are there?",
+    "How many courses are available?", "how many programs do you offer", "total number of programmes",
+    "how many branches in sru",
+]
+_NOT_COUNT_QUESTIONS = [
+    "how many seats in CSE", "how many years is btech", "how many B.Tech branches", "course fee entha",
+    "hostel fee entha", "how many clubs", "how many students", "how many courses have placements",
+    "how many semesters", "tell me about courses", "enni courses ki scholarship undi", "courses ela apply cheyali",
+]
+
+
+@pytest.mark.parametrize("message", _COUNT_QUESTIONS)
+def test_count_question_in_any_language_is_recognised(message):
+    assert dialogue.asks_programme_count(message)
+
+
+@pytest.mark.parametrize("message", _NOT_COUNT_QUESTIONS)
+def test_other_counts_and_topics_are_not_taken_as_the_programme_count(message):
+    assert not dialogue.asks_programme_count(message)
+
+
+@pytest.mark.parametrize("message", ["clg lo enni branches unay", "kitne courses hai", "ఎన్ని కోర్సులు ఉన్నాయి"])
+def test_count_question_gets_the_total_first(message):
+    counts = card_service.programme_counts()
+    out = dialogue.decide(message, {}, {})
+    assert out and out["kind"] == "reply"
+    assert f"**{counts['total']} programmes**" in out["text"]
+    assert f"{counts['levels']['ug']['count']}" in out["text"] and f"{counts['levels']['pg']['count']}" in out["text"]
+    assert out["cards"][0]["type"] == "counsellor_choice"
+    assert out["state"]["step"] == "explore_level"
+
+
+def test_branches_question_also_gives_the_btech_count_without_replacing_the_total():
+    counts = card_service.programme_counts()
+    btech = next(a["count"] for a in counts["levels"]["ug"]["areas"] if a["label"] == "Engineering (B.Tech)")
+    out = dialogue.decide("clg lo enni branches unay", {}, {}, name="Kiran")
+    assert out["text"].startswith(f"Sure, Kiran! SR University's {counts['academic_year']} fee card lists "
+                                  f"**{counts['total']} programmes**")
+    assert f"({btech} of them B.Tech branches)" in out["text"]
+    assert len(out["text"]) <= 220
+
+
+def test_count_question_for_one_level_lists_that_level():
+    counts = card_service.programme_counts()["levels"]["pg"]
+    out = dialogue.decide("PG lo enni courses unnayi", {}, {})
+    assert out["cards"][0]["type"] == "programme_catalogue" and out["cards"][0]["level"] == "pg"
+    assert f"**{counts['count']} postgraduate programmes**" in out["text"]
+
+
+async def test_count_question_through_the_agent_needs_no_model_turn():
+    from tests.test_v411_fee_evaluation_agent import CountingModel
+    from app.sru_agent import agent, memory
+    import uuid
+    model = CountingModel()
+    sid = f"t-count-{uuid.uuid4().hex[:10]}"
+    await memory.update_profile(sid, name="Kiran Rao", phone="9876511111", welcome_actions_shown=True)
+    import unittest.mock as um
+    with um.patch.object(agent, "get_client", lambda *a, **k: model):
+        done = [ev async for ev in agent.run_agent("clg lo enni branches unay", sid, None, client=None)][-1]
+    counts = card_service.programme_counts()
+    assert f"**{counts['total']} programmes**" in done["answer"]
+    assert "21 total" not in done["answer"].lower()

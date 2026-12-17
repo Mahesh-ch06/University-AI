@@ -52,13 +52,12 @@ class TestRetrieveWithEmbedding:
         """Build a RAGService with all external deps mocked."""
         from app.config import settings  # noqa: F401  — loaded for side-effects
 
-        with patch("app.db.chroma.get_chroma_client") as mock_gc:
-            chroma_client = _make_chroma_client(chroma_collection)
-            mock_gc.return_value = chroma_client
-
+        chroma_client = _make_chroma_client(chroma_collection)
+        with patch("app.db.chroma.get_chroma_client", return_value=chroma_client):
             from app.services.rag_service import RAGService
             llm = MagicMock()
             service = RAGService(llm_provider=llm, embedding_provider=embedding_provider)
+        service._chroma_client = chroma_client
         return service
 
     def test_returns_tuple_of_chunks_and_embedding(self):
