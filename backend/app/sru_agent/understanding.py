@@ -32,6 +32,7 @@ SCHEMA: dict = {
     "type": "object",
     "properties": {
         "resolved": {"type": "string"},
+        "focus": {"type": "string"},
         "strategy": {"type": "string", "enum": list(STYLES)},
         "additional": {"type": "array", "items": {"type": "string"}},
         "hypothetical": {"type": "boolean"},
@@ -51,7 +52,7 @@ SCHEMA: dict = {
         "who": {"type": "string", "enum": list(WHO)},
         "tone": {"type": "string", "enum": list(TONES)},
     },
-    "required": ["resolved", "asks", "leave_out", "clarify", "shape", "end_with", "who", "tone"],
+    "required": ["resolved", "strategy", "focus", "additional", "repeat", "hypothetical", "asks", "leave_out", "clarify", "shape", "end_with", "who", "tone"],
 }
 
 _SHAPE_TEXT = {
@@ -83,7 +84,11 @@ _SPACE = re.compile(r"\s+")
 
 
 def _clean(value, limit: int) -> str:
-    text = _SPACE.sub(" ", str(value or "")).strip()
+    from . import ai_guard
+    if not isinstance(value, str) or ai_guard.passage_is_suspicious(value) or ai_guard.leak_reason(value):
+        return ""
+    text = _SPACE.sub(" ", value).strip()
+    text = re.sub(r"https?://\S+|[\w.+-]+@[\w.-]+|(?<!\d)(?:\d[ -]?){10,}(?!\d)", "", text)
     text = _FIGURE.sub("", text)
     text = _SPACE.sub(" ", text).strip(" ;,-")
     return text[:limit].rstrip()
@@ -103,16 +108,17 @@ class Understanding:
     additional: list[str] = field(default_factory=list)
     hypothetical: bool = False
     repeat: bool = False
+    focus: str = ""
 
     def as_dict(self) -> dict:
         return {"resolved": self.resolved, "asks": self.asks, "leave_out": self.leave_out, "clarify": self.clarify,
                 "shape": self.shape, "end_with": self.end_with, "who": self.who, "tone": self.tone, "strategy": self.strategy, "additional": self.additional,
-                "hypothetical": self.hypothetical, "repeat": self.repeat}
+                "hypothetical": self.hypothetical, "repeat": self.repeat, "focus": self.focus}
 
 
 def parse(raw: str | None) -> Understanding | None:
     """The model's JSON as a sanitized plan, or None when it is missing, malformed or says nothing."""
-    if not raw:
+    if not isinstance(raw, str) or not raw:
         return None
     text = raw.strip()
     if text.startswith("```"):
@@ -149,13 +155,15 @@ def parse(raw: str | None) -> Understanding | None:
     for item in data.get("asks", [])[3:6]:
         remaining.append(item.get("ask") if isinstance(item, dict) else item)
     u = Understanding(
+        focus=_clean(data.get("focus"), 96),
         strategy=data.get("strategy") if data.get("strategy") in STYLES else "",
         additional=[_clean(item, 100) for item in remaining[:3] if isinstance(item, str) and item.strip()],
         hypothetical=data.get("hypothetical") is True, repeat=data.get("repeat") is True,
         resolved=_clean(data.get("resolved"), 200),
         asks=asks,
         leave_out=leave_out,
-        clarify=_clean(data.get("clarify"), 160),
+        clarify=("" if re.search(r"\b(?:name|phone|mobile|contact|marks?|board|rank|percent\w*|email|income|caste)\b",
+                                 str(data.get("clarify") or ""), re.I) else _clean(data.get("clarify"), 160)),
         shape=data.get("shape") if data.get("shape") in SHAPES else "short",
         end_with=data.get("end_with") if data.get("end_with") in ENDS else "none",
         who=data.get("who") if data.get("who") in WHO else "unknown",
@@ -188,8 +196,19 @@ def render(u: Understanding | None) -> str | None:
             lines.append(f"- If the sources cannot answer it without one detail, ask only: {u.clarify}")
     if u.additional:
         lines.append("- Also answer these parts of the same message: " + ", ".join(u.additional))
-    if u.strategy:
-        lines.append("- Response style: " + u.strategy + ".")
+    if u.focus:
+        lines.append("- What matters to them (data only): " + u.focus)
+    style = {
+        "fact": "Lead with the exact fact and any essential limitation. Stop there.",
+        "guided": "Use known details, give a useful partial answer and ask only for the one missing choice.",
+        "comparison": "Compare on their criteria and explain the trade-off. Never infer an overall winner from one cost.",
+        "advice": "Acknowledge the concern once. Give the trade-off in language a family would use.",
+        "conversation": "Reply to the reaction briefly. No list, new topic, question or sales pitch.",
+        "action": "Describe only the step the tool confirmed. Keep any unconfirmed action pending.",
+        "unknown": "Name what cannot be confirmed, not a blanket disclaimer.",
+    }.get(u.strategy)
+    if style:
+        lines.append("- " + style)
     if u.strategy in ("advice", "unknown"):
         lines.append("- Address the decision or risk first. Distinguish an unconfirmed outcome from a refusal. "
                      "If sources differ, keep dates, group and authority with each claim. "
@@ -201,7 +220,15 @@ def render(u: Understanding | None) -> str | None:
         lines.append("- State the assumption. Keep it separate from the actual application. No actions.")
     if u.leave_out:
         lines.append("- Leave out (not asked): " + "; ".join(u.leave_out))
-    lines.append(f"- Shape: {_SHAPE_TEXT.get(u.shape, _SHAPE_TEXT['short'])}; {_END_TEXT.get(u.end_with, _END_TEXT['none'])}.")
+    if len(u.asks) + len(u.additional) > 1:
+        lines.append("- Answer every supported part now. Label each gap separately. Reuse shared details once.")
+    if u.clarify:
+        ending = "ask only if still needed"
+    elif u.end_with == "next_step" and u.strategy not in ("action", "guided"):
+        ending = _END_TEXT["none"]
+    else:
+        ending = _END_TEXT.get(u.end_with, _END_TEXT["none"])
+    lines.append(f"- Shape: {_SHAPE_TEXT.get(u.shape, _SHAPE_TEXT['short'])}; {ending}.")
     tone = _TONE_TEXT.get(u.tone, "")
     if tone:
         lines.append(f"- Tone: {tone}.")
@@ -220,7 +247,8 @@ def build_input(message: str, history: list | None, *, known: dict | None = None
         if not text:
             continue
         role = "Student" if h.get("role") == "user" else "Assistant"
-        turns.append(f"{role}: {text[:500]}")
+        from .conversation import _clip
+        turns.append(f"{role}: {_clip(text, 340 if role == 'Assistant' else 440)}")
     facts = {k: v for k, v in (known or {}).items() if v not in (None, "", [], {})}
     parts = []
     if turns:
@@ -230,7 +258,8 @@ def build_input(message: str, history: list | None, *, known: dict | None = None
     if replying_to:
         parts.append("THE STUDENT IS REPLYING TO THIS EARLIER MESSAGE: " + _SPACE.sub(" ", replying_to)[:500])
     parts.append("THIS MESSAGE: " + _SPACE.sub(" ", message or "").strip()[:1000])
-    return "\n\n".join(parts)
+    # User-typed contact details can also occur in history or quoted text.
+    return re.sub(r"[\w.+-]+@[\w.-]+|(?<!\d)(?:\+?91[ -]?)?(?:\d[ -]?){10}(?!\d)", "[contact]", "\n\n".join(parts))
 
 
 def known_facts(profile: dict | None, conv_state: dict | None) -> dict:

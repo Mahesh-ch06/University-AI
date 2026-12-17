@@ -1,0 +1,371 @@
+"""Narrow, read-only questions that otherwise look like a course or fee selection.
+
+Do not change applicant state, consume a confirmation or calculate a price here.
+A compound request requires coverage of every part before taking this shortcut.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+from . import conversation, education_loans, fact_service, fee_intake, fees, guidance, programme_catalogue, quick_facts
+
+_CAMPUS = "01_campus_life_and_facilities.md"
+_HOSTEL = "04_hostels_rules_and_discipline_code.md"
+_CAREERS = "05_career_and_placement_policy.md"
+_CURRICULUM = "06_curricula_and_course_structures.md"
+_VERIFIED = "09_verified_sru_facts.md"
+_ACADEMIC = "02_academic_regulations_and_examinations.md"
+_FEES = "08_admissions_fees_scholarships_and_eligibility.md"
+_INTERNATIONAL = "17_international_engineering_programme_iep_2026.md"
+_SCHEME = re.compile(r"(?:check (?:my )?)?pm[ -]?vidya[ -]?la(?:x|ksh)mi eligibility[?.! ]*", re.I)
+_FEES_WORD = re.compile(r"\b(?:fees?|cost|tuition|price|payable|charges?)\b", re.I)
+_PHD = re.compile(r"\b(?:[a-z]{2,8})?ph\.?\s*d\.?(?=\b|program|parttime|fulltime|fee)|\bdoctorate\b", re.I)
+_COURSE = re.compile(r"\b(?:[bm]\.?\s*tech|bba|mba|mca|bca|[bm]\.?\s*sc|ug|pg)\b", re.I)
+_ACTION = re.compile(r"\b(?:call ?back|call me|register|apply|book|cancel|remove|add|change|switch|"
+                     r"concessions?|scholarships?|refunds?|discounts?|marksheet|rank|compare)\b|[%₹@]", re.I)
+
+
+@dataclass(frozen=True)
+class Reply:
+    text: str
+    sources: tuple[dict, ...] = ()
+    localised: bool = False
+
+
+def _source(document: str, title: str) -> dict:
+    return {"document_id": document, "title": title}
+
+
+def _scheme() -> Reply:
+    fact = education_loans._fact(education_loans.PM_FACT)
+    if fact and fact.verification_status == "verified" and fact_service._is_active(fact):
+        meta = fact.metadata or {}
+        listed = any(item.get("status") == "verified" for item in meta.get("qhei_listings", []))
+        if listed and (meta.get("scheme_terms") or {}).get("merit_admission_only"):
+            return Reply("SR University is listed for **PM-Vidyalaxmi**. The key question is how you got your seat. "
+                         "The scheme requires merit-based admission. Check the admission route on your allotment "
+                         "letter with the portal and bank. The bank decides whether to approve the loan.",
+                         (_source(education_loans.PM_FACT, "PM-Vidyalaxmi eligibility"),))
+    return Reply("I can't verify the current PM-Vidyalaxmi criteria. Check the institution list and the "
+                 "admission route on your allotment letter with the scheme portal and your bank.")
+
+
+def _routes() -> Reply:
+    line = " ".join(quick_facts._lines(_CAMPUS, "**Routes**")[:1])
+    routes = re.search(r"Operates (.+?) covering .*?tri-cities \(([^)]+)\) and neighboring towns: ([^.]+)\.", line)
+    if not routes:
+        return Reply("I can't confirm the current bus routes. Ask the transport office for the nearest pickup "
+                     "point and return time for your locality.")
+    days, cities, towns = routes.groups()
+    return Reply(f"SRU buses run **{days}**. The listed routes cover {cities}, {towns}. "
+                 "For any other town, service is unconfirmed. Ask the transport office for the closest "
+                 "boarding point and return time before planning your commute.",
+                 (_source(_CAMPUS, "Campus transport routes"),))
+
+
+def _course_list(text: str) -> Reply | None:
+    """Resolve every item against the current catalogue, without choosing one for the applicant."""
+    if not programme_catalogue.is_availability_question(text):
+        return None
+    items = [part.strip() for part in re.split(r"\s*,\s*(?:(?:or|and)\s+)?|\s+(?:or|and)\s+", text) if part.strip()]
+    if not 2 <= len(items) <= conversation.MAX_ASKS:
+        return None
+    policy = fees.load_data()
+    if not policy.get("verified"):
+        return None
+    listed, missing = [], []
+    for item in items:
+        miss = programme_catalogue.not_on_card(item)
+        if miss:
+            missing.append(miss.label)
+            continue
+        hit = programme_catalogue.offered(item)
+        if not hit or len(hit.keys) != 1 or hit.unlisted_alias or hit.spec_miss or hit.specialisation:
+            return None
+        listed.append(programme_catalogue.chip_name(hit.keys[0]))
+    lines = []
+    if listed:
+        lines.append(f"SRU’s {policy['academic_year']} fee card lists {programme_catalogue.join_names(listed)}.")
+    if missing:
+        lines.append(f"I couldn't find {programme_catalogue.join_names(missing)} on the "
+                     f"{policy['academic_year']} fee card. Check current availability with Admissions before applying.")
+    return Reply(" ".join(lines), (_source(policy["policy_id"], policy["source"]),))
+
+
+def _degree_followup(text: str, previous: str) -> Reply | None:
+    """A bare branch name can name both a UG and a PG course."""
+    if not re.fullmatch(r"[a-z ]{2,32}[?.!]?", text) or not re.search(r"\bm\.?\s*tech\b", previous, re.I):
+        return None
+    key = fees.find_program(text)
+    if not key or not key.startswith("btech_"):
+        return None
+    branch = text.strip(" !?.")
+    aliases = fees.load_data()["programs"][key].get("aliases", [])
+    if branch not in aliases or re.search(r"\bb\s*tech\b", branch):
+        return None
+    return Reply("Are you continuing with **M.Tech**, or switching to **B.Tech**? "
+                 "The tuition and eligibility rules depend on the degree.")
+
+
+def _campus_detail(text: str, previous: str) -> Reply | None:
+    """Use the scope of each handbook section. A later change to the handbook must fail closed."""
+    if re.search(r"\b(?:fees?|cost|tuition|prices?|charges?|refund|payment|call|call[- ]?back|contact|phone|register|cancel|book|"
+                 r"apply now|scholarship|compare|bus|transport|application|marks|rank|rent|eligibility|documents?)\b|[%₹@]", text):
+        return None
+    if re.search(r"\bout[- ]?pass(?:es)?\b", text):
+        if re.search(r"\b(?:menu|meals?|gym|wi-?fi|mess|curfew|rules|visitors?|guests?)\b", text):
+            return None
+        if re.search(r"\b(?:issue|error|password|reset|forgot|broken|submit for me)\b", text):
+            return None
+        line = " ".join(quick_facts._lines(_HOSTEL, "**Out-Pass Procedure**"))
+        rules = " ".join(quick_facts._lines(_VERIFIED, "**Out-Pass Policy**"))
+        if all(word in line for word in ("Sruniv", "SMS", "parents/guardians", "permission")):
+            reply = ("Request an out-pass on the **Sruniv portal**. Your parent or guardian gets an SMS "
+                     "to verify the request and give permission.")
+            sources = [_source(_HOSTEL, "Hostel out-pass procedure")]
+            if all(word in rules for word in ("warden approval", "parental consent", "overnight")):
+                reply += " For an overnight stay, you also need the warden’s approval."
+                sources.append(_source(_VERIFIED, "Overnight leave policy"))
+            if re.search(r"festival|holiday|deadline|timing|cut[- ]?off|how long|when", text):
+                reply += " I can’t confirm the deadline for your dates. Check it with the warden before booking travel."
+            return Reply(reply, tuple(sources))
+    if re.search(r"\b(?:menu|menus|non[- ]?veg(?:etarian)?|vegetarian)\b", text) and re.search(
+            r"\b(?:mess|hostels?|food|meals?|lunch)\b", text + " " + previous, re.I):
+        menu = " ".join(quick_facts._lines(_HOSTEL, "**Healthy & Hygienic Food**"))
+        if "vegetarian and non-vegetarian menus" in menu:
+            lunch = " ".join(quick_facts._lines(_HOSTEL, "**Lunch**"))
+            sample = re.search(r"meal, ([^|]+)\|", lunch)
+            if re.search(r"non[- ]?veg|daily|every day|how often", text):
+                reply = ("The hostel offers non-vegetarian meals, but I can’t confirm which days they’re served. "
+                         "Ask the mess supervisor for this week’s veg and non-veg schedule.")
+            elif re.search(r"week|today|tomorrow|current|tonight", text):
+                reply = ("I don’t have the current mess menu. The hostel offers both veg and non-veg food. "
+                         "The mess supervisor can share the dated meal plan for your block.")
+            else:
+                reply = "The hostel serves both vegetarian and non-vegetarian meals."
+                if sample:
+                    reply += f" A typical lunch includes {sample[1].strip()}."
+                reply += " The exact menu can vary by day."
+            return Reply(reply, (_source(_HOSTEL, "Hostel meals"),))
+    if re.search(r"\bguest[- ]?house\b", text) and re.search(r"parents?|visitors?|overnight|stay", text):
+        return Reply("I can’t confirm overnight guest-house stays for visitors. Before your family travels, "
+                     "ask campus reception about rooms for your dates, check-in rules and charges.")
+    grouping = r"\b(?:star batches|star batch|performance[- ]based (?:batches|groups)|(?:divid\w*|group\w*|split|sorted)"
+    grouping += r".{0,42}(?:batch|performanc|merit)|batches.{0,36}(?:marks|performance|merit))"
+    follow = re.fullmatch(r"(?:for |during |i mean )?(?:campus )?placements?[ .?!]*", text)
+    if re.search(grouping, text) or (follow and re.search(grouping, previous, re.I)):
+        if "placement" not in text:
+            if re.search(grouping, previous, re.I):
+                return Reply("I can’t confirm performance-based grouping. Is your concern whether a student "
+                             "could miss out on placement training or company interviews?")
+            return Reply("I can’t verify an SRU rule that groups students by performance into ‘star batches’. "
+                         "Do you mean regular classes, placement training or who can attend recruitment drives?")
+        criteria = " ".join(quick_facts._lines(_CAREERS, "general campus placements", "Top Recruiters Placement Drives"))
+        minimums = re.findall(r"CGPA of ([\d.]+) ", criteria)
+        if len(minimums) == 2 and criteria.count("no active backlogs") == 2:
+            return Reply("I can’t verify separate training batches. For placement drives, the policy lists "
+                         f"**{minimums[0]} CGPA** for general drives and **{minimums[1]}** for top recruiters, "
+                         "with no active backlogs. Other conditions apply too. Ask the placement cell whether "
+                         "a training group affects which drives you can attend.",
+                         (_source(_CAREERS, "Placement eligibility"),))
+    return None
+
+
+def _policy_detail(text: str, previous: str) -> Reply | None:
+    if re.search(r"\b(?:book|register|call|cancel|apply now|change|remove|edit|submit|refund|add|pay now)\b|[₹@]", text):
+        return None
+    if (re.search(r"\b(?:registration|application) fees?\b", text)
+            and re.search(r"discount|waiver|debit card|off\b", text)
+            and not re.search(r"hostel|tuition|scholarship|exam", text)):
+        return Reply("I can’t confirm a discount on the application fee. Before paying, check the amount "
+                     "shown at checkout and whether the offer applies to your payment method. "
+                     "A tuition scholarship is separate.")
+    if re.fullmatch(r"(?:can i get |does sru (?:have|offer) |is there |what about )?(?:a )?"
+                    r"(?:100\s*%|full) (?:tuition )?scholarship(?: at sru)?[?.! ]*", text):
+        data = fees.load_data()
+        offer = next((item for item in fees.special_scholarships()
+                      if item.get("rule", {}).get("tuition_scholarship_percent") == 100
+                      and item.get("rule", {}).get("exam") == "jee_main_rank"), None)
+        if offer and data.get("verified"):
+            return Reply(f"The {data['academic_year']} fee card lists the **{offer['name']}** for {offer['who']}. "
+                         "It covers 100% of tuition only. Other charges still apply. Do you have a JEE Main rank?",
+                         (_source(data["policy_id"], data["source"]),))
+    if re.search(r"\b(?:fee|fees|tuition|scholarship|eligibility|placement|hostel|rank|marks|syllabus)\b|%", text):
+        return None
+    year = re.search(r"\b(20\d{2})(?:[-–/]\d{2,4})?\b", text)
+    intake = re.compile(r"\b(?:admissions?|applications?|intake|apply)\b.*\b(?:open|closed?|available|still|deadline|20\d\d)\b", re.I)
+    correction = re.fullmatch(r"(?:i (?:meant|mean) )?(?:the year |for )?20\d{2}[ ?.]*", text)
+    if year and (intake.search(text) or (correction and intake.search(previous))):
+        policy = fees.load_data()
+        if policy.get("verified"):
+            note = ("A fee card alone doesn’t confirm the deadline." if correction else
+                    f"The fee card I can check covers **{policy['academic_year']}**.")
+            return Reply(f"I can’t verify whether the **{year[0]} intake** is open. {note} "
+                         "Check the application portal for your programme’s closing date and whether "
+                         "it still accepts submissions for that intake.",
+                         (_source(policy["policy_id"], policy["source"]),))
+    code = re.fullmatch(r"(?:what is |tell me about |course code )?([0-9]{2}[a-z]{2,4}\d{3}[a-z]{2}\d{3})[ ?.]*", text)
+    if code:
+        tag = code[1].upper()
+        for line in quick_facts._lines(_CURRICULUM, tag):
+            title = re.search(r"([^,:*]+?)\s*\(`" + tag + r"`\)", line)
+            if title:
+                return Reply(f"**{tag}** is the course code for **{title[1].strip()}**.",
+                             (_source(_CURRICULUM, "Curriculum course codes"),))
+    return None
+
+
+_FALLBACK_ROMAN = {
+    "te": ("US ki vellalekapothe SRU lo regular course ki maarochho ledo nenu confirm cheyyalenu. "
+           "Mee credits enni count avuthayi, inka enni semesters chadavali, fees lo entha theda untundo "
+           "IEP Admissions ni raathapoorvakanga adagandi."),
+    "hi": ("Agar aap US nahi ja paaye, toh SRU mein regular course mein shift kar paayenge ya nahi, "
+           "yeh confirm nahi hai. IEP Admissions se likhit mein poochhiye ki kitne credits maane jaayenge, "
+           "kitne semesters baaki rahenge aur fees mein kitna farq padega."),
+    "mr": ("US la jaata aala nahi tar SRU madhye regular course la badal karta yeil ka, he nakki saangta yet nahi. "
+           "Kiti credits graahya dhartil, kiti semesters baaki rahtil aani fees madhye kiti farak padel, "
+           "he IEP Admissions kadun lekhi vichara."),
+}
+
+
+def _one(text: str, previous: str, *, roman: str = "") -> Reply | None:
+    if _SCHEME.fullmatch(text):
+        return _scheme()
+    detail = _policy_detail(text, previous) or _campus_detail(text, previous)
+    if detail:
+        return detail
+    if fee_intake.ambiguous_exam_score(text):
+        return Reply("Did you mean your Intermediate percentage or your EAPCET result? "
+                     "For EAPCET, please share the rank so I can use the right figure.")
+    if _ACTION.search(text):
+        return None
+    if re.search(r"\b(?:hostels?|placement\w*|syllabus|library|part[- ]?time job|accommodation|campus visit)\b", text):
+        return None
+    if re.search(r"\b(?:offers?|available|have)\b", text) and ("," in text or re.search(r"\b(?:or|and)\b", text)):
+        courses = _course_list(text)
+        if courses:
+            return courses
+    money = _FEES_WORD.search(text)
+    if re.search(r"\b(?:bus(?:es)?|transport)\b", text) and not money and re.search(
+            r"\b(?:routes?|cover\w*|serve\w*|from|come|reach|to|via|available|run|pick[ -]?up)\b", text):
+        if re.search(r"\b(?:railway|airport|station|public|rtc|city bus|how (?:to|do i) reach)\b", text):
+            return None
+        return _routes()
+    if not money and re.search(r"\b(?:medium of (?:instruction|teaching|education|exam\w*)|"
+                               r"(?:telugu|hindi|english|marathi) medium|language of instruction|"
+                               r"(?:taught|teach\w*|instruction|lectures?|classes) (?:strictly |only )?in "
+                               r"(?:english|telugu|hindi|marathi|which language))\b", text):
+        line = " ".join(quick_facts._lines(_ACADEMIC, "**Medium of Instruction & Examination**")[:1])
+        medium = quick_facts._num(r"\*\*:\s*([a-zA-Z ]+)\.", line)
+        if medium:
+            return Reply(f"SRU lists **{medium}** as the language for both classes and exams.",
+                         (_source(_ACADEMIC, "Medium of instruction and examination"),))
+        return Reply("I can't verify the teaching language. Check the medium for both lectures and exams with the department.")
+    if re.search(r"\b(?:pay(?:ment|ing|s)?|accept\w*)\b", text) and re.search(
+            r"\b(?:crypto(?:currency|currencies)?|bitcoin|usd|(?:us )?dollars?|foreign currenc\w*|euros?)\b", text):
+        line = " ".join(quick_facts._lines(_FEES, "**Currency:**")[:1])
+        listed = "Indian Rupees" in line
+        return Reply(("SRU lists fees in **Indian rupees**. " if listed else "") +
+                     "I can't confirm that payment method. Check the accepted currency and payment channel "
+                     "with the accounts office before transferring money.",
+                     (_source(_FEES, "Fee card currency"),) if listed else ())
+    if (money or "how much" in text) and re.search(r"\blateral[ -]entry\b", text) and not re.search(r"\b(?:mba|m\.?\s*tech|mca|bca|bba)\b", text):
+        lines = quick_facts._lines(_ACADEMIC, "**B.Tech Lateral Entry**")
+        if lines and len(cells := lines[0].split("|")) >= 6:
+            duration = cells[3].strip()
+            return Reply(f"**B.Tech lateral entry** normally takes **{duration}**. A standard four-year total "
+                         "would include an extra year. Ask for a semester-wise quote for your branch from the "
+                         "year you join, including any one-time charges.",
+                         (_source(_ACADEMIC, "B.Tech lateral entry duration"),))
+        return Reply("I can't verify the lateral-entry total. Ask for a quote covering only the semesters after entry.")
+    # A research programme has no entry on the UG/PG tuition card. Restrict
+    # inheritance to an immediate, unqualified follow-up, including unspaced text.
+    compact = re.sub("[^a-z]", "", text)
+    fee_followup = re.fullmatch(r"(?:what(?:willbe|is)?|showme|and|howmuchis)?(?:the|its|my)?"
+                                r"(?:fees?|cost|tuition)(?:structure+|details?|please)?", compact)
+    if not _COURSE.search(text) and (
+            (_PHD.search(text) and ("fee" in compact or money)) or (fee_followup and _PHD.search(previous))):
+        mode = "part-time " if re.search(r"part[- ]?time", text + " " + previous, re.I) else ""
+        return Reply(f"I can't verify the **{mode}Ph.D. fee**. Ask the research office for the current "
+                     "registration fee, recurring semester charges and thesis evaluation fee for your department.")
+    if guidance.international(text) and not money and "award ceremony" not in text:
+        issue = guidance.concern(text)
+        if issue and issue.kind == "outcomes":
+            if text.strip(" ?.!") == previous.strip(" ?.!").casefold():
+                return Reply("Ask IEP Admissions for two figures for the same intake — how many applied "
+                             "and how many succeeded. A headcount alone won’t give you a success rate.")
+            return Reply(issue.gap())
+        if issue and issue.kind in {"degree", "fallback", "credits"}:
+            lines = quick_facts._lines(_INTERNATIONAL, "how the US degree is awarded", "are not in the brochure")
+            if len(lines) >= 2 and "how the US degree is awarded" in " ".join(lines):
+                if issue.kind == "credits":
+                    return Reply(issue.gap(), (_source(_INTERNATIONAL, "IEP credit transfer"),))
+                if issue.kind == "fallback" and roman in _FALLBACK_ROMAN:
+                    return Reply(_FALLBACK_ROMAN[roman], (_source(_INTERNATIONAL, "IEP transfer conditions"),), True)
+                degree = issue.kind == "degree"
+                reply = ("I can't confirm who awards your degree. Ask IEP Admissions for the **awarding institution** "
+                         "and exact degree title in the signed pathway agreement before choosing a partner." if degree else
+                         "I can't confirm that you could finish at SRU if the overseas transfer falls through. "
+                         "Ask IEP Admissions in writing which credits would count, how many semesters remain "
+                         "and whether the change adds fees or delays graduation.")
+                if text.strip(" ?.!") == previous.strip(" ?.!").casefold():
+                    reply = ("Ask IEP Admissions for the sample certificate for your exact partner and intake. "
+                             "Which university signs it? That is the part I can't verify." if degree else
+                             "Before committing, ask IEP Admissions for a written plan showing which credits "
+                             "transfer locally, the semester you would join and your revised tuition.")
+                return Reply(reply, (_source(_INTERNATIONAL, "International Engineering Programme conditions"),))
+    return None
+
+
+def read(message: str, history: list, *, source: str, roman: str = "") -> Reply | None:
+    text = message.strip().casefold()
+    if source == "button" and _SCHEME.fullmatch(text):
+        return _scheme()
+    if source != "typed" or len(text) > 480 or re.search(r"\b(?:call me|call[- ]?back|contact me|book|reserve|register me)\b", text):
+        return None
+    previous = next((h.get("text") or "" for h in reversed(history) if h.get("role") == "user"), "")
+    degree = _degree_followup(text, previous)
+    if degree:
+        return degree
+    if not re.search(
+            r"bus|transport|medium|teach|taught|instruction|lecture|class|pay|accept|lateral|"
+            r"fee|tuition|cost|vidya|iep|international|\+|%|percent|offer|available|have|out[- ]?pass|"
+            r"menu|veg|guest|batch|group|placement|scholarship|20\d\d|\d\d[a-z]{2,4}\d", text):
+        return None
+    asks = conversation.parts(text)
+    if not 1 <= len(asks) <= conversation.MAX_ASKS:
+        return None
+    # One fallback decision can cover several questions about the same interrupted transfer.
+    # Don't let the word "fee" open an unrelated domestic fee calculation.
+    if len(asks) > 1 and guidance.international(asks[0]) and all(
+            re.fullmatch(r"(?:will i lose (?:all |my )?credits|(?:what about |will there be a )?(?:the )?"
+                         r"fee difference(?: untunda)?|will (?:my )?credits (?:count|transfer))[ ?.]*", q.strip())
+            for q in asks[1:]):
+        issue = guidance.concern(asks[0])
+        if issue and issue.kind == "fallback":
+            return _one(asks[0], previous, roman=roman)
+    replies = []
+    focused = False
+    for part in asks:
+        answer = _one(part.strip(), previous if len(asks) == 1 else "", roman=roman if len(asks) == 1 else "")
+        if answer:
+            focused = True
+        elif len(asks) > 1:
+            # Independent availability facts can accompany a special question. Never mix in a quote or action.
+            fact = conversation.independent_fact(part, {}, {})
+            issue = guidance.concern(part)
+            if fact:
+                answer = Reply(fact)
+            elif issue and "gym is inside" in issue.subject and quick_facts._lines(
+                    _HOSTEL, "dedicated gymnasium with fitness trainers"):
+                answer = Reply("SRU lists a gym with trainers among the hostel amenities. " + issue.gap(),
+                               (_source(_HOSTEL, "Hostel fitness facilities"),))
+        if not answer:
+            return None
+        if answer not in replies:
+            replies.append(answer)
+    if not focused:
+        return None
+    sources = {s["document_id"]: s for answer in replies for s in answer.sources}
+    return Reply("\n\n".join(r.text for r in replies), tuple(sources.values()), all(r.localised for r in replies))

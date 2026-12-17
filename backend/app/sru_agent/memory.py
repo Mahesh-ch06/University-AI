@@ -752,14 +752,13 @@ async def restore_turn_snapshot(session_id: str, conversation_id: str | None, sn
 
 _RELEVANT_PROFILE_FIELDS = (
     "program_interest", "board", "percent", "eapcet_rank",
-    "jee_percentile", "ib_score", "stream", "language",
+    "jee_percentile", "ib_score", "stream", "language", "preferred_language", "preferred_script", "language_lock",
 )
 _PII_OR_PERSONAL_RE = re.compile(
     r"(?:\b\d{10}\b|@|\bmy\s+name\b|\bcall\s+me\b|\bvisit\b|\bcancel\b|"
     r"\bmy\s+marks\b|\bi\s+got\b|\bi\s+scored\b|\bmy\s+rank\b|\bmy\s+number\b)",
     re.I,
 )
-_PRONOUN_FOLLOWUP_RE = re.compile(r"\b(?:it|that|this|they|them|those|these)\b", re.I)
 
 
 def kb_fingerprint() -> str:
@@ -823,7 +822,7 @@ def faq_cache_key(
     norm = re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", text.lower())).strip()
     if not norm:
         return None
-    if has_history and (_PRONOUN_FOLLOWUP_RE.search(norm) or len(norm.split()) < 3):
+    if has_history:  # A follow-up may refine a past reply even without a pronoun.
         return None
     q_hash = hashlib.sha256(norm.encode()).hexdigest()[:16]
     # v4.19.3: the prompt version and the answer version are part of the key, so a change to the prompt (the
@@ -831,7 +830,8 @@ def faq_cache_key(
     # cached answer.
     from .prompt import PROMPT_VERSION
     return (f"sru:faq:{kb_fingerprint()}:{PROMPT_VERSION}:{ANSWER_CACHE_VERSION}:"
-            f"{relevant_profile_hash(profile)}:{q_hash}")
+            f"{relevant_profile_hash(profile)}:{st.get('active_conversation_language', '')}:"
+            f"{st.get('active_response_script', '')}:{q_hash}")
 
 
 async def get_faq_cache(key: str | None) -> dict | None:

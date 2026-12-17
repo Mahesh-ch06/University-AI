@@ -410,6 +410,18 @@ def read_jee_rank(message: str) -> tuple[int, tuple[int, int]] | None:
     return None
 
 
+_EXAM = rf"(?:{_SCORE_WORDS}|emcent)"
+_EXAM_PERCENT = r"(?<![\d.])\d{1,3}(?:\.\d+)?\s*(?:%(?!ile)|percent(?:age)?\b)"
+_AMBIGUOUS_EXAM = re.compile(
+    rf"\b{_EXAM}\b\s*(?:(?:marks?|score|percent(?:age)?)\s*)?(?:(?:is|of|lo|mein|madhe)\s*)?[:=-]?\s*{_EXAM_PERCENT}"
+    rf"|{_EXAM_PERCENT}\s*(?:marks?\s+)?(?:(?:in|for)\s+)?\b{_EXAM}\b(?!\s*(?:rank\b|\d))", re.I)
+
+
+def ambiguous_exam_score(message: str) -> bool:
+    """EAPCET uses rank. An adjacent percentage cannot establish a board result or rank."""
+    return bool(_AMBIGUOUS_EXAM.search(message or ""))
+
+
 def parse_details(message: str) -> dict:
     """Everything fee-relevant the student typed in this one message."""
     low = (message or "").lower()
@@ -536,7 +548,7 @@ def parse_details(message: str) -> dict:
 
     # Strip special concession labels (e.g. "More than 50% Disability") so percentages inside
     # concession names are never parsed as student marks.
-    marks_low = low
+    marks_low = score_low = _AMBIGUOUS_EXAM.sub(" ", low)
     for c in fees.load_data().get("special_concessions", []):
         lbl = (c.get("label") or "").lower()
         if lbl:
@@ -583,12 +595,11 @@ def parse_details(message: str) -> dict:
 
     # JEE Main rank first, so its number is not read as an EAPCET rank or a JEE percentile below.
     jee_rank = read_jee_rank(message)
-    score_low = low
     if jee_rank:
         out["jee_rank"] = jee_rank[0]
         a, b = jee_rank[1]
         score_low = low.replace(",", "")
-        score_low = score_low[:a] + " " + score_low[b:]
+        score_low = _AMBIGUOUS_EXAM.sub(" ", score_low[:a] + " " + score_low[b:])
         if not out.get("admission_route"):
             out["admission_route"] = "jee_main"
             out["route_label"] = "JEE Main"
@@ -1196,6 +1207,16 @@ def _decide(message: str, profile: dict, intake: dict | None, first_name: str | 
             known["degree_percent"] = float(degree_val)
             state["degree_percent"] = float(degree_val)
 
+    # A board chosen after the raw score can settle its denominator. Use the
+    # same verified score for eligibility, tool validation and later cards.
+    if (counsellor_mode and not is_pg_prog and known.get("percent") is None
+            and known.get("raw_marks") is not None and known.get("academic_stage")):
+        total = known.get("max_marks") or board_total
+        if total and 0 <= float(known["raw_marks"]) <= float(total):
+            pct = round(float(known["raw_marks"]) / float(total) * 100, 2)
+            known.update(max_marks=total, percent=pct)
+            state.update(max_marks=total, percent=pct)
+
     # Strict eligibility check: if marks are below 50%, immediately reject and withhold fee details
     eligibility_basis = (
         {"degree_percent": known.get("degree_percent"), "percent": known.get("degree_percent"), "level": "pg"}
@@ -1463,10 +1484,6 @@ def _decide(message: str, profile: dict, intake: dict | None, first_name: str | 
         state["ack_shown"] = True  # the assessment shows the marks compliment once; a recalculation does not
         state["program"] = prog_key
         args = {"program": prog_key}
-        if known.get("percent") is None and known.get("raw_marks") is not None:
-            max_m = known.get("max_marks") or get_max_marks(known.get("board_key"), known.get("academic_stage"))
-            if max_m and max_m > 0:
-                known["percent"] = round((float(known["raw_marks"]) / float(max_m)) * 100, 2)
         if known.get("percent") is not None:
             args["percent"] = known["percent"]
         if known.get("board") in ("cbse", "state_board", "ib"):

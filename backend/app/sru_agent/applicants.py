@@ -11,18 +11,19 @@ import copy
 import re
 from dataclasses import dataclass
 
-from . import comparisons, fees, programme_catalogue
+from . import comparisons, fees, guidance, programme_catalogue
 from .lingo.normalize import understood
 
 # Only these fields travel with the contact when the applicant changes.
 SHARED = frozenset("""
 name phone city address_by_name name_asked welcome_actions_shown is_parent language
 preferred_language preferred_script preferred_language_other language_onboarding
-auto_language_switch language_preference_updated_at last_detected_language last_active_at
+auto_language_switch language_lock language_preference_updated_at last_detected_language last_active_at
 """.split())
 COMMON_STATE = frozenset("""
 abuse_count welcome_actions_shown videos_shown video_topics name_asked
-language preferred_language preferred_script last_detected_language language_turn
+language preferred_language preferred_script last_detected_language language_turn language_override
+active_response_script active_conversation_language language_detection_confidence
 """.split())
 # Suspended academic steps can resume. Consent to act on an older request cannot.
 PENDING = frozenset("""
@@ -32,33 +33,34 @@ awaiting_date_confirmation awaiting_name gate_pending gate_asked
 MAX_APPLICANTS = 8
 ROLE = {
     "son": ("son", "boy", "abbayi", "abbai", "abbayiki", "koduku", "kodukuki", "beta", "bete", "mulga",
-            "mulala", "కుమారుడు", "కొడుకు", "అబ్బాయి", "बेटा", "बेटे", "मुलगा"),
+            "mulala", "కుమారుడు", "కొడుకు", "అబ్బాయి", "बेटा", "बेटे", "मुलगा", "मुलाला", "मुलाचा", "मुलाची", "అబ్బాయికి", "కొడుక్కి", "కొడుకుకి", "కుమారుడికి", "बेटे को"),
     "daughter": ("daughter", "girl", "ammayi", "ammayiki", "kuthuru", "kooturu", "koothuru", "beti",
-                 "mulgi", "mulila", "కూతురు", "అమ్మాయి", "कुमारी", "बेटी", "मुलगी"),
+                 "mulgi", "mulila", "కూతురు", "అమ్మాయి", "कुमारी", "बेटी", "मुलगी", "मुलीला", "मुलीची", "मुली", "కూతురికి", "కూతురుకు", "అమ్మాయికి", "కుమార్తె", "beti ko"),
     "brother": ("brother", "bhai", "tammudu", "anna"), "sister": ("sister", "behen", "chelli", "akka"),
     "niece": ("niece",), "nephew": ("nephew",), "cousin": ("cousin",),
     "student": ("child", "kid", "student", "applicant"),
 }
 _ALIASES = {w: k for k, names in ROLE.items() for w in names}
 _RELATION = re.compile(
-    r"(?<!\w)(?P<owner>my|our|for my|na|naa|ma|maa|nanna|mera|meri|mere|majha|maza|mazi|majhi|"
-    r"నా|మా|मेरा|मेरी|मेरे|माझा|माझी|for|the|an?|another|other)\s+"
+    r"(?<!\w)(?P<owner>my|our|for my|na|naa|ma|maa|nanna|mera|meri|mere|majha|maza|mazi|majhi|majhya|mazya|hamara|hamari|"
+    r"నా|మా|मेरा|मेरी|मेरे|माझा|माझी|माझ्या|हमारे|हमारी|हमारा|for|the|an?|another|other)\s+"
     r"(?:(?P<which>other|another|first|second|older|elder|eldest|younger|youngest|second-born|different)\s+)?"
     r"(?P<role>" + "|".join(map(re.escape, _ALIASES)) + r")(?!\w)", re.I)
-_MALE = re.compile(r"\b(he|him|his|vaadu|vadu|ataniki|uska beta)\b", re.I)
-_FEMALE = re.compile(r"\b(she|her|hers|aame|ameki|aameki)\b", re.I)
+_MALE = re.compile(r"(?<!\w)(?:he|him|his|vaadu|vadu|ataniki|athani|atanidi|vaadi|vadiki|uska beta|tyala|tyacha|vaadiki|అతని|వాడికి|అతనికి|त्याला|त्याची|त्याचा)(?!\w)", re.I)
+_FEMALE = re.compile(r"(?<!\w)(?:she|her|hers|aame|ameki|aameki|aameku|tila|ticha|tichi|ఆమె|ఆమెకి|ఆమెకు|तिला|तिची|तिचा)(?!\w)", re.I)
 _SELF = re.compile(r"\b(?:for myself|for me instead|my own (?:marks|fees?|application|admission)|back to me)\b", re.I)
 _ACADEMIC = re.compile(r"\b(?:fee[s]?|marks?|rank|score[ds]?|study|studying|wants?|interested|apply|join|"
                        r"scholarship|eligib\w*|admission|course|program\w*|board|cbse|inter|hostel|day[ -]?scholar|transport|room|bus|accommodation|sharing)\b|%", re.I)
 _CONDITIONAL = re.compile(
-    r"\b(?:what if|suppos(?:e|ing)|imagin[e]|assum(?:e|ing)|hypothetic\w*|in case|if (?:i|he|she|we|they|my|our)\b|"
+    r"(?<!\w)(?:what if|suppos(?:e|ing)|imagin[e]|assum(?:e|ing)|hypothetic\w*|in case|if (?:i|he|she|we|they|my|our|an? student|someone)\b|"
     r"would (?:i|he|she|we) (?:get|pay) if|let['’]?s say|projected|expected|expect(?:ing|s)?|predicted|"
-    r"agar|yadi|jar|ayithe|aithe|vaste|vasthe|vachina|mil[eia] toh?|అయితే|వస్తే|अगर|यदि|जर)\b", re.I)
+    r"agar|yadi|jar|ayithe|aithe|ayite|aite|vaste|vasthe|vachina|anukunte|anukundam|mil[eia] toh?|"
+    r"mila(?:le|li) tar|samjho|samja|అయితే|వస్తే|అనుకుంటే|ఒకవేళ|अगर|यदि|मान लो|जर|समजा|मिळाले तर|मिळालेत तर)(?!\w)", re.I)
 _CHOICE = re.compile(
-    r"\b(?:switch|change(?:d)? (?:my |his |her )?(?:course|branch|mind|program\w*)|instead|i meant|"
+    r"(?<!\w)(?:switch|change(?:d)? (?:my |his |her )?(?:course|branch|mind|program\w*)|instead|i meant|"
     r"(?:want[s]?|prefer[s]?|choose[s]?|select(?:ed)?|opt(?:ed)? for|pursu(?:e|ing)|study|joining|interested in|"
     r"apply(?:ing)? for|admission (?:in|to))\s+(?!(?:to )?(?:know|see|visit|compare|learn about|ask|check|"
-    r"information|details|directions))|kavali|chahiye|pahije|కావాలి|चाहिए)\b", re.I)
+    r"information|details|directions))|kavali|chahiye|pahije|కావాలి|चाहिए|पाहिजे)(?!\w)", re.I)
 _SIDE = re.compile(
     r"\b(?:where|location|block|campus|directions?|buildings?|classrooms?|labs?|laborator\w*|placements?|"
     r"companies|recruiters?|faculty|facilities|rankings?|alumni|sports?|events?|library|clubs?|fests?|"
@@ -114,7 +116,7 @@ def _resolve(text: str, current: str, known: set[str]) -> tuple[str, str | None]
             return current, "Which applicant is this for?"
         if matches:
             return matches[0], None
-    if len(known - {"self"}) > 1 and re.search(r"\b(?:their|they|both|that one|the other one)\b", text, re.I):
+    if len(known - {"self"}) > 1 and re.search(r"(?<!\w)(?:their|they|both|that one|the other one|uska|uske|uski|usko|unke|unki|tanaki|tana|iddariki|उसकी|उसके|उसका|उसको|వాళ్ళకి|తనకి)(?!\w)", text, re.I):
         return current, "Which applicant should I use for this?"
     return current, None
 
@@ -135,12 +137,15 @@ class Turn:
     clarify: str | None = None
     open: bool = True
     pending_rank: int | None = None
+    anonymous: bool = False
 
     @property
     def temporary(self):
         return self.scenario or self.aside or bool(self.clarify)
 
     def history(self, items):
+        if self.anonymous:
+            return []
         # DB-loaded unlabelled messages cannot establish whose score was typed.
         return [h for h in items if h.get("applicant", "self") == self.person and not h.get("scenario")]
 
@@ -216,7 +221,10 @@ def start(message, session, conversation, profile, state, *, source=None, form=F
         person, clarify = prior, "Which existing applicant should we continue with? You can start a new chat for another student."
     named = switch or (None if programme_catalogue.not_on_card(text) else fees.find_program(text))
     scores = bool(re.search(r"\d", message) and re.search(r"%|\b(?:marks?|rank|percentile|eapcet|eamcet|jee|scored?)\b", text, re.I))
-    scenario = not form and bool(_CONDITIONAL.search(text) and (
+    # "What if I'm asking for my daughter" introduces a different person. It is
+    # distinct from "what if my daughter changes course" or an imagined result.
+    condition = re.sub(r"\bwhat if (?:i['’]?m|i am|we are) (?:asking|enquiring) (?:for|about)\b", "", text, flags=re.I)
+    scenario = not form and bool(_CONDITIONAL.search(condition) and (
         scores or named or re.search(r"\b(?:hostel|transport|day scholar|bus|scholarship|fees?)\b", text, re.I)))
     if (not form and scores and re.search(r"\b(?:calculate|recalculate|estimate|show)\b.*\b(?:using|with|assuming)\b", text, re.I)
             and not _RESULT.search(text) and not (state.get("fee_intake") or {}).get("waiting_for")
@@ -230,6 +238,9 @@ def start(message, session, conversation, profile, state, *, source=None, form=F
     selected = base.get("active_program") or (base.get("fee_eval") or {}).get("program") or (base.get("fee_intake") or {}).get("program")
     if not selected and person == "self":
         selected = profile.get("program_interest")
+    transfer = guidance.transfer_risk(text)
+    if transfer and not form and re.search(r"\?|\b(?:if|can|could|would|what|how|will|agar|jar)\b", text, re.I):
+        scenario = True
     compare = bool(_COMPARISON.search(text) or (named and comparisons.extract_targets(text)))
     explore = bool(_SIDE.search(text) and not _PREFERENCE.search(text))
     committed = bool(base.get("selected_program") or base.get("fee_eval") or base.get("last_fee_args")
@@ -241,6 +252,11 @@ def start(message, session, conversation, profile, state, *, source=None, form=F
         or (named and selected and named != selected and committed and not scores and _QUESTION.search(text))
     )
     capture_facts = source == "typed" and scores and bool(_RESULT.search(text) or re.search(r"\b(?:inter|cbse|icse|mpc|bipc)\b", text, re.I))
+    # Anonymous examples are not corrections to the last child's profile.
+    anonymous = not form and scores and re.search(r"\b(?:a|another) student (?:has|gets|scores)\b", text, re.I)
+    if anonymous:
+        scenario = True
+        person, clarify = prior, None
     if not (clarify or scenario or aside or person != "self" or state.get("active_applicant") or state.get("rank_question")
             or capture_facts or (source == "typed" and named and choice)):
         return None
@@ -250,13 +266,19 @@ def start(message, session, conversation, profile, state, *, source=None, form=F
     local.pop("active_applicant", None)
     if person != prior:
         archive[prior] = {k: v for k, v in local.items() if k not in COMMON_STATE | PENDING}
-        local = {**{k: v for k, v in local.items() if k in COMMON_STATE | {"gate_pending", "gate_asked"}},
-                 **archive.pop(person, {})}
+        # Language belongs to the conversation. A saved sibling from before this change
+        # may still contain a stale override, including after the user cleared it.
+        restored = {k: v for k, v in archive.pop(person, {}).items() if k not in COMMON_STATE}
+        local = {**restored, **{k: v for k, v in local.items() if k in COMMON_STATE | {"gate_pending", "gate_asked"}}}
     details = local.pop("applicant_details", {})
     working = copy.deepcopy(profile if person == "self" else
                             {**{k: v for k, v in profile.items() if k in SHARED}, **details, "is_parent": True})
+    if anonymous:
+        # Keep the parent's language and contact gate, never a sibling's result, room or course.
+        working = {k: v for k, v in profile.items() if k in SHARED}
+        local = {k: v for k, v in local.items() if k in COMMON_STATE | {"gate_pending", "gate_asked"}}
     t = Turn(session, conversation, person, working, local, copy.deepcopy(profile), copy.deepcopy(state),
-             archive, scenario, bool(aside), named, clarify)
+             archive, scenario, bool(aside), named, clarify, anonymous=bool(anonymous))
     if t.temporary:
         # No old confirmation or unrelated fee step can be consumed inside a comparison.
         for k in PENDING - {"gate_pending", "gate_asked"}:

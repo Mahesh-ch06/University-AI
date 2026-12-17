@@ -448,6 +448,8 @@ def _reply_brief(
     target_capture_brief: str | None = None,
     tone_note: str | None = None,
     understanding_note: str | None = None,
+    planned_asks: bool = False,
+    focused: bool = False,
 ) -> str | None:
     """Build prompt notes: the understanding plan (docs/90) first, then unasked-fee protection, target capture,
     comparison, compound queries, hints, reply context and the tone note (conduct.FRUSTRATED_NOTE)."""
@@ -472,12 +474,12 @@ def _reply_brief(
             no_fee_rule,
             target_capture_brief,
             comp_brief,
-            compound.model_note(message),
+            None if planned_asks else compound.model_note(message),
             situation_note(message),
             # 12 Dec 2026 chats invented bank tie-ups; docs/94: the loan note with deterministic scheme checks
             _loan_note(message, profile),
             agriculture_family_note(message),
-            None if (target_capture_brief or comp_brief) else _admission_hint_note(message, conv_state, profile),
+            None if (target_capture_brief or comp_brief or focused) else _admission_hint_note(message, conv_state, profile),
         ] if n
     ]
     if reply_context:

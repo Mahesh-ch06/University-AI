@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import logging
 import random
 import time
@@ -120,9 +121,21 @@ def _extract_usage_metadata(resp) -> dict[str, int]:
     }
 
 
+# Inherited by the per-turn planner, translator and answer tasks. Keep the existing
+# answer-only telemetry contract while measuring total successful provider calls.
+turn_usage: contextvars.ContextVar[dict | None] = contextvars.ContextVar("sru_turn_usage", default=None)
+
+
 def _record_round_usage(link: dict, model: str, resp, started_perf: float) -> None:
     round_ms = round((time.perf_counter() - started_perf) * 1000, 2)
     usage = _extract_usage_metadata(resp)
+    totals = turn_usage.get()
+    if totals is not None:
+        totals["completed_calls"] = totals.get("completed_calls", 0) + 1
+        if not getattr(resp, "usage_metadata", None):
+            totals["unmetered_calls"] = totals.get("unmetered_calls", 0) + 1
+        for key, count in usage.items():
+            totals[key] = totals.get(key, 0) + count
     round_data = {"model": model, "latency_ms": round_ms, **usage}
     link.setdefault("rounds", []).append(round_data)
     link.setdefault("attempts", []).append({**round_data, "error": None})
