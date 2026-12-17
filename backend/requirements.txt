@@ -7,7 +7,7 @@
 # upgrades weekly as pull requests, so each upgrade runs the full test suite before it can reach production.
 # Python version: see .python-version (also used by CI, the Dockerfile and Render).
 
-fastapi==0.167.0
+fastapi==0.168.1
 uvicorn[standard]==0.56.0
 pydantic==2.14.4
 pydantic-settings==2.16.4
