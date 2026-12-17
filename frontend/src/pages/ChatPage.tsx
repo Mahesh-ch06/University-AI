@@ -35,7 +35,7 @@ import {
 import { playChime, triggerConfetti, isEligibleResponse, claimEligibilityCelebration } from "../utils/effects";
 import BetaBadge from "../components/BetaBadge";
 import "./ChatPage.css";
-import { languageByCode, shortLanguageLabel, useI18n } from "../i18n";
+import { languageByCode, shortLanguageLabel, t as uiText, useI18n } from "../i18n";
 import { useVoiceTyping } from "../hooks/useVoiceTyping";
 import { VoiceTypingButton, VoiceTypingStatus } from "../components/VoiceTypingButton";
 import { useLanguage } from "../hooks/useLanguage";
@@ -108,13 +108,6 @@ function closeWidget() {
   postToParentWidget("sru-buddy:close");
 }
 
-const LOCKED_WELCOME_CONTENT =
-  "Welcome to SR University! 👋\n" +
-  "I’m SRU Buddy, your AI companion at a Next-Gen Living and Learning Campus.\n\n" +
-  "🏆 Top Private University in Telangana & AP\n\n" +
-  "Which program are you interested in? I’ll guide you on eligibility, fees, scholarships and campus life.\n\n" +
-  "🌐 Ask in English, हिंदी, తెలుగు or any language.";
-
 // Quick-action tiles (with an incentive badge each) shown under the welcome text instead of plain chips.
 const WELCOME_QUICK_ACTIONS_CARD = {
   type: "welcome_actions",
@@ -127,7 +120,7 @@ export function getInitialWelcomeMessage(_seed: string = ""): MessageData {
   return {
     id: WELCOME_MESSAGE_ID,
     role: "assistant",
-    content: LOCKED_WELCOME_CONTENT,
+    content: uiText("welcome.text"),
     created_at: new Date().toISOString(),
     cards: [WELCOME_QUICK_ACTIONS_CARD],
   };
@@ -1850,7 +1843,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
             style={{ padding: "2px 8px", fontSize: "0.68rem" }}
             onClick={() => setShowLeadAuthModal(true)}
           >
-            REGISTER NOW
+            Get guidance
           </button>
         </div>
 
@@ -1941,7 +1934,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
             className="sru-btn-register"
             onClick={() => setShowLeadAuthModal(true)}
           >
-            REGISTER NOW
+            Get guidance
           </button>
         </div>
       </header>
@@ -2000,10 +1993,11 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
           <div className="sru-launcher-cluster">
             <button
               className="sru-dock-register-btn"
+              aria-label="Get guidance"
               onClick={() => setShowLeadAuthModal(true)}
             >
-              <span>REGISTER</span>
-              <span>NOW</span>
+              <span>Get</span>
+              <span>guidance</span>
             </button>
 
             <button

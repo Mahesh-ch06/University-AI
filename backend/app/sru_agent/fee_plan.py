@@ -54,18 +54,24 @@ def find_concessions(text: str) -> list[dict]:
     low = (text or "").lower()
     if not low:
         return []
-    matches: list[tuple[int, dict]] = []
+    matches: list[tuple[int, int, dict]] = []
     for c in fees.load_data().get("special_concessions", []):
         if c.get("selectable", True) is False:
             continue
         label = c["label"].lower()
-        pos = low.find(label)
-        if pos >= 0:
-            matches.append((pos, _item(c)))
-    matches.sort(key=lambda pair: pair[0])
+        if label:
+            for match in re.finditer(re.escape(label), low):
+                matches.append((*match.span(), _item(c)))
+    matches.sort(key=lambda match: (match[0], -match[1]))
     seen: set[str] = set()
     out: list[dict] = []
-    for _, item in matches:
+    # A longer label can contain a complete second category. Consume the
+    # entire selection, but allow a separate mention of the shorter label.
+    end = 0
+    for start, stop, item in matches:
+        if start < end:
+            continue
+        end = stop
         if item["key"] not in seen:
             seen.add(item["key"])
             out.append(item)
@@ -101,6 +107,18 @@ _DESCRIBED = (
     (r"\bsiblings?\b", "alumni"),
     (r"\blateral\s+entry\b|\becet\b", "lateral_entry"),
 )
+
+
+def described_concessions(text: str) -> list[dict]:
+    """Positive mentions for a what-if estimate only. Never certify eligibility."""
+    if re.search(r"\b(?:no|not|without|except|isn.t|doesn.t|don.t|neither|or)\b", text, re.I):
+        return []
+    matches = {item["key"]: item for item in find_concessions(text)}
+    by_key = {c["key"]: c for c in fees.load_data().get("special_concessions", []) if c.get("selectable", True)}
+    for pattern, key in _DESCRIBED:
+        if key in by_key and re.search(pattern, text, re.I):
+            matches.setdefault(key, _item(by_key[key]))
+    return list(matches.values())
 
 
 def infer_concession(text: str) -> dict | None:

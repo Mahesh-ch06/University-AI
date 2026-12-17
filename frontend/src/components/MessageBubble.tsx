@@ -58,7 +58,7 @@ interface Props {
   editBlockedReason?: string | null;
   onEditSubmit?: (messageId: string, text: string) => void;
   edited?: boolean;
-  /** Application preview (src/config/applicationPreview.ts): "Register online" under the latest fee card. */
+  /** Application preview (src/config/applicationPreview.ts): "Preview application" under the latest fee card. */
   applyCta?: { done: boolean; onClick: () => void } | null;
 }
 

@@ -108,7 +108,7 @@ def _compute_semantic_similarity(query: str, anchor: str) -> float:
 
 _INQUIRY_INDICATORS = {
     "is", "are", "can", "could", "would", "will", "do", "does", "did",
-    "what", "where", "how", "why", "which", "who", "tell", "explain", "describe", "show", "give",
+    "what", "where", "when", "how", "why", "which", "who", "tell", "explain", "describe", "show", "give",
 }
 
 
@@ -124,8 +124,8 @@ def decompose_multi_questions(text: str) -> list[str]:
     """Split compound or multi-part student inquiries into individual sub-questions."""
     s = re.sub(r"\?+", " ? <SPLIT> ", text or "")
     s = re.sub(r"(?<!\d)(?:\b\d{1,2}[.)]\s+)", " <SPLIT> ", s)
-    s = re.sub(r"(?i)\s+(?:and(?:\s+also)?|also|as\s+well\s+as|plus)\s+(?=(?:is|are|can|do|does|what|where|how|why|which|who|tell|explain|give)\b)", " <SPLIT> ", s)
-    s = re.sub(r"(?i),\s*(?=(?:is|are|can|do|does|what|where|how|why|which|who)\b)", " <SPLIT> ", s)
+    s = re.sub(r"(?i),?\s+(?:and(?:\s+also)?|also|as\s+well\s+as|plus)\s+(?=(?:is|are|can|do|does|what|where|when|how|why|which|who|tell|explain|give)\b)", " <SPLIT> ", s)
+    s = re.sub(r"(?i),\s*(?=(?:is|are|can|do|does|what|where|when|how|why|which|who)\b)", " <SPLIT> ", s)
     s = re.sub(r"[;\n]+", " <SPLIT> ", s)
     
     parts = [p.strip() for p in s.split("<SPLIT>") if p.strip() and p.strip() != "?"]
@@ -143,8 +143,10 @@ def decompose_multi_questions(text: str) -> list[str]:
             else:
                 inquiries.append(p_clean)
         else:
-            prefix = p_clean
+            prefix = f"{prefix} {p_clean}".strip()
 
+    if inquiries and prefix:
+        inquiries[-1] += " " + prefix
     return inquiries if inquiries else ([text.strip()] if text and text.strip() else [])
 
 

@@ -3,7 +3,7 @@
 import asyncio
 import re
 
-from . import ai_guard, fees, knowledge, semantic_router, tools
+from . import ai_guard, conversation, fees, knowledge, tools
 
 
 def _has_word(text: str, *words: str) -> bool:
@@ -151,7 +151,7 @@ def _filter_fee_passages(items: list[dict], query: str) -> list[dict]:
 
 def _handbook_context(query: str) -> str:
     """Handbook passages for this query (and decomposed sub-questions), found by keyword search."""
-    sub_questions = semantic_router.decompose_multi_questions(query)
+    sub_questions = conversation.parts(query)[:conversation.MAX_ASKS]
     search_queries = [query]
     if len(sub_questions) > 1:
         search_queries.extend(sub_questions)
@@ -162,7 +162,7 @@ def _handbook_context(query: str) -> str:
         try:
             results = _filter_fee_passages(knowledge.search(q, k=4, min_score=1.0), query)
             if idx > 0 and results:
-                per_sub_top.extend(results[:2])
+                per_sub_top.extend(results[:1])
             for r in results:
                 doc_key = r.get("title", "") + r.get("text", "")[:60]
                 if doc_key not in found_by_id or r.get("score", 0) > found_by_id[doc_key].get("score", 0):
@@ -203,12 +203,13 @@ def _excerpt(text: str, query: str, limit: int = 550) -> str:
     tokens = set(knowledge._tokens(query))
     if not tokens:
         return text[:limit]
+    prefixes = tuple(t for t in tokens if len(t) >= 3)
     best, start = 0, 0
     for line in re.finditer(r"[^\n]+", text):
         words = set(knowledge._tokens(line.group()))
         # Prefix matching covers abbreviations e.g. gym/gymnasium without expanding the token budget.
         score = sum(1 / (1 + knowledge._doc_freq.get(w, 0)) for w in words
-                    if w in tokens or any(len(t) >= 3 and w.startswith(t) for t in tokens))
+                    if w in tokens or w.startswith(prefixes))
         if score > best:
             best, start = score, line.start()
     if start < limit and text.find("\n", start, limit) != -1:
@@ -263,8 +264,8 @@ async def _hybrid_handbook_context(query: str) -> str:
     if tools._knowledge_search is None:
         return _handbook_context(query)
 
-    sub_questions = semantic_router.decompose_multi_questions(query)
-    search_queries = [query] + (sub_questions if len(sub_questions) > 1 else [])
+    sub_questions = conversation.parts(query)[:conversation.MAX_ASKS]
+    search_queries = list(dict.fromkeys([query] + (sub_questions if len(sub_questions) > 1 else [])))
 
     bm25_per_q: list[list[dict]] = []
     for q in search_queries:
@@ -273,7 +274,7 @@ async def _hybrid_handbook_context(query: str) -> str:
         except Exception:
             bm25_per_q.append([])
     sem_batches = await asyncio.gather(
-        *(tools._knowledge_search(q) for q in search_queries),
+        *(tools._knowledge_search(q) for q in search_queries[:4]),
         return_exceptions=True,
     )
 
@@ -298,7 +299,7 @@ async def _hybrid_handbook_context(query: str) -> str:
         for idx in range(1, len(search_queries)):
             sem_b = sem_batches[idx] if idx < len(sem_batches) and isinstance(sem_batches[idx], list) else []
             bm_b = bm25_per_q[idx] if idx < len(bm25_per_q) else []
-            for item in (sem_b[:1] + bm_b[:1]):
+            for item in (sem_b[:1] or bm_b[:1]):
                 key = rrf_key(item)
                 if key and key not in seen_keys:
                     seen_keys.add(key)
@@ -320,3 +321,56 @@ async def _hybrid_handbook_context(query: str) -> str:
                        f.get("source") or "SR University knowledge base", _excerpt(f.get("text") or "", query))
         for f in ranked
     )
+
+
+def recover_for_turn(message, passages, plan, turn):
+    """Recover missing evidence for narrow or independent asks without another embedding call.
+
+    Plan text selects local documents only. Keep all the original evidence and
+    source IDs. Never look up a raw fee table to fill a gap about policy.
+    """
+    from . import card_budget, guidance
+    from .lingo.normalize import understood
+    needs = []
+    if guidance.international(message):
+        needs.append("IEP 3+1 2+2 pathways partner years" if not guidance.transfer_risk(message)
+                     else "IEP brochure not stated credits transfer visa requirements")
+    if re.search(r"\b(?:gym|fitness)\b", message, re.I) and re.search(r"\bhostels?\b", message, re.I):
+        needs.append("hostel accommodation recreational spaces fitness gymnasium")
+    if plan and plan.resolved:
+        needs.append(plan.resolved)
+    if plan and len(plan.asks) + len(plan.additional) > 1:
+        needs.extend(a["ask"] for a in plan.asks)
+        needs.extend(plan.additional)
+    elif turn.multi:
+        needs.extend(understood(part) for part in turn.asks[:6])
+    elif turn.repeat or card_budget.focused(message):
+        needs.append(message)
+    if not needs:
+        return passages
+    extra = []
+    seen = set(knowledge._tokens(passages))
+    for q in dict.fromkeys(needs):
+        if len(extra) >= 2:
+            break
+        if not q or ai_guard.passage_is_suspicious(q):
+            continue
+        if _is_fee_schedule_passage({"text": q}):
+            continue
+        terms = {w for w in knowledge._tokens(q[:240]) if not w.isdigit() and len(w) >= 3}
+        current = "\n".join([passages, *extra])
+        missing = terms - seen
+        if not missing:
+            continue
+        hits = _filter_fee_passages(knowledge.search(q[:240], k=4, min_score=1.0), message)
+        for hit in ai_guard.screen_passages(hits, "handbook"):
+            text = _excerpt(hit["text"], q, limit=420)
+            if text in current or ai_guard.passage_is_suspicious(hit.get("title", "")):
+                continue
+            matches = set(knowledge._tokens(text + " " + hit["title"]))
+            if not (matches & missing) or len(matches & terms) < min(2, len(terms)):
+                continue
+            seen.update(matches)
+            extra.append(_passage_block(hit["title"].split(" > ")[-1], hit.get("source") or "SR University handbook", text))
+            break
+    return "\n\n".join(x for x in [passages, *extra] if x)

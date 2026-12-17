@@ -32,6 +32,9 @@ def strip_trailing_filler_question(text: str, *, keep_question: bool = False) ->
     if not text or keep_question:
         return text
     cleaned = _COMPOUND_TRAILING_Q.sub("", text.rstrip()).rstrip()
+    cleaned = re.sub(r"^\s*(?:great|excellent|fantastic|wonderful) question[!.]\s+", "", cleaned, flags=re.I)
+    cleaned = re.sub(r"\s+(?:would you like to know more|is there anything else (?:i can help (?:you )?with|you.d like to know)|"
+                     r"do you have any other questions|anything else i can help (?:you )?with)\?\s*$", "", cleaned, flags=re.I)
     return cleaned if cleaned else text
 
 
@@ -126,6 +129,12 @@ def asks_to_repeat(message: str) -> bool:
 
 _QUESTION_CALLOUT = re.compile(r"^>[ \t]*\[!(?:NOTE|TIP|IMPORTANT)\][ \t]*(?:\n>[ \t]*)?([^\n>][^\n]*\?)[ \t]*$",
                                re.I | re.M)
+
+
+def accreditation_wording(text: str) -> str:
+    """Keep the actual accreditation level and drop promotional modifiers."""
+    return re.sub(r"\b(?:top[- ]tier|prestigious|premier)\s+(?=(?:\*\*)?(?:tier[- ](?:i|1)\s+)?nba\b)",
+                  "", text, flags=re.I)
 
 
 def unwrap_question_callouts(text: str) -> str:

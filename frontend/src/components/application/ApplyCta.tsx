@@ -1,4 +1,4 @@
-/** The "Register online" button under the latest fee card (application preview, src/config/applicationPreview.ts). */
+/** The "Preview application" button under the latest fee card (application preview, src/config/applicationPreview.ts). */
 import { APPLICATION_PREVIEW, inr, previewFee } from "../../config/applicationPreview";
 import "./ApplicationPreview.css";
 
@@ -14,7 +14,7 @@ export default function ApplyCta({ done, onClick }: { done: boolean; onClick: ()
           </>
         ) : (
           <>
-            <strong>Register online</strong>
+            <strong>Preview application</strong>
             <span>Registration fee {inr(previewFee())} instead of {inr(APPLICATION_PREVIEW.originalFee)} · Preview</span>
           </>
         )}

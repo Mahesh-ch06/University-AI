@@ -94,6 +94,8 @@ _WORD = re.compile(r"[a-z0-9]+(?:[.\-][a-z0-9]+)*")
 _chunks: list = []        # [{"title", "text", "source", "tokens": {term: count}, "length": int}]
 _doc_freq: dict = {}
 _avg_len = 1.0
+# Each term maps to its matching passages and precomputed BM25 contribution.
+_postings: dict[str, list[tuple[int, float]]] = {}
 _loaded_from = None
 
 
@@ -174,7 +176,7 @@ def _split(md: str, source: str) -> list:
 
 def reload(directory=None) -> int:
     """(Re)read the handbook from disk. Returns the number of passages indexed."""
-    global _chunks, _doc_freq, _avg_len, _loaded_from
+    global _chunks, _doc_freq, _avg_len, _loaded_from, _postings
     directory = Path(directory) if directory else _handbook_dir()
     chunks = []
     if directory and directory.is_dir():
@@ -191,9 +193,15 @@ def reload(directory=None) -> int:
         chunk["tokens"], chunk["length"] = counts, sum(counts.values())
         for tok in counts:
             doc_freq[tok] = doc_freq.get(tok, 0) + 1
-    _chunks, _doc_freq = chunks, doc_freq
+    avg_len = (sum(c["length"] for c in chunks) / len(chunks) if chunks else 0) or 1.0
+    idf = {term: math.log(1 + (len(chunks) - df + 0.5) / (df + 0.5)) for term, df in doc_freq.items()}
+    postings = {}
+    for i, chunk in enumerate(chunks):
+        norm = 1.2 * (0.25 + 0.75 * chunk["length"] / avg_len)
+        for term, tf in chunk["tokens"].items():
+            postings.setdefault(term, []).append((i, idf[term] * tf * 2.2 / (tf + norm)))
+    _chunks, _doc_freq, _avg_len, _postings = chunks, doc_freq, avg_len, postings
     _closest_known.cache_clear()
-    _avg_len = (sum(c["length"] for c in chunks) / len(chunks)) if chunks else 1.0
     _loaded_from = directory
     return len(chunks)
 
@@ -242,21 +250,15 @@ def search(question: str, k: int = 4, min_score: float = 0.0) -> list:
     terms = query_terms(question)
     if not terms or not _chunks:
         return []
-    n = len(_chunks)
-    scored = []
-    for chunk in _chunks:
-        score, hits = 0.0, 0
-        for term, weight in terms:
-            tf = chunk["tokens"].get(term)
-            if not tf:
-                continue
-            hits += weight
-            idf = math.log(1 + (n - _doc_freq[term] + 0.5) / (_doc_freq[term] + 0.5))
-            score += weight * idf * tf * 2.2 / (tf + 1.2 * (0.25 + 0.75 * chunk["length"] / _avg_len))
-        if score:
-            # passages that cover more of the question's words rank above ones repeating a single word
-            score *= 0.6 + 0.4 * min(1.0, hits / max(1.0, sum(w for _, w in terms if w == 1.0) or 1.0))
-            scored.append((score, chunk))
+    chunks, postings = _chunks, _postings
+    scores, hits = {}, {}
+    for term, weight in terms:
+        for i, contribution in postings.get(term, ()):
+            scores[i] = scores.get(i, 0.0) + weight * contribution
+            hits[i] = hits.get(i, 0.0) + weight
+    # Preserve the previous coverage bonus and stable document order for ties.
+    count = max(1, sum(weight == 1.0 for _, weight in terms))
+    scored = [(scores[i] * (0.6 + 0.4 * min(1.0, hits[i] / count)), chunks[i]) for i in sorted(scores)]
     scored.sort(key=lambda pair: -pair[0])
     return [{"title": c["title"], "text": c["text"], "source": c["source"], "score": round(s, 2)}
             for s, c in scored[:k] if s >= min_score]
