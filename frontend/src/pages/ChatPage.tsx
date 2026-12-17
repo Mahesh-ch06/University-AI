@@ -1850,7 +1850,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
             style={{ padding: "2px 8px", fontSize: "0.68rem" }}
             onClick={() => setShowLeadAuthModal(true)}
           >
-            REGISTER NOW
+            Get guidance
           </button>
         </div>
 
@@ -1941,7 +1941,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
             className="sru-btn-register"
             onClick={() => setShowLeadAuthModal(true)}
           >
-            REGISTER NOW
+            Get guidance
           </button>
         </div>
       </header>
