@@ -1,13 +1,15 @@
-"""Public estimates use the current fee policy and the correct applicant. No contact or model needed."""
+"""Estimates follow contact policy and use the current applicant, even without a model."""
 import pytest
 
-from app.sru_agent import fees, memory, merit
+from app.sru_agent import config, fees, memory, merit
 from tests.test_applicant_context import chat  # noqa: F401
 
 
 @pytest.mark.parametrize("source", ["typed", "button"])
 @pytest.mark.parametrize("phone", [False, True])
-async def test_inter_marks_then_board(chat, source, phone):
+async def test_inter_marks_then_board(chat, source, phone, monkeypatch):
+    if not phone:
+        monkeypatch.setattr(config, "FEE_CONTACT_POLICY", "optional")
     first = await chat("My son scored 650 marks in inter. Can he get a scholarship?", phone=phone)
     assert "board" in first["answer"] and "contact_details_form" not in str(first["cards"])
     done = await chat("Telangana Intermediate (TSBIE)", source=source, phone=phone)
@@ -24,14 +26,14 @@ async def test_inter_marks_then_board(chat, source, phone):
 
 @pytest.mark.parametrize(("marks", "rate"), [(599, 0), (600, 10), (649, 10), (650, 15), (700, 20), (980, 40)])
 async def test_state_board_boundaries(chat, marks, rate):
-    reply = await chat(f"I scored {marks}/1000 in Intermediate, what scholarship can I get?", phone=False)
+    reply = await chat(f"I scored {marks}/1000 in Intermediate, what scholarship can I get?", phone=True)
     assert "contact_details_form" not in str(reply["cards"])
     assert (f"**{rate}% tuition scholarship" in reply["answer"] if rate else "below" in reply["answer"])
     assert chat.model.calls == 0
 
 
 async def test_another_board_uses_its_own_total_and_slab(chat):
-    done = await chat("My daughter got 450/500 in CBSE. Any merit scholarship?", phone=False)
+    done = await chat("My daughter got 450/500 in CBSE. Any merit scholarship?", phone=True)
     rate = fees.scholarship_for("bba", 90, "cbse")["percent"]
     assert "450/500 (90%)" in done["answer"] and f"{rate}% tuition" in done["answer"]
 
@@ -52,18 +54,18 @@ def test_no_score_carryover_after_a_topic_change():
 
 
 async def test_programme_answer_continues_the_academic_check(chat):
-    await chat("My son got 650 marks in inter. Scholarship?", phone=False)
-    await chat("TSBIE", source="button", phone=False)
-    answer = await chat("B.Tech CSE", phone=False)
+    await chat("My son got 650 marks in inter. Scholarship?", phone=True)
+    await chat("TSBIE", source="button", phone=True)
+    answer = await chat("B.Tech CSE", phone=True)
     assert "65%" in answer["answer"] and "55%" in answer["answer"] and "MPC" in answer["answer"]
     assert "contact_details_form" not in str(answer["cards"])
 
 
 async def test_non_state_board_gets_explicit_total(chat):
-    await chat("My daughter got 450 marks. Can she get a scholarship?", phone=False)
-    question = await chat("CBSE", source="button", phone=False)
+    await chat("My daughter got 450 marks. Can she get a scholarship?", phone=True)
+    question = await chat("CBSE", source="button", phone=True)
     assert "maximum" in question["answer"]
-    answer = await chat("500", phone=False)
+    answer = await chat("500", phone=True)
     assert "450/500 (90%)" in answer["answer"]
 
 
@@ -96,16 +98,16 @@ def test_nirf_does_not_answer_a_different_year_or_institution():
 
 
 async def test_merit_uses_the_immediately_preceding_result(chat):
-    await chat("I scored 92% in my intermediate.", phone=False)
+    await chat("I scored 92% in my intermediate.", phone=True)
     calls = chat.model.calls
-    done = await chat("I want B.Tech CSE. What scholarship can I get?", phone=False)
+    done = await chat("I want B.Tech CSE. What scholarship can I get?", phone=True)
     assert "92%" in done["answer"] and "tuition scholarship" in done["answer"]
     assert "contact_details_form" not in str(done["cards"]) and chat.model.calls == calls
 
 
 async def test_old_result_does_not_leak_into_a_new_applicant_or_topic(chat):
-    await chat("My son scored 92% in Intermediate.", phone=False)
-    result = await chat("My daughter wants BBA. What scholarship can she get?", phone=False)
+    await chat("My son scored 92% in Intermediate.", phone=True)
+    result = await chat("My daughter wants BBA. What scholarship can she get?", phone=True)
     assert "92%" not in result["answer"] and "tuition scholarship" not in result["answer"]
 
 
@@ -139,3 +141,26 @@ async def test_explicit_calculation_survives_a_provider_timeout(chat, monkeypatc
     done = await chat("I got 85% in intermediate. Calculate my B.Tech CSE fee.")
     assert "₹" in done["answer"] and "Your total" not in done["answer"]
     assert done["sources"] and any(c["type"] == "calculate_fee" for c in done["cards"])
+
+
+@pytest.mark.parametrize("mode", ["strict", "value_first", "invalid"])
+async def test_merit_cannot_skip_the_contact_policy(chat, monkeypatch, mode):
+    monkeypatch.setattr(config, "FEE_CONTACT_POLICY", mode)
+    question = "My son scored 650/1000 in Telangana Intermediate. What scholarship can he get?"
+    held = await chat(question, phone=False)
+    assert held["cards"][0]["type"] == "contact_details_form"
+    assert "Not now" in held["answer"] and "15%" not in held["answer"]
+    assert "15%" not in (await chat("TSBIE", phone=False, source="button"))["answer"]
+    done = await chat(question, phone=True)
+    assert "650/1000" in done["answer"] and "15% tuition scholarship" in done["answer"]
+
+
+async def test_scholarship_followup_after_contact_form(chat):
+    question = "My daughter scored 650 marks in Intermediate. Is there a scholarship?"
+    held = await chat(question, phone=False)
+    assert held["cards"][0]["reason"] == "fee"
+    resumed = await chat(question, phone=True)
+    assert "board" in resumed["answer"]
+    result = await chat("Telangana Intermediate (TSBIE)", source="button")
+    assert "daughter" in result["answer"] and "15% tuition scholarship" in result["answer"]
+    assert "verify" not in result["answer"]
