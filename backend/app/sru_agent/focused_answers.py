@@ -9,7 +9,7 @@ import logging
 import re
 from dataclasses import dataclass
 
-from . import conversation, education_loans, fact_service, fee_intake, fee_journey, fees, guidance, library, programme_catalogue, quick_facts
+from . import conversation, education_loans, eligibility, fact_service, fee_intake, fee_journey, fees, guidance, library, programme_catalogue, quick_facts
 
 _CAMPUS = "01_campus_life_and_facilities.md"
 _HOSTEL = "04_hostels_rules_and_discipline_code.md"
@@ -281,13 +281,20 @@ def _policy_detail(text: str, previous: str) -> Reply | None:
         return Reply("Try comparing the same branch at both colleges. Include hostel or travel in the total "
                      "cost, then ask for the number of students placed out of the graduating class and the "
                      "median salary for that batch. Which branch are you considering?")
-    if concern or re.fullmatch(r"(?:is |was )?(?:sru|sr university) (?:ranked |rank )?(?:the )?"
+    nirf = re.fullmatch(
+        r"(?:(?:what(?:'s| is|’s)|tell me|show me) (?:the )?)?(?:(?:sru|sr university)(?:['’]s)? )?"
+        r"nirf(?: 2025)?(?: engineering)?(?: rank(?:ing)?s?)?(?: (?:of|for|at) (?:sru|sr university))?[ ?.]*", text)
+    if nirf or concern or re.fullmatch(r"(?:is |was )?(?:sru|sr university) (?:ranked |rank )?(?:the )?"
                                r"(?:number (?:one|1)|#1|first|1st)(?: overall)?(?: in india)?(?: overall)?[ ?.]*", text):
         line = " ".join(quick_facts._lines(_VERIFIED, "**NIRF 2025**"))
         rankings = re.search(r"\*\*NIRF (\d{4})\*\*.*?\*\*(\d+\w+) rank in NIRF for the Engineering category"
                              r".*?\*\*([\d–-]+) band in the University category", line)
         if rankings:
             year, engineering, university = rankings.groups()
+            if nirf:
+                return Reply(f"In NIRF {year}, SRU ranked **{engineering} in Engineering**. "
+                             f"In the University category, SRU was in the **{university} band**.",
+                             (_source(_VERIFIED, "NIRF rankings by category"),))
             if concern:
                 rule = " ".join(quick_facts._lines(_ACADEMIC, "**Minimum Permitted Attendance**"))
                 minimum = re.search(r"minimum of (\d+%) attendance\*\* in each course", rule)
@@ -494,6 +501,23 @@ def read(message: str, history: list, *, source: str, roman: str = "") -> Reply 
         return _scheme()
     if source != "typed" or len(text) > 480 or re.search(r"\b(?:call me|call[- ]?back|contact me|book|reserve|register me)\b", text):
         return None
+    # A concern about missing the minimum is not enough evidence to decide eligibility.
+    if re.fullmatch(r"(?:(?:hi|hey|buddy)[, !]*)*(?:i am|i[’']m|i think i am) (?:not eligible|ineligible) "
+                    r"for (?:the )?[a-z. ]{2,24}[.!? ]*", text):
+        key = fees.find_program(text)
+        policy = fees.load_data()
+        if key and fees.is_pg_program(key) and policy.get("verified"):
+            minimum = eligibility.show_percent(eligibility.thresholds(key)["floor"])
+            return Reply(f"Which requirement are you concerned about? For {fees.short_name(key)}, "
+                         f"the minimum is **{minimum}** in the qualifying degree. "
+                         "Your Intermediate marks alone don’t decide postgraduate eligibility.",
+                         (_source("fee-policy-" + policy["academic_year"], policy["source"]),))
+    if re.fullmatch(r"(?:where (?:is|are)|how (?:can|do) i (?:reach|find)) (?:the )?"
+                    r"[a-z. ]{2,48} (?:block|building|department|laboratory|lab)s?"
+                    r"(?: located)?(?: (?:on|in) (?:the )?campus)?[.?! ]*", text) and not re.search(
+                        r"\b(?:and|or|also|fees|hostel|bus|placement)\b", text):
+        return Reply(guidance.helpful_gap(text, "", repeated=bool(history and any(
+            h.get("role") == "user" and (h.get("text") or "").casefold() == text for h in history[-4:]))))
     previous = next((h.get("text") or "" for h in reversed(history) if h.get("role") == "user"), "")
     degree = _degree_followup(text, previous)
     if degree:
@@ -502,7 +526,7 @@ def read(message: str, history: list, *, source: str, roman: str = "") -> Reply 
             r"bus|transport|medium|teach|taught|instruction|lecture|class|pay|accept|lateral|library|fail|pass|"
             r"fee|tuition|cost|vidya|iep|international|\+|%|percent|offer|available|have|out[- ]?pass|"
             r"menu|veg|guest|batch|group|placement|package|pakage|ctc|cgpa|salary|earn|paid|remuneration|"
-            r"director|admissions?|dean|bad|downsides|drawbacks|disadvantages|cons\b|"
+            r"director|admissions?|dean|bad|downsides|drawbacks|disadvantages|cons\b|nirf|"
             r"application|scholarship|number|first|1st|#1|20\d\d|\d\d[a-z]{2,4}\d", text):
         return None
     asks = conversation.parts(text)

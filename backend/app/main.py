@@ -112,11 +112,30 @@ async def _apply_migrations_on_start() -> None:
     await _lock_public_tables()
 
 
+def _log_buddy_settings() -> None:
+    """Show effective widget settings separately from the legacy chat provider."""
+    from app.config import GEMINI_FALLBACK_MODELS
+    from app.sru_agent import config as buddy
+
+    # Never print arbitrary environment values, even if pasted into the wrong field.
+    known = set(GEMINI_FALLBACK_MODELS)
+    policy = buddy.FEE_CONTACT_POLICY
+    logger.info(
+        "SRU Buddy runtime tiering=%s model=%s lite=%s fee_policy=%s local_cache=%s",
+        buddy.AGENT_MODEL_TIERING,
+        buddy.AGENT_MODEL if buddy.AGENT_MODEL in known else "custom",
+        buddy.AGENT_LITE_MODEL if buddy.AGENT_LITE_MODEL in known else "custom",
+        policy if policy in {"strict", "value_first", "optional"} else "strict (fallback)",
+        buddy.AGENT_LOCAL_CACHE,
+    )
+
+
 @asynccontextmanager
 async def lifespan(fastapi_app: FastAPI):
     """Startup and shutdown events."""
     logger.info("Starting University AI Companion")
     logger.info("LLM Provider: %s (%s)", settings.LLM_PROVIDER, settings.LLM_MODEL)
+    _log_buddy_settings()
     if settings.LLM_PROVIDER.lower() == "gemini":
         gemini_keys = settings.get_gemini_api_keys()
         logger.info("Gemini API Key Pool: %d key(s) active with auto-failover", len(gemini_keys))

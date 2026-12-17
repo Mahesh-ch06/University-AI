@@ -6,7 +6,21 @@
 
 The app and embedded widget use the same greeting for both initial and reset chats. The short introduction follows the selected language. The invitation shows English, తెలుగు and हिंदी in their own scripts. Quick Start and the existing avatar stay in place.
 
-The website and embedded launcher label the optional contact form **Get guidance**. They keep the existing university artwork and contact flow. The opt-in application demo uses **Preview application** and **Start application**. It remains a preview. Changing the labels does not enable CRM writes, payments or an application discount.
+**Ask SRU Buddy** opens the same chat as the SRU logo on the website and embedded launcher. Neither requests registration. The previous mandatory name prompt after two answers has been retired, including for returning tabs. A cached launcher cannot trigger the old registration modal. In strict mode, viewing fees and scholarship amounts requires a mobile number on file. **Not now** is available before entering a name and again at the mobile step. Declining returns to general chat without disclosing the amount. The optional policy permits anonymous estimates. Value-first access remains limited to public tuition. Callbacks and visits still require the usual contact and consent steps. The opt-in application demo uses **Preview application** and **Start application**. It remains a preview. Changing the labels does not enable CRM writes, payments or an application discount.
+
+## Scholarship questions and evidence
+
+After the contact check, when someone supplies a board score and asks about merit, the assistant uses the published tuition policy for the current applicant. If the total is missing, it asks for the board or maximum. It uses the standard final Intermediate denominator only for known TS and AP results. The answer includes the marks, percentage and tuition band. A subsequent programme choice checks actual admission requirements. A score band alone cannot guarantee an award. Degree, entrance, hypothetical, multi-topic and ongoing calculator questions retain their own flows.
+
+A calculation can be supported by the policy even if a handbook paragraph omits the applicant’s marks. If a cited passage actually conflicts with an answer, keep the supported parts and give a concrete next step for the gap. Withhold unverified amounts. Discard cached answers containing the retired blanket referral. Saved past conversations are unchanged.
+
+An immediate scholarship follow-up can reuse a school result when the previous message and the active applicant’s saved marks agree. A change of applicant, hypothetical or unrelated turn breaks that link. A direct SRU NIRF question uses the handbook year, Engineering rank and University band together.
+
+The shared answer layout in version 3 asks for ordinary language, a direct response to a parent’s concern and a different explanation on repeated questions. It limits uncertainty to the missing detail.
+
+## Interrupted replies
+
+The widget replaces any text in progress with the final answer. If generation stops, keep complete sentences that passed the checks. An unfinished opening gets a short retry prompt with working buttons. For a single explicit fee calculation with a matching programme, board result and completed fee calculation, the verified result can be shown if the model fails before displaying text. The assistant does not repeat tools or send a new application.
 
 ## Conversation handling
 
@@ -22,7 +36,7 @@ Run the backend checks with an isolated database and cache. The dialogue tests e
 
 ```sh
 cd backend
-python -m pytest -q tests/test_buddy_dialogue.py tests/test_chat_audit.py tests/test_conversation_quality.py
+python -m pytest -q tests/test_buddy_dialogue.py tests/test_chat_audit.py tests/test_conversation_quality.py tests/test_public_merit.py tests/test_citations.py
 PYTHONPATH=. python scripts/eval_conversation_quality.py --repeat 5
 cd ../frontend
 npm test
@@ -31,4 +45,4 @@ npm run build
 npm run test:e2e
 ```
 
-Verify the deployed revision in each hosting service. Use a fresh session to check the guidance button, a multi-part campus question and a follow-up about the same applicant. Keep student data and chat exports out of the repository. Revert the merged change to restore the previous dialogue and labels if needed.
+Verify the deployed revision in each hosting service. Use a fresh session to check the Ask SRU Buddy button, a multi-part campus question and a follow-up about the same applicant. Keep student data and chat exports out of the repository. Revert the merged change to restore the previous dialogue and labels if needed.

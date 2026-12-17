@@ -48,7 +48,6 @@ import { safeLocal, safeSession } from "../utils/safeStorage";
 const ScholarshipCalculatorModal = lazy(() => import("../components/ScholarshipCalculatorModal"));
 // Online application preview (frontend-only sample; src/config/applicationPreview.ts): loaded only when opened
 const ApplicationPreview = lazy(() => import("../components/application/ApplicationPreview"));
-const LeadAuthModal = lazy(() => import("../components/LeadAuthModal"));
 
 interface Props {
   onOpenAdmin?: () => void;
@@ -129,9 +128,6 @@ export function getInitialWelcomeMessage(_seed: string = ""): MessageData {
 export const DEFAULT_WELCOME_MESSAGE: MessageData = getInitialWelcomeMessage();
 
 const MESSAGE_RENDER_WINDOW = 60;
-// docs/85: "What can I call you?" after this many answers, when the name is not known yet (kept for this tab once shown)
-const NAME_AFTER_ANSWERS = 2;
-const NAME_ASKED_KEY = "sru_name_asked";
 // Minutes without a message after which a returning student is asked "continue or start new". The server
 // sends the value with /recovery-context (RECOVERY_RESUME_AFTER_MINUTES); this is only the fallback.
 const DEFAULT_RESUME_AFTER_MINUTES = 30;
@@ -204,19 +200,9 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   // Chat message state
   const [messages, setMessages] = useState<MessageData[]>(() => [getInitialWelcomeMessage(sessionId)]);
   const [showInlineLeadForm, setShowInlineLeadForm] = useState<boolean>(false);
-  // docs/85 (Dec 2026): the first questions are answered without any details. After NAME_AFTER_ANSWERS answers the
-  // chat asks "What can I call you?" (no skip: the input waits for the name). The mobile number is asked by the
-  // server only for a fee question, in the contact form, which keeps "Not now".
   const [leadFormReason, setLeadFormReason] = useState<string | null>(null);
-  const [askName, setAskName] = useState<boolean>(
-    () => safeSession.getItem(NAME_ASKED_KEY) === "1" && !readStudentDetails()?.name?.trim(),
-  );
-  const askNameRef = useRef(askName);
-  askNameRef.current = askName;
-  // counts the taps held while the name card is open: each one brings the card into view with a short note
-  const [nameNudge, setNameNudge] = useState(0);
-  const answersRef = useRef(0);
-  const detailsFormOpen = showInlineLeadForm || askName;
+  // A chat can continue without registration, including after older builds saved a name prompt.
+  const detailsFormOpen = showInlineLeadForm;
   const [pendingQuestion, setPendingQuestion] = useState<string | null>(null);
   const pendingQuestionRef = useRef<string | null>(null);
   const [visibleMessageCount, setVisibleMessageCount] = useState(MESSAGE_RENDER_WINDOW);
@@ -299,22 +285,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     } catch {}
   };
 
-  const handleNameComplete = () => {
-    safeSession.removeItem(NAME_ASKED_KEY);
-    askNameRef.current = false;
-    setAskName(false);
-    // A question tapped or typed while the name card was open is answered now (its message is already shown).
-    const q = pendingQuestionRef.current;
-    pendingQuestionRef.current = null;
-    setPendingQuestion(null);
-    if (q) {
-      const action = pendingActionRef.current;
-      pendingActionRef.current = {};
-      window.setTimeout(() => void executeSendMessage(q, true, undefined, pendingSourceRef.current, action), 0);
-    }
-  };
-
-  // "Not now" on the mobile number step: the form closes and the held (fee) question is dropped (docs/85).
+  // "Not now" on either fee contact step: the form closes and the held (fee) question is dropped (docs/85).
   const handleLeadFormSkip = () => {
     setShowInlineLeadForm(false);
     setLeadFormReason(null);
@@ -345,8 +316,6 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
 
   // Modals
   const [isCalculatorOpen, setIsCalculatorOpen] = useState(false);
-  const [showLeadAuthModal, setShowLeadAuthModal] = useState(false);
-  const [pendingAuthMessage, setPendingAuthMessage] = useState<string | null>(null);
 
   const messagesAreaRef = useRef<HTMLDivElement>(null);
   const cancelStreamRef = useRef<(() => void) | null>(null);
@@ -641,7 +610,6 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     if (offer?.ctx.conversation_id) markDismissed(offer.ctx.conversation_id);
     heldOfferRef.current = null;
     resetApplicationPreview();
-    answersRef.current = 0;
     setApplyDone(false);
     setApplyPreview(null);
     const freshId = startFreshSession();
@@ -691,15 +659,11 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     };
   }, [sessionId]);
 
-  // Listen for messages from parent window (e.g. public/widget.js register button) and announce readiness
+  // Older embeds may still post a registration event. Only respond to readiness checks.
   useEffect(() => {
     const handleWidgetMessage = (e: MessageEvent) => {
-      // Only the page that embeds this chat (public/widget.js) may ask for the registration form;
-      // a message from any other window (a pop-up, another frame) is ignored.
       if (window.parent === window || e.source !== window.parent) return;
-      if (e.data?.type === "sru-buddy:register") {
-        setShowLeadAuthModal(true);
-      } else if (e.data?.type === "sru-buddy:ping") {
+      if (e.data?.type === "sru-buddy:ping") {
         postToParentWidget("sru-buddy:ready");
       }
     };
@@ -713,10 +677,6 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     if (!isWidget || window.parent === window) return;
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
-      if (showLeadAuthModal) {
-        setShowLeadAuthModal(false);
-        return;
-      }
       if (isCalculatorOpen) {
         setIsCalculatorOpen(false);
         return;
@@ -725,7 +685,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     };
     window.addEventListener("keydown", handleEscape);
     return () => window.removeEventListener("keydown", handleEscape);
-  }, [isWidget, showLeadAuthModal, isCalculatorOpen]);
+  }, [isWidget, isCalculatorOpen]);
 
   // Phone keyboard open (the input has focus on a touch screen): the footer gets compact, and the page that
   // embeds the widget is told so it can fit the panel to the space above the keyboard (public/widget.js).
@@ -925,7 +885,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
         }
       });
     }
-  }, [messages, showInlineLeadForm, askName]);
+  }, [messages, showInlineLeadForm]);
 
   async function handleSendMessage(
     text: string,
@@ -1007,23 +967,6 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
       return;
     }
 
-    // The name card is open (docs/85): the name is still required, but a tap or message is never dropped. It shows in
-    // the chat at once, the name card is brought into view, and the question is answered as soon as the name is
-    // given (15 Dec 2026: taps after two answers looked broken because nothing happened).
-    if (askNameRef.current) {
-      const userMsgId = crypto.randomUUID();
-      setMessages((prev) => [
-        ...prev,
-        { id: userMsgId, role: "user", content: trimmed, created_at: new Date().toISOString(), reply_to: action.replyTo || null },
-      ]);
-      pendingQuestionRef.current = trimmed;
-      setPendingQuestion(trimmed);
-      pendingSourceRef.current = source;
-      pendingActionRef.current = { replyTo: action.replyTo, shownUserMsgId: userMsgId };
-      setNameNudge((n) => n + 1);
-      return;
-    }
-
     await executeSendMessage(trimmed, false, form, source, action);
   }
 
@@ -1038,9 +981,6 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     const showForm = () => {
       contactResentRef.current = null;
       setLeadFormReason(reason);
-      // the contact form asks the name too when it is missing: the separate name card is not needed
-      safeSession.removeItem(NAME_ASKED_KEY);
-      setAskName(false);
       setPendingQuestion(question);
       pendingQuestionRef.current = question;
       pendingSourceRef.current = source;
@@ -1320,12 +1260,6 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
           handleContactFormRequest(text, source, data.message_id || assistantMsgId, contactCard.reason || null);
         } else {
           contactResentRef.current = null;
-          // docs/85: after a couple of answers, "What can I call you?" (once; it stays until the name is given)
-          answersRef.current += 1;
-          if (answersRef.current >= NAME_AFTER_ANSWERS && !readStudentDetails()?.name?.trim()) {
-            safeSession.setItem(NAME_ASKED_KEY, "1");
-            setAskName(true);
-          }
         }
       },
       onError: (err) => {
@@ -1653,8 +1587,6 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
             {showInlineLeadForm ? (
               <ChatLeadForm onComplete={handleLeadFormComplete} pendingQuestion={pendingQuestion}
                 reason={leadFormReason} onSkip={handleLeadFormSkip} />
-            ) : askName && !isLoading ? (
-              <ChatLeadForm mode="name" onComplete={handleNameComplete} nudge={nameNudge} pendingQuestion={pendingQuestion} />
             ) : null}
 
             {isLoading && !messages.some((m) => m.id === streamingMsgId && m.content && m.content.trim().length > 0) && (
@@ -1709,9 +1641,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
                 ref={widgetTextareaRef}
                 className="sru-widget-textarea"
                 placeholder={
-                  askName && !showInlineLeadForm
-                    ? "Tell me your name above to keep chatting"
-                    : showInlineLeadForm
+                  showInlineLeadForm
                     ? "Add your number above, or tap Not now"
                     : listening
                       ? t("voice.speak_now")
@@ -1795,36 +1725,15 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
               }}
             />
           )}
-
-          {showLeadAuthModal && (
-            <LeadAuthModal
-              isOpen
-              onClose={() => {
-                setShowLeadAuthModal(false);
-                try {
-                  safeSession.setItem("sru_lead_skipped", "1");
-                } catch {
-                  /* ignore */
-                }
-                if (pendingAuthMessage) {
-                  const nextMsg = pendingAuthMessage;
-                  setPendingAuthMessage(null);
-                  executeSendMessage(nextMsg);
-                }
-              }}
-              onSuccess={(_lead) => {
-                setShowLeadAuthModal(false);
-                if (pendingAuthMessage) {
-                  const nextMsg = pendingAuthMessage;
-                  setPendingAuthMessage(null);
-                  executeSendMessage(nextMsg);
-                }
-              }}
-            />
-          )}
         </Suspense>
       </div>
     );
+  }
+
+  function openBuddy() {
+    setIsWidgetOpen(true);
+    setIsMinimized(false);
+    requestAnimationFrame(() => portalTextareaRef.current?.focus({ preventScroll: true }));
   }
 
   // Full Portal Landing Page + Floating Minimal Assistant Widget
@@ -1841,9 +1750,9 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
           <button
             className="sru-btn-register"
             style={{ padding: "2px 8px", fontSize: "0.68rem" }}
-            onClick={() => setShowLeadAuthModal(true)}
+            onClick={openBuddy}
           >
-            Get guidance
+            Ask SRU Buddy
           </button>
         </div>
 
@@ -1932,9 +1841,9 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
           </button>
           <button
             className="sru-btn-register"
-            onClick={() => setShowLeadAuthModal(true)}
+            onClick={openBuddy}
           >
-            Get guidance
+            Ask SRU Buddy
           </button>
         </div>
       </header>
@@ -1981,7 +1890,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
             <input
               type="text"
               className="sru-dock-field"
-              placeholder={askName && !showInlineLeadForm ? "Tell me your name above to keep chatting" : showInlineLeadForm ? "Add your number above, or tap Not now" : "Ask anything about us...."}
+              placeholder={showInlineLeadForm ? "Add your number above, or tap Not now" : "Ask anything about us...."}
               value={dockQuery}
               onChange={(e) => setDockQuery(e.target.value)}
             />
@@ -1993,25 +1902,21 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
           <div className="sru-launcher-cluster">
             <button
               className="sru-dock-register-btn"
-              aria-label="Get guidance"
-              onClick={() => setShowLeadAuthModal(true)}
+              aria-label="Ask SRU Buddy"
+              onClick={openBuddy}
             >
-              <span>Get</span>
-              <span>guidance</span>
+              <span>Ask SRU Buddy</span>
             </button>
 
             <button
               className="sru-launcher-avatar-btn"
-              onClick={() => {
-                setIsWidgetOpen(true);
-                setIsMinimized(false);
-              }}
+              onClick={openBuddy}
               title="Open SRU Buddy AI Assistant"
               aria-label="Open SRU Buddy AI Assistant"
             >
               <div className="sru-launcher-pulse" />
               <img src="/sru-logo-white.png" alt="SRU" className="sru-launcher-img" />
-              <div className="sru-launcher-tooltip">Ask SRU Buddy</div>
+              <div className="sru-launcher-tooltip">Open chat</div>
             </button>
           </div>
         </div>
@@ -2207,8 +2112,6 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
                 {showInlineLeadForm ? (
                   <ChatLeadForm onComplete={handleLeadFormComplete} pendingQuestion={pendingQuestion}
                     reason={leadFormReason} onSkip={handleLeadFormSkip} />
-                ) : askName && !isLoading ? (
-                  <ChatLeadForm mode="name" onComplete={handleNameComplete} nudge={nameNudge} pendingQuestion={pendingQuestion} />
                 ) : null}
 
                 {isLoading && !messages.some((m) => m.id === streamingMsgId && m.content && m.content.trim().length > 0) && (
@@ -2262,9 +2165,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
                     ref={portalTextareaRef}
                     className="sru-widget-textarea"
                     placeholder={
-                      askName && !showInlineLeadForm
-                        ? "Tell me your name above to keep chatting"
-                        : showInlineLeadForm
+                      showInlineLeadForm
                         ? "Add your number above, or tap Not now"
                         : listening
                       ? t("voice.speak_now")
@@ -2338,33 +2239,6 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
             onAskBuddy={(prompt) => {
               setIsCalculatorOpen(false);
               handleSendMessage(prompt, undefined, "button");
-            }}
-          />
-        )}
-
-        {showLeadAuthModal && (
-          <LeadAuthModal
-            isOpen
-            onClose={() => {
-              setShowLeadAuthModal(false);
-              try {
-                safeSession.setItem("sru_lead_skipped", "1");
-              } catch {
-                /* ignore */
-              }
-              if (pendingAuthMessage) {
-                const nextMsg = pendingAuthMessage;
-                setPendingAuthMessage(null);
-                executeSendMessage(nextMsg);
-              }
-            }}
-            onSuccess={(_lead) => {
-              setShowLeadAuthModal(false);
-              if (pendingAuthMessage) {
-                const nextMsg = pendingAuthMessage;
-                setPendingAuthMessage(null);
-                executeSendMessage(nextMsg);
-              }
             }}
           />
         )}

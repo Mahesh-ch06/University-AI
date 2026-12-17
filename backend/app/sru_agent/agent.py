@@ -36,7 +36,7 @@ from . import admission_answers, applicants, card_budget, affordability, ai_guar
 from app.config import GEMINI_FALLBACK_MODELS as _FALLBACK_MODELS
 from app.services import card_service, video_service
 from .lingo import localize as lingo_localize, normalize as lingo_normalize, quality as lingo_quality
-from . import conversation, focused_answers, guidance
+from . import conversation, focused_answers, guidance, merit
 from . import campus_life, citations, conduct, programme_catalogue, education_loans, language, names, language_turn, compound, library, fact_service, fee_coordinator, fee_journey, fee_plan, llm_loop, observability, policy_engine, policy_models, policy_service, postprocess, semantic_router, structured_flows, suggestion_policy, tool_runner, understanding
 from .llm_loop import (
     GeminiAgentProvider,
@@ -1125,14 +1125,9 @@ _SENSITIVE_DETAIL = re.compile(r"₹|\bRs\.?\s?\d|\b\d[\d,.]*\s?%|\b\d+(?:\.\d+)
 # A Markdown table in an answer (its header separator row, e.g. "|---|---|").
 _HAS_MD_TABLE = re.compile(r"^\s*\|?\s*:?-{2,}:?\s*(?:\|\s*:?-{2,}:?\s*)+\|?\s*$", re.MULTILINE)
 _LIMIT_REPLY_OPTIONS = [
-    ("I'm getting a lot of questions right now, so I couldn't read yours properly. Please send it again in a "
-     "minute and I'll answer it fully. Meanwhile, the buttons below work straight away, or call the Admissions "
-     f"Office at {config.ADMISSIONS_PHONE}."),
-    ("Sorry, I'm handling many students at the moment and couldn't answer that just now. Please try again in a "
-     "minute. The buttons below still work, and the Admissions Office is on "
-     f"{config.ADMISSIONS_PHONE}."),
-    ("I'm a little busy right now and didn't want to give you a guessed answer. Please ask again in a minute. "
-     f"You can use the buttons below meanwhile, or call Admissions at {config.ADMISSIONS_PHONE}."),
+    "I'm getting a lot of questions right now. Please try again in a minute. The fee calculator is still available.",
+    "I'm handling many students at the moment. Please try again shortly, or use one of the options below.",
+    "I'm a little busy right now. Please ask again in a minute. You can still use the options below.",
 ]
 # Buttons that work without the model: the calculator opens in the browser; the others run fixed flows.
 _BUSY_CHIPS = ("Open fee calculator", "Calculate my scholarship", "Talk to a counsellor", "Plan a campus visit")
@@ -2735,9 +2730,7 @@ async def _run_turn(
                         _only_contact_details(message, extracted_name, extracted_phone or bad_phone) and
                         not re.search(r"\?|\b(?:fee|fees|call|counsell?or|scholarship|hostel|admission)\b", message, re.I)
                         ) or bare_name_only
-        # Dec 2026 (owner's rule, docs/85): questions are answered without any details first; the chat asks the name
-        # itself after a couple of answers. Only a question about fees, scholarships or concessions needs the
-        # mobile number: no fee details are given until one is on file (the tools and the final cards check too).
+        # Entry and general questions stay anonymous. Only fee-related requests use this policy.
         fee_ask = details_forms.needs_phone(message) or bool(
             view and view.scenario and conv_state.get("active_program") and re.search(r"%|rank|marks?", message, re.I)
             and not re.search(r"eligib|qualify", message, re.I))
@@ -2810,6 +2803,28 @@ async def _run_turn(
             # The student moved on without adding the number ("Not now"): the held fee question is dropped.
             conv_state["gate_pending"] = None
             await memory.update_conversation_state(session_id, conversation_id, gate_pending=None, gate_asked=False)
+
+    # Merit estimates obey the same contact policy as the calculator, including board replies.
+    # Run after a held question is restored so the original marks stay in scope.
+    estimate = None
+    if (source == "typed" or conv_state.get("merit_step") or merit.board_reply(message)) and not (
+            ctx.get("fee_needs_phone") or focused or form or reply_context or tools.find_phone(message) or intents.is_callback_request(message)):
+        estimate = merit.estimate(message, history, profile, conv_state, view)
+    if estimate or conv_state.get("merit_step"):
+        changes = {"merit_step": estimate.get("next") if estimate else None}
+        if estimate and estimate.get("program"):
+            changes["active_program"] = estimate["program"]
+        await memory.update_conversation_state(session_id, conversation_id, **changes)
+    if estimate:
+        if estimate.get("updates"):
+            profile = await memory.update_profile(session_id, **estimate["updates"])
+        _MARKS_NOTE.set("")
+        async for ev in _say(estimate["text"], message, session_id, conversation_id, profile=profile,
+                             plain=True, resume=False, suggestions=estimate.get("chips") or (), exact_chips=True,
+                             sources=estimate.get("sources") or (),
+                             telemetry={"detected_intent": "MERIT_BAND", "response_mode": "deterministic"}):
+            yield ev
+        return
 
     if focused and message == topic:
         topic_cards = []
@@ -4850,7 +4865,8 @@ async def _run_turn(
     )
     if faq_key:
         cached_faq = await memory.get_faq_cache(faq_key)
-        if cached_faq and cached_faq.get("answer"):
+        if cached_faq and cached_faq.get("answer") and not any(
+                note in cached_faq["answer"] for note in language.ALL_NOT_VERIFIED_NOTES):
             async for ev in _say(
                 cached_faq["answer"],
                 message,
@@ -5165,6 +5181,9 @@ async def _run_turn(
                                 ev_sources = [passages or "", facts_note or "", fee_note or "", faculty_note or ""] + [
                                     str(item.get("result") or "") for item in turn_evidence
                                 ]
+                                # Keep a cited line back if its own source disagrees.
+                                cited_conflict = "[" in seg and answer_citations(
+                                    seg, turn_evidence, passages, said=message, cards=cards).get("contradicted")
                                 seg = citations.strip_markers(seg)
                                 checked_seg, seg_probs = answer_check.check(
                                     seg, fee_result=_turn_fee_result(turn_evidence, prefetched_fee),
@@ -5172,7 +5191,7 @@ async def _run_turn(
                                     fee_sources=_fee_engine_sources(turn_evidence, fee_note))
                                 if not seg_probs:
                                     _, seg_probs = await answer_check.check_people(checked_seg, evidence=ev_sources)
-                                if not seg_probs and checked_seg == seg and not ai_guard.leak_reason(streamed) and not _has_unasked_fee_block(seg):
+                                if not cited_conflict and not seg_probs and checked_seg == seg and not ai_guard.leak_reason(streamed) and not _has_unasked_fee_block(seg):
                                     if turn_telemetry.first_token_ms is None:
                                         turn_telemetry.first_token_ms = round((time.perf_counter() - started) * 1000, 2)
                                     yield {"type": "token", "delta": seg}
@@ -5181,7 +5200,8 @@ async def _run_turn(
                                     hold_from = next_sens.start() if next_sens else None
                         limit = len(streamed) - 12 if hold_from is None else min(hold_from, len(streamed) - 12)
                         limit = citations.safe_stream_cut(streamed, limit)   # never half a [Pa3f1] id
-                        if limit > shown and not ai_guard.leak_reason(streamed):
+                        # Keep a short opening fragment until there is enough text to show.
+                        if limit > shown and (shown or len(streamed) >= 32) and not ai_guard.leak_reason(streamed):
                             if turn_telemetry.first_token_ms is None:
                                 turn_telemetry.first_token_ms = round((time.perf_counter() - started) * 1000, 2)
                             yield {"type": "token", "delta": citations.strip_markers(streamed[shown:limit])}
@@ -5372,6 +5392,29 @@ async def _run_turn(
                                  telemetry=turn_telemetry.to_dict()):
                 yield ev
             return
+        # An explicit, single calculation has already returned a verified result. No new
+        # tool call, inference from a partial answer, or change to the contact gate.
+        if (model_first and not used and not (pending or action_note or multiple or fee_part or is_compare_q)
+                and prefetched_fee and fee_args and fee_args.get("percent") is not None
+                and not shown and not (view and view.temporary)
+                and re.search(r"\b(?:calculate|compute|estimate)\b", message, re.I)
+                and not re.search(r"\b(?:hostel|transport|bus|waiver|special|except|without|not|don't|rank|percentile|"
+                                  r"jee|eapcet|ssc|10th|degree|first year marks)\b", message, re.I)
+                and (details := fee_intake.parse_details(message)).get("board_key") in ("ts_state_board", "ap_state_board", "cbse")
+                and details.get("percent") == fee_args["percent"]
+                and details.get("program") and details["program"] == prefetched_fee.get("program_key")
+                and (price_policy := fees.load_data()).get("verified")):
+            summary = admission_answers.fallback(message, profile, conv_state, view, prefetched_fee)
+            if summary:
+                for ev in _tool_events("calculate_fee", prefetched_fee):
+                    yield ev
+                async for ev in _say(summary, message, session_id, conversation_id,
+                                     [{"name": "calculate_fee", "status": "ok", "is_action": False}],
+                                     [{"type": "calculate_fee", "data": prefetched_fee}],
+                                     profile=profile, plain=True, telemetry=turn_telemetry,
+                                     sources=[{"document_id": price_policy["policy_id"], "title": price_policy["source"]}]):
+                    yield ev
+                return
         if shown > 0 and streamed.strip():
             # Tokens were already streamed to the browser before the stream timed out: verify any held-back
             # tail, flush safe text, close with a brief interruption note if mid-sentence, and emit `done`
@@ -5382,7 +5425,9 @@ async def _run_turn(
                 str(item.get("result") or "") for item in turn_evidence
             ]
             safe_tail = ""
-            if tail and not ai_guard.leak_reason(streamed):
+            conflict = "[" in streamed and answer_citations(
+                streamed, turn_evidence, passages, said=message, cards=cards).get("contradicted")
+            if tail and not conflict and not ai_guard.leak_reason(streamed):
                 checked_tail, tail_probs = answer_check.check(
                     tail, fee_result=_turn_fee_result(turn_evidence, prefetched_fee), sources=ev_sources, said=message,
                     fee_sources=_fee_engine_sources(turn_evidence, fee_note))
@@ -5392,12 +5437,19 @@ async def _run_turn(
                     safe_tail = tail
             note = ""
             combined_so_far = (citations.strip_markers(streamed[:shown]) + safe_tail).rstrip()
-            if combined_so_far and not combined_so_far.endswith((".", "!", "?", "…", ")", '"', "**")):
-                note = "\n\n*(Response was interrupted — tap Retry or ask a follow-up for the rest.)*"
-            delta = safe_tail + note
+            if conflict or ai_guard.leak_reason(streamed):
+                combined_so_far = ""
+            if not combined_so_far.endswith((".", "!", "?", "।", "。", "؟")):
+                # Never save a dangling phrase, incomplete price or half-written claim as an answer.
+                end = max((m.end() for m in re.finditer(r"[.!?।。؟](?=\s)", combined_so_far)), default=0)
+                combined_so_far = combined_so_far[:end].rstrip()
+                if combined_so_far:
+                    note = "\n\n*(Response was interrupted. Please try again for the rest.)*"
+            prefix = citations.strip_markers(streamed[:shown])
+            delta = (combined_so_far[len(prefix):] + note) if combined_so_far.startswith(prefix) else ""
             if delta:
                 yield {"type": "token", "delta": delta}
-            final_partial = (combined_so_far + note).strip()
+            final_partial = (combined_so_far + note).strip() or get_limit_reply(session_id)
             turn_telemetry.total_latency_ms = round((time.perf_counter() - started) * 1000, 2)
             observability.attach_response_metadata(
                 turn_telemetry, answer=final_partial, cards=cards, suggestions=list(_BUSY_CHIPS),
@@ -5407,7 +5459,7 @@ async def _run_turn(
                 observability.record_policy_telemetry(turn_telemetry, persist_db=_should_persist_telemetry_db())
                 _TURN_TELEMETRY_RECORDED.set(True)
             yield _done(conversation_id, final_partial, used, cards, list(_BUSY_CHIPS),
-                        telemetry=turn_telemetry.to_dict(), profile=profile, sources=[])
+                        telemetry=turn_telemetry.to_dict(), profile=profile, sources=[], options=True)
             return
         # v4.17.0: no keyword-matched answer when the model can't be reached. A canned text picked from the
         # words of the question was often about something else; the student is told plainly that the assistant
@@ -5543,21 +5595,26 @@ async def _run_turn(
         stripped_final = strip_unasked_fee_mentions(final)
         if stripped_final:
             final = stripped_final
-    # Dec 2026 audit (finding 8): cite only passages that support the claims; say so when none does
+    # A reply copied from older history may contain the retired blanket referral.
+    # Check the remaining claims with their original markers, including mixed answers.
+    marked = marked_model_text if model_text and final == model_text else final
+    legacy = False
+    for note in language.ALL_NOT_VERIFIED_NOTES:
+        if note in final:
+            legacy = True
+            final = final.replace(note, "").strip()
+            marked = marked.replace(note, "").strip()
     try:
-        cite = answer_citations(marked_model_text if (model_text and final == model_text) else final,
-                                turn_evidence, passages, said=message, cards=cards)
+        cite = answer_citations(marked, turn_evidence, passages, said=message, cards=cards)
     except Exception:
         log.exception("source references skipped")
         cite = {"sources": [], "rejected": [], "had_passages": False}
-    # Only when the model cited a source that says something else (another amount / date, the opposite) and nothing
-    # in the answer is supported; a greeting or a sentence that merely shares words with a passage never gets it.
-    if (cite.get("contradicted") and not cite.get("sources")
-            and not any(isinstance(c, dict) and c.get("type") == "calculate_fee" for c in cards)
-            and not any(n in final for n in language.ALL_NOT_VERIFIED_NOTES)):
-        log.info("a cited source contradicts the answer: %s", [r[2] for r in cite["contradicted"]][:3])
-        final = final.rstrip() + "\n\n" + language.not_verified_note(reply_lang)
+    if cite.get("contradicted"):
+        log.info("unsupported cited detail withheld: %s", [r[2] for r in cite["contradicted"]][:3])
+        final = guidance.conflict_reply(scoped_query, cite, passages, repeated=repeated)
         turn_telemetry.verification_failures += 1
+    elif legacy and (not final or not cite.get("sources")):
+        final = guidance.helpful_gap(scoped_query, passages or "", repeated=repeated)
     # A fee with hostel or transport added: offer the complete fee chart once per conversation.
     offered_chart = await _offer_fee_chart(session_id, conversation_id, cards)
     if offered_chart:

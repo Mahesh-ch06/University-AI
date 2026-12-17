@@ -14,9 +14,11 @@ for (const path of ["/?mode=widget", "/"]) {
     await mockApi(page);
     await page.goto(path);
     if (path === "/") {
-      await expect(page.getByRole("button", { name: /register now/i })).toHaveCount(0);
-      await expect(page.locator(".sru-dock-register-btn")).toHaveAccessibleName("Get guidance");
-      await page.getByRole("button", { name: "Open SRU Buddy AI Assistant" }).click();
+      await expect(page.getByRole("button", { name: /register now|get guidance/i })).toHaveCount(0);
+      await expect(page.locator(".sru-dock-register-btn")).toHaveAccessibleName("Ask SRU Buddy");
+      await page.locator(".sru-dock-register-btn").click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(page.getByRole("textbox", { name: "Ask SRU Buddy" })).toBeEnabled();
     }
     const greeting = page.locator(".message-text-bubble.assistant").filter({ visible: true }).first();
     await expect(greeting.locator(".chat-paragraph")).toHaveText([

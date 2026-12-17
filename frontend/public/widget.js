@@ -172,8 +172,8 @@
   var regBtn = document.createElement("button");
   regBtn.className = "register-btn";
   regBtn.type = "button";
-  regBtn.setAttribute("aria-label", "Get guidance from SR University Admissions");
-  regBtn.textContent = "Get guidance";
+  regBtn.setAttribute("aria-label", "Ask SRU Buddy");
+  regBtn.textContent = "Ask SRU Buddy";
 
   var launcher = document.createElement("button");
   launcher.className = "launcher";
@@ -220,7 +220,6 @@
 
   var frame = null;
   var frameReady = false;
-  var pendingRegister = false;
 
   function postToFrame(msg) {
     if (!frame || !frame.contentWindow) return false;
@@ -230,12 +229,6 @@
     } catch (_e) {
       void _e;
       return false;
-    }
-  }
-
-  function flushPendingRegister() {
-    if (frameReady && pendingRegister && postToFrame({ type: "sru-buddy:register" })) {
-      pendingRegister = false;
     }
   }
 
@@ -412,8 +405,6 @@
     e.stopPropagation();
     load();
     open();
-    pendingRegister = true;
-    flushPendingRegister();
   });
   // Start loading as soon as the student shows interest: the chat is ready when they click.
   ["pointerenter", "focus", "touchstart"].forEach(function (ev) {
@@ -429,7 +420,6 @@
     if (!e.data || !e.data.type) return;
     if (e.data.type === "sru-buddy:ready") {
       frameReady = true;
-      flushPendingRegister();
       return;
     }
     if (e.data.type === "sru-buddy:close") {
