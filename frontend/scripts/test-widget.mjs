@@ -166,18 +166,18 @@ const customLabel = mountWidget({ "data-label": "Chat with admissions" });
 const tips = findByClass(customLabel.host, "tooltip");
 ok(tips.length === 1 && tips[0].textContent === "Chat with admissions", "Custom data-label renders tooltip");
 
-// 2. Register queues until verified sru-buddy:ready arrives from frame.contentWindow
+// 2. The launcher opens the chat without asking the frame to register.
 const reg = mountWidget();
 const regBtn = findByClass(reg.host, "register-btn")[0];
 regBtn.dispatch("click", { stopPropagation: () => {} });
-ok(reg.posted.length === 0, "Register waits for sru-buddy:ready rather than racing a timer");
+ok(reg.posted.length === 0, "Chat opens without sending a registration event");
 
 reg.emitWin("message", {
   origin: "https://university-ai-companion.vercel.app",
   source: {},
   data: { type: "sru-buddy:ready" },
 });
-ok(reg.posted.length === 0, "Spoofed message source cannot trigger queued register");
+ok(reg.posted.length === 0, "Spoofed message source cannot request registration");
 
 reg.emitWin("message", {
   origin: "https://university-ai-companion.vercel.app",
@@ -185,8 +185,8 @@ reg.emitWin("message", {
   data: { type: "sru-buddy:ready" },
 });
 ok(
-  reg.posted.some((m) => m.data.type === "sru-buddy:register"),
-  "Verified sru-buddy:ready flushes queued sru-buddy:register",
+  findByClass(reg.host, "panel")[0].classList.contains("open") && !reg.posted.some((m) => m.data.type === "sru-buddy:register"),
+  "The chat stays open without a form after the iframe becomes ready",
 );
 
 // 3. Mobile viewport sets height/top + locks background scroll; resize >768 clears both and restores overflow
@@ -243,8 +243,8 @@ ok(!findByClass(moved.host, "panel")[0].classList.contains("open"), "The new hos
 ok(/^[\x00-\x7F]*$/.test(WIDGET_CODE), "widget.js is plain ASCII (no garbled characters when served without a charset)");
 const ux = mountWidget();
 const uxReg = findByClass(ux.host, "register-btn")[0];
-ok(uxReg.textContent === "Get guidance" && uxReg.children.length === 0, "Guidance label uses a single text node: \"Get guidance\"");
-ok(uxReg.getAttribute("aria-label").startsWith("Get guidance"), "Accessible name starts with the visible label");
+ok(uxReg.textContent === "Ask SRU Buddy" && uxReg.children.length === 0, "Chat label uses a single text node: \"Ask SRU Buddy\"");
+ok(uxReg.getAttribute("aria-label").startsWith("Ask SRU Buddy"), "Accessible name starts with the visible label");
 const uxLauncher = findByClass(ux.host, "launcher")[0];
 ok(findByClass(uxLauncher, "x").length === 1, "The bubble carries a close (x) icon for the open state");
 ux.win.SRUBuddy.open();
