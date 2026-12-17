@@ -2690,29 +2690,6 @@ async def _run_turn(
             profile = await applicants.capture(topic, view, profile, conv_state)
             if view.temporary:
                 _MARKS_NOTE.set("")
-    # Public merit questions start in free text. Calculator commands keep the guided
-    # intake. A tap can answer the last question, including from an older conversation.
-    estimate = None
-    if (source == "typed" or conv_state.get("merit_step") or merit.board_reply(message)) and not (
-            focused or form or reply_context or tools.find_phone(message) or intents.is_callback_request(message)):
-        estimate = merit.estimate(message, history, profile, conv_state, view)
-    if estimate or conv_state.get("merit_step"):
-        changes = {"merit_step": estimate.get("next") if estimate else None}
-        if estimate and estimate.get("program"):
-            changes["active_program"] = estimate["program"]
-        await memory.update_conversation_state(session_id, conversation_id, **changes)
-    if estimate:
-        if estimate.get("updates"):
-            profile = await memory.update_profile(session_id, **estimate["updates"])
-        if conv_state.get("gate_pending"):
-            await memory.update_conversation_state(session_id, conversation_id, gate_pending=None, gate_asked=False)
-        _MARKS_NOTE.set("")
-        async for ev in _say(estimate["text"], message, session_id, conversation_id, profile=profile,
-                             plain=True, resume=False, suggestions=estimate.get("chips") or (), exact_chips=True,
-                             sources=estimate.get("sources") or (),
-                             telemetry={"detected_intent": "MERIT_BAND", "response_mode": "deterministic"}):
-            yield ev
-        return
     ctx = {"session_id": session_id, "conversation_id": conversation_id, "profile": profile, "message": message,
            "conv_state": conv_state, "history": history, "source": source, "preview": bool(view and view.temporary)}   # conv_state / history: for the counsellor's case summary
     ctx.update(reply_context=reply_context, applicant=view.person if view else "self")
@@ -2753,9 +2730,7 @@ async def _run_turn(
                         _only_contact_details(message, extracted_name, extracted_phone or bad_phone) and
                         not re.search(r"\?|\b(?:fee|fees|call|counsell?or|scholarship|hostel|admission)\b", message, re.I)
                         ) or bare_name_only
-        # Dec 2026 (owner's rule, docs/85): questions are answered without any details first; the chat asks the name
-        # itself after a couple of answers. Only a question about fees, scholarships or concessions needs the
-        # mobile number: no fee details are given until one is on file (the tools and the final cards check too).
+        # Entry and general questions stay anonymous. Only fee-related requests use this policy.
         fee_ask = details_forms.needs_phone(message) or bool(
             view and view.scenario and conv_state.get("active_program") and re.search(r"%|rank|marks?", message, re.I)
             and not re.search(r"eligib|qualify", message, re.I))
@@ -2828,6 +2803,28 @@ async def _run_turn(
             # The student moved on without adding the number ("Not now"): the held fee question is dropped.
             conv_state["gate_pending"] = None
             await memory.update_conversation_state(session_id, conversation_id, gate_pending=None, gate_asked=False)
+
+    # Merit estimates obey the same contact policy as the calculator, including board replies.
+    # Run after a held question is restored so the original marks stay in scope.
+    estimate = None
+    if (source == "typed" or conv_state.get("merit_step") or merit.board_reply(message)) and not (
+            ctx.get("fee_needs_phone") or focused or form or reply_context or tools.find_phone(message) or intents.is_callback_request(message)):
+        estimate = merit.estimate(message, history, profile, conv_state, view)
+    if estimate or conv_state.get("merit_step"):
+        changes = {"merit_step": estimate.get("next") if estimate else None}
+        if estimate and estimate.get("program"):
+            changes["active_program"] = estimate["program"]
+        await memory.update_conversation_state(session_id, conversation_id, **changes)
+    if estimate:
+        if estimate.get("updates"):
+            profile = await memory.update_profile(session_id, **estimate["updates"])
+        _MARKS_NOTE.set("")
+        async for ev in _say(estimate["text"], message, session_id, conversation_id, profile=profile,
+                             plain=True, resume=False, suggestions=estimate.get("chips") or (), exact_chips=True,
+                             sources=estimate.get("sources") or (),
+                             telemetry={"detected_intent": "MERIT_BAND", "response_mode": "deterministic"}):
+            yield ev
+        return
 
     if focused and message == topic:
         topic_cards = []

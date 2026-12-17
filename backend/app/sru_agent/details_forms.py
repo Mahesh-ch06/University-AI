@@ -9,10 +9,8 @@ Cards:
 - ``contact_details_form``: name and/or 10-digit mobile. The chat shows its contact form; a browser that
   already holds the details sends them again by itself and repeats the question once (docs/85).
 
-When (Dec 2026, owner's rule, docs/85): the first questions are answered without any details. The chat asks the
-name itself after a couple of answers ("What can I call you?"). The mobile number is asked only when the student
-asks about fees, scholarships or concessions: **no fee details are given without a mobile number on file**
-(``needs_phone`` here; the tools and the final cards check it again in ``tools.run_tool`` and ``agent.run_agent``).
+General chat never requires registration. In strict mode, fee, scholarship and concession requests
+need a mobile on file. A student can dismiss this request and continue with other questions.
 - ``counsellor_board_selection`` / ``counsellor_marks_input``: the existing academic step cards.
 """
 from __future__ import annotations
@@ -132,11 +130,9 @@ def fee_phone_text(profile: dict | None, bad_digits: int = 0) -> str:
         return (f"That number has {bad_digits} digits, so it doesn't look like a mobile number. Please enter your "
                 f"10-digit mobile number{'' if has_name else ' and your name'} in the form below, and I'll share "
                 "the fee details right after.")
-    if not has_name:
-        return ("Happy to help with the fees! Please add your name and 10-digit mobile number in the form below, "
-                "and I'll share the fee details right after.")
-    return "Happy to help with the fees! Please add your 10-digit mobile number in the form below, and I'll share " \
-           "the fee details right after."
+    needed = "your 10-digit mobile number" if has_name else "your name and 10-digit mobile number"
+    return (f"To see fee or scholarship details, add {needed} in the form below. "
+            "You can choose **Not now** and keep chatting about eligibility or campus life.")
 
 
 def is_fee_card(card) -> bool:
