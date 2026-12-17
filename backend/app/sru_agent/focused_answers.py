@@ -5,6 +5,7 @@ A compound request requires coverage of every part before taking this shortcut.
 """
 from __future__ import annotations
 
+import logging
 import re
 from dataclasses import dataclass
 
@@ -36,6 +37,49 @@ class Reply:
 
 def _source(document: str, title: str) -> dict:
     return {"document_id": document, "title": title}
+
+
+def _office_holders() -> dict[str, Reply]:
+    """Index unambiguous titles in the bundled public FAQ once per deployment."""
+    path = quick_facts._HANDBOOK.parent / "SRU Agentic AI.docx"
+    if not path.is_file():
+        return {}
+    try:
+        from scripts.parse_university_docx import parse_university_docx
+        entries = parse_university_docx(path)
+    except Exception:
+        logging.getLogger(__name__).warning("Leadership FAQ unavailable, using standard search")
+        return {}
+    offices: dict[str, list[Reply]] = {}
+    for row in entries:
+        if row.section != "Leadership":
+            continue
+        title = re.fullmatch(r"who is the ((?:senior director|director|dean) of [a-z &]+)\?",
+                             row.question.casefold())
+        if not title or not 1 <= len(row.answer) <= 320:
+            continue
+        source = _source("faq:leadership:" + title[1].replace(" ", "-"), "University FAQ — Leadership")
+        if row.page_url:
+            source["page_url"] = row.page_url
+        offices.setdefault(title[1], []).append(Reply(row.answer, (source,)))
+    return {role: answers[0] for role, answers in offices.items() if len(answers) == 1}
+
+
+_OFFICE_HOLDERS = _office_holders()
+_BROAD_CONCERN = re.compile(
+    r"(?:(?:why is|is) (?:sru|sr university) (?:so |really )?bad(?: for me)?|"
+    r"(?:what (?:are|would be) (?:the )?)?(?:downsides|drawbacks|disadvantages|cons) "
+    r"(?:of|at|to) (?:joining |studying at )?(?:sru|sr university))[ ?.]*", re.I)
+
+
+def _office(text: str) -> Reply | None:
+    """Limit direct answers to a complete role, never a name, contact or partial match."""
+    role = re.sub(r" (?:at|of|in) (?:sru|sr university)$", "", text.rstrip(" ?."))
+    role = re.sub(r"^(?:who is (?:the )?)?(?:(?:sru|sr university)(?:'s)? )?", "", role)
+    if re.fullmatch(r"(?:(?:who (?:leads|heads|runs)|(?:senior )?director of|head of|in charge of) "
+                    r"(?:the )?admissions?(?: office| department)?|admissions? (?:head|director))", role):
+        role = "senior director of admissions and marketing"
+    return _OFFICE_HOLDERS.get(role)
 
 
 def _scheme() -> Reply:
@@ -232,13 +276,29 @@ def _campus_detail(text: str, previous: str) -> Reply | None:
 def _policy_detail(text: str, previous: str) -> Reply | None:
     if re.search(r"\b(?:book|register|call|cancel|apply now|change|remove|edit|submit|refund|add|pay now)\b|[₹@]", text):
         return None
-    if re.fullmatch(r"(?:is |was )?(?:sru|sr university) (?:ranked |rank )?(?:the )?"
-                    r"(?:number (?:one|1)|#1|first|1st)(?: overall)?(?: in india)?(?: overall)?[ ?.]*", text):
+    concern = _BROAD_CONCERN.fullmatch(text)
+    if concern and _BROAD_CONCERN.fullmatch(previous.strip()):
+        return Reply("Try comparing the same branch at both colleges. Include hostel or travel in the total "
+                     "cost, then ask for the number of students placed out of the graduating class and the "
+                     "median salary for that batch. Which branch are you considering?")
+    if concern or re.fullmatch(r"(?:is |was )?(?:sru|sr university) (?:ranked |rank )?(?:the )?"
+                               r"(?:number (?:one|1)|#1|first|1st)(?: overall)?(?: in india)?(?: overall)?[ ?.]*", text):
         line = " ".join(quick_facts._lines(_VERIFIED, "**NIRF 2025**"))
         rankings = re.search(r"\*\*NIRF (\d{4})\*\*.*?\*\*(\d+\w+) rank in NIRF for the Engineering category"
                              r".*?\*\*([\d–-]+) band in the University category", line)
         if rankings:
             year, engineering, university = rankings.groups()
+            if concern:
+                rule = " ".join(quick_facts._lines(_ACADEMIC, "**Minimum Permitted Attendance**"))
+                minimum = re.search(r"minimum of (\d+%) attendance\*\* in each course", rule)
+                if not minimum:
+                    return None
+                return Reply(f"If you need a flexible timetable, SRU’s usual **{minimum[1]} attendance** "
+                             f"requirement in each course could be a drawback. SRU ranked **{engineering} "
+                             f"in Engineering** in NIRF {year}, but a rank tells you little about jobs in "
+                             "your branch. Ask for the median salary and the share of graduates placed. "
+                             "What concerns you most about joining?",
+                             (_source(_ACADEMIC, "Attendance requirements"), _source(_VERIFIED, "NIRF rankings by category")))
             return Reply(f"The rankings I can verify don’t place SRU first overall in India. In NIRF {year}, "
                          f"SRU was in the **{university} band** for universities and **{engineering}** for "
                          "engineering. A first-place result in a narrower category has a different scope.",
@@ -312,6 +372,8 @@ _FALLBACK_ROMAN = {
 
 
 def _one(text: str, previous: str, *, roman: str = "") -> Reply | None:
+    if office := _office(text):
+        return office
     if _SCHEME.fullmatch(text):
         return _scheme()
     if roman in {"te", "hi", "mr"} and re.fullmatch(
@@ -440,6 +502,7 @@ def read(message: str, history: list, *, source: str, roman: str = "") -> Reply 
             r"bus|transport|medium|teach|taught|instruction|lecture|class|pay|accept|lateral|library|fail|pass|"
             r"fee|tuition|cost|vidya|iep|international|\+|%|percent|offer|available|have|out[- ]?pass|"
             r"menu|veg|guest|batch|group|placement|package|pakage|ctc|cgpa|salary|earn|paid|remuneration|"
+            r"director|admissions?|dean|bad|downsides|drawbacks|disadvantages|cons\b|"
             r"application|scholarship|number|first|1st|#1|20\d\d|\d\d[a-z]{2,4}\d", text):
         return None
     asks = conversation.parts(text)
