@@ -26,6 +26,7 @@ def maker(monkeypatch):
 async def test_obsolete_fee_chunks_are_removed_and_the_old_faq_is_archived(tmp_path, monkeypatch, maker):
     from app.models.document import Document, DocumentVersion
 
+    monkeypatch.setattr(auto_seed, "_FEE_RETIRE_BATCH_SIZE", 1)
     client = chromadb.PersistentClient(path=str(tmp_path))
     monkeypatch.setattr(auto_seed, "get_chroma_client", lambda: client)
     col = client.get_or_create_collection(name=auto_seed.COLLECTION_NAME, metadata={"hnsw:space": "cosine"})

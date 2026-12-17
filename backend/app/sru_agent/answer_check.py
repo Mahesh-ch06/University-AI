@@ -426,7 +426,7 @@ def _approved_local_corpus() -> str:
         return _corpus_cache["text"]
 
 
-async def _approved_corpus(surnames: list[str]) -> str:
+async def _approved_corpus(names: list[str]) -> str:
     """Combine local sources with indexed documents matching the names being checked."""
     now = time.time()
     corpus_parts = [await asyncio.to_thread(_approved_local_corpus)]
@@ -437,19 +437,20 @@ async def _approved_corpus(surnames: list[str]) -> str:
         collection = await run_chroma(
             lambda: get_chroma_client().get_or_create_collection(name=COLLECTION_NAME)
         )
-        for surname in dict.fromkeys(s.strip() for s in surnames if s.strip()):
-            cached = _name_corpus_cache.get(surname)
+        for name in dict.fromkeys(n.strip() for n in names if n.strip()):
+            cached = _name_corpus_cache.get(name)
             if cached and now - cached[0] < 600:
                 corpus_parts.append(cached[1])
                 continue
             try:
                 got = await run_chroma(
                     collection.get,
-                    where_document={"$contains": surname},
+                    where_document={"$contains": name},
+                    limit=12,
                     include=["documents"],
                 )
                 source_text = " \n ".join(_norm_text(d) for d in got.get("documents") or [] if d)
-                _name_corpus_cache[surname] = (now, source_text)
+                _name_corpus_cache[name] = (now, source_text)
                 corpus_parts.append(source_text)
             except Exception:
                 continue
@@ -518,8 +519,8 @@ async def check_people(text: str, evidence: list | None = None) -> tuple[str, li
         return text, []
     turn = " \n ".join(_norm_text(e if isinstance(e, str) else json.dumps(e, ensure_ascii=False, default=str))
                        for e in (evidence or []) if e)
-    surnames = [m.group(1).split()[-1].rstrip(".,;:") for m in _PERSON.finditer(text)]
-    approved = await _approved_corpus(surnames)
+    names = [m.group(1).rstrip(".,;:") for m in _PERSON.finditer(text)]
+    approved = await _approved_corpus(names)
     corpus = turn + " \n " + approved
     problems, out_lines = [], []
     for line in text.split("\n"):

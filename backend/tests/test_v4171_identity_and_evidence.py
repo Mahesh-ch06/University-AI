@@ -161,7 +161,8 @@ async def test_people_check_queries_only_matching_documents_without_blocking_eve
 
     class MockCollection:
         def get(self, **kwargs):
-            assert kwargs["where_document"] == {"$contains": "Quorvak"}
+            assert kwargs["where_document"] == {"$contains": "Zed Quorvak"}
+            assert kwargs["limit"] == 12
             started.set()
             release.wait(timeout=2)
             return {"documents": ["Dr. Zed Quorvak attended the programme."]}

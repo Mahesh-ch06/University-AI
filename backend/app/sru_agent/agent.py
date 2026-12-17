@@ -2195,8 +2195,6 @@ async def _lookup_exemplar_block(message: str) -> str:
         from app.services.exemplar_service import ExemplarService
 
         svc = ExemplarService(get_embedding_provider())
-        if getattr(svc, "_exemplar_count", 0) <= 0:
-            return ""
         match = await asyncio.wait_for(svc.find_matching_exemplar(message), timeout=1.5)
         if not match or not match.get("answer"):
             return ""

@@ -59,7 +59,7 @@ async def test_sync_persisted_exemplars_restores_missing_entries():
     mock_col = MagicMock()
     mock_col.get.return_value = {"ids": [str(id_existing)]}
     mock_svc = MagicMock()
-    mock_svc._get_collection.return_value = mock_col
+    mock_svc.get_collection = AsyncMock(return_value=mock_col)
     mock_svc.register_exemplar = AsyncMock(return_value=True)
 
     with patch("app.db.session.async_session_factory", return_value=mock_ctx), \

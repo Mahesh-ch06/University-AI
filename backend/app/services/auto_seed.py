@@ -2,13 +2,24 @@
 
 import asyncio
 import logging
+import os
 from pathlib import Path
 
 from app.config import settings
-from app.db.chroma import get_chroma_client
+from app.db.chroma import get_chroma_client, run_chroma
 from app.services.rag_service import COLLECTION_NAME
 
 logger = logging.getLogger(__name__)
+
+_TRUE_VALUES = {"1", "true", "yes", "on"}
+
+
+def _should_auto_index_handbook() -> bool:
+    """Avoid expensive handbook embeddings on Render starts unless explicitly enabled."""
+    is_render = os.getenv("RENDER", "").strip().lower() in _TRUE_VALUES
+    if not is_render:
+        return True
+    return os.getenv("CHROMA_AUTO_INDEX_HANDBOOK_ON_RENDER", "").strip().lower() in _TRUE_VALUES
 
 
 def _find_data_path(rel_path: str) -> Path | None:
@@ -49,6 +60,7 @@ _OBSOLETE_FEE_MARKERS = ("Rs. 2,10,000", "Rs. 1,05,000", "aution deposit", "aund
                          "60% in 10+2 PCM", "₹1,85,000", "₹1,80,000 / sem", "19 special", "Examination fee (first year)",
                          "60% aggregate", "60% and above", "60% cutoff", "970 out of 1000", "970+", "first-come, first-served")
 _RETIRED_DOCUMENT_TITLES = ("University FAQ — Fee",)
+_FEE_RETIRE_BATCH_SIZE = 128
 
 
 def _norm(text: str) -> str:
@@ -95,16 +107,36 @@ async def retire_obsolete_fee_knowledge() -> int:
     """Remove obsolete fee chunks from the vector index and archive retired fee documents. Returns chunks removed."""
     removed = 0
     try:
-        collection = get_chroma_client().get_or_create_collection(name=COLLECTION_NAME,
-                                                                  metadata={"hnsw:space": "cosine"})
-        got = collection.get(include=["documents", "metadatas"])
+        client = await run_chroma(get_chroma_client)
+        collection = await run_chroma(
+            client.get_or_create_collection,
+            name=COLLECTION_NAME,
+            metadata={"hnsw:space": "cosine"},
+        )
         current = _current_fee_pages()
-        stale = [cid for cid, text, meta in zip(got["ids"], got["documents"], got["metadatas"])
-                 if (meta or {}).get("title") in _RETIRED_DOCUMENT_TITLES
-                 or any(m in _answer_part(text) for m in _OBSOLETE_FEE_MARKERS)
-                 or _outdated_fee_page_chunk((meta or {}).get("title"), text, current)]
+        stale = []
+        offset = 0
+        while True:
+            batch = await run_chroma(
+                collection.get,
+                limit=_FEE_RETIRE_BATCH_SIZE,
+                offset=offset,
+                include=["documents", "metadatas"],
+            )
+            ids = batch.get("ids") or []
+            documents = batch.get("documents") or []
+            metadatas = batch.get("metadatas") or []
+            stale.extend(
+                cid for cid, text, meta in zip(ids, documents, metadatas)
+                if (meta or {}).get("title") in _RETIRED_DOCUMENT_TITLES
+                or any(m in _answer_part(text) for m in _OBSOLETE_FEE_MARKERS)
+                or _outdated_fee_page_chunk((meta or {}).get("title"), text, current)
+            )
+            offset += len(ids)
+            if len(ids) < _FEE_RETIRE_BATCH_SIZE:
+                break
         if stale:
-            collection.delete(ids=stale)
+            await run_chroma(collection.delete, ids=stale)
             removed = len(stale)
             logger.info("Removed %d obsolete fee chunks from the vector index.", removed)
     except Exception as err:
@@ -163,6 +195,9 @@ async def refresh_handbook_if_changed() -> bool:
     quota is exhausted the old index stays and this is retried on the next start. (The admissions
     agent does not depend on it: it reads the handbook files directly.)
     """
+    if not _should_auto_index_handbook():
+        logger.info("Skipping automatic handbook vector refresh on Render; the agent reads handbook files directly.")
+        return False
     handbook_dir = settings.DATA_DIR / "handbook"
     if not handbook_dir.is_dir():
         return False
@@ -207,12 +242,13 @@ async def ensure_documents_seeded() -> int:
         if str(scripts_dir) not in sys.path:
             sys.path.insert(0, str(scripts_dir))
 
-        client = get_chroma_client()
-        collection = client.get_or_create_collection(
+        client = await run_chroma(get_chroma_client)
+        collection = await run_chroma(
+            client.get_or_create_collection,
             name=COLLECTION_NAME,
             metadata={"hnsw:space": "cosine"},
         )
-        count = collection.count()
+        count = await run_chroma(collection.count)
         if count > 0:
             logger.info("ChromaDB '%s' collection has %d documents. No seeding needed.", COLLECTION_NAME, count)
             try:
@@ -242,17 +278,20 @@ async def ensure_documents_seeded() -> int:
 
         handbook_dir = _find_data_path("handbook")
         if handbook_dir and handbook_dir.is_dir():
-            logger.info("Auto-seeding student handbook from: %s", handbook_dir)
-            from scripts.ingest_handbook_docs import ingest_handbook
+            if _should_auto_index_handbook():
+                logger.info("Auto-seeding student handbook from: %s", handbook_dir)
+                from scripts.ingest_handbook_docs import ingest_handbook
 
-            await ingest_handbook()
-            logger.info("Auto-seeded handbook markdown documents.")
-            try:  # remember which handbook text is in the index (see refresh_handbook_if_changed)
-                marker = _fingerprint_file()
-                marker.parent.mkdir(parents=True, exist_ok=True)
-                marker.write_text(_handbook_fingerprint(settings.DATA_DIR / "handbook"), encoding="utf-8")
-            except Exception as marker_err:
-                logger.warning("Could not record the handbook fingerprint: %s", marker_err)
+                await ingest_handbook()
+                logger.info("Auto-seeded handbook markdown documents.")
+                try:  # remember which handbook text is in the index (see refresh_handbook_if_changed)
+                    marker = _fingerprint_file()
+                    marker.parent.mkdir(parents=True, exist_ok=True)
+                    marker.write_text(_handbook_fingerprint(settings.DATA_DIR / "handbook"), encoding="utf-8")
+                except Exception as marker_err:
+                    logger.warning("Could not record the handbook fingerprint: %s", marker_err)
+            else:
+                logger.info("Skipping automatic handbook vector seed on Render; the agent reads handbook files directly.")
 
         # Ensure semantic video vectors are synced in ChromaDB
         try:
@@ -261,7 +300,7 @@ async def ensure_documents_seeded() -> int:
         except Exception as ve:
             logger.warning("Could not sync video vectors during auto-seed: %s", ve)
 
-        new_count = collection.count()
+        new_count = await run_chroma(collection.count)
         logger.info("Document auto-seeding completed. Total chunks in ChromaDB: %d", new_count)
 
         # Also ensure foundational verified exemplars and persisted admin exemplars are synced
@@ -284,7 +323,7 @@ async def ensure_exemplars_seeded():
 
         embed = create_embedding_provider()
         svc = ExemplarService(embed)
-        collection = svc._get_collection()
+        collection = await svc.get_collection()
         if not collection:
             return
 
@@ -298,7 +337,7 @@ async def ensure_exemplars_seeded():
             match = await svc.find_matching_exemplar(question, distance_threshold=0.20)
             if match and is_obsolete_answer(match.get("answer")):
                 try:
-                    collection.delete(where={"answer": match["answer"]})
+                    await run_chroma(collection.delete, where={"answer": match["answer"]})
                     return None
                 except Exception as exc:  # never block start-up on this
                     logger.warning("Could not retire an outdated exemplar: %s", exc)
@@ -359,11 +398,12 @@ async def sync_persisted_exemplars() -> int:
             return 0
 
         svc = ExemplarService(create_embedding_provider())
-        collection = svc._get_collection()
+        collection = await svc.get_collection()
         if not collection:
             return 0
 
-        existing_ids = set((collection.get(include=[]) or {}).get("ids") or [])
+        existing = await run_chroma(collection.get, include=[])
+        existing_ids = set((existing or {}).get("ids") or [])
         restored = 0
         from app.services.exemplar_service import is_obsolete_answer
 
