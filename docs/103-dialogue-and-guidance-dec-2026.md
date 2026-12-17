@@ -4,10 +4,13 @@
 
 ## What a student sees
 
+The app and embedded widget use the same greeting for both initial and reset chats. The short introduction follows the selected language. The invitation shows English, తెలుగు and हिंदी in their own scripts. Quick Start and the existing avatar stay in place.
+
 The website and embedded launcher label the optional contact form **Get guidance**. They keep the existing university artwork and contact flow. The opt-in application demo uses **Preview application** and **Start application**. It remains a preview. Changing the labels does not enable CRM writes, payments or an application discount.
 
 ## Conversation handling
 
+- For a named public office, the bundled leadership FAQ supplies the answer only when the role matches one entry. More specific requests and ambiguous roles continue through regular search. A broad question about drawbacks gets an attendance constraint, the scope of the engineering ranking and practical ways to compare outcomes. A branch-specific concern keeps its own scope.
 - The handbook can answer questions about meals, out-passes and course codes directly. A sample lunch cannot establish this week's menu. A placement eligibility condition cannot establish whether training groups exist.
 - An international transfer success rate, a disrupted transfer and recognition of coursework now have separate routes. Short follow-ups use recent related questions, with a topic change breaking the link. For an interrupted transfer, Roman Telugu, Hindi and Marathi guidance can be returned without an extra model call, respecting an explicit language choice.
 - When the provider only refers the student elsewhere, the existing eligibility service and the fee card can recover the programme, minimum marks and missing information. A request for a full tuition scholarship and a discount on an application are separate questions. Neither percentage becomes an exam score.
