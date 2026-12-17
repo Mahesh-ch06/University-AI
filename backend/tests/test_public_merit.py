@@ -80,3 +80,62 @@ async def test_concerns_do_not_assert_rejection_or_guess_a_building(chat):
     place = await chat("Where is the Mechanical Engineering block located on campus?", phone=False)
     assert "reception" in place["answer"] and "library" not in place["answer"]
     assert "833 100 3030" not in place["answer"] and chat.model.calls == 0
+
+
+@pytest.mark.parametrize("query", ["What is the NIRF ranking of SR University?", "SRU’s NIRF rank?", "NIRF"])
+async def test_category_specific_ranking_is_direct_and_sourced(chat, query):
+    result = await chat(query, phone=False)
+    assert "91st in Engineering" in result["answer"] and "University category" in result["answer"]
+    assert "2025" in result["answer"] and result["sources"] and chat.model.calls == 0
+
+
+def test_nirf_does_not_answer_a_different_year_or_institution():
+    from app.sru_agent import focused_answers
+    for query in ("NIRF rank 2028", "NIRF ranking of IIT Bombay", "Can I get a loan based on NIRF?"):
+        assert focused_answers.read(query, [], source="typed") is None
+
+
+async def test_merit_uses_the_immediately_preceding_result(chat):
+    await chat("I scored 92% in my intermediate.", phone=False)
+    calls = chat.model.calls
+    done = await chat("I want B.Tech CSE. What scholarship can I get?", phone=False)
+    assert "92%" in done["answer"] and "tuition scholarship" in done["answer"]
+    assert "contact_details_form" not in str(done["cards"]) and chat.model.calls == calls
+
+
+async def test_old_result_does_not_leak_into_a_new_applicant_or_topic(chat):
+    await chat("My son scored 92% in Intermediate.", phone=False)
+    result = await chat("My daughter wants BBA. What scholarship can she get?", phone=False)
+    assert "92%" not in result["answer"] and "tuition scholarship" not in result["answer"]
+
+
+@pytest.mark.parametrize("fragment", ["With your score", "The campus has a variety of opportunities for"])
+async def test_incomplete_opening_never_becomes_the_saved_answer(chat, monkeypatch, fragment):
+    from app.sru_agent import agent, llm_loop
+
+    async def unavailable(self, contents, cfg):
+        yield "text", fragment
+        self.link["error_kind"] = "busy"
+        raise llm_loop.ModelUnavailable("agent request time budget exhausted")
+
+    monkeypatch.setattr(agent, "_can_stream", lambda link, ring=None: True)
+    monkeypatch.setattr(llm_loop.GeminiAgentProvider, "stream_with_tools", unavailable)
+    done = await chat("What is the student community like at SR University?", phone=False)
+    assert fragment not in done["answer"] and done["answer"] in agent._LIMIT_REPLY_OPTIONS
+    assert "833 100 3030" not in done["answer"]
+    assert done["suggestions"] == list(agent._BUSY_CHIPS)
+
+
+async def test_explicit_calculation_survives_a_provider_timeout(chat, monkeypatch):
+    from app.sru_agent import agent, llm_loop
+
+    async def unavailable(self, contents, cfg):
+        yield "text", "Your total"
+        self.link["error_kind"] = "busy"
+        raise llm_loop.ModelUnavailable("agent request time budget exhausted")
+
+    monkeypatch.setattr(agent, "_can_stream", lambda link, ring=None: True)
+    monkeypatch.setattr(llm_loop.GeminiAgentProvider, "stream_with_tools", unavailable)
+    done = await chat("I got 85% in intermediate. Calculate my B.Tech CSE fee.")
+    assert "₹" in done["answer"] and "Your total" not in done["answer"]
+    assert done["sources"] and any(c["type"] == "calculate_fee" for c in done["cards"])
