@@ -6,15 +6,17 @@
 
 The app and embedded widget use the same greeting for both initial and reset chats. The short introduction follows the selected language. The invitation shows English, తెలుగు and हिंदी in their own scripts. Quick Start and the existing avatar stay in place.
 
-**Ask SRU Buddy** opens the same chat as the SRU logo on the website and embedded launcher. Neither requests registration. The previous mandatory name prompt after two answers has been retired, including for returning tabs. A cached launcher cannot trigger the old registration modal. Personal fee quotes still use the existing mobile step with **Not now**. A public merit band can be checked without a name or mobile number. Callbacks and visits still require the usual contact and consent steps. The opt-in application demo uses **Preview application** and **Start application**. It remains a preview. Changing the labels does not enable CRM writes, payments or an application discount.
+**Ask SRU Buddy** opens the same chat as the SRU logo on the website and embedded launcher. Neither requests registration. The previous mandatory name prompt after two answers has been retired, including for returning tabs. A cached launcher cannot trigger the old registration modal. In strict mode, viewing fees and scholarship amounts requires a mobile number on file. **Not now** is available before entering a name and again at the mobile step. Declining returns to general chat without disclosing the amount. The optional policy permits anonymous estimates. Value-first access remains limited to public tuition. Callbacks and visits still require the usual contact and consent steps. The opt-in application demo uses **Preview application** and **Start application**. It remains a preview. Changing the labels does not enable CRM writes, payments or an application discount.
 
 ## Scholarship questions and evidence
 
-When someone supplies a board score and asks about merit, the assistant uses the published tuition policy for the current applicant. If the total is missing, it asks for the board or maximum. It uses the standard final Intermediate denominator only for known TS and AP results. The answer includes the marks, percentage and tuition band. A subsequent programme choice checks actual admission requirements. A score band alone cannot guarantee an award. Degree, entrance, hypothetical, multi-topic and ongoing calculator questions retain their own flows.
+After the contact check, when someone supplies a board score and asks about merit, the assistant uses the published tuition policy for the current applicant. If the total is missing, it asks for the board or maximum. It uses the standard final Intermediate denominator only for known TS and AP results. The answer includes the marks, percentage and tuition band. A subsequent programme choice checks actual admission requirements. A score band alone cannot guarantee an award. Degree, entrance, hypothetical, multi-topic and ongoing calculator questions retain their own flows.
 
 A calculation can be supported by the policy even if a handbook paragraph omits the applicant’s marks. If a cited passage actually conflicts with an answer, keep the supported parts and give a concrete next step for the gap. Withhold unverified amounts. Discard cached answers containing the retired blanket referral. Saved past conversations are unchanged.
 
 An immediate scholarship follow-up can reuse a school result when the previous message and the active applicant’s saved marks agree. A change of applicant, hypothetical or unrelated turn breaks that link. A direct SRU NIRF question uses the handbook year, Engineering rank and University band together.
+
+The shared answer layout in version 3 asks for ordinary language, a direct response to a parent’s concern and a different explanation on repeated questions. It limits uncertainty to the missing detail.
 
 ## Interrupted replies
 
