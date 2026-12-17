@@ -111,10 +111,10 @@ def test_fuzzy_plus_canonicalize_pipeline():
 # ---------------------------------------------------------------------------
 
 def test_engine_pool_settings():
-    """The async engine must be configured with explicit pool parameters."""
+    """Direct connections keep their existing limits regardless of the CI database."""
     from app.db import session as db_session
 
-    engine = db_session.engine
+    engine = db_session._build_engine("postgresql+asyncpg://localhost:5432/test")
     pool = engine.pool
 
     # pool_size
@@ -125,3 +125,32 @@ def test_engine_pool_settings():
     assert pool._timeout == 30, f"Expected pool_timeout=30, got {pool._timeout}"
     # pool_recycle
     assert engine.pool._recycle == 1800, f"Expected pool_recycle=1800, got {engine.pool._recycle}"
+
+
+@pytest.mark.parametrize("endpoint", [
+    "aws-0-eu-west-2.pooler.supabase.com:5432",
+    "aws-1-eu-west-2.pooler.supabase.com",
+    "REGION.POOLER.SUPABASE.COM.:5432",
+])
+def test_session_pooler_shares_slots_during_rolling_deploy(endpoint):
+    from app.db.session import _build_engine
+
+    pool = _build_engine(f"postgresql+asyncpg://{endpoint}/test").pool
+    assert pool.size() == 3
+    assert pool._max_overflow == 0
+    assert 4 * (pool.size() + pool._max_overflow) <= 15
+    assert pool.timeout() == 30
+
+
+@pytest.mark.parametrize(("endpoint", "expected"), [
+    ("region.pooler.supabase.com:6543", {"prepared_statement_cache_size": 0}),
+    ("db.project.supabase.co:5432", {}),
+    ("region.pooler.supabase.com.example.org:5432", {}),
+])
+def test_other_postgres_endpoints_keep_existing_config(monkeypatch, endpoint, expected):
+    from app.db import session
+
+    monkeypatch.setattr(session, "create_async_engine", lambda url, **kwargs: kwargs)
+    config = session._build_engine(f"postgresql+asyncpg://{endpoint}/test")
+    assert config["connect_args"] == expected
+    assert (config["pool_size"], config["max_overflow"]) == (10, 20)
