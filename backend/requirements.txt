@@ -8,7 +8,7 @@
 # Python version: see .python-version (also used by CI, the Dockerfile and Render).
 
 fastapi==0.167.0
-uvicorn[standard]==0.56.0
+uvicorn[standard]==0.57.0
 pydantic==2.14.4
 pydantic-settings==2.16.4
 
