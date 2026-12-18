@@ -124,6 +124,10 @@ def residence_hours(message: str, *, active: bool = False) -> str:
     """Resolve an exact return-time enquiry from the labelled handbook rows, never a permission request."""
     text = " ".join(re.findall(r"\w+", message.casefold()))
     words = set(text.split())
+    # The guide's existing "Hostel in-time rules" button requests a timetable.
+    # A general enquiry about rules may also need roll call, fines or leave policy.
+    if "rules" in words and not (active and text == "hostel in time rules"):
+        return ""
     if not (active or words & {"hostel", "hostels", "dorm", "dorms"}):
         return ""
     if not re.search(r"\b(?:in time|intime|curfew|return by|return time|be back)\b", text):

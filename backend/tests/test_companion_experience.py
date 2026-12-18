@@ -139,7 +139,7 @@ def test_public_questions_with_incomplete_context():
     ("First year hostel curfew?", "8:30 PM", "9:30 PM"),
     ("What time should seniors be back in the hostel on weekends?", "9:30 PM", "9:00 PM"),
     ("Weekday dorm return time for senior students", "9:00 PM", "8:30 PM"),
-    ("Hostel in-time rules", "8:30 PM", "10:00 PM"),
+    ("Hostel in-time", "8:30 PM", "10:00 PM"),
 ])
 def test_residence_hours_are_specific_to_the_requested_group(message, wanted, omitted):
     from app.sru_agent import campus_guide
@@ -148,7 +148,7 @@ def test_residence_hours_are_specific_to_the_requested_group(message, wanted, om
 
 
 @pytest.mark.parametrize("message", [
-    "Do I need permission to return by midnight?", "Hostel curfew on exam days?", "Hostel curfew and late fines",
+    "Do I need permission to return by midnight?", "Hostel curfew on exam days?", "Hostel curfew and late fines", "Hostel curfew rules?",
     "Hostel in-time and fee?", "What is the hostel visitor curfew?", "What is the in-time?", "Biometric roll call?",
 ])
 def test_residence_hours_do_not_guess_exceptions(message):
