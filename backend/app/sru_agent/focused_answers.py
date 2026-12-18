@@ -361,8 +361,8 @@ def _policy_detail(text: str, previous: str) -> Reply | None:
         line = " ".join(quick_facts._lines(_FEES, "no application form fee"))
         year = fees.load_data().get("academic_year")
         if year and year in line and "no application form fee" in line:
-            return Reply(f"We can’t confirm the application form fee for {year} yet. "
-                         "Please check the amount before paying. Enrolment charges are separate.",
+            return Reply(f"We can’t confirm the application form fee for {year} yet, "
+                         "so it’s not part of my fee estimate. Enrolment charges are separate.",
                          (_source(_FEES, "Application fee disclosure"),))
     if (re.search(r"\b(?:salary|remuneration|pay|earn\w*|paid)\b", text)
             and re.search(r"\b(?:vice[- ]?chancellor|chancellor|registrar|dean|vc)\b", text)

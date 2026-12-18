@@ -225,6 +225,7 @@ async def test_missing_fee_is_not_zero_and_executive_pay_is_not_a_placement(chat
     fee = await chat("What is the application form fee?")
     assert [c["type"] for c in fee["cards"]] == ["counsellor_update"]
     assert "can’t confirm the application form fee" in fee["answer"] and "₹" not in fee["answer"] and fee["sources"]
+    assert "not part of my fee estimate" in fee["answer"] and "Enrolment charges are separate" in fee["answer"]
     salary = await chat("How much does the vice chancellor earn?")
     assert "cannot verify" in salary["answer"] and "salary" in salary["answer"]
     assert "does not publish" not in salary["answer"]
