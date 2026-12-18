@@ -190,9 +190,9 @@ def test_grad_rule_detour_does_not_evaluate_a_school_score(monkeypatch):
 async def test_general_placement_threshold_and_top_recruiters_differ(chat):
     first = await chat("What CGPA do I need to sit for placements?")
     assert all(k in first["answer"] for k in ("6.0", "general", "7.5", "top recruiters", "backlogs"))
-    assert any(c["type"] == "placement_highlights" for c in first["cards"])
+    assert not first["cards"]
     second = await chat("Highest package at SRU?")
-    assert not any(c["type"] == "placement_highlights" for c in second["cards"])
+    assert not second["cards"]
     assert "51 LPA" in second["answer"] and "49.30 LPA" in second["answer"]
 
 

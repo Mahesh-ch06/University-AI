@@ -39,9 +39,9 @@ def test_handbook_still_says_the_naac_grade_is_unconfirmed():
 
 def test_placement_card_shows_the_sourced_recruiter_count():
     """'80+' in the sources is international collaborations, not recruiting MNCs; the recruiter count is 150+."""
-    from app.services import card_service
-    src = Path(card_service.__file__).read_text()
-    widget = (ROOT / "frontend/src/components/Cards.tsx").read_text()
-    for text in (src, widget):
-        assert "Top Recruiting MNCs\", \"value\": \"80+\"" not in text and 'value: "80+"' not in text
-        assert "150+" in text
+    from app.sru_agent import campus_guide
+    card = campus_guide.read("Placement overview", {}).card
+    assert card["highlights"]["recruiters"] == "150+"
+    widget = (ROOT / "frontend/src/components/CampusGuide.tsx").read_text()
+    assert "data.recruiters" in widget
+    assert "80+" not in widget and "150+" not in widget

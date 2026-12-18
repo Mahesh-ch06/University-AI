@@ -12,7 +12,15 @@ The agent sends the student's wording, the applicable applicant state and the so
 
 ## Optional chat card
 
-The stream and final response can include a `campus_guide` card. It has a `topic` of `placements` or `hostel`, a `title`, an `initial` zero-based group index and `groups`. Each group has a `label` and an ordered list of `items`. Recruiter items are names. Hostel items contain a `title` and `detail`. An optional `poster` carries the existing image and headline statistics. Changing a group, expanding a list or reading a detail sends no chat message. On a mixed request, a public guide and the fee contact form can appear together.
+The stream and final response can include a `campus_guide` card. It has a `topic` of `placements` or `hostel`, a `title`, an `initial` zero-based group index and `groups`. Each group has a `label` and an ordered list of `items`. Recruiter items are names. Hostel items contain a `title` and `detail`. An optional `poster` carries the existing image URL, alt text and details for its accessible description. Changing a group, expanding a list or reading a detail sends no chat message. On a mixed request, a public guide and the fee contact form can appear together.
+
+### Placement replies
+
+A general placement question gets one guide with `view: "overview"`. Its `highlights` object contains the formatted strings `highest`, `average`, `offers`, `internships` and `recruiters`, plus `years` and `includes_internships`. Each year has `year`, `company` and `package`. A comparison across years uses `view: "years"` with those rows, the internship flag and an empty `groups` list. The ordering is newest first. An individual statistic gets a focused text response. Placement videos remain available on request.
+
+Package amounts and the internship qualification come from the active `fact.placements.packages_and_averages` record. The counts and original poster come from `PLACEMENT_EXCELLENCE_CARD`. The range summarises the engineering presentation and website figures. Direct questions about the average retain both source descriptions. The university totals do not establish the number of students placed or any one branch’s performance.
+
+The follow-up question appears below the guide in its own paragraph. The current applicant’s programme takes precedence over a saved preference. A selection from a programme menu stays scoped to that programme. The recruiter list starts collapsed in an overview and open for a direct ranking request. The poster starts collapsed in both chat surfaces, including saved replies with the older `placement_highlights` type. Its viewer supports native resolution, Escape and focus return. Company icons are local files under `frontend/public/recruiters`. Unrecognised firms are shown by name.
 
 ## Recruiter questions and campus visits
 

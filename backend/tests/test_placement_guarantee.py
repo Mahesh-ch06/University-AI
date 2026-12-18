@@ -1,18 +1,8 @@
-"""Tests for refined placement guarantee and 100% placement assistance flow.
-
-Verifies:
-1. Classification of diverse placement guarantee query variations.
-2. Positive opening with 100% placement assistance & comprehensive career support.
-3. Realistic, transparent clarification that final outcomes depend on individual student performance.
-4. Clear highlight of startup & entrepreneurship avenues via SRiX.
-5. Grounded placement records (₹51 LPA Microsoft, ₹49.30 LPA ServiceNow, ₹46.38 LPA Amazon, 6 LPA avg, 150+ recruiters).
-6. Rich PlacementHighlightsCard emission.
-7. Multi-response variation across sessions.
-"""
+"""Guarantee questions distinguish assistance from selection and retain the SRiX next step."""
 
 import pytest
 from app.sru_agent.intents import classify_agent_intent
-from app.sru_agent.agent import run_agent, _PLACEMENT_ASSISTANCE_RESPONSES
+from app.sru_agent.agent import run_agent
 
 
 def test_placement_guarantee_intent_classification():
@@ -64,7 +54,7 @@ def test_non_guarantee_placement_queries():
 
 @pytest.mark.asyncio
 async def test_placement_guarantee_agent_response():
-    """Verify the agent emits a constructive 100% assistance response with SRiX startups and cards."""
+    """Verify the agent emits a constructive 100% assistance response without an unrelated package report."""
     prompt = "does sru guarantee placements"
     events = [e async for e in run_agent(prompt, "test-placement-guar-session")]
     
@@ -82,44 +72,7 @@ async def test_placement_guarantee_agent_response():
     assert "individual student" in answer.lower() or "student" in answer.lower()
     assert "interview" in answer.lower()
 
-    # Must prominently highlight Startups & SRiX incubator
-    assert "SRiX" in answer
-    assert "startup" in answer.lower() or "entrepreneurship" in answer.lower()
-
-    # Must highlight verified package benchmarks
-    assert "51" in answer and "Microsoft" in answer
-    assert "49.30" in answer and "ServiceNow" in answer
-    assert "46.38" in answer and "Amazon" in answer
-    assert "1,300+" in answer or "1300+" in answer
-    assert "6" in answer  # 6 to 6.5 LPA
-
-    # Must include relevant interactive suggestion chips
+    assert answer.endswith("?")
+    assert "LPA" not in answer and not done["cards"]
     assert any("Startup Incubator (SRiX)" in s for s in done["suggestions"])
     assert any("Top recruiters" in s for s in done["suggestions"])
-
-    # Must emit rich placement card
-    card_events = [e for e in events if e["type"] == "card"]
-    assert len(card_events) >= 1
-    card = card_events[0]["card"]
-    assert card["type"] == "placement_highlights"
-    assert "Microsoft" in str(card)
-    assert "ServiceNow" in str(card)
-    assert "Amazon" in str(card)
-
-
-def test_placement_assistance_variations_content():
-    """Verify all defined response variations have required components."""
-    assert len(_PLACEMENT_ASSISTANCE_RESPONSES) >= 4
-    for idx, resp in enumerate(_PLACEMENT_ASSISTANCE_RESPONSES):
-        # 100% placement assistance
-        assert "100% placement assistance" in resp.lower() or "100% institutional support" in resp.lower(), f"Variation {idx} missing 100% assistance"
-        # Startup / SRiX
-        assert "srix" in resp.lower(), f"Variation {idx} missing SRiX"
-        assert "startup" in resp.lower(), f"Variation {idx} missing startup mention"
-        # Performance dependency
-        assert "student" in resp.lower() and "interview" in resp.lower(), f"Variation {idx} missing performance transparency"
-        # Top packages
-        assert "51" in resp, f"Variation {idx} missing 51 LPA"
-        assert "49.30" in resp, f"Variation {idx} missing 49.30 LPA"
-        assert "46.38" in resp, f"Variation {idx} missing 46.38 LPA"
-        assert "1,300+" in resp, f"Variation {idx} missing 1,300+ offers"

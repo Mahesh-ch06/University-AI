@@ -5,9 +5,8 @@
  *  - dropped, when the reply's text already says everything it shows (WIDGET_TEXT_ONLY), or
  *  - turned into a plain table in the chat's one table style (widgetMarkdown), when it holds facts the text leaves
  *    out (the library's hours and figures, the programme comparison).
- * The placement card is the one exception (16 Dec 2026, owner: "for placements the visual is more important than the
- * text"): it stays a picture, the three-year highest-package poster with three headline figures, and under it the
- * offers-by-company table (PlacementPoster).
+ * The placement guide shares the same disclosure and full-size viewer on both surfaces.
+ * Older saved placement cards include headline figures and an optional offers table inside the disclosure.
  */
 
 /** Cards whose facts the reply already gives in words (checked against the backend replies that send them). */

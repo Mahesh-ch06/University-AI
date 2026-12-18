@@ -63,6 +63,8 @@ test("widget: placements show the three-year poster and the offers by company un
     await page.unrouteAll({ behavior: "ignoreErrors" });
     const reply = await ask(page, "/?mode=widget", answer, [fx.placement]);
     const poster = reply.getByRole("button", { name: "View the placement poster full size" });
+    await expect(poster).toBeHidden();
+    await reply.getByText("View official placement highlights").click();
     await expect(poster).toBeVisible();
     await expect(poster.locator("img")).toHaveAttribute("alt", /51 LPA at Microsoft \(2024\).*46\.38 LPA at Amazon \(2025\).*49\.30 LPA at ServiceNow \(2026\)/);
     const stats = reply.locator(".widget-poster-stats li");
@@ -91,6 +93,7 @@ test("widget: placements show the three-year poster and the offers by company un
 test("widget: the poster opens full size and closes with Escape, focus back on the poster", async ({ page }) => {
   const reply = await ask(page, "/?mode=widget", fx.placement_record_reply, [fx.placement]);
   const poster = reply.getByRole("button", { name: "View the placement poster full size" });
+  await reply.getByText("View official placement highlights").click();
   await poster.click();
   const viewer = page.getByRole("dialog");
   await expect(viewer).toBeVisible();

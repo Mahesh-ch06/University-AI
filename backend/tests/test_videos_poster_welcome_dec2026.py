@@ -149,24 +149,26 @@ def _types(done):
 
 
 @pytest.mark.asyncio
-async def test_chat_placements_show_the_poster_and_the_placement_videos():
-    _, [(done, _)] = await _chat(["how are placements?"])
-    assert _types(done)[:2] == ["placement_highlights", "video_recommendations"]
-    video_card = done["cards"][1]
-    assert video_card["videos"][0]["id"] == FEATURED_PLACEMENTS
+async def test_chat_placements_keep_the_poster_inside_one_guide_and_videos_on_request():
+    _, [(done, _), (requested, _)] = await _chat(["how are placements?", "show me placement videos"])
+    assert _types(done) == ["campus_guide"]
+    assert done["cards"][0]["poster"]["image_url"] == "/placements-three-years.png"
+    assert "video_recommendations" in _types(requested)
+    assert requested["cards"][0]["videos"][0]["id"] == FEATURED_PLACEMENTS
 
 
 @pytest.mark.asyncio
-async def test_chat_a_yes_no_placement_question_still_gets_the_videos():
+async def test_chat_placement_quality_question_gives_context_without_extra_media():
     _, [(done, _)] = await _chat(["is placement good at SRU?"])
-    assert "placement_highlights" in _types(done) and "video_recommendations" in _types(done)
+    assert _types(done) == ["campus_guide"]
+    assert "typical pay" in done["answer"]
 
 
 @pytest.mark.asyncio
 async def test_chat_the_poster_is_not_repeated_on_a_follow_up():
     _, [(first, _), (second, _)] = await _chat(["how are placements?", "what about internships?"])
-    assert "placement_highlights" in _types(first)
-    assert "placement_highlights" not in _types(second)
+    assert first["cards"][0].get("poster")
+    assert not any(c.get("poster") or c.get("type") == "placement_highlights" for c in second["cards"])
 
 
 @pytest.mark.asyncio

@@ -134,11 +134,8 @@
 
 /* ---------- Inner boxes (stat tiles, list items, notes) ---------- */
 .message-cards-container .rich-card .agent-fee-stat,
-.message-cards-container .rich-card .placement-stat-box,
 .message-cards-container .rich-card .hostel-room-item,
 .message-cards-container .rich-card .hostel-amenity-card,
-.message-cards-container .rich-card .marquee-offer-item,
-.message-cards-container .rich-card .superstar-card,
 .message-cards-container .rich-card .agent-action-meta,
 .message-cards-container .rich-card .faculty-person {
   background: var(--chat-card-inner-bg);
@@ -327,140 +324,6 @@
   width: 16px !important;
   height: 16px !important;
   max-width: none;
-}
-
-/* ---------- Placement card ---------- */
-.message-cards-container .placement-card .placement-banner-wrapper {
-  margin: 0 0 12px;
-  border-radius: var(--chat-card-inner-radius);
-  overflow: hidden;
-}
-
-.message-cards-container .placement-card .placement-stats-grid {
-  display: grid !important;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  gap: 8px !important;
-  margin: 0 !important;
-}
-
-.message-cards-container .placement-card .placement-stat-box {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start !important;
-  text-align: left !important;
-  gap: 2px;
-  padding: 10px 12px !important;
-  min-width: 0;
-}
-
-.message-cards-container .placement-card .stat-val {
-  font-size: 1.12rem !important;
-  font-weight: 800;
-  line-height: 1.2;
-  color: var(--primary, var(--o-brand, #0055a4));
-  font-variant-numeric: tabular-nums;
-}
-
-.message-cards-container .placement-card .stat-lbl {
-  font-size: 0.78rem !important;
-  font-weight: 650;
-  line-height: 1.3;
-  color: var(--chat-card-text-color);
-}
-
-.message-cards-container .placement-card .stat-sub {
-  font-size: var(--chat-card-small) !important;
-  line-height: 1.3;
-  color: var(--chat-card-muted);
-}
-
-/* The three highest packages: a grid that wraps, never a clipped sideways strip */
-.message-cards-container .placement-card .superstars-showcase-grid {
-  display: grid !important;
-  grid-template-columns: 1fr !important;
-  gap: 8px !important;
-  overflow: visible !important;
-  padding: 0 !important;
-  scroll-snap-type: none !important;
-}
-
-.message-cards-container .placement-card .superstar-card {
-  width: auto !important;
-  min-width: 0 !important;
-  max-width: none !important;
-  padding: 10px 12px !important;
-  gap: 3px !important;
-}
-
-.message-cards-container .placement-card .superstar-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-}
-
-.message-cards-container .placement-card .superstar-package-pill,
-.message-cards-container .placement-card .marquee-package-tag {
-  flex: 0 0 auto;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.message-cards-container .placement-card .superstar-name {
-  margin: 2px 0 0;
-  font-size: 0.9rem;
-  line-height: 1.3;
-}
-
-.message-cards-container .placement-card .superstar-role,
-.message-cards-container .placement-card .superstar-company,
-.message-cards-container .placement-card .superstar-stipend {
-  font-size: var(--chat-card-small);
-  line-height: 1.35;
-}
-
-.message-cards-container .placement-card .superstar-company,
-.message-cards-container .placement-card .marquee-company-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.message-cards-container .placement-card .marquee-offers-grid {
-  display: grid !important;
-  grid-template-columns: 1fr !important;
-  gap: 8px !important;
-}
-
-.message-cards-container .placement-card .marquee-offer-item {
-  padding: 9px 12px !important;
-  min-width: 0;
-}
-
-.message-cards-container .placement-card .marquee-offer-main,
-.message-cards-container .placement-card .marquee-offer-sub {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-}
-
-.message-cards-container .placement-card .placement-mnc-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-@container chatcards (min-width: 520px) {
-  .message-cards-container .placement-card .placement-stats-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-  }
-  .message-cards-container .placement-card .superstars-showcase-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-  }
-  .message-cards-container .placement-card .marquee-offers-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  }
 }
 
 /* ---------- Hostel card ---------- */

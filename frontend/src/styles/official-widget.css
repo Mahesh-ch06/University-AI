@@ -1158,11 +1158,15 @@ html[data-surface="widget"] .widget-poster-offers .markdown-content {
   margin: 0;
 }
 
-/* Full size: over the whole chat, the poster fitted to the screen, one large Close button */
-.widget-poster-viewer {
-  position: fixed;
-  inset: 0;
-  z-index: 2147483000;
+/* Both chat surfaces use this modal. The original image can be panned at native size. */
+.widget-poster-viewer[open] {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1172,28 +1176,34 @@ html[data-surface="widget"] .widget-poster-offers .markdown-content {
   background: rgba(15, 15, 17, 0.88);
   animation: widget-poster-in 0.18s ease-out;
 }
-.widget-poster-viewer img {
+.widget-poster-image {
   max-width: 100%;
-  max-height: calc(100% - 76px);
-  object-fit: contain;
+  max-height: calc(100% - 60px);
+  overflow: auto;
+  overscroll-behavior: contain;
   border-radius: 8px;
-  background: #ffffff;
 }
-.widget-poster-close {
+.widget-poster-image img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100dvh - 92px);
+  object-fit: contain;
+  background: white;
+}
+.widget-poster-image[data-zoomed="true"] img { max-width: none; max-height: none; }
+.widget-poster-actions { display: flex; gap: 12px; }
+.widget-poster-actions button {
   min-height: 44px;
-  min-width: 120px;
   padding: 0 20px;
   border: 0;
   border-radius: 999px;
-  background: #ffffff;
+  background: #fff;
   color: #194f90;
-  font: 700 0.9rem/1 inherit;
+  font: inherit;
+  font-weight: 650;
   cursor: pointer;
 }
-.widget-poster-close:focus-visible {
-  outline: 3px solid #8dbbf0;
-  outline-offset: 2px;
-}
+.widget-poster-viewer :focus-visible { outline: 3px solid #8dbbf0; outline-offset: 2px; }
 @keyframes widget-poster-in {
   from { opacity: 0; }
   to { opacity: 1; }

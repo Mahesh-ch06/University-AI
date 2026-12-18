@@ -2,7 +2,7 @@
 
 Validates:
 1. Global length guidelines & scannability rules in prompt.py and system.md.
-2. Word count of condensed static responses (_PLACEMENT_ASSISTANCE_RESPONSES,
+2. Word count of condensed static responses (placement_assistance,
    _LAB_FACILITIES_TEXT, _HOSTEL_INFO_TEXT, _HOSTEL_CURFEW_RULES_TEXT, _CAMPUS_CANTEEN_TEXT, _VIRTUAL_TOUR_TEXT) <= 90 words.
 3. Career guidance follow-up suggestion chips matching the reference screenshot.
 4. Deterministic session-stable variation for FALLBACK_OPTIONS and _LIMIT_REPLY_OPTIONS.
@@ -45,9 +45,7 @@ def test_prompt_career_guidance_and_confused_persona():
 
 def test_static_responses_word_counts():
     """Verify all major static responses are condensed to <= 90 words for effortless scanning."""
-    for idx, resp in enumerate(responses._PLACEMENT_ASSISTANCE_RESPONSES):
-        words = [w for w in resp.split() if w and not w.startswith(("#", ">", "|", "---"))]
-        assert len(words) <= 95, f"Placement response {idx} too long: {len(words)} words"
+    assert len(responses.placement_assistance().split()) <= 45
 
     lab_words = [w for w in responses._LAB_FACILITIES_TEXT.split() if w and not w.startswith(("#", ">", "|", "---"))]
     assert len(lab_words) <= 90, f"_LAB_FACILITIES_TEXT too long: {len(lab_words)} words"
