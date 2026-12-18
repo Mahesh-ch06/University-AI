@@ -1,6 +1,7 @@
 import { memo, useState, useMemo } from "react";
 import { submitFeedback } from "../services/api";
 import { RenderCard, deduplicateCards } from "./Cards";
+import { CampusLinks } from "./CampusCards";
 import { surfaceCards } from "./widgetSurface";
 import ApplyCta from "./application/ApplyCta";
 import type { AcademicFormPayload } from "./Cards";
@@ -121,7 +122,11 @@ function MessageBubble({
 
   // the widget leaves out cards whose facts the text already gives (docs/101 Phase 4): a reply whose cards are all
   // left out has none
-  const shownCards = useMemo(() => surfaceCards(deduplicateCards(cards), content || ""), [cards, content]);
+  // A campus tour is text-only in the widget. Its optional links still belong to the answer.
+  const campusLinks = cards?.find((card) => card?.campus_links)?.campus_links;
+  const shownCards = useMemo(() => surfaceCards(
+    deduplicateCards(cards).filter((card) => card?.type !== "campus_links"), content || "",
+  ), [cards, content]);
   const hasCards = Boolean(!isStreaming && role === "assistant" && shownCards.length > 0);
   const { mainText, followupText } = useMemo(() => {
     if (!hasCards || !displayContent) {
@@ -312,6 +317,8 @@ function MessageBubble({
             )}
           </div>
         )}
+
+        {!isStreaming && role === "assistant" && campusLinks && <CampusLinks links={campusLinks} />}
 
         {/* Follow-up question / closing call-to-action (placed after the card) */}
         {!isStreaming && role === "assistant" && followupText && (

@@ -768,6 +768,10 @@ async def restore_turn_snapshot(session_id: str, conversation_id: str | None, sn
     """Put back the profile, the conversation state (cache and database) and the history from before the turn."""
     await replace_profile(session_id, dict(snapshot.get("profile") or {}))
     state = dict(snapshot.get("state") or {})
+    # Editing the last question cannot undo an opt-out or offer the same links again.
+    current = await get_conversation_state(session_id, conversation_id)
+    if current.get("campus_links_status"):
+        state["campus_links_status"] = current["campus_links_status"]
     key = _state_key(session_id, conversation_id)
     await _set(key, state)
     if _state_saver and conversation_id:

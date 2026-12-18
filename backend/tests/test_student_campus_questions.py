@@ -1,0 +1,60 @@
+"""Information-only questions must never create a visit or offer an unwanted call."""
+import pytest
+
+from app.sru_agent import config, focused_answers
+from tests.test_applicant_context import chat  # noqa: F401
+
+
+@pytest.mark.parametrize(("question", "phrase"), [
+    ("Can I visit on Sunday? Just information, no booking.", "Sunday"),
+    ("What documents should I bring for a campus visit?", "document list"),
+    ("Can we visit campus this Saturday?", "Saturday"),
+    ("What are the admissions office timings?", "opening hours"),
+])
+async def test_check_before_travelling(chat, question, phrase):
+    reply = await chat(question, phone=False)
+    phone = config.ADMISSIONS_PHONE if "office" in question else config.CAMPUS_VISIT_PHONE
+    assert phrase in reply["answer"] and phone in reply["answer"]
+    assert "callback" not in reply["answer"].lower() and "23:59" not in reply["answer"]
+    assert not (await chat.state()).get("pending_action") and chat.model.calls == 0
+
+
+@pytest.mark.parametrize("question", [
+    "Can we visit campus on Sunday and get a callback?",
+    "What documents should I upload for admission?",
+    "Book my campus visit on Saturday",
+])
+def test_leave_actions_and_other_documents_to_existing_flows(question):
+    assert focused_answers.read(question, [], source="typed") is None
+
+
+async def test_club_continuation_uses_the_approved_list(chat):
+    dance = await chat("Do you have a dance club?")
+    assert "Dance Club" in dance["answer"]
+    joining = await chat("How can I join a student club?")
+    assert "Dance Club" in joining["answer"] and "Student Affairs" in joining["answer"]
+    assert "July" not in joining["answer"] and chat.model.calls == 0
+
+
+def test_library_hours_and_event_dates_use_only_relevant_context():
+    def follow(previous, message):
+        return focused_answers.read(message, [{"role": "user", "text": previous}], source="typed")
+
+    question = "Is it open on Sundays too?"
+    assert "10:00 AM to 4:00 PM" in follow("Please switch back to English. What is the library opening time?", question).text
+    assert follow("Is the admissions office open?", question) is None
+    answer = follow("Tell me about Sparkrill.", "When is the next fest?")
+    assert "Sparkrill" in answer.text and "26 January 2027" in answer.text
+    assert follow("Where is SRU?", "When is the next fest?") is None
+
+
+def test_hostel_questions_keep_their_scope():
+    for message in ("హాస్టల్‌లో వైఫై ఉందా?", "हॉस्टल में वाईफाई है?", "Hostel lo wifi undha?"):
+        wifi = focused_answers.read(message, [], source="typed")
+        assert "24x7 Wi-Fi" in wifi.text and wifi.sources
+    meal = focused_answers.read("What meals are served in the hostel?", [], source="typed")
+    assert "typical lunch" in meal.text
+    veg = focused_answers.read("Is there a separate vegetarian mess?", [], source="typed")
+    assert "can’t confirm a separate vegetarian mess" in veg.text
+    stay = focused_answers.read("Where can my parents stay when they visit?", [], source="typed")
+    assert "map lists a guest house" in stay.text and "can’t confirm overnight" in stay.text

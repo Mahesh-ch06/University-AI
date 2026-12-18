@@ -25,6 +25,7 @@ class ChatSettingsUpdate(BaseModel):
     welcome_tiles: Optional[list[WelcomeTile]] = Field(None, max_length=8)
     event_highlights: Optional[list[EventHighlight]] = Field(None, max_length=16)
     videos: Optional[VideoSettings] = None
+    campus_social_suggestions: Optional[bool] = None
     chat_ads: Optional[list[ChatAd]] = Field(None, max_length=6)
     ads_rotate_seconds: Optional[int] = Field(None, ge=4, le=60)
     connect_wait_seconds: Optional[int] = Field(None, ge=10, le=120)

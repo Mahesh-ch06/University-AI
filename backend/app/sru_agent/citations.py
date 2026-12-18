@@ -48,6 +48,11 @@ _ANY_ID = rf"(?:{_ID}|{_FACT_ID}|{_FILE_REF}|{_TOOL_REF}|{_STATUS})"
 _ANY_MARKER = re.compile(rf"[ \t]?\[(?:source:\s*)?({_ANY_ID}(?:\s*[,;|]\s*(?:source:\s*)?{_ANY_ID})*)\](?!\()",
                          re.IGNORECASE)
 _MARKER = _ANY_MARKER
+# Some replies copy the complete fact header, including a free-text source title.
+# Reduce it to its id before claim matching so attribution survives display cleanup.
+_FACT_HEADER = re.compile(
+    rf"\[({_FACT_ID})\s*\|\s*{_STATUS}\s*\|\s*source:\s*[^\[\]\n]{{1,400}}\](?!\()", re.I)
+_FACT_TAIL = re.compile(rf"{_FACT_ID}\s*(?:\|[^\[\]\n]{{0,450}})?", re.I)
 # What may follow an unfinished "[" at the end of the live text ("[P3f", "[fact.rank", "[12_strengths_fa",
 # "[Pa3f1, P"): ids separated by , ; | with an optional "source:" before each. It is held back until it closes.
 # Dec 2026: the old form "\[(?:source:\s*)?(?:[a-z0-9_.\-]+(?:SEP)?)*$" could split a long id in every possible way
@@ -74,15 +79,18 @@ _WORDED_TAG = re.compile(
 
 
 def strip_markers(text: str) -> str:
-    return _WORDED_TAG.sub("", _ANY_MARKER.sub("", text or ""))
+    return _WORDED_TAG.sub("", _ANY_MARKER.sub("", _FACT_HEADER.sub(r"[\1]", text or "")))
 
 
 def safe_stream_cut(text: str, limit: int) -> int:
     """Where live text may be cut so a half-written [Pxxxx] marker is never shown."""
     head = text[:limit]
     # Only the last "[" can open a tail that runs to the end ("[" is not an id character), so check just that one.
-    start = head.rfind("[", max(0, limit - 160))
-    return start if start >= 0 and _OPEN_BRACKET_TAIL.fullmatch(head, start + 1) else limit
+    start = head.rfind("[", max(0, limit - 512))
+    if start >= 0 and (_FACT_TAIL.fullmatch(head, start + 1) or
+                       (limit - start <= 160 and _OPEN_BRACKET_TAIL.fullmatch(head, start + 1))):
+        return start
+    return limit
 
 
 # ---- claims ---------------------------------------------------------------------------------------------------
@@ -93,7 +101,7 @@ def claims(text: str) -> list[tuple[str, list[str]]]:
     """(sentence without markers, the passage ids it names) for each sentence; a marker placed right after the
     sentence's full stop ("... evenings. [Pa3f1]") belongs to that sentence."""
     out: list[tuple[str, list[str]]] = []
-    for raw in _SENTENCE_END.split(text or ""):
+    for raw in _SENTENCE_END.split(_FACT_HEADER.sub(r"[\1]", text or "")):
         raw = raw.strip()
         if not raw:
             continue

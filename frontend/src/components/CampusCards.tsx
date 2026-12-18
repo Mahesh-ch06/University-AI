@@ -4,6 +4,38 @@ import { useEffect, useState } from "react";
 import { fetchChatAds, mediaUrl, type ChatAd } from "../services/api";
 import "./CampusCards.css";
 import { safeSession } from "../utils/safeStorage";
+import { CAMPUS_ACCOUNTS } from "../config/university";
+import { useI18n } from "../i18n";
+
+type Platform = keyof typeof CAMPUS_ACCOUNTS;
+type CampusLinksData = { platforms: Platform[]; requested: boolean };
+
+/** Links are ordinary navigation. A click never posts a message or calls a social API. */
+export function CampusLinks({ links }: { links?: CampusLinksData }) {
+  const { t } = useI18n();
+  if (!links || !Array.isArray(links.platforms)) return null;
+  const platforms = (Object.keys(CAMPUS_ACCOUNTS) as Platform[]).filter((p) => links.platforms.includes(p));
+  if (!platforms.length) return null;
+  return (
+    <div className="campus-links">
+      {!links.requested && <span>{t("campus.updates")}</span>}
+      {platforms.map((platform) => {
+        const { href, name } = CAMPUS_ACCOUNTS[platform];
+        return (
+          <a key={platform} href={href} target="_blank" rel="noopener noreferrer"
+             aria-label={`SR University · ${name}`}
+             onClick={() => {
+               if (import.meta.env.VITE_CAMPUS_LINK_EVENTS === "true") {
+                 window.dispatchEvent(new CustomEvent("sru:campus-link", { detail: { platform } }));
+               }
+             }}>
+            {name}<span aria-hidden="true"> ↗</span>
+          </a>
+        );
+      })}
+    </div>
+  );
+}
 
 // https:// links, and images uploaded in the admin panel (served by the API, v4.15.1)
 const safeUrl = (url?: string) => mediaUrl(typeof url === "string" ? url : "");

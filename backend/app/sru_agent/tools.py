@@ -345,7 +345,9 @@ def _student_words(ctx: dict) -> str:
 def _said_numbers(said: str) -> set[float]:
     """Numbers the student typed, plus the percentages they imply: "940 out of 1000" or "940/1000" also counts as
     94, and marks out of 1000 (101-1000) also count as their percentage (v4.19, P0-2)."""
-    numbers = {float(n.replace(",", "")) for n in re.findall(r"\d[\d,]*(?:\.\d+)?", said or "")}
+    from .fee_intake import without_award_rates
+    said = without_award_rates(said or "")
+    numbers = {float(n.replace(",", "")) for n in re.findall(r"\d[\d,]*(?:\.\d+)?", said)}
     for got, total in re.findall(r"(\d[\d,]*(?:\.\d+)?)\s*(?:/|out\s+of)\s*(\d[\d,]*)", said or "", re.I):
         try:
             g, t = float(got.replace(",", "")), float(total.replace(",", ""))

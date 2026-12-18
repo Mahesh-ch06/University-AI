@@ -1,4 +1,9 @@
 /** Centralized SR University public links & contact constants (with optional Vite env overrides). */
+export const CAMPUS_ACCOUNTS = {
+  instagram: { name: "Instagram", href: "https://www.instagram.com/sr_university/?hl=en" },
+  youtube: { name: "YouTube", href: "https://www.youtube.com/@SRUniversity" },
+} as const;
+
 export const UNIVERSITY_CONFIG = {
   admissionsPhone: import.meta.env.VITE_ADMISSIONS_PHONE || "833 100 3030",
   admissionsWhatsapp: import.meta.env.VITE_ADMISSIONS_WHATSAPP || "918331003030",

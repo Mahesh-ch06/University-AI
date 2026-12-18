@@ -1260,6 +1260,7 @@ export interface ChatSettings {
   fee_questions: "evaluate_first" | "fee_card";
   welcome_tiles: WelcomeTile[];
   event_highlights: EventHighlight[];
+  campus_social_suggestions: boolean;
   chat_ads: ChatAd[];
   ads_rotate_seconds: number;
   videos: VideoChanges;

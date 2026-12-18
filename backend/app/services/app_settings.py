@@ -325,6 +325,9 @@ class ChatSettings(BaseModel):
     event_highlights: list[EventHighlight] = Field(
         default_factory=lambda: [EventHighlight(**e) for e in DEFAULT_EVENT_HIGHLIGHTS],
         description="The events shown as photo cards when students ask about events, fests or campus life (at most 16).")
+    campus_social_suggestions: bool = Field(
+        True, description="Offer official campus links once per conversation on a relevant answer. "
+                          "Direct requests for the accounts are always answered.")
     chat_ads: list[ChatAd] = Field(
         default_factory=lambda: [ChatAd(**a) for a in DEFAULT_CHAT_ADS],
         description="Small ads at the bottom of the chat, shown in turn (at most 6; only the ones switched on).")

@@ -193,3 +193,26 @@
 @media (max-width: 360px) {
   .sru-ad-img { display: none; }
 }
+
+/* A quiet footnote, with room for touch targets even in the embedded panel. */
+.campus-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.8rem;
+  font-size: 0.83rem;
+  line-height: 1.4;
+  color: var(--o-text-2, var(--text-2, #475569));
+}
+.campus-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+.campus-links a:hover { color: var(--o-action, var(--sru-blue, #0055a4)); }
+.campus-links a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

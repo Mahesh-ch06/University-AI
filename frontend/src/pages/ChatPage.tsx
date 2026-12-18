@@ -1,5 +1,6 @@
 import React, { lazy, Suspense, useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { ChatAdStrip } from "../components/CampusCards";
+import { CAMPUS_ACCOUNTS } from "../config/university";
 import MessageBubble from "../components/MessageBubble";
 import ChatLeadForm from "../components/ChatLeadForm";
 import WelcomeBackPanel, { type WelcomeBackStatus } from "../components/WelcomeBackPanel";
@@ -1181,7 +1182,16 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
 
         // An empty final list is authoritative too. Never resurrect a filtered or gated card.
         const rawCards = Array.isArray(data.cards) ? data.cards : accumulatedCards;
-        const finalCards = deduplicateCards(rawCards);
+        // Leave the student's next step clear when the browser is about to ask for a name.
+        const introKey = "sru_intro:" + sessionIdRef.current;
+        const introProgress = safeSession.getItem(introKey);
+        const countAnswer = !skipAppendUserMsg && !action.editOf && !isReplayingRef.current &&
+          Boolean((data.answer || accumulatedContent).trim()) && !readStudentDetails()?.name && !data.profile?.name;
+        const askingName = countAnswer && introProgress === "one";
+        const finalCards = deduplicateCards(rawCards).flatMap((card) => {
+          if (!askingName || !card?.campus_links || card.campus_links.requested) return [card];
+          return card.type === "campus_links" ? [] : [{ ...card, campus_links: undefined }];
+        });
 
         // v4.17.1 Edit: replay the next earlier button choice if this answer still offers it
         if (replayRef.current.length) {
@@ -1272,14 +1282,11 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
           contactResentRef.current = null;
           // Count finished replies, never the welcome, a restored transcript, an edit,
           // or the automatic replay after a contact form. Ask once per tab/session.
-          if (!skipAppendUserMsg && !action.editOf && !isReplayingRef.current &&
-              (data.answer || accumulatedContent).trim() && !readStudentDetails()?.name && !data.profile?.name) {
-            const key = "sru_intro:" + sessionIdRef.current;
-            const progress = safeSession.getItem(key);
+          if (countAnswer) {
             const busy = finalCards.some(c => /^(?:counsellor_|fee_|calculate_fee|.*_form$)/.test(c.type || ""));
-            if (!progress) safeSession.setItem(key, "one");
-            else if (progress === "one" && !busy && !feeCard) {
-              safeSession.setItem(key, "offered");
+            if (!introProgress) safeSession.setItem(introKey, "one");
+            else if (askingName && !busy && !feeCard) {
+              safeSession.setItem(introKey, "offered");
               setShowNamePrompt(true);
             }
           }
@@ -1387,6 +1394,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   };
 
   // ---- v4.17.1 Reply and Edit ----------------------------------------------------------------------------
+  const showingCampusLinks = messages.at(-1)?.cards?.some((card) => card?.campus_links);
   const messagesById = useMemo(() => new Map(messages.map((m) => [m.id, m])), [messages]);
   const editable = useMemo(() => editableMessage(messages), [messages]);
   const editableId = editable?.id ?? null;
@@ -1649,7 +1657,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
           {/* Footer / Input Bar. While a phone keyboard is open the ad and the credits step aside, so the
               conversation keeps as much of the small screen as possible. */}
           <div className={`sru-widget-footer${isTypingOnPhone ? " is-typing" : ""}`}>
-            {!detailsFormOpen && !isTypingOnPhone && <ChatAdStrip />}
+            {!detailsFormOpen && !isTypingOnPhone && !showingCampusLinks && <ChatAdStrip />}
             {replyTarget && !showInlineLeadForm && (
               <ReplyBar
                 preview={replyTarget.preview}
@@ -1814,8 +1822,10 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
             <span className="sru-social-icon" title="Facebook">f</span>
             <span className="sru-social-icon" title="X / Twitter">𝕏</span>
             <span className="sru-social-icon" title="LinkedIn">in</span>
-            <span className="sru-social-icon" title="Instagram">ig</span>
-            <span className="sru-social-icon" title="YouTube">yt</span>
+            {Object.values(CAMPUS_ACCOUNTS).map(({ href, name }) => (
+              <a key={name} className="sru-social-icon" title={name} aria-label={`SR University · ${name}`}
+                 href={href} target="_blank" rel="noopener noreferrer">{name === "Instagram" ? "ig" : "yt"}</a>
+            ))}
           </div>
 
           {onOpenAdmin && (
@@ -2170,7 +2180,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
 
               {/* Footer / Input Bar */}
               <div className="sru-widget-footer">
-                {!detailsFormOpen && <ChatAdStrip />}
+                {!detailsFormOpen && !showingCampusLinks && <ChatAdStrip />}
                 {replyTarget && !showInlineLeadForm && (
                   <ReplyBar
                     preview={replyTarget.preview}

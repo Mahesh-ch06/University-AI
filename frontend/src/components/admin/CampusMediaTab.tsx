@@ -13,6 +13,7 @@ import {
   type VideoChanges,
 } from "../../services/api";
 import { mediaUrl } from "../../services/api";
+import { CAMPUS_ACCOUNTS } from "../../config/university";
 import { ChatAdStrip, EventHighlightsCard } from "../CampusCards";
 import ImageField, { isImageSource } from "./ImageField";
 import "./CampusMediaTab.css";
@@ -77,6 +78,24 @@ export default function CampusMediaTab({ adminKey }: { adminKey: string }) {
       </div>
 
       {status && <div className={`cm-status ${status.kind}`} role="status">{status.text}</div>}
+      {settings && (
+        <section className="cm-panel cm-row">
+          <label className="cm-switch">
+            <input type="checkbox" disabled={busy} checked={settings.campus_social_suggestions ?? true}
+                   onChange={(event) => void save({ campus_social_suggestions: event.currentTarget.checked })} />
+            Suggest official campus links
+          </label>
+          <p className="cm-muted">
+            Show a small link under a campus life, fest or club answer once per chat.
+            Students can always ask for the official accounts directly.
+          </p>
+          {Object.values(CAMPUS_ACCOUNTS).map(({ name, href }) => (
+            <a key={name} className="cm-muted" href={href} target="_blank" rel="noopener noreferrer">
+              {name} ↗{" "}
+            </a>
+          ))}
+        </section>
+      )}
       {!settings ? (
         <p className="cm-muted">{status ? "" : "Loading…"}</p>
       ) : section === "events" ? (

@@ -281,7 +281,7 @@ function cleanVideoTitle(title: string): string {
   return (keep.slice(0, 2).join(" · ") || title || "").replace(/\s{2,}/g, " ");
 }
 
-export function VideoRecommendationsCard({ card }: { card: any }) {
+export function VideoRecommendationsCard({ card, hasCampusLinks }: { card: any; hasCampusLinks?: boolean }) {
   const videos = card.videos || [];
   const channelUrl = card.channel_url || UNIVERSITY_CONFIG.youtubeChannelUrl;
   const channelName = card.channel_name || "SR University Official";
@@ -301,7 +301,7 @@ export function VideoRecommendationsCard({ card }: { card: any }) {
             <span className="video-card-subtitle">Official videos from {channelName}</span>
           </div>
         </div>
-        <div className="video-card-header-actions">
+        {!hasCampusLinks && <div className="video-card-header-actions">
           <a
             href={channelUrl}
             target="_blank"
@@ -314,7 +314,7 @@ export function VideoRecommendationsCard({ card }: { card: any }) {
             </svg>
             YouTube
           </a>
-        </div>
+        </div>}
       </div>
 
       <div className="yt-carousel-row">
@@ -383,7 +383,7 @@ export function VideoRecommendationsCard({ card }: { card: any }) {
         })}
       </div>
 
-      <div className="video-card-footer">
+      {!hasCampusLinks && <div className="video-card-footer">
         <a
           href={channelUrl}
           target="_blank"
@@ -392,7 +392,7 @@ export function VideoRecommendationsCard({ card }: { card: any }) {
         >
           More on the official YouTube channel ↗
         </a>
-      </div>
+      </div>}
     </div>
   );
 }
@@ -2239,15 +2239,14 @@ export function RenderCard({ card, onSelect }: { card: any; onSelect?: (text: st
     case "get_contact_and_apply_links":
       return <AgentContactLinksCard card={card} />;
     case "get_university_videos":
-      return <VideoRecommendationsCard card={card.data?.videos ? card.data : card} />;
+    case "video_recommendations":
+      return <VideoRecommendationsCard card={card.data?.videos ? card.data : card} hasCampusLinks={Boolean(card.campus_links)} />;
     case "curriculum":
       return <CurriculumCard card={card} />;
     case "campus_tour":
       return <CampusTourCard card={card} />;
     case "profile":
       return <ProfileCard card={card} />;
-    case "video_recommendations":
-      return <VideoRecommendationsCard card={card} />;
     case "placement_highlights":
       return <PlacementHighlightsCard card={card} />;
     case "library_showcase": // v4.19.3: the library, from the official Library Profile 2025-26

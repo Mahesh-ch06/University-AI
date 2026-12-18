@@ -479,3 +479,32 @@ existing `messages.metadata` JSON column.
   (spacing and capitals: "  asha   verma " is saved as "Asha Verma").
 * A name already stored that fails the check is no longer returned by `GET /api/v1/agent/profile` and is never used
   in replies, greetings or callbacks.
+
+## Official campus links in SRU Buddy
+
+The final `done.cards` from `POST /api/v1/agent/stream` can include a `campus_links` object on
+`event_highlights`, `campus_tour`, `video_recommendations` or `get_university_videos`. When the information slot is
+empty, the same object travels on a lightweight `campus_links` item. For example, an Instagram request yields
+
+```json
+{"type":"campus_links","campus_links":{"platforms":["instagram"],"requested":true}}
+```
+
+The website and embedded chat render a text link for each recognized ID after the answer finishes.
+The only destinations are [Instagram](https://www.instagram.com/sr_university/?hl=en) and
+[YouTube](https://www.youtube.com/@SRUniversity). Keep links separate from citations, model output,
+chat suggestions and ads. A click opens the account in another tab. It sends no new chat message.
+
+A direct request sets `requested` to true. Otherwise the agent can suggest the accounts once on a
+broad campus life, fest or student club question. Workflows, sensitive questions and failed answers
+take priority. The conversation remembers `campus_links_status` as `shown` or `declined` across edits
+and applicant changes. Direct requests still work after a decline.
+
+The existing authenticated `GET` and `PUT /api/v1/admin/settings` support the boolean
+`campus_social_suggestions` (default true). Switch it off under **Campus media** to stop future
+automatic suggestions. This uses existing settings and conversation JSON storage.
+
+Deploy the frontend before the backend so clients understand the new item. No migration, credentials
+or required environment changes. Click events are off by default. Setting the optional build variable
+`VITE_CAMPUS_LINK_EVENTS=true` emits a local `sru:campus-link` event on the chat window with only
+`detail.platform`. There is no analytics service or cross-frame forwarding.

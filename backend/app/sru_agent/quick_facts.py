@@ -994,6 +994,8 @@ _RULES += [
     (re.compile(r"\bhow\s+(?:are|is)\s+(?:the\s+)?(?:exams?|examinations?)\b|\b(?:exam|evaluation|examination)\s+(?:pattern|"
                 r"system|process)\b|\bgrading\s+system\b|\bhow\s+(?:are|is)\s+(?:students?\s+)?(?:evaluated|graded|assessed)\b",
                 re.I), _exams),
+    (re.compile(r"^(?:what(?:'s| is) (?:the )?)?(?:fee )?refund policy(?: if i (?:leave|withdraw|cancel))?"
+                r"(?: before classes (?:start|begin))?[?.! ]*$", re.I), _not_on_fee_card("fee refund policy")),
     (re.compile(r"\bwhen\s+(?:do|will|does)\s+(?:the\s+)?class(?:es)?\s+(?:start|begin|commence)\b|\bclass(?:es)?\s+start"
                 r"(?:\s+date)?\b|\bacademic\s+calendar\b", re.I), _classes_start),
     (re.compile(r"\bwi-?\s?fi\b|\binternet\b", re.I), _wifi),
