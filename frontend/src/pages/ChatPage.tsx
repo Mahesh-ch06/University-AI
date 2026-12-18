@@ -1192,10 +1192,13 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
 
         // An empty final list is authoritative too. Never resurrect a filtered or gated card.
         const rawCards = Array.isArray(data.cards) ? data.cards : accumulatedCards;
+        if (form && "counsellor_update" in form && rawCards.some(c => c.type === "counsellor_update")) {
+          lastButtonTapRef.current = null; // The server returned a form to correct or retry.
+        }
         // Leave the student's next step clear when the browser is about to ask for a name.
         const introKey = "sru_intro:" + sessionIdRef.current;
         const introProgress = safeSession.getItem(introKey);
-        const countAnswer = !skipAppendUserMsg && !action.editOf && !isReplayingRef.current &&
+        const countAnswer = !(form && "counsellor_update" in form) && !skipAppendUserMsg && !action.editOf && !isReplayingRef.current &&
           Boolean((data.answer || accumulatedContent).trim()) && !readStudentDetails()?.name && !data.profile?.name;
         const askingName = countAnswer && introProgress === "one";
         const finalCards = deduplicateCards(rawCards).flatMap((card) => {
@@ -1313,6 +1316,13 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
         setError(err.message || "Failed to get response.");
         replayRef.current = [];
         setIsReplaying(false);
+        if (form && "counsellor_update" in form) {
+          // Keep the offer usable if the server saved the request but its acknowledgement was lost.
+          lastButtonTapRef.current = null;
+          setMessages(prev => prev.filter(m => m.id !== shownUserMsgId && m.id !== assistantMsgId));
+          setError("We couldn’t confirm your request. Please try again using the form above.");
+          return;
+        }
         const refused = (err as { code?: string }).code === "message_action";
         if (refused || (action.editOf && action.restoreOnRefusal)) {
           // the server refused the reply / edit, or the edited answer failed before it was saved: either way the
@@ -1586,7 +1596,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
                 <MessageBubble
                   role={msg.role}
                   content={msg.id === WELCOME_MESSAGE_ID ? t("welcome.text") : msg.content}
-                  cards={msg.cards}
+                  cards={msg === visibleMessages.at(-1) ? msg.cards : msg.cards?.filter(c => c.type !== "counsellor_update")}
                   sources={msg.sources}
                   suggestions={msg.suggestions}
                   suggestionLabels={msg.suggestion_labels}
@@ -2110,7 +2120,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
                     <MessageBubble
                       role={msg.role}
                       content={msg.id === WELCOME_MESSAGE_ID ? t("welcome.text") : msg.content}
-                      cards={msg.cards}
+                      cards={msg === visibleMessages.at(-1) ? msg.cards : msg.cards?.filter(c => c.type !== "counsellor_update")}
                       sources={msg.sources}
                       suggestions={msg.suggestions}
                       suggestionLabels={msg.suggestion_labels}

@@ -88,7 +88,9 @@ async def test_specific_question_beats_earlier_fee_topic(chat, question, must, a
     calls = chat.model.calls
     result = await chat(question)
     assert all(s in result["answer"] for s in must) and avoid not in result["answer"]
-    assert not result["cards"] and result["sources"]
+    missing = must[0] in {"Karimnagar", "Indian rupees", "can't confirm", "awarding institution"}
+    assert [c["type"] for c in result["cards"]] == (["counsellor_update"] if missing else [])
+    assert result["sources"]
     for source in result["sources"]:
         SourceReference.model_validate(source)
     current = await chat.state()

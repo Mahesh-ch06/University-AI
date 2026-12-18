@@ -26,7 +26,9 @@ BARE = "Official university records do not explicitly specify this information. 
 async def test_answers_all_of_the_question_without_generation(chat, message, required):
     reply = await chat(message)
     assert all(word in reply["answer"] for word in required)
-    assert chat.model.calls == 0 and not reply["cards"]
+    unresolved = required[0] in {"current", "non-vegetarian", "Sruniv", "overnight", "English"}
+    assert chat.model.calls == 0
+    assert [c["type"] for c in reply["cards"]] == (["counsellor_update"] if unresolved else [])
 
 
 def test_handbook_content_must_still_exist(monkeypatch):
@@ -62,7 +64,8 @@ async def test_transfer_outcomes_and_fallback_are_separate(chat):
     assert "rate" in second["answer"] and "credits" not in second["answer"]
     after = await chat("If IEP visa is denied can I return to regular CSE? Will I lose all credits?")
     assert all(x in after["answer"] for x in ("credits", "fees", "semesters"))
-    assert not after["cards"] and chat.model.calls == 0
+    assert [c["type"] for c in after["cards"]] == ["counsellor_update"]
+    assert chat.model.calls == 0
 
 
 async def test_auto_detect_switches_languages_for_same_concern(chat):
@@ -74,7 +77,7 @@ async def test_auto_detect_switches_languages_for_same_concern(chat):
         reply = await chat(question)
         assert reply["language"]["language"] == code
         assert all(x in reply["answer"] for x in (word, "credits", "fees"))
-        assert not reply["cards"]
+        assert [c["type"] for c in reply["cards"]] == ["counsellor_update"]
 
 
 async def test_explicit_language_choice_wins(chat):
@@ -220,10 +223,12 @@ def test_scoped_questions_must_not_receive_the_overall_record(q):
 
 async def test_missing_fee_is_not_zero_and_executive_pay_is_not_a_placement(chat):
     fee = await chat("What is the application form fee?")
-    assert "not listed" in fee["answer"] and "₹" not in fee["answer"] and fee["sources"]
+    assert [c["type"] for c in fee["cards"]] == ["counsellor_update"]
+    assert "can’t confirm the application form fee" in fee["answer"] and "₹" not in fee["answer"] and fee["sources"]
     salary = await chat("How much does the vice chancellor earn?")
     assert "cannot verify" in salary["answer"] and "salary" in salary["answer"]
-    assert "does not publish" not in salary["answer"] and not salary["cards"]
+    assert "does not publish" not in salary["answer"]
+    assert [c["type"] for c in salary["cards"]] == ["counsellor_update"]
 
 
 async def test_result_counts_are_different_from_intake(chat):

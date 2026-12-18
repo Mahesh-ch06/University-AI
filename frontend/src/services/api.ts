@@ -272,8 +272,10 @@ export function sendMessageStream(
             conversation_id: conversationId || null,
             channel: CHANNEL,
             ...(url.includes("/agent/") ? { source } : {}),
-            // the home state form (docs/74) travels as `home_state`; every other card form as `form`
-            ...(form && url.includes("/agent/") ? ("home_state" in form ? { home_state: form.home_state } : { form }) : {}),
+            ...(form && url.includes("/agent/") ? (
+              "counsellor_update" in form ? { counsellor_update: form.counsellor_update } :
+              "home_state" in form ? { home_state: form.home_state } : { form }
+            ) : {}),
             ...(action.replyTo && url.includes("/agent/") ? { reply_to: action.replyTo } : {}),
             ...(action.editOf && url.includes("/agent/") ? { edit_of: action.editOf } : {}),
           }),

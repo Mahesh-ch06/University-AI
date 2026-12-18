@@ -14,6 +14,7 @@ import shutil
 import sys
 import tempfile
 from pathlib import Path
+from urllib.parse import urlsplit
 
 BACKEND = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(BACKEND))
@@ -21,6 +22,31 @@ sys.path.insert(0, str(BACKEND))
 if not os.environ.get("DATABASE_URL") or not os.environ.get("REDIS_URL"):
     sys.exit("release_server: set DATABASE_URL (a fresh test database) and REDIS_URL (a throwaway Redis database)")
 
+# The model double alone does not cover startup indexing or the embedding client.
+# Permit only disposable local Postgres and Redis, even when a local proxy is configured.
+_local = {"localhost", "::1", "127.0.0.1"}
+_ports = set()
+for key, default in (("DATABASE_URL", 5432), ("REDIS_URL", 6379)):
+    service = urlsplit(os.environ[key])
+    if service.hostname not in _local:
+        sys.exit(f"release_server: use a loopback {key}")
+    _ports.add(service.port or default)
+
+
+def _offline(event, args):
+    if event == "socket.getaddrinfo" and args[0] not in _local | {None}:
+        raise OSError("External lookups are disabled in release tests")
+    if event in {"socket.connect", "socket.sendto"}:
+        address = args[1]
+        if isinstance(address, tuple) and (address[0] not in _local or address[1] not in _ports):
+            raise OSError("Release tests only allow the local test database and cache")
+
+
+sys.addaudithook(_offline)
+for key in list(os.environ):
+    if key.lower() in {"http_proxy", "https_proxy", "all_proxy"}:
+        os.environ.pop(key)
+os.environ["ANONYMIZED_TELEMETRY"] = "False"
 _index = Path(tempfile.mkdtemp(prefix="sru-e2e-chroma-")) / "chroma_data"
 shutil.copytree(BACKEND / "chroma_data", _index)
 os.environ["CHROMA_PERSIST_DIR"] = str(_index)           # absolute: used as given (app/db/chroma.persist_dir)
@@ -31,6 +57,16 @@ os.environ.setdefault("CORS_ORIGINS", os.environ.get("E2E_WEB_ORIGIN", "http://l
 from google.genai import types  # noqa: E402
 
 from app.sru_agent import agent  # noqa: E402
+from app.services import auto_seed  # noqa: E402
+
+
+async def _skip_index_writes():
+    return 0
+
+
+# The bundled index is read-only input to this journey. Do not re-embed the handbook or videos.
+auto_seed.ensure_documents_seeded = _skip_index_writes
+auto_seed.refresh_handbook_if_changed = _skip_index_writes
 
 
 class FakeModel:

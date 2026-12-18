@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getUiLocale, t, useI18n } from "../i18n";
+import { CounsellorUpdate, type UpdatePayload } from "./CounsellorUpdate";
 import { CampusGuide, VisitDetails } from "./CampusGuide";
 import { EventHighlightsCard } from "./CampusCards";
 import { WELCOME_QUICK_ACTIONS } from "../data/welcomeQuickActions";
@@ -1208,7 +1209,7 @@ export function deduplicateCards(cards: any[] | undefined | null): any[] {
 }
 
 /** What a card can send with its message: the academic details form, or the home state form (docs/74). */
-export type AcademicFormPayload = AcademicDetailsPayload | HomeStatePayload;
+export type AcademicFormPayload = AcademicDetailsPayload | HomeStatePayload | UpdatePayload;
 
 export type AcademicDetailsPayload = {
   mode: "eligibility" | "scholarship";
@@ -2009,6 +2010,8 @@ export function RenderCard({ card, onSelect }: { card: any; onSelect?: (text: st
       return <WelcomeActionsCard card={card} onSelect={onSelect} />;
     case "academic_details_form":
       return <AcademicDetailsFormCard card={card} onSelect={onSelect} />;
+    case "counsellor_update":
+      return <CounsellorUpdate card={card} onSelect={onSelect} />;
     case "home_state_form": // hostel personalization (docs/74)
       return <HomeStateFormCard card={card} onSelect={onSelect} />;
     case "home_away_card":

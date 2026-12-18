@@ -177,7 +177,7 @@ async def test_09_ambiguous_question_gets_one_clarifying_question():
 async def test_10_unavailable_information_is_stated_honestly():
     s = await Student().setup()
     done = await s.say("How do I apply for 2027-28?")
-    assert "does not list the documents to upload, the important dates or the refund policy" in done["answer"]
+    assert "check the document checklist, application dates and refund policy" in done["answer"]
     assert fees.check_eligibility("astronomy", 80)["status"] == "unknown_program"
 
 

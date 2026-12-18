@@ -85,6 +85,10 @@ def resolve_clean_program(
                     if not conversation_text:
                         conversation_text = c_str
 
+    # A hostel or other follow-up is not evidence of interest in the default course.
+    if metadata and metadata.get("update_questions") and not conversation_text:
+        return "General enquiry"
+
     # 4. Analyze conversation text or inquiry query
     text = (conversation_text or "").lower()
     if text:
@@ -230,6 +234,12 @@ def _merge_repeat(same: ProspectiveLead, data: LeadCreate, clean_prog: str | Non
     same_chat = data.conversation_id is not None and data.conversation_id == same.conversation_id
     meta = dict(same.metadata_ or {})
     incoming = _incoming_metadata(data)
+    # Preserve each unresolved question when a second callback joins an open lead.
+    questions = incoming.pop("update_questions", None)
+    if isinstance(questions, list):
+        prior = meta.get("update_questions")
+        items = (prior if isinstance(prior, list) else []) + questions
+        meta["update_questions"] = list(dict.fromkeys(q[:500] for q in items if isinstance(q, str) and q.strip()))
     noted: dict = {}
     clean_prog = _named_program(data, clean_prog)
     if same_chat:

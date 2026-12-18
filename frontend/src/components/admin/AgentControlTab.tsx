@@ -38,6 +38,11 @@ function caseLines(c: Record<string, any> = {}): string[] {
     ["concession", "Concession"], ["hostel", "Hostel"], ["fee", "Fee"],
   ];
   const out = labels.filter(([k]) => c[k]).map(([k, label]) => `${label}: ${c[k]}`);
+  if (Array.isArray(c.update_questions)) {
+    for (const question of c.update_questions) {
+      if (typeof question === "string") out.push("University follow-up — " + question);
+    }
+  }
   if (Array.isArray(c.asked) && c.asked.length) out.push(`Asked: ${c.asked.map((a: string) => `"${a}"`).join(" | ")}`);
   return out;
 }

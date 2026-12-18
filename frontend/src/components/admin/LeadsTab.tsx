@@ -309,6 +309,13 @@ export function LeadsTab({
                     <tr key={lead.id} className="lead-row">
                       <td className="col-name" data-label="Student">
                         <div className="student-name-text">{lead.name}</div>
+                        {Array.isArray(lead.metadata?.update_questions) && lead.metadata.update_questions.length > 0 && (
+                          <details style={{ whiteSpace: "normal", overflowWrap: "anywhere", maxWidth: "21rem" }}>
+                            <summary>University follow-up</summary>
+                            {lead.metadata.update_questions.map((q: unknown, i: number) =>
+                              typeof q === "string" ? <p key={i}>{q}</p> : null)}
+                          </details>
+                        )}
                         {lead.email && <div className="student-sub-email">{lead.email}</div>}
                       </td>
                       <td className="col-phone" data-label="Mobile">

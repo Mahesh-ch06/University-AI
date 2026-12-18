@@ -151,6 +151,15 @@ class HomeStateSubmit(BaseModel):
     state_code: Optional[str] = Field(default=None, max_length=16, pattern=r"^[A-Z_]{2,16}$")
 
 
+class CounsellorUpdate(BaseModel):
+    """Server-issued offer and explicit consent. No question or action text from the form."""
+    offer_id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    consent: bool = Field(strict=True)
+    name: Optional[str] = Field(default=None, max_length=80)
+    phone: Optional[str] = Field(default=None, max_length=18, pattern=r"^[0-9 +()-]+$")
+    phone_last4: Optional[str] = Field(default=None, pattern=r"^[0-9]{4}$")
+
+
 class AgentRequest(BaseModel):
     session_id: str = Field(min_length=16, max_length=64, pattern=SESSION_ID_PATTERN)
     message: str = Field(min_length=1, max_length=config.AGENT_MAX_MESSAGE_CHARS)
@@ -161,6 +170,7 @@ class AgentRequest(BaseModel):
     form: Optional[AcademicForm] = None
     # Present only when the student uses the home state form (Continue / Maybe later / Change state).
     home_state: Optional[HomeStateSubmit] = None
+    counsellor_update: Optional[CounsellorUpdate] = None
     # "typed": the student typed the message (the model understands it). "button": the text of a chip, card
     # option or tile the bot offered (its fixed flow runs). Default "typed".
     source: Literal["typed", "button"] = "typed"
@@ -256,6 +266,11 @@ async def agent_stream(req: AgentRequest, request: Request = None):
             yield _sse({"type": "error", "detail": refusal})
             return
 
+        if req.counsellor_update is not None and (
+                req.source != "button" or not req.conversation_id or not req.counsellor_update.consent
+                or req.form or req.home_state or req.edit_of or req.reply_to):
+            yield _sse({"type": "error", "detail": "Please use the follow-up form for this question."})
+            return
         conv_id = req.conversation_id
         if _conversation_resolver:
             try:
@@ -308,6 +323,7 @@ async def agent_stream(req: AgentRequest, request: Request = None):
                     require_contact_details=True,
                     form=req.form.model_dump() if req.form else None,
                     home_state=req.home_state.model_dump() if req.home_state else None,
+                    **({"counsellor_update": req.counsellor_update.model_dump()} if req.counsellor_update else {}),
                     source=req.source,
                     reply_context=reply_ctx,
                     turn_id=user_message_id,

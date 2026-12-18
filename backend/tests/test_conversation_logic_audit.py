@@ -299,7 +299,7 @@ async def test_unrelated_question_goes_to_the_scope_policy_unchanged():
 
 def test_unavailable_data_is_acknowledged_not_invented():
     text = dialogue._process_text("btech_cse")
-    assert "does not list the documents to upload, the important dates or the refund policy" in text
+    assert "check the document checklist, application dates and refund policy" in text
     text, info = flow_service.execute_wizard_step({"step": 4, "degree": "Ph.D.", "branch": "", "score": "80%"})
     assert "can't verify" in text
     assert fees.check_eligibility("astronomy", 80)["status"] == "unknown_program"
