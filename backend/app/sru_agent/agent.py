@@ -116,8 +116,8 @@ def _visit_guide(date_text: str | None = None) -> str:
             f"visit myself, but they will help you plan it:\n"
             f"- Call or WhatsApp: {config.CAMPUS_VISIT_PHONE}\n"
             f"- Campus: {config.CAMPUS_ADDRESS}\n\n"
-            f"Please confirm the day and time with them before you travel. If you like, share your name and "
-            f"10-digit mobile number and I will ask the admissions team to call you back about the visit.")
+            "Please confirm the day and time with them before you travel. "
+            "If you’d prefer a callback, choose **Ask counsellor to call me**.")
 
 
 _CAMPUS_TOUR_CHOICE_CHIPS = ["🎥 Virtual Tour (Videos & Info)", "🏛️ In-Person Campus Visit"]
@@ -2896,9 +2896,16 @@ async def _run_turn(
 
     from . import campus_guide
     guide = None
+    visit_offer = conv_state.get("pending_action") == "campus_visit"
     if not (form or reply_context or focused or tools.find_phone(message) or intents.is_callback_request(message)
-            or conv_state.get("pending_action") or conv_state.get("confirm_lead")):
-        guide = campus_guide.read(message, conv_state, mixed_fees=details_forms.needs_phone(message))
+            or (conv_state.get("pending_action") and not visit_offer) or conv_state.get("confirm_lead")):
+        guide = campus_guide.for_chat(message, conv_state, typed=source == "typed",
+                                      mixed_fees=details_forms.needs_phone(message))
+        if visit_offer and guide and guide.topic in ("placements", "hostel"):
+            # A new subject ends a visit invitation. No request was made or confirmed.
+            reset = dict(pending_action=None, pending_turns=0, pending_name=None, pending_phone=None)
+            conv_state.update(reset)
+            await memory.update_conversation_state(session_id, conversation_id, **reset)
 
     if require_contact_details:
         existing_phone = tools.clean_phone(profile.get("phone") or "")
@@ -3191,7 +3198,7 @@ async def _run_turn(
     structured = None if reply_context or (source == "typed" and view and view.scenario) else _structured_turn(source, rewritten, conv_state, message, step_answer,
                                                              dlg_busy)
     # An information chip should get the same contextual answer as typed text.
-    if guide and guide.focused and source == "button" and not step_answer:
+    if guide and (guide.focused or guide.card.get("campus_visit")) and source == "button" and not step_answer:
         structured = None
     model_first = structured is None
     turn = conversation.read(message, history)
@@ -4850,7 +4857,8 @@ async def _run_turn(
             action = pending  # v4.19 (P0-3): "Yes, send it" to the confirmation asked in the previous turn
         elif asked_for_call:
             # "Ask counsellor to call me" / "Ask admissions to call me" right after visit guidance is a visit callback.
-            action = "campus_visit" if (pending == "campus_visit" or visit_words) else "callback"
+            visit_followup = source == "button" and conv_state.get("active_topic") == "campus_visit"
+            action = "campus_visit" if (pending == "campus_visit" or visit_words or visit_followup) else "callback"
         elif visit_words and (phone or bad_phone or pending == "campus_visit"):
             action = "campus_visit"
         elif pending in ("callback", "campus_visit") and intent not in ("DATE_CONFIRMATION_YES", "DATE_CONFIRMATION_NO") and \
@@ -5251,6 +5259,10 @@ async def _run_turn(
         passages = ("VERIFIED FACTS FOR THIS QUESTION (use these; attribute any marked 'as stated by SRU'):\n"
                     + facts_note + ("\n\n" + passages if passages else ""))
 
+    averages = campus_guide.average_evidence(message, active_topic)
+    if averages:
+        passages = averages + "\n\n" + (passages or "")
+
     selected_tools = tools.select_tools_for_message(lingo_normalize.understood(message), conv_state, ctx.get("profile"), history=history)
     if target_suppress_guided:
         selected_tools = [t for t in selected_tools if t != "start_guided_check"]
@@ -5343,6 +5355,9 @@ async def _run_turn(
             else None
         )
         notes = [understanding.render(plan), turn.brief(has_plan=bool(plan))]
+        if averages:
+            notes.append("Report both placement averages in LPA. Attribute each separately to the SRU website "
+                         "or the engineering admissions presentation. Do not combine them or imply a guarantee.")
         if guide:
             notes.append(guide.direction)
             if turn.repeat:
