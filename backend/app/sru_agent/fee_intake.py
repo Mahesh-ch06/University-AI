@@ -126,7 +126,10 @@ _NO_ENTRANCE = re.compile(
     r"12th|marks|percentage)\b|^\s*(?:no|nope|none|nothing|na|n/a|not\s+yet)\s*[.!]?\s*$",
     re.IGNORECASE,
 )
+# Match the complete generated option even when a programme name is long.
+STANDARD_CHIP = r"^just show (?:me )?the [\w&.() +/-]{2,100} fees?[.?! ]*$"
 _STANDARD_ONLY = re.compile(
+    STANDARD_CHIP + r"|"
     r"\b(?:standard|base|basic|normal|general|full)\s+fee|\bwithout\s+(?:any\s+)?scholarship|\bno\s+scholarship|"
     r"\bjust\s+(?:show\s+)?(?:the\s+)?(?:fee|fees|standard)\b|\bskip\b(?!\s*,?\s*use\s+my)",
     re.IGNORECASE,
@@ -314,6 +317,25 @@ def format_ineligible_response(known: dict, state: dict, prog_key: str | None = 
     invented exceptions. Suggest other catalogue entries only from the shared assessment."""
     from . import eligibility
     pct = _known_percent(known) or 0.0
+    if known.get("is_projected") and known.get("level") != "pg":
+        minimum = eligibility.thresholds(prog_key)["floor"] if prog_key else eligibility.lowest_minimum_any_program("ug")
+        score = _score_text(known)
+        result = f"{score} works out to " if score else "Your current score is "
+        floor = eligibility.show_percent(minimum)
+        explanation = (f"That’s below the **{floor}** minimum for {fees.short_name(prog_key)}." if prog_key else
+                       f"At this score you do not currently meet the general eligibility criteria "
+                       f"for an estimate. The lowest published minimum is **{floor}**.")
+        # The estimate is blocked, but the applicant has no final admission verdict.
+        return {
+            "action": "ineligible",
+            "provisional": True,
+            "text": (f"{result}**{eligibility.show_percent(pct)}**. {explanation}\n\n"
+                     "These are interim marks. We can check eligibility and estimate a scholarship "
+                     "when you have your final Class 12 result."),
+            "chips": ["Change my academic details", "Explore other programmes"],
+            "cards": [],
+            "state": {**state, "waiting_for": None, "ineligible": False},
+        }
     if prog_key:
         rejection_text = eligibility.explain(eligibility.assess(prog_key, pct, known.get("stream")), _score_text(known))
     else:

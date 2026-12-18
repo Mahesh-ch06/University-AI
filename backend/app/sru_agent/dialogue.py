@@ -512,6 +512,11 @@ def _verdict_reply(key: str, marks: dict, stream: str | None, state: dict) -> di
     for k_b in ("board", "board_key", "board_label", "academic_stage", "stage_label", "is_projected"):
         if state.get(k_b) is not None:
             updates[k_b] = state[k_b]
+    if verdict["status"] == eligibility.BELOW and updates.get("is_projected") and not fees.is_pg_program(key):
+        interim = fee_intake.format_ineligible_response(updates, {}, key)
+        state.update(step=None, goal=None, marks=None, pending_raw=None, program=key, eligibility=None)
+        return {"kind": "reply", "text": interim["text"], "chips": interim["chips"], "state": state,
+                "profile_updates": updates, "eligible": None}
     if verdict["needs_stream"] and verdict["status"] != eligibility.BELOW:
         state.update(step="stream", program=key, marks=marks)
         return {**_ask(eligibility.stream_question(verdict), eligibility.stream_chips(verdict), state),

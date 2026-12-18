@@ -670,3 +670,74 @@
     content: none;
   }
 }
+
+/* Related facts share one surface, with the label above the detail on narrow phones. */
+.chat-answer-details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.chat-answer-details > li {
+  padding: 10px 0;
+  border-top: 1px solid var(--ans-line);
+}
+.chat-answer-details > li:last-child { padding-bottom: 0; }
+.chat-detail-label {
+  color: color-mix(in srgb, var(--ans-brand) 78%, var(--ans-text));
+  font-weight: 700;
+  font-size: 0.94em;
+  margin-bottom: 3px;
+}
+.chat-list-toggle,
+.message-text-bubble.assistant a.chat-inline-link[href^="https://www.google.com/maps/"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  align-self: flex-start;
+  min-height: 44px;
+  max-width: 100%;
+  border: 1px solid color-mix(in srgb, var(--ans-brand) 22%, transparent);
+  border-radius: 12px;
+  background: var(--ans-brand-soft);
+  color: color-mix(in srgb, var(--ans-brand) 70%, var(--ans-text));
+  padding: 6px 14px;
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.92em;
+  line-height: 1.35;
+  text-decoration: none;
+  cursor: pointer;
+}
+.chat-list-toggle::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.chat-list-toggle[aria-expanded="true"]::after { transform: translateY(2px) rotate(225deg); }
+.message-text-bubble.assistant a.chat-inline-link[href^="https://www.google.com/maps/"]::after { content: "↗"; }
+.chat-list-toggle:hover { background: color-mix(in srgb, var(--ans-brand) 16%, transparent); }
+.chat-list-toggle:focus-visible,
+.message-text-bubble.assistant a.chat-inline-link:focus-visible {
+  outline: 2px solid var(--ans-brand);
+  outline-offset: 2px;
+}
+
+:root[data-theme="dark"] .message-text-bubble.assistant .chat-answer-details {
+  color-scheme: dark;
+  --ans-line: #36516e;
+  --ans-brand: #a8dcff;
+  --ans-text: #edf5ff;
+  background: #101f32;
+  border-radius: 12px;
+  padding: 0 14px 12px;
+}
+:root[data-theme="dark"] .chat-answer-details > li:first-child { border-color: transparent; }
+:root[data-theme="dark"] .chat-answer-details .chat-detail-label + div { color: var(--ans-text); }

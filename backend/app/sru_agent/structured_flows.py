@@ -110,7 +110,8 @@ async def run_fee_or_explore_turn(
     async def _handle_intake_decision(dec: dict) -> dict | None:
         nonlocal profile
         action = dec.get("action")
-        if action == "ineligible":
+        # A projected score can block an estimate without recording a final rejection.
+        if action == "ineligible" and not dec.get("provisional"):
             await set_state(fee_intake={k: v for k, v in dec["state"].items()
                                         if k in ("program", "ineligible", "counsellor_mode")})
             kept = {
@@ -132,7 +133,7 @@ async def run_fee_or_explore_turn(
                 "is_other_fee_inquiry": is_other_fee,
                 "profile": profile,
             }
-        if action == "ask":
+        if action == "ask" or dec.get("provisional"):
             if dec.get("profile_clear"):
                 profile = await memory.remove_profile_keys(session_id, *dec["profile_clear"])
                 ctx["profile"] = profile

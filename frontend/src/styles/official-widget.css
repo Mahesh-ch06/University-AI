@@ -465,6 +465,17 @@ html[data-surface="widget"] .sru-widget-body .message-bubble-row.assistant .mess
   font-weight: 500 !important;
 }
 
+/* Keep inline emphasis and links readable on the dark detail surface. */
+html[data-surface="widget"][data-theme="dark"] .sru-widget-body .message-bubble-row.assistant .message-text-bubble.assistant .chat-answer-details :is(strong, span, code) {
+  color: inherit !important;
+}
+html[data-surface="widget"][data-theme="dark"] .sru-widget-body .message-bubble-row.assistant .message-text-bubble.assistant .chat-answer-details a {
+  color: var(--ans-brand) !important;
+}
+html[data-surface="widget"] .sru-widget-body .message-bubble-row.assistant .message-text-bubble.assistant a[href^="https://www.google.com/maps/"] {
+  color: var(--o-brand) !important;
+}
+
 html[data-surface="widget"] .sru-widget-body .message-bubble-row.user .message-text-bubble.user {
   background: #194F90 !important;
   border-radius: 12px !important;

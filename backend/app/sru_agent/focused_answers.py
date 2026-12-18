@@ -8,6 +8,7 @@ from __future__ import annotations
 import logging
 import re
 from dataclasses import dataclass
+from urllib.parse import quote
 
 from . import campus_life, config, conversation, education_loans, eligibility, fact_service, fee_intake, fee_journey, fees, guidance, library, programme_catalogue, quick_facts
 
@@ -276,7 +277,7 @@ def _campus_detail(text: str, previous: str) -> Reply | None:
     if re.search(r"\bguest[- ]?house\b", text) and re.search(r"parents?|visitors?|overnight|stay", text):
         return Reply("I can’t confirm overnight guest-house stays for visitors. Before your family travels, "
                      "ask campus reception about rooms for your dates, check-in rules and charges.")
-    grouping = r"\b(?:star batches|star batch|performance[- ]based (?:batches|groups)|(?:divid\w*|group\w*|split|sorted)"
+    grouping = r"\b(?:star batches|star batch|performance[- ]based (?:batches|groups)|(?:divid\w*|group\w*|categori[sz]\w*|classif\w*|split|sorted)"
     grouping += r".{0,42}(?:batch|performanc|merit)|batches.{0,36}(?:marks|performance|merit))"
     follow = re.fullmatch(r"(?:for |during |i mean )?(?:campus )?placements?[ .?!]*", text)
     if re.search(grouping, text) or (follow and re.search(grouping, previous, re.I)):
@@ -365,7 +366,7 @@ def _policy_detail(text: str, previous: str) -> Reply | None:
         return None
     year = re.search(r"\b(20\d{2})(?:[-–/]\d{2,4})?\b", text)
     intake = re.compile(r"\b(?:admissions?|applications?|intake|apply)\b.*\b(?:open|closed?|available|still|deadline|20\d\d)\b", re.I)
-    correction = re.fullmatch(r"(?:i (?:meant|mean) )?(?:the year |for )?20\d{2}[ ?.]*", text)
+    correction = re.fullmatch(r"(?:i (?:meant|mean) )?(?:for )?(?:(?:the )?year )?20\d{2}[ ?.]*", text)
     if year and (intake.search(text) or (correction and intake.search(previous))):
         policy = fees.load_data()
         if policy.get("verified"):
@@ -375,7 +376,8 @@ def _policy_detail(text: str, previous: str) -> Reply | None:
                          "Check the application portal for your programme’s closing date and whether "
                          "it still accepts submissions for that intake.",
                          (_source(policy["policy_id"], policy["source"]),))
-    code = re.fullmatch(r"(?:what is |tell me about |course code )?([0-9]{2}[a-z]{2,4}\d{3}[a-z]{2}\d{3})[ ?.]*", text)
+    code = re.fullmatch(r"(?:what is |tell me about |course code )?([0-9]{2}[a-z]{2,4}\d{3}[a-z]{2}\d{3})"
+                        r"(?:\s+what is this (?:course )?code)?[ ?.]*", text)
     if code:
         tag = code[1].upper()
         for line in quick_facts._lines(_CURRICULUM, tag):
@@ -589,6 +591,74 @@ def _campus_followup(text: str, previous: str) -> Reply | None:
             return Reply(f"Yes, SRU has a **{club[1]}**. {club[3]}", (_source(_ACTIVITIES, "Student clubs"),))
 
 
+_DIRECTIONS = re.compile(
+    r"(?:(?:please |then )?(?:(?:share|send|give|show)(?: me)? |can you share )?(?:the )?"
+    r"(?:(?:sru|sr university|campus) )?(?:google maps?(?: (?:location|link|directions))?|map link|directions)"
+    r"(?: (?:of|for|to) (?:the )?(?:sru|sr university|campus|college))?|"
+    r"(?:then )?how (?:can i |do i |can we |to )(?:come|reach|get)(?: to)? (?:the )?"
+    r"(?:clg|college|campus|sru|sr university))[?.! ]*")
+
+
+def _conversation_detail(text: str, previous: str) -> Reply | None:
+    """Resolve specific requests before they can re-open an unrelated course or fee form."""
+    link = re.fullmatch(r"(?:(?:share|send|show|give)(?: me)? )?(?:the )?link(?: please)?[?.! ]*", text)
+    if _DIRECTIONS.fullmatch(text) or (link and _DIRECTIONS.fullmatch(previous.strip())):
+        address = config.CAMPUS_ADDRESS.strip()
+        if address:
+            url = "https://www.google.com/maps/search/?api=1&query=" + quote(address, safe="")
+            intro = "Open the campus location and tap **Directions** to choose your starting point." if link else address
+            return Reply(f"{intro}\n\n[Open in Google Maps]({url})",
+                         (_source(_VISITS, "Campus visit address"),),
+                         chips=("Plan a campus visit", "University bus routes"))
+    photos = re.fullmatch(r"(?:(?:provide|send|show|share)(?: me)? )?(?:some )?(hostel )?(?:photos|pictures)"
+                          r"(?: of (?:the )?(hostels?))?[.?! ]*", text)
+    if photos and (photos[1] or photos[2] or re.search(r"\bhostels?\b", previous)):
+        return Reply("I can’t verify a current hostel photo gallery. You can explore the rooms and dining "
+                     "facilities through the hostel videos or ask to see them on a campus visit.",
+                     chips=("Show hostel videos", "Hostel facilities"))
+    if re.fullmatch(r"baa(?: branches| courses)?(?: list)?[?.! ]*", text):
+        return Reply("Did you mean **BA** (Arts) or **BBA** (Business Administration)?",
+                     chips=("BA courses", "BBA branches"))
+    if re.fullmatch(r"(?:can|could|may) (?:i|we) (?:taste|try|sample) (?:the )?(?:hostel|mess) food"
+                    r"(?: (?:on|during) (?:a |my )?(?:campus )?visit)?[?.! ]*", text):
+        return Reply("I can’t confirm whether visitors can sample a hostel meal. "
+                     "Before travelling, ask Admissions if the mess allows a tasting on your visit date.",
+                     chips=("Hostel menu", "Plan a campus visit"))
+    if re.fullmatch(r"sbtet[.?! ]*", text) and re.search(r"b\.?tech|eligib|lateral|diploma", previous, re.I):
+        fact = fact_service.get_fact("fact.admissions.lateral_entry")
+        if fact and fact_service._is_active(fact) and (fact.metadata or {}).get("ecet_required"):
+            return Reply("If you’re studying for an SBTET diploma, the board name alone doesn’t establish eligibility. "
+                         "B.Tech lateral entry requires a **qualifying ECET rank**.\n\nWhich diploma branch are you in?",
+                         (_source("fact.admissions.lateral_entry", "Lateral entry requirements"),))
+    words = set(re.findall(r"[\w₹%]+", text.replace(".", "")))
+    if "pdf" in words and words & {"fee", "fees"}:
+        # Use catalogue aliases for the programme part. Extra requests need the normal agent.
+        extra = words - {"please", "provide", "send", "give", "show", "share", "me", "the", "pdf", "of", "for",
+                         "fee", "fees", "details", "structure", "download", "a", "link"}
+        aliases = (alias for course in fees.load_data()["programs"].values() for alias in course["aliases"])
+        if extra <= set(re.findall(r"\w+", " ".join(aliases).casefold())):
+            return Reply("I can’t verify a direct PDF download. Check the programme and academic year on the "
+                         f"[official fee portal]({config.FEE_PORTAL_URL}).")
+    if (words & {"fees", "fee", "tuition", "charge", "charges"} and "library" in words
+            and words & {"exam", "examination"} and words & {"transport", "transportation", "bus"}
+            and words & {"included", "separate", "separately"} and words <= {
+                "are", "is", "do", "i", "pay", "the", "exam", "examination", "library", "transport", "transportation",
+                "bus", "fee", "fees", "charge", "charges", "tuition", "included", "in", "and", "or", "they",
+                "paid", "separate", "separately"}):
+        policy = fees.load_data()
+        charges = policy["charges"]
+        if (policy.get("verified") and not any("library" in k for k in charges)
+                and charges.get("exam_fee", {}).get("kind") == "per_semester"
+                and charges.get("bus", {}).get("kind") == "yearly" and charges["bus"].get("optional")):
+            return Reply(f"The **{policy['academic_year']}** fee card lists exams and transport separately from tuition.\n\n"
+                         f"- **Exams:** {fees.inr(fees.charge_amount('exam_fee'))} per semester.\n"
+                         f"- **University bus:** {fees.inr(fees.charge_amount('bus'))} per year if you opt in. "
+                         "The amount can vary by distance.\n"
+                         "- **Library:** No separate library charge is itemised on this card.",
+                         (_source(policy["policy_id"], policy["source"]),))
+    return None
+
+
 def read(message: str, history: list, *, source: str, roman: str = "") -> Reply | None:
     text = message.strip().casefold()
     if source == "button" and text == fee_journey.LOAN_CHIP.casefold():
@@ -624,6 +694,8 @@ def read(message: str, history: list, *, source: str, roman: str = "") -> Reply 
         return Reply(guidance.helpful_gap(text, "", repeated=bool(history and any(
             h.get("role") == "user" and (h.get("text") or "").casefold() == text for h in history[-4:]))))
     previous = next((h.get("text") or "" for h in reversed(history) if h.get("role") == "user"), "")
+    if detail := _conversation_detail(" ".join(text.split()), previous.casefold()):
+        return detail
     if activities := _campus_followup(text, previous):
         return activities
     degree = _degree_followup(text, previous)

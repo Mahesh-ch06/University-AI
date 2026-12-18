@@ -354,6 +354,8 @@ def _not_on_card_answer(message: str) -> QuickAnswer | None:
     if re.search(r"\b(?:fees?|cost|tuition|eligib\w*|seats?|cut\s*-?\s*off|admission)\b", message or "", re.I):
         text += f" There's no fee or seat information for it to quote; the Admissions Office ({_phone()}) can confirm."
     if not hit.alternatives:
+        if hit.label.startswith("MA "):
+            return QuickAnswer(text, ["Talk to a counsellor"])
         return QuickAnswer(f"{text} What SRU offers:\n\n{_programme_list()}",
                            ["Programmes for MPC", "Programmes for BiPC", "Calculate my fee"])
     names = [pc.display_name(a) for a in hit.alternatives]
