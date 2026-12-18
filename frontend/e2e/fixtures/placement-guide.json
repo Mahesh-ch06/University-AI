@@ -1,0 +1,83 @@
+{
+  "type": "campus_guide",
+  "topic": "placements",
+  "title": "Campus recruiters",
+  "poster": {
+    "image_url": "/placements-three-years.png",
+    "image_alt": "Three Consecutive Years of Excellence in Highest Packages & Internships",
+    "superstars": [
+      {
+        "year": "2026",
+        "company": "ServiceNow",
+        "package": "₹49.30 LPA"
+      },
+      {
+        "year": "2025",
+        "company": "Amazon",
+        "package": "₹46.38 LPA"
+      },
+      {
+        "year": "2024",
+        "company": "Microsoft",
+        "package": "₹51 LPA"
+      }
+    ]
+  },
+  "view": "overview",
+  "highlights": {
+    "years": [
+      {
+        "year": "2026",
+        "company": "ServiceNow",
+        "package": "₹49.30 LPA"
+      },
+      {
+        "year": "2025",
+        "company": "Amazon",
+        "package": "₹46.38 LPA"
+      },
+      {
+        "year": "2024",
+        "company": "Microsoft",
+        "package": "₹51 LPA"
+      }
+    ],
+    "includes_internships": true,
+    "offers": "1,300+",
+    "internships": "3,500+",
+    "recruiters": "150+",
+    "highest": "₹51 LPA",
+    "average": "₹6–6.5 LPA"
+  },
+  "initial": 0,
+  "groups": [
+    {
+      "label": "Top Packages",
+      "items": [
+        "Microsoft",
+        "Amazon",
+        "ServiceNow",
+        "Salesforce",
+        "PayPal",
+        "JP MorganChase",
+        "Flipkart Neev",
+        "Infosys",
+        "TCS",
+        "BNP Paribas"
+      ]
+    },
+    {
+      "label": "As per Selections",
+      "items": [
+        "Accenture",
+        "Cognizant",
+        "CapGemini",
+        "TCS",
+        "Virtusa",
+        "Infosys",
+        "BNP Paribas",
+        "RealPage"
+      ]
+    }
+  ]
+}

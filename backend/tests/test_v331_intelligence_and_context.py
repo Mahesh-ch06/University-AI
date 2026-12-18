@@ -153,13 +153,12 @@ async def test_scenario_d_placements_and_guarantee_flow():
     # Turn 1: About SRU, built from the verified facts (v4.10.0)
     assert "SRU" in results[0]["answer"] and results[0]["answer"].count("• ") >= 2
 
-    # Turn 2: "What about placements?" is broad: ask which aspect, no information dump
-    assert "What would you like to know about placements" in results[1]["answer"]
-    assert "Packages & record" in results[1]["suggestions"]
-
-    # Turn 3: the chosen aspect is answered
-    assert "6 to 6.5 LPA" in results[2]["answer"]       # short, factual answer to the aspect asked
-    assert "51" in results[2]["answer"]
+    # Both the overview and the record chip use the same verified card.
+    for reply in results[1:3]:
+        assert "LPA" not in reply["answer"] and reply["answer"].endswith("?")
+        highlights = reply["cards"][0]["highlights"]
+        assert highlights["average"] == "₹6–6.5 LPA"
+        assert highlights["highest"] == "₹51 LPA"
 
     # Turn 4: Honest clarification of guarantee
     assert "not guaranteed" in results[3]["answer"].lower() or "depend" in results[3]["answer"].lower()

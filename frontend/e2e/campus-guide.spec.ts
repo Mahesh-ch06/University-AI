@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockApi, sseAnswer, engineAnswer } from "./mockApi";
+import placement from "./fixtures/placement-guide.json" with { type: "json" };
 import feeConfig from "../src/data/feeConfig.json" with { type: "json" };
 
 test.use({ viewport: { width: 360, height: 790 } });
@@ -20,7 +21,7 @@ async function openGuide(page: Page, path: string, card: unknown, answer: string
   await expect(guide).toBeVisible();
   await guide.scrollIntoViewIfNeeded();
   const bounds = await guide.boundingBox();
-  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(360);
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
   return guide;
 }
 
@@ -43,9 +44,9 @@ for (const path of ["/", "/?mode=widget"]) {
     await guide.getByText("Show all (10)").click();
     await expect(guide.getByRole("listitem")).toHaveCount(10);
     await expect(guide.getByText("RealPage")).toHaveCount(0);
-    await expect(guide.locator("img")).toBeHidden();
+    await expect(guide.locator(".guide-poster img")).toBeHidden();
     await guide.locator(".guide-poster summary").click();
-    await expect(guide.locator("img")).toBeVisible();
+    await expect(guide.locator(".guide-poster img")).toBeVisible();
     await expect(page.locator(".message-bubble-row.user")).toHaveCount(1);
   });
 
@@ -131,4 +132,67 @@ test("a mixed question keeps the visit desk separate from recruiter rankings", a
   await guide.getByText("Plan a campus visit").click();
   await expect(guide.getByRole("link", {name: "WhatsApp"})).toHaveAttribute("href", "https://wa.me/919000012345");
   await expect(page.locator(".message-bubble-row.user")).toHaveCount(1);
+});
+
+for (const [path, width] of [["/", 1280], ["/", 360], ["/?mode=widget", 320], ["/?mode=widget", 390]] as const) {
+  for (const theme of ["light", "dark"]) {
+    test(`placement overview fits ${width}px in ${theme} mode`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      const question = "Would you like to explore internships or placement preparation for B.Tech ECE?";
+      const guide = await openGuide(page, path, placement,
+        "SR University offers coding practice and mock interviews before campus drives. These results cover the university as a whole.\n\n" + question);
+      await page.evaluate(t => { document.documentElement.dataset.theme = t; }, theme);
+      await expect(guide).toHaveCSS("color-scheme", theme);
+      await expect(guide.locator("dd")).toHaveText(["₹51 LPA", "₹6–6.5 LPA", "1,300+", "3,500+", "150+"]);
+      await expect(guide.locator("time")).toHaveText(["2026", "2025", "2024"]);
+      await expect(guide.locator(".guide-years strong")).toHaveText(["₹49.30 LPA", "₹46.38 LPA", "₹51 LPA"]);
+      await expect(guide.getByText(/include internships/)).toBeVisible();
+      const companies = guide.locator(".guide-years img");
+      await expect(companies).toHaveCount(3);
+      await expect.poll(() => companies.evaluateAll(els => els.every(el => (el as HTMLImageElement).naturalWidth > 0))).toBe(true);
+      const recruiters = guide.getByText("Campus recruiters", {exact:true});
+      const disclosure = guide.getByText("View official placement highlights");
+      await expect(guide.locator(".guide-switch")).toBeHidden();
+      await expect(guide.locator(".guide-poster img")).toBeHidden();
+      const box = (await guide.boundingBox())!;
+      expect(box.height).toBeLessThan(460);
+      expect((await page.getByText(question, {exact:true}).boundingBox())!.y).toBeGreaterThanOrEqual(box.y + box.height);
+      for (const row of [".guide-packages", ".guide-counts"]) {
+        const offsets = await guide.locator(row + " dd").evaluateAll(els => els.map(el => el.getBoundingClientRect().top));
+        expect(Math.max(...offsets) - Math.min(...offsets)).toBeLessThan(1);
+      }
+      await recruiters.press("Enter");
+      await guide.getByRole("button", {name:"As per Selections"}).click();
+      await guide.getByText("Show all (8)").click();
+      await expect(guide.getByText("RealPage")).toBeVisible();
+      await expect(guide.locator(".guide-list img")).toHaveCount(8);
+      await guide.getByText("Show less").click();
+      await expect(guide.getByText("RealPage")).toHaveCount(0);
+      await recruiters.click();
+      await disclosure.press("Space");
+      const poster = guide.getByRole("button", {name:/poster full size/});
+      await poster.click();
+      const dialog = page.getByRole("dialog", {name:"Placement poster"});
+      await expect(dialog.locator("img")).toHaveAttribute("src", placement.poster.image_url);
+      await dialog.getByRole("button", {name: "Actual size"}).click();
+      const image = dialog.locator("img");
+      await expect.poll(() => image.evaluate(el => el.clientWidth)).toBe(1020);
+      await dialog.getByRole("button", {name: "Fit to screen"}).click();
+      expect((await image.boundingBox())!.width).toBeLessThanOrEqual(width);
+      await page.keyboard.press("Escape");
+      await expect(poster).toBeFocused();
+      expect(await guide.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      await expect(page.locator(".message-bubble-row.user")).toHaveCount(1);
+    });
+  }
+}
+
+test("a yearly comparison works without totals or recruiter groups", async ({page}) => {
+  const { years, includes_internships } = placement.highlights;
+  const guide = await openGuide(page, "/?mode=widget", {
+    ...placement, view: "years", highlights: { years, includes_internships }, groups: [],
+  }, "Here’s how SR University’s highest reported package changed each year.");
+  await expect(guide.locator("time")).toHaveCount(3);
+  await expect(guide.locator("dl, .guide-recruiters")).toHaveCount(0);
+  await expect(guide.getByText("View official placement highlights")).toBeVisible();
 });

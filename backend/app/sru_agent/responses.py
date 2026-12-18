@@ -14,47 +14,14 @@ _SMALL_TALK_CHIPS = ["B.Tech CSE fees", "Scholarship for my marks", "Placements 
 
 _PLACEMENT_ASSISTANCE_CHIPS = ["Top Recruiters & Packages", "Startup Incubator (SRiX)", "Placement Eligibility Rules", "Book a Campus Visit"]
 
-_PLACEMENT_ASSISTANCE_RESPONSES = [
-    """At **SR University**, we provide **100% placement assistance** to all eligible students.
 
-While final job offers depend on student interview performance, SRU delivers full career preparation:
+def placement_assistance() -> str:
+    from .placements import published_stats
+    support = published_stats().get("Placement Support")
+    assistance = f"**{support} placement assistance**" if support else "placement assistance"
+    return (f"SR University provides {assistance} to eligible students. "
+            "Job offers depend on each student’s skills and interview performance.")
 
-• 💼 **Top Recruiters**: 150+ companies visit campus (Microsoft, Amazon, ServiceNow) with 1,300+ offers.
-• 📊 **Packages**: **6 to 6.5 LPA** average, with top offers reaching **₹51 LPA** (2024), **₹46.38 LPA** (2025) and **₹49.30 LPA** (2026).
-• 🚀 **Startup Incubator (SRiX)**: DST-supported on-campus incubator with ₹76+ Cr funding.
-
-Would you like placement stats for a specific branch?""",
-
-    """**SR University assures 100% placement assistance** and structured training for every eligible graduate.
-
-Because final selection depends on student interview performance, placements are actively supported:
-
-• 🎯 **150+ Hiring Partners**: 1,300+ campus offers from top MNCs (Amazon, Microsoft, ServiceNow) with coding prep.
-• 📈 **Proven Outcomes**: **6 to 6.5 LPA** average salary, with highest offers of **₹51 LPA** (2024), **₹46.38 LPA** (2025) and **₹49.30 LPA** (2026).
-• 💡 **Innovation at SRiX**: Maker spaces and seed funding to launch your own startup.
-
-Which engineering stream are you most interested in?""",
-
-    """At **SR University**, we deliver **100% placement assistance** for all eligible students.
-
-Hiring depends on student interview success, and SRU equips you with end-to-end readiness:
-
-• 💼 **Corporate Drives**: 150+ marquee companies (Microsoft, Amazon, ServiceNow) with 1,300+ offers and internships.
-• 📊 **Verified Salaries**: **6 to 6.5 LPA** average package, with top offers of **₹51 LPA** (2024), **₹46.38 LPA** (2025) and **₹49.30 LPA** (2026).
-• 🚀 **Startup Hub (SRiX)**: Access to our ₹76+ Cr DST-backed incubator.
-
-Would you like to know more about internships or branch placements?""",
-
-    """**SR University provides 100% placement assistance** and structured guidance to every eligible student.
-
-Offers reflect individual student interview clearance, backed by our extensive recruitment ecosystem:
-
-• 🎯 **Corporate Drives**: Direct recruitment by **150+ marquee companies** (Microsoft, Amazon, ServiceNow) with 1,300+ offers.
-• 📈 **Verified Packages**: **6 to 6.5 LPA** average CTC, with peak packages of **₹51 LPA** (2024), **₹46.38 LPA** (2025) and **₹49.30 LPA** (2026).
-• 🛠️ **Startup Hub (SRiX)**: Incubation with prototyping labs and mentorship for founders.
-
-Can I share details for a specific department or recruiter?""",
-]
 
 # ---------------------------------------------------------------------------------------------------------------
 # Fee texts: GENERATED from the fee policy by the ONE fee engine (app/sru_agent/fees.py). No amount is typed here.
@@ -772,60 +739,30 @@ _PLACEMENT_CHIPS = {
 }
 
 
-def placement_reply(message: str, seed: str) -> tuple[str, list[str], str]:
-    """(answer, follow-up chips, aspect) for a placement question."""
-    from app.services.card_service import PLACEMENT_EXCELLENCE_CARD as card
-
-    stats = {s["label"]: s["value"] for s in card.get("stats", [])}
-    offers = stats.get("Total Job Offers", "1,300+")
-    interns = stats.get("Paid Internships", "3,500+")
-    from . import campus_guide
-    guide = campus_guide.read(message, {})
+def placement_reply(message: str, program: str | None) -> tuple[str, list[str]]:
+    """Short answers to structured follow-ups. Keep the university record out of branch-specific answers."""
+    from . import placements
     aspect = placement_aspect(message)
-    if aspect == "record" and guide and guide.topic == "placements" and re.search(r"\b(?:selections?|top packages|packages)\b", message, re.I):
-        aspect = "recruiters"
     if aspect == "guarantee":
-        text = _pick([
-            f"SRU gives **100% placement assistance**: training by CSSP and the Career Guidance Cell, and campus drives "
-            f"with 150+ recruiters ({offers} offers so far). The offer itself depends on your interviews and coding "
-            f"skills, so no college can promise one. Average is **6 to 6.5 LPA**; the highest package was ₹51 LPA (Microsoft) in "
-            f"2024, ₹46.38 LPA (Amazon) in 2025 and ₹49.30 LPA (ServiceNow) in 2026. If you'd rather build a startup, SRiX (DST-backed) "
-            f"incubates student ventures.",
-            f"You get **100% placement assistance** at SRU (CSSP and Career Guidance Cell training, 150+ recruiters, "
-            f"{offers} offers). Whether you get an offer depends on your own interviews and skills. Packages average "
-            f"**6 to 6.5 LPA**, and the highest package was ₹51 LPA (Microsoft) in 2024, ₹46.38 LPA (Amazon) in 2025 and ₹49.30 LPA (ServiceNow) in 2026. "
-            f"Students who want to start up get incubation at SRiX (DST-backed).",
-        ], seed)
+        text = placement_assistance()
     elif aspect == "recruiters":
-        groups = campus_guide.recruiter_groups()
-        if guide and guide.card["initial"]:
-            groups.reverse()
-        text = "\n".join(f"- **{g['label']}** — {', '.join(g['items'])}" for g in groups)
+        text = "SR University lists campus recruiters by package and by number of selections."
     elif aspect == "training":
-        text = _pick([
-            "Placement prep is run by **CSSP** and the Career Guidance Cell from 2nd year: coding practice, aptitude, "
-            "mock interviews and soft skills, plus internships with industry mentors.",
-            "From 2nd year you get structured prep through **CSSP**: coding and aptitude training, mock interviews "
-            "and communication sessions, then internships and campus drives.",
-        ], seed)
+        text = ("SRU’s Career Guidance Cell and placement team help students practise coding, aptitude tests "
+                "and interview skills before campus drives.")
     elif aspect == "internships":
-        text = _pick([
-            f"Students have done **{interns} paid internships**, with stipends up to **₹1.25 lakh/month** "
-            f"(Microsoft, Batch 2025).",
-            f"Internships are big here: **{interns} paid internships** so far, the highest stipend being "
-            f"**₹1.25 lakh/month** at Microsoft.",
-        ], seed)
+        stats = placements.published_stats()
+        count = stats.get("Paid Internships")
+        stipend = stats.get("Highest Monthly Stipend")
+        text = f"SR University reports **{count} paid internships**." if count else "SRU supports paid internships."
+        if stipend:
+            text += f" The highest reported stipend was **{stipend}**."
+    elif program:
+        text = (f"SRU offers placement training and campus drives across programmes, including **{program}**. "
+                "The published university figures cover multiple programmes.")
     else:
-        text = _pick([
-            f"**{offers} job offers**, average **6 to 6.5 LPA** (as reported by SRU). Highest package each year: "
-            f"**₹51 LPA** (Microsoft) in 2024, **₹46.38 LPA** (Amazon) in 2025 and **₹49.30 LPA** (ServiceNow) in "
-            f"2026. Details are in the card below.",
-            f"The average package is **6 to 6.5 LPA** across {offers} offers (as reported by SRU). The highest was "
-            f"**₹51 LPA** at Microsoft in 2024, **₹46.38 LPA** at Amazon in 2025 and **₹49.30 LPA** at ServiceNow in 2026.",
-            f"Quick numbers (as reported by SRU): {offers} offers and a **6 to 6.5 LPA** average. Highest package: "
-            f"**₹51 LPA** (Microsoft, 2024), **₹46.38 LPA** (Amazon, 2025) and **₹49.30 LPA** (ServiceNow, 2026).",
-        ], seed)
-    return text, list(_PLACEMENT_CHIPS[aspect]), aspect
+        text = placement_assistance()
+    return placements.finish(text, message, program), list(_PLACEMENT_CHIPS[aspect])
 
 
 def special_concessions_lead(data: dict, program: str | None = None) -> str:

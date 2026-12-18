@@ -301,6 +301,10 @@ corrects it on a callback / visit request already saved from that browser. The `
 started with "Start a new chat". The details are kept for the contact form and callbacks, but the conversation
 does not address the student by name and the model is not given it (profile key `address_by_name: false`).
 
+### Campus guides
+
+The agent stream and saved messages can include a `campus_guide` in `cards`. Placement replies can include optional `view`, `highlights`, and `poster` fields. Clients should support an empty `groups` array for a comparison by year. See [Campus guide payload and source rules](104-campus-guide-and-branch-selection.md#placement-replies).
+
 ### Cards added in v4.10.0 (in the `done` event's `cards`)
 
 | `type` | `data` |

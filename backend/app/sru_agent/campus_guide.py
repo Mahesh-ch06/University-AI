@@ -7,7 +7,7 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
-from . import fees, quick_facts
+from . import fees, placements, quick_facts
 from .handbook_context import _passage_block
 from .lingo.normalize import understood
 
@@ -117,6 +117,26 @@ def _housing(text: str, focused: bool) -> Guide | None:
                  ("Hostel room options", "Mess timings", "Hostel in-time rules"))
 
 
+def _placement_results(view: str) -> Guide | None:
+    from app.services.card_service import PLACEMENT_EXCELLENCE_CARD as poster
+    results = placements.highlights(view)
+    if not results:
+        return None
+    evidence = _passage_block("Placement results reported by SR University", placements.PACKAGES,
+                              json.dumps(results, ensure_ascii=False))
+    support = quick_facts._lines(_CAREER, "coordinate all campus recruitment", "mock interviews")
+    evidence += "\n" + _passage_block("Placement preparation", _CAREER, "\n".join(support))
+    return Guide("placements", evidence,
+                 "The placement card shows " + ("yearly highs only." if view == "years" else
+                 "the record, engineering average, offers, internships, recruiters and yearly highs."),
+                 {"type": "campus_guide", "topic": "placements", "title": "Campus recruiters",
+                  "poster": {"image_url": poster["image_url"], "image_alt": poster["image_alt"],
+                             "superstars": results["years"]},
+                  "view": view, "highlights": results, "initial": 0,
+                  "groups": recruiter_groups() if view == "overview" else []}, True,
+                 ("Placement training", "Internships", "Placement videos"))
+
+
 def _recruiters(text: str, focused: bool) -> Guide:
     data = directory()
     volume, pay = bool(_VOLUME.search(text)), bool(_PAY.search(text))
@@ -144,6 +164,12 @@ def read(message: str, state: dict, *, mixed_fees: bool = False) -> Guide | None
     text = understood(message).casefold()
     if _SKIP.search(text):
         return None
+    view = placements.overview(message)
+    if view and not mixed_fees:
+        # "Placements" selected from a programme menu belongs to that programme.
+        if (state.get("dialogue") or {}).get("step") == "program_aspect":
+            return None
+        return _placement_results(view)
     prev = state.get("active_topic")
     housing = bool(_HOUSING.search(text))
     placement = bool(_PLACEMENT.search(text))
@@ -167,6 +193,11 @@ def read(message: str, state: dict, *, mixed_fees: bool = False) -> Guide | None
     if housing:
         return None
     if hiring or (placement and not _OTHER.search(subject)):
+        if re.search(r"\b(?:top|best|maximum) (?:package|ctc|offer)\b", text) and not re.search(r"compan|recruit", text):
+            return None
+        if re.search(r"\b(?:avg|highest|total|count|how many|percentage|percent|how much|median|number of)\b", text) and not (
+                hiring and re.search(r"highest[ -]paying|highest paid|highest package companies", text)):
+            return None
         # A university-wide list cannot stand in for a company count or a historical cohort.
         if re.search(
             r"\b(?:how many|number of|count of) (?:\w+ ){0,2}(?:recruiters?|companies|firms|employers?|offers?)\b"
@@ -236,8 +267,5 @@ def average_evidence(message: str, active_topic: str | None) -> str:
         "average avg typical package packages salary ctc pay placement placements then entha kitna hai".split()
     ):
         return ""
-    source = "11_official_website_facts_nov2026.md"
-    lines = quick_facts._lines(source, "website shows an average package")
-    if not lines:
-        return ""
-    return _passage_block("Placement averages by source", source, lines[0].partition(". Quote")[0] + ".")
+    statement = placements.average_statement()
+    return _passage_block("Placement averages by source", placements.AVERAGE_SOURCE, statement) if statement else ""

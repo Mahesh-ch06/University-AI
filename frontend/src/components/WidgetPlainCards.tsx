@@ -4,9 +4,7 @@
  * In the widget (html[data-surface="widget"]) only:
  *  - cards that repeat what the answer already says are not shown (WIDGET_TEXT_ONLY);
  *  - the programme comparison and the library's hours and figures are plain tables in the chat's one table style;
- *  - the placement card is the three-year highest-package poster, tap to view it full size, with three headline
- *    figures and the offers-by-company table under it (16 Dec 2026, owner: "for placements the visual is more
- *    important than the text"; "the table should be also there");
+ *  - the placement guide and older saved replies share a full-size poster viewer on both surfaces;
  *  - the admissions contact card is a row of plain action buttons.
  * Forms, fee cards, programme buttons, videos, event photos and the application preview stay as they are, and the
  * full website keeps every card.
@@ -65,6 +63,8 @@ const POSTER = "/placements-three-years.png";
  * company as a table (left out when the reply already lists them: card.offers_in_text, set by surfaceCards). */
 export function PlacementPoster({ card }: { card: any }) {
   const [open, setOpen] = useState(false);
+  const [zoomed, setZoomed] = useState(false);
+  const viewer = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const closer = useRef<HTMLButtonElement>(null);
   const src = card?.image_url || POSTER;
@@ -74,18 +74,14 @@ export function PlacementPoster({ card }: { card: any }) {
 
   useEffect(() => {
     if (!open) return;
+    viewer.current?.showModal();
     closer.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setOpen(false);
-      opener.current?.focus();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
   }, [open]);
 
   const close = () => {
+    viewer.current?.close();
     setOpen(false);
+    setZoomed(false);
     opener.current?.focus();
   };
 
@@ -120,12 +116,19 @@ export function PlacementPoster({ card }: { card: any }) {
       </figcaption>
       {open &&
         createPortal(
-          <div className="widget-poster-viewer" role="dialog" aria-modal="true" aria-label="Placement poster" onClick={close}>
-            <img src={src} alt={alt} onClick={(e) => e.stopPropagation()} />
-            <button ref={closer} type="button" className="widget-poster-close" onClick={close}>
-              Close
-            </button>
-          </div>,
+          <dialog ref={viewer} className="widget-poster-viewer" aria-label="Placement poster"
+            onCancel={close} onClick={event => { if (event.target === event.currentTarget) close(); }}>
+            <div className="widget-poster-image" data-zoomed={zoomed} tabIndex={zoomed ? 0 : -1}
+              role="region" aria-label="Placement highlights image">
+              <img src={src} alt={alt} />
+            </div>
+            <div className="widget-poster-actions">
+              <button type="button" aria-pressed={zoomed} onClick={() => setZoomed(value => !value)}>
+                {zoomed ? "Fit to screen" : "Actual size"}
+              </button>
+              <button ref={closer} type="button" onClick={close}>Close</button>
+            </div>
+          </dialog>,
           document.body,
         )}
     </figure>

@@ -108,3 +108,24 @@ test("12th 92% -> scholarship -> hostel -> share -> reopen: the engine's amounts
   await expect(page.getByText(HOSTEL).first()).toBeVisible();
   await expect(page.getByText(/Added the Non-AC, 4-sharing hostel room/).first()).toBeVisible();
 });
+
+test("a placement overview and a focused answer survive reopening the chat", async ({page}) => {
+  await page.setViewportSize({width: 360, height: 800});
+  await page.goto("/?mode=widget");
+  await say(page, "How are placements at SRU?");
+  const guide = page.locator(".placement-guide");
+  await expect(guide).toHaveCount(1);
+  await expect(guide.locator("dd")).toHaveText(["₹51 LPA", "₹6–6.5 LPA", "1,300+", "3,500+", "150+"]);
+  await expect(guide.locator(".guide-poster img")).toBeHidden();
+  await expect(page.getByText(/preferred branch\?/)).toBeVisible();
+  await say(page, "How many paid internships?");
+  const answer = page.getByText("3,500+ paid internships", {exact: true});
+  await expect(answer).toBeVisible();
+  await expect(guide).toHaveCount(1);
+  await page.reload();
+  await expect(answer).toBeVisible();
+  await expect(guide).toHaveCount(1);
+  await guide.getByText("Campus recruiters").click();
+  await guide.getByRole("button", {name: "As per Selections"}).click();
+  await expect(guide.getByText("Accenture")).toBeVisible();
+});

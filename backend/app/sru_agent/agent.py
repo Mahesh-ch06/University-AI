@@ -549,7 +549,7 @@ class _WelcomeBack:
 
 
 async def _say(text, message, session_id, conversation_id, used=(), cards=(), suggestions=(), telemetry=None, profile=None,
-               eligible=None, exact_chips=False, resume=True, plain=False, localised=False, sources=()):
+               eligible=None, exact_chips=False, resume=True, plain=False, localised=False, sources=(), auto_videos=True):
     """Stream a reply the code wrote itself (no model call), remember it, and finish the turn.
     plain=True: the text and chips exactly as given (the "busy" reply): no videos, offers or recap added.
     localised=True: the text is already in the student's language (conduct.localised): not translated again.
@@ -617,7 +617,7 @@ async def _say(text, message, session_id, conversation_id, used=(), cards=(), su
             and "SR University offers" not in text:
         text = f"Yes, SR University offers **{fees.short_name(fees.find_program(message))}**.\n\n" + text
     try:   # v4.15.1: official videos for an informational answer (one topic once per chat; never in a workflow)
-        if not plain:
+        if not plain and auto_videos:
             cards = await _with_topic_videos(message, text, list(cards or []), session_id, conversation_id)
     except Exception:
         log.exception("topic videos skipped")
@@ -1281,7 +1281,6 @@ def _is_first_interaction_name_query(message: str) -> bool:
 from .responses import (
     _SMALL_TALK_CHIPS,
     _PLACEMENT_ASSISTANCE_CHIPS,
-    _PLACEMENT_ASSISTANCE_RESPONSES,
     _SPECIAL_CONCESSIONS_TEXT,
     _NEXT_GEN_TECH_TEXT,
     _FEE_TREE_TEXT,
@@ -1782,7 +1781,7 @@ async def _resolve_sub_query(sub_q: str, topic: str, session_id: str) -> tuple[s
     if topic == "fees_ask":
         return compound.FEES_ASK_TEXT, cards, list(compound.FEES_ASK_CHIPS)
     if topic == "placements":
-        return responses._PLACEMENT_ASSISTANCE_RESPONSES[0], cards, list(responses._PLACEMENT_ASSISTANCE_CHIPS)
+        return responses.placement_assistance(), cards, list(responses._PLACEMENT_ASSISTANCE_CHIPS)
     if topic == "scholarships":
         return compound.scholarship_overview_text(), cards, list(responses._SCHOLARSHIP_CRITERIA_CHIPS)
     if topic == "qf":          # v4.15.1: an exact answer from the fee card or the handbook
@@ -2917,13 +2916,16 @@ async def _run_turn(
     # details are on file). Read by the gate below and by the callback flow further down.
     gate_answered = bool(conv_state.get("gate_asked"))
 
-    from . import campus_guide
+    from . import campus_guide, placements
     guide = None
+    placement_stat = None
     visit_offer = conv_state.get("pending_action") == "campus_visit"
     if not (form or reply_context or focused or tools.find_phone(message) or intents.is_callback_request(message)
             or (conv_state.get("pending_action") and not visit_offer) or conv_state.get("confirm_lead")):
         guide = campus_guide.for_chat(message, conv_state, typed=source == "typed",
                                       mixed_fees=details_forms.needs_phone(message))
+        if not guide and not visit_offer:
+            placement_stat = placements.single_stat(message, conv_state.get("active_topic"), structured=source != "typed")
         if visit_offer and guide and guide.topic in ("placements", "hostel"):
             # A new subject ends a visit invitation. No request was made or confirmed.
             reset = dict(pending_action=None, pending_turns=0, pending_name=None, pending_phone=None)
@@ -3062,16 +3064,26 @@ async def _run_turn(
         return
 
     if focused and message == topic:
-        topic_cards = []
+        text = focused.text
         if any(s.get("document_id") == focused_answers.CAREER_POLICY for s in focused.sources):
-            from app.services.card_service import PLACEMENT_EXCELLENCE_CARD, get_session_shown_cards, record_session_card
-            scope = f"{session_id}:{conversation_id or ''}"
-            if not get_session_shown_cards(scope).intersection({"placement_highlights", "placement_card"}):
-                topic_cards.append(PLACEMENT_EXCELLENCE_CARD)
-                record_session_card(scope, "placement_highlights")
-        async for ev in _say(focused.text, message, session_id, conversation_id, plain=True, resume=False, cards=topic_cards,
+            await memory.update_conversation_state(session_id, conversation_id, active_topic="placements")
+            if not focused.localised:
+                text = placements.finish(text, message, placements.programme(message, conv_state, profile))
+        async for ev in _say(text, message, session_id, conversation_id, plain=True, resume=False,
                              profile=profile, sources=focused.sources, localised=focused.localised,
                              suggestions=focused.chips, exact_chips=bool(focused.chips)):
+            yield ev
+        return
+
+    placement_view = guide.card.get("view") if guide and guide.topic == "placements" else None
+    if placement_stat or (placement_view and source != "typed"):
+        await memory.update_conversation_state(session_id, conversation_id, active_topic="placements")
+        lead = placement_stat or placements.introduction(message, placement_view)
+        text = placements.finish(lead, message, placements.programme(message, conv_state, profile), placement_view)
+        async for ev in _say(text, message, session_id, conversation_id, auto_videos=False, profile=profile,
+                             cards=[guide.card] if guide else [], suggestions=guide.chips if guide else (),
+                             sources=[{"document_id": focused_answers.CAREER_POLICY, "title": "SRU placement results"},
+                                      {"document_id": placements.PACKAGES, "title": "University-reported packages"}]):
             yield ev
         return
 
@@ -3689,21 +3701,15 @@ async def _run_turn(
                 and not (dialogue._broad_topic(message) == "placements" and len(re.findall(r"\w+", re.sub(
                     r"^\s*(?:and\s+)?(?:what|how)\s+about|^\s*tell\s+me\s+about|\b(?:the|please|pls|at\s+sru|in\s+sru)\b",
                     "", message or "", flags=re.I))) <= 2):
-            # (a guarantee question keeps its approved answer; "this branch" needs the programme; a bare "placements"
-            # still asks which aspect, as designed for broad topics)
-            from app.services.card_service import placement_poster_once
-            p_text, p_chips, _aspect = responses.placement_reply(message, f"{session_id}{len(history)}")
-            p_prog = fees.find_program(message or "")
-            if p_prog and _aspect == "record":
-                p_text = (f"Yes. SRU's placement support (training and campus drives with 150+ recruiters) is for every "
-                          f"programme, including **{fees.short_name(p_prog)}**. " + p_text)
-            # One "already shown" marker for the poster on every path (16 Dec 2026: this path kept its own, so a
-            # placement follow-up showed the poster a second time)
-            p_poster = placement_poster_once(f"{session_id}:{conversation_id or ''}")
-            p_cards = [p_poster] if p_poster else []
+            program = placements.programme(message, conv_state, profile)
+            videos_requested = video_service.is_explicit_video_query(message)
+            if videos_requested:
+                p_text, p_chips = "Here are SR University’s placement videos.", []
+            else:
+                p_text, p_chips = responses.placement_reply(message, program)
             await memory.update_conversation_state(session_id, conversation_id, active_topic="placements")
-            async for ev in _reply(p_text, message, session_id, conversation_id, client=client, history=history,
-                                   profile=profile, conv_state=conv_state, cards=p_cards, suggestions=p_chips):
+            async for ev in _say(p_text, message, session_id, conversation_id, auto_videos=videos_requested,
+                                 profile=profile, cards=[guide.card] if guide else [], suggestions=p_chips):
                 yield ev
             return
 
@@ -3782,13 +3788,6 @@ async def _run_turn(
                     ctx["profile"] = profile
                 if dlg["kind"] == "reply":
                     dlg_cards = list(dlg.get("cards") or [])
-                    if (new_dialogue or {}).get("step") == "topic_aspect" \
-                            and (new_dialogue or {}).get("topic") in ("placements", "internships"):
-                        # "tell me about placements": the poster with the question (visual first, 16 Dec 2026)
-                        from app.services.card_service import placement_poster_once
-                        poster = placement_poster_once(f"{session_id}:{conversation_id or ''}")
-                        if poster:
-                            dlg_cards.insert(0, poster)
                     async for ev in _say(dlg["text"], message, session_id, conversation_id,
                                          cards=dlg_cards,
                                          suggestions=dlg.get("chips") or [], profile=profile, exact_chips=True,
@@ -4308,18 +4307,11 @@ async def _run_turn(
                 return
 
         if intent in ("PLACEMENT_GUARANTEE_QUERY", "PLACEMENT_INFO_QUERY"):
-            # A short answer to the aspect asked (record, recruiters, training, internships, guarantee); the
-            # placement card once per conversation, under the record / recruiters answers.
-            from app.services.card_service import PLACEMENT_EXCELLENCE_CARD, get_session_shown_cards, record_session_card
-            reply, chips, aspect = responses.placement_reply(message, f"{session_id}{len(history)}{message}")
-            scope = f"{session_id}:{conversation_id or ''}"
-            cards_to_show = []
-            if aspect in ("record", "recruiters", "guarantee") and "placement_highlights" not in get_session_shown_cards(scope):
-                cards_to_show = [PLACEMENT_EXCELLENCE_CARD]
-                record_session_card(scope, "placement_highlights")
-            await set_state(placement_seen=True)
-            async for ev in _reply(reply, message, session_id, conversation_id,
-                                 cards=cards_to_show, suggestions=chips, client=client, history=history, profile=profile, conv_state=conv_state):
+            program = placements.programme(message, conv_state, profile)
+            reply, chips = responses.placement_reply(message, program)
+            await set_state(placement_seen=True, active_topic="placements")
+            async for ev in _say(reply, message, session_id, conversation_id, auto_videos=False,
+                                 cards=[guide.card] if guide else [], suggestions=chips, profile=profile, exact_chips=True):
                 yield ev
             return
 
@@ -5119,6 +5111,7 @@ async def _run_turn(
     faq_key = (
         memory.faq_cache_key(message, ctx.get("profile"), conv_state, has_history=bool(history))
         if (model_first and use_faq_cache and not guide and not reply_context and not view
+            and not placements.is_placement(message, active_topic)
             and not (history or pending or action_note or issue or turn.multi or target_capture_brief
                      or ctx.get("fee_needs_phone") or tools._EXPLICIT_FEE_ASK.search(scoped_query)))   # a reply is about ITS message: never cached
         else None
@@ -5282,6 +5275,12 @@ async def _run_turn(
         passages = ("VERIFIED FACTS FOR THIS QUESTION (use these; attribute any marked 'as stated by SRU'):\n"
                     + facts_note + ("\n\n" + passages if passages else ""))
 
+    placement_question = bool(
+        (guide and guide.topic == "placements") or
+        (not guide and placements.is_placement(message, active_topic))
+    ) and not (multiple or pending or action_note or fee_args or details_forms.needs_phone(message)
+               or video_service.is_explicit_video_query(message) or (guide and guide.card.get("campus_visit")))
+    placement_program = placements.programme(message, conv_state, profile) if placement_question else None
     averages = campus_guide.average_evidence(message, active_topic)
     if averages:
         passages = averages + "\n\n" + (passages or "")
@@ -5378,6 +5377,11 @@ async def _run_turn(
             else None
         )
         notes = [understanding.render(plan), turn.brief(has_plan=bool(plan))]
+        if placement_question:
+            from app.services.prompt_service import load_prompt
+            notes.append(load_prompt("placement_reply_v1"))
+            if placement_program:
+                notes.append(f"The current applicant has already chosen {placement_program}.")
         if averages:
             notes.append("Report both placement averages in LPA. Attribute each separately to the SRU website "
                          "or the engineering admissions presentation. Do not combine them or imply a guarantee.")
@@ -5395,7 +5399,7 @@ async def _run_turn(
         planned_parts = ([a["ask"] for a in plan.asks] + plan.additional) if plan else []
         asks = planned_parts if len(planned_parts) > len(turn.asks) else turn.asks
         # Avoid streaming an incomplete first draft during a narrow correction.
-        if repeated or multiple or issue:
+        if repeated or multiple or issue or placement_question:
             live_ok = False
         turn_telemetry.understanding.update({
             "history_chars": sum(len(h.get("text") or "") for h in model_history),
@@ -5909,6 +5913,10 @@ async def _run_turn(
         from app.services import app_settings
         final = postprocess.strip_trailing_filler_question(
             final, keep_question=app_settings.get("suggestion_chips") == "next_steps")
+    lang = language_turn.current()
+    if (placement_question and not (offered_chart or pending or action_note or cite.get("contradicted"))
+            and not any(tool.get("is_action") for tool in used) and (lang is None or lang.is_english)):
+        final = placements.finish(final, message, placement_program, placement_view)
     if not streamed:
         for piece in _chunks(final):
             yield {"type": "token", "delta": piece}
@@ -6012,18 +6020,18 @@ async def _run_turn(
         if guide and not (offered_chart or any(details_forms.is_fee_card(c) for c in cards)):
             # Only one compact guide. Keep actionable forms and put the optional poster behind a disclosure.
             guide_card = dict(guide.card)
-            if guide.topic == "placements" and "placement_highlights" not in shown_before:
+            if guide.topic == "placements" and not placement_view and "placement_highlights" not in shown_before:
                 from app.services.card_service import placement_poster_once
                 poster = next((c for c in cards if c.get("type") == "placement_highlights"), None)
                 poster = poster or placement_poster_once(card_scope)
                 if poster:
-                    guide_card["poster"] = {k: poster[k] for k in ("image_url", "image_alt", "stats") if k in poster}
+                    guide_card["poster"] = {k: poster[k] for k in ("image_url", "image_alt", "superstars") if k in poster}
             cards[:] = [guide_card] + [c for c in cards if c.get("type") in card_budget.FORMS | card_budget.STATUS]
             if not (pending or action_note or spec_chips or target_chips):
                 base_suggestions = list(guide.chips)
 
         async def _cards_coro():
-            if guide:
+            if guide or placement_question:
                 return list(cards)
             # also when a video card is already there (a tool's): the same once-per-topic, no-repeat rule
             return await _with_topic_videos(message, final, list(cards), session_id, conversation_id)

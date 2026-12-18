@@ -45,7 +45,8 @@ async def test_side_questions_are_answered_and_the_steps_continue():
                                   fee_journey.RESUME, "Telangana State Board"])
     start, placements, fests, mess, resume, board = out
     assert "Step 1 of 4" in start["answer"]
-    assert "LPA" in placements["answer"] and "board" not in placements["answer"].lower()
+    assert placements["cards"][0]["highlights"]["highest"] == "₹51 LPA"
+    assert "B.Tech CSE" in placements["answer"] and "board" not in placements["answer"].lower()
     assert fee_journey.RESUME in placements["suggestions"]
     assert "50+ events" in fests["answer"] and fee_journey.RESUME in fests["suggestions"]
     assert "Breakfast" in mess["answer"] and "7:30" in mess["answer"]
@@ -74,7 +75,8 @@ async def test_placement_questions():
     (bba,), _, _ = await _chat(["do students get jobs after bba"])
     assert "including **BBA**" in bba["answer"]
     (bare,), _, _ = await _chat(["placements"])
-    assert "What would you like to know about placements" in bare["answer"]
+    assert bare["cards"][0]["view"] == "overview"
+    assert "preferred branch?" in bare["answer"]
 
 
 @pytest.mark.asyncio

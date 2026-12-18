@@ -943,8 +943,10 @@ def generate_cards(
             cards.append(PROGRAMS_OFFERED_CARD)
             _mark_shown("programs_offered")
 
-    # 4. Placement Highlights card ("Three Consecutive Years of Excellence") - Shown at most once per session
-    if any(k in msg_lower for k in ("placement", "placements", "highest package", "average package", "recruiters", "job offers", "internship", "internships", "superstar", "highest offer", "salary", "ctc", "highest ctc", "jobs", "career", "companies visiting", "recruitment")):
+    # Standalone legacy callers can request the poster for an overview. The agent folds it
+    # into the guide. A single statistic must neither show nor consume the poster.
+    from app.sru_agent import placements
+    if placements.overview(msg_lower) == "overview":
         if _can_show("placement_highlights"):
             cards.append(PLACEMENT_EXCELLENCE_CARD)
             _mark_shown("placement_highlights")

@@ -112,7 +112,7 @@ function MessageBubble({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const hasPlacementCard = cards?.some(
-    (c) => c.type === "placement_highlights" || c.image_url === "/placements-three-years.png"
+    (c) => c.type === "placement_highlights" || (c.type === "campus_guide" && c.poster) || c.image_url === "/placements-three-years.png"
   );
   const displayContent = sanitizeHelplineNumbers(
     hasPlacementCard

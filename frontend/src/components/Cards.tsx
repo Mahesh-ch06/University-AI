@@ -34,7 +34,7 @@ import {
 import { AgentPlanCard, CounsellorConnectCard } from "./AgentCards";
 import { HomeAwayCard, HomeStateFormCard, type HomeStatePayload } from "./HostelCards";
 import { ProgrammeCatalogueCard } from "./ProgrammeCatalogueCard";
-import { ContactActions, PlacementPoster, PlainTable } from "./WidgetPlainCards";
+import { ContactActions, PlainTable } from "./WidgetPlainCards";
 import { WIDGET_TEXT_ONLY, admissionsContact, isWidgetSurface, widgetMarkdown } from "./widgetSurface";
 import "./Cards.css";
 import { SemesterFeeTable } from "./SemesterFeeTable";
@@ -470,176 +470,6 @@ export function LibraryShowcaseCard({ card }: CardProps) {
     </div>
   );
 }
-
-export function PlacementHighlightsCard({ card }: CardProps) {
-  const superstars = card.superstars || [
-    {
-      name: "B. Shiva Krishna",
-      role: "Software Engineer",
-      company: "Microsoft",
-      package: "51 LPA",
-      stipend: "₹1.25L / month",
-      batch: "Batch 2025",
-      year: "2024",
-      badge_color: "#10b981",
-    },
-    {
-      name: "Kencha Bhavana",
-      role: "Software Development Engineer",
-      company: "Amazon",
-      package: "46.38 LPA",
-      stipend: "₹1.10L / month",
-      batch: "Batch 2026",
-      year: "2025",
-      badge_color: "#0284c7",
-    },
-    {
-      name: "Mohammed Akramuddin",
-      role: "Associate Software Engineer",
-      company: "ServiceNow",
-      package: "49.30 LPA",
-      stipend: "₹0.80L / month",
-      batch: "Batch 2027",
-      year: "2026",
-      badge_color: "#6366f1",
-    },
-  ];
-
-  const stats = card.stats || [
-    { label: "Total Job Offers", value: "1,300+", note: "Till April and counting" },
-    { label: "Paid Internships", value: "3,500+", note: "Stipends to ₹1.25L/mo" },
-    { label: "Average CTC", value: "6 LPA", note: "Cohort Average" },
-    { label: "Highest Stipend", value: "₹1.25L / mo", note: "Microsoft (Batch 2025)" },
-    { label: "Recruiters", value: "150+", note: "Including Microsoft, Amazon and ServiceNow" },
-    { label: "Placement Support", value: "100%", note: "One Student–One Job" },
-  ];
-
-  const topMncs = card.top_mnc_offers || [];
-  const marqueeOffers = card.marquee_offers || [];
-  // Long lists are folded so the card stays a readable size in the chat; nothing is dropped.
-  const [showAllOffers, setShowAllOffers] = useState(false);
-  const visibleOffers = showAllOffers ? marqueeOffers : marqueeOffers.slice(0, 3);
-
-  return (
-    <div className="rich-card placement-card">
-      <div className="card-header placement-card-header">
-        <span className="card-badge placement-badge">
-          <AwardIcon size={14} /> Placement Excellence
-        </span>
-        <div className="card-header-titles">
-          <h4 className="card-title">{card.title}</h4>
-          {card.subtitle && <p className="card-subtitle">{card.subtitle}</p>}
-        </div>
-      </div>
-
-      {/* Official 3 Superstars Banner Image */}
-      <div className="placement-banner-wrapper">
-        <img
-          src={card.image_url || "/placements-three-years.png"}
-          alt={card.image_alt || card.title}
-          className="placement-banner-image"
-          loading="eager"
-          onClick={() => window.open(card.image_url || "/placements-three-years.png", "_blank")}
-        />
-        <div className="placement-banner-hint">
-          <span>Click to view full resolution banner ↗</span>
-        </div>
-      </div>
-
-      {/* Key Milestone Stats (Non-repetitive university metrics) */}
-      <div className="placement-stats-grid">
-        {stats.map((s: any, idx: number) => (
-          <div key={idx} className="placement-stat-box">
-            <span className="stat-val">{s.value}</span>
-            <span className="stat-lbl">{s.label}</span>
-            {s.note && <span className="stat-sub">{s.note}</span>}
-          </div>
-        ))}
-      </div>
-
-      {/* 3 Consecutive Years Superstars Showcase */}
-      <h6 className="placement-mnc-title">
-        <AwardIcon size={13} /> Highest packages, three consecutive years
-      </h6>
-      <div className="superstars-showcase-grid">
-        {superstars.map((star: any, idx: number) => (
-          <div key={idx} className="superstar-card">
-            <div className="superstar-top">
-              <span className="superstar-batch-tag">{star.year ? `${star.year} · ${star.batch}` : star.batch}</span>
-              <span className="superstar-package-pill">{star.package}</span>
-            </div>
-            <h5 className="superstar-name">{star.name}</h5>
-            <p className="superstar-role">{star.role}</p>
-            <div className="superstar-company">
-              <BriefcaseIcon size={13} />
-              <span>Placed @ <strong>{star.company}</strong></span>
-            </div>
-            {star.stipend && (
-              <div className="superstar-stipend">
-                <span>Internship: <strong>{star.stipend}</strong></span>
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
-
-      {/* Other Marquee Superstar Achievers */}
-      {marqueeOffers.length > 0 && (
-        <div className="placement-marquee-section">
-          <h6 className="placement-mnc-title">
-            <AwardIcon size={13} /> Other marquee offers
-          </h6>
-          <div className="marquee-offers-grid">
-            {visibleOffers.map((m: any, idx: number) => (
-              <div key={idx} className="marquee-offer-item">
-                <div className="marquee-offer-main">
-                  <span className="marquee-student-name">{m.student}</span>
-                  <span className="marquee-batch-tag">{m.batch}</span>
-                </div>
-                <div className="marquee-offer-sub">
-                  <span className="marquee-company-tag">
-                    <BriefcaseIcon size={12} /> Placed @ <strong>{m.company}</strong>
-                  </span>
-                  <span className="marquee-package-tag">{m.package}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-          {marqueeOffers.length > 3 && (
-            <button
-              type="button"
-              className="card-more-btn"
-              aria-expanded={showAllOffers}
-              onClick={() => setShowAllOffers((v) => !v)}
-            >
-              {showAllOffers ? "Show fewer" : `Show all ${marqueeOffers.length} offers`}
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* Top Recruiting MNCs Volume */}
-      {topMncs.length > 0 && (
-        <div className="placement-mnc-section">
-          <h6 className="placement-mnc-title">
-            <SparklesIcon size={13} /> Top MNC Hiring Volume
-          </h6>
-          <div className="placement-mnc-pills">
-            {topMncs.map((m: any, idx: number) => (
-              <span key={idx} className="mnc-offer-pill">
-                <strong>{m.company}</strong>: {m.offers} offers
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// SRU Advantage Comparison Card (Removed as per user request)
-// ---------------------------------------------------------------------------
 
 export function ProgramsOfferedCard(_props: CardProps) {
   return null;
@@ -2172,7 +2002,6 @@ export function RenderCard({ card, onSelect }: { card: any; onSelect?: (text: st
       return <ContactActions card={card} />;
     }
     if (card.type === "home_away_card") return <HomeAwayCard card={card} onSelect={onSelect} plain />;
-    if (card.type === "placement_highlights") return <PlacementPoster card={card} />;
   }
 
   switch (card.type) {
@@ -2248,7 +2077,8 @@ export function RenderCard({ card, onSelect }: { card: any; onSelect?: (text: st
     case "profile":
       return <ProfileCard card={card} />;
     case "placement_highlights":
-      return <PlacementHighlightsCard card={card} />;
+      // A saved answer may predate the combined campus guide.
+      return <CampusGuide card={{ topic: "placements", title: "Placement highlights", groups: [], poster: card }} />;
     case "library_showcase": // v4.19.3: the library, from the official Library Profile 2025-26
       return <LibraryShowcaseCard card={card} />;
     case "event_highlights": // events' photo cards (v4.14.0, Admin -> Campus media -> Events)

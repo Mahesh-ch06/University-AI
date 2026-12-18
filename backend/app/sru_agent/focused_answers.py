@@ -221,12 +221,12 @@ def _placement_detail(text: str, roman: str) -> Reply | None:
         "hi": f"SRU ke aankdon ke mutabik, sabse bada package **{peak[2]}** tha.",
         "mr": f"SRU chya aakdevarinusar sarvat mothe package **{peak[2]}** hote.",
     }
-    reply = result.get(roman, f"The highest package in SRU’s published figures was **{peak[2]}**.")
+    reply = result.get(roman, f"SRU’s highest reported package was **₹{peak[2]}**, including an internship.")
     if peak != latest:
         reply += {"te": f" Chivari report lo atyadhika package {latest[2]}.",
                   "hi": f" Sabse nayi report ka highest package {latest[2]} tha.",
                   "mr": f" Navin ahwalat sarvat mothe package {latest[2]} hote."}.get(
-                      roman, f" The latest year shown had a high of {latest[2]}.")
+                      roman, f" The latest reported high was **₹{latest[2]}**.")
     return Reply(reply, (_source(CAREER_POLICY, "University-reported placement results"),), roman in result)
 
 
