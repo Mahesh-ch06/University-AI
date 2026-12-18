@@ -633,6 +633,7 @@ async def _say(text, message, session_id, conversation_id, used=(), cards=(), su
             _TURN_LOCALIZED.set(True)
         except Exception:
             log.exception("fixed reply not localised")
+    text = ai_guard.guard_reply(text)
     cards = card_budget.relevant(cards, message)
     for c in cards:
         yield {"type": "card", "card": c}
@@ -2797,6 +2798,21 @@ async def _run_turn(
                              localised=bool(fixed),
                              telemetry={"detected_intent": f"CONDUCT_{verdict.kind.upper()}",
                                         "response_mode": "deterministic"}):
+            yield ev
+        return
+    # Opening the profile form is a UI action. No lead, fee lookup or replay.
+    if not form and details_forms.offers_phone(message):
+        saved = tools.clean_phone(profile.get("phone") or "")
+        if saved and not intents.is_number_update(message):
+            text = "Your mobile number is already saved. To replace it, say **change my number**."
+            phone_cards = []
+        else:
+            text = ("Enter your new 10-digit mobile number below." if saved else
+                    "Sure! Enter your 10-digit mobile number below to save it to your profile.")
+            phone_cards = [details_forms.contact_form_card(profile, reason="profile_phone")]
+        async for ev in _say(text, message, session_id, conversation_id, cards=phone_cards, plain=True,
+                             resume=False, profile=profile,
+                             telemetry={"detected_intent": "PROFILE_PHONE", "response_mode": "deterministic"}):
             yield ev
         return
     # An account request is navigation. Keep it out of the model, lead intake and video search.
@@ -5879,6 +5895,9 @@ async def _run_turn(
         stripped_final = strip_unasked_fee_mentions(final)
         if stripped_final:
             final = stripped_final
+    # A model may invent a widget command instead of returning prose. Live tokens
+    # already stop at leak_reason. Also keep it out of the final answer and history.
+    final = ai_guard.guard_reply(final)
     # A reply copied from older history may contain the retired blanket referral.
     # Check the remaining claims with their original markers, including mixed answers.
     marked = marked_model_text if model_text and final == model_text else final

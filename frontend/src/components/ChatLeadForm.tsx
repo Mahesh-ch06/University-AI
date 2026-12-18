@@ -99,7 +99,8 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
   const initialName = existing?.name?.trim() || "";
   const initialHasName = Boolean(initialName.length >= 2);
 
-  const phoneOnly = reason === "fee";
+  const profilePhone = reason === "profile_phone";
+  const phoneOnly = profilePhone || reason === "fee";
   const [step, setStep] = useState<1 | 2>(phoneOnly || (mode === "contact" && initialHasName) ? 2 : 1);
   const [name, setName] = useState(initialName);
   const [phone, setPhone] = useState("");
@@ -172,8 +173,8 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
         ...(phoneOnly ? {} : { name: cleanN }),
         phone: validPhone,
         program_interest: detectedProgram,
-      });
-      // A fee lookup is not consent to a callback. Never make up a name for a lead.
+      }, true, { requireConfirmation: profilePhone });
+      // Neither a fee lookup nor saving a number requests a callback.
       if (phoneOnly) {
         onComplete();
         return;
@@ -259,7 +260,9 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
             <div>
               <h2>{firstName ? `Thanks, ${firstName}! ` : ""}Your mobile number</h2>
               <p className="chat-lead-tagline">
-                {reason === "fee"
+                {profilePhone
+                  ? "Saving your number won’t request a callback."
+                  : reason === "fee"
                   ? "I’ll show your fee details after you add your number. This won’t request a call."
                   : "If chat is disconnected, we will connect you again."}
               </p>
@@ -289,7 +292,7 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
 
           <div className="chat-lead-form-actions">
             <button type="submit" className="chat-lead-submit-btn" disabled={isSubmitting}>
-              {isSubmitting ? "Connecting..." : "Continue →"}
+              {profilePhone ? (isSubmitting ? "Saving..." : "Save number") : (isSubmitting ? "Connecting..." : "Continue →")}
             </button>
             {onSkip && (
               <button type="button" className="chat-lead-back-btn" onClick={onSkip} disabled={isSubmitting}>

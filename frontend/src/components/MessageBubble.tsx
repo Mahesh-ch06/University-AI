@@ -114,8 +114,11 @@ function MessageBubble({
   const hasPlacementCard = cards?.some(
     (c) => c.type === "placement_highlights" || (c.type === "campus_guide" && c.poster) || c.image_url === "/placements-three-years.png"
   );
+  // Older conversations may contain a model-written embed command instead of a form.
+  // Keep it out of the rendered reply and the Copy action. Never interpret it as a UI event.
+  const obsoleteForm = role === "assistant" && /(?:<|&lt;)\s*script\b|\bwindow\.parent\.postMessage\b|\bOPEN_FORM\b/i.test(content);
   const displayContent = sanitizeHelplineNumbers(
-    hasPlacementCard
+    obsoleteForm ? "To save a mobile number, say **take my number**." : hasPlacementCard
       ? content.replace(/!\[.*?\]\(\/placements-three-years\.png\)/g, "").trim()
       : content
   );

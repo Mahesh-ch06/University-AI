@@ -89,6 +89,7 @@ export async function saveStudentDetails(
   sessionId: string,
   details: { name?: string; phone?: string; program_interest?: string; fresh_start?: boolean },
   invalidateSync = true,
+  options: { requireConfirmation?: boolean } = {},
 ): Promise<StudentDetails> {
   if (invalidateSync) profileSyncs.delete(sessionId);
   const name = (details.name || "").trim();
@@ -113,11 +114,14 @@ export async function saveStudentDetails(
       const detail = body && typeof body.detail === "string" ? body.detail : "";
       throw new Error(detail.startsWith("Please enter") ? detail : "Please enter a valid 10-digit mobile number.");
     }
+    // A voluntary Save must be acknowledged by the server before the UI reports success.
+    if (!res.ok && options.requireConfirmation) throw new Error("Profile save failed");
     // A rejected name must never become the next conversation's saved name.
     saveLocal();
     if (res.ok) applyServerProfile((await res.json()).profile);
   } catch (err) {
     if (err instanceof Error && err.message.startsWith("Please enter")) throw err;
+    if (options.requireConfirmation) throw new Error("Couldn’t save your number. Please try again.");
     saveLocal(); // offline, retry on the next sync
   }
   return readStudentDetails() || { name, phone: phone || "" };

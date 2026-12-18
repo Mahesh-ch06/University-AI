@@ -76,10 +76,19 @@ def screen_passages(passages: list[dict], where: str = "knowledge") -> list[dict
     return kept
 
 
+# Forms are structured cards. Catch the opening marker early enough for the live
+# stream's 12-character holdback, including when a tag spans model chunks.
+_WIDGET_CODE = re.compile(
+    r"(?:<|&lt;)\s*/?\s*script\b|\bwindow\s*\.\s*parent\b|\bpostMessage\s*\("
+    r"|\b(?:OPEN_FORM|COUNSELLOR_CALLBACK)\b", re.I)
+
+
 def leak_reason(text: str) -> str | None:
     """Why this text must not reach the student, or None."""
     if not text:
         return None
+    if _WIDGET_CODE.search(text):
+        return "widget_code"
     if _SECRET.search(text):
         return "secret_pattern"
     upper = text.upper()
@@ -91,6 +100,8 @@ def leak_reason(text: str) -> str | None:
 
 def guard_reply(text: str) -> str:
     reason = leak_reason(text)
+    if reason == "widget_code":
+        return "I couldn’t display that form. To save a mobile number, say **take my number**."
     if reason:
         log.warning("ai_guard: replaced an answer (%s)", reason)
         return SAFE_REPLY
