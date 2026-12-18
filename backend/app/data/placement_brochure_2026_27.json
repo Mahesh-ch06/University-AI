@@ -1,0 +1,115 @@
+{
+  "source": "SRU_PLACEMENTS 2026-2027.pdf",
+  "logos": {
+    "page": 3,
+    "text": "The 2026–27 “Bridging Classrooms with Boardrooms” panel shows the following logos. A logo alone cannot confirm a hiring year, a branch, an offer or a selection count.\n\nCisco, J.P. Morgan, Flipkart, Infosys, RealPage, IBM, Capgemini, Accenture, Cognizant, Virtusa, TCS (Tata Consultancy Services), Deloitte, Indian Council of Social Science Research, Blue Star, Quadrant Technologies, #Pascalcase, CredResolve, Brakes India, Savantis, MRF, Aditya Crop Care, Akshayakalpa Organic, Syngenta, Mahyco Grow, Bayer, ICRISAT (International Crops Research Institute for the Semi-Arid Tropics), VNR Seed, Adverk Technologies, HomeFirst, Reliance, Asian Paints, MGH, XBattery, PlanetSpark, CtrlS, GeoNixa, Bajaj Allianz, Edufyi Tech Solutions, Foundever and PSP Tech Hub."
+  },
+  "recruiters": {
+    "btech_cse": {
+      "page": 5,
+      "text": "SRU lists **60+ recruiters** for Computer Science and Engineering (CSE) in its 2026–27 brochure. Examples include Microsoft, PayPal, ServiceNow, Cisco, Cognizant, Accenture, Amazon, Infosys, Capgemini, Salesforce, Wipro, RealPage, Tech Mahindra, TCS, Deloitte and BNP Paribas. The list covers CSE as a group. It gives no separate hiring commitments for a specialisation, MCA or M.Tech."
+    },
+    "btech_ece": {
+      "page": 6,
+      "text": "SRU lists **40+ recruiters** for Electronics and Communication Engineering (ECE) in its 2026–27 brochure. Examples include Accenture, Flipkart, Capgemini, Cognizant, Infosys, BNP Paribas, Virtusa, Edufyi Tech Solutions, Bosch, Oasis, Cisco, Zen Technologies, TCS, Tata Technologies, Brakes India, MRF and MGH. The list covers ECE as a group."
+    },
+    "btech_eee": {
+      "page": 6,
+      "text": "SRU lists **29+ recruiters** for Electrical and Electronics Engineering (EEE) in its 2026–27 brochure. Examples include Schneider, Accenture, Toshiba, Bosch, CADSYS, Oasis, Capgemini, CtrlS, Cognizant, VEIR, Elico, Foxconn, Medha, TCS, Zen Technologies and Brakes India."
+    },
+    "btech_mech": {
+      "page": 7,
+      "text": "SRU lists **29+ recruiters** for Mechanical Engineering (ME) in its 2026–27 brochure. Examples include Blue Star, Hyundai Mobis, Elico, Hyundai, Bosch, Cognizant, Zen, Accenture, Quest, Talbros and Brakes India."
+    },
+    "btech_civil": {
+      "page": 7,
+      "text": "SRU lists **29+ recruiters** for Civil Engineering (CE) in its 2026–27 brochure. Examples include Sobha, CtrlS, Larsen & Toubro, Simpliforge Creations, MGH, RVM and Berger."
+    },
+    "mba_bba": {
+      "page": 8,
+      "text": "SRU publishes a **combined MBA and BBA** list in its 2026–27 brochure. Examples include Accenture, TCS, Muthoot Finance, Asian Paints, Cognizant, Berger, HDFC Bank, HomeFirst, IDBI Bank, Parle and Genpact. The brochure gives no split by degree or total recruiter count for either programme."
+    },
+    "bsc_agri": {
+      "page": 8,
+      "text": "SRU's 2026–27 brochure lists B.Sc. Agriculture recruiter examples including Coromandel, VNR Seed, Varsha, Savannah, Future Positive, Akshayakalpa Organic, Krushitek, Mahyco Grow, Pracheena, Syngenta, Superplum, Kissan Agri Mall, Wilson Agri, Agrimall and Bayer CropScience. It gives no total recruiter count for this degree."
+    }
+  },
+  "academic_profiles": {
+    "btech_cse": {
+      "page": 5,
+      "columns": ["Total No. of Students", "70% throughout", "60%, 60%, 65%", "60% throughout"],
+      "rows": {
+        "CSE": [914, 561, 665, 756],
+        "AI & ML": [446, 326, 374, 418],
+        "Cybersecurity": [40, 25, 31, 35],
+        "Data Science": [56, 34, 44, 49],
+        "Total": [1456, 946, 1114, 1258]
+      }
+    },
+    "mtech": {
+      "page": 5,
+      "columns": ["Total No. of Students", "70% throughout", "60%, 60%, 65%", "60% throughout"],
+      "rows": {
+        "M.Tech": [90, 76, 79, 81]
+      }
+    },
+    "mca": {
+      "page": 5,
+      "columns": ["Total No. of Students", "60% throughout", "60%, 60%, 55%", "50%"],
+      "rows": {
+        "MCA": [15, 12, 13, 15]
+      }
+    },
+    "btech_ece": {
+      "page": 6,
+      "columns": ["Total No. of Students", "70% throughout", "60%, 60%, 65%", "60% throughout"],
+      "rows": {
+        "ECE": [323, 141, 178, 217],
+        "AI & ML": [32, 12, 17, 23],
+        "VLSI": [18, 12, 13, 15]
+      }
+    },
+    "btech_eee": {
+      "page": 6,
+      "columns": ["Total No. of Students", "70% throughout", "60%, 60%, 65%", "60% throughout"],
+      "rows": {
+        "EEE": [149, 85, 98, 111]
+      }
+    },
+    "btech_mech": {
+      "page": 7,
+      "columns": ["Total No. of Students", "70% throughout", "60%, 60%, 65%", "60% throughout"],
+      "rows": {
+        "Mechanical Engineering": [48, 17, 27, 34]
+      }
+    },
+    "btech_civil": {
+      "page": 7,
+      "columns": ["Total No. of Students", "70% throughout", "60%, 60%, 65%", "60% throughout"],
+      "rows": {
+        "Civil Engineering": [111, 55, 68, 79]
+      }
+    },
+    "mba": {
+      "page": 8,
+      "columns": ["Total No. of Students", "60% throughout", "60%, 60%, 55%", "50%"],
+      "rows": {
+        "MBA": [121, 114, 115, 117]
+      }
+    },
+    "bba": {
+      "page": 8,
+      "columns": ["Total No. of Students", "60% throughout", "60%, 60%, 65%", "50%"],
+      "rows": {
+        "BBA": [82, 40, 44, 60]
+      }
+    },
+    "bsc_agri": {
+      "page": 8,
+      "columns": ["Total No. of Students", "70% throughout", "65%", "60% throughout"],
+      "rows": {
+        "B.Sc. Agriculture": [85, 47, 64, 74]
+      }
+    }
+  }
+}

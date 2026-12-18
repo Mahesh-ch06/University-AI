@@ -7,7 +7,7 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
-from . import fees, placements, quick_facts
+from . import fees, placement_brochure, placements, quick_facts
 from .handbook_context import _passage_block
 from .lingo.normalize import understood
 
@@ -204,7 +204,7 @@ def read(message: str, state: dict, *, mixed_fees: bool = False) -> Guide | None
             r"|\b(?:20\d\d|gpa|cgpa|backlogs?|requirements?|process|cutoff|eligib\w*|criteria|drive rules|attendance|"
             r"training|internships?|guarantee\w*|definitely|assur\w*|batches|offer counts?|median|average|analytics|did not|didn't|not hire|"
             r"never hired|did .+ hire|does .+ hire|last year|this year|previous year)\b", text
-        ) or fees.find_program(text):
+        ) or placement_brochure.scoped(understood(message)):
             return None
         if not placement and not re.search(r"recrui|compan|firms?|employers?|who pays the most|highest[ -]paying|कंपन|कम्पन|కంపెన|top packages|packages|hires?|hiring|ప్యాకేజ|पैकेज", text):
             if prev != "placements" and not re.search(r"\b(?:by|per|most|top) selections?\b", text):
@@ -257,8 +257,9 @@ def for_chat(message: str, state: dict, *, typed: bool, mixed_fees: bool) -> Gui
 def study_evidence(message: str, active_program: str | None, previous: str) -> str:
     """Give short skills and research follow-ups the relevant source, even across a topic change."""
     text = message.casefold().strip(" ?.!")
+    brochure = placement_brochure.evidence(message, active_program, previous)
     if re.fullmatch(r"(?:(?:what about|tell me about) )?(?:technical|corporate|soft|coding) skills?", text):
-        extracts = []
+        extracts = [brochure] if brochure else []
         training = quick_facts._lines(_CAREER, "skill development trainings", "coding assessments")
         if training:
             extracts.append(_passage_block("Placement training", _CAREER, "\n".join(training)))
@@ -268,6 +269,8 @@ def study_evidence(message: str, active_program: str | None, previous: str) -> s
             if courses:
                 extracts.append(_passage_block("Programme curriculum", curriculum, "\n".join(courses)))
         return "\n".join(extracts)
+    if brochure:
+        return brochure
     research = "03_phd_and_research_regulations.md"
     if re.search(r"\b(?:assistantships?|fellowships?)\b", text) or (
             re.search(r"\beligib\w*\b.*\b(?:this|that|it)\b", text)
