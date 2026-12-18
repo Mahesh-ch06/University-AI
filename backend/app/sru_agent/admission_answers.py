@@ -101,10 +101,73 @@ def _programme_overview(program, text):
     return ""
 
 
+def _explore(message: str, state: dict, profile: dict) -> str:
+    """When generation declines, help a prospective student take one concrete next step.
+    Keep this read-only and match the whole question to avoid swallowing a second goal."""
+    from . import campus_life, dialogue, placements, quick_facts
+    text = message.casefold().strip(" .!?").replace("’", "'")
+    if not profile.get("last_lead_id") and re.fullmatch(
+            r"(?:no thanks[,.]? )?i (?:do not|don't) want (?:a )?call ?back", text):
+        return "Of course. We can keep chatting here without requesting a call."
+    if re.fullmatch(r"i (?:saw|came through) an? (?:ad|advertisement) (?:for|about) (?:sru|sr university)", text):
+        return "What caught your eye in the ad? I can help you check a programme, a placement figure or an admission requirement."
+    if re.fullmatch(r"i (?:don't know|am unsure) (?:which|what) (?:course|programme|branch) to (?:choose|take|study)", text):
+        return "Which subjects did you enjoy most in school, and what kind of work would you like to try? I can help narrow down your options."
+    if re.fullmatch(r"i (?:want|would like) to (?:join|apply)(?: (?:to )?(?:sru|sr university))?", text):
+        return "Are you applying after Class 12 or after a degree? That will help me show you the right programmes and entry requirements."
+    if re.fullmatch(r"what (?:courses|programmes|programs) (?:are there|do you offer)", text):
+        from app.services.card_service import programme_counts
+        levels = programme_counts()["levels"]
+        return (f"SRU’s course list has **{levels['ug']['count']} undergraduate** and "
+                f"**{levels['pg']['count']} postgraduate** programmes. Which level would you like to explore?")
+    if re.fullmatch(r"(?:tell me about |about |what is )?(?:m\.?tech|agriculture|b\.?sc agriculture)", text):
+        key = fees.find_program(message)
+        return dialogue.program_overview(key, include_prices=False) if key else ""
+    if re.fullmatch(r"(?:what is |tell me about )?(?:the )?iep", text):
+        rows = " ".join(quick_facts._lines("17_international_engineering_programme_iep_2026.md",
+                                           "The International Engineering Programme (IEP) is", "finishes it at a partner"))
+        if "starts the degree" in rows and "USA" in rows:
+            return ("The **International Engineering Programme (IEP)** is a B.Tech pathway. You start at SRU in Warangal "
+                    "and finish at a partner university in the USA, subject to its transfer requirements.")
+    if re.fullmatch(r"i studied bipc[.,]? can i (?:do|study|join) (?:b\.?tech )?cse", text):
+        rule = eligibility.rule_text("btech_cse", invite_check=False)
+        if "Maths" in rule:
+            return ("BiPC alone doesn’t meet the listed Maths requirement. If you also studied Maths, "
+                    "ask Admissions to check your subject combination.\n\n" + rule)
+    if re.fullmatch(r"(?:tell me about )?(?:student )?clubs (?:and|&) events", text):
+        clubs = ", ".join(c[1] for c in campus_life.featured_clubs(limit=3))
+        events = ", ".join(e["title"] for e in campus_life.events()[:2])
+        if clubs and events:
+            return f"**Clubs** include {clubs}.\n\n**Events** listed by SRU include {events}. Which interests you most?"
+    if re.fullmatch(r"i (?:need|want) (?:a )?(?:course|programme|branch) with internships", text):
+        return "What kind of internship interests you? Tell me the field and I can compare the programmes that lead to it."
+    topic = state.get("active_topic")
+    if topic != "placements" and text in ("what about the average", "average", "what is the average"):
+        return "Do you mean the average placement package, hostel cost or another figure?"
+    if topic in ("fee", "fee_personal") and re.fullmatch(
+            r"(?:no hostel[, ]*)?(?:day[ -]scholar|commuting from home)", text):
+        return ("For a day scholar, leave out the hostel charges. Tuition and other academic fees still apply. "
+                "Will you need the university bus?")
+    if topic == "placements":
+        if text in ("are placements guaranteed", "is placement guaranteed", "is a job guaranteed"):
+            choice = placements.selection(message, state, [])
+            return choice.text if choice else ""
+        if re.fullmatch(r"are there (?:any )?internship opportunities", text):
+            return placements.single_stat("How many paid internships?", "placements", structured=True) or ""
+        if text in ("how do i prepare", "how should i prepare"):
+            if quick_facts._lines("05_career_and_placement_policy.md", "mock interviews"):
+                return "Start with a timed coding assessment, then practise explaining your solution in a mock interview. SRU includes both in placement training."
+        if text in ("what about the average", "average package") and not state.get("active_program"):
+            return placements.average_statement()
+    return ""
+
+
 def fallback(message, profile, state, view, fee, *, repeated=False, previous_answer=""):
     """Recover a useful verified headline if the model only referred the family elsewhere."""
     if state.get("pending_action") or state.get("confirm_lead"):
         return ""
+    if step := _explore(message, state, profile):
+        return step
     text = understood(message)
     if _VISIT.search(text) and not (_MONEY.search(text) or _UNRELATED.search(text)):
         return _visit_line(text)
@@ -119,6 +182,19 @@ def fallback(message, profile, state, view, fee, *, repeated=False, previous_ans
             return f"First-year tuition for {fee['program']} is **{amount}**{detail}."
     named = fees.find_program(text)
     program = (view.named if view else None) or named or state.get("active_program")
+    if program in fees.load_data()["programs"] and fees.is_pg_program(program) and re.fullmatch(
+            r"(?:what if |what about )?(?:(?:my|his|her) )?(?:(?:tg|ap)[ -]?)?(?:eapcet|eamcet) rank(?: is)? [\d,]+[?.! ]*",
+            message.strip(), re.I):
+        return (f"The merit scholarship for **{fees.short_name(program)}** uses the qualifying degree percentage. "
+                "An entrance rank alone can’t determine it. What was the graduation percentage?")
+    if (named and state.get("active_topic") in ("fee", "fee_personal") and
+            re.fullmatch(r"(?:actually[ ,]+)?(?:he wants|she wants|i want|we meant|switch to) [a-z. ]+[?.! ]*",
+                         message.strip(), re.I) and not _UNRELATED.search(text) and not _MONEY.search(text)):
+        from . import followups
+        branch = re.sub(r"^(?:actually[ ,]+)?(?:he wants|she wants|i want|we meant|switch to) ", "", message.strip(), flags=re.I)
+        if followups._only_names_a_programme(branch):
+            return (eligibility.rule_text(named, invite_check=False)
+                    + "\n\nWould you like to check eligibility or estimate the fee for this programme?")
     # A side question asks for the named course's public rule. Never apply the active
     # applicant's school score to a graduate programme or switch their fee snapshot.
     if (named and re.search(r"\beligibility\b", text, re.I)

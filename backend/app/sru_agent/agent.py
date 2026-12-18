@@ -2703,7 +2703,12 @@ async def _checked_chips(done: dict, message: str, session_id: str, conversation
         return done              # the busy reply's buttons are the student's way forward while the model is down
     try:
         state = await memory.get_conversation_state(session_id, conversation_id)
+        from . import placements
         resume = [c for c in raw if c == fee_journey.RESUME]
+        if (state.get("active_topic") == "placements" and
+                (done.get("answer") or "").rstrip().endswith(placements.BRANCH_QUESTION)):
+            raw = placements.branch_options(state.get("active_level"))[:4 - len(resume)] + resume
+            options = True
         picked = suggestion_policy.select(
             [c for c in raw if c != fee_journey.RESUME], message=message, answer=str(done.get("answer") or ""),
             options=options, shown_before=state.get("chips_shown") or (),
@@ -2938,13 +2943,23 @@ async def _run_turn(
     from . import campus_guide, placements
     guide = None
     placement_stat = None
+    placement_choice = None
     visit_offer = conv_state.get("pending_action") == "campus_visit"
     if not (form or reply_context or focused or tools.find_phone(message) or intents.is_callback_request(message)
             or (conv_state.get("pending_action") and not visit_offer) or conv_state.get("confirm_lead")):
-        guide = campus_guide.for_chat(message, conv_state, typed=source == "typed",
-                                      mixed_fees=details_forms.needs_phone(message))
-        if not guide and not visit_offer:
-            placement_stat = placements.single_stat(message, conv_state.get("active_topic"), structured=source != "typed")
+        schedule = campus_guide.hostel_detail(message, conv_state.get("active_topic") == "hostel")
+        if schedule and not (visit_offer or held):
+            focused = focused_answers.Reply(schedule, ({"document_id": campus_guide._HOSTEL,
+                                                        "title": "Hostel services, meals and rules"},))
+            await memory.update_conversation_state(session_id, conversation_id, active_topic="hostel")
+        else:
+            guide = campus_guide.for_chat(message, conv_state, typed=source == "typed",
+                                          mixed_fees=details_forms.needs_phone(message))
+        if not guide and not visit_offer and not focused:
+            if not (held or details_forms.needs_phone(message) or conv_state.get("offer")):
+                placement_choice = placements.selection(message, conv_state, history)
+            if not placement_choice:
+                placement_stat = placements.single_stat(message, conv_state.get("active_topic"), structured=source != "typed")
         if visit_offer and guide and guide.topic in ("placements", "hostel"):
             # A new subject ends a visit invitation. No request was made or confirmed.
             reset = dict(pending_action=None, pending_turns=0, pending_name=None, pending_phone=None)
@@ -2989,7 +3004,10 @@ async def _run_turn(
             and not re.search(r"eligib|qualify", message, re.I))
         public_key = details_forms.public_program(message) if fee_ask and not (form or reply_context) else None
         locked = details_forms.contact_required(profile)
-        if not form and details_forms.declines_number(message):
+        if not form and (details_forms.declines_number(message) or (
+                gate_pending and not conv_state.get("pending_action") and not conv_state.get("confirm_lead")
+                and re.fullmatch(r"(?:no(?:,? thanks)?|not now|skip|later|i (?:won['’]t|will not|don['’]t want to) "
+                                 r"(?:give|share) my number)[.! ]*", message.strip(), re.I))):
             await memory.update_conversation_state(session_id, conversation_id, gate_pending=None, gate_asked=False)
             text = "That's fine. You can ask about programmes, eligibility or campus life without adding a number."
             async for ev in _say(text, message, session_id, conversation_id, plain=True, resume=False):
@@ -3038,7 +3056,9 @@ async def _run_turn(
             conv_state["gate_pending"] = None
             await memory.update_conversation_state(session_id, conversation_id, gate_pending=None)
         elif locked and (fee_ask or (gate_pending and (only_details or bad_phone))):
-            if fee_ask and not only_details:
+            # Short fee buttons ("Special consideration") can look like a name.
+            # Preserve the request so either a mobile or a refusal answers this form.
+            if fee_ask and (not only_details or source == "button"):
                 conv_state["gate_pending"] = message
                 await memory.update_conversation_state(session_id, conversation_id, gate_pending=message)
             # Remembered so the number given next is read as the answer to THIS question, not as a callback
@@ -3060,6 +3080,19 @@ async def _run_turn(
             conv_state["gate_pending"] = None
             await memory.update_conversation_state(session_id, conversation_id, gate_pending=None, gate_asked=False)
 
+    if not (form or reply_context or held or conv_state.get("pending_action") or conv_state.get("confirm_lead")):
+        pick = dialogue.catalogue_pick(message, conv_state.get("dialogue") or {},
+                                       include_prices=not ctx.get("fee_needs_phone"))
+        if pick:
+            key = pick["state"]["program"]
+            await memory.update_conversation_state(session_id, conversation_id, dialogue=pick["state"],
+                                                   active_topic="programs", active_program=key,
+                                                   active_level=fees.program_level(key))
+            async for ev in _say(pick["text"], message, session_id, conversation_id, profile=profile,
+                                 suggestions=pick["chips"], exact_chips=True):
+                yield ev
+            return
+
     # Merit estimates obey the same contact policy as the calculator, including board replies.
     # Run after a held question is restored so the original marks stay in scope.
     estimate = None
@@ -3079,6 +3112,17 @@ async def _run_turn(
                              plain=True, resume=False, suggestions=estimate.get("chips") or (), exact_chips=True,
                              sources=estimate.get("sources") or (),
                              telemetry={"detected_intent": "MERIT_BAND", "response_mode": "deterministic"}):
+            yield ev
+        return
+
+    if placement_choice and message == topic:
+        placement_state = {"active_topic": "placements"}
+        if selected := fees.find_program(message):
+            placement_state.update(active_program=selected, active_level=fees.program_level(selected))
+        await memory.update_conversation_state(session_id, conversation_id, **placement_state)
+        async for ev in _say(placement_choice.text, message, session_id, conversation_id, plain=True, resume=False,
+                             profile=profile, sources=placement_choice.sources, suggestions=placement_choice.chips,
+                             exact_chips=True):
             yield ev
         return
 
@@ -3340,6 +3384,7 @@ async def _run_turn(
                     yield ev
                 return
 
+    button_facts = None
     if model_first:
         intent, action, action_note, canned_action_text = "GENERAL", None, None, None
         intake_decision, is_other_fee_inquiry, early_details = None, False, {}
@@ -3787,7 +3832,10 @@ async def _run_turn(
 
         if not dlg_busy and not fee_plan_turn and not tools.find_phone(message) and not intents.is_callback_request(message) \
                 and not intents.is_cancel_contact(message, bool(profile.get("last_lead_id"))):
-            dlg = dialogue.decide(message, conv_state, profile, name=natural_name)
+            # A catalogue pick is a public overview. Do not build an unsolicited
+            # price that the final fee guard would replace with a phone form.
+            dlg = dialogue.decide(message, conv_state, profile, name=natural_name,
+                                  include_prices=not ctx.get("fee_needs_phone"))
             if dlg:
                 new_dialogue = dlg.get("state")
                 if new_dialogue is not None:
@@ -4500,6 +4548,8 @@ async def _run_turn(
                 if vid_card:
                     cards_to_show = [vid_card]
                     record_session_card(scope, "why_sru_video")
+            if picked and source == "button" and intent in ("WHY_CHOOSE_SRU_QUERY", "ABOUT_SRU_QUERY"):
+                button_facts = (picked, lookup_aspects, repeat, recap)
             if client is None or _is_mock_or_test_client(client):
                 text_to_say, fact_chips = responses.facts_reply(
                     message, picked, f"{session_id}{len(history)}{message}", lookup_aspects, repeat=repeat, recap=recap)
@@ -5406,6 +5456,9 @@ async def _run_turn(
             notes.append(load_prompt("placement_reply_v1"))
             if placement_program:
                 notes.append(f"The current applicant has already chosen {placement_program}.")
+        if is_compare_q or (model_first and is_compare_pair):
+            notes.append("Compare only the named options. Start with how they fit the student’s priorities. "
+                         "Do not rank hiring volume without comparable figures for both branches and the same batch.")
         if averages:
             notes.append("Report both placement averages in LPA. Attribute each separately to the SRU website "
                          "or the engineering admissions presentation. Do not combine them or imply a guarantee.")
@@ -5423,7 +5476,7 @@ async def _run_turn(
         planned_parts = ([a["ask"] for a in plan.asks] + plan.additional) if plan else []
         asks = planned_parts if len(planned_parts) > len(turn.asks) else turn.asks
         # Avoid streaming an incomplete first draft during a narrow correction.
-        if repeated or multiple or issue or placement_question:
+        if repeated or multiple or issue or placement_question or isolated_guide or button_facts:
             live_ok = False
         turn_telemetry.understanding.update({
             "history_chars": sum(len(h.get("text") or "") for h in model_history),
@@ -5649,10 +5702,17 @@ async def _run_turn(
                     missed = []
             except Exception:
                 log.exception("answer repair skipped")
+        if bare and button_facts and not (pending or action_note or used or multiple):
+            records, aspects, more, recap = button_facts
+            final, _ = responses.facts_reply(message, records, session_id, aspects, repeat=more, recap=recap)
+            marked_model_text = model_text = final
         if model_first and model_text and not (pending or action_note or any(t.get("is_action") for t in used)):
             # A planner may reorder or rephrase requests. Only the student's exact
             # subquestions are eligible for a verified shortcut, never generated text.
-            if bare and not turn.multi:
+            summary = campus_guide.guide_summary(guide, message) if bare and guide and not multiple else ""
+            if summary:
+                marked_model_text = model_text = final = summary
+            elif bare and not turn.multi:
                 public_fact = conversation.independent_fact(message, profile, conv_state) if repeated else ""
                 final = (public_fact or admission_answers.fallback(
                     message, profile, conv_state, view, prefetched_fee, repeated=repeated,
