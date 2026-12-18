@@ -46,3 +46,9 @@ The existing callback service stores an open `chat_inquiry` in `prospective_lead
 2. Prioritise verified, dated answers to recurring questions about hostel visitor meals, current menus, intake dates, transfer rules and programme-specific fees. Include a review date and university contact for each item.
 3. Add localised form labels and native-language review of unresolved answers. Include conversational Telugu and Hindi, mixed-language questions and short corrections in the evaluation set.
 4. After deployment, check the live widget on mobile with an authorised test identity. Verify one consented request in Admissions, decline another and confirm no second request was created.
+
+## Interrupted replies and evaluation
+
+The same wording check applies when a response stops after a partial stream. A temporary service outage alone does not count as a missing university fact.
+
+The evaluation previously treated every generic busy reply as a quota error because the message mentioned rate limits. It can now retry a single unanswered question after 10 and 20 seconds when telemetry confirms a service outage or timeout. It keeps attempt history and the original run deadline. An answer, a tool call, a card, multiple turns or a rate limit rules out this retry. An unresolved outage still stops the run. The questions, required facts, thresholds and fee and consent checks are unchanged.

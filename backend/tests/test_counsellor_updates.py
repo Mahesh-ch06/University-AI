@@ -234,3 +234,28 @@ def test_hostel_question_does_not_assign_a_programme():
     meta = {"request_type": "callback", "update_questions": [QUESTION]}
     assert lead_service.resolve_clean_program(None, meta) == "General enquiry"
     assert lead_service.resolve_clean_program("btech_ece", meta) == "B.Tech ECE"
+
+
+async def test_timeout_keeps_checked_facts_without_releasing_an_unearned_promise(requests, monkeypatch):
+    from app.sru_agent import llm_loop
+
+    sid = uuid.uuid4().hex
+    monkeypatch.setattr(agent, "_can_stream", lambda link, ring=None: True)
+    monkeypatch.setattr(agent, "_use_model", lambda client: True)
+
+    async def interrupted(self, contents, cfg):
+        yield "text", "You can check the admission portal for your programme. "
+        yield "text", "The official sources do not contain these details. We have escalated it."
+        self.link["error_kind"] = "busy"
+        raise llm_loop.ModelUnavailable("agent request time budget exhausted")
+
+    monkeypatch.setattr(llm_loop.GeminiAgentProvider, "stream_with_tools", interrupted)
+    events = [e async for e in agent.run_agent("How do I get university updates?", sid, "partial",
+              client=object(), source="typed", require_contact_details=True)]
+    done = events[-1]
+    assert "check the admission portal" in done["answer"] and updates.MISSING in done["answer"]
+    assert done["telemetry"]["fallback_reason"] == "stream_interrupted"
+    assert get_card(done)["missing"] == ["name", "phone"]
+    visible = "".join(e.get("delta", "") for e in events) + done["answer"]
+    assert "official sources" not in visible and "escalated" not in visible
+    assert not requests

@@ -5788,6 +5788,9 @@ async def _run_turn(
                 combined_so_far = combined_so_far[:end].rstrip()
                 if combined_so_far:
                     note = "\n\n*(Response was interrupted. Please try again for the rest.)*"
+            # A connection failure must not release held source disclaimers or unconfirmed actions.
+            if combined_so_far and not any(t.get("is_action") for t in used):
+                combined_so_far = counsellor_updates.polish(combined_so_far)
             prefix = citations.strip_markers(streamed[:shown])
             delta = (combined_so_far[len(prefix):] + note) if combined_so_far.startswith(prefix) else ""
             if delta:
