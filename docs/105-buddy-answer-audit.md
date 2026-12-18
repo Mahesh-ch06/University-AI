@@ -16,6 +16,8 @@ The review covered 80 questions and their replies. An offline replay used a scri
 | Ask what tuition covers | An answer implied that every item had a separate charge. | Read exam and optional bus charges from the verified policy. State when a separate library fee is absent from the card. |
 | Ask for a map, photos, a visit or a PDF | A requested link could be missing or unverifiable. | Link to a Maps search for the configured address. Use the official fee portal for document enquiries. Offer hostel videos and ask students to confirm meal tasting permission beforehand. |
 
+Direct requests about SRiX startup counts use the reported incubation figure. Buddy distinguishes incubation from founding a venture. Romanised Hindi ranking questions use the same NIRF year, Engineering rank and University band as English questions.
+
 The lateral-entry duration and part-time PhD fee safeguards were already present in the reviewed version. The audit retained them.
 
 ## Reading and interacting

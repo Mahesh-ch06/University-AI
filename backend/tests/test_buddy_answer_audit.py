@@ -132,3 +132,23 @@ def test_skills_and_funding_get_source_passages_for_the_model():
     assert campus_guide.study_evidence("is there eligibility for this?", None, "Hostel food") == ""
     instructions = prompt.build_system_prompt()
     assert "- **Label:** detail" in instructions and len(instructions) < 10000
+
+
+@pytest.mark.parametrize("question", [
+    "How many startups has SRiX supported?",
+    "How many start-ups did SR Innovation Exchange incubate?",
+    "Startups incubated at SRiX",
+])
+async def test_incubation_count_and_founders_are_distinct(chat, question):
+    answer = (await chat(question))["answer"]
+    assert "171+" in answer and "incubated" in answer
+    founders = (await chat("Which startups were founded by SR University?"))["answer"]
+    assert "can’t verify" in founders and "171+" in founders
+    assert focused_answers.read("How many startups received funding last year?", [], source="typed") is None
+
+
+@pytest.mark.parametrize("question", ["SRU ka NIRF rank kya hai?", "NIRF ranking batao"])
+async def test_hindi_ranking_preserves_categories_and_year(chat, question):
+    response = (await chat(question))["answer"]
+    assert "2025" in response and "Engineering rank 91" in response
+    assert "University category" in response and "101–150" in response and "mein" in response

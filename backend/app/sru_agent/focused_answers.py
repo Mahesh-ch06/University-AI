@@ -303,16 +303,40 @@ def _policy_detail(text: str, previous: str) -> Reply | None:
         return Reply("Try comparing the same branch at both colleges. Include hostel or travel in the total "
                      "cost, then ask for the number of students placed out of the graduating class and the "
                      "median salary for that batch. Which branch are you considering?")
+    if re.search(r"\bstart[- ]?ups?\b", text):
+        count = re.fullmatch(
+            r"(?:how many start[- ]?ups (?:has |did |does )?(?:the )?(?:srix|sr innovation exchange) "
+            r"(?:support(?:ed)?|incubated?)|(?:number of |how many )?start[- ]?ups "
+            r"(?:supported|incubated) (?:at|by) (?:srix|sr innovation exchange)|srix start[- ]?up count)[?.! ]*", text)
+        founded = re.fullmatch(
+            r"(?:(?:what are|which|list|name|show me) (?:the )?)?start[- ]?ups (?:that )?(?:are |were )?"
+            r"(?:founded|started|created) by (?:the )?(?:sru|sr university)[?.! ]*", text)
+        if count or founded:
+            impact = " ".join(quick_facts._lines(_VERIFIED, "Startups Incubated"))
+            total = re.search(r"\b(\d+\+?) startups incubated\b", impact, re.I)
+            if total:
+                scope = ("I can’t verify which startups SR University founded. "
+                         "Incubation means supporting a venture. " if founded else "")
+                return Reply(scope + f"SR University reports **{total[1]} startups incubated** at "
+                             "SR Innovation Exchange (SRiX).",
+                             (_source(_VERIFIED, "SRiX incubation figures"),))
+    hindi_rank = re.fullmatch(
+        r"(?:(?:sru|sr university) (?:ka |ki )?)?nirf(?: 2025)?(?: rank(?:ing)?)? "
+        r"(?:kya hai|kitn[ai] hai|batao|bataiye)[ ?.]*", text)
     nirf = re.fullmatch(
         r"(?:(?:what(?:'s| is|’s)|tell me|show me) (?:the )?)?(?:(?:sru|sr university)(?:['’]s)? )?"
         r"nirf(?: 2025)?(?: engineering)?(?: rank(?:ing)?s?)?(?: (?:of|for|at) (?:sru|sr university))?[ ?.]*", text)
-    if nirf or concern or re.fullmatch(r"(?:is |was )?(?:sru|sr university) (?:ranked |rank )?(?:the )?"
+    if nirf or hindi_rank or concern or re.fullmatch(r"(?:is |was )?(?:sru|sr university) (?:ranked |rank )?(?:the )?"
                                r"(?:number (?:one|1)|#1|first|1st)(?: overall)?(?: in india)?(?: overall)?[ ?.]*", text):
         line = " ".join(quick_facts._lines(_VERIFIED, "**NIRF 2025**"))
         rankings = re.search(r"\*\*NIRF (\d{4})\*\*.*?\*\*(\d+\w+) rank in NIRF for the Engineering category"
                              r".*?\*\*([\d–-]+) band in the University category", line)
         if rankings:
             year, engineering, university = rankings.groups()
+            if hindi_rank:
+                return Reply(f"NIRF {year} mein SRU ki **Engineering rank {engineering}** thi. "
+                             f"University category mein SRU **{university} band** mein tha.",
+                             (_source(_VERIFIED, "NIRF rankings by category"),), localised=True)
             if nirf:
                 return Reply(f"In NIRF {year}, SRU ranked **{engineering} in Engineering**. "
                              f"In the University category, SRU was in the **{university} band**.",
@@ -705,7 +729,7 @@ def read(message: str, history: list, *, source: str, roman: str = "") -> Reply 
             r"bus|transport|medium|teach|taught|instruction|lecture|class|pay|accept|lateral|library|fail|pass|"
             r"fee|tuition|cost|vidya|iep|international|\+|%|percent|offer|available|have|out[- ]?pass|"
             r"menu|meals|veg|guest|batch|group|placement|package|pakage|ctc|cgpa|salary|earn|paid|remuneration|"
-            r"director|admissions?|dean|bad|downsides|drawbacks|disadvantages|cons\b|nirf|"
+            r"start[- ]?up|director|admissions?|dean|bad|downsides|drawbacks|disadvantages|cons\b|nirf|"
             r"application|scholarship|number|first|1st|#1|20\d\d|\d\d[a-z]{2,4}\d", text):
         return None
     asks = conversation.parts(text)
