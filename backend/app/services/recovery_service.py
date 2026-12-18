@@ -311,6 +311,9 @@ async def get_recovery_context(
         inactive_minutes = max(0.0, (datetime.now(timezone.utc) - stamp).total_seconds() / 60.0)
     # Ask only after a real break; when the time is unknown, ask rather than assume.
     offer_choice = inactive_minutes is None or inactive_minutes >= threshold
+    # The page greets a returning student with the welcome-back panel ("Hey Kiran! Welcome back."), so the
+    # reply that follows does not say it again: the student counts as back from now (agent._welcome_back).
+    await agent_memory.touch_active(session_id)
 
     return ConversationRecoveryContext(
         has_resumable_conversation=True,

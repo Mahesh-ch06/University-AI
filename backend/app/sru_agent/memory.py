@@ -504,6 +504,36 @@ async def append_history(session_id: str, user_text: str, agent_text: str, conve
     history = await get_history(session_id, conversation_id)
     history += [{"role": "user", "text": user_text}, {"role": "model", "text": agent_text}]
     await _set(_history_key(session_id, conversation_id), history[-MAX_HISTORY:])
+    await touch_active(session_id)
+
+
+ACTIVE_STAMP_SECONDS = 300
+
+
+def minutes_away(profile: dict | None, now: float | None = None) -> float | None:
+    """Minutes since the student's last turn (profile "last_active_at", epoch seconds), or None when unknown."""
+    try:
+        last = float((profile or {}).get("last_active_at"))
+    except (TypeError, ValueError):
+        return None
+    return max(0.0, ((now if now is not None else time.time()) - last) / 60.0)
+
+
+async def touch_active(session_id: str) -> None:
+    """When the student was last here, so a return after a break is greeted ("Welcome back, Kiran!", 16 Dec 2026).
+    Kept only for a student whose name is known (the greeting is by name), and written at most once every
+    5 minutes, so it adds no database write to most turns."""
+    try:
+        profile = await get_profile(session_id)
+        if not profile.get("name"):
+            return
+        away = minutes_away(profile)
+        if away is not None and away * 60 < ACTIVE_STAMP_SECONDS:
+            return
+        profile["last_active_at"] = int(time.time())
+        await _save_profile(session_id, profile)
+    except Exception as exc:   # the reply is never held up by this
+        log.debug("last active time not saved: %s", type(exc).__name__)
 
 
 async def replace_last_reply(session_id: str, old_text: str, new_text: str,
