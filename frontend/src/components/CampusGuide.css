@@ -51,3 +51,44 @@
 .buddy-guide .guide-poster figure { max-width: 100%; margin: 0; }
 .buddy-guide .guide-poster img { max-width: 100%; height: auto; }
 .buddy-guide :is(summary, button):focus-visible { outline: 3px solid #e99808; outline-offset: -3px; }
+.buddy-guide .guide-visit { border-top: 1px solid var(--edge); }
+.buddy-guide .guide-visit summary { padding: 2px 15px; }
+.buddy-guide .visit-details { padding: 12px 14px 14px; }
+.buddy-guide .visit-details p, .buddy-guide .visit-details address {
+  font: inherit;
+  font-size: .92rem;
+  line-height: 1.55;
+  margin: 0 0 12px;
+  color: inherit;
+}
+.buddy-guide .visit-details address { margin-top: 14px; }
+.buddy-guide .visit-actions { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr)); }
+.buddy-guide .visit-actions a {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  min-height: 44px;
+  padding: 4px 7px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  color: var(--ink);
+  font-weight: 650;
+  font-size: .87rem;
+  text-decoration: none;
+}
+.buddy-guide .visit-actions[role="group"] a { background: var(--ocean); color: white; border-color: transparent; }
+.buddy-guide .visit-actions a:hover { text-decoration: underline; }
+.buddy-guide .visit-actions a:focus-visible { outline: 3px solid #e99808; outline-offset: -3px; }
+:root[data-theme="dark"] .buddy-guide {
+  color-scheme: dark;
+  --ink: #f1f6fc;
+  --edge: #36516e;
+  --ocean: #1a6099;
+  background: #101f32;
+}
+:root[data-theme="dark"] .buddy-guide .guide-switch { background: #0b1729; }
+:root[data-theme="dark"] .buddy-guide :is(.guide-number, .guide-more) { background: #1c3956; color: #b3e4ff; }
+:root[data-theme="dark"] .buddy-guide .guide-list p { color: #d2e3f5; }
+:root[data-theme="dark"] .buddy-guide summary::after,
+:root[data-theme="dark"] .buddy-guide .guide-poster summary { color: #91d9ff; }
