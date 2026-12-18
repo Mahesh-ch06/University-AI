@@ -98,6 +98,22 @@ def _scheme() -> Reply:
                  "admission route on your allotment letter with the scheme portal and your bank.")
 
 
+def _evening_departure() -> Reply:
+    """The approved transport record flags two different evening departure times."""
+    fact = fact_service.get_fact("fact.campus.transport")
+    if fact and fact.verification_status == "verified" and fact_service._is_active(fact):
+        meta = fact.metadata or {}
+        conflict = meta.get("conflict") or ""
+        times = re.findall(r"\b\d{1,2}:\d{2} PM\b", conflict)
+        if "evening departure" in conflict and len(set(times)) == 2 and len(times) == 2:
+            contact = f" at **{meta['contact_email']}**" if meta.get("contact_email") else ""
+            return Reply(f"SRU lists two different evening bus departure times, **{times[0]}** and **{times[1]}**. "
+                         f"Please confirm your route’s return time with the transport office{contact} before travelling.",
+                         (_source(fact.fact_id, "Campus bus departure times"),))
+    return Reply("I can’t confirm the current evening bus departure time. "
+                 "Please check your return time with the transport office.")
+
+
 def _routes() -> Reply:
     line = " ".join(quick_facts._lines(_CAMPUS, "**Routes**")[:1])
     routes = re.search(r"Operates (.+?) covering .*?tri-cities \(([^)]+)\) and neighboring towns: ([^.]+)\.", line)
@@ -421,6 +437,10 @@ def _one(text: str, previous: str, *, roman: str = "") -> Reply | None:
         if courses:
             return courses
     money = _FEES_WORD.search(text)
+    if re.fullmatch(r"(?:what time|when) (?:do|does|will) (?:the )?(?:(?:college|university|sru|evening) )?"
+                    r"bus(?:es)? (?:leave|depart)(?: from)? (?:the )?(?:campus|college|university|sru)"
+                    r"(?: in the evening| after classes)?[?.! ]*", text):
+        return _evening_departure()
     if re.search(r"\b(?:bus(?:es)?|transport)\b", text) and not money and re.search(
             r"\b(?:routes?|cover\w*|serve\w*|from|come|reach|to|via|available|run|pick[ -]?up)\b", text):
         if re.search(r"\b(?:railway|airport|station|public|rtc|city bus|how (?:to|do i) reach)\b", text):

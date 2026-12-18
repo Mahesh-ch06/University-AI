@@ -5,6 +5,26 @@ from app.sru_agent import config, focused_answers
 from tests.test_applicant_context import chat  # noqa: F401
 
 
+@pytest.mark.parametrize("question", [
+    "What time do the college buses leave the campus in the evening?",
+    "When does the bus depart from campus after classes?",
+])
+async def test_evening_departure_discloses_the_conflict_without_picking_a_time(chat, question):
+    done = await chat(question, phone=False)
+    answer = done["answer"]
+    assert "5:00 PM" in answer and "5:40 PM" in answer
+    assert "confirm" in answer and "transport@sru.edu.in" in answer
+    assert done["sources"][0]["document_id"] == "fact.campus.transport"
+    assert not done["cards"] and chat.model.calls == 0
+
+
+def test_missing_transport_source_never_promises_a_departure(monkeypatch):
+    monkeypatch.setattr(focused_answers.fact_service, "get_fact", lambda key: None)
+    result = focused_answers.read("When do buses leave campus?", [], source="typed")
+    assert "can’t confirm" in result.text and "PM" not in result.text
+    assert focused_answers.read("When do city buses leave the station?", [], source="typed") is None
+
+
 @pytest.mark.parametrize(("question", "phrase"), [
     ("Can I visit on Sunday? Just information, no booking.", "Sunday"),
     ("What documents should I bring for a campus visit?", "document list"),
