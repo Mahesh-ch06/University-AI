@@ -100,10 +100,11 @@ async def test_thanks_and_who_are_you_use_their_own_brief(model):
 async def test_model_down_gives_one_plain_line_not_a_bank(model):
     model.fail = True
     first, second = await _chat(["Hi", "Hello"])
-    # v4.15.0: the plain line uses the student's first name when it is on file
-    assert re.match(r"(Hi|Hello|Hey) Ravi!", first["answer"]) and "SR University" in first["answer"]   # varied wording
-    # greeted already: not welcomed again
-    assert re.match(r"(Hi again|Hello again|Hey), Ravi!|Hey Ravi!", second["answer"])                # varied wording
+    # Greet the student personally once. Two greetings in a row should not restart the introduction.
+    assert re.match(r"(?:(?:Hi|Hello|Hey) Ravi!|Welcome to SR University, Ravi!)", first["answer"])
+    assert "SR University" in first["answer"] and "Kumar" not in first["answer"]
+    assert second["answer"] == "What would you like to know next?"
+    assert "Ravi" not in second["answer"] and "Welcome" not in second["answer"]
 
 
 # ------------------------------------------------------------------ topics from verified facts
