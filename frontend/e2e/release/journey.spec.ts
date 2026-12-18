@@ -53,8 +53,7 @@ test("12th 92% -> scholarship -> hostel -> share -> reopen: the engine's amounts
   await page.getByRole("button", { name: "Open SRU Buddy AI Assistant" }).click();
   await tap(page, /Calculate My Scholarship/);                             // the Quick Start tile
   const gate = page.getByRole("region", { name: "Student details" });
-  await gate.getByRole("textbox", { name: "Your Name" }).fill("Asha Verma");        // synthetic student (the server refuses placeholder names like "Test Student")
-  await gate.getByRole("button", { name: /Continue/ }).click();
+  await expect(gate.getByRole("textbox", { name: "Your Name" })).toHaveCount(0);
   await gate.getByRole("textbox", { name: "Mobile Number" }).fill("9000012345");
   await gate.getByRole("button", { name: /Continue/ }).click();
 
