@@ -764,8 +764,9 @@ _SMALL_TALK_BRIEFS = {
     "who_are_you": "The student asks who or what you are, or what you can do. Start with exactly this sentence: \""
                    + conduct.IDENTITY_LINE + "\" Then, only if they asked what you can do, add one short sentence "
                    "on what you help with (admissions, fees and scholarships, programmes, campus life). Nothing else.",
-    "name_given": "The student has just told you their name. Greet them by first name once, in one sentence, and "
-                  "continue: answer their earlier question if they asked one, otherwise ask what they'd like to know.",
+    "name_given": "The student has just told you their name. In one warm, professional sentence, thank them for "
+                  "sharing it and greet them by first name once (no nicknames), then continue: answer their earlier "
+                  "question if they asked one, otherwise ask what they'd like to know.",
     "ask_name_first": "The student asked a question as their first message, and their name is not known. Tell them "
                       "in one short sentence that you'll answer it right away, and ask their name first. Do not answer "
                       "the question yet.",
@@ -781,7 +782,7 @@ _SMALL_TALK_FALLBACK = {
     "reaction": "😊 What would you like to know next about SR University?",
     "bye": "Goodbye, and all the best with your admission.",
     "who_are_you": conduct.IDENTITY_LINE,
-    "name_given": "Nice to meet you, {name}. What would you like to know about SR University?",
+    "name_given": "Thank you, {name}, nice to meet you. What would you like to know about SR University?",
     "ask_name_first": "I'll help you with that right away. May I know your name first?",
 }
 
@@ -919,6 +920,8 @@ async def _small_talk_reply(kind: str, message, session_id, conversation_id, *, 
                            f"Hello {first}! How can I help you with SR University today?",
                            f"Hey {first}! Ask me anything about admissions, fees or campus life at SR University."],
                           *seed))
+    if kind in ("greeting_ask_name", "ask_name_first"):
+        suggestions = ()   # the student types their name: no buttons under the question (15 Dec 2026)
     async for ev in _say(text, message, session_id, conversation_id, suggestions=suggestions, profile=profile):
         yield ev
 

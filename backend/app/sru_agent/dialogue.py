@@ -337,7 +337,8 @@ def _ask_program(intent: str, state: dict, name: str | None = None) -> dict:
     name_bit = f", {name}" if name else ""
     if state.get("level") == "pg":
         if intent == "join":
-            text = f"That's great{name_bit}! Which postgraduate programme are you interested in joining at SR University?"
+            text = (f"That's great{name_bit}! I'd be glad to guide you through joining, step by step. "
+                    f"Which postgraduate programme are you interested in joining at SR University?")
         else:
             text = f"Sure{name_bit}! Which postgraduate programme are you looking for?"
         return _ask(text, ["MBA", "MCA", "M.Tech", "M.Sc"], state)
@@ -345,7 +346,8 @@ def _ask_program(intent: str, state: dict, name: str | None = None) -> dict:
         text = (f"Sure, I can help you with that{name_bit}! Which programme are you interested in? "
                 f"Are you looking for B.Tech or another course?")
     elif intent == "join":
-        text = f"That's great{name_bit}! Which programme or course are you interested in joining at SR University?"
+        text = (f"That's great{name_bit}! I'd be glad to guide you through joining, step by step. "
+                f"Which programme or course are you interested in joining at SR University?")
     else:
         text = f"Sure{name_bit}! Which programme would you like to explore?"
     return _ask(text, ["B.Tech", "BBA", "MBA", "B.Sc Agriculture"], state)
@@ -625,7 +627,8 @@ def _eligibility_step(key: str, message: str, state: dict, profile: dict, first_
             step_lbl = f"Step 1 of {n_total}"
             card = build_counsellor_board_card()
             card.update(title="Which board did you study under?", subtitle=None, step_label=step_lbl, program=key)
-            opener = f"Sure! Let's check your **{p_short}** eligibility. " if first_time else ""
+            opener = (f"Sure! Let's check your **{p_short}** eligibility with a few quick questions about your "
+                      f"studies. ") if first_time else ""
             return {**_ask(f"{opener}{step_lbl}: which board did you study under?", saved_chips, state, cards=[card]),
                     **({"profile_updates": prof_updates} if prof_updates else {})}
 

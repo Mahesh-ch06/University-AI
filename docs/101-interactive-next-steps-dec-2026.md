@@ -1,4 +1,4 @@
-# 101. Interactive replies and next steps: the plan and Phase 1 (15 Dec 2026)
+# 101. Interactive replies and next steps: the plan, Phase 1 and Phase 2 (15 Dec 2026)
 
 On 15 December 2026 the owner reported that after an informational answer ("Tell me about agriculture") there was no
 way forward: no question and no buttons. They asked for a next-step question with a few buttons after informational
@@ -73,3 +73,33 @@ Admin → Agent and choose "Next steps (recommended)".
 `backend/tests/test_interactive_next_steps_dec2026.py` (setting, buttons per mode, short replies, prompt rules, no
 scripted replies, joining after an overview, kept options question, option button wording, fact status tags).
 PROMPT_VERSION pins updated in four test files.
+
+## Phase 2: warm, professional replies (no scripted text)
+
+The owner's examples ("I came from your ad", "you have good knowledge, I'm impressed", "I'm just curious") are
+examples, not cases to hard-code: students say these things in many ways. So there is no reply text for any of them.
+
+- **One general rule in the prompt (2026-12-15.3):** when the student shares something (name, plans, how they found
+  SRU, praise, curiosity), first acknowledge it in one genuine sentence that fits what they said, with no unsourced
+  claims (AGENTS.md rule 22 still applies: no "premier", no hype, no nicknames).
+- **Name:** the model brief now asks it to thank the student for sharing their name and greet them by first name
+  once. The fallback (model unavailable) reads "Thank you, {name}, nice to meet you. …".
+- **No buttons under the name question.** "May I know your name?" showed "Yes" / "No" buttons, which can't answer
+  it. A question that asks for a detail the student types (name, number, marks, board…) is no longer treated as a
+  yes/no question, and the name question shows no buttons.
+- **Joining (deterministic steps):** "I want to join" now says "That's great! I'd be glad to guide you through
+  joining, step by step. Which programme or course…", and the eligibility check opens with "…with a few quick
+  questions about your studies."
+
+Checked on the real model (synthetic student, no leads created):
+
+| Student says | Reply (short) |
+| --- | --- |
+| hi | welcome + name question, no buttons |
+| My name is Kiran | "Thank you, Kiran, nice to meet you. …" |
+| you explain really well, I'm impressed | "Glad to hear that, Kiran! 🙂" + next-step question and buttons |
+| I saw your Instagram post and wanted to know more | acknowledges the post, one verified fact (placements), programme buttons |
+| my cousin studies here and told me to check it out | acknowledges the cousin's recommendation, programme options |
+| I want to join → B.Tech → CSE | warm joining steps, programme then branch then goal |
+
+Tests: `backend/tests/test_warm_replies_dec2026.py`; the joining text pin in `test_conversation_logic_audit.py`.

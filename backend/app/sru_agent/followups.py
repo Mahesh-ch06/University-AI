@@ -271,6 +271,12 @@ FIXED_UNIVERSITY_CHIP = "🏫 Why Choose SRU?"
 FIXED_UNIVERSITY_ALT = "Plan a campus visit"
 
 
+_ASKS_FOR_DETAIL = re.compile(
+    r"\b(?:know|have|get|share|tell\s+me|give\s+me|provide|enter|type)\s+(?:me\s+)?(?:your|ur)\s+"
+    r"(?:(?:full|first|good|mobile|phone|contact|whatsapp)\s+)?(?:name|number|phone|mobile|marks|percentage|"
+    r"score|rank|e-?mail|board|school|city)\b", re.I)
+
+
 def needs_yes_no(answer: str | None) -> bool:
     """Detect if the answer ends with a binary / confirmation question that invites Yes or No."""
     if not answer:
@@ -297,7 +303,11 @@ def needs_yes_no(answer: str | None) -> bool:
         return False
     if re.search(r"\bor\b", question):
         return False
-        
+    # "May I know your name?" / "Could you share your mobile number?" asks for a detail the student types:
+    # "Yes" / "No" buttons can't answer it (15 Dec 2026).
+    if _ASKS_FOR_DETAIL.search(question):
+        return False
+
     # Check if it starts with or contains binary question stems
     binary_stems = [
         r"\b(?:would you like|would you want|do you want|shall i|should i|can i|may i)\b",
