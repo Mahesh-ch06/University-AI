@@ -1284,7 +1284,7 @@ export interface ChatSettings {
   /** Ring every time (24x7); off: only during office hours. */
   connect_any_time: boolean;
   ai_answers: boolean;
-  suggestion_chips: "questions_only" | "always";
+  suggestion_chips: "next_steps" | "questions_only" | "always";
   fee_questions: "evaluate_first" | "fee_card";
   welcome_tiles: WelcomeTile[];
   event_highlights: EventHighlight[];

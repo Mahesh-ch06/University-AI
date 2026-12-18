@@ -38,6 +38,12 @@ def _asks_question(answer) -> bool:
     return "?" in tail
 
 
+def _informational(answer) -> bool:
+    """The reply gives information (a few sentences or a list), not a one-line acknowledgement."""
+    text = re.sub(r"[*_`>#|-]+", " ", str(answer or ""))
+    return len(re.findall(r"\w+", text)) >= 18
+
+
 def _chip_words(text: str) -> set:
     words = set()
     for w in re.findall(r"[a-z]{3,}", str(text or "").lower()):
@@ -57,6 +63,12 @@ def _chips_for(answer, suggestions, options: bool) -> list:
     resume = [c for c in chips if c == fee_journey.RESUME]
     others = [c for c in chips if c != fee_journey.RESUME]
     if not _asks_question(answer):
+        # 'next_steps' (the default since 15 Dec 2026): an informational answer always leaves the student a way
+        # forward. The model is asked to end with a next-step question (its options become the buttons); when it
+        # doesn't, the topic's next steps (already checked against this chat by suggestion_policy) still show. A
+        # short reply (thanks, goodbye, "noted") gets none.
+        if app_settings.get("suggestion_chips") == "next_steps" and _informational(answer):
+            return others[:3] + resume
         return resume
     text = re.sub(r"[*_`>#]+", "", str(answer or "")).strip()
     question = next((s for s in reversed(re.split(r"(?<=[.!?])\s+", text)) if "?" in s), "")

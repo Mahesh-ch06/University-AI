@@ -308,10 +308,13 @@ class ChatSettings(BaseModel):
         description="A fee question ('B.Tech CSE fees'): 'evaluate_first' checks the student's marks and eligibility, "
                     "merit scholarship and special concessions, then gives the final fee (a 'Just show the fee' "
                     "button gives the standard fee at once); 'fee_card' shows the standard fee card at once.")
-    suggestion_chips: Literal["questions_only", "always"] = Field(
-        "questions_only",
-        description="Quick-response buttons under an answer: 'questions_only' (when SRU Buddy asks the student "
-                    "something, plus the answer options of a step) or 'always' (after every answer).")
+    suggestion_chips: Literal["next_steps", "questions_only", "always"] = Field(
+        "next_steps",
+        description="Quick-response buttons under an answer: 'next_steps' (15 Dec 2026, owner: an informational "
+                    "answer ends with a next-step question and its options as buttons; when the model leaves the "
+                    "question out, the topic's next steps still show; none after a short reply such as thanks or "
+                    "goodbye), 'questions_only' (only when SRU Buddy asks the student something, plus the answer "
+                    "options of a step) or 'always' (after every answer).")
     welcome_tiles: list[WelcomeTile] = Field(
         default_factory=lambda: [WelcomeTile(**t) for t in DEFAULT_WELCOME_TILES],
         description="The Quick Start tiles under the opening welcome message, in order (at most 8).")
