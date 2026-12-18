@@ -2948,10 +2948,9 @@ async def _run_turn(
     visit_offer = conv_state.get("pending_action") == "campus_visit"
     if not (form or reply_context or focused or tools.find_phone(message) or intents.is_callback_request(message)
             or (conv_state.get("pending_action") and not visit_offer) or conv_state.get("confirm_lead")):
-        schedule = campus_guide.hostel_detail(message, conv_state.get("active_topic") == "hostel")
+        schedule = campus_guide.hostel_detail(message, conv_state.get("active_topic") == "hostel", history)
         if schedule and not (visit_offer or held):
-            focused = focused_answers.Reply(schedule, ({"document_id": campus_guide._HOSTEL,
-                                                        "title": "Hostel services, meals and rules"},))
+            focused = focused_answers.Reply(schedule, campus_guide.RESIDENCE_SOURCE)
             await memory.update_conversation_state(session_id, conversation_id, active_topic="hostel")
         else:
             guide = campus_guide.for_chat(message, conv_state, typed=source == "typed",
@@ -5705,6 +5704,12 @@ async def _run_turn(
                     missed = []
             except Exception:
                 log.exception("answer repair skipped")
+        if (bare and not (pending or action_note or used or multiple or shown or form or reply_context)
+                and (hours := campus_guide.residence_hours(message))):
+            async for ev in _say(hours, message, session_id, conversation_id, profile=profile, plain=True,
+                                 telemetry=turn_telemetry, sources=campus_guide.RESIDENCE_SOURCE):
+                yield ev
+            return
         if bare and button_facts and not (pending or action_note or used or multiple):
             records, aspects, more, recap = button_facts
             final, _ = responses.facts_reply(message, records, session_id, aspects, repeat=more, recap=recap)
@@ -5831,6 +5836,14 @@ async def _run_turn(
                 _TURN_TELEMETRY_RECORDED.set(True)
             yield _done(conversation_id, final_partial, used, cards, list(_BUSY_CHIPS),
                         telemetry=turn_telemetry.to_dict(), profile=profile, sources=[], options=True)
+            return
+        # This is a public timetable lookup only. Never infer permission, fees or a disciplinary decision.
+        if (link.get("error_kind") in ("rate", "busy")
+                and not (pending or action_note or used or multiple or shown or form or reply_context)
+                and (hours := campus_guide.residence_hours(message))):
+            async for ev in _say(hours, message, session_id, conversation_id, profile=profile, plain=True,
+                                 telemetry=turn_telemetry, sources=campus_guide.RESIDENCE_SOURCE):
+                yield ev
             return
         # v4.17.0: no keyword-matched answer when the model can't be reached. A canned text picked from the
         # words of the question was often about something else; the student is told plainly that the assistant

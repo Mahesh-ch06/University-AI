@@ -12,6 +12,7 @@ from .handbook_context import _passage_block
 from .lingo.normalize import understood
 
 _HOSTEL = "04_hostels_rules_and_discipline_code.md"
+RESIDENCE_SOURCE = ({"document_id": _HOSTEL, "title": "Hostel services, meals and rules"},)
 _CAREER = "05_career_and_placement_policy.md"
 _CATALOG = Path(__file__).resolve().parents[1] / "data" / "recruiters.json"
 _HOUSING = re.compile(r"\b(?:host[ae]ls?|hostle|hstel|dorms?|accommodation|residence halls?|hostelrooms?)\b")
@@ -119,17 +120,63 @@ def _curfew() -> list[str]:
     return quick_facts._lines(_HOSTEL, "**1st Year Students (All Programmes)", "**Senior Students")
 
 
-def hostel_detail(message: str, active: bool) -> str:
+def residence_hours(message: str, *, active: bool = False) -> str:
+    """Resolve an exact return-time enquiry from the labelled handbook rows, never a permission request."""
+    text = " ".join(re.findall(r"\w+", message.casefold()))
+    words = set(text.split())
+    if not (active or words & {"hostel", "hostels", "dorm", "dorms"}):
+        return ""
+    if not re.search(r"\b(?:in time|intime|curfew|return by|return time|be back)\b", text):
+        return ""
+    if not words <= set("what s are is the a an do does i we have to must should by when for in on at about and "
+                        "tell me please hours timings timing rules hostel hostels dorm dorms time intime curfew "
+                        "return be back first 1st year years fresher freshers seniors senior students student "
+                        "weekdays weekday weekend weekends".split()):
+        return ""
+    first = bool(words & {"first", "1st", "fresher", "freshers"})
+    senior = bool(words & {"senior", "seniors"})
+    weekday, weekend = bool(words & {"weekday", "weekdays"}), bool(words & {"weekend", "weekends"})
+    rows = _curfew()
+
+    def time_for(label):
+        matches = [m[1] for line in rows if line.startswith(label)
+                   and (m := re.search(r"by \*\*(\d{1,2}:\d\d PM)\*\*", line))]
+        return matches[0] if len(matches) == 1 else None
+
+    result = []
+    if first or not senior:
+        deadline = time_for("**1st Year Students (All Programmes)")
+        if not deadline:
+            return ""
+        note = " for biometric roll call" if any(line.startswith("**1st Year") and "mandatory biometric roll call" in line
+                                                   for line in rows) else ""
+        result.append(f"First-year students must be back in the hostel by **{deadline}**{note}.")
+    if senior or not first:
+        times = []
+        for label, include in (("Weekdays", weekday or not weekend), ("Weekends", weekend or not weekday)):
+            if include:
+                deadline = time_for("**Senior Students — " + label)
+                if not deadline:
+                    return ""
+                times.append(f"**{deadline}** on {label.lower()}")
+        result.append("For seniors, in-time is " + " and ".join(times) + ".")
+    return "\n\n".join(result)
+
+
+def hostel_detail(message: str, active: bool, history: list | None = None) -> str:
     """Narrow handbook lookups. Menus, prices, dates and exceptions need their own evidence."""
     text = " ".join(re.findall(r"\w+", message.casefold()))
     words = set(text.split())
+    # A bare cohort is meaningful only immediately after an explicit hostel in-time question.
+    if history and re.fullmatch(r"(?:(?:what about|for|and) )?(?:seniors?|freshers?|(?:first|1st) years?(?: students)?)"
+                                r"(?: on week(?:ends?|days?))?", text):
+        previous = next((m.get("text", "") for m in reversed(history) if m.get("role") == "user"), "")
+        if residence_hours(previous):
+            return residence_hours("hostel in time " + text)
     if not (active or words & {"mess", "hostel", "hostels"}):
         return ""
-    if active and re.fullmatch(r"(?:what (?:is|are) )?(?:the )?(?:hostel )?(?:in time|intime|curfew)(?: rules| timings?)?", text):
-        times = [t[1] for row in _curfew() if (t := re.search(r"\*\*(\d{1,2}:\d\d PM)\*\*", row))]
-        if len(times) == 3:
-            return (f"First-year students must return by **{times[0]}** for biometric roll call.\n\n"
-                    f"For seniors, in-time is **{times[1]}** on weekdays and **{times[2]}** on weekends.")
+    if active and (answer := residence_hours(message, active=True)):
+        return answer
     if "water" in words or "laundry" in words:
         utility = " ".join(quick_facts._lines(_HOSTEL, "**Utilities**:"))
         if {"hot", "water"} <= words <= set("what is are the hostel hot water supply timings timing time available "

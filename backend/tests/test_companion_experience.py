@@ -133,3 +133,54 @@ def test_public_questions_with_incomplete_context():
     assert "deadline" in ask("Do I have to pay now?")
     assert "subjects" in ask("What happens next?", fee_intake={"waiting_for": "stream"})
     assert not ask("What happens next?", pending_action="campus_visit")
+
+
+@pytest.mark.parametrize("message, wanted, omitted", [
+    ("First year hostel curfew?", "8:30 PM", "9:30 PM"),
+    ("What time should seniors be back in the hostel on weekends?", "9:30 PM", "9:00 PM"),
+    ("Weekday dorm return time for senior students", "9:00 PM", "8:30 PM"),
+    ("Hostel in-time rules", "8:30 PM", "10:00 PM"),
+])
+def test_residence_hours_are_specific_to_the_requested_group(message, wanted, omitted):
+    from app.sru_agent import campus_guide
+    answer = campus_guide.residence_hours(message)
+    assert wanted in answer and omitted not in answer
+
+
+@pytest.mark.parametrize("message", [
+    "Do I need permission to return by midnight?", "Hostel curfew on exam days?", "Hostel curfew and late fines",
+    "Hostel in-time and fee?", "What is the hostel visitor curfew?", "What is the in-time?", "Biometric roll call?",
+])
+def test_residence_hours_do_not_guess_exceptions(message):
+    from app.sru_agent import campus_guide
+    assert not campus_guide.residence_hours(message)
+
+
+async def test_a_temporary_provider_failure_can_still_return_verified_hours(monkeypatch):
+    import uuid
+    from app.sru_agent import agent, campus_guide
+    from tests.test_v417_model_first import RateLimited, Recorder, _text
+
+    async def no_sleep(delay):
+        pass
+
+    monkeypatch.setattr(agent.asyncio, "sleep", no_sleep)
+    for client in (RateLimited(), Recorder([_text("Official university records do not specify this. Please contact the Admissions Office.")])):
+        sid = uuid.uuid4().hex
+        events = [e async for e in agent.run_agent("What is the hostel curfew for freshers?", sid, "times",
+                                                    client=client, source="typed", require_contact_details=True)]
+        done = events[-1]
+        assert done["type"] == "done" and "8:30 PM" in done["answer"] and "9:00 PM" not in done["answer"]
+        assert (await memory.get_history(sid, "times"))[-1]["text"] == done["answer"]
+        assert "".join(e["delta"] for e in events if e["type"] == "token") == done["answer"]
+        assert any(source["document_id"] == campus_guide._HOSTEL for source in done["sources"])
+        assert not done.get("cards") and not done.get("tools_used")
+
+
+def test_short_cohort_reply_requires_a_timetable_context():
+    from app.sru_agent import campus_guide
+    def after(question):
+        history = [{"role": "user", "text": question}, {"role": "model", "text": "First-year information."}]
+        return campus_guide.hostel_detail("And seniors on weekdays?", True, history)
+    assert "9:00 PM" in after("What is the hostel in-time for freshers?")
+    assert not after("What is the hostel fee?")

@@ -41,3 +41,7 @@ The companion script exercises structured buttons and typed messages in 12 synth
 For example, after a student gave 92% in CBSE for B.Tech CSE, asking how much to pay previously repeated the 30% band. Now the next turn shows the calculator's ₹2,63,000 first-year estimate and its semester split. A bus question after library hours previously returned a library-access caveat. It now gives the published routes and asks where the student travels from.
 
 The separate multilingual and family scenarios in `eval_conversation_quality.py` met 48/48 expected content checks before and after (24 turns repeated twice). Both runs made 20 scripted calls and recorded zero external actions. These checks do not assess every phrasing, native fluency, live latency or billing. Review the live evaluation and the official embedded widget separately.
+
+## When the provider is unavailable
+
+The model can time out even when Buddy has already retrieved the residence handbook. A precise return-time question can use the labelled first-year, senior weekday and senior weekend rows when generation is unavailable or returns only a referral. A short cohort follow-up uses the immediately preceding question. Exceptions, visitors, fines, bundled questions, partial streams and actions are excluded. Missing or ambiguous time records never supply a guessed deadline. Biometric attendance deadlines are distinct from the hostel return times.
