@@ -9,6 +9,19 @@
 import { expect, test, type Page } from "@playwright/test";
 import engine from "../fixtures/engine-btech-cse-92.json" with { type: "json" };
 
+// Keep synthetic contact details in the two local release servers, even if a
+// developer has a deployed API URL configured in their frontend environment.
+test.use({ serviceWorkers: "block" });
+test.beforeEach(async ({ context, baseURL }) => {
+  const api = "http://127.0.0.1:" + (process.env.E2E_API_PORT || 8099);
+  const web = "http://localhost:" + (process.env.E2E_WEB_PORT || 4175);
+  expect(baseURL).toBe(web);
+  await context.route("**/*", route => {
+    const { origin } = new URL(route.request().url());
+    return origin === web || origin === api ? route.continue() : route.abort();
+  });
+});
+
 const DAY = engine.by_hostel.none.first_year_total_payable as string;          // ₹2,63,000
 const HOSTEL = engine.by_hostel.non_ac_4.first_year_total_payable as string;   // ₹3,98,000 (incl. one-time hostel charges)
 // fee stages (docs/99): stage 1 is the tuition per semester, stage 2 the two semesters and the first-year total
@@ -128,4 +141,25 @@ test("a placement overview and a focused answer survive reopening the chat", asy
   await guide.getByText("Campus recruiters").click();
   await guide.getByRole("button", {name: "As per Selections"}).click();
   await expect(guide.getByText("Accenture")).toBeVisible();
+});
+
+test("a voluntary mobile save goes to the profile once and is recognised on the next turn", async ({page}) => {
+  const posts: string[] = [];
+  page.on("request", req => {
+    if (req.method() === "POST" && req.url().includes("/api/v1/leads")) posts.push("lead");
+    if (req.method() === "PUT" && req.url().includes("/api/v1/agent/profile")) posts.push("profile");
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Open SRU Buddy AI Assistant" }).click();
+  await say(page, "take my number");
+  const form = page.getByRole("region", {name: "Student details"});
+  await expect(form.getByLabel("Your Name")).toHaveCount(0);
+  await form.getByLabel("Mobile Number").fill("9000012345");
+  await form.getByRole("button", {name: "Save number"}).click();
+  await expect(page.getByText("Mobile number saved.")).toBeVisible();
+  await say(page, "can I share my mobile number?");
+  await expect(page.getByText(/Your mobile number is already saved/)).toBeVisible();
+  await expect(form).toHaveCount(0);
+  await expect(page.getByText(/OPEN_FORM|postMessage|<script>|9000012345/)).toHaveCount(0);
+  expect(posts).toEqual(["profile"]);
 });

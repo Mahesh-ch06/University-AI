@@ -212,3 +212,64 @@ def test_fee_first_accepts_only_phone_and_resumes_without_a_name(monkeypatch, me
 def test_fee_retry_and_callback_have_distinct_requirements():
     assert "name" not in details_forms.fee_phone_text({}, bad_digits=8).lower()
     assert details_forms.contact_form_card({}, reason="callback")["missing"] == ["name", "phone"]
+
+
+@pytest.mark.parametrize("message", [
+    "take my number", "Please take my phone number", "Can you save my mobile no?",
+    "Can I give you my number?", "I want to share my contact number", "note down my number pls",
+])
+def test_offering_a_number_opens_only_the_profile_form(monkeypatch, message):
+    done, profile, state, saved, prompts = _turns(monkeypatch, [message])
+    assert done[0]["cards"] == [{"type": "contact_details_form", "reason": "profile_phone", "missing": ["phone"]}]
+    assert "10-digit" in done[0]["answer"] and "script" not in done[0]["answer"]
+    assert not prompts and not saved and not profile.get("name") and not profile.get("phone")
+    assert not state.get("pending_action") and not state.get("gate_pending")
+
+
+@pytest.mark.parametrize("message", [
+    "Don't take my number", "Why do you take my number?", "Take my number and call me",
+    "What is the admissions phone number?", "take my number for fees", "take my roll number",
+    "Please take my number 9876543210", "what is my number?",
+])
+def test_other_questions_are_not_offers_to_save_a_number(message):
+    assert not details_forms.offers_phone(message)
+
+
+async def test_offer_with_a_saved_number_never_repeats_it_or_requests_a_call():
+    from .test_v417_model_first import Recorder
+    sid = uuid.uuid4().hex
+    await memory.update_profile(sid, phone=PHONE)
+    model = Recorder()
+    result = [e async for e in agent.run_agent("take my number", sid, "profile", source="typed", client=model)]
+    assert "already saved" in result[-1]["answer"] and PHONE not in result[-1]["answer"]
+    assert not result[-1]["cards"] and not result[-1]["tools_used"] and not model.requests
+    change = [e async for e in agent.run_agent("change my number", sid, "profile", source="typed", client=model)]
+    assert change[-1]["cards"] == [details_forms.contact_form_card(reason="profile_phone")]
+    assert not model.requests and (await memory.get_profile(sid))["phone"] == PHONE
+
+
+@pytest.mark.parametrize("streaming", [False, True])
+async def test_invented_form_code_is_not_streamed_or_saved(monkeypatch, streaming):
+    from app.sru_agent import llm_loop
+    from .test_v417_model_first import Recorder, _text
+    sid, conv = uuid.uuid4().hex, "no-code"
+    chunks = ["To share your phone number for updates, please fill in the form below.\n\n<scr",
+              "ipt>\nwindow.parent.post", "Message({type:'OPEN_FORM',formType:'COUNSELLOR_CALLBACK'}, '*');",
+              "\n</script>"]
+    reply = _text("".join(chunks))
+
+    async def fake_stream(self, contents, cfg):
+        for chunk in chunks:
+            yield "text", chunk
+        yield "response", reply
+
+    monkeypatch.setattr(agent, "_can_stream", lambda link, ring=None: streaming)
+    monkeypatch.setattr(llm_loop.GeminiAgentProvider, "stream_with_tools", fake_stream)
+    events = [ev async for ev in agent.run_agent("How do I get university updates?", sid, conv,
+                                                source="typed", client=Recorder([reply]))]
+    assert events[-1]["type"] == "done" and "take my number" in events[-1]["answer"]
+    history = await memory.get_history(sid, conv)
+    assert events[-1]["answer"] in str(history)
+    for marker in ("<scr", "window.parent", "postMessage", "OPEN_FORM", "COUNSELLOR_CALLBACK"):
+        assert marker not in str(events) + str(history)
+    assert not any(c.get("type") == "contact_details_form" for c in events[-1]["cards"])

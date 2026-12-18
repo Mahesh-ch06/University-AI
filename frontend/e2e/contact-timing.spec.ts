@@ -7,9 +7,13 @@ const FEE_ANSWER = "B.Tech CSE tuition for 2027-28 is shown in the card below.";
 const GATE = "Happy to help with the fees! Please add your 10-digit mobile number in the form below, and I'll share "
   + "the fee details right after.";
 
-async function open(page: Page, opts: { name?: string; phone?: string; full?: boolean } = {}) {
+async function open(page: Page, opts: { name?: string; phone?: string; full?: boolean; rejectSave?: boolean } = {}) {
   const sent: string[] = [];
   const puts: any[] = [];
+  const leads: string[] = [];
+  page.on("request", request => {
+    if (request.method() === "POST" && request.url().includes("/api/v1/leads")) leads.push(request.url());
+  });
   let phoneOnFile = Boolean(opts.phone);
   if (opts.name || opts.phone) {
     await page.addInitScript((d) => {
@@ -20,12 +24,21 @@ async function open(page: Page, opts: { name?: string; phone?: string; full?: bo
     "/api/v1/agent/profile": async (route: Route, body: any) => {
       if (route.request().method() !== "PUT") return settle(route, { json: { profile: {} } });
       puts.push(body);
+      if (opts.rejectSave) return settle(route, { status: 503, json: {} });
       if (body?.phone) phoneOnFile = true;
       return settle(route, { json: { status: "ok", profile: { name: body?.name || opts.name || "" } } });
     },
     "/api/v1/agent/stream": async (route: Route, body: any) => {
       const msg = String(body?.message || "");
       sent.push(msg);
+      if (msg === "take my number" || msg === "old reply") {
+        const reply = msg === "old reply"
+          ? sseAnswer("Fill in the form below. <script>window.parent.postMessage({type:'OPEN_FORM'}, '*');</script>")
+          : sseAnswer("Enter your mobile number below.", {
+              cards: [{ type: "contact_details_form", reason: "profile_phone", missing: ["phone"] }],
+            });
+        return settle(route, { headers: { "Content-Type": "text/event-stream" }, body: reply });
+      }
       const fee = /fee/i.test(msg);
       const reply = fee && !phoneOnFile
         ? sseAnswer(GATE, { cards: [{ type: "contact_details_form", missing: opts.name ? ["phone"] : ["name", "phone"],
@@ -41,7 +54,7 @@ async function open(page: Page, opts: { name?: string; phone?: string; full?: bo
     await box.fill(text);
     await box.press("Enter");
   };
-  return { box, ask, sent, puts };
+  return { box, ask, sent, puts, leads };
 }
 
 test("the name invitation follows two answers and never blocks a third question", async ({ page }) => {
@@ -168,4 +181,46 @@ test("Not now dismisses the optional greeting for the session", async ({page}) =
   await expect(page.getByText("Here is what I found about courses.")).toBeVisible();
   await expect(intro).toHaveCount(0);
   expect(chat.puts).toEqual([]);
+});
+
+for (const full of [false, true]) {
+  test("take my number opens the mobile form without replay or a lead, full=" + full, async ({page}) => {
+    const chat = await open(page, {full});
+    await chat.ask("take my number");
+    const form = page.getByRole("region", {name: "Student details"});
+    await expect(form.getByLabel("Your Name")).toHaveCount(0);
+    await form.getByLabel("Mobile Number").fill("9000012345");
+    await form.getByRole("button", {name: "Save number"}).click();
+    await expect(page.getByText("Mobile number saved.")).toBeVisible();
+    await expect(form).toHaveCount(0);
+    expect(chat.puts).toHaveLength(1);
+    expect(chat.puts[0]).toMatchObject({name: null, phone: "9000012345"});
+    await chat.ask(FEE_Q);
+    await expect(page.getByText(FEE_ANSWER)).toBeVisible();
+    expect(chat.sent).toEqual(["take my number", FEE_Q]);
+    expect(chat.leads).toEqual([]);
+    await expect(page.getByText("Mobile number saved.")).toHaveCount(0);
+  });
+}
+
+test("a failed profile save stays editable and can be dismissed", async ({page}) => {
+  const chat = await open(page, {rejectSave: true});
+  await chat.ask("take my number");
+  const form = page.getByRole("region", {name: "Student details"});
+  await form.getByLabel("Mobile Number").fill("9000012345");
+  await form.getByRole("button", {name: "Save number"}).click();
+  await expect(form.getByRole("alert")).toContainText("Couldn’t save");
+  await form.getByRole("button", {name: "Not now"}).click();
+  await chat.ask("Hostels");
+  await expect(page.getByText("Here is what I found about hostels.")).toBeVisible();
+  expect(chat.sent).toEqual(["take my number", "Hostels"]);
+  expect(chat.leads).toEqual([]);
+});
+
+test("an old assistant form command stays out of the conversation", async ({page}) => {
+  const chat = await open(page);
+  await chat.ask("old reply");
+  await expect(page.getByText(/To save a mobile number/)).toBeVisible();
+  await expect(page.getByText(/postMessage|OPEN_FORM|<script>/)).toHaveCount(0);
+  await expect(page.getByLabel("Mobile Number")).toHaveCount(0);
 });

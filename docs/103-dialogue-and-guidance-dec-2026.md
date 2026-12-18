@@ -12,6 +12,12 @@ After two completed answers, a student without a saved name sees **Hey there! Wh
 
 In strict mode, fees and scholarship amounts require only a mobile number, even on the first question. A saved number works without a name. Submitting a valid number resumes the original question without creating a callback request. **Not now** drops the question and returns to general chat without disclosing the amount. The optional policy permits anonymous estimates. Value-first access remains limited to public tuition. Callbacks and visits still require the usual contact and consent steps. The opt-in application demo uses **Preview application** and **Start application**. It remains a preview. Changing the labels does not enable CRM writes, payments or an application discount.
 
+## Voluntary mobile number entry
+
+“Take my number” opens a native `contact_details_form` with reason `profile_phone` and only the `phone` field. Saving requires a successful profile update. It does not start a callback, create a lead or send the question again. **Not now** closes the form. If a number is on file, Buddy acknowledges it without displaying any digits. “Change my number” opens the same form for an explicit edit. Fee questions keep their own resume behaviour and callback requests keep their separate consent flow.
+
+The chat treats generated widget commands as invalid answer text. Only structured cards can open a form. The browser also hides old script replies when reopening a conversation.
+
 ## Scholarship questions and evidence
 
 After the contact check, when someone supplies a board score and asks about merit, the assistant uses the published tuition policy for the current applicant. If the total is missing, it asks for the board or maximum. It uses the standard final Intermediate denominator only for known TS and AP results. The answer includes the marks, percentage and tuition band. A subsequent programme choice checks actual admission requirements. A score band alone cannot guarantee an award. Degree, entrance, hypothetical, multi-topic and ongoing calculator questions retain their own flows.

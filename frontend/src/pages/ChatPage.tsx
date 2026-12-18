@@ -204,6 +204,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   const [leadFormReason, setLeadFormReason] = useState<string | null>(null);
   // Only an explicit contact request can pause a question. The greeting is optional.
   const [showNamePrompt, setShowNamePrompt] = useState(false);
+  const [phoneSaved, setPhoneSaved] = useState(false);
   const detailsFormOpen = showInlineLeadForm;
   const [pendingQuestion, setPendingQuestion] = useState<string | null>(null);
   const pendingQuestionRef = useRef<string | null>(null);
@@ -300,6 +301,10 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     setShowInlineLeadForm(false);
     setLeadFormReason(null);
     setError(null);
+    if (leadFormReason === "profile_phone") {
+      setPhoneSaved(true);
+      return;
+    }
     const q = pendingQuestionRef.current || pendingQuestion;
     // Clear immediately so that it can never be submitted more than once
     pendingQuestionRef.current = null;
@@ -317,6 +322,8 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
       reason={leadFormReason} onSkip={handleLeadFormSkip} />
   ) : showNamePrompt ? (
     <ChatLeadForm key="intro" mode="name" onComplete={dismissNamePrompt} onSkip={dismissNamePrompt} />
+  ) : phoneSaved ? (
+    <div className="chat-lead-form" role="status">Mobile number saved.</div>
   ) : null;
 
   const [isLoading, setIsLoading] = useState(false);
@@ -991,13 +998,15 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     const showForm = () => {
       contactResentRef.current = null;
       setLeadFormReason(reason);
-      setPendingQuestion(question);
-      pendingQuestionRef.current = question;
+      // A voluntary profile save completes here. Only held questions need replay.
+      const held = reason === "profile_phone" ? null : question;
+      setPendingQuestion(held);
+      pendingQuestionRef.current = held;
       pendingSourceRef.current = source;
       pendingActionRef.current = {};
       setShowInlineLeadForm(true);
     };
-    if (!cleanPhone(local?.phone || "") || (reason !== "fee" && !local?.name?.trim())
+    if (reason === "profile_phone" || !cleanPhone(local?.phone || "") || (reason !== "fee" && !local?.name?.trim())
         || contactResentRef.current === question) {
       showForm();
       return;
@@ -1019,6 +1028,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     action: MessageAction = {}
   ) {
     if (inFlightSendRef.current) return;
+    setPhoneSaved(false);
     setShowNamePrompt(false);
     inFlightSendRef.current = true;
     isLoadingRef.current = true;
@@ -1359,6 +1369,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     setVisibleMessageCount(MESSAGE_RENDER_WINDOW);
     setError(null);
     setShowInlineLeadForm(false);
+    setPhoneSaved(false);
     setShowNamePrompt(false);
     pendingQuestionRef.current = null;
     setPendingQuestion(null);

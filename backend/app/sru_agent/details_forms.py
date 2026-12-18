@@ -141,9 +141,26 @@ def is_fee_card(card) -> bool:
     return ("fee" in kind and "form" not in kind) or kind == "special_concessions"
 
 
+# An explicit offer to add one's own number is a profile edit, never callback consent.
+# Match the whole request so refusals, number lookups and mixed callback/fee questions
+# remain with their respective flows.
+_OFFER_PHONE = re.compile(
+    r"(?:(?:hey|hi|ok(?:ay)?|sure|yes|please|pls|plz)[, ]+)*"
+    r"(?:(?:(?:can|could|would|will) you (?:please )?)?"
+    r"(?:take|save|add|record|collect|note(?: down)?|store|enter|change|update|edit|replace|correct)"
+    r"|(?:(?:may|can|could|shall) i|i (?:want to|would like to|can)|let me) "
+    r"(?:give(?: you)?|share|add|enter|submit|provide|save|change|update|edit|replace)) "
+    r"my (?:(?:mobile|phone|contact|whatsapp|cell)(?: (?:number|no|num))?|number|no|num)"
+    r"(?: with you| to my profile)?(?:[, ]+(?:please|pls|plz))?[.!?]*", re.I)
+
+
+def offers_phone(message: str) -> bool:
+    return bool(_OFFER_PHONE.fullmatch(" ".join((message or "").split())))
+
+
 def contact_form_card(profile: dict | None = None, *, reason: str = "question") -> dict:
     """Fee access only needs a mobile. Actions such as callbacks have separate requirements."""
-    if reason == "fee":
+    if reason in ("fee", "profile_phone"):
         return {"type": CONTACT_CARD, "missing": ["phone"], "reason": reason}
     profile = profile or {}
     digits = re.sub(r"\D", "", str(profile.get("phone") or ""))
