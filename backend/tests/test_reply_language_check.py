@@ -133,11 +133,12 @@ async def test_translate_reply_returns_none_when_nothing_changes():
 
 
 def test_every_model_turn_is_checked_before_the_script_repair():
-    """run_agent's done path: the language check first, then the stray-letter repair, then the chips."""
+    """run_agent's done path: the language check first, then the stray-letter repair, then the chips, and the
+    finished reply is what goes out (through the welcome back, 16 Dec 2026)."""
     src = inspect.getsource(agent.run_agent)
     checked = src.index("_language_checked(ev, turn_lang")
     repaired = src.index("_script_repaired(ev, turn_lang")
-    chips = src.index("_localized_done(ev, turn_lang, translate)\n            yield ev")
+    chips = src.index("_localized_done(ev, turn_lang, translate)\n            for out in welcome.feed(ev):")
     assert checked < repaired < chips
 
 

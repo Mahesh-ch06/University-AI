@@ -78,7 +78,7 @@ def test_answer_options_are_always_kept(next_steps):
 # ------------------------------------------------------------------ 2. the prompt: general rules, no scripts
 def test_the_prompt_asks_for_one_next_step_question_with_options():
     text = prompt.build_system_prompt()
-    assert prompt.PROMPT_VERSION == "2026-12-15.3"
+    assert prompt.PROMPT_VERSION == "2026-12-16.1"
     assert "ONE short next-step question offering 2-3 options" in text
     assert "none when the chat is ending or a form is waiting" in text
     # the answer layout says the same, and still forbids the empty closing question

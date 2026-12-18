@@ -891,7 +891,7 @@ async def tool_remember_student_details(args, ctx):
         updates["degree_percent"] = updates.pop("percent")
     profile = await memory.update_profile(ctx["session_id"], **updates)
     ctx["profile"] = profile
-    hidden = ("phone_saved", "last_lead_id", "last_lead_key", "last_lead_type", "last_fee")
+    hidden = ("phone_saved", "last_lead_id", "last_lead_key", "last_lead_type", "last_fee", "last_active_at")
     shown = {k: v for k, v in profile.items() if k not in hidden}
     if shown.get("phone"):
         shown["phone"] = f"on file (ending {str(shown['phone'])[-4:]})"  # never echo the full number
@@ -1515,7 +1515,8 @@ def select_tools_for_message(
     if _RE_CALLBACK.search(text):
         add("request_counsellor_callback")
         add("get_contact_and_apply_links")
-    if _RE_VIDEO.search(text):
+    from .intents import without_source_mention    # "found SRU on YouTube" is where they heard of SRU, not a video ask
+    if _RE_VIDEO.search(without_source_mention(text)):
         add("get_university_videos")
     if _RE_PROGS.search(text):
         add("show_programmes")      # "show me UG courses": the same programme buttons as Explore Programmes

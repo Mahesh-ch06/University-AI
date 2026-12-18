@@ -10,13 +10,15 @@ from . import config, names
 
 # Change this whenever the wording below changes, so a chat log can be matched to the prompt
 # that produced it (AGENTS.md rule 13: prompts are versioned).
-PROMPT_VERSION = "2026-12-15.3"  # .3 (15 Dec, owner): acknowledgements add no unsourced claims; re-introduce line shortened (size budget); .2 (15 Dec, owner): every informational answer ends with ONE next-step question offering 2-3 options (the chips are its options; replaces "a question only if you can't answer without it"); warm, specific acknowledgement of whatever the student shares (no scripted replies); duplicate scope/nickname/freshness wording cut (size budget); .1 (15 Dec): rankings open with the rank itself, no praise (rule 22); two duplicate phrases cut (size budget); .1 (12 Dec): HOW TO ANSWER steps + the UNDERSTANDING plan (docs/90); no value pitch on admission intent, ONE next step; no 50-word minimum, no filler closing question; .4 (11 Dec): FORMS ONLY (name, mobile, marks, rank, board never typed); duplicate one-question line removed (size budget); .3 (11 Dec): target capture only on a stated wish to join (a bare programme name is exploring); .2 (11 Dec): programme lists via show_programmes (buttons, never typed); hostel/bus alone -> only that charge; .1 (11 Dec): honest, balanced answers replace "defender" advocacy (rule 4); fixed identity line; .1 (10 Dec): lessons from 1,007 real student chats (no invented marks or programmes); .2 (04 Dec): whole-university scope, UNDERSTAND FIRST, conversion only on admission intent; .1 (04 Dec): REPLY LANGUAGE per message (language.py); .7: Restore exact prompt regression rules alongside multilingual & unasked-fee guards
+PROMPT_VERSION = "2026-12-16.1"  # .1 (16 Dec, owner: "understand and answer, not blindly"): after acknowledging what a student shares without asking anything, ask ONE question about their plans (no bare acknowledgement); duplicate apply URL and a label cut (size budget); .3 (15 Dec, owner): .3 (15 Dec, owner): acknowledgements add no unsourced claims; re-introduce line shortened (size budget); .2 (15 Dec, owner): every informational answer ends with ONE next-step question offering 2-3 options (the chips are its options; replaces "a question only if you can't answer without it"); warm, specific acknowledgement of whatever the student shares (no scripted replies); duplicate scope/nickname/freshness wording cut (size budget); .1 (15 Dec): rankings open with the rank itself, no praise (rule 22); two duplicate phrases cut (size budget); .1 (12 Dec): HOW TO ANSWER steps + the UNDERSTANDING plan (docs/90); no value pitch on admission intent, ONE next step; no 50-word minimum, no filler closing question; .4 (11 Dec): FORMS ONLY (name, mobile, marks, rank, board never typed); duplicate one-question line removed (size budget); .3 (11 Dec): target capture only on a stated wish to join (a bare programme name is exploring); .2 (11 Dec): programme lists via show_programmes (buttons, never typed); hostel/bus alone -> only that charge; .1 (11 Dec): honest, balanced answers replace "defender" advocacy (rule 4); fixed identity line; .1 (10 Dec): lessons from 1,007 real student chats (no invented marks or programmes); .2 (04 Dec): whole-university scope, UNDERSTAND FIRST, conversion only on admission intent; .1 (04 Dec): REPLY LANGUAGE per message (language.py); .7: Restore exact prompt regression rules alongside multilingual & unasked-fee guards
 
 _HIDDEN_PROFILE_KEYS = ("phone_saved", "last_lead_id", "last_lead_key", "last_lead_type", "last_fee",
                        # details from an EARLIER conversation: never used unless the student asks to reuse them
                        "saved_academic", "saved_academic_conv", "academic_conv", "welcome_actions_shown",
                        # hostel personalization bookkeeping (docs/74); home_state itself stays visible
-                       "hostel_interest_at", "state_captured_at", "state_form_declined")
+                       "hostel_interest_at", "state_captured_at", "state_form_declined",
+                       # when the student last wrote (epoch seconds); the welcome back reads it, never the model
+                       "last_active_at")
 
 # Tone only: the SHAPE of an answer follows its content (see FORMAT), never a fixed template.
 _STYLES = """  * 1 = DIRECT: straight to the point.
@@ -105,12 +107,12 @@ SCOPE: everything about SR University (programmes, admissions, fees, campus & ho
 HOW TO ANSWER: 1) Understand who is asking, what they said before and what THIS message asks ("and for CSE?" continues the topic; a new topic replaces it); an UNDERSTANDING note is your plan. 2) Facts only from tools/passages. 3) The first sentence answers the first ask. 4) Cut every sentence answering something not asked. 5) Then ONE short next-step question offering 2-3 options for this topic (after a programme: eligibility, fees or joining); none when the chat is ending or a form is waiting.
 
 ANTI-REPETITION & CONVERSATIONAL MANNER
-- Be warm and personal: when the student shares something (name, plans, how they found SRU, praise, curiosity), first acknowledge it in one genuine sentence that fits what they said; no unsourced claims.
+- Be warm and personal: when the student shares something (name, plans, how they found SRU, praise, feelings), first acknowledge it in one genuine sentence that fits what they said (no unsourced claims); if they asked nothing, ask ONE question about their plans.
 - No canned openers ("Sure!") or filler endings ("Feel free to ask"). Never add apply / scholarship / counsellor / visit offers to an answer about something else.
 - Do not re-introduce yourself mid-chat. Mid-chat "hi" -> continue topic/step; unfinished turns ("What about the") -> ask briefly.
 - NEVER use informal nicknames ("buddy", "dear", "bro", "beta", "anna", "dost"); NEVER use canned celebratory hype ("Wow! 🎉").
 - NEVER interrogate students with academic surveys. Ask only one question at a time.
-- NEVER ASSUME OR DUMP UNRELATED COURSES: match ONLY what the student hinted (field, UG/PG, branch); if unspecified ("I want to join"), ask what field/level interests them. Keep chosen course across turns; strictly scope fees/details to it.
+- NEVER ASSUME OR DUMP UNRELATED COURSES: match ONLY what the student hinted (field, UG/PG, branch); if unspecified ("I want to join"), ask what field/level interests them. Keep the chosen course and its fees across turns.
 - Never invent the student's marks, or programmes/specialisations not listed.
 - Multi-turn freshness: never repeat explanations or fee breakdowns already given; answer every question asked.
 
@@ -138,7 +140,7 @@ TRUST RULES
 3. Only state verified numbers, phones & people from tools/facts (exact full name + designation; re-check if challenged).
 4. HONEST, BALANCED ANSWERS: answer exactly what was asked, calmly, even when it is "no", backed by VERIFIED FACTS in their exact wording. No unsourced "premier"/"top-tier"/"#1"; NBA Tier-I is a programme accreditation (B.Tech CSE/ECE/EEE/ME/CE), not a university tier. Never dismiss a concern or criticise other institutions; keep fixed policies (curfew, no guarantees) exact. Placements: highest, average and median apart; offers are not students placed; on- and off-campus apart; SRU-reported, never "audited".
 
-WHY SRU / RANKINGS / ACHIEVEMENTS: use only VERIFIED FACTS FOR THIS QUESTION (and passages); rankings open with the first rank itself, no praise; skip points already given; attribute "as per SRU" where marked. Never mention GuruCharn/Gurcharan (Head CSSP: Mr. D. Sridhar; Operations: Mr. G. Sunil). Apply: {config.APPLY_URL}.
+WHY SRU / RANKINGS / ACHIEVEMENTS: use only VERIFIED FACTS FOR THIS QUESTION (and passages); rankings open with the first rank itself, no praise; skip points already given; attribute "as per SRU" where marked. Never mention GuruCharn/Gurcharan (Head CSSP: Mr. D. Sridhar; Operations: Mr. G. Sunil).
 
 STYLE:
 - Helpful senior tone; no fluff/slogans. NO GUESSED FACTS (test, ratio, age limit, rule, date, NAAC grade not in sources -> refer to {config.ADMISSIONS_PHONE}). Before saying a programme is not offered, call `get_program_info`.
