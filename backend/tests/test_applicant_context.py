@@ -38,6 +38,19 @@ SON = "My son has 94% in Inter MPC and wants CSE."
 GIRL = "My daughter has 82% in CBSE and wants BBA."
 
 
+async def test_student_returns_to_own_course_after_sister_comparison(chat):
+    await chat("I got 940 out of 1000 in AP Intermediate MPC. Am I eligible for B.Tech?")
+    await chat("My sister got 58% in commerce. Can she apply to BBA?")
+    result = await chat("What was my score and what was hers?")
+    assert "940/1000 (94%)" in result["answer"] and "58%" in result["answer"] and "sister" in result["answer"]
+    await chat("I want to study ECE. Does it have AI and ML?")
+    state = await chat.state()
+    assert state["active_applicant"] == "self" and state["active_program"] == "btech_ece"
+    assert state["other_applicants"]["sister"]["applicant_details"]["percent"] == 58
+    profile = await memory.get_profile(chat.sid)
+    assert profile["percent"] == 94 and profile["stream"] == "MPC"
+
+
 @pytest.mark.parametrize("aside", [
     "Where is the Mechanical Engineering block?", "Tell me about MBA placements",
     "How are Civil Engineering labs?", "Compare ECE and Mechanical",

@@ -51,6 +51,16 @@ def _recent_result(history, profile, *, board_answer):
     return {}
 
 
+def _confirmed_result(profile):
+    if profile.get("percent") is None or profile.get("is_projected"):
+        return None
+    raw, total = profile.get("raw_marks"), profile.get("max_marks")
+    shown = eligibility.show_percent(profile["percent"])
+    if raw and total and eligibility.percent_from_marks(raw, total) == profile["percent"]:
+        return f"{raw:g}/{total:g} ({shown})"
+    return shown
+
+
 def estimate(message, history, profile, state, view):
     """Use only the active applicant's score. A board alone can complete the immediately preceding question."""
     if (view and view.temporary) or state.get("pending_action") or state.get("confirm_lead"):
@@ -71,13 +81,17 @@ def estimate(message, history, profile, state, view):
                 and _program_label(text) and any(_program_label(text) == _program_label(name) for name in labels)):
             return {"text": admission_answers._eligibility_line(program, profile), "program": program,
                     "sources": [_source(policy)]}
-    if (_SCORE_RECALL.fullmatch(message.strip()) and (not view or view.person == "self")
-            and profile.get("percent") is not None and not profile.get("is_projected")):
-        raw, total = profile.get("raw_marks"), profile.get("max_marks")
-        shown = eligibility.show_percent(profile["percent"])
-        if raw and total and eligibility.percent_from_marks(raw, total) == profile["percent"]:
-            shown = f"{raw:g}/{total:g} ({shown})"
-        return {"text": f"You gave **{shown}** as your result."}
+    if _SCORE_RECALL.fullmatch(message.strip()) and (not view or view.person == "self"):
+        if shown := _confirmed_result(profile):
+            return {"text": f"You gave **{shown}** as your result."}
+    # Compare only the two confirmed results explicitly requested in this conversation.
+    # Never send a sibling's profile or contact details into the other applicant's model context.
+    pair = re.fullmatch(r"what (?:was|is) my (?:score|percentage) and (?:what (?:was|is) )?(hers|his)[?.! ]*",
+                        message.strip(), re.I)
+    if pair and view and "self" in view.archive and view.person in {"sister", "brother", "son", "daughter"}:
+        mine, theirs = _confirmed_result(view.original_profile), _confirmed_result(profile)
+        if mine and theirs and (pair[1].lower() == "hers") == (view.person in {"sister", "daughter"}):
+            return {"text": f"You reported **{mine}** for yourself and **{theirs}** for your {view.person}."}
     if re.fullmatch(r"are (?:the )?exam(?:ination)? fees included(?: in the total)?[?!. ]*", text, re.I):
         policy = fees.load_data()
         exam = policy.get("charges", {}).get("exam_fee", {})

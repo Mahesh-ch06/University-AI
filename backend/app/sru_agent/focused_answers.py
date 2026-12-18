@@ -517,6 +517,19 @@ def _visit_information(text: str) -> Reply | None:
 
 
 def _campus_followup(text: str, previous: str) -> Reply | None:
+    if re.fullmatch(r"(?:which|what) (?:campus )?(?:blocks|buildings) (?:have wheelchair access|"
+                    r"are wheelchair[- ]accessible)[?!. ]*", text):
+        return Reply("I don’t have a verified list of wheelchair-accessible buildings. Before travelling, "
+                     f"call or WhatsApp the campus visit team on **{config.CAMPUS_VISIT_PHONE}**. "
+                     "Give them the building and room so they can check the step-free route and lift access.",
+                     (_source(_VISITS, "Campus visit contact"),))
+    if re.fullmatch(r"(?:do you|does (?:sru|sr university)) (?:offer|provide|have) "
+                    r"(?:student |psychological )?counsell?ing(?: for (?:exam )?stress)?[?!. ]*", text):
+        support = " ".join(quick_facts._lines(_CAMPUS, "**Psychological Counselling**"))
+        if "Free, confidential" in support:
+            return Reply("Yes. SRU offers **free, confidential psychological counselling**. "
+                         "You can ask the student support team how to arrange a session for exam stress.",
+                         (_source(_CAMPUS, "Student support and psychological counselling"),))
     if re.fullmatch(r"where (?:can|could|do) (?:my |our )?(?:parents|visitors|family) stay"
                     r"(?: when they visit| on campus| overnight)?[?!. ]*", text):
         campus_map = "10_admissions_presentation_oct2026.md"

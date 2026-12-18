@@ -58,3 +58,11 @@ def test_hostel_questions_keep_their_scope():
     assert "can’t confirm a separate vegetarian mess" in veg.text
     stay = focused_answers.read("Where can my parents stay when they visit?", [], source="typed")
     assert "map lists a guest house" in stay.text and "can’t confirm overnight" in stay.text
+
+
+async def test_support_replies_avoid_unverified_access_and_contradictory_disclaimers(chat):
+    access = await chat("Which campus blocks have wheelchair access?")
+    assert "verified list" in access["answer"] and config.CAMPUS_VISIT_PHONE in access["answer"]
+    support = await chat("Do you offer student counselling for exam stress?")
+    assert "free, confidential" in support["answer"] and "verify" not in support["answer"]
+    assert chat.model.calls == 0 and support["sources"]
