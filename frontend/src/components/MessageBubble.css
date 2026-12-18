@@ -458,9 +458,22 @@
   white-space: nowrap;
 }
 
-@media (pointer: coarse) {
+.public-explore {
+  margin: 0 0 8px;
+  flex-wrap: wrap;
+}
+
+.suggestion-chips-list .suggestion-chip:focus-visible {
+  outline: 2px solid var(--sru-blue, #297de5);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse), (max-width: 480px) {
   .suggestion-chips-list .suggestion-chip {
-    min-height: 28px;
+    min-height: 44px;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
 

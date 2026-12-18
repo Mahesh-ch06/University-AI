@@ -515,7 +515,8 @@ async def _raw_history(session_id: str, conversation_id: str | None = None) -> l
     return history
 
 
-async def append_history(session_id: str, user_text: str, agent_text: str, conversation_id: str | None = None):
+async def append_history(session_id: str, user_text: str, agent_text: str, conversation_id: str | None = None,
+                         *, fee_invitation: bool = False):
     """Append history strictly scoped to the active conversation."""
     from . import applicants
     history = list(await _raw_history(session_id, conversation_id))
@@ -523,7 +524,11 @@ async def append_history(session_id: str, user_text: str, agent_text: str, conve
     tags = {"applicant": view.person} if view else {}
     if view and (view.scenario or view.clarify):
         tags["scenario"] = True
-    history += [{"role": "user", "text": user_text, **tags}, {"role": "model", "text": agent_text, **tags}]
+    answer = {"role": "model", "text": agent_text, **tags}
+    if fee_invitation:
+        # This turn alone can turn an unqualified "yes" into a first-year estimate.
+        answer["fee_invitation"] = True
+    history += [{"role": "user", "text": user_text, **tags}, answer]
     await _set(_history_key(session_id, conversation_id), history[-MAX_HISTORY:])
     await touch_active(session_id)
 

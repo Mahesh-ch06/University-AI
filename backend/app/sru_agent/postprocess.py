@@ -29,9 +29,9 @@ _COMPOUND_TRAILING_Q = re.compile(
 
 def strip_trailing_filler_question(text: str, *, keep_question: bool = False) -> str:
     """Remove confusing compound ('A or B?' / 'A and B?') trailing questions while keeping single clear questions."""
-    if not text or keep_question:
+    if not text:
         return text
-    cleaned = _COMPOUND_TRAILING_Q.sub("", text.rstrip()).rstrip()
+    cleaned = text if keep_question else _COMPOUND_TRAILING_Q.sub("", text.rstrip()).rstrip()
     cleaned = re.sub(r"^\s*(?:great|excellent|fantastic|wonderful) question[!.]\s+", "", cleaned, flags=re.I)
     cleaned = re.sub(r"\s+(?:would you like to know more|is there anything else (?:i can help (?:you )?with|you.d like to know)|"
                      r"do you have any other questions|anything else i can help (?:you )?with)\?\s*$", "", cleaned, flags=re.I)

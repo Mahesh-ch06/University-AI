@@ -111,6 +111,31 @@ test("a fee question asks the mobile number first; Not now closes the form and n
   expect(chat.puts.filter((p) => p?.phone)).toEqual([]);
 });
 
+for (const full of [false, true]) {
+  test("declining fees offers public topics without replay or a lead, full=" + full, async ({ page }) => {
+    await page.setViewportSize({ width: full ? 1280 : 360, height: 800 });
+    const chat = await open(page, { full });
+    await chat.ask(FEE_Q);
+    await page.getByRole("button", { name: "Not now" }).click();
+    const options = page.locator(".public-explore");
+    await expect(options.getByRole("button")).toHaveCount(2);
+    const action = options.getByRole("button", { name: "Placements & Careers" });
+    await expect(action).toBeVisible();
+    if (!full) {
+      const rect = await action.boundingBox();
+      expect(rect!.height).toBeGreaterThanOrEqual(44);
+      expect(rect!.x + rect!.width).toBeLessThanOrEqual(360);
+    }
+    await action.focus();
+    await page.keyboard.press("Enter");
+    await expect(options).toHaveCount(0);
+    await expect(page.getByText("Here is what I found about tell me about placements at sru.")).toBeVisible();
+    expect(chat.sent).toEqual([FEE_Q, "Tell me about placements at SRU"]);
+    expect(chat.puts).toEqual([]);
+    expect(chat.leads).toEqual([]);
+  });
+}
+
 test("with the mobile number the held fee question is sent again and answered", async ({ page }) => {
   const chat = await open(page, { name: "Kiran Rao" });
   await chat.ask(FEE_Q);

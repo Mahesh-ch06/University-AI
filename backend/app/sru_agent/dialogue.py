@@ -355,8 +355,8 @@ def _ask_program(intent: str, state: dict, name: str | None = None) -> dict:
 
 def _ask_branch(intent: str, state: dict) -> dict:
     state.update(step="branch", intent=intent, degree="btech")
-    text = ("Great! Which B.Tech branch are you interested in? For example, Computer Science (CSE, with AI & ML, "
-            "Data Science or Cyber Security specialisations), AI & Robotics, Electronics (ECE), EEE, Mechanical or Civil.")
+    text = ("Which B.Tech branch are you interested in? "
+            "Choose one below or type another, such as EEE or Civil.")
     return _ask(text, ["CSE", "AI & Robotics", "ECE", "Mechanical"], state)
 
 

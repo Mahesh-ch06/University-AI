@@ -181,7 +181,7 @@ def guide_summary(guide: Guide, message: str) -> str:
     active = guide.card["groups"][guide.card["initial"]]["items"][0]
     title, detail = active["title"], active["detail"]
     if title == "Room options":
-        return f"SRU lists **{detail}**. You can check furnishings, meals and safety below."
+        return f"You can choose from **{detail}**. Would you like to compare rooms or check the mess timings?"
     if "Security" in title and re.search("medical|emergency|ambulance", message, re.I):
         medical = next((row for group in guide.card["groups"] for row in group["items"]
                         if "Medical Support" in row["title"]), None)
@@ -302,7 +302,7 @@ def read(message: str, state: dict, *, mixed_fees: bool = False) -> Guide | None
     subject = re.sub(r"\b(?:visit|visiting|visits)\b", "", text) if hiring and not _PERSONAL_VISIT.search(text) else text
     focused = not (_OTHER.search(subject) or (housing and (placement or hiring)) or
                    re.search(r"\b(?:compare|versus|vs|and also|as well as)\b", text))
-    if housing and (infra or re.fullmatch(r"(?:(?:about|tell me about|how (?:is|are)) )?(?:the )?hostels?[?.! ]*", text) or re.fullmatch(
+    if housing and (infra or re.fullmatch(r"(?:(?:what about|about|tell me about|how (?:is|are)) )?(?:the )?hostels?[?.! ]*", text) or re.fullmatch(
             r"(?:i want |show me )?hostel details[?.! ]*", text)):
         return _housing(text, focused and not mixed_fees)
     if housing:

@@ -106,11 +106,11 @@ def format_counsellor_assessment(fee_res: dict, details: dict) -> str:
     seed = f"{prog_name}{pct}{pct_waiver}"
     if pct_waiver > 0:
         heads = [
-            f"With {shown_score}, you get a **{pct_waiver}% scholarship** on {prog_name}.",
-            f"{shown_score} puts you in the **{pct_waiver}% scholarship** slab for {prog_name}.",
-            f"Good news: {shown_score} qualifies for a **{pct_waiver}% scholarship** on {prog_name}.",
+            f"With {shown_score}, you could receive a **{pct_waiver}% scholarship** on {prog_name} tuition.",
+            f"Your {shown_score} puts you in the **{pct_waiver}% scholarship** band for {prog_name}.",
+            f"For {prog_name}, your {shown_score} gives an estimated **{pct_waiver}% scholarship**.",
         ]
-        tuition = f"Tuition comes to **{net_tuition}/year** instead of {orig_tuition} (you save {savings} a year)."
+        tuition = f"That brings first-year tuition from {orig_tuition} to **{net_tuition}/year**, a saving of {savings}."
     else:
         heads = [
             f"With {shown_score}, {prog_name} is at the standard fee (no merit slab applies).",

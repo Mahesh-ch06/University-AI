@@ -169,6 +169,19 @@ def fallback(message, profile, state, view, fee, *, repeated=False, previous_ans
     if step := _explore(message, state, profile):
         return step
     text = understood(message)
+    if re.fullmatch(r"(?:(?:how|what) about |tell me about )?(?:the )?(?:bus(?:es)?|transport)[?.! ]*", text, re.I):
+        from . import fact_service
+        transport = fact_service.get_fact("fact.campus.transport")
+        if transport and fact_service._is_active(transport) and transport.statement:
+            routes = transport.statement.partition(". ")[0]
+            return f"{routes}. Which area would you be travelling from?"
+    if re.fullmatch(r"(?:i (?:want|need)|how (?:do|can) i (?:get|apply for)|tell me about) "
+                    r"(?:an? )?(?:education |student )?loan[?.! ]*", text, re.I):
+        from . import fact_service
+        scheme = fact_service.get_fact(education_loans.PM_FACT)
+        if scheme and fact_service._is_active(scheme) and "PM-Vidyalaxmi" in scheme.statement:
+            return ("You can explore an education loan through **PM-Vidyalaxmi**. The bank decides approval. "
+                    "Would you like to check the eligibility rules or the documents you’ll need?")
     if _VISIT.search(text) and not (_MONEY.search(text) or _UNRELATED.search(text)):
         return _visit_line(text)
     if fee and _MONEY.search(text):
@@ -182,11 +195,40 @@ def fallback(message, profile, state, view, fee, *, repeated=False, previous_ans
             return f"First-year tuition for {fee['program']} is **{amount}**{detail}."
     named = fees.find_program(text)
     program = (view.named if view else None) or named or state.get("active_program")
+    if re.fullmatch(r"(?:what (?:are|is) (?:the )?)?admission (?:requirements?|criteria|eligibility)[ ?.]*", text, re.I):
+        if program in fees.load_data()["programs"]:
+            return _eligibility_line(program, profile)
+        from . import fact_service
+        route = fact_service.get_fact("fact.admissions.routes_and_entrance")
+        if route and fact_service._is_active(route) and route.statement:
+            return route.statement.partition(". ")[0] + ".\n\nWhich programme should I check for you?"
+    if re.fullmatch(r"(?:do i (?:have|need) to|should i|must i) pay (?:now|today)[ ?.]*", text, re.I):
+        return ("I can’t confirm a payment deadline from this chat. Check the due date in your official notice "
+                "before paying.\n\nAre you asking about an application payment or a tuition instalment?")
+    waiting = (state.get("fee_intake") or {}).get("waiting_for")
+    if waiting and re.fullmatch(r"(?:what(?:’s|'s| is| happens) next|next step|no (?:special concessions?|hostel))[ ?.]*", text, re.I):
+        if waiting == "stream" and "subjects affect eligibility" in previous_answer:
+            return ("We can leave the extras aside. For the academic check, was your group MPC, BiPC or another combination?")
+        return {
+            "stream": "Your subjects affect eligibility. Which group did you study in Class 12?",
+            "board": "I need your school board to check the applicable merit bands. Which board did you study under?",
+            "stage": "Are you still studying or do you have your final Class 12 result?",
+            "marks": "What score should I use for the estimate? You can give a percentage or marks out of the total.",
+        }.get(waiting, "")
     if program in fees.load_data()["programs"] and fees.is_pg_program(program) and re.fullmatch(
             r"(?:what if |what about )?(?:(?:my|his|her) )?(?:(?:tg|ap)[ -]?)?(?:eapcet|eamcet) rank(?: is)? [\d,]+[?.! ]*",
             message.strip(), re.I):
         return (f"The merit scholarship for **{fees.short_name(program)}** uses the qualifying degree percentage. "
                 "An entrance rank alone can’t determine it. What was the graduation percentage?")
+    if named and not (view and view.temporary) and not _MONEY.search(text):
+        from . import followups
+        change = re.fullmatch(r"(?:actually[ ,]+)?(?:i want|i prefer|we meant|switch to|change to|i meant) "
+                              r"(.+?)(?: instead)?[?.! ]*", message.strip(), re.I)
+        if change and followups._only_names_a_programme(change[1]):
+            label = fees.short_name(named)
+            if profile.get("percent") is not None and not fees.is_pg_program(named) and not profile.get("is_projected"):
+                return f"Let’s look at **{label}**. " + _eligibility_line(named, profile)
+            return f"Let’s look at **{label}**. Would you like to start with eligibility or the curriculum?"
     if (named and state.get("active_topic") in ("fee", "fee_personal") and
             re.fullmatch(r"(?:actually[ ,]+)?(?:he wants|she wants|i want|we meant|switch to) [a-z. ]+[?.! ]*",
                          message.strip(), re.I) and not _UNRELATED.search(text) and not _MONEY.search(text)):

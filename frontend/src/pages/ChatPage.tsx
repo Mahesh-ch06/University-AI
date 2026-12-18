@@ -204,6 +204,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   const [leadFormReason, setLeadFormReason] = useState<string | null>(null);
   // Only an explicit contact request can pause a question. The greeting is optional.
   const [showNamePrompt, setShowNamePrompt] = useState(false);
+  const [showPublicChoices, setShowPublicChoices] = useState(false);
   const [phoneSaved, setPhoneSaved] = useState(false);
   const detailsFormOpen = showInlineLeadForm;
   const [pendingQuestion, setPendingQuestion] = useState<string | null>(null);
@@ -290,6 +291,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
 
   // "Not now" on the fee contact step: the form closes and the held (fee) question is dropped (docs/85).
   const handleLeadFormSkip = () => {
+    setShowPublicChoices(leadFormReason === "fee");
     setShowInlineLeadForm(false);
     setLeadFormReason(null);
     pendingQuestionRef.current = null;
@@ -324,6 +326,15 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     <ChatLeadForm key="intro" mode="name" onComplete={dismissNamePrompt} onSkip={dismissNamePrompt} />
   ) : phoneSaved ? (
     <div className="chat-lead-form" role="status">Mobile number saved.</div>
+  ) : showPublicChoices ? (
+    <div className="suggestion-chips-list public-explore" role="group" aria-label={t("welcome.quick_start")}>
+      {WELCOME_QUICK_ACTIONS.filter(({ id }) => id === "explore_programs" || id === "placements").map(tile => (
+        <button key={tile.id} type="button" className="suggestion-chip"
+          onClick={() => handleSendMessage(tile.prompt, undefined, "button")}>
+          {tile.title}
+        </button>
+      ))}
+    </div>
   ) : null;
 
   const [isLoading, setIsLoading] = useState(false);
@@ -996,6 +1007,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
                                     reason: string | null = null) {
     const local = readStudentDetails();
     const showForm = () => {
+      setShowPublicChoices(false);
       contactResentRef.current = null;
       setLeadFormReason(reason);
       // A voluntary profile save completes here. Only held questions need replay.
@@ -1029,6 +1041,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   ) {
     if (inFlightSendRef.current) return;
     setPhoneSaved(false);
+    setShowPublicChoices(false);
     setShowNamePrompt(false);
     inFlightSendRef.current = true;
     isLoadingRef.current = true;
@@ -1370,6 +1383,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     setError(null);
     setShowInlineLeadForm(false);
     setPhoneSaved(false);
+    setShowPublicChoices(false);
     setShowNamePrompt(false);
     pendingQuestionRef.current = null;
     setPendingQuestion(null);

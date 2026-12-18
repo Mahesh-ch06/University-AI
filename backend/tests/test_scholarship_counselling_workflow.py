@@ -50,7 +50,7 @@ def test_counsellor_marks_out_of_1000_never_ask_board_or_status():
     assert res["state"]["waiting_for"] == "stream"          # only the 10+2 group is left (B.Tech needs MPC)
     assert [c["type"] for c in res["cards"]] == ["counsellor_choice"]
     assert "which board" not in res["text"].lower() and "intermediate right now" not in res["text"].lower()
-    assert "Noted: 900/1000 (90%), Telangana / AP State Board" in res["text"]   # what it used, said once
+    assert "I’ll use 900/1000 (90%), Telangana / AP State Board" in res["text"]   # what it used, said once
     assert "Step 4 of 4" in res["text"]
 
 

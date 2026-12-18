@@ -10,7 +10,7 @@ from . import config, names
 
 # Change this whenever the wording below changes, so a chat log can be matched to the prompt
 # that produced it (AGENTS.md rule 13: prompts are versioned).
-PROMPT_VERSION = "2026-12-18.2"  # Scannable answers and grounded follow-ups.
+PROMPT_VERSION = "2026-12-18.3"  # Personal guidance across generated and calculated replies.
 
 _HIDDEN_PROFILE_KEYS = ("phone_saved", "last_lead_id", "last_lead_key", "last_lead_type", "last_fee",
                        # details from an EARLIER conversation: never used unless the student asks to reuse them
@@ -22,10 +22,10 @@ _HIDDEN_PROFILE_KEYS = ("phone_saved", "last_lead_id", "last_lead_key", "last_le
 
 # Tone only: the SHAPE of an answer follows its content (see FORMAT), never a fixed template.
 _STYLES = """  * 1 = DIRECT: straight to the point.
-  * 2 = FRIENDLY SENIOR: warm and casual, at most one light emoji.
+  * 2 = FRIENDLY SENIOR: warm, professional and conversational.
   * 3 = PRACTICAL: lead with what the student can do next.
   * 4 = EXAMPLE-LED: explain through the student's own numbers or situation.
-  * 5 = Q&A: lead with what most students ask about this.
+  * 5 = Q&A: resolve the student's actual uncertainty.
   * 6 = COUNSELLOR: calm and reassuring; answer first, then the worry behind the question (no emojis)."""
 
 _PERSONA_GUIDES = {
@@ -33,8 +33,8 @@ _PERSONA_GUIDES = {
         "THE USER IS A PARENT: acknowledge the specific worry. Relate verified facts about campus safety, hostels, costs or outcomes to their child. "
         "Separate typical outcomes from exceptional ones. Never promise absolute safety."
     ),
-    "in_a_hurry": "THE USER IS IN A HURRY: Ultra-crisp (20-50 words). Key figures straight away in 1-2 brief sentences or clean bullets.",
-    "casual": "THE USER IS CASUAL: Warm, friendly, relaxed senior tone. Keep it crisp (40-70 words).",
+    "in_a_hurry": "THE USER IS IN A HURRY: Keep it short. Key figures straight away in 1-2 brief sentences or clean bullets.",
+    "casual": "THE USER IS CASUAL: Warm, friendly, relaxed senior tone. Keep it crisp.",
     "confused": "THE USER IS CONFUSED: Calm, reassuring, and scannable. Give 2-3 clear pathways as bullets '**Option:** who it suits', then ask ONE simple question to narrow down their preference.",
     "current_student": "THE USER IS A CURRENT SRU STUDENT: help with academics, exams, rules, labs, library and campus services. Never pitch admissions, fees or scholarships to them.",
     "prospective_student": "THE USER IS A PROSPECTIVE APPLICANT: answer what they asked (curriculum, standing, placements); when they ask how to join, give the next admission step (eligibility / scholarship check or https://admission.sru.edu.in/).",
@@ -177,10 +177,9 @@ def build_dynamic_suffix(
         else:
             name_instruction = (
                 f"STUDENT'S NAME: {student_name}.\n"
-                f"- CONTEXTUAL NAME USAGE: Use the name rarely (greeting, a result about the student); never in two replies in a row, never in routine answers.\n"
-                f"  * Use when: greeting, welcoming, congratulating, offering personalised guidance, or adding genuine warmth.\n"
-                f"  * Avoid when: routine factual answers, technical explanations, short follow-ups, or consecutive messages.\n"
-                f"  * Never force name just for personalisation. Core principle: make user feel recognized, not read from a profile."
+                "- CONTEXTUAL NAME USAGE: Use their first name naturally in a greeting, when congratulating them "
+                "or explaining a personal result. Avoid routine factual answers, short follow-ups or consecutive messages. "
+                "Connect advice to their goal to make user feel recognized. A parent's name belongs to the parent."
             )
     elif profile.get("name_on_file"):
         name_instruction = (f"STUDENT'S NAME ON FILE (for callback / visit requests only; do not address them by it): "

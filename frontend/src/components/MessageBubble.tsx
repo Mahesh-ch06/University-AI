@@ -159,7 +159,7 @@ function MessageBubble({
       return { mainText: displayContent, followupText: null };
     }
     // Check if last paragraph ends with '?' or starts with a typical follow-up invitation
-    const isQuestion = lastPara.endsWith("?");
+    const isQuestion = /[?？؟]$/.test(lastPara);
     const isCallToAction = /^(would you|do you|if you|let me know|feel free|shall i|should i|can i|want me to|could i|reach out to)\b/i.test(lastPara);
 
     if (isQuestion || isCallToAction) {

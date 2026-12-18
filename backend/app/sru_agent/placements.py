@@ -202,7 +202,7 @@ def _missing_metrics(text: str, active: bool, program: str | None) -> str:
             "Ask the placement cell for the report for your graduating batch.")
 
 
-def selection(message: str, state: dict, history: list) -> Reply | None:
+def selection(message: str, state: dict, history: list, *, button: bool = False) -> Reply | None:
     """Resolve short selections after the contact and applicant checks."""
     from . import comparisons, followups
 
@@ -234,7 +234,7 @@ def selection(message: str, state: dict, history: list) -> Reply | None:
     branch = picking and followups._only_names_a_programme(message) and not comparisons.extract_targets(message)
     source = (_source(_PRESENTATION, "SRU October 2026 admissions presentation"),)
     if key and (branch or (picking and message in branch_options(state.get("active_level")))
-                or (programme_menu and state["dialogue"].get("catalogue_pick") and text == "placements")):
+                or (programme_menu and (button or state["dialogue"].get("catalogue_pick")) and text == "placements")):
         return Reply(_branch_summary(key) + f"\n\nWould you like to explore internships or placement preparation for {label}?",
                      source, chips=("Internships", "Placement training"))
     if not active:
