@@ -12,9 +12,9 @@ const SHOTS = process.env.MOBILE_SHOTS || "";
 test.use({ isMobile: true, hasTouch: true, ...(SHOTS ? { deviceScaleFactor: 2, reducedMotion: "reduce" as const } : {}) });
 
 // docs/85: a fee question before the mobile number gets the contact form (asked by the server, reason "fee")
-const FEE_GATE = sseAnswer("Happy to help with the fees! Please add your name and 10-digit mobile number in the form "
+const FEE_GATE = sseAnswer("Happy to help with the fees! Please add your 10-digit mobile number in the form "
   + "below, and I'll share the fee details right after.",
-  { cards: [{ type: "contact_details_form", missing: ["name", "phone"], reason: "fee" }] });
+  { cards: [{ type: "contact_details_form", missing: ["phone"], reason: "fee" }] });
 
 async function openWidget(page: Page, width: number, dark: boolean) {
   await page.setViewportSize({ width, height: 760 });
@@ -69,7 +69,7 @@ for (const width of [320, 360, 375, 390, 430]) {
       // a fee question before the mobile number: the contact form and the waiting input must fit as well
       await page.getByRole("textbox", { name: "Ask SRU Buddy" }).fill("What is the B.Tech fee?");
       await page.getByRole("textbox", { name: "Ask SRU Buddy" }).press("Enter");
-      await expect(page.getByRole("heading", { name: "What can I call you?" }).first()).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Your mobile number" }).first()).toBeVisible();
       await expect(page.getByRole("textbox", { name: "Ask SRU Buddy" })).toHaveAttribute("placeholder", "Add your number above, or tap Not now");
       expect(await layoutProblems(page)).toEqual([]);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/lead-form-${name}.png` });

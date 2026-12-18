@@ -201,7 +201,8 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   const [messages, setMessages] = useState<MessageData[]>(() => [getInitialWelcomeMessage(sessionId)]);
   const [showInlineLeadForm, setShowInlineLeadForm] = useState<boolean>(false);
   const [leadFormReason, setLeadFormReason] = useState<string | null>(null);
-  // A chat can continue without registration, including after older builds saved a name prompt.
+  // Only an explicit contact request can pause a question. The greeting is optional.
+  const [showNamePrompt, setShowNamePrompt] = useState(false);
   const detailsFormOpen = showInlineLeadForm;
   const [pendingQuestion, setPendingQuestion] = useState<string | null>(null);
   const pendingQuestionRef = useRef<string | null>(null);
@@ -285,7 +286,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     } catch {}
   };
 
-  // "Not now" on either fee contact step: the form closes and the held (fee) question is dropped (docs/85).
+  // "Not now" on the fee contact step: the form closes and the held (fee) question is dropped (docs/85).
   const handleLeadFormSkip = () => {
     setShowInlineLeadForm(false);
     setLeadFormReason(null);
@@ -308,6 +309,14 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
       executeSendMessage(q, true, undefined, pendingSourceRef.current, action);
     }
   };
+
+  const dismissNamePrompt = () => setShowNamePrompt(false);
+  const contactPrompt = showInlineLeadForm ? (
+    <ChatLeadForm key="contact" onComplete={handleLeadFormComplete} pendingQuestion={pendingQuestion}
+      reason={leadFormReason} onSkip={handleLeadFormSkip} />
+  ) : showNamePrompt ? (
+    <ChatLeadForm key="intro" mode="name" onComplete={dismissNamePrompt} onSkip={dismissNamePrompt} />
+  ) : null;
 
   const [isLoading, setIsLoading] = useState(false);
   const [activeToolStatus, setActiveToolStatus] = useState<string | null>(null);
@@ -971,7 +980,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   }
 
   /**
-   * docs/85: the server asked for the name and number (a contact_details_form card): details are entered in the
+   * The server requested contact details (only a mobile for fees). Details are entered in the
    * contact form, never typed in the chat. When this browser already holds them (the server lost them, e.g. an
    * earlier save failed), they are saved again and the question is sent again once, with no form at all.
    */
@@ -993,7 +1002,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
       return;
     }
     contactResentRef.current = question;
-    saveStudentDetails(sessionIdRef.current, { name: local?.name || undefined, phone: local?.phone || "" })
+    saveStudentDetails(sessionIdRef.current, { name: reason === "fee" ? undefined : local?.name, phone: local?.phone || "" })
       .then(() => {
         setMessages((prev) => prev.filter((m) => m.id !== gateMsgId));
         window.setTimeout(() => void executeSendMessage(question, true, undefined, source), 0);
@@ -1009,6 +1018,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     action: MessageAction = {}
   ) {
     if (inFlightSendRef.current) return;
+    setShowNamePrompt(false);
     inFlightSendRef.current = true;
     isLoadingRef.current = true;
     const sendToken = {};
@@ -1260,6 +1270,19 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
           handleContactFormRequest(text, source, data.message_id || assistantMsgId, contactCard.reason || null);
         } else {
           contactResentRef.current = null;
+          // Count finished replies, never the welcome, a restored transcript, an edit,
+          // or the automatic replay after a contact form. Ask once per tab/session.
+          if (!skipAppendUserMsg && !action.editOf && !isReplayingRef.current &&
+              (data.answer || accumulatedContent).trim() && !readStudentDetails()?.name && !data.profile?.name) {
+            const key = "sru_intro:" + sessionIdRef.current;
+            const progress = safeSession.getItem(key);
+            const busy = finalCards.some(c => /^(?:counsellor_|fee_|calculate_fee|.*_form$)/.test(c.type || ""));
+            if (!progress) safeSession.setItem(key, "one");
+            else if (progress === "one" && !busy && !feeCard) {
+              safeSession.setItem(key, "offered");
+              setShowNamePrompt(true);
+            }
+          }
         }
       },
       onError: (err) => {
@@ -1329,6 +1352,8 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     setVisibleMessageCount(MESSAGE_RENDER_WINDOW);
     setError(null);
     setShowInlineLeadForm(false);
+    setShowNamePrompt(false);
+    pendingQuestionRef.current = null;
     setPendingQuestion(null);
     setResumeDivider(null);
     setReplyTarget(null);
@@ -1584,10 +1609,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
               />
             )}
 
-            {showInlineLeadForm ? (
-              <ChatLeadForm onComplete={handleLeadFormComplete} pendingQuestion={pendingQuestion}
-                reason={leadFormReason} onSkip={handleLeadFormSkip} />
-            ) : null}
+            {contactPrompt}
 
             {isLoading && !messages.some((m) => m.id === streamingMsgId && m.content && m.content.trim().length > 0) && (
               <div className="message-bubble-row assistant sru-thinking-bubble-row">
@@ -2109,10 +2131,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
                   />
                 )}
 
-                {showInlineLeadForm ? (
-                  <ChatLeadForm onComplete={handleLeadFormComplete} pendingQuestion={pendingQuestion}
-                    reason={leadFormReason} onSkip={handleLeadFormSkip} />
-                ) : null}
+                {contactPrompt}
 
                 {isLoading && !messages.some((m) => m.id === streamingMsgId && m.content && m.content.trim().length > 0) && (
                   <div className="message-bubble-row assistant sru-thinking-bubble-row">

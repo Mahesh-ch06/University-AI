@@ -9,16 +9,12 @@ import { safeSession } from "../utils/safeStorage";
 interface Props {
   onComplete: () => void;
   pendingQuestion?: string | null;
-  /** "name": only "What can I call you?" (asked by the chat after a couple of answers; no skip, docs/85).
-   *  "contact" (default): the name when it is missing, then the 10-digit mobile number. */
+  /** The optional introduction never advances to a phone field. */
   mode?: "name" | "contact";
   /** Why the server asked ("fee": a fee question waits for the number). */
   reason?: string | null;
-  /** "Not now" on the mobile number step: closes the form; the held question is dropped. */
+  /** Dismiss the introduction or drop a held contact request. */
   onSkip?: () => void;
-  /** Name card: goes up each time the student taps or sends something while it is open. The card comes into view
-   *  and says the question will be answered right after the name (15 Dec 2026). */
-  nudge?: number;
 }
 
 export function detectProgramInterest(text?: string | null): string | undefined {
@@ -98,12 +94,13 @@ export function detectProgramInterest(text?: string | null): string | undefined 
   return undefined;
 }
 
-export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "contact", reason, onSkip, nudge = 0 }: Props) {
+export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "contact", reason, onSkip }: Props) {
   const existing = readStudentDetails();
   const initialName = existing?.name?.trim() || "";
   const initialHasName = Boolean(initialName.length >= 2);
 
-  const [step, setStep] = useState<1 | 2>(mode === "name" || !initialHasName ? 1 : 2);
+  const phoneOnly = reason === "fee";
+  const [step, setStep] = useState<1 | 2>(phoneOnly || (mode === "contact" && initialHasName) ? 2 : 1);
   const [name, setName] = useState(initialName);
   const [phone, setPhone] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -112,25 +109,12 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
   const firstName = name.trim().split(/\s+/)[0] || "";
   const nameInputRef = useRef<HTMLInputElement>(null);
   const phoneInputRef = useRef<HTMLInputElement>(null);
-  const sectionRef = useRef<HTMLElement>(null);
-
-  // A tap held while the name card is open: bring the card into view and put the cursor in the name box.
   useEffect(() => {
-    if (!nudge) return;
-    const frame = window.requestAnimationFrame(() => {
-      sectionRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-      nameInputRef.current?.focus({ preventScroll: true });
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [nudge]);
-
-  useEffect(() => {
-    if (step === 1) {
-      nameInputRef.current?.focus();
-    } else {
-      phoneInputRef.current?.focus();
-    }
-  }, [step]);
+    // An invitation after a reply must not steal the composer focus or open a mobile keyboard.
+    if (mode === "name") return;
+    if (step === 1) nameInputRef.current?.focus();
+    else phoneInputRef.current?.focus();
+  }, [mode, step]);
 
   const handleStep1Submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -168,7 +152,7 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
     const rawP = phone.replace(/\D/g, "").slice(0, 10);
     const validPhone = cleanPhone(rawP);
 
-    if (!cleanN || cleanN.length < 2) {
+    if (!phoneOnly && (!cleanN || cleanN.length < 2)) {
       setStep(1);
       setError("Please enter your name first.");
       return;
@@ -185,10 +169,15 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
     try {
       const detectedProgram = detectProgramInterest(pendingQuestion);
       await saveStudentDetails(getSessionId(), {
-        name: cleanN,
+        ...(phoneOnly ? {} : { name: cleanN }),
         phone: validPhone,
         program_interest: detectedProgram,
       });
+      // A fee lookup is not consent to a callback. Never make up a name for a lead.
+      if (phoneOnly) {
+        onComplete();
+        return;
+      }
       const activeConv = safeSession.getItem("sru_active_conv_id");
       try {
         await createLead({
@@ -209,7 +198,7 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
       onComplete();
     } catch (err) {
       const text = err instanceof Error ? err.message : "Could not save details. Please try again.";
-      if (/\bname\b/i.test(text)) setStep(1);   // the server refused the name (docs/80): back to that field
+      if (!phoneOnly && /\bname\b/i.test(text)) setStep(1);   // the server refused the name (docs/80): back to that field
       setError(text);
     } finally {
       setIsSubmitting(false);
@@ -217,7 +206,7 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
   };
 
   return (
-    <section ref={sectionRef} className="chat-lead-form card-animate" aria-label={mode === "name" ? "Your name" : "Student details"}>
+    <section className="chat-lead-form card-animate" aria-label={mode === "name" ? "Your name" : "Student details"}>
       {step === 1 ? (
         <form onSubmit={handleStep1Submit} className="chat-lead-step">
           <div className="chat-lead-form-heading">
@@ -225,16 +214,9 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
               <UserIcon size={20} color="#0055a4" />
             </span>
             <div>
-              <h2>What can I call you?</h2>
-              <p>
-                {mode === "name" && (nudge > 0 || pendingQuestion)
-                  ? "Tell me your name, and I'll answer your question right after."
-                  : mode === "name"
-                  ? "I'd love to know your name, so I can help you better."
-                  : reason === "fee"
-                    ? "Fee and scholarship estimates need a name and mobile number. You can skip this and keep chatting."
-                    : "Please share your name, so I can help you better."}
-              </p>
+              <h2>{mode === "name" ? "Hey there! What can I call you?" : "What can I call you?"}</h2>
+              <p>{mode === "name" ? "Share your name if you’d like, or just keep chatting."
+                : "Please share your name, so I can help you better."}</p>
             </div>
           </div>
 
@@ -248,6 +230,7 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
                 setName(e.target.value);
                 setError(null);
               }}
+              maxLength={80}
               placeholder="Enter your name"
               autoComplete="name"
               required
@@ -258,9 +241,9 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
 
           <div className="chat-lead-form-actions">
             <button type="submit" className="chat-lead-submit-btn" disabled={isSubmitting}>
-              {isSubmitting ? "Saving..." : "Continue →"}
+              {isSubmitting ? "Saving..." : mode === "name" ? "Save name" : "Continue →"}
             </button>
-            {reason === "fee" && onSkip && (
+            {mode === "name" && onSkip && (
               <button type="button" className="chat-lead-back-btn" onClick={onSkip} disabled={isSubmitting}>
                 Not now
               </button>
@@ -277,7 +260,7 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
               <h2>{firstName ? `Thanks, ${firstName}! ` : ""}Your mobile number</h2>
               <p className="chat-lead-tagline">
                 {reason === "fee"
-                  ? "Fee details are shared once your mobile number is added. I'll show them right after."
+                  ? "I’ll show your fee details after you add your number. This won’t request a call."
                   : "If chat is disconnected, we will connect you again."}
               </p>
             </div>
@@ -313,7 +296,7 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
                 Not now
               </button>
             )}
-            {!initialHasName && (
+            {!phoneOnly && !initialHasName && (
               <button
                 type="button"
                 className="chat-lead-back-btn"

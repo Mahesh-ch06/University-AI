@@ -1,12 +1,16 @@
 # Dialogue checks and guidance buttons
 
-17 December 2026
+Updated 18 December 2026
 
 ## What a student sees
 
 The app and embedded widget use the same greeting for both initial and reset chats. The short introduction follows the selected language. The invitation shows English, తెలుగు and हिंदी in their own scripts. Quick Start and the existing avatar stay in place.
 
-**Ask SRU Buddy** opens the same chat as the SRU logo on the website and embedded launcher. Neither requests registration. The previous mandatory name prompt after two answers has been retired, including for returning tabs. A cached launcher cannot trigger the old registration modal. In strict mode, viewing fees and scholarship amounts requires a mobile number on file. **Not now** is available before entering a name and again at the mobile step. Declining returns to general chat without disclosing the amount. The optional policy permits anonymous estimates. Value-first access remains limited to public tuition. Callbacks and visits still require the usual contact and consent steps. The opt-in application demo uses **Preview application** and **Start application**. It remains a preview. Changing the labels does not enable CRM writes, payments or an application discount.
+**Ask SRU Buddy** opens the same chat as the SRU logo on the website and embedded launcher. Neither requests registration. A cached launcher cannot trigger the old registration modal.
+
+After two completed answers, a student without a saved name sees **Hey there! What can I call you?** with one name field. **Save name**, **Not now** or simply asking the next question closes it. The invitation never takes keyboard focus or pauses chat. It appears once per tab and session. Welcome messages, restored history, edits and automatic retries do not count. If another form or a fee card is on screen, the invitation waits for an ordinary reply.
+
+In strict mode, fees and scholarship amounts require only a mobile number, even on the first question. A saved number works without a name. Submitting a valid number resumes the original question without creating a callback request. **Not now** drops the question and returns to general chat without disclosing the amount. The optional policy permits anonymous estimates. Value-first access remains limited to public tuition. Callbacks and visits still require the usual contact and consent steps. The opt-in application demo uses **Preview application** and **Start application**. It remains a preview. Changing the labels does not enable CRM writes, payments or an application discount.
 
 ## Scholarship questions and evidence
 
