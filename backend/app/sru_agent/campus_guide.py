@@ -202,7 +202,7 @@ def read(message: str, state: dict, *, mixed_fees: bool = False) -> Guide | None
         if re.search(
             r"\b(?:how many|number of|count of) (?:\w+ ){0,2}(?:recruiters?|companies|firms|employers?|offers?)\b"
             r"|\b(?:20\d\d|gpa|cgpa|backlogs?|requirements?|process|cutoff|eligib\w*|criteria|drive rules|attendance|"
-            r"training|internships?|guarantee\w*|offer counts?|median|average|analytics|did not|didn't|not hire|"
+            r"training|internships?|guarantee\w*|definitely|assur\w*|batches|offer counts?|median|average|analytics|did not|didn't|not hire|"
             r"never hired|did .+ hire|does .+ hire|last year|this year|previous year)\b", text
         ) or fees.find_program(text):
             return None
@@ -252,6 +252,36 @@ def for_chat(message: str, state: dict, *, typed: bool, mixed_fees: bool) -> Gui
                        card={**guide.card, "campus_visit": contact}, focused=False)
     return Guide("campus_visit", info, note, {"type": "campus_visit_contact", **contact}, False,
                  ("How to reach the campus", "Virtual tour", "Ask admissions to call me"))
+
+
+def study_evidence(message: str, active_program: str | None, previous: str) -> str:
+    """Give short skills and research follow-ups the relevant source, even across a topic change."""
+    text = message.casefold().strip(" ?.!")
+    if re.fullmatch(r"(?:(?:what about|tell me about) )?(?:technical|corporate|soft|coding) skills?", text):
+        extracts = []
+        training = quick_facts._lines(_CAREER, "skill development trainings", "coding assessments")
+        if training:
+            extracts.append(_passage_block("Placement training", _CAREER, "\n".join(training)))
+        if active_program in {"mca", "mba", "mtech"}:
+            curriculum = "06_curricula_and_course_structures.md"
+            courses = quick_facts._lines(curriculum, f"**{fees.short_name(active_program)} R23**")
+            if courses:
+                extracts.append(_passage_block("Programme curriculum", curriculum, "\n".join(courses)))
+        return "\n".join(extracts)
+    research = "03_phd_and_research_regulations.md"
+    if re.search(r"\b(?:assistantships?|fellowships?)\b", text) or (
+            re.search(r"\beligib\w*\b.*\b(?:this|that|it)\b", text)
+            and re.search(r"\b(?:assistantships?|fellowships?)\b", previous, re.I)):
+        lines = quick_facts._lines(research, "competitive monthly", "per month", "**Tenure**", "hours per week",
+                                  "student teaching feedback", "monthly progress report")
+        if lines:
+            return _passage_block("Competitive full-time Ph.D. assistantships", research, "\n".join(lines))
+    if re.search(r"\b(?:ph\.?\s*d|doctoral|doctorate)\b", text) and re.search(
+            r"eligib|master|degree|qualif|marks|%", text):
+        lines = quick_facts._lines(research, "Pathway**", "**Relaxation**")
+        if lines:
+            return _passage_block("Ph.D. entry requirements", research, "\n".join(lines))
+    return ""
 
 
 def average_evidence(message: str, active_topic: str | None) -> str:

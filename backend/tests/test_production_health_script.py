@@ -89,11 +89,13 @@ def test_cors_that_refuses_the_website_fails(server):
 
 def test_a_csp_without_the_backend_fails(server):
     """The Dec 2026 outage: the website's policy allowed only the old backend."""
-    STATE["csp"] = "default-src 'self'; connect-src 'self' https://university-ai-1-fby4.onrender.com"
-    result = ph.check_csp(server, "https://university-ai-luwe.onrender.com", timeout=5)
+    # Exercise the whole report against two loopback origins, including health and CORS.
+    backend = server.replace("127.0.0.1", "localhost")
+    STATE["csp"] = "default-src 'self'; connect-src 'self' https://old.example.invalid"
+    result = ph.check_csp(server, backend, timeout=5)
     assert not result.ok and "redeploy the website" in result.detail
-    report = ph.run("https://university-ai-luwe.onrender.com", server, attempts=1, wait=0, timeout=2)
-    assert not report.ok
+    report = ph.run(backend, server, attempts=1, wait=0, timeout=2)
+    assert [check.ok for check in report.results] == [True, True, False]
     assert "**FAIL**" in report.markdown("b", "f")
 
 

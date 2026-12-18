@@ -128,16 +128,16 @@ _NOT_ON_CARD: tuple[tuple[str, NotOnCard], ...] = (
      NotOnCard("Journalism / media / fine arts", ("bdes", "bba"), "creative and media careers")),
     (r"\bpsychology\b", NotOnCard("Psychology", ())),
     (r"\bba (?:in )?(?:english|economics|history|psychology|telugu|hindi|political science|sociology|journalism|"
-     r"literature)\b|\bbachelor of arts\b|\bhumanities\b|\barts (?:course|degree|stream|group)s?\b|\bba course\b",
+     r"literature)\b|\bbachelor of arts\b|(?<!and )(?<!& )\bhumanities\b|\barts (?:course|degree|stream|group)s?\b|\bba course\b",
      NotOnCard("This BA subject", ("bba", "bcom", "bdes"), "arts, business and commerce careers")),
     (r"\bma (?:in )?(?:english|economics|history|psychology|telugu|hindi|political science|sociology|journalism|"
-     r"literature)\b|\bmaster of arts\b", NotOnCard("This MA subject", ("mba",), "postgraduate careers")),
+     r"literature)\b|\bmaster of arts\b", NotOnCard("This MA subject", ())),
     (r"\bm ?com\b|\bmaster of commerce\b", NotOnCard("M.Com", ("mba",), "postgraduate business careers")),
 )
 
 # The subject the student named, for the label of a B.Sc / M.Sc / M.Tech / MBA / BBA variant ("M.Sc Physics").
 _VARIANT = re.compile(r"\b(mba|bba|mtech|msc|bsc|ma|ba) (?:in )?(?:hons )?([a-z][a-z& ]{1,30}?)(?= (?:course|programme|program|"
-                      r"degree|available|offered|offer|at|in|is|are|do|does|for|fees?|admission|unda|undha|hai|kya)\b|"
+                      r"degree|available|offered|offer|at|in|is|are|do|does|for|fees?|admission|eligibility|unda|undha|hai|kya)\b|"
                       r"\s*$)")
 _DEGREE_LABEL = {"mba": "MBA", "bba": "BBA", "mtech": "M.Tech", "msc": "M.Sc", "bsc": "B.Sc", "ma": "MA", "ba": "BA"}
 _DEGREE_KEY = {"mba": "mba", "bba": "bba", "mtech": "mtech", "msc": "msc"}
@@ -391,7 +391,10 @@ def model_note(message: str) -> str | None:
     hit = not_on_card(message)
     if not hit:
         return None
-    alts = ", ".join(display_name(a) for a in hit.alternatives) or "see the programme list"
+    if not hit.alternatives:
+        return (f"- PROGRAMME CHECK: {hit.label} is not listed on the current fee card. "
+                "Ask Admissions to confirm availability. Do not infer fees or suggest an unrelated degree.")
+    alts = ", ".join(display_name(a) for a in hit.alternatives)
     what = "a separate programme or specialisation" if hit.kind == "specialisation" else "a programme"
     return (f"- PROGRAMME CHECK (official 2027-28 fee card): {hit.label} is NOT on SR University's fee card as {what}. "
             f"Say so plainly; never say SRU offers it and never describe its fees, eligibility or curriculum. The "

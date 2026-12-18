@@ -276,7 +276,7 @@ function MessageBubble({
         ) : (
           mainText && mainText.trim().length > 0 && (
             <div className={`message-text-bubble ${role}`}>
-              <MarkdownContent content={mainText} isStreaming={isStreaming} />
+              <MarkdownContent content={mainText} isStreaming={isStreaming} answer={role === "assistant"} />
             </div>
           )
         )}

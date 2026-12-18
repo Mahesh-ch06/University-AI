@@ -1412,6 +1412,7 @@ _ELIGIBILITY_RULE_Q = re.compile(
     r"\bminimum\s+(?:marks|percentage)\s+(?:for|required|needed)\b)", re.IGNORECASE)
 # A fee question that should evaluate first (see run_agent), and what keeps the standard fee at once instead.
 _FEE_STANDARD_ONLY = re.compile(
+    fee_intake.STANDARD_CHIP + r"|"
     r"\b(?:just|only|standard|plain|basic)\b.{0,30}\bfees?\b|\bfees?\b.{0,20}\b(?:only|without\s+(?:my\s+)?"
     r"(?:marks|scholarship|details))\b|\bwithout\s+(?:my\s+)?(?:marks|scholarship|details)\b|"
     r"\bfee\s+(?:breakdown|table|chart)\b|\bper\s+sem(?:ester)?\b|\b(?:pay|payment|instal\w*|refund|due|deadline)\b",
@@ -2174,6 +2175,8 @@ _TYPOS = [(re.compile(p, re.IGNORECASE), w) for p, w in (
     (r"\bhost(?:a|e)?ls?\b(?<!\bhostels)(?<!\bhostel)", "hostel"), (r"\bhostle?s?\b", "hostel"),
     (r"\bfe(?:es?s|ez|ss)\b", "fees"), (r"\bplac(?:e)?m(?:e|a)?nt(s)?\b", r"placement\1"),
     (r"\beligi?bi?li?ty\b", "eligibility"),
+    (r"\bfirness\b", "fitness"), (r"\bvechicles\b", "vehicles"), (r"\bdetials\b", "details"),
+    (r"\bavailble\b", "available"), (r"\beligible criteria\b", "eligibility criteria"),
     (r"\bcampas\b", "campus"), (r"^\W*fes\W*$", "fees"), (r"\bhstel\b|\bhostl\b", "hostel"),
     (r"\bpl[ae]?cm(?:e)?nts?\b|\bplcmnt\w*", "placement"), (r"\badmsn\b|\badmisn\b", "admission"),
     (r"\bsch(?:o)?l(?:a)?r(?:s)?h(?:i)?p\b|\bschlrshp\b", "scholarship"), (r"\bevnts\b", "events"), (r"\badmi?s+ion\b", "admission"),
@@ -5297,6 +5300,10 @@ async def _run_turn(
     ) and not (multiple or pending or action_note or fee_args or details_forms.needs_phone(message)
                or video_service.is_explicit_video_query(message) or (guide and guide.card.get("campus_visit")))
     placement_program = placements.programme(message, conv_state, profile) if placement_question else None
+    previous_question = next((h.get("text") or "" for h in reversed(history) if h.get("role") == "user"), "")
+    study = campus_guide.study_evidence(message, active_program, previous_question)
+    if study:
+        passages = study + "\n\n" + (passages or "")
     averages = campus_guide.average_evidence(message, active_topic)
     if averages:
         passages = averages + "\n\n" + (passages or "")
@@ -5389,6 +5396,7 @@ async def _run_turn(
                 and (not _act_lvl or fees.program_level(_act_prog) == _act_lvl)
                 and (active_topic not in _non_prog_topics or fees.find_program(message or ""))
                 and not programme_catalogue.not_on_card(message)
+                and not (study and "Ph.D." in study)
             )
             else None
         )

@@ -68,6 +68,10 @@ def _normalise(text: str) -> str:
     t = re.sub(r"\bagr[a-z]{0,4}[cs][a-z]{0,3}t[a-z]{0,2}r[a-z]{0,3}\b",
                lambda m: m.group(0) if m.group(0).startswith("agricultur") else "agriculture", t)
     t = re.sub(r"\baml\b", "aiml", t)
+    t = re.sub(r"\bfashion designing\b", "fashion design", t)
+    t = re.sub(r"\belectric vechicles\b", "electric vehicles", t)
+    if t.strip() == "school of design":
+        t = "bdes"
     return " " + re.sub(r"\s+", " ", t).strip() + " "
 
 
@@ -110,6 +114,9 @@ def find_program(text: str):
     t = _normalise(text)
     if t.strip() in programs:
         return t.strip()
+    # A research area alone must not resolve to an undergraduate fee card.
+    if re.search(r"\b(?:ph\s*d|doctorate|doctoral)\b", t) and not any(f" {d} " in t for d in _DEGREE_PREFIXES):
+        return None
 
     degree = next((d for d in _DEGREE_PREFIXES if f" {d} " in t), None)
     allowed = [k for k in programs if not degree or k.startswith(_DEGREE_PREFIXES[degree])]

@@ -8,11 +8,86 @@ import {
   CheckIcon,
   FileTextIcon,
 } from "./Icons";
+import { getUiLocale } from "../i18n";
 import "./MarkdownContent.css";
 
 interface Props {
   content: string;
   isStreaming?: boolean;
+  answer?: boolean;
+}
+
+// Some replies arrive with several markdown bullets on a single line. Keep
+// literal code, links, tables and ordinary hyphenated prose intact.
+function answerLines(lines: string[], streaming?: boolean) {
+  // For a single long prose response, use sentence boundaries from the browser.
+  // Leave structured markdown and partial streamed sentences to the normal renderer.
+  const prose = lines.length === 1 ? lines[0].trim() : "";
+  if (!streaming && prose.length >= 240 && typeof Intl.Segmenter === "function" &&
+      !/[`*|#<>•[\]_]|https?:|^(?:[-+]|\d+[.)])|\b(?:Dr|Prof|Mr|Mrs|Ms|Ph\.D)\./i.test(prose)) {
+    const segmenter = new Intl.Segmenter(undefined, { granularity: "sentence" });
+    const sentences = Array.from(segmenter.segment(prose), part => part.segment.trim());
+    if (sentences.length > 2) {
+      const paragraphs = [sentences[0]];
+      const last = sentences.at(-1)!;
+      const end = sentences.length - (last.endsWith("?") ? 1 : 0);
+      for (let i = 1; i < end; i += 2) paragraphs.push(sentences.slice(i, Math.min(i + 2, end)).join(" "));
+      if (end < sentences.length) paragraphs.push(last);
+      return paragraphs;
+    }
+  }
+  let fenced = false;
+  return lines.flatMap(line => {
+    if (line.trimStart().startsWith("```")) fenced = !fenced;
+    if (fenced || /[|`]/.test(line) || /^\s*(?:#|>|\d+[.)] )/.test(line)) return [line];
+    return line.split(/\s+(?=(?:•\s*|-\s+)\*\*[^*:]{1,52}(?::\*\*|\*\*:)\s+)/u);
+  });
+}
+
+interface AnswerListProps {
+  items: string[];
+  formatInline: (text: string) => React.ReactNode[];
+  answer: boolean;
+  streaming?: boolean;
+}
+
+function AnswerList({ items, formatInline, answer, streaming }: AnswerListProps) {
+  const id = React.useId();
+  const [expanded, setExpanded] = useState(false);
+  const rows = items.map(item => item.match(/^\*\*([^*:]{1,52})(?::\*\*|\*\*:)\s+(.+)$/u));
+  const labelled = answer && items.length >= 2 && rows.every(Boolean);
+  // Keep costs, qualifications and warnings in view. Never collapse steps or a mixed list.
+  const canFold = answer && !streaming && items.length > 4 &&
+    (labelled || (rows.every(row => !row) && items.every(item => item.length <= 52))) &&
+    !items.some(item => /[₹%!]|ఫీజు|తప్పనిసరి|ఫీజులు|అర్హత|शुल्क|ज़रूरी|अनिवार्य|पात्रता|\b(?:fees?|minimum|eligib\w*|must|required|deadline|warning|note|except|only|cannot|not)\b/i.test(item));
+  const visible = canFold && !expanded ? items.slice(0, 3) : items;
+  const locale = getUiLocale();
+  const [more, less] = locale.script !== "Latn" && locale.language === "te"
+    ? ["అన్నీ చూడండి", "తక్కువ చూపించు"]
+    : locale.script !== "Latn" && locale.language === "hi"
+      ? ["सभी देखें", "कम दिखाएँ"] : ["Show all", "Show less"];
+
+  return (
+    <>
+      <ul id={id} className={labelled ? "chat-answer-details" : "chat-bullet-list"}>
+        {visible.map((item, i) => {
+          const row = labelled && rows[i];
+          return row ? (
+            <li key={i}>
+              <div className="chat-detail-label">{formatInline(row[1])}</div>
+              <div>{formatInline(row[2])}</div>
+            </li>
+          ) : <li key={i} className="chat-list-item">{formatInline(item)}</li>;
+        })}
+      </ul>
+      {canFold && (
+        <button type="button" className="chat-list-toggle" aria-expanded={expanded}
+          aria-controls={id} onClick={() => setExpanded(open => !open)}>
+          {expanded ? less : more + " (" + items.length + ")"}
+        </button>
+      )}
+    </>
+  );
 }
 
 interface CodeBlockProps {
@@ -82,7 +157,7 @@ function CodeBlock({ code, language }: CodeBlockProps) {
  * 8. Thinking process blocks (<think>...</think>)
  * 9. Lists, links, inline code, bold, and italic
  */
-export default function MarkdownContent({ content, isStreaming }: Props) {
+export default function MarkdownContent({ content, isStreaming, answer = false }: Props) {
   // Helper to convert inline emojis into uniform SVG icons
   const renderTextWithEmojiIcons = (rawStr: string, keyPrefix: string | number): React.ReactNode => {
     const emojiRegex = /(\p{Extended_Pictographic}(?:\uFE0F|\uFE0E)?|\p{Emoji_Presentation}|\p{Emoji}\uFE0F)/u;
@@ -238,9 +313,10 @@ export default function MarkdownContent({ content, isStreaming }: Props) {
     })
     .join("\n");
 
-  const lines = sanitizedContent.split("\n");
+  const rawLines = sanitizedContent.split("\n");
+  const lines = answer ? answerLines(rawLines, isStreaming) : rawLines;
   const renderedBlocks: React.ReactNode[] = [];
-  let currentList: React.ReactNode[] = [];
+  let currentList: string[] = [];
   // Consecutive "1. ..." lines are one ordered list of steps (semantic <ol>, numbered badges).
   let currentSteps: { n: string; text: string }[] = [];
   // Index (in renderedBlocks) of each plain paragraph, so the first can be styled as the lead answer and a
@@ -268,9 +344,8 @@ export default function MarkdownContent({ content, isStreaming }: Props) {
     flushSteps();
     if (currentList.length > 0) {
       renderedBlocks.push(
-        <ul key={`ul-${renderedBlocks.length}`} className="chat-bullet-list">
-          {currentList}
-        </ul>
+        <AnswerList key={`ul-${renderedBlocks.length}`} items={currentList}
+          formatInline={formatInline} answer={answer} streaming={isStreaming} />
       );
       currentList = [];
     }
@@ -569,11 +644,7 @@ export default function MarkdownContent({ content, isStreaming }: Props) {
     if (trimmed.startsWith("•") || trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
       flushSteps();
       const itemContent = trimmed.replace(/^[•\-*]\s*/, "");
-      currentList.push(
-        <li key={`li-${renderedBlocks.length}-${i}`} className="chat-list-item">
-          {formatInline(itemContent)}
-        </li>
-      );
+      currentList.push(itemContent);
       i++;
       continue;
     }
