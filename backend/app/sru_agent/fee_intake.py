@@ -424,6 +424,20 @@ def ambiguous_exam_score(message: str) -> bool:
     return bool(_AMBIGUOUS_EXAM.search(message or ""))
 
 
+_RATE = r"\b\d{1,3}(?:\.\d+)?\s*(?:%|per\s*cent\b)"
+_AWARD = r"\b(?:(?:merit|academic|tuition|fee)\s+){0,2}(?:scholarship|waiver|discount|concession)\b"
+_AWARD_RATE = re.compile(
+    rf"{_RATE}\s*(?:{_AWARD}|off\b)|{_AWARD}\s*(?:(?:of|is|at)\s+|[:=]\s*)?{_RATE}", re.I)
+_COLLEGE_YEAR = re.compile(
+    r"\b(?:first|second|1st|2nd)[ -]?(?:year|yr)\b"
+    r"(?=\s+(?:of\s+|for\s+)?(?:b\.?\s?tech|bba|bca|mba|cse|engineering|tuition|fees?|cost|payable|after (?:my |the )?scholarship)\b)", re.I)
+
+
+def without_award_rates(message: str) -> str:
+    """Keep the exam score in '92% in MPC with a 30% scholarship'."""
+    return _AWARD_RATE.sub(" ", message)
+
+
 def parse_details(message: str) -> dict:
     """Everything fee-relevant the student typed in this one message."""
     low = (message or "").lower()
@@ -509,16 +523,17 @@ def parse_details(message: str) -> dict:
             out["board_key"] = "ts_state_board"
 
     # Stage detection. "Completed Intermediate / Class 12 (passed out)" is completed, not 2nd year (v4.15.0).
+    stage_text = _COLLEGE_YEAR.sub(" ", low)
     if _STAGE_COMPLETED.search(message or "") and not re.search(
             r"\b(?:studying|currently|now\s+in|appearing|writing|not\s+(?:yet\s+)?(?:completed|finished|passed))\b", low):
         out["academic_stage"] = "completed"
         out["stage_label"] = "Completed Intermediate (Passed out)"
         out["is_projected"] = False
-    elif _STAGE_2ND.search(message or "") and not (re.search(r"\b(?:completed|passed)\s+1st\s+year\b", low) and not re.search(r"\b(?:in|studying|currently|in\s+the)\s*2nd\b", low)):
+    elif _STAGE_2ND.search(stage_text) and not (re.search(r"\b(?:completed|passed)\s+1st\s+year\b", stage_text) and not re.search(r"\b(?:in|studying|currently|in\s+the)\s*2nd\b", stage_text)):
         out["academic_stage"] = "2nd_year"
         out["stage_label"] = "Intermediate 2nd Year (12th)"
         out["is_projected"] = True
-    elif _STAGE_1ST.search(message or "") and not re.search(r"\b2nd\s*year\b", low):
+    elif _STAGE_1ST.search(stage_text) and not re.search(r"\b2nd\s*year\b", stage_text):
         out["academic_stage"] = "1st_year"
         out["stage_label"] = "Intermediate 1st Year (11th)"
         out["is_projected"] = True
@@ -550,7 +565,7 @@ def parse_details(message: str) -> dict:
 
     # Strip special concession labels (e.g. "More than 50% Disability") so percentages inside
     # concession names are never parsed as student marks.
-    marks_low = score_low = _AMBIGUOUS_EXAM.sub(" ", low)
+    marks_low = score_low = _AMBIGUOUS_EXAM.sub(" ", without_award_rates(low))
     for c in fees.load_data().get("special_concessions", []):
         lbl = (c.get("label") or "").lower()
         if lbl:
@@ -675,7 +690,7 @@ def parse_details(message: str) -> dict:
     # stays completed and their scholarship is applied, not an estimate (Dec 2026). "I'm in 12th", "studying 12th"
     # and "2nd year" still set it.
     if (out.get("academic_stage") == "2nd_year" and (out.get("percent") is not None or out.get("raw_marks") is not None)
-            and not _STAGE_2ND_WORDS.search(message or "")):
+            and not _STAGE_2ND_WORDS.search(stage_text)):
         for k_s in ("academic_stage", "stage_label", "is_projected"):
             out.pop(k_s, None)
     return out

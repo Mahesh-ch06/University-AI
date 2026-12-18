@@ -36,7 +36,7 @@ from . import admission_answers, applicants, card_budget, affordability, ai_guar
 from app.config import GEMINI_FALLBACK_MODELS as _FALLBACK_MODELS
 from app.services import card_service, video_service
 from .lingo import localize as lingo_localize, normalize as lingo_normalize, quality as lingo_quality
-from . import conversation, focused_answers, guidance, merit
+from . import conversation, focused_answers, guidance, merit, social_suggestions
 from . import campus_life, citations, conduct, programme_catalogue, education_loans, language, names, language_turn, compound, library, fact_service, fee_coordinator, fee_journey, fee_plan, llm_loop, observability, policy_engine, policy_models, policy_service, postprocess, semantic_router, structured_flows, suggestion_policy, tool_runner, understanding
 from .llm_loop import (
     GeminiAgentProvider,
@@ -1826,9 +1826,7 @@ def fees_num(v) -> str:
 async def _sync_marks(message: str, session_id: str, conversation_id, profile: dict, conv_state: dict) -> dict:
     """Read marks given in this message and make them the only marks on file (see above). Returns the profile."""
     _MARKS_NOTE.set("")
-    if re.search(r"\d\s*%\s*(?:merit |academic )?(?:scholarship|waiver|discount|concession)|"
-                 r"(?:scholarship|waiver|discount|concession)\s+(?:of |is )?\d+\s*%", message or "", re.I):
-        return profile  # a slab or concession percentage is not an exam result
+    message = fee_intake.without_award_rates(message or "")
     d = fee_intake.parse_details(message or "")
     new_raw, new_max, new_pct = d.get("raw_marks"), d.get("max_marks"), d.get("percent")
     if (new_raw is None and new_pct is None) or d.get("jee_percentile") is not None or d.get("eapcet_rank") is not None:
@@ -2439,6 +2437,13 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                         snapshot["owner"] = view.person if view else "self"
                         await memory.update_conversation_state(session_id, conv, shareable_fee=snapshot, preview_last=False)
                         break
+                if (not (view and view.temporary) and not kwargs.get("form")
+                        and not kwargs.get("reply_context") and kwargs.get("source") != "button"
+                        and not _TONE_NOTE.get() and ev.get("suggestions") != list(_BUSY_CHIPS)):
+                    try:
+                        await social_suggestions.suggest(ev, message, session_id, conv)
+                    except Exception:
+                        log.exception("campus links skipped")
                 await memory.finish_applicant_turn(session_id, conv)
                 if holding_numbers and (ev.get("answer") or "").startswith(visible_prefix):
                     tail = ev["answer"][len(visible_prefix):]
@@ -2795,6 +2800,24 @@ async def _run_turn(
                                         "response_mode": "deterministic"}):
             yield ev
         return
+    # An account request is navigation. Keep it out of the model, lead intake and video search.
+    if verdict is None and source != "button" and not form and not reply_context:
+        links = social_suggestions.request(message)
+        if links is not None:
+            if not links:
+                await memory.update_conversation_state(session_id, conversation_id, campus_links_status="declined")
+                text = "I won't suggest social links again in this chat."
+            else:
+                if not conv_state.get("campus_links_status"):
+                    await memory.update_conversation_state(session_id, conversation_id, campus_links_status="shown")
+                text = ("Here are SR University's official accounts for campus updates." if len(links) > 1
+                        else "Here's SR University's official " + ("Instagram page." if links[0] == "instagram" else "YouTube channel."))
+            async for ev in _say(text, message, session_id, conversation_id, plain=True, profile=profile,
+                                 telemetry={"detected_intent": "CAMPUS_LINKS", "response_mode": "deterministic"}):
+                if links and ev.get("type") == "done":
+                    social_suggestions.attach(ev, links, requested=True)
+                yield ev
+            return
     # A typed mobile may finish a held what-if question. Resolve the held question BEFORE any
     # academic sync, while the contact gate still receives the real, unmodified contact message.
     if not form and not reply_context:

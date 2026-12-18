@@ -9,13 +9,15 @@ import logging
 import re
 from dataclasses import dataclass
 
-from . import conversation, education_loans, eligibility, fact_service, fee_intake, fee_journey, fees, guidance, library, programme_catalogue, quick_facts
+from . import campus_life, config, conversation, education_loans, eligibility, fact_service, fee_intake, fee_journey, fees, guidance, library, programme_catalogue, quick_facts
 
 _CAMPUS = "01_campus_life_and_facilities.md"
 _HOSTEL = "04_hostels_rules_and_discipline_code.md"
 CAREER_POLICY = "05_career_and_placement_policy.md"
 _CURRICULUM = "06_curricula_and_course_structures.md"
 _VERIFIED = "09_verified_sru_facts.md"
+_VISITS = "12_strengths_faculty_and_visits_nov2026.md"
+_ACTIVITIES = "15_events_clubs_and_student_life_nov2026.md"
 _ACADEMIC = "02_academic_regulations_and_examinations.md"
 _FEES = "08_admissions_fees_scholarships_and_eligibility.md"
 _INTERNATIONAL = "17_international_engineering_programme_iep_2026.md"
@@ -234,13 +236,16 @@ def _campus_detail(text: str, previous: str) -> Reply | None:
             if re.search(r"festival|holiday|deadline|timing|cut[- ]?off|how long|when", text):
                 reply += " I can’t confirm the deadline for your dates. Check it with the warden before booking travel."
             return Reply(reply, tuple(sources))
-    if re.search(r"\b(?:menu|menus|non[- ]?veg(?:etarian)?|vegetarian)\b", text) and re.search(
+    if re.search(r"\b(?:menu|menus|non[- ]?veg(?:etarian)?|vegetarian|what meals)\b", text) and re.search(
             r"\b(?:mess|hostels?|food|meals?|lunch)\b", text + " " + previous, re.I):
         menu = " ".join(quick_facts._lines(_HOSTEL, "**Healthy & Hygienic Food**"))
         if "vegetarian and non-vegetarian menus" in menu:
             lunch = " ".join(quick_facts._lines(_HOSTEL, "**Lunch**"))
             sample = re.search(r"meal, ([^|]+)\|", lunch)
-            if re.search(r"non[- ]?veg|daily|every day|how often", text):
+            if re.search(r"\bseparate\b", text):
+                reply = ("Vegetarian meals are available. I can’t confirm a separate vegetarian mess or kitchen. "
+                         "Ask the mess supervisor about the cooking and serving arrangements for your block.")
+            elif re.search(r"non[- ]?veg|daily|every day|how often", text):
                 reply = ("The hostel offers non-vegetarian meals, but I can’t confirm which days they’re served. "
                          "Ask the mess supervisor for this week’s veg and non-veg schedule.")
             elif re.search(r"week|today|tomorrow|current|tonight", text):
@@ -487,6 +492,83 @@ def _one(text: str, previous: str, *, roman: str = "") -> Reply | None:
     return None
 
 
+def _visit_information(text: str) -> Reply | None:
+    """Distinguish office and visiting hours from callback availability."""
+    if re.fullmatch(r"(?:what are (?:the )?)?admissions? office (?:timings|hours|opening hours)[?.! ]*", text):
+        return Reply("I don’t have confirmed opening hours for the Admissions Office. "
+                     f"Please check with the office on **{config.ADMISSIONS_PHONE}** before travelling.")
+    timing = re.fullmatch(
+        r"(?:can|could|may) (?:i|we) visit(?: (?:the )?(?:campus|sru|university))? "
+        r"(?:(?:on|this|next) )?((?:mon|tues|wednes|thurs|fri|satur|sun)day|weekend|today|tomorrow)"
+        r"[?.,! ]*(?:(?:just information,? )?no booking[.! ]*)?", text)
+    documents = re.fullmatch(
+        r"(?:what|which) documents (?:should (?:i|we) bring|do (?:i|we) need|are (?:needed|required)) "
+        r"for (?:a |the )?campus visit[?.! ]*", text)
+    if not (timing or documents):
+        return None
+    if timing:
+        day = timing[1]
+        when = day.capitalize() if day.endswith("day") and day != "today" else day
+        answer = f"I can’t confirm a campus visit for {when}. Please check the date and time before travelling."
+    else:
+        answer = "I don’t have a confirmed document list for campus visits. Please check what to bring before travelling."
+    return Reply(f"{answer} You can call or WhatsApp the campus visit team on **{config.CAMPUS_VISIT_PHONE}**.",
+                 (_source(_VISITS, "Campus visits"),))
+
+
+def _campus_followup(text: str, previous: str) -> Reply | None:
+    if re.fullmatch(r"(?:which|what) (?:campus )?(?:blocks|buildings) (?:have wheelchair access|"
+                    r"are wheelchair[- ]accessible)[?!. ]*", text):
+        return Reply("I don’t have a verified list of wheelchair-accessible buildings. Before travelling, "
+                     f"call or WhatsApp the campus visit team on **{config.CAMPUS_VISIT_PHONE}**. "
+                     "Give them the building and room so they can check the step-free route and lift access.",
+                     (_source(_VISITS, "Campus visit contact"),))
+    if re.fullmatch(r"(?:do you|does (?:sru|sr university)) (?:offer|provide|have) "
+                    r"(?:student |psychological )?counsell?ing(?: for (?:exam )?stress)?[?!. ]*", text):
+        support = " ".join(quick_facts._lines(_CAMPUS, "**Psychological Counselling**"))
+        if "Free, confidential" in support:
+            return Reply("Yes. SRU offers **free, confidential psychological counselling**. "
+                         "You can ask the student support team how to arrange a session for exam stress.",
+                         (_source(_CAMPUS, "Student support and psychological counselling"),))
+    if re.fullmatch(r"where (?:can|could|do) (?:my |our )?(?:parents|visitors|family) stay"
+                    r"(?: when they visit| on campus| overnight)?[?!. ]*", text):
+        campus_map = "10_admissions_presentation_oct2026.md"
+        if quick_facts._lines(campus_map, "guest house"):
+            return Reply("The campus map lists a guest house, but I can’t confirm overnight stays for parents. "
+                         "Before travelling, ask campus reception about availability, eligibility and charges "
+                         "for your dates.", (_source(campus_map, "Campus facilities map"),))
+    if re.fullmatch(r"(?:హాస్టల్(?:‌?లో| లో) (?:వైఫై|వై-ఫై|wi-?fi) ఉందా|"
+                    r"(?:क्या )?हॉस्टल में (?:वाईफाई|वाई-फाई|wi-?fi) है|"
+                    r"hostel (?:lo wi-?fi (?:unda|undha)|mein wi-?fi hai))[?!. ।]*", text):
+        wifi = " ".join(quick_facts._lines(_HOSTEL, "**High-Speed Wi-Fi Connectivity**"))
+        if "24x7" in wifi and "rooms" in wifi:
+            return Reply("Yes, the hostel rooms and common lounges have **24x7 Wi-Fi**.",
+                         (_source(_HOSTEL, "Hostel Wi-Fi"),))
+    if (re.fullmatch(r"(?:is it open (?:on )?|what about )(?:sundays?|weekends?)(?: too| as well)?[?!. ]*", text)
+            and re.search(r"\blibrary\b", previous, re.I)
+            and not re.search(r"\b(?:and|or|hostel|office|reading hall)\b", previous, re.I)):
+        hours = library.facts()
+        if hours and hours.get("weekends"):
+            return Reply(f"The library is open **{hours['weekends']}** on Saturdays, Sundays and holidays.",
+                         (_source(library._FILE.name, library.SOURCE),))
+    if re.fullmatch(r"when is (?:the )?next (?:fest|festival|event)[?!. ]*", text):
+        event = campus_life.find_event(previous)
+        if event and event.get("when"):
+            return Reply(f"The listing for **{event['title']}** says **{campus_life._when(event)}**. "
+                         "Other events may take place sooner.", (_source(_ACTIVITIES, "Campus events"),))
+    if re.fullmatch(r"how (?:can|do) (?:i|we) (?:join|register for|sign up for) (?:a |the )?(?:student )?clubs?[?!. ]*", text):
+        club = campus_life.find_club(previous) if re.search(r"\bclub\b", previous, re.I) else None
+        name = f"the {club[1]}" if club else "a club that interests you"
+        return Reply(f"Ask Student Affairs for the coordinator of {name}. Check when the next meeting is "
+                     "and whether you need to register. I don’t have a confirmed sign-up date.",
+                     (_source(_ACTIVITIES, "Student clubs"),))
+    match = re.fullmatch(r"(?:do (?:you|sru) have|does sru have|is there) (?:an? )?([a-z &-]{2,36}) club(?: at sru)?[?!. ]*", text)
+    if match:
+        club = campus_life.find_club(text)
+        if club and match[1] in {club[1].lower().removesuffix(" club"), *club[2].lower().split(", ")}:
+            return Reply(f"Yes, SRU has a **{club[1]}**. {club[3]}", (_source(_ACTIVITIES, "Student clubs"),))
+
+
 def read(message: str, history: list, *, source: str, roman: str = "") -> Reply | None:
     text = message.strip().casefold()
     if source == "button" and text == fee_journey.LOAN_CHIP.casefold():
@@ -501,6 +583,9 @@ def read(message: str, history: list, *, source: str, roman: str = "") -> Reply 
         return _scheme()
     if source != "typed" or len(text) > 480 or re.search(r"\b(?:call me|call[- ]?back|contact me|book|reserve|register me)\b", text):
         return None
+    visit = _visit_information(text)
+    if visit:
+        return visit
     # A concern about missing the minimum is not enough evidence to decide eligibility.
     if re.fullmatch(r"(?:(?:hi|hey|buddy)[, !]*)*(?:i am|i[’']m|i think i am) (?:not eligible|ineligible) "
                     r"for (?:the )?[a-z. ]{2,24}[.!? ]*", text):
@@ -519,13 +604,15 @@ def read(message: str, history: list, *, source: str, roman: str = "") -> Reply 
         return Reply(guidance.helpful_gap(text, "", repeated=bool(history and any(
             h.get("role") == "user" and (h.get("text") or "").casefold() == text for h in history[-4:]))))
     previous = next((h.get("text") or "" for h in reversed(history) if h.get("role") == "user"), "")
+    if activities := _campus_followup(text, previous):
+        return activities
     degree = _degree_followup(text, previous)
     if degree:
         return degree
     if not re.search(
             r"bus|transport|medium|teach|taught|instruction|lecture|class|pay|accept|lateral|library|fail|pass|"
             r"fee|tuition|cost|vidya|iep|international|\+|%|percent|offer|available|have|out[- ]?pass|"
-            r"menu|veg|guest|batch|group|placement|package|pakage|ctc|cgpa|salary|earn|paid|remuneration|"
+            r"menu|meals|veg|guest|batch|group|placement|package|pakage|ctc|cgpa|salary|earn|paid|remuneration|"
             r"director|admissions?|dean|bad|downsides|drawbacks|disadvantages|cons\b|nirf|"
             r"application|scholarship|number|first|1st|#1|20\d\d|\d\d[a-z]{2,4}\d", text):
         return None

@@ -21,7 +21,7 @@ preferred_language preferred_script preferred_language_other language_onboarding
 auto_language_switch language_lock language_preference_updated_at last_detected_language last_active_at
 """.split())
 COMMON_STATE = frozenset("""
-abuse_count welcome_actions_shown videos_shown video_topics name_asked
+abuse_count welcome_actions_shown videos_shown video_topics name_asked campus_links_status
 language preferred_language preferred_script last_detected_language language_turn language_override
 active_response_script active_conversation_language language_detection_confidence
 """.split())
@@ -48,7 +48,9 @@ _RELATION = re.compile(
     r"(?P<role>" + "|".join(map(re.escape, _ALIASES)) + r")(?!\w)", re.I)
 _MALE = re.compile(r"(?<!\w)(?:he|him|his|vaadu|vadu|ataniki|athani|atanidi|vaadi|vadiki|uska beta|tyala|tyacha|vaadiki|అతని|వాడికి|అతనికి|त्याला|त्याची|त्याचा)(?!\w)", re.I)
 _FEMALE = re.compile(r"(?<!\w)(?:she|her|hers|aame|ameki|aameki|aameku|tila|ticha|tichi|ఆమె|ఆమెకి|ఆమెకు|तिला|तिची|तिचा)(?!\w)", re.I)
-_SELF = re.compile(r"\b(?:for myself|for me instead|my own (?:marks|fees?|application|admission)|back to me)\b", re.I)
+_SELF = re.compile(
+    r"\b(?:for myself|about myself|for me instead|my own (?:marks|fees?|application|admission)|back to me|"
+    r"i (?:want|plan|would like) to (?:study|pursue|enrol in)|i(?:'m| am) interested in studying)\b", re.I)
 _ACADEMIC = re.compile(r"\b(?:fee[s]?|marks?|rank|score[ds]?|study|studying|wants?|interested|apply|join|"
                        r"scholarship|eligib\w*|admission|course|program\w*|board|cbse|inter|hostel|day[ -]?scholar|transport|room|bus|accommodation|sharing)\b|%", re.I)
 _CONDITIONAL = re.compile(
@@ -243,7 +245,8 @@ def start(message, session, conversation, profile, state, *, source=None, form=F
     if person not in known and len(known) >= MAX_APPLICANTS:
         person, clarify = prior, "Which existing applicant should we continue with? You can start a new chat for another student."
     named = switch or (None if programme_catalogue.not_on_card(text) else fees.find_program(text))
-    scores = bool(re.search(r"\d", message) and re.search(r"%|\b(?:marks?|rank|percentile|eapcet|eamcet|jee|scored?)\b", text, re.I))
+    scores = bool(re.search(r"\d", message) and re.search(
+        r"%|\d\s*(?:/|out of)\s*\d|\b(?:marks?|rank|per\s*cent(?:age|ile)?|eapcet|eamcet|jee|scored?)\b", text, re.I))
     # "What if I'm asking for my daughter" introduces a different person. It is
     # distinct from "what if my daughter changes course" or an imagined result.
     condition = re.sub(r"\bwhat if (?:i['’]?m|i am|we are) (?:asking|enquiring) (?:for|about)\b", "", text, flags=re.I)

@@ -5,6 +5,7 @@
   "review": "machine",
   "model": "gemini-3.5-flash"
  },
+ "campus.updates": "Campus ki jhalkiyan",
  "example.greeting": "Aap kaise hain?",
  "lang.form.title": "Aapki bhasha mein baat karte hain",
  "lang.form.subtitle": "Aapka Buddy. Aapki bhasha.",

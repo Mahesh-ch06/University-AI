@@ -99,6 +99,16 @@ def test_source_tags_and_tool_names_are_never_shown(raw, shown):
     assert citations.strip_markers(raw) == shown
 
 
+def test_full_fact_source_title_is_hidden_while_streaming_and_retains_attribution():
+    intro = "SRU lo 39 clubs unnayi "
+    marker = "[fact.campus.life | verified | source: sru.edu.in Clubs & Organisations, Events and Campus Life pages (Nov 2026)]"
+    for end in range(1, len(marker)):
+        assert citations.safe_stream_cut(intro + marker, len(intro) + end) == len(intro)
+    answer = intro + marker + "."
+    assert citations.strip_markers(answer) == "SRU lo 39 clubs unnayi."
+    assert citations.claims(answer) == [("SRU lo 39 clubs unnayi.", ["fact.campus.life"])]
+
+
 @pytest.mark.parametrize("text", [
     "[Apply Online](https://apply.sru.edu.in) or [apply_online](https://apply.sru.edu.in)",
     "Visit [sru.edu.in] today",

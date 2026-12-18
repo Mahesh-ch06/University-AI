@@ -7,6 +7,13 @@ from . import admission_answers, eligibility, fee_intake, fees
 from .lingo.normalize import understood
 
 _MERIT = re.compile(r"\b(?:scholarships?|scholorships?|merit (?:band|slab|aid))\b", re.I)
+_NET_TUITION = re.compile(r"\btuition\b.*\bafter\s+(?:(?:that|it)\b|(?:my |the |a )?(?:\d+(?:\.\d+)?\s*%\s*)?(?:merit |tuition )?scholarship\b)", re.I)
+_FULL_COST = re.compile(r"how much (?:for|will i pay for) (?:all )?(?:4|four) years without (?:a |the )?hostel[?!. ]*", re.I)
+_SCORE_RECALL = re.compile(
+    r"(?:go back to my (?:actual|original) (?:score|marks)[., ]*what (?:was it|were they)|"
+    r"what (?:was|were) my (?:actual |original )?(?:score|marks)(?: in intermediate)?|"
+    r"what marks did i tell you i scored in intermediate\??(?: please give the marks and percentage you used)?)"
+    r"[?!. ]*", re.I)
 _OTHER = re.compile(
     r"\b(?:fees?|costs?|payable|hostels?|transport|placement\w*|campus|deadline|apply|application|"
     r"concession\w*|sports?|special|sibling|reimbursement|loan\w*|eligibility|subjects?|cut[ -]?off|"
@@ -44,6 +51,16 @@ def _recent_result(history, profile, *, board_answer):
     return {}
 
 
+def _confirmed_result(profile):
+    if profile.get("percent") is None or profile.get("is_projected"):
+        return None
+    raw, total = profile.get("raw_marks"), profile.get("max_marks")
+    shown = eligibility.show_percent(profile["percent"])
+    if raw and total and eligibility.percent_from_marks(raw, total) == profile["percent"]:
+        return f"{raw:g}/{total:g} ({shown})"
+    return shown
+
+
 def estimate(message, history, profile, state, view):
     """Use only the active applicant's score. A board alone can complete the immediately preceding question."""
     if (view and view.temporary) or state.get("pending_action") or state.get("confirm_lead"):
@@ -64,15 +81,50 @@ def estimate(message, history, profile, state, view):
                 and _program_label(text) and any(_program_label(text) == _program_label(name) for name in labels)):
             return {"text": admission_answers._eligibility_line(program, profile), "program": program,
                     "sources": [_source(policy)]}
-    if not _MERIT.search(text) and not board_reply(message):
+    if _SCORE_RECALL.fullmatch(message.strip()) and (not view or view.person == "self"):
+        if shown := _confirmed_result(profile):
+            return {"text": f"You gave **{shown}** as your result."}
+    # Compare only the two confirmed results explicitly requested in this conversation.
+    # Never send a sibling's profile or contact details into the other applicant's model context.
+    pair = re.fullmatch(r"what (?:was|is) my (?:score|percentage) and (?:what (?:was|is) )?(hers|his)[?.! ]*",
+                        message.strip(), re.I)
+    if pair and view and "self" in view.archive and view.person in {"sister", "brother", "son", "daughter"}:
+        mine, theirs = _confirmed_result(view.original_profile), _confirmed_result(profile)
+        if mine and theirs and (pair[1].lower() == "hers") == (view.person in {"sister", "daughter"}):
+            return {"text": f"You reported **{mine}** for yourself and **{theirs}** for your {view.person}."}
+    if re.fullmatch(r"are (?:the )?exam(?:ination)? fees included(?: in the total)?[?!. ]*", text, re.I):
+        policy = fees.load_data()
+        exam = policy.get("charges", {}).get("exam_fee", {})
+        if policy.get("verified") and exam.get("kind") == "per_semester" and exam.get("amount"):
+            return {"text": f"The {policy['academic_year']} total payable includes an exam fee of "
+                            f"**{fees.inr(fees.charge_amount('exam_fee'))} per semester**. "
+                            "It’s charged separately from tuition, so a tuition scholarship doesn’t reduce it.",
+                    "sources": [_source(policy)]}
+    full_cost = bool(_FULL_COST.fullmatch(text))
+    tuition = full_cost or bool(_NET_TUITION.search(text) and not re.search(
+        r"\b(?:second|2nd|third|3rd|fourth|4th|years|course total|semester|without|if|instead|or)\b", text, re.I))
+    if not tuition and not _MERIT.search(text) and not board_reply(message):
         return
     current = fee_intake.parse_details(message)
     question = text
     prior = {}
+    if tuition:
+        if any(profile.get(k) or current.get(k) for k in ("jee_percentile", "jee_rank", "eapcet_rank", "ib_score")):
+            return
+        if current.get("percent") is None and current.get("raw_marks") is None:
+            last = next((h for h in reversed(history or []) if h.get("role") == "user"), {})
+            if (not _MERIT.search(text) and (last.get("scenario") or not
+                    (_MERIT.search(last.get("text") or "") or (full_cost and _NET_TUITION.search(last.get("text") or ""))))):
+                return
+            if (profile.get("academic_stage") != "completed" or profile.get("is_projected")
+                    or profile.get("percent") is None or current.get("board_key") or current.get("academic_stage")):
+                return
+            prior = {k: profile[k] for k in ("percent", "raw_marks", "max_marks", "board_key", "board_label")
+                     if profile.get(k) is not None}
     total_reply = re.fullmatch(r"(?:out of |total )?(\d{2,4})(?: marks)?[.! ]*", message.strip(), re.I)
     if step == "total" and total_reply and profile.get("raw_marks") is not None:
         current.update(raw_marks=profile["raw_marks"], max_marks=int(total_reply[1]))
-    elif not _MERIT.search(text):
+    elif not tuition and not _MERIT.search(text):
         if not current.get("board_key") or not board_reply(message):
             return
         last = next((h for h in reversed(history or []) if h.get("role") == "user"), {})
@@ -85,7 +137,8 @@ def estimate(message, history, profile, state, view):
         explicit = re.search(r"\b(?:out of|total)\s*(\d{2,4})\b", message, re.I)
         if explicit:
             current["max_marks"] = int(explicit[1])
-    if (_OTHER.search(question) or re.search(r"\d\s*%\s*(?:(?:merit|tuition)\s+)?scholarship|\d\s*%.*\d\s*%", question, re.I)
+    if ((_OTHER.search(question) and not full_cost) or re.search(r"\d\s*%\s*(?:(?:merit|tuition)\s+)?scholarship|\d\s*%.*\d\s*%",
+                                             fee_intake.without_award_rates(question) if tuition else question, re.I)
             or question.count("?") > 1):
         return
     score = {**prior, **current}
@@ -153,6 +206,20 @@ def estimate(message, history, profile, state, view):
         if assessment.get("eligible") is False or assessment.get("conflict"):
             result = eligibility.explain(assessment)
         else:
+            if tuition:
+                quote = fees.calculate_fee(program, percent=pct, board=board)
+                if quote.get("status") != "ok" or quote.get("scholarship_percent") != band:
+                    return
+                if full_cost:
+                    if quote.get("duration_years") != 4 or not quote.get("full_course_total"):
+                        return
+                    return {"text": f"{result} The estimated four-year total for {fees.short_name(program)} "
+                                    f"is **{quote['full_course_total']}**, including mandatory charges and excluding "
+                                    "hostel and transport. Confirm scholarship continuation with Admissions.",
+                            "sources": [_source(policy)]}
+                result += (f" Estimated first-year {fees.short_name(program)} tuition is "
+                           f"**{quote['tuition_first_year_after_scholarship']}**. Including mandatory charges, "
+                           f"the first-year total is **{quote['first_year_total_payable']}**, excluding hostel and transport.")
             result += f" Final eligibility depends on the {fees.short_name(program)} subject and admission requirements."
     else:
         result += " Which programme should I check for eligibility?"
@@ -161,7 +228,7 @@ def estimate(message, history, profile, state, view):
         updates.update(board_key=key, board_label=score.get("board_label"))
     if raw is not None:
         updates.update(raw_marks=raw, max_marks=total)
-    return {"text": result, "updates": updates, "next": None if program else "programme",
+    return {"text": result, "updates": updates, "program": program, "next": None if program else "programme",
             "sources": [_source(policy)]}
 
 

@@ -164,3 +164,67 @@ async def test_scholarship_followup_after_contact_form(chat):
     result = await chat("Telangana Intermediate (TSBIE)", source="button")
     assert "daughter" in result["answer"] and "15% tuition scholarship" in result["answer"]
     assert "verify" not in result["answer"]
+
+
+RESULT = "My Telangana Intermediate MPC result is 920/1000. What is my first-year B.Tech CSE tuition after scholarship?"
+NET = "So how much tuition will I pay in rupees for the first year of B.Tech CSE after my 30% scholarship?"
+
+
+async def test_scholarship_is_never_the_applicants_exam_score(chat):
+    from app.sru_agent import tools
+
+    for question in [RESULT, NET, NET.replace("30%", "40%")]:
+        done = await chat(question)
+        assert "920/1000 (92%)" in done["answer"] and "30% tuition scholarship" in done["answer"]
+        assert "₹2,38,000" in done["answer"] and "₹2,63,000" in done["answer"]
+        assert not done["cards"] and done["sources"][0]["document_id"].startswith("fee-policy-")
+    assert chat.model.calls == 0
+    profile = await memory.get_profile(chat.sid)
+    assert profile["percent"] == 92 and profile["academic_stage"] == "completed"
+    assert (await chat.state())["active_program"] == "btech_cse"
+    context = {"source": "typed", "message": NET, "profile": profile}
+    assert tools._student_scores({"percent": 30}, context, program_key="btech_cse")["percent"] == 92
+
+
+async def test_live_scholarship_follow_up_and_hypothetical(chat):
+    await chat("What is the annual B.Tech CSE fee?")
+    await chat("Please show only standard tuition without scholarship.")
+    await chat("I got 920 out of 1000 in Telangana Intermediate MPC. What merit scholarship could I get?")
+    answer = await chat("What is my first year tuition after that?")
+    assert "₹2,38,000" in answer["answer"] and "₹2,63,000" in answer["answer"]
+    await chat("What if I had 85 percent instead?")
+    recalled = await chat("Go back to my actual score. What was it?")
+    assert "920/1000 (92%)" in recalled["answer"] and "mobile" not in recalled["answer"]
+
+
+@pytest.mark.parametrize("phrase", ["30% scholarship", "30 percent tuition waiver", "scholarship of 30%",
+                                    "discount is 30%", "30% off", "30% merit scholarship"])
+def test_distinguish_award_rates_and_school_years(phrase):
+    from app.sru_agent import fee_intake
+
+    details = fee_intake.parse_details(f"With {phrase} what is first year tuition?")
+    assert "academic_stage" not in details and "percent" not in details
+    assert fee_intake.parse_details(f"With {phrase} I scored 92% in MPC")["percent"] == 92
+    assert fee_intake.parse_details("I am in Intermediate first year")["academic_stage"] == "1st_year"
+
+
+async def test_net_tuition_obeys_contact_policy(chat, monkeypatch):
+    monkeypatch.setattr(config, "FEE_CONTACT_POLICY", "strict")
+    done = await chat(RESULT, phone=False)
+    assert "contact_details_form" in str(done["cards"]) and "₹" not in done["answer"]
+
+
+def test_claimed_award_alone_never_authorises_an_estimate():
+    assert merit.estimate(NET, [], {}, {}, None) is None
+    assert merit.estimate(RESULT.replace("920/1000", "450/470"), [], {}, {}, None) is None
+
+
+async def test_scoped_fee_questions_use_the_policy(chat):
+    await chat(RESULT)
+    answer = await chat("How much for all four years without a hostel?")
+    quote = fees.calculate_fee("btech_cse", percent=92, board="state_board")
+    assert quote["full_course_total"] in answer["answer"] and "30%" in answer["answer"]
+    exam = await chat("Are exam fees included?")
+    assert quote["exam_fee_per_semester"] in exam["answer"] and "per semester" in exam["answer"]
+    refund = await chat("What is the refund policy if I leave before classes start?")
+    assert "refund policy" in refund["answer"] and "Admissions Office" in refund["answer"]
