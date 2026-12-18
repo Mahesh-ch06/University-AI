@@ -34,11 +34,11 @@ for (const path of ["/", "/?mode=widget"]) {
       ], poster: { image_url: "/placements-three-years.png", image_alt: "Placement highlights" },
     };
     const guide = await openGuide(page, path, card, "Accenture and Cognizant lead by selections.");
-    await expect(guide.getByRole("button",{name:"By selections"})).toHaveAttribute("aria-pressed","true");
+    await expect(guide.getByRole("button",{name:"As per Selections"})).toHaveAttribute("aria-pressed","true");
     await expect(guide.getByRole("listitem")).toHaveCount(4);
     await guide.getByText("Show all (8)").click();
     await expect(guide.getByText("RealPage")).toBeVisible();
-    await guide.getByRole("button", {name:"Top packages"}).press("Enter");
+    await guide.getByRole("button", {name:"Top Packages"}).press("Enter");
     await expect(guide.getByText("Microsoft")).toBeVisible();
     await guide.getByText("Show all (10)").click();
     await expect(guide.getByRole("listitem")).toHaveCount(10);
@@ -100,4 +100,35 @@ test("all programme and exam selections are reachable and AIML resets with the p
   await spec.selectOption("AIML");
   await expect.poll(() => asked.at(-1)?.specialization).toBe(true);
   await expect(page.getByText(/Your estimate for B.Tech CSE · AIML/)).toBeVisible();
+});
+
+for (const path of ["/", "/?mode=widget"]) {
+  test("visit links use the configured visit desk and fit a narrow screen " + path, async ({page}) => {
+    await page.addInitScript(() => { document.documentElement.dataset.theme = "dark"; });
+    const contact = {
+      phone: "90000 12345", whatsapp: "https://wa.me/919000012349?text=Visit",
+      address: "SR University, Warangal", visit_page: "https://sru.edu.in/visit-us",
+    };
+    const card = path === "/" ? {type: "get_contact_and_apply_links", data: {campus_visit: contact}}
+      : {type: "campus_visit_contact", ...contact};
+    const guide = await openGuide(page, path, card, "Admissions can confirm a time for your visit.");
+    await expect(guide.getByRole("link", {name: /Call /})).toHaveAttribute("href", "tel:+919000012345");
+    await expect(guide.getByRole("link", {name: "WhatsApp"})).toHaveAttribute("href", contact.whatsapp);
+    await expect(guide.getByRole("link", {name: "Visit Us page"})).toHaveAttribute("href", contact.visit_page);
+    await expect(guide.getByRole("link", {name: "Get directions"})).toHaveAttribute("href", /Warangal/);
+    await expect(page.getByLabel("Mobile Number")).toHaveCount(0);
+    expect(await guide.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  });
+}
+
+test("a mixed question keeps the visit desk separate from recruiter rankings", async ({ page }) => {
+  const card = {type: "campus_guide", title: "Campus recruiters", topic: "placements",
+    groups: [{label: "Top Packages", items: ["Microsoft", "Amazon"]}],
+    campus_visit: {phone: "90000 12345", address: "SR University, Warangal"}};
+  const guide = await openGuide(page, "/?mode=widget", card, "The visit team can help plan a campus tour.");
+  await expect(guide.getByText("Microsoft")).toBeVisible();
+  await expect(guide.getByRole("link", {name: "WhatsApp"})).toHaveCount(0);
+  await guide.getByText("Plan a campus visit").click();
+  await expect(guide.getByRole("link", {name: "WhatsApp"})).toHaveAttribute("href", "https://wa.me/919000012345");
+  await expect(page.locator(".message-bubble-row.user")).toHaveCount(1);
 });

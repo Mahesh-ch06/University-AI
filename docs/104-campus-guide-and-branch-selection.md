@@ -14,6 +14,14 @@ The agent sends the student's wording, the applicable applicant state and the so
 
 The stream and final response can include a `campus_guide` card. It has a `topic` of `placements` or `hostel`, a `title`, an `initial` zero-based group index and `groups`. Each group has a `label` and an ordered list of `items`. Recruiter items are names. Hostel items contain a `title` and `detail`. An optional `poster` carries the existing image and headline statistics. Changing a group, expanding a list or reading a detail sends no chat message. On a mixed request, a public guide and the fee contact form can appear together.
 
+## Recruiter questions and campus visits
+
+The placement tabs are **Top Packages** and **As per Selections**. Pay questions open the first tab. Hiring volume questions open the second. A question about companies visiting campus stays with recruitment. Requests for a branch, year, guarantee or company count need additional evidence. For general average package questions, the model receives the website figure and the engineering figure from the October admissions presentation separately, with their source and scope.
+
+The hostel room options come from the active fee inventory, including AC two-sharing when listed. Browsing facilities shows room labels only. The handbook supplies the other amenities.
+
+Questions about visiting in person can return a `campus_visit_contact` card. A mixed guide can carry the same fields in `campus_visit` alongside its groups. The admissions contact tool supplies the phone, WhatsApp link, address and visit page. Visitors can open directions or contact admissions to confirm a time. Reading the guide makes no booking and submits no callback. Only an explicit callback request starts the contact flow. Switching from the visit invitation to hostel or recruiter information clears the invitation. Virtual tours and hostel visitor rules remain separate.
+
 ## Fee and applicant checks
 
 AIML can describe CSE or ECE. An unqualified choice uses the current applicant's compatible programme or asks for a branch. AML is accepted as a spelling of AIML. Confirm the fee card, later messages and calculator agree on the parent programme. A programme change resets the calculator specialisation. Only programme keys in the current policy can incur a specialisation charge from year two. First-year tuition stays independent of this charge. The calculator waits for the matching engine response before showing a quote that requires server calculation.

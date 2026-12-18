@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { getUiLocale, t, useI18n } from "../i18n";
-import { CampusGuide } from "./CampusGuide";
+import { CampusGuide, VisitDetails } from "./CampusGuide";
 import { EventHighlightsCard } from "./CampusCards";
 import { WELCOME_QUICK_ACTIONS } from "../data/welcomeQuickActions";
 import { WelcomeTileIcon } from "./WelcomeTileIcon";
@@ -784,56 +784,14 @@ export function AgentCallbackCard({ card }: CardProps) {
  * ("campus_visit_form") when an older chat is reopened. */
 export function VisitContactCard({ card }: CardProps) {
   const d = card?.data?.campus_visit || card?.data || card || {};
-  const campusVisitNum = "833 100 4040";
-  const campusVisitClean = "8331004040";
-  const whatsapp = `https://wa.me/91${campusVisitClean}?text=${encodeURIComponent(
-    "Hi, I would like to visit the SR University campus."
-  )}`;
   return (
-    <div className="rich-card agent-action-card visit-contact-card">
-      <div className="card-header">
-        <span className="card-badge">Campus visit</span>
-        <h4 className="card-title">{d.title || "Plan your visit with the admissions team"}</h4>
-      </div>
-      <div className="agent-action-body">
-        <p className="agent-action-msg">
-          {d.subtitle ||
-            "Visits are arranged and confirmed by the SR University admissions team. Please contact them before you travel."}
-        </p>
-        <div className="agent-contacts-row">
-          <a href={`tel:${campusVisitClean}`} className="agent-contact-pill">
-            Call {campusVisitNum}
-          </a>
-          <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="agent-contact-pill wa">
-            WhatsApp {campusVisitNum}
-          </a>
-        </div>
-        <div className="agent-action-meta">
-          <div>
-            <strong>Campus:</strong>{" "}
-            {d.address || "SR University, Ananthasagar, Hasanparthy, Warangal Urban 506371, Telangana"}
-          </div>
-        </div>
-        <div className="agent-card-footer">
-          <a
-            href="https://maps.google.com/?q=SR+University+Warangal"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="agent-card-map-btn"
-          >
-            Open in Google Maps
-          </a>
-          <a
-            href={d.visit_page || "https://sru.edu.in/visit-us"}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="agent-card-call-btn"
-          >
-            Visit Us page
-          </a>
-        </div>
-      </div>
-    </div>
+    <section className="buddy-guide visit-contact-card" aria-label="Campus visit">
+      <header>
+        <small>SR University · Admissions</small>
+        <h3>{d.title || "Plan your campus visit"}</h3>
+      </header>
+      <VisitDetails data={d} />
+    </section>
   );
 }
 
@@ -859,7 +817,7 @@ export function VisitRequestCard({ card }: CardProps) {
             </div>
           )}
           <div>
-            <strong>Campus Visit:</strong> 833 100 4040 (call or WhatsApp)
+            <strong>Campus Visit:</strong> {d.contacts?.phone || "833 100 4040"} (call or WhatsApp)
           </div>
         </div>
       </div>

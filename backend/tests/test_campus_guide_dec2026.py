@@ -117,3 +117,85 @@ def test_all_programmes_and_room_totals_match_their_semesters():
             semesters = [quote[f"semester_{i}"]["total"] for i in (1, 2)]
             assert sum(int(x.replace("₹", "").replace(",", "")) for x in semesters) == int(
                 quote["first_year_total_payable"].replace("₹", "").replace(",", ""))
+
+
+@pytest.mark.parametrize("source", ["typed", "button"])
+@pytest.mark.parametrize("question,initial", [
+    ("Which companies visit campus for recruitment?", 0), ("Which firms come to campus?", 0),
+    ("Who pays the most?", 0), ("Who hires the most?", 1), ("As per Selections", 1),
+])
+async def test_recruiters_do_not_trigger_a_personal_visit(question, initial, source):
+    model = Recorder([_text("The two lists rank employers on different measures.")])
+    events = [e async for e in agent.run_agent(question, uuid.uuid4().hex, "recruiters", client=model,
+                                                source=source, require_contact_details=True)]
+    guide, = events[-1]["cards"]
+    assert guide["type"] == "campus_guide" and guide["topic"] == "placements"
+    assert "campus_visit" not in guide and guide["initial"] == initial
+    assert [g["label"] for g in guide["groups"]] == ["Top Packages", "As per Selections"]
+
+
+@pytest.mark.parametrize("source", ["typed", "button"])
+async def test_visitors_can_switch_directly_to_recruiters_then_hostel(source):
+    from app.sru_agent import config
+    sid = uuid.uuid4().hex
+    model = Recorder([_text("Admissions can help you choose a day to visit.") for _ in range(3)])
+    for message, expected in (("Plan a campus visit", "visit"), ("Top recruiters", "placements"),
+                              ("Hostel infrastructure", "hostel")):
+        events = [e async for e in agent.run_agent(message, sid, "trip", client=model, source=source,
+                                                   require_contact_details=True)]
+        response = events[-1]
+        assert not any(t.get("is_action") for t in response.get("tools_used", []))
+        card, = response["cards"]
+        if expected == "visit":
+            details = card["data"]["campus_visit"] if "data" in card else card
+            assert details["phone"] == config.CAMPUS_VISIT_PHONE and details["visit_page"] == config.CAMPUS_VISIT_URL
+            assert "mobile number" not in response["answer"].lower()
+        else:
+            assert card["type"] == "campus_guide" and card["topic"] == expected
+            assert not (await memory.get_conversation_state(sid, "trip")).get("pending_action")
+
+
+def test_mixed_visit_has_its_own_contacts_and_hostel_visiting_rules_stay_separate():
+    guide = campus_guide.for_chat("Show top recruiters and plan a campus visit", {}, typed=True, mixed_fees=False)
+    assert guide.topic == "placements" and guide.card["campus_visit"]["whatsapp"].startswith("https://wa.me/")
+    assert "recruiters.json" in guide.passage and "12_strengths" in guide.passage
+    for text in ["Can parents visit the hostel?", "Can I visit your website?", "Virtual tour",
+                 "How many companies visited in 2026?", "How many firms visit campus?"]:
+        assert campus_guide.for_chat(text, {}, typed=True, mixed_fees=False) is None
+
+
+@pytest.mark.parametrize("message", [
+    "Which companies recruit from ECE?", "Did Google hire?", "Top recruiters in 2025",
+    "Recruiters for analytics", "How many companies visited?", "Which companies did not hire?",
+    "Which companies guarantee jobs?", "Which companies offer internships?",
+])
+def test_scoped_questions_need_more_than_a_university_directory(message):
+    assert campus_guide.read(message, {"active_topic": "placements"}) is None
+
+
+def test_room_guide_uses_current_inventory_without_prices():
+    guide = campus_guide.read("Hostel infrastructure", {})
+    for key, price in fees.hostel_per_year().items():
+        assert fees.HOSTEL_LABELS[key] in guide.passage and fees.HOSTEL_LABELS[key] in str(guide.card)
+        assert fees.inr(price) not in guide.passage + str(guide.card)
+    assert "separate hostel blocks" in guide.passage
+
+
+def test_employers_visiting_are_not_an_invitation_to_travel():
+    for msg in ("Can you tell me which companies visit campus?", "I want to know which companies visit SRU"):
+        guide = campus_guide.for_chat(msg, {}, typed=True, mixed_fees=False)
+        assert guide.topic == "placements" and "campus_visit" not in guide.card
+
+
+async def test_overall_average_shows_the_model_both_sources_without_replacing_its_words():
+    model = Recorder([_text("SRU's website lists 6.5 LPA. The engineering presentation reports 6 LPA.")])
+    events = [e async for e in agent.run_agent("What is the average package?", uuid.uuid4().hex, "averages",
+                                                client=model, source="typed", require_contact_details=True)]
+    prompt = model.prompts[0]
+    assert all(x in prompt for x in ("Report both placement averages", "6.5 LPA", "6 LPA",
+                                     "October 2026 admissions presentation"))
+    assert "engineering presentation" in events[-1]["answer"]
+    assert not any(c["type"] == "campus_guide" for c in events[-1]["cards"])
+    assert campus_guide.average_evidence("And the average?", "placements")
+    for msg in ("What is the average hostel fee?", "Average package at Microsoft?", "Average ECE salary?"):
+        assert not campus_guide.average_evidence(msg, "placements")

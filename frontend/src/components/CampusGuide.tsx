@@ -4,7 +4,16 @@ import { getUiLocale } from "../i18n";
 import "./CampusGuide.css";
 
 type Group = { label: string; items: (string | { title: string; detail: string })[] };
+type VisitInfo = {
+  phone?: string;
+  mobile?: string;
+  whatsapp?: string;
+  address?: string;
+  visit_page?: string;
+  subtitle?: string;
+};
 type GuideData = {
+  campus_visit?: VisitInfo;
   title: string;
   topic: "placements" | "hostel";
   initial?: number;
@@ -36,7 +45,12 @@ export function CampusGuide({ card }: { card: GuideData }) {
   if (!active?.items?.length) return null;
   const placements = card.topic === "placements";
   const locale = getUiLocale();
-  const label = (key: string) => locale.script === "Latn" ? key : (copy[locale.language]?.[key] || key);
+  const label = (key: string) => {
+    // Older saved replies used different English captions for the same rankings.
+    const legacy = key === "Top Packages" ? "Top packages" : key === "As per Selections" ? "By selections" : key;
+    if (locale.script !== "Latn" && copy[locale.language]?.[legacy]) return copy[locale.language][legacy];
+    return legacy === "Top packages" ? "Top Packages" : legacy === "By selections" ? "As per Selections" : key;
+  };
   const title = label(card.title);
   const rows = expanded ? active.items : active.items.slice(0, 4);
   return (
@@ -73,6 +87,12 @@ export function CampusGuide({ card }: { card: GuideData }) {
           {expanded ? label("Show less") : label("Show all") + " (" + active.items.length + ")"}
         </button>
       )}
+      {card.campus_visit && (
+        <details className="guide-visit">
+          <summary>Plan a campus visit</summary>
+          <VisitDetails data={card.campus_visit} />
+        </details>
+      )}
       {placements && card.poster && (
         <details className="guide-poster">
           <summary>{label("Placement highlights")}</summary>
@@ -80,5 +100,34 @@ export function CampusGuide({ card }: { card: GuideData }) {
         </details>
       )}
     </section>
+  );
+}
+
+
+// The contact tool supplies the current visit desk. Older saved cards may lack some fields.
+export function VisitDetails({ data }: { data: VisitInfo }) {
+  const phone = data.phone || data.mobile || "833 100 4040";
+  const digits = phone.replace(/\D/g, "");
+  const international = digits.length === 10 ? "91" + digits : digits;
+  const whatsapp = data.whatsapp && /^https:\/\/wa\.me\/\d+(?:\?|$)/.test(data.whatsapp)
+    ? data.whatsapp : "https://wa.me/" + international;
+  const address = data.address || "SR University, Ananthasagar, Hasanparthy, Warangal Urban 506371, Telangana";
+  const page = data.visit_page && /^https:\/\/(?:www\.)?sru\.edu\.in\//i.test(data.visit_page)
+    ? data.visit_page : "https://sru.edu.in/visit-us";
+  return (
+    <div className="visit-details">
+      <p>{data.subtitle || "Contact admissions to confirm your date and time before you travel."}</p>
+      <div className="visit-actions" role="group" aria-label="Contact the campus visit team">
+        <a href={"tel:+" + international}>Call {phone}</a>
+        <a href={whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+      </div>
+      <address>{address}</address>
+      <div className="visit-actions">
+        <a href={"https://maps.google.com/?q=" + encodeURIComponent(address)} target="_blank" rel="noopener noreferrer">
+          Get directions
+        </a>
+        <a href={page} target="_blank" rel="noopener noreferrer">Visit Us page</a>
+      </div>
+    </div>
   );
 }

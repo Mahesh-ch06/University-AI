@@ -3,11 +3,11 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
-from . import quick_facts
+from . import fees, quick_facts
 from .handbook_context import _passage_block
 from .lingo.normalize import understood
 
@@ -21,11 +21,11 @@ _FACILITIES = re.compile(
     r"security guards?|cctv|life|living|accommodation|vasathulu|vasatulu|suvidha\w*)\b"
     r"|सुविध|कमरे|कमरा|सामान|पानी|సౌకర్య|వసతు|రూమ్|గదుల")
 _HIRING = re.compile(
-    r"\b(?:recrui\w*|recuit\w*|compan(?:y|ies|ys|ieslo)|employers?|hiring|hire[sd]?|select(?:ion|ions|ed)|"
+    r"\b(?:recrui\w*|recuit\w*|compan(?:y|ies|ys|ieslo)|employers?|firms?|hiring|hire[sd]?|who pays the most|highest[ -]paying|select(?:ion|ions|ed)|"
     r"top packages?|best packages?|biggest packages|packages|paymasters?|kampani\w*)\b"
     r"|कंपन|कम्पन|भर्ती|चयन|पैकेज|కంపెన|సెలక్ష|ప్యాకేజ")
 _VOLUME = re.compile(r"\b(?:selections?|selected|most|volume|bulk|mass|maximum (?:hires|students)|more students)\b|चयन|भर्ती|సెలక్ష")
-_PAY = re.compile(r"\b(?:packages?|ctc|paying|pay|salary|salaries)\b|पैकेज|ప్యాకేజ")
+_PAY = re.compile(r"\b(?:packages?|ctc|paying|pays?|salary|salaries)\b|पैकेज|ప్యాకేజ")
 _PLACEMENT = re.compile(r"\b(?:placement[s]?|placments?|placements?ki|plcmnts?|campus drives?)\b")
 _OTHER = re.compile(
     r"\b(?:fees?|price|cost|charges?|tuition|scholarships?|admission|eligib\w*|interest|dates?|rules?|"
@@ -44,7 +44,7 @@ def directory() -> dict:
 def recruiter_groups() -> list[dict]:
     data = directory()
     return [{"label": label, "items": data[key]} for key, label in
-            (("packages", "Top packages"), ("selections", "By selections"))]
+            (("packages", "Top Packages"), ("selections", "As per Selections"))]
 
 
 # Labels identify handbook rows. The descriptions themselves are read from the same
@@ -65,6 +65,12 @@ def hostel_groups() -> list[dict]:
             match = re.fullmatch(r"\*\*(.+?)\*\*:\s*(.+)", line)
             if match:
                 name, detail = match.groups()
+                # The newer inventory adds a room type missing from the older handbook.
+                # Include only labels here. Prices always go through the fee flow.
+                if name == "Spacious Rooms":
+                    options = [fees.HOSTEL_LABELS[k] for k in fees.hostel_per_year() if k in fees.HOSTEL_LABELS]
+                    if options:
+                        name, detail = "Room options", " · ".join(options)
                 items.append({"title": name, "detail": detail.replace("**", "")})
         if items:
             groups.append({"label": label, "items": items})
@@ -89,9 +95,18 @@ def _housing(text: str, focused: bool) -> Guide | None:
              "Daily life" if re.search(r"laundry|water|mess|food|meals?|dining|పానీ|पानी", text) else "Rooms")
     index = next((i for i, group in enumerate(groups) if group["label"] == focus), 0)
     rows = [f"{r['title']}: {r['detail']}" for group in groups for r in group["items"]]
+    room = next((r for r in rows if r.startswith("Room options:")), None)
+    if room:
+        rows.remove(room)
     if re.search(r"mess|food|dining|meals?|breakfast|dinner", text):
         rows.extend(quick_facts._lines(_HOSTEL, "| **Breakfast", "| **Lunch", "| **Snacks", "| **Dinner"))
     facts = _passage_block("Hostel rooms, amenities and dining", _HOSTEL, "\n".join(rows))
+    if room:
+        policy = fees.load_data()
+        facts += "\n" + _passage_block("Room configurations", policy["source_document"], room)
+    blocks = quick_facts._lines("09_verified_sru_facts.md", "Dedicated separate hostel blocks")
+    if blocks:
+        facts += "\n" + _passage_block("Hostel blocks", "09_verified_sru_facts.md", blocks[0])
     return Guide("hostel", facts,
                  "Describe the specific part of hostel life they asked about. For a broad question, explain what "
                  "students get in their room, then two practical details in short bullets. For a follow-up, "
@@ -105,11 +120,14 @@ def _housing(text: str, focused: bool) -> Guide | None:
 def _recruiters(text: str, focused: bool) -> Guide:
     data = directory()
     volume, pay = bool(_VOLUME.search(text)), bool(_PAY.search(text))
+    # "Most" in a pay question describes pay, not the number of students hired.
+    if pay and not re.search(r"select|hir(?:e|ing)|bulk|mass|volume|चयन|भर्ती|సెలక్ష", text):
+        volume = False
     groups = recruiter_groups()
     index = 1 if volume and not pay else 0
     requested = [groups[index]] if volume != pay else groups
     facts = [data["scope"], *(g["label"] + " in order: " + ", ".join(g["items"]) for g in requested)]
-    if not (volume or pay):
+    if not (volume or pay or _HIRING.search(text)):
         facts.extend(quick_facts._lines(_CAREER, "Total Job Offers", "Total Internships"))
     return Guide("placements", _passage_block(data["source"], _CATALOG.name, "\n".join(facts)),
                  "Use the supplied order for each requested recruiter list. Give the leading examples in one "
@@ -140,20 +158,86 @@ def read(message: str, state: dict, *, mixed_fees: bool = False) -> Guide | None
     if mixed_fees:
         # Do not add a facilities overview to a simple request for a room price.
         infra = bool(re.search(r"infra|facilit|amenit|furni|mess (?:menu|food)|water|security|wi[ -]?fi|laundry", text))
-    focused = not (_OTHER.search(text) or (housing and (placement or hiring)) or
+    # An employer visiting for recruitment is not a prospective student planning a trip.
+    subject = re.sub(r"\b(?:visit|visiting|visits)\b", "", text) if hiring and not _PERSONAL_VISIT.search(text) else text
+    focused = not (_OTHER.search(subject) or (housing and (placement or hiring)) or
                    re.search(r"\b(?:compare|versus|vs|and also|as well as)\b", text))
     if housing and (infra or re.fullmatch(r"(?:(?:about|tell me about|how (?:is|are)) )?(?:the )?hostels?[?.! ]*", text)):
         return _housing(text, focused and not mixed_fees)
     if housing:
         return None
-    if hiring or (placement and not _OTHER.search(text)):
-        if re.search(r"\b(?:gpa|cgpa|backlogs?|requirements?|process|cutoff|eligib\w*|criteria|drive rules|attendance|training)\b", text):
+    if hiring or (placement and not _OTHER.search(subject)):
+        # A university-wide list cannot stand in for a company count or a historical cohort.
+        if re.search(
+            r"\b(?:how many|number of|count of) (?:\w+ ){0,2}(?:recruiters?|companies|firms|employers?|offers?)\b"
+            r"|\b(?:20\d\d|gpa|cgpa|backlogs?|requirements?|process|cutoff|eligib\w*|criteria|drive rules|attendance|"
+            r"training|internships?|guarantee\w*|offer counts?|median|average|analytics|did not|didn't|not hire|"
+            r"never hired|did .+ hire|does .+ hire|last year|this year|previous year)\b", text
+        ) or fees.find_program(text):
             return None
-        if not placement and not re.search(r"recrui|compan|कंपन|कम्पन|కంపెన|top packages|packages|hires?|hiring|ప్యాకేజ|पैकेज", text):
+        if not placement and not re.search(r"recrui|compan|firms?|employers?|who pays the most|highest[ -]paying|कंपन|कम्पन|కంపెన|top packages|packages|hires?|hiring|ప్యాకేజ|पैकेज", text):
             if prev != "placements" and not re.search(r"\b(?:by|per|most|top) selections?\b", text):
                 return None
-        # A year, branch outcome or historical offer count needs its own sources.
-        if re.search(r"\b(?:20\d\d|offer counts?|how many offers|average|median|record|guarantee\w*|highest package)\b", text) and not re.search(r"companies|recruiters|selections", text):
+        if re.search(r"\b(?:record|highest package)\b", text) and not re.search(r"companies|recruiters|selections", text):
             return None
         return _recruiters(text, focused and not mixed_fees)
     return None
+
+
+_PERSONAL_VISIT = re.compile(
+    r"\b(?:i|we|parents?|family) (?:also |can |want to |would like to |like to |plan to |come to )?visit\b"
+    r"|\b(?:plan|schedule|book|arrange|request) (?:a |my |our |the )?(?:campus )?visit\b"
+    r"|\b(?:a|my|our|the|in[ -]person) campus visit\b|\bhow (?:can i |to )?visit\b")
+_VISIT = re.compile(
+    r"\b(?:campus visit|visit (?:the |your )?(?:sru|sr university|campus|university)|visiting (?:hours|timings?)|"
+    r"in[ -]person (?:campus )?(?:visit|tour)|visit (?:on|this|next|tomorrow|today))\b")
+_COMPANY = re.compile(r"\b(?:recruit\w*|companies|firms|employers?|placements?|hiring|hires?)\b")
+
+
+def for_chat(message: str, state: dict, *, typed: bool, mixed_fees: bool) -> Guide | None:
+    """Keep recruiter visits, hostel visitor rules and an applicant's own trip distinct."""
+    guide = read(message, state, mixed_fees=mixed_fees)
+    text = understood(message).casefold()
+    if re.search(r"\b(?:virtual|videos?|website|portal|webpage|online tour|cancel|callback|call me|do not|don't|not visiting)\b", text):
+        return guide
+    if _HOUSING.search(text) and not re.search(r"\bcampus visit\b|\bvisit (?:the )?campus\b", text):
+        return guide
+    personal = bool(_PERSONAL_VISIT.search(text))
+    if not personal and (_COMPANY.search(text) or not _VISIT.search(text)):
+        return guide
+    if not typed and not guide:
+        return None  # keep the existing in-person visit button and callback sequence
+    from . import tools
+    contact = tools.campus_visit_contacts()
+    source = "12_strengths_faculty_and_visits_nov2026.md"
+    rows = quick_facts._lines(source, "Campus visits are arranged", "does not list visiting hours")
+    info = _passage_block("Planning a campus visit", source, "\n".join(
+        [*rows, contact["address"], contact["phone"], contact["visit_page"]]))
+    note = ("Admissions arranges visits. Answer the travel question using the visit contacts below. "
+            "Do not quote visiting hours, book or confirm a date, or ask for personal details. "
+            "The visitor can call or message admissions directly using the buttons.")
+    if guide:
+        return replace(guide, passage=guide.passage + "\n\n" + info, direction=guide.direction + " " + note,
+                       card={**guide.card, "campus_visit": contact}, focused=False)
+    return Guide("campus_visit", info, note, {"type": "campus_visit_contact", **contact}, False,
+                 ("How to reach the campus", "Virtual tour", "Ask admissions to call me"))
+
+
+def average_evidence(message: str, active_topic: str | None) -> str:
+    """Retain both published figures for an overall question, with their different scopes."""
+    text = message.casefold()
+    if not re.search(r"\b(?:average|avg|typical)\b", text):
+        return ""
+    if (not re.search(r"\b(?:package|packages|salary|ctc|pay|placements?)\b", text)
+            and active_topic != "placements"):
+        return ""
+    if not set(re.findall(r"\w+", text)) <= set(
+        "how much what whats s is the at in and about a for of sr university sru tell me please overall "
+        "average avg typical package packages salary ctc pay placement placements then entha kitna hai".split()
+    ):
+        return ""
+    source = "11_official_website_facts_nov2026.md"
+    lines = quick_facts._lines(source, "website shows an average package")
+    if not lines:
+        return ""
+    return _passage_block("Placement averages by source", source, lines[0].partition(". Quote")[0] + ".")
