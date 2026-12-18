@@ -49,10 +49,12 @@ _ANY_MARKER = re.compile(rf"[ \t]?\[(?:source:\s*)?({_ANY_ID}(?:\s*[,;|]\s*(?:so
                          re.IGNORECASE)
 _MARKER = _ANY_MARKER
 # Some replies copy the complete fact header, including a free-text source title.
-# Reduce it to its id before claim matching so attribution survives display cleanup.
+# A fact's display label is prose (and may be translated), not the status enum.
+# Treat the whole bounded header as one reference, retaining only its id for
+# claim matching. Keep links and ordinary square brackets intact.
 _FACT_HEADER = re.compile(
-    rf"\[({_FACT_ID})\s*\|\s*{_STATUS}\s*\|\s*source:\s*[^\[\]\n]{{1,400}}\](?!\()", re.I)
-_FACT_TAIL = re.compile(rf"{_FACT_ID}\s*(?:\|[^\[\]\n]{{0,450}})?", re.I)
+    rf"\[({_FACT_ID})[ \t]*\|[^\[\]\n|]{{1,80}}\|[ \t]*source:[^\[\]\n]{{1,400}}\](?!\()", re.I)
+_FACT_TAIL = re.compile(rf"{_FACT_ID}[ \t]*(?:\|[^\[\]\n]{{0,510}})?", re.I)
 # What may follow an unfinished "[" at the end of the live text ("[P3f", "[fact.rank", "[12_strengths_fa",
 # "[Pa3f1, P"): ids separated by , ; | with an optional "source:" before each. It is held back until it closes.
 # Dec 2026: the old form "\[(?:source:\s*)?(?:[a-z0-9_.\-]+(?:SEP)?)*$" could split a long id in every possible way

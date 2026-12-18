@@ -87,7 +87,8 @@ def concern(query: str) -> Concern | None:
         if has(r"equival|transfer|eligible|bipc|mpc|subject"):
             return Concern("the requirements for that IEP pathway",
                            "the subject prerequisites at entry and the partner's separate credit and transfer conditions")
-    if has(r"\b(?:gym\w*|fitness|wi-?fi|laundry|reading room|medical|wheelchair|lift|elevator)\b") and has(r"hostel|residence|dorm"):
+    if (has(r"\b(?:gym\w*|fitness|wi-?fi|laundry|reading room|medical|wheelchair|lift|elevator)\b")
+            and has(r"hostel|residence|dorm") and has(r"inside|itself|building|block|floor|where|location|gym|fitness|wheelchair|lift|elevator")):
         facility = next((v for k, v in (
             (r"gym|fitness", "gym"), (r"wi-?fi", "Wi-Fi access point"), ("laundry", "laundry"),
             ("reading room", "reading room"), ("medical", "medical facility"), ("wheelchair", "accessible route"),
@@ -101,6 +102,9 @@ def concern(query: str) -> Concern | None:
                        "the examination office’s results for the programme, semester and year. "
                        "Ask for distinct students who sat and passed, since one student can fail several papers",
                        "exam_results")
+    if has(r"\b(?:placed|hired|got jobs?|placement rate)\b") and has(r"student|how many|headcount|percentage"):
+        return Concern("the number of distinct students placed", "the branch, graduating batch and unique hires "
+                       "with the placement cell. One student can receive multiple offers")
     if has(r"how many|number of|strength|enrolment|enrollment|class size|intake") and has(r"student|intake|enrol|seats?|class size|class strength"):
         key = fees.find_program(text)
         programme = fees.short_name(key) if key else "the programme"

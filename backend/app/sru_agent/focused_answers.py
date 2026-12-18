@@ -187,7 +187,8 @@ def _placement_detail(text: str, roman: str) -> Reply | None:
         if re.search(r"\d|\b(?:scholarship|fees?|loan|hostel|marks|attendance|admission|package|salary|"
                      r"compare|inter[nm]|batch|placement training|calculate|convert|and|or)\b", text):
             return None
-        if not re.search(r"\b(?:minimum|min|required|need|cut[- ]?off|criteria|threshold|what|how much|for)\b", text):
+        if not re.fullmatch(r"placements? cgpa[?.! ]*", text) and not re.search(
+                r"\b(?:minimum|min|required|need|cut[- ]?off|criteria|threshold|what|how much|for)\b", text):
             return None
         rule = _placement_rule()
         if rule:

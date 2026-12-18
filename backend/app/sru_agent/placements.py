@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 
 from . import fact_service, fees, quick_facts
+from .focused_answers import Reply, _source
 
 PACKAGES = "fact.placements.packages_and_averages"
 COUNTS = {"offers": "Total Job Offers", "internships": "Paid Internships", "recruiters": "Recruiters"}
@@ -24,6 +25,8 @@ _DETAIL = re.compile(r"\b(?:average|avg|highest|median|salary|offers?|companies|
 
 def overview(message: str) -> str | None:
     words = set(re.findall(r"\w+", message.casefold()))
+    if re.fullmatch(r"(?:no,? )?i (?:asked (?:about|for)|meant) placements?[ .?!]*", message.strip(), re.I):
+        return "overview"
     if words & {"package", "packages", "placements", "placement"} and _YEARLY.search(message.casefold()):
         if words <= _BROAD_WORDS | set("package highest top by year years yearly wise yearwise each every last three 3".split()):
             return "years"
@@ -105,7 +108,157 @@ def followup(message: str, program: str | None) -> str:
         return "Would you like to know how SRU prepares students for interviews?"
     if re.search(r"\b(?:highest|top) (?:package|ctc|offer)\b", message, re.I):
         return "Would you like to compare this with the average engineering package?"
-    return "Would you like to explore placement opportunities for your preferred branch?"
+    return BRANCH_QUESTION
+
+
+# Only an answer to our own question can select a placement branch. "ECE" in
+# a course picker, an application or a fee estimate belongs to that workflow.
+BRANCH_QUESTION = "What’s your preferred branch?"
+_OLD_BRANCH_QUESTION = "Would you like to explore placement opportunities for your preferred branch?"
+_PRESENTATION = "10_admissions_presentation_oct2026.md"
+_POLICY = "05_career_and_placement_policy.md"
+_SCHOOLS = {
+    "btech_ece": "ECE", "btech_eee": "EEE", "btech_mech": "Mechanical Engineering",
+    "btech_civil": "Civil Engineering", "bba": "School of Business", "mba": "School of Business",
+}
+_INTERNSHIP_GROUPS = {
+    "btech_cse": "CS & AI", "btech_ece": "ECE", "btech_eee": "EEE", "btech_mech": "Mechanical",
+    "btech_civil": "Civil", "bba": "BBA", "mba": "MBA", "bsc_agri": "Agriculture",
+}
+
+
+def branch_options(level: str | None = None) -> list[str]:
+    if level == "pg":
+        return [fees.short_name(k) for k, p in fees.load_data()["programs"].items() if p.get("level") == "pg"][:4]
+    # The word "placements" in a programme name would mark this as a
+    # temporary side question and discard the choice before the next tap.
+    return [fees.short_name(k).removeprefix("B.Tech ") + " branch"
+            for k in ("btech_cse", "btech_ece", "btech_mech", "btech_civil")
+            if k in fees.load_data()["programs"]]
+
+
+def _school_average(key: str) -> str:
+    school = _SCHOOLS.get(key)
+    if not school:
+        return ""
+    for row in quick_facts._lines(_PRESENTATION, f"**{school}**:"):
+        if row.startswith(f"**{school}**:") and (match := re.search(r"\baverage (\d+(?:\.\d+)?) LPA\b", row)):
+            return f"SRU’s October 2026 presentation lists an average package of **₹{match[1]} LPA** for {school}."
+    return ""
+
+
+def _internships(key: str) -> str:
+    group = _INTERNSHIP_GROUPS.get(key)
+    if group:
+        for row in quick_facts._lines(_PRESENTATION, "Internships by school (Batch 2026)"):
+            match = re.search(r"(?:^|[:;] )" + re.escape(group) + r" (\d+)(?=[;.])", row)
+            if match:
+                return f"SRU reports **{int(match[1]):,} internships** for the 2026 {group} batch."
+    return ""
+
+
+def _branch_summary(key: str) -> str:
+    label = fees.short_name(key)
+    average = _school_average(key)
+    if average:
+        if key in ("mba", "bba"):
+            return average + f" That figure covers the school as a whole. I can’t verify a separate {label} average."
+        return average
+    if key == "btech_cse":
+        rows = quick_facts._lines(_PRESENTATION, "Other CSE offers highlighted")
+        if rows and (match := re.search(r"Other CSE offers highlighted for Batch ([\d/]+): ([\d.]+) LPA \(([^)]+)\)", rows[0])):
+            return (f"SRU lists individual **{label}** offers of **₹{match[2]} LPA** at {match[3]} "
+                    f"for the {match[1]} batches. I can’t verify a separate CSE average.")
+    return (_internships(key) or f"I can’t verify a separate placement figure for **{label}**. "
+            "Ask the placement cell for eligible students and unique hires from the same graduating batch.")
+
+
+def _missing_metrics(text: str, active: bool, program: str | None) -> str:
+    """The public totals can't be converted into individual outcomes. Keep a
+    narrow allowlist so a second request, a year or an employer can use retrieval."""
+    count = bool(re.search(r"\b(?:placed|hired|got jobs?|students selected)\b", text))
+    median = "median" in text.split()
+    if not (count or median) or not (active or count or _TOPIC.search(text) or "salary" in text):
+        return ""
+    if count and not re.search(r"\b(?:how many|number|count|headcount|total)\b", text):
+        return ""
+    if not set(text.split()) <= set("""
+        how many student students were are got actually placed hired selected job jobs number of the
+        distinct individual unique total count headcount what is was median salary package ctc and did get placement placements
+        at sr university sru please for branch in i mean only want not offers it keep short tell me
+        b tech cse ece eee mechanical civil engineering bba mba bca mca
+    """.split()):
+        return ""
+    fact = fact_service.get_fact(PACKAGES)
+    if not fact or not fact_service._is_active(fact):
+        return ""
+    if (count and fact.metadata.get("students_placed_published") is not False or
+            median and fact.metadata.get("median_published") is not False):
+        return ""
+    scope = f" for {program}" if program else ""
+    metrics = " or ".join(filter(None, ("the median salary" if median else "",
+                                        "the number of distinct students placed" if count else "")))
+    return (f"I can’t verify **{metrics}**{scope} from SRU’s placement figures. "
+            "Ask the placement cell for the report for your graduating batch.")
+
+
+def selection(message: str, state: dict, history: list) -> Reply | None:
+    """Resolve short selections after the contact and applicant checks."""
+    from . import comparisons, followups
+
+    previous = (history[-1].get("text") or "").strip() if history and history[-1].get("role") in ("assistant", "model") else ""
+    active = state.get("active_topic") == "placements"
+    picking = active and previous.endswith((BRANCH_QUESTION, _OLD_BRANCH_QUESTION))
+    text = " ".join(re.findall(r"\w+", message.casefold()))
+    if picking and text in ("yes", "yes please", "sure", "yeah", "ok", "okay"):
+        return Reply("Which programme should I check? You can choose below or type another branch.",
+                     chips=tuple(branch_options(state.get("active_level"))))
+    if picking and text in ("no", "no thanks", "not now"):
+        return Reply("Sure. You can ask about another topic whenever you’re ready.")
+    if active and previous.endswith("or type another branch."):
+        picking = True
+    programme_menu = (state.get("dialogue") or {}).get("step") == "program_aspect"
+    if not (active or programme_menu or re.search(r"\b(?:median|placed|hired|got jobs?|selected)\b", text)):
+        return None
+    key = fees.find_program(message) or (state.get("active_program") if active or programme_menu else None)
+    if programme_menu:
+        key = (state.get("dialogue") or {}).get("program") or key
+    if key not in fees.load_data()["programs"]:
+        key = None
+    label = fees.short_name(key) if key else None
+    if re.search(r"[%₹+/@]", message):
+        return None
+    gap = _missing_metrics(text, active, label)
+    if gap and not comparisons.extract_targets(message):
+        return Reply(gap, (_source(PACKAGES, "SRU placement figures and scope"),))
+    branch = picking and followups._only_names_a_programme(message) and not comparisons.extract_targets(message)
+    source = (_source(_PRESENTATION, "SRU October 2026 admissions presentation"),)
+    if key and (branch or (picking and message in branch_options(state.get("active_level")))
+                or (programme_menu and state["dialogue"].get("catalogue_pick") and text == "placements")):
+        return Reply(_branch_summary(key) + f"\n\nWould you like to explore internships or placement preparation for {label}?",
+                     source, chips=("Internships", "Placement training"))
+    if not active:
+        return None
+    if text in ("are placements guaranteed", "is placement guaranteed", "is a job guaranteed") and quick_facts._lines(
+            _POLICY, "no active backlogs"):
+        return Reply("SRU offers training and campus drives. **A job isn’t guaranteed.** "
+                     "You’ll need to meet the drive requirements and pass the employer’s selection process.",
+                     (_source(_POLICY, "Placement eligibility and selection"),))
+    if key and text in ("is this on campus or off campus", "on campus or off campus"):
+        return Reply(f"The published {label} figures don’t separate on-campus and off-campus hires. "
+                     "Ask the placement cell for that split for your graduating batch.", source)
+    if key and text in ("average", "average package", "what about the average", "what is the average", "avg"):
+        if key in ("mba", "bba"):
+            return Reply(_branch_summary(key), source)
+        return Reply(_school_average(key) or f"I can’t verify a separate average package for **{label}**. "
+                     "An individual offer can’t establish the branch average.", source)
+    if text in ("placement training", "placement preparation") and quick_facts._lines(_POLICY, "mock interviews"):
+        return Reply("SRU’s placement training includes **mock interviews, coding assessments and soft skills workshops**.",
+                     (_source(_POLICY, "SRU placement preparation"),))
+    if key and text == "internships":
+        return Reply(_internships(key) or f"I can’t verify a separate internship count for **{label}**. "
+                     "The placement cell can confirm which employers accepted students from this programme.", source)
+    return None
 
 
 def introduction(message: str, view: str) -> str:
@@ -135,7 +288,8 @@ def finish(text: str, message: str, program: str | None, view: str | None = None
             body = body[:-len(question)].strip()
         elif not view:
             return followup(message, program) if program and _ASK_BRANCH.search(body) else body
-    if view and (not body or len(body.split()) > 44 or len(re.findall(r"[.!](?:\s|$)", body)) > 2
+    if view and (not body or "can’t confirm" in body.lower() or "can't confirm" in body.lower()
+                 or len(body.split()) > 44 or len(re.findall(r"[.!](?:\s|$)", body)) > 2
                  or re.search(r"\d|\||\n|\?|^#|[•🚀📊🎯]", body)):
         # A generated recap would duplicate the figures the student can already see.
         body = introduction(message, view)
@@ -169,7 +323,7 @@ def single_stat(message: str, active_topic: str | None, *, structured: bool) -> 
     if metric:
         value = published_stats().get(COUNTS[metric])
         if value:
-            return f"SR University reports **{value} {COUNTS[metric].lower()}**."
+            return f"SR University reports **{value} {COUNTS[metric].lower()}** across the university."
     years = {word for word in subjects if re.fullmatch(r"20\d\d", word)}
     if len(years) == 1 and subjects - years <= {"highest", "top", "maximum", "placement", "package", "ctc", "offer"} and (
             subjects & {"highest", "top", "maximum"} or active_topic == "placements" and subjects == years):
