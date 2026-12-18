@@ -94,7 +94,7 @@ export async function saveStudentDetails(
   const name = (details.name || "").trim();
   const phone = details.phone ? cleanPhone(details.phone) : null;
   if (details.phone && !phone) throw new Error("Please enter a valid 10-digit mobile number.");
-  writeLocal({ ...(name ? { name } : {}), ...(phone ? { phone } : {}) });
+  const saveLocal = () => writeLocal({ ...(name ? { name } : {}), ...(phone ? { phone } : {}) });
   try {
     const res = await fetch(`${API_BASE}/api/v1/agent/profile`, {
       method: "PUT",
@@ -113,10 +113,12 @@ export async function saveStudentDetails(
       const detail = body && typeof body.detail === "string" ? body.detail : "";
       throw new Error(detail.startsWith("Please enter") ? detail : "Please enter a valid 10-digit mobile number.");
     }
+    // A rejected name must never become the next conversation's saved name.
+    saveLocal();
     if (res.ok) applyServerProfile((await res.json()).profile);
   } catch (err) {
     if (err instanceof Error && err.message.startsWith("Please enter")) throw err;
-    /* offline: kept in this browser, sent to the server on the next sync */
+    saveLocal(); // offline, retry on the next sync
   }
   return readStudentDetails() || { name, phone: phone || "" };
 }
@@ -169,10 +171,10 @@ export async function syncStudentDetails(sessionId: string): Promise<void> {
         // and callbacks, but the new conversation does not address the student by name (and nothing else
         // from the earlier chat, such as the programme or marks, is sent).
         const local = readStudentDetails();
-        if (local?.name && cleanPhone(local.phone)) {
+        if (local?.name || cleanPhone(local?.phone || "")) {
           await saveStudentDetails(
             sessionId,
-            { name: local.name, phone: local.phone, ...(isFreshSession(sessionId) ? { fresh_start: true } : {}) },
+            { name: local?.name, phone: cleanPhone(local?.phone || "") || undefined, ...(isFreshSession(sessionId) ? { fresh_start: true } : {}) },
             false,
           );
         }
