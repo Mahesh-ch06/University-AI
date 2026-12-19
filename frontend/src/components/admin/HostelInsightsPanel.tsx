@@ -59,7 +59,8 @@ export function HostelInsightsPanel({
   }, [adminKey, range]);
 
   useEffect(() => {
-    void load();
+    const timer = window.setTimeout(load, 0);
+    return () => window.clearTimeout(timer);
   }, [load, refreshToken]);
 
   useEffect(() => {

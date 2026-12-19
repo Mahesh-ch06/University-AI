@@ -47,7 +47,6 @@
 .buddy-guide summary::after { content: "+"; font-size: 1.25rem; color: var(--ocean); }
 .buddy-guide details[open] > summary::after { content: "−"; }
 .buddy-guide .guide-list p { font-size: .9rem; line-height: 1.55; margin: 0 0 13px; color: #304762; font-weight: 400; }
-.buddy-guide .guide-poster summary { padding: 1px 15px; color: var(--ocean); }
 .buddy-guide .guide-poster figure { max-width: 100%; margin: 0; }
 .buddy-guide .guide-poster img { max-width: 100%; height: auto; }
 .buddy-guide :is(summary, button):focus-visible { outline: 3px solid #e99808; outline-offset: -3px; }
@@ -91,7 +90,6 @@
 :root[data-theme="dark"] .buddy-guide :is(.guide-number, .guide-more) { background: #1c3956; color: #b3e4ff; }
 :root[data-theme="dark"] .buddy-guide .guide-list p { color: #d2e3f5; }
 :root[data-theme="dark"] .buddy-guide summary::after,
-:root[data-theme="dark"] .buddy-guide .guide-poster summary { color: #91d9ff; }
 
 /* Placement replies share one surface in chat, the embed and saved conversations. */
 .placement-guide {
@@ -157,9 +155,11 @@
 .placement-guide details[open] > summary::after { content: ""; transform: rotate(225deg); margin-bottom: -3px; }
 .placement-guide .guide-switch { margin-top: 0; }
 .placement-guide .guide-poster:first-child { border: 0; }
-.placement-guide .guide-poster figure { padding: 0 12px 12px; box-sizing: border-box; }
+.placement-guide .guide-poster figure { padding: 10px 12px; box-sizing: border-box; }
 .placement-guide .widget-poster-open { display: block; width: 100%; padding: 0; background: none; border: 0; cursor: zoom-in; }
 .placement-guide .widget-poster-open img { display: block; width: 100%; border-radius: 8px; }
+.placement-guide .widget-poster-open:focus-visible { outline: 2px solid var(--ocean); outline-offset: 2px; }
+.placement-guide .widget-plain-note { margin: 4px 0 0; font-size: .75rem; line-height: 1.35; }
 @container (max-width: 320px) {
   .placement-guide .guide-years { padding: 10px; }
   .placement-guide .guide-years > div { gap: 7px; font-size: .81rem; }

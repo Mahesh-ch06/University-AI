@@ -5,7 +5,7 @@
  * The API is mocked.
  */
 import { expect, test } from "@playwright/test";
-import { mockApi } from "./mockApi";
+import { mockApi, sseAnswer } from "./mockApi";
 
 test.use({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 760 } });
 
@@ -49,4 +49,24 @@ test("widget header has no profile button and the welcome greeting has no copy o
   await expect(page.getByRole("button", { name: "Copy message" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Good response" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Poor response" })).toHaveCount(0);
+});
+
+test("an explicit typed restart clears the old course and does not submit another question", async ({ page }) => {
+  let sent = 0;
+  await mockApi(page, {
+    "/api/v1/agent/stream": route => {
+      sent++;
+      return route.fulfill({ headers: { "Content-Type": "text/event-stream" }, body: sseAnswer("Previous course") });
+    },
+  });
+  await page.goto("/?mode=widget");
+  const input = page.getByRole("textbox").first();
+  await input.fill("Mechanical Engineering");
+  await input.press("Enter");
+  await expect(page.getByText("Previous course")).toBeVisible();
+  await expect(input).toBeEnabled();
+  await input.fill("no start the convo new");
+  await input.press("Enter");
+  await expect(page.getByText("Previous course")).toHaveCount(0);
+  expect(sent).toBe(1);
 });

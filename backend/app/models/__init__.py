@@ -4,6 +4,7 @@ from app.models.conversation import Conversation
 from app.models.document import Document, DocumentVersion
 from app.models.evaluation import EvaluationRecord
 from app.models.feedback import Feedback
+from app.models.followup import FollowUp
 from app.models.lead import ProspectiveLead
 from app.models.message import Message
 from app.models.memory import ConversationSummary, UserMemory
@@ -22,6 +23,7 @@ __all__ = [
     "Feedback",
     "Message",
     "ProspectiveLead",
+    "FollowUp",
     "ConversationSummary",
     "UserMemory",
     "AgentRun",

@@ -1416,9 +1416,9 @@ def _decide(message: str, profile: dict, intake: dict | None, first_name: str | 
             # progress counts what is already known (marks given first: the board is "Step 3 of 4", not 1)
             n_total, n_now = len(sequence), len(sequence) - len(todo) + 1
             step_label = f"Step {n_now} of {n_total}"
-            opener = (f"Sure{name_bit}! Let's work out your scholarship for **{short}**. " if first_turn else "")
+            opener = (f"Let's work out your scholarship for **{short}**{name_bit}. " if first_turn else "")
             if first_turn and have:
-                opener += f"Noted: {', '.join(have)}. "
+                opener += f"I’ll use {', '.join(have)}. "
             saved = None
             if first_turn and not have and profile.get("saved_academic"):
                 from . import journey
@@ -1431,6 +1431,8 @@ def _decide(message: str, profile: dict, intake: dict | None, first_name: str | 
                 card = build_counsellor_board_card(selected_board=known.get("board_key"))
                 card.update(title="Which board did you study under?", subtitle=None, step_label=step_label,
                             program=prog_key)
+                if not opener and intake.get("waiting_for") != "board":
+                    opener = f"For **{short}**, your board determines which merit bands apply. "
                 return {"action": "ask", "text": f"{opener}{step_label}: which board did you study under?",
                         "chips": chips_saved, "cards": [card], "state": state}
             if step == "stage":
@@ -1439,7 +1441,9 @@ def _decide(message: str, profile: dict, intake: dict | None, first_name: str | 
                                                    selected_stage=known.get("academic_stage"))
                 card.update(title="Are you still studying, or have you finished Intermediate?", subtitle=None,
                             step_label=step_label, program=prog_key)
-                return {"action": "ask", "text": f"{opener}{step_label}: where are you in Intermediate right now?",
+                school = "Class 12" if known.get("board_key") in {"cbse", "icse"} else "Intermediate"
+                card["title"] = f"Have you finished {school}?"
+                return {"action": "ask", "text": f"{opener}{step_label}: are you still studying or do you have your final {school} result?",
                         "chips": [], "cards": [card], "state": state}
             if step == "marks":
                 state["waiting_for"] = "marks"
@@ -1462,6 +1466,8 @@ def _decide(message: str, profile: dict, intake: dict | None, first_name: str | 
                         "title": "Which group did you take in Intermediate?", "subtitle": None,
                         "options": [{"key": o["key"], "label": o["label"], "desc": ""} for o in _FORM_STREAM_OPTIONS],
                         "selected_stage": known.get("stream")}
+                if not opener and has_marks and intake.get("waiting_for") != "stream":
+                    opener = f"I’ll use **{_score_plain()}**. The subjects you studied also matter for **{short}**. "
                 return {"action": "ask", "text": f"{opener}{step_label}: which group did you take?",
                         "chips": [], "cards": [card], "state": state}
 

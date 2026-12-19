@@ -15,7 +15,8 @@ import {
 import { mediaUrl } from "../../services/api";
 import { CAMPUS_ACCOUNTS } from "../../config/university";
 import { ChatAdStrip, EventHighlightsCard } from "../CampusCards";
-import ImageField, { isImageSource } from "./ImageField";
+import ImageField from "./ImageField";
+import { isImageSource } from "../../services/api";
 import "./CampusMediaTab.css";
 
 type Section = "events" | "videos" | "ads";

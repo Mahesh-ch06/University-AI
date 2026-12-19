@@ -78,5 +78,21 @@
   "voice.no_mic": "No microphone was found. Check your mic, or type your question.",
   "voice.network": "Voice typing needs an internet connection. Please type your question.",
   "voice.failed": "Voice typing stopped. Tap the mic to try again.",
-  "voice.english_only": "Voice typing in your language isn't available in this browser, so I'm listening in English."
+  "voice.english_only": "Voice typing in your language isn't available in this browser, so I'm listening in English.",
+  "followup.form": "Counsellor follow-up",
+  "followup.call": "Request a counsellor call",
+  "followup.title": "Get a counsellor update",
+  "followup.direct": "Our admissions team can call you.",
+  "followup.directSaved": "Our admissions team can call you on the number ending in {last4}.",
+  "followup.offer": "A counsellor can check with SR University and call you as soon as there’s an update.",
+  "followup.offerSaved": "A counsellor can check with SR University and call you on the number ending in {last4} as soon as there’s an update.",
+  "followup.name": "Your name",
+  "followup.fullName": "Full name",
+  "followup.mobile": "Mobile number",
+  "followup.digits": "10-digit mobile number",
+  "followup.invalidName": "Please enter your name using letters.",
+  "followup.invalidPhone": "Please enter a valid 10-digit mobile number.",
+  "followup.request": "Request a call",
+  "followup.dismiss": "Not now",
+  "followup.retry": "We couldn’t confirm your request. Please try again using the form above."
 }

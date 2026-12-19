@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.lead import ProspectiveLead
 from app.schemas.lead import LeadCreate
+from app.services.followup_service import enqueue
 
 logger = logging.getLogger(__name__)
 
@@ -149,7 +150,7 @@ def resolve_clean_program(
 
 
 # Written by the server on a merged repeat request; a request can never set these itself.
-_REPEAT_KEYS = ("repeat_requests", "last_requested_at", "repeat_name", "repeat_conversation_id", "repeat_updates")
+_REPEAT_KEYS = ("followup_topic", "repeat_requests", "last_requested_at", "repeat_name", "repeat_conversation_id", "repeat_updates")
 
 
 def _incoming_metadata(data: LeadCreate) -> dict:
@@ -271,6 +272,14 @@ def _merge_repeat(same: ProspectiveLead, data: LeadCreate, clean_prog: str | Non
     same.metadata_ = meta
 
 
+def public_submission(data: LeadCreate) -> LeadCreate:
+    """Only the verified chat offer can supply staff tasks."""
+    if not data.metadata:
+        return data
+    reserved = {"update_questions", "followup_topic", "cancelled_at"}
+    return data.model_copy(update={"metadata": {k: v for k, v in data.metadata.items() if k not in reserved}})
+
+
 async def create_lead(db: AsyncSession, data: LeadCreate) -> ProspectiveLead:
     """Register a new prospective student lead into the database."""
     clean_prog = resolve_clean_program(
@@ -288,10 +297,11 @@ async def create_lead(db: AsyncSession, data: LeadCreate) -> ProspectiveLead:
                                           ProspectiveLead.status == "new",
                                           ProspectiveLead.source == "chat_inquiry",
                                           ProspectiveLead.created_at >= since)
-            .order_by(ProspectiveLead.created_at.desc()))).scalars().all()
+            .order_by(ProspectiveLead.created_at.desc()).with_for_update())).scalars().all()
         same = next((x for x in existing if (x.metadata_ or {}).get("request_type") == request_type), None)
         if same is not None:
             _merge_repeat(same, data, clean_prog)
+            await enqueue(db, same, data)
             await db.commit()
             await db.refresh(same)
             logger.info("Repeat request merged into lead %s (mobile ending %s)", same.id, (same.phone or "")[-4:])
@@ -310,6 +320,7 @@ async def create_lead(db: AsyncSession, data: LeadCreate) -> ProspectiveLead:
     )
     _apply_hostel_fields(lead, data)
     db.add(lead)
+    await enqueue(db, lead, data)
     await db.commit()
     await db.refresh(lead)
     # No name or full mobile number in application logs (personal data); the lead id is enough to find it.

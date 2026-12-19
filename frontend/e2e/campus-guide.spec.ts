@@ -44,8 +44,6 @@ for (const path of ["/", "/?mode=widget"]) {
     await guide.getByText("Show all (10)").click();
     await expect(guide.getByRole("listitem")).toHaveCount(10);
     await expect(guide.getByText("RealPage")).toHaveCount(0);
-    await expect(guide.locator(".guide-poster img")).toBeHidden();
-    await guide.locator(".guide-poster summary").click();
     await expect(guide.locator(".guide-poster img")).toBeVisible();
     await expect(page.locator(".message-bubble-row.user")).toHaveCount(1);
   });
@@ -151,11 +149,16 @@ for (const [path, width] of [["/", 1280], ["/", 360], ["/?mode=widget", 320], ["
       await expect(companies).toHaveCount(3);
       await expect.poll(() => companies.evaluateAll(els => els.every(el => (el as HTMLImageElement).naturalWidth > 0))).toBe(true);
       const recruiters = guide.getByText("Campus recruiters", {exact:true});
-      const disclosure = guide.getByText("View official placement highlights");
       await expect(guide.locator(".guide-switch")).toBeHidden();
-      await expect(guide.locator(".guide-poster img")).toBeHidden();
+      const preview = guide.locator(".guide-poster img");
+      await expect(preview).toBeVisible();
+      await expect.poll(() => preview.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
       const box = (await guide.boundingBox())!;
-      expect(box.height).toBeLessThan(460);
+      // The official image is inline. Keep the results and controls compact at every width.
+      const imageBox = (await preview.boundingBox())!;
+      expect(imageBox.y - box.y).toBeLessThan(460);
+      expect(imageBox.width).toBeLessThanOrEqual(box.width);
+      expect(box.height - imageBox.height).toBeLessThan(500);
       expect((await page.getByText(question, {exact:true}).boundingBox())!.y).toBeGreaterThanOrEqual(box.y + box.height);
       for (const row of [".guide-packages", ".guide-counts"]) {
         const offsets = await guide.locator(row + " dd").evaluateAll(els => els.map(el => el.getBoundingClientRect().top));
@@ -169,7 +172,6 @@ for (const [path, width] of [["/", 1280], ["/", 360], ["/?mode=widget", 320], ["
       await guide.getByText("Show less").click();
       await expect(guide.getByText("RealPage")).toHaveCount(0);
       await recruiters.click();
-      await disclosure.press("Space");
       const poster = guide.getByRole("button", {name:/poster full size/});
       await poster.click();
       const dialog = page.getByRole("dialog", {name:"Placement poster"});
@@ -194,5 +196,5 @@ test("a yearly comparison works without totals or recruiter groups", async ({pag
   }, "Here’s how SR University’s highest reported package changed each year.");
   await expect(guide.locator("time")).toHaveCount(3);
   await expect(guide.locator("dl, .guide-recruiters")).toHaveCount(0);
-  await expect(guide.getByText("View official placement highlights")).toBeVisible();
+  await expect(guide.locator(".guide-poster img")).toBeVisible();
 });

@@ -16,7 +16,7 @@ _BROAD_WORDS = set("""
     report results s show sr sru statistics stats tell the there to university want what whats with would
     you your opportunities performance scenario packages more data provide share available does
     have get has situation track summary brief briefly warangal pls hi hello buddy explain include
-    info over
+    info over guide through walk us ur clg rsults
 """.split())
 _YEARLY = re.compile(r"\b(?:by year|each year|every year|yearly|year[ -]?(?:wise|by[ -]year)|last (?:3|three) years)\b")
 _TOPIC = re.compile(r"\b(?:placements?|packages?|recruit\w*|ctc|lpa|job offers?|jobs|internships?|campus hiring)\b", re.I)
@@ -24,7 +24,7 @@ _DETAIL = re.compile(r"\b(?:average|avg|highest|median|salary|offers?|companies|
 
 
 def overview(message: str) -> str | None:
-    words = set(re.findall(r"\w+", message.casefold()))
+    words = set(re.findall(r"\w+", message.casefold().replace("placments", "placements").replace("placment", "placement")))
     if re.fullmatch(r"(?:no,? )?i (?:asked (?:about|for)|meant) placements?[ .?!]*", message.strip(), re.I):
         return "overview"
     if words & {"package", "packages", "placements", "placement"} and _YEARLY.search(message.casefold()):
@@ -91,7 +91,8 @@ def _lpa(value: float) -> str:
 
 
 def programme(message: str, state: dict, profile: dict) -> str | None:
-    key = fees.find_program(message) or state.get("active_program") or (state.get("dialogue") or {}).get("program")
+    focus = state.get("placement_program") if state.get("active_topic") == "placements" else None
+    key = fees.find_program(message) or focus or state.get("active_program") or (state.get("dialogue") or {}).get("program")
     if not key:
         key = fees.find_program(profile.get("program_interest") or "")
         if state.get("active_level") and fees.program_level(key) != state["active_level"]:
@@ -168,7 +169,7 @@ def _branch_summary(key: str) -> str:
         rows = quick_facts._lines(_PRESENTATION, "Other CSE offers highlighted")
         if rows and (match := re.search(r"Other CSE offers highlighted for Batch ([\d/]+): ([\d.]+) LPA \(([^)]+)\)", rows[0])):
             return (f"SRU lists individual **{label}** offers of **₹{match[2]} LPA** at {match[3]} "
-                    f"for the {match[1]} batches. I can’t verify a separate CSE average.")
+                    f"for the {match[1]} batches. These are individual results.")
     return _internships(key) or f"We can’t yet confirm a separate placement figure for **{label}**."
 
 
@@ -200,7 +201,7 @@ def _missing_metrics(text: str, active: bool, program: str | None) -> str:
     return f"We can’t yet confirm **{metrics}**{scope}."
 
 
-def selection(message: str, state: dict, history: list) -> Reply | None:
+def selection(message: str, state: dict, history: list, *, button: bool = False) -> Reply | None:
     """Resolve short selections after the contact and applicant checks."""
     from . import comparisons, followups
 
@@ -218,7 +219,8 @@ def selection(message: str, state: dict, history: list) -> Reply | None:
     programme_menu = (state.get("dialogue") or {}).get("step") == "program_aspect"
     if not (active or programme_menu or re.search(r"\b(?:median|placed|hired|got jobs?|selected)\b", text)):
         return None
-    key = fees.find_program(message) or (state.get("active_program") if active or programme_menu else None)
+    key = fees.find_program(message) or (state.get("placement_program") if active else None)
+    key = key or (state.get("active_program") if active or programme_menu else None)
     if programme_menu:
         key = (state.get("dialogue") or {}).get("program") or key
     if key not in fees.load_data()["programs"]:
@@ -229,10 +231,14 @@ def selection(message: str, state: dict, history: list) -> Reply | None:
     gap = _missing_metrics(text, active, label)
     if gap and not comparisons.extract_targets(message):
         return Reply(gap, (_source(PACKAGES, "SRU placement figures and scope"),))
-    branch = picking and followups._only_names_a_programme(message) and not comparisons.extract_targets(message)
+    # A short branch switch is local to the preceding placement answer.
+    switch = re.fullmatch(r"(?:what about|how about|and|for) (.+)", text)
+    last_placement = re.search(r"\b(?:placement|placements|package|offers|internships)\b", previous, re.I)
+    branch = ((picking and followups._only_names_a_programme(message)) or
+              (active and last_placement and switch and followups._only_names_a_programme(switch[1]))) and not comparisons.extract_targets(message)
     source = (_source(_PRESENTATION, "SRU October 2026 admissions presentation"),)
     if key and (branch or (picking and message in branch_options(state.get("active_level")))
-                or (programme_menu and state["dialogue"].get("catalogue_pick") and text == "placements")):
+                or (programme_menu and (button or state["dialogue"].get("catalogue_pick")) and text == "placements")):
         return Reply(_branch_summary(key) + f"\n\nWould you like to explore internships or placement preparation for {label}?",
                      source, chips=("Internships", "Placement training"))
     if not active:
@@ -244,31 +250,36 @@ def selection(message: str, state: dict, history: list) -> Reply | None:
                      (_source(_POLICY, "Placement eligibility and selection"),))
     if key and text in ("is this on campus or off campus", "on campus or off campus"):
         return Reply(f"We can’t yet confirm the split between on-campus and off-campus hires for {label}.", source)
-    if key and text in ("average", "average package", "what about the average", "what is the average", "avg"):
+    if key and text in ("average", "average package", "what about the average", "what is the average", "what is the average package", "avg"):
         if key in ("mba", "bba"):
             return Reply(_branch_summary(key), source)
         return Reply(_school_average(key) or f"I can’t verify a separate average package for **{label}**. "
                      "An individual offer can’t establish the branch average.", source)
-    if text in ("placement training", "placement preparation") and quick_facts._lines(_POLICY, "mock interviews"):
+    if text in ("placement training", "placement preparation", "how do i prepare", "how can i prepare") and quick_facts._lines(_POLICY, "mock interviews"):
         return Reply("SRU’s placement training includes **mock interviews, coding assessments and soft skills workshops**.",
                      (_source(_POLICY, "SRU placement preparation"),))
     if key and text == "internships":
-        return Reply(_internships(key) or f"I can’t verify a separate internship count for **{label}**. "
-                     "The placement cell can confirm which employers accepted students from this programme.", source)
+        if internships := _internships(key):
+            return Reply(internships + f"\n\nWould you like to see recruiters or placement training for {label}?",
+                         source, chips=("Branch recruiters", "Placement training"))
+        return Reply(f"We can’t yet confirm the internship count for **{label}**.", source)
     return None
 
 
-def introduction(message: str, view: str) -> str:
+def introduction(message: str, view: str, program: str | None = None) -> str:
     if view == "years":
         return "Here’s how SR University’s highest reported package changed each year."
+    if program:
+        return (f"If you’re weighing **{program}**, these figures give you the university-wide picture. "
+                "For your branch, check which roles recruiters offer and how many graduates were placed.")
     if re.search(r"\b(?:does|do|have|available|provide)\b", message, re.I):
         return ("SR University organises campus recruitment drives. "
                 "Students can prepare with coding practice and mock interviews.")
     if re.search(r"\bgood\b", message, re.I):
         return ("The engineering average gives you a better sense of typical pay than the highest offer. "
                 "Your own prospects depend on your branch, skills and interviews.")
-    return ("SR University offers coding practice and mock interviews before campus drives. "
-            "These results cover the university as a whole.")
+    return ("If you’re comparing engineering options, start with the **average package**. "
+            "The highest package is one result, and the offer count doesn’t tell you how many students were placed.")
 
 
 _ASK_BRANCH = re.compile(r"\b(?:branch|course|program(?:me)?|stream|department|speciali[sz]ation)\b", re.I)
@@ -339,8 +350,12 @@ def single_stat(message: str, active_topic: str | None, *, structured: bool) -> 
             if subjects & {"highest", "top", "maximum"} and data.get("average") and data.get("highest"):
                 return (f"SR University reports a high of **{data['highest']}** including internships "
                         f"and an engineering average of **{data['average']}**.")
-            return average_statement().replace("The website", "SR University’s website").replace(
-                "; the university's", ". Its") or None
+            statement = average_statement()
+            amounts = re.findall(r"\*\*([\d.]+ LPA)\*\*", statement)
+            if len(amounts) == 2 and "engineering" in statement:
+                return (f"SRU’s website lists **{amounts[0]}** as the average package. "
+                        f"The engineering presentation reports **{amounts[1]}**.")
+            return statement or None
         if data.get("highest"):
             row = next((r for r in data["years"] if r["package"] == data["highest"]), None)
             if row:

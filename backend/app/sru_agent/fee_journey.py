@@ -1268,10 +1268,6 @@ def _after_scholarship(state: dict, profile: dict, assessment_text: str, eligibl
 def _after_first_result(st, profile, assessment_text, eligible, seed):
     if eligible is True:
         # Meeting the fee card's minimum is not a guaranteed admission (documents and seats decide it).
-        intro = _pick(["You meet the minimum marks for this programme.",
-                       "Your academic details meet the minimum marks for this programme.",
-                       "Your marks clear the minimum for this programme. Well done!"], seed)
         assessment_text = assessment_text.replace("\n\nYou also meet the minimum marks for it.", "")
-    else:
-        intro = "Here's your result."
-    return next_step(st, profile, f"{intro}\n\n{assessment_text}", seed)
+        assessment_text += "\n\nYour score meets the minimum marks requirement."
+    return next_step(st, profile, assessment_text, seed)

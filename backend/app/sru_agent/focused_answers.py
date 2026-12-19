@@ -335,12 +335,12 @@ def _policy_detail(text: str, previous: str) -> Reply | None:
         if rankings:
             year, engineering, university = rankings.groups()
             if hindi_rank:
-                return Reply(f"NIRF {year} mein SRU ki **Engineering rank {engineering}** thi. "
-                             f"University category mein SRU **{university} band** mein tha.",
+                return Reply(f"NIRF {year} mein SRU ke results\n\n- **Engineering rank {engineering}**\n"
+                             f"- University category mein **{university} band**",
                              (_source(_VERIFIED, "NIRF rankings by category"),), localised=True)
             if nirf:
-                return Reply(f"In NIRF {year}, SRU ranked **{engineering} in Engineering**. "
-                             f"In the University category, SRU was in the **{university} band**.",
+                return Reply(f"SRU’s NIRF {year} results vary by category.\n\n"
+                             f"- **{engineering} in Engineering**\n- **{university} band** in the University category",
                              (_source(_VERIFIED, "NIRF rankings by category"),))
             if concern:
                 rule = " ".join(quick_facts._lines(_ACADEMIC, "**Minimum Permitted Attendance**"))
@@ -590,7 +590,7 @@ def _campus_followup(text: str, previous: str) -> Reply | None:
         if "24x7" in wifi and "rooms" in wifi:
             return Reply("Yes, the hostel rooms and common lounges have **24x7 Wi-Fi**.",
                          (_source(_HOSTEL, "Hostel Wi-Fi"),))
-    if (re.fullmatch(r"(?:is it open (?:on )?|what about )(?:sundays?|weekends?)(?: too| as well)?[?!. ]*", text)
+    if (re.fullmatch(r"(?:is it open (?:on )?|what about |on )(?:sundays?|weekends?)(?: too| as well)?[?!. ]*", text)
             and re.search(r"\blibrary\b", previous, re.I)
             and not re.search(r"\b(?:and|or|hostel|office|reading hall)\b", previous, re.I)):
         hours = library.facts()
@@ -602,17 +602,76 @@ def _campus_followup(text: str, previous: str) -> Reply | None:
         if event and event.get("when"):
             return Reply(f"The listing for **{event['title']}** says **{campus_life._when(event)}**. "
                          "Other events may take place sooner.", (_source(_ACTIVITIES, "Campus events"),))
-    if re.fullmatch(r"how (?:can|do) (?:i|we) (?:join|register for|sign up for) (?:a |the )?(?:student )?clubs?[?!. ]*", text):
-        club = campus_life.find_club(previous) if re.search(r"\bclub\b", previous, re.I) else None
-        name = f"the {club[1]}" if club else "a club that interests you"
-        return Reply(f"Ask Student Affairs for the coordinator of {name}. Check when the next meeting is "
-                     "and whether you need to register. I don’t have a confirmed sign-up date.",
-                     (_source(_ACTIVITIES, "Student clubs"),))
-    match = re.fullmatch(r"(?:do (?:you|sru) have|does sru have|is there) (?:an? )?([a-z &-]{2,36}) club(?: at sru)?[?!. ]*", text)
-    if match:
-        club = campus_life.find_club(text)
-        if club and match[1] in {club[1].lower().removesuffix(" club"), *club[2].lower().split(", ")}:
-            return Reply(f"Yes, SRU has a **{club[1]}**. {club[3]}", (_source(_ACTIVITIES, "Student clubs"),))
+
+
+_CLUB_SOURCE = (_source(_ACTIVITIES, "Student clubs"),)
+_CLUB_JOIN = "How can I join it?"
+
+
+def _club_reply(text: str, previous: str, last_answer: str) -> Reply | None:
+    """Use the club the student actually saw. Do not infer a choice from a list of several."""
+    joining = re.fullmatch(r"(?:(?:how )?can (?:i|we)|how do (?:i|we)|how to) (?:join|register for|sign up for)"
+                           r"(?: (?:it|them|that|this|(?:(?:a|the|this|that) )?(?:student )?clubs?))?[?!. ]*", text)
+    activity = re.fullmatch(r"(?:what (?:do they|does it|do you) do(?: there)?|what activities(?: do they have)?|"
+                            r"tell me more(?: about (?:it|them))?|what about its activities)[?!. ]*", text)
+    if joining or activity:
+        context = last_answer or previous
+        names = [club for club in campus_life.CLUBS if f"**{club[1]}**" in context]
+        if not names and re.search(r"\bclubs?\b", context, re.I):
+            names = campus_life.find_clubs(context)
+        if len(names) == 1 and "can’t verify" not in context:
+            club = names[0]
+            if joining:
+                return Reply(f"For the **{club[1]}**, ask Student Affairs for the coordinator’s contact. "
+                             "They can confirm the next meeting and whether you need to register.", _CLUB_SOURCE)
+            return Reply(f"**{club[1]}**\n\n{club[3]}", _CLUB_SOURCE, chips=(_CLUB_JOIN,))
+        if len(names) > 1 and not re.search(r"\b(?:a |student )clubs?\b", text):
+            return Reply("Which club did you have in mind?", _CLUB_SOURCE, chips=tuple(c[1] for c in names[:4]))
+        if joining and re.search(r"\bclubs?\b", text):
+            return Reply("Ask Student Affairs for the club coordinator’s contact. Check when the next meeting is "
+                         "and whether you need to register. I don’t have a confirmed sign-up date.", _CLUB_SOURCE)
+        if "Architecture Club" in context and "can’t verify" in context:
+            if joining:
+                return Reply("I can’t verify an Architecture Club sign-up. Ask Student Affairs whether a group is "
+                             "active this semester and who coordinates it.", _CLUB_SOURCE)
+            return Reply("I can’t verify any Architecture Club activities. The **Designing and Branding Club** "
+                         "focuses on visual communication and branding.", _CLUB_SOURCE)
+        return None
+    match = re.fullmatch(r"(?:(?:do (?:we|you|sru) have|does (?:sru|sr university) have|is there|what about|"
+                         r"tell me about) )?(?:(?:an?|any|the) )?([a-z &-]{2,32}) club(?: at sru)?[?!. ]*", text)
+    if not match:
+        return None
+    topic = match[1].strip()
+    club = campus_life.find_club(topic + " club")
+    if club and topic in {club[1].lower().removesuffix(" club"), *club[2].lower().split(", ")}:
+        return Reply(f"Yes, SRU has a **{club[1]}**. {club[3]}", _CLUB_SOURCE, chips=(_CLUB_JOIN,))
+    if topic in {"architecture", "architectural"}:
+        return Reply("I can’t verify an **Architecture Club** on SRU’s published list. "
+                     "Student Affairs can check whether a group is active this semester.\n\n"
+                     "Are you looking for architectural projects or a creative design club?",
+                     _CLUB_SOURCE, chips=("Architectural projects", "Designing and Branding Club"))
+
+
+def _ranking_overview(text: str) -> Reply | None:
+    if not re.fullmatch(r"(?:(?:what (?:is|are)|show(?: me)?|tell me(?: about)?|give me|list) (?:the )?)?"
+                        r"(?:(?:sru|sr university)(?:['’]s)? )?(?:university )?rankings?"
+                        r"(?: (?:of|for|at) (?:sru|sr university))?[ ?.]*", text):
+        return None
+    source = "11_official_website_facts_nov2026.md"
+    lines = quick_facts._lines(source, "**NIRF ", "**Times Higher Education World", "**QS World")
+    rows = []
+    for line in lines:
+        nirf = re.match(r"\*\*NIRF (\d{4}):\*\* (\d+\w+) in the Engineering category.*?([\d–-]+) band in the University category", line)
+        world = re.match(r"\*\*(Times Higher Education|QS) World University Rankings(: Asia)? (\d{4}):\*\* ([\d–-]+) band", line)
+        if nirf:
+            rows.extend([f"- **NIRF {nirf[1]} Engineering** — {nirf[2]}",
+                         f"- **NIRF {nirf[1]} University** — {nirf[3]} band"])
+        elif world:
+            label = "QS Asia" if world[2] else "Times Higher Education World"
+            rows.append(f"- **{label} {world[3]}** — {world[4]} band")
+    if rows:
+        return Reply("SR University reports these results by category.\n\n" + "\n".join(rows),
+                     (_source(source, "Rankings and accreditations"),))
 
 
 _DIRECTIONS = re.compile(
@@ -695,8 +754,43 @@ def read(message: str, history: list, *, source: str, roman: str = "") -> Reply 
                          chips=tuple(education_loans.chips(text)))
     if source == "button" and _SCHEME.fullmatch(text):
         return _scheme()
+    if source in ("typed", "button") and len(text) <= 100:
+        last = history[-1] if history else {}
+        last_answer = last.get("text", "") if last.get("role") in ("model", "assistant") else ""
+        prior = next((h.get("text") or "" for h in reversed(history) if h.get("role") == "user"), "")
+        if "architectural projects or a creative design club" in last_answer and text in (
+                "design", "visual design", "creative design", "design club"):
+            return _club_reply("design club", prior, last_answer)
+        if "architectural projects or a creative design club" in last_answer and text in (
+                "architectural projects", "architecture", "projects"):
+            return Reply("For building design or model-making projects, ask Student Affairs which student teams "
+                         "are currently active. I can’t confirm an architectural project from the club directory.",
+                         _CLUB_SOURCE)
+        if club := _club_reply(text, prior, last_answer):
+            return club
     if source != "typed" or len(text) > 480 or re.search(r"\b(?:call me|call[- ]?back|contact me|book|reserve|register me)\b", text):
         return None
+    if re.fullmatch(r"(?:do (?:design|b\.?des) students need (?:prior )?drawing skills before joining|"
+                    r"(?:is|are) (?:prior )?drawing (?:skills? )?(?:required|mandatory) for (?:design|b\.?des))[?.! ]*", text):
+        return Reply("We don’t have a confirmed update from SR University on whether prior drawing skills "
+                     "are required for **B.Des** yet.")
+    compact = re.sub(r"[\s.?!]", "", text)
+    english = re.fullmatch(r"maenglish(?:eligibility|coursedetails)", compact)
+    chemical = re.fullmatch(r"(?:are|have)?(?:the)?admissions?(?:started|open)f+or(?:the)?"
+                            r"chemicaleng(?:in|g)?e*ring(?:branc[he]e?)?", compact)
+    if english or chemical:
+        label = "MA English" if english else "B.Tech Chemical Engineering"
+        return Reply(f"We can’t yet confirm a 2027–28 intake for **{label}** at SR University.",
+                     (_source(_CURRICULUM, "SRU programmes for 2027–28"),),
+                     chips=("View PG programmes" if english else "View UG programmes",))
+    if re.fullmatch(r"(?:b\.?\s?tech\.?\s*[-–]?\s*)?(?:me|mechanical(?: engineering)?)\s*\(?"
+                    r"robotics (?:and|&) automation\)?(?: course details)?[.?! ]*", text):
+        lines = quick_facts._lines(_CURRICULUM, "B.Tech Mechanical Engineering: specialisations")
+        if any("Robotics and Automation" in line for line in lines):
+            return Reply("For 2027–28, SRU offers **Robotics and Automation** as a specialisation in "
+                         "**B.Tech Mechanical Engineering**.\n\nWould you like to check eligibility or placements?",
+                         (_source(_CURRICULUM, "Engineering programmes for 2027–28"),),
+                         chips=("B.Tech Mechanical eligibility", "Mechanical placements"))
     visit = _visit_information(text)
     if visit:
         return visit
@@ -720,6 +814,8 @@ def read(message: str, history: list, *, source: str, roman: str = "") -> Reply 
     previous = next((h.get("text") or "" for h in reversed(history) if h.get("role") == "user"), "")
     if detail := _conversation_detail(" ".join(text.split()), previous.casefold()):
         return detail
+    if rankings := _ranking_overview(text):
+        return rankings
     if activities := _campus_followup(text, previous):
         return activities
     degree = _degree_followup(text, previous)

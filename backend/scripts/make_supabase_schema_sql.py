@@ -11,6 +11,7 @@ fails until then):
     python scripts/make_supabase_schema_sql.py /tmp/schema.sql ../supabase/full_schema.sql <head revision>
 """
 import re
+import runpy
 import sys
 from pathlib import Path
 
@@ -33,12 +34,11 @@ out = []
 w = out.append
 w(f"""-- SRU Buddy: the complete database schema for the Supabase SQL Editor (generated {__import__('datetime').date.today()}
 -- by backend/scripts/make_supabase_schema_sql.py; do not edit by hand).
--- Same schema as the Alembic migrations up to {head} (16 migrations, 15 tables + alembic_version).
+-- Same schema as the Alembic migrations up to {head} ({len(order) - 1} tables + alembic_version).
 --
 -- Safe to run more than once, and safe on a database that already has some or all of it:
 --   * tables, columns and indexes are created only when missing (IF NOT EXISTS); constraints only when missing;
---   * no row is changed or deleted (the only write is the alembic_version marker, so the API does not try to
---     create the same tables again at start-up);
+--   * adds outstanding consented callbacks once and updates the alembic_version marker;
 --   * nothing is dropped.
 -- Security (as migration j0k1l2m3n456): Row Level Security is on for every table, with no policies, and the
 -- Supabase API roles (anon, authenticated) get no rights on them. The API connects as the table owner, which RLS
@@ -132,6 +132,10 @@ BEGIN
 END $$;
 """)
 
+if "counsellor_followups" in tables:
+    migration = Path(__file__).resolve().parents[1] / "alembic/versions/o5p6q7r8s901_counsellor_followups.py"
+    w(runpy.run_path(str(migration))["BACKFILL"])
+
 w(f"""-- 8. Schema version marker: the API reads it at start-up and then has nothing left to apply
 DO $$
 BEGIN
@@ -144,7 +148,7 @@ END $$;
 
 COMMIT;
 
--- Check (optional, read-only): expect 16 rows, all with rls_on = true, and version {head}.
+-- Check (optional, read-only): expect {len(order)} rows, all with rls_on = true, and version {head}.
 -- SELECT tablename, rowsecurity AS rls_on FROM pg_tables WHERE schemaname = 'public' ORDER BY 1;
 -- SELECT version_num FROM public.alembic_version;
 """)

@@ -362,6 +362,8 @@ async def agent_stream(req: AgentRequest, request: Request = None):
                             event["profile"] = {}
                     if event["type"] == "done":
                         user_metadata.update(event.pop("_applicant_scope", {}))
+                        if topic := event.pop("_gap_topic", None):
+                            user_metadata["gap_topic"] = topic
                         event.update(message_id=message_id, user_message_id=user_message_id, user_metadata=user_metadata)
                         # a turn that completed an external action (callback / visit request) cannot be edited later
                         try:

@@ -36,8 +36,11 @@ test("a revoked session ID is replaced by a new session after one reload", async
   page.on("load", () => loads++);
   await page.goto("/?mode=widget");
 
-  await expect.poll(() => page.evaluate((k) => localStorage.getItem(k), SESSION_KEY)).not.toBe(OLD);
+  // The old execution context disappears during reload. Wait on the observed requests first.
+  await expect.poll(() => loads).toBe(2);
+  await expect.poll(() => sessionsSeen.some(sid => sid && sid !== OLD)).toBe(true);
   const fresh = await page.evaluate((k) => localStorage.getItem(k), SESSION_KEY);
+  expect(fresh).not.toBe(OLD);
   expect(fresh).toMatch(/^[0-9a-f-]{36}$/);
   await expect(page.getByRole("textbox").filter({ visible: true }).first()).toBeVisible();
   await page.waitForTimeout(1500);

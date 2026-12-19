@@ -7,11 +7,12 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
-from . import fees, placements, quick_facts
+from . import fees, placement_brochure, placements, quick_facts
 from .handbook_context import _passage_block
 from .lingo.normalize import understood
 
 _HOSTEL = "04_hostels_rules_and_discipline_code.md"
+RESIDENCE_SOURCE = ({"document_id": _HOSTEL, "title": "Hostel services, meals and rules"},)
 _CAREER = "05_career_and_placement_policy.md"
 _CATALOG = Path(__file__).resolve().parents[1] / "data" / "recruiters.json"
 _HOUSING = re.compile(r"\b(?:host[ae]ls?|hostle|hstel|dorms?|accommodation|residence halls?|hostelrooms?)\b")
@@ -119,17 +120,67 @@ def _curfew() -> list[str]:
     return quick_facts._lines(_HOSTEL, "**1st Year Students (All Programmes)", "**Senior Students")
 
 
-def hostel_detail(message: str, active: bool) -> str:
+def residence_hours(message: str, *, active: bool = False) -> str:
+    """Resolve an exact return-time enquiry from the labelled handbook rows, never a permission request."""
+    text = " ".join(re.findall(r"\w+", message.casefold()))
+    words = set(text.split())
+    # The guide's existing "Hostel in-time rules" button requests a timetable.
+    # A general enquiry about rules may also need roll call, fines or leave policy.
+    if "rules" in words and not (active and text == "hostel in time rules"):
+        return ""
+    if not (active or words & {"hostel", "hostels", "dorm", "dorms"}):
+        return ""
+    if not re.search(r"\b(?:in time|intime|curfew|return by|return time|be back)\b", text):
+        return ""
+    if not words <= set("what s are is the a an do does i we have to must should by when for in on at about and "
+                        "tell me please hours timings timing rules hostel hostels dorm dorms time intime curfew "
+                        "return be back first 1st year years fresher freshers seniors senior students student "
+                        "weekdays weekday weekend weekends".split()):
+        return ""
+    first = bool(words & {"first", "1st", "fresher", "freshers"})
+    senior = bool(words & {"senior", "seniors"})
+    weekday, weekend = bool(words & {"weekday", "weekdays"}), bool(words & {"weekend", "weekends"})
+    rows = _curfew()
+
+    def time_for(label):
+        matches = [m[1] for line in rows if line.startswith(label)
+                   and (m := re.search(r"by \*\*(\d{1,2}:\d\d PM)\*\*", line))]
+        return matches[0] if len(matches) == 1 else None
+
+    result = []
+    if first or not senior:
+        deadline = time_for("**1st Year Students (All Programmes)")
+        if not deadline:
+            return ""
+        note = " for biometric roll call" if any(line.startswith("**1st Year") and "mandatory biometric roll call" in line
+                                                   for line in rows) else ""
+        result.append(f"First-year students must be back in the hostel by **{deadline}**{note}.")
+    if senior or not first:
+        times = []
+        for label, include in (("Weekdays", weekday or not weekend), ("Weekends", weekend or not weekday)):
+            if include:
+                deadline = time_for("**Senior Students — " + label)
+                if not deadline:
+                    return ""
+                times.append(f"**{deadline}** on {label.lower()}")
+        result.append("For seniors, in-time is " + " and ".join(times) + ".")
+    return "\n\n".join(result)
+
+
+def hostel_detail(message: str, active: bool, history: list | None = None) -> str:
     """Narrow handbook lookups. Menus, prices, dates and exceptions need their own evidence."""
     text = " ".join(re.findall(r"\w+", message.casefold()))
     words = set(text.split())
+    # A bare cohort is meaningful only immediately after an explicit hostel in-time question.
+    if history and re.fullmatch(r"(?:(?:what about|for|and) )?(?:seniors?|freshers?|(?:first|1st) years?(?: students)?)"
+                                r"(?: on week(?:ends?|days?))?", text):
+        previous = next((m.get("text", "") for m in reversed(history) if m.get("role") == "user"), "")
+        if residence_hours(previous):
+            return residence_hours("hostel in time " + text)
     if not (active or words & {"mess", "hostel", "hostels"}):
         return ""
-    if active and re.fullmatch(r"(?:what (?:is|are) )?(?:the )?(?:hostel )?(?:in time|intime|curfew)(?: rules| timings?)?", text):
-        times = [t[1] for row in _curfew() if (t := re.search(r"\*\*(\d{1,2}:\d\d PM)\*\*", row))]
-        if len(times) == 3:
-            return (f"First-year students must return by **{times[0]}** for biometric roll call.\n\n"
-                    f"For seniors, in-time is **{times[1]}** on weekdays and **{times[2]}** on weekends.")
+    if active and (answer := residence_hours(message, active=True)):
+        return answer
     if "water" in words or "laundry" in words:
         utility = " ".join(quick_facts._lines(_HOSTEL, "**Utilities**:"))
         if {"hot", "water"} <= words <= set("what is are the hostel hot water supply timings timing time available "
@@ -181,7 +232,7 @@ def guide_summary(guide: Guide, message: str) -> str:
     active = guide.card["groups"][guide.card["initial"]]["items"][0]
     title, detail = active["title"], active["detail"]
     if title == "Room options":
-        return f"SRU lists **{detail}**. You can check furnishings, meals and safety below."
+        return f"You can choose from **{detail}**. Would you like to compare rooms or check the mess timings?"
     if "Security" in title and re.search("medical|emergency|ambulance", message, re.I):
         medical = next((row for group in guide.card["groups"] for row in group["items"]
                         if "Medical Support" in row["title"]), None)
@@ -302,7 +353,7 @@ def read(message: str, state: dict, *, mixed_fees: bool = False) -> Guide | None
     subject = re.sub(r"\b(?:visit|visiting|visits)\b", "", text) if hiring and not _PERSONAL_VISIT.search(text) else text
     focused = not (_OTHER.search(subject) or (housing and (placement or hiring)) or
                    re.search(r"\b(?:compare|versus|vs|and also|as well as)\b", text))
-    if housing and (infra or re.fullmatch(r"(?:(?:about|tell me about|how (?:is|are)) )?(?:the )?hostels?[?.! ]*", text) or re.fullmatch(
+    if housing and (infra or re.fullmatch(r"(?:(?:what about|about|tell me about|how (?:is|are)) )?(?:the )?hostels?[?.! ]*", text) or re.fullmatch(
             r"(?:i want |show me )?hostel details[?.! ]*", text)):
         return _housing(text, focused and not mixed_fees)
     if housing:
@@ -319,7 +370,7 @@ def read(message: str, state: dict, *, mixed_fees: bool = False) -> Guide | None
             r"|\b(?:20\d\d|gpa|cgpa|backlogs?|requirements?|process|cutoff|eligib\w*|criteria|drive rules|attendance|"
             r"training|internships?|guarantee\w*|definitely|assur\w*|batches|offer counts?|median|average|analytics|did not|didn't|not hire|"
             r"never hired|did .+ hire|does .+ hire|last year|this year|previous year)\b", text
-        ) or fees.find_program(text):
+        ) or placement_brochure.scoped(understood(message)):
             return None
         if not placement and not re.search(r"recrui|compan|firms?|employers?|who pays the most|highest[ -]paying|कंपन|कम्पन|కంపెన|top packages|packages|hires?|hiring|ప్యాకేజ|पैकेज", text):
             if prev != "placements" and not re.search(r"\b(?:by|per|most|top) selections?\b", text):
@@ -372,8 +423,9 @@ def for_chat(message: str, state: dict, *, typed: bool, mixed_fees: bool) -> Gui
 def study_evidence(message: str, active_program: str | None, previous: str) -> str:
     """Give short skills and research follow-ups the relevant source, even across a topic change."""
     text = message.casefold().strip(" ?.!")
+    brochure = placement_brochure.evidence(message, active_program, previous)
     if re.fullmatch(r"(?:(?:what about|tell me about) )?(?:technical|corporate|soft|coding) skills?", text):
-        extracts = []
+        extracts = [brochure] if brochure else []
         training = quick_facts._lines(_CAREER, "skill development trainings", "coding assessments")
         if training:
             extracts.append(_passage_block("Placement training", _CAREER, "\n".join(training)))
@@ -383,6 +435,8 @@ def study_evidence(message: str, active_program: str | None, previous: str) -> s
             if courses:
                 extracts.append(_passage_block("Programme curriculum", curriculum, "\n".join(courses)))
         return "\n".join(extracts)
+    if brochure:
+        return brochure
     research = "03_phd_and_research_regulations.md"
     if re.search(r"\b(?:assistantships?|fellowships?)\b", text) or (
             re.search(r"\beligib\w*\b.*\b(?:this|that|it)\b", text)

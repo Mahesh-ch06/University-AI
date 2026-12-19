@@ -1,11 +1,10 @@
--- SRU Buddy: the complete database schema for the Supabase SQL Editor (generated 2026-12-15
+-- SRU Buddy: the complete database schema for the Supabase SQL Editor (generated 2026-12-19
 -- by backend/scripts/make_supabase_schema_sql.py; do not edit by hand).
--- Same schema as the Alembic migrations up to n4o5p6q7r890 (16 migrations, 15 tables + alembic_version).
+-- Same schema as the Alembic migrations up to o5p6q7r8s901 (16 tables + alembic_version).
 --
 -- Safe to run more than once, and safe on a database that already has some or all of it:
 --   * tables, columns and indexes are created only when missing (IF NOT EXISTS); constraints only when missing;
---   * no row is changed or deleted (the only write is the alembic_version marker, so the API does not try to
---     create the same tables again at start-up);
+--   * adds outstanding consented callbacks once and updates the alembic_version marker;
 --   * nothing is dropped.
 -- Security (as migration j0k1l2m3n456): Row Level Security is on for every table, with no policies, and the
 -- Supabase API roles (anon, authenticated) get no rights on them. The API connects as the table owner, which RLS
@@ -57,6 +56,21 @@ CREATE TABLE IF NOT EXISTS public.conversations (
     title character varying(255) NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.counsellor_followups (
+    id uuid NOT NULL,
+    lead_id uuid NOT NULL,
+    topic character varying(64) NOT NULL,
+    question character varying(500) NOT NULL,
+    owner character varying(64),
+    version integer DEFAULT 1 NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    assigned_at timestamp with time zone,
+    waiting_at timestamp with time zone,
+    replied_at timestamp with time zone,
+    reached_at timestamp with time zone,
+    resolved_at timestamp with time zone
 );
 
 CREATE TABLE IF NOT EXISTS public.document_versions (
@@ -247,6 +261,19 @@ ALTER TABLE public.conversations ADD COLUMN IF NOT EXISTS title character varyin
 ALTER TABLE public.conversations ADD COLUMN IF NOT EXISTS created_at timestamp with time zone DEFAULT now() NOT NULL;
 ALTER TABLE public.conversations ADD COLUMN IF NOT EXISTS updated_at timestamp with time zone DEFAULT now() NOT NULL;
 
+ALTER TABLE public.counsellor_followups ADD COLUMN IF NOT EXISTS id uuid;
+ALTER TABLE public.counsellor_followups ADD COLUMN IF NOT EXISTS lead_id uuid;
+ALTER TABLE public.counsellor_followups ADD COLUMN IF NOT EXISTS topic character varying(64);
+ALTER TABLE public.counsellor_followups ADD COLUMN IF NOT EXISTS question character varying(500);
+ALTER TABLE public.counsellor_followups ADD COLUMN IF NOT EXISTS owner character varying(64);
+ALTER TABLE public.counsellor_followups ADD COLUMN IF NOT EXISTS version integer DEFAULT 1 NOT NULL;
+ALTER TABLE public.counsellor_followups ADD COLUMN IF NOT EXISTS created_at timestamp with time zone DEFAULT now() NOT NULL;
+ALTER TABLE public.counsellor_followups ADD COLUMN IF NOT EXISTS assigned_at timestamp with time zone;
+ALTER TABLE public.counsellor_followups ADD COLUMN IF NOT EXISTS waiting_at timestamp with time zone;
+ALTER TABLE public.counsellor_followups ADD COLUMN IF NOT EXISTS replied_at timestamp with time zone;
+ALTER TABLE public.counsellor_followups ADD COLUMN IF NOT EXISTS reached_at timestamp with time zone;
+ALTER TABLE public.counsellor_followups ADD COLUMN IF NOT EXISTS resolved_at timestamp with time zone;
+
 ALTER TABLE public.document_versions ADD COLUMN IF NOT EXISTS id uuid;
 ALTER TABLE public.document_versions ADD COLUMN IF NOT EXISTS document_id uuid;
 ALTER TABLE public.document_versions ADD COLUMN IF NOT EXISTS version integer;
@@ -404,6 +431,9 @@ END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.conversations'::regclass AND contype = 'p') THEN
   ALTER TABLE ONLY public.conversations ADD CONSTRAINT conversations_pkey PRIMARY KEY (id);
 END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.counsellor_followups'::regclass AND contype = 'p') THEN
+  ALTER TABLE ONLY public.counsellor_followups ADD CONSTRAINT counsellor_followups_pkey PRIMARY KEY (id);
+END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.document_versions'::regclass AND contype = 'p') THEN
   ALTER TABLE ONLY public.document_versions ADD CONSTRAINT document_versions_pkey PRIMARY KEY (id);
 END IF; END $$;
@@ -455,6 +485,9 @@ END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.conversation_summaries'::regclass AND conname = 'conversation_summaries_conversation_id_fkey') THEN
   ALTER TABLE ONLY public.conversation_summaries ADD CONSTRAINT conversation_summaries_conversation_id_fkey FOREIGN KEY (conversation_id) REFERENCES public.conversations(id) ON DELETE CASCADE;
 END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.counsellor_followups'::regclass AND conname = 'counsellor_followups_lead_id_fkey') THEN
+  ALTER TABLE ONLY public.counsellor_followups ADD CONSTRAINT counsellor_followups_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES public.prospective_leads(id) ON DELETE CASCADE;
+END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.document_versions'::regclass AND conname = 'document_versions_document_id_fkey') THEN
   ALTER TABLE ONLY public.document_versions ADD CONSTRAINT document_versions_document_id_fkey FOREIGN KEY (document_id) REFERENCES public.documents(id) ON DELETE CASCADE;
 END IF; END $$;
@@ -493,6 +526,8 @@ CREATE INDEX IF NOT EXISTS ix_conversations_session_updated_at ON public.convers
 CREATE INDEX IF NOT EXISTS ix_document_versions_document_id ON public.document_versions USING btree (document_id);
 CREATE INDEX IF NOT EXISTS ix_evaluation_records_test_id ON public.evaluation_records USING btree (test_id);
 CREATE INDEX IF NOT EXISTS ix_feedback_session_id ON public.feedback USING btree (session_id);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_followups_open ON public.counsellor_followups USING btree (lead_id, topic, question) WHERE (resolved_at IS NULL);
+CREATE INDEX IF NOT EXISTS ix_followups_queue ON public.counsellor_followups USING btree (resolved_at, created_at);
 CREATE INDEX IF NOT EXISTS ix_language_preference_events_session_id ON public.language_preference_events USING btree (session_id);
 CREATE INDEX IF NOT EXISTS ix_messages_conversation_created_role ON public.messages USING btree (conversation_id, created_at, role);
 CREATE INDEX IF NOT EXISTS ix_messages_conversation_id ON public.messages USING btree (conversation_id);
@@ -554,18 +589,33 @@ BEGIN
   END IF;
 END $$;
 
+
+INSERT INTO public.counsellor_followups (id, lead_id, topic, question, created_at)
+SELECT gen_random_uuid(), l.id,
+       CASE WHEN q.value = 'General admissions callback' THEN 'General callback' ELSE 'Other enquiries' END,
+       left(btrim(q.value), 500), l.created_at
+FROM public.prospective_leads l
+CROSS JOIN LATERAL jsonb_array_elements_text(
+    CASE WHEN jsonb_typeof(l.metadata->'update_questions') = 'array'
+         THEN l.metadata->'update_questions' ELSE '[]'::jsonb END) q
+WHERE l.status = 'new' AND l.source = 'chat_inquiry'
+  AND l.metadata->'consent' = 'true'::jsonb AND l.metadata->>'request_type' = 'callback'
+  AND NOT (l.metadata ? 'cancelled_at') AND btrim(q.value) <> ''
+  AND NOT EXISTS (SELECT 1 FROM public.counsellor_followups f WHERE f.lead_id = l.id)
+ON CONFLICT DO NOTHING;
+
 -- 8. Schema version marker: the API reads it at start-up and then has nothing left to apply
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM public.alembic_version) THEN
-    UPDATE public.alembic_version SET version_num = 'n4o5p6q7r890';
+    UPDATE public.alembic_version SET version_num = 'o5p6q7r8s901';
   ELSE
-    INSERT INTO public.alembic_version (version_num) VALUES ('n4o5p6q7r890');
+    INSERT INTO public.alembic_version (version_num) VALUES ('o5p6q7r8s901');
   END IF;
 END $$;
 
 COMMIT;
 
--- Check (optional, read-only): expect 16 rows, all with rls_on = true, and version n4o5p6q7r890.
+-- Check (optional, read-only): expect 17 rows, all with rls_on = true, and version o5p6q7r8s901.
 -- SELECT tablename, rowsecurity AS rls_on FROM pg_tables WHERE schemaname = 'public' ORDER BY 1;
 -- SELECT version_num FROM public.alembic_version;

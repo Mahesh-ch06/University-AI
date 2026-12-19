@@ -240,7 +240,7 @@ moved.emitWin("message", { origin: RENDER_HOST, source: moved.frameWindow, data:
 ok(!findByClass(moved.host, "panel")[0].classList.contains("open"), "The new host's own frame can close the panel");
 
 // 6. Launcher UX (v3.2.0)
-ok(/^[\x00-\x7F]*$/.test(WIDGET_CODE), "widget.js is plain ASCII (no garbled characters when served without a charset)");
+ok(Array.from(WIDGET_CODE).every(ch => ch.charCodeAt(0) < 128), "widget.js is plain ASCII (no garbled characters when served without a charset)");
 const ux = mountWidget();
 const uxReg = findByClass(ux.host, "register-btn")[0];
 ok(uxReg.textContent === "Ask SRU Buddy" && uxReg.children.length === 0, "Chat label uses a single text node: \"Ask SRU Buddy\"");

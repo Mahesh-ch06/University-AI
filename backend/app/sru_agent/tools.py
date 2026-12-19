@@ -653,7 +653,9 @@ async def tool_check_eligibility(args, ctx):
 
 async def tool_start_guided_check(args, ctx):
     """Hand-over to the guided board-first steps; the agent shows the first step card (v4.17.1)."""
-    program = fees.find_program(args.get("program") or "") if args.get("program") else None
+    # The programme in a tool call can be a guess. Apply the same grounding
+    # rule as a fee calculation before the first card can save that choice.
+    _, program = _resolve_context_program(args, ctx)
     ctx["guided_check"] = {"program": program}
     return {"status": "started", "note": "The steps are shown to the student now; do not ask anything yourself."}
 
@@ -952,7 +954,7 @@ async def tool_note_hostel_interest(args, ctx):
 async def save_question_callback(name: str, phone: str, question: str, ctx: dict) -> dict:
     """Server-side form submission only. The model has no access to this path."""
     return await _save_lead({"name": name, "phone": phone, "consent": True}, ctx, "callback",
-                            {"update_questions": [question]})
+                            {"update_questions": [question], "followup_topic": ctx.get("followup_topic")})
 
 
 async def tool_request_counsellor_callback(args, ctx):

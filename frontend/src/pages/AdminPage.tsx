@@ -1,3 +1,4 @@
+import FollowUps from "../components/admin/FollowUps";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
   fetchAdminStats,
@@ -161,7 +162,7 @@ export default function AdminPage({ onBackToChat }: Props) {
   const [adminKey, setAdminKey] = useState<string>(
     () => safeSession.getItem("university_ai_admin_key") || ""
   );
-  const [activeTab, setActiveTab] = useState<"leads" | "chats" | "overview" | "documents" | "feedback" | "agent" | "media">("leads");
+  const [activeTab, setActiveTab] = useState<"leads" | "follow-ups" | "chats" | "overview" | "documents" | "feedback" | "agent" | "media">("leads");
 
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
@@ -345,19 +346,23 @@ export default function AdminPage({ onBackToChat }: Props) {
 
   useEffect(() => {
     if (adminKey) {
-      loadData(adminKey);
-      try {
-        const params = new URLSearchParams(window.location.search);
-        const tabParam = params.get("tab") as any;
-        if (tabParam && ["leads", "chats", "overview", "documents", "feedback", "agent", "media"].includes(tabParam)) {
-          setActiveTab(tabParam);
-        }
-        const cidParam = params.get("cid") || params.get("chat_id") || params.get("conv_id");
-        if (cidParam) {
-          setSelectedConvId(cidParam);
-          handleSelectConversation(cidParam);
-        }
-      } catch {}
+      // Cancel the initial fetch on a quick sign-out or a Strict Mode remount.
+      const timer = window.setTimeout(() => {
+        loadData(adminKey);
+        try {
+          const params = new URLSearchParams(window.location.search);
+          const tabParam = params.get("tab") as any;
+          if (tabParam && ["leads", "follow-ups", "chats", "overview", "documents", "feedback", "agent", "media"].includes(tabParam)) {
+            setActiveTab(tabParam);
+          }
+          const cidParam = params.get("cid") || params.get("chat_id") || params.get("conv_id");
+          if (cidParam) {
+            setSelectedConvId(cidParam);
+            handleSelectConversation(cidParam);
+          }
+        } catch {}
+      }, 0);
+      return () => window.clearTimeout(timer);
     }
   }, [adminKey, loadData, handleSelectConversation]);
 
@@ -698,6 +703,7 @@ export default function AdminPage({ onBackToChat }: Props) {
 
   const NAV: { key: typeof activeTab; label: string; icon: React.ReactNode; count?: number }[] = [
     { key: "leads", label: "Leads", icon: <NavIcon d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />, count: leadStats?.total_leads ?? leadsTotal },
+    { key: "follow-ups", label: "Follow-ups", icon: <NavIcon d="M8 5h12v16H4V5h4M8 3h8v4H8zM8 14l3 3 5-6" /> },
     { key: "chats", label: "Student chats", icon: <NavIcon d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />, count: conversationsTotal || conversations.length },
     { key: "overview", label: "Overview", icon: <NavIcon d="M3 3v18h18M7 16l4-4 3 3 5-6" /> },
     { key: "agent", label: "Agent & counsellors", icon: <NavIcon d="M12 2a3 3 0 0 0-3 3v1H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-2V5a3 3 0 0 0-3-3zM9 13h.01M15 13h.01M9 17h6" /> },
@@ -790,6 +796,7 @@ export default function AdminPage({ onBackToChat }: Props) {
             {/* =========================================================================
                 TAB 1: PROSPECTIVE LEADS & ADMISSIONS CONVERSION
                 ========================================================================= */}
+            {activeTab === "follow-ups" && <FollowUps adminKey={adminKey} />}
             {activeTab === "leads" && (
               <LeadsTab
                 adminKey={adminKey}

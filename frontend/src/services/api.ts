@@ -1295,6 +1295,11 @@ async function adminJson<T>(adminKey: string, path: string, init: RequestInit = 
 }
 
 // Images uploaded in Admin -> Campus media (v4.15.1): stored in the database, served at /api/v1/agent/media/<id>.
+export function isImageSource(u: string) {
+  const v = (u || "").trim();
+  return !v || /^https:\/\/\S+$/i.test(v) || MEDIA_PATH.test(v);
+}
+
 export const MEDIA_PATH = /^\/api\/v1\/agent\/media\/[a-f0-9]{20}$/;
 
 /** A usable image address: an https:// link, or an uploaded image (made absolute against the API). */

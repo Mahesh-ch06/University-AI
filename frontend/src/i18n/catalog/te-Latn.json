@@ -74,5 +74,21 @@
  "home_away.action.community.title": "Mee Community ni Vethukondi",
  "home_away.action.community.description": "Clubs, campus life, events inka support",
  "home_away.action.journey.title": "Mee Journey Plan Cheyandi",
- "home_away.action.journey.description": "Location, travel, arrival inka hostel joining"
+ "home_away.action.journey.description": "Location, travel, arrival inka hostel joining",
+ "followup.form": "Counsellor ni sampradinchandi",
+ "followup.call": "Counsellor call korandi",
+ "followup.title": "Counsellor dwaara samacharam pondandi",
+ "followup.direct": "Maa admissions team meeku call cheyagaladu.",
+ "followup.directSaved": "Maa admissions team chivarlo {last4} unna mee number ki call cheyagaladu.",
+ "followup.offer": "SR University nunchi samacharam andagaane counsellor meeku call cheyagalaru.",
+ "followup.offerSaved": "SR University nunchi samacharam andagaane counsellor chivarlo {last4} unna mee number ki call cheyagalaru.",
+ "followup.name": "Mee peru",
+ "followup.fullName": "Poorthi peru",
+ "followup.mobile": "Mobile number",
+ "followup.digits": "10 ankela mobile number",
+ "followup.invalidName": "Mee perunu aksharalatho maatrame raayandi.",
+ "followup.invalidPhone": "Dayachesi saraina 10 ankela mobile number ivvandi.",
+ "followup.request": "Call korandi",
+ "followup.dismiss": "Ippudu vaddu",
+ "followup.retry": "Mee abhyarthananu nirdhaarinchalekapoyaam. Dayachesi paina unna form dwaara malli prayatninchandi."
 }

@@ -74,5 +74,21 @@
  "home_away.action.community.title": "మీ సమూహాన్ని కనుగొనండి",
  "home_away.action.community.description": "క్లబ్‌లు, campus లైఫ్, ఈవెంట్‌లు మరియు సపోర్ట్",
  "home_away.action.journey.title": "మీ ప్రయాణాన్ని ప్లాన్ చేసుకోండి",
- "home_away.action.journey.description": "లొకేషన్, ప్రయాణం, రాక మరియు hostel లో చేరడం"
+ "home_away.action.journey.description": "లొకేషన్, ప్రయాణం, రాక మరియు hostel లో చేరడం",
+ "followup.form": "కౌన్సెలర్‌ను సంప్రదించండి",
+ "followup.call": "కౌన్సెలర్ కాల్ కోరండి",
+ "followup.title": "కౌన్సెలర్ ద్వారా సమాచారం పొందండి",
+ "followup.direct": "మా అడ్మిషన్స్ బృందం మీకు కాల్ చేయగలదు.",
+ "followup.directSaved": "మా అడ్మిషన్స్ బృందం చివర్లో {last4} ఉన్న మీ నంబర్‌కు కాల్ చేయగలదు.",
+ "followup.offer": "SR University నుంచి సమాచారం అందగానే కౌన్సెలర్ మీకు కాల్ చేయగలరు.",
+ "followup.offerSaved": "SR University నుంచి సమాచారం అందగానే కౌన్సెలర్ చివర్లో {last4} ఉన్న మీ నంబర్‌కు కాల్ చేయగలరు.",
+ "followup.name": "మీ పేరు",
+ "followup.fullName": "పూర్తి పేరు",
+ "followup.mobile": "మొబైల్ నంబర్",
+ "followup.digits": "10 అంకెల మొబైల్ నంబర్",
+ "followup.invalidName": "దయచేసి మీ పేరును అక్షరాలతో మాత్రమే రాయండి.",
+ "followup.invalidPhone": "దయచేసి సరైన 10 అంకెల మొబైల్ నంబర్ ఇవ్వండి.",
+ "followup.request": "కాల్ కోరండి",
+ "followup.dismiss": "ఇప్పుడు వద్దు",
+ "followup.retry": "మీ అభ్యర్థనను నిర్ధారించలేకపోయాం. దయచేసి పై ఫారమ్ ద్వారా మళ్లీ ప్రయత్నించండి."
 }

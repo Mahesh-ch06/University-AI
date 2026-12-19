@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from uuid import uuid4
 
-from . import case_summary, memory, names, tools
+from . import case_summary, followup_topics, memory, names, tools
 
 CARD = "counsellor_update"
 MISSING = "We don’t have a confirmed update from SR University yet."
@@ -136,6 +136,7 @@ async def direct_offer(message: str, session: str, conv, state: dict, profile: d
     previous = state.get("update_offer") or {}
     prior = previous.get("question")
     offer = {"id": uuid4().hex, "question": prior or "General admissions callback"}
+    offer["topic"] = previous.get("topic") or followup_topics.classify(offer["question"])
     if not prior or previous.get("callback_only"):
         offer["callback_only"] = True
     await memory.update_conversation_state(session, conv, update_offer=offer)
@@ -170,9 +171,10 @@ async def offer_for(done: dict, question: str, session: str, conv, *, unresolved
             and re.match(r"^(?:during |for (?:the year )?\d{4}\b|in \d{4}\b|and (?:for |during )|what about )",
                          question, re.I)):
         question = f"{prior[:390]} — {question[:105]}"
-    offer = {"id": uuid4().hex, "question": question}
+    topic = followup_topics.classify(question, state.get("active_topic"), answer)
+    offer = {"id": uuid4().hex, "question": question, "topic": topic}
     await memory.update_conversation_state(session, conv, update_offer=offer)
-    return _card(offer, profile)
+    return {**_card(offer, profile), "gap_topic": topic}
 
 
 async def submit(data: dict, session: str, conv) -> tuple[str, list, list]:
@@ -193,7 +195,7 @@ async def submit(data: dict, session: str, conv) -> tuple[str, list, list]:
     if len(name or "") < 2 or tools.is_placeholder_name(name) or not phone:
         return "Please check your name and 10-digit mobile number. Your request hasn’t been sent.", [card], []
     ctx = {"session_id": session, "conversation_id": conv, "profile": profile, "conv_state": state,
-           "history": [], "lead_confirmed": True}
+           "history": [], "lead_confirmed": True, "followup_topic": offer.get("topic")}
     result = await tools.save_question_callback(name, phone, offer["question"], ctx)
     if result.get("status") != "saved" or not result.get("reference"):
         return "I couldn’t save your request just now. Please try again.", [card], []

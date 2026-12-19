@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { cleanPhone } from "../utils/studentProfile";
 import { safeSession } from "../utils/safeStorage";
+import { useI18n } from "../i18n";
 import { PhoneIcon } from "./Icons";
 import "./CounsellorUpdate.css";
 
@@ -25,6 +26,7 @@ export function CounsellorUpdate({ card, onSelect }: {
   card: Offer;
   onSelect?: (text: string, form: UpdatePayload) => void;
 }) {
+  const { t } = useI18n();
   const dismissKey = "sru_followup_dismissed";
   const [dismissed, setDismissed] = useState(() => safeSession.getItem(dismissKey) === card.offer_id);
   const [error, setError] = useState("");
@@ -39,11 +41,11 @@ export function CounsellorUpdate({ card, onSelect }: {
     const name = String(fields.get("name") || "").trim();
     const phone = cleanPhone(String(fields.get("phone") || ""));
     if (needName && (name.length < 2 || /[0-9<>@]/.test(name))) {
-      setError("Please enter your name using letters.");
+      setError("followup.invalidName");
       return;
     }
     if (needPhone && !phone) {
-      setError("Please enter a valid 10-digit mobile number.");
+      setError("followup.invalidPhone");
       return;
     }
     setError("");
@@ -55,26 +57,26 @@ export function CounsellorUpdate({ card, onSelect }: {
   }
 
   return (
-    <form className="buddy-update" aria-label="Counsellor follow-up" onSubmit={request}>
-      <div className="buddy-update-title"><PhoneIcon size={17} /> {card.callback_only
-        ? "Request a counsellor call" : "Get a counsellor update"}</div>
-      <p>{card.callback_only ? "Our admissions team can call you" : "A counsellor can check with SR University and call you"}
-        {card.phone_last4 ? " on the number ending in " + card.phone_last4 : ""}
-        {card.callback_only ? "." : " as soon as there’s an update."}</p>
-      {needName && <label>Your name
-        <input name="name" autoComplete="name" required maxLength={80} placeholder="Full name" />
+    <form className="buddy-update" aria-label={t("followup.form")} onSubmit={request}>
+      <div className="buddy-update-title"><PhoneIcon size={17} />
+        {t(card.callback_only ? "followup.call" : "followup.title")}</div>
+      <p>{card.phone_last4
+        ? t(card.callback_only ? "followup.directSaved" : "followup.offerSaved", { last4: card.phone_last4 })
+        : t(card.callback_only ? "followup.direct" : "followup.offer")}</p>
+      {needName && <label>{t("followup.name")}
+        <input name="name" autoComplete="name" required maxLength={80} placeholder={t("followup.fullName")} />
       </label>}
-      {needPhone && <label>Mobile number
+      {needPhone && <label>{t("followup.mobile")}
         <input name="phone" type="tel" inputMode="numeric" autoComplete="tel" required maxLength={18}
-          placeholder="10-digit mobile number" />
+          placeholder={t("followup.digits")} />
       </label>}
-      {error && <div role="alert">{error}</div>}
+      {error && <div role="alert">{t(error)}</div>}
       <div className="buddy-update-actions">
-        <button type="submit" disabled={!onSelect}>Request a call</button>
+        <button type="submit" disabled={!onSelect}>{t("followup.request")}</button>
         <button type="button" onClick={() => {
           safeSession.setItem(dismissKey, card.offer_id);
           setDismissed(true);
-        }}>Not now</button>
+        }}>{t("followup.dismiss")}</button>
       </div>
     </form>
   );

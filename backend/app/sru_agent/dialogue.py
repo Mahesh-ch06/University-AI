@@ -355,8 +355,8 @@ def _ask_program(intent: str, state: dict, name: str | None = None) -> dict:
 
 def _ask_branch(intent: str, state: dict) -> dict:
     state.update(step="branch", intent=intent, degree="btech")
-    text = ("Great! Which B.Tech branch are you interested in? For example, Computer Science (CSE, with AI & ML, "
-            "Data Science or Cyber Security specialisations), AI & Robotics, Electronics (ECE), EEE, Mechanical or Civil.")
+    text = ("Which B.Tech branch are you interested in? "
+            "Choose one below or type another, such as EEE or Civil.")
     return _ask(text, ["CSE", "AI & Robotics", "ECE", "Mechanical"], state)
 
 
@@ -840,7 +840,7 @@ _RESULTS = re.compile(
 # space after the level was inside the last alternative only, so "Explore UG programmes" never matched.)
 _LEVEL_WORD = r"(?:(?:ug|pg|undergrad(?:uate)?|postgrad(?:uate)?)\s+)?"
 _EXPLORE_PROGRAMS = re.compile(
-    rf"\bexplore\s+(?:all\s+)?(?:the\s+)?{_LEVEL_WORD}(?:programs?|programmes?|courses?)\b"
+    rf"\bexplore\s+(?:all\s+)?(?:the\s+)?(?:ug\s*(?:&|and|/)\s*pg\s+|{_LEVEL_WORD})(?:programs?|programmes?|courses?)\b"
     r"|\b(?:programs?|programmes?|courses?|degrees?)\s+(?:offered|available)\b(?!\s+(?:after|for|with))"
     rf"|\bwhat\s+(?:all\s+)?{_LEVEL_WORD}(?:courses?|programs?|programmes?|degrees?)\s+(?:do|does|are|can)\b"
     rf"|\b(?:list\s+of|all)\s+(?:the\s+)?{_LEVEL_WORD}(?:courses?|programs?|programmes?)\b"

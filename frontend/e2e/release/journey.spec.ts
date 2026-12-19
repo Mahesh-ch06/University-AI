@@ -129,7 +129,7 @@ test("a placement overview and a focused answer survive reopening the chat", asy
   const guide = page.locator(".placement-guide");
   await expect(guide).toHaveCount(1);
   await expect(guide.locator("dd")).toHaveText(["₹51 LPA", "₹6–6.5 LPA", "1,300+", "3,500+", "150+"]);
-  await expect(guide.locator(".guide-poster img")).toBeHidden();
+  await expect(guide.locator(".guide-poster img")).toBeVisible();
   await expect(page.getByText(/preferred branch\?/)).toBeVisible();
   await say(page, "How many paid internships?");
   const answer = page.getByText("3,500+ paid internships", {exact: true});
@@ -223,4 +223,56 @@ test("anonymous programme overview stays public and the next placement tap remem
   await say(page, "How many students were actually placed? I mean ECE only, not job offers.");
   await expect(page.getByText(/distinct students placed/).last()).toBeVisible();
   await expect(page.getByText(/fact\.placements|attribute it/)).toHaveCount(0);
+});
+
+test("consented university question reaches the staff queue and is resolved", async ({ page }) => {
+  await page.goto("/?mode=widget");
+  await say(page, "What documents should I bring for a campus visit?");
+  const form = page.getByRole("form", { name: "Counsellor follow-up" });
+  await form.getByLabel("Your name").fill("Asha Verma");
+  await form.getByLabel("Mobile number").fill("9000012378");
+  await form.getByRole("button", { name: "Request a call" }).click();
+  await expect(page.getByText(/A counsellor will call you/).first()).toBeVisible();
+  await page.evaluate(key => sessionStorage.setItem("university_ai_admin_key", key), process.env.SRU_RELEASE_TEST_KEY!);
+  await page.goto("/?tab=follow-ups#sru-ops-9f4a7c2e");
+  const panel = page.getByRole("region", { name: "Counsellor follow-ups" });
+  const task = panel.getByRole("article").filter({ hasText: "9000012378" });
+  await expect(task).toContainText("Asha Verma");
+  const counts = panel.getByRole("row").filter({ hasText: "Campus visits" });
+  await expect(counts.locator("td").nth(1)).toHaveText(/[1-9]/);
+  await expect(counts.locator("td").nth(2)).toHaveText(/[1-9]/);
+  await task.getByLabel("Counsellor name").fill("Neha");
+  const click = (name: string) => task.getByRole("button", { name, exact: true }).click();
+  await click("Assign");
+  await click("Await university");
+  await expect(task.getByText("Awaiting university")).toBeVisible();
+  await expect(task.getByText("Resolve")).toHaveCount(0);
+  await click("University replied");
+  await click("Mark student reached");
+  await click("Resolve");
+  await expect(panel.getByText("Request resolved.")).toBeVisible();
+  await panel.getByLabel("Request status").selectOption("resolved");
+  const closed = panel.getByRole("article").filter({ hasText: "Ending in 2378" });
+  await closed.getByText("Activity (IST)").click();
+  await expect(closed).toContainText("University replied");
+  await expect(closed).toContainText("Student reached");
+});
+
+test("branch details, academic counts and recruiter choices on a narrow widget", async ({ page }) => {
+  await page.setViewportSize({ width: 340, height: 800 });
+  await page.goto("/?mode=widget");
+  await say(page, "Tell me about placements at SRU");
+  await tap(page, "Mechanical branch");
+  await tap(page, "Internships");
+  await expect(page.getByText(/153 internships/).first()).toBeVisible();
+  await say(page, "full placement");
+  await expect(page.getByText(/48 students/).first()).toBeVisible();
+  await expect(page.getByText(/Hyundai Mobis/).first()).toBeVisible();
+  await expect(page.getByRole("form", { name: "Counsellor follow-up" })).toHaveCount(0);
+  await tap(page, "All placement streams");
+  await expect(page.getByText(/2,530 student entries/).first()).toBeVisible();
+  await tap(page, "ECE placements");
+  await tap(page, "Student profile by marks");
+  await expect(page.getByText("VLSI", { exact: true }).last()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

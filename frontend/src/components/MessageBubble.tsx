@@ -1,13 +1,14 @@
 import { memo, useState, useMemo } from "react";
 import { submitFeedback } from "../services/api";
-import { RenderCard, deduplicateCards } from "./Cards";
+import { RenderCard } from "./Cards";
+import { deduplicateCards } from "../utils/deduplicateCards";
 import { CampusLinks } from "./CampusCards";
 import { surfaceCards } from "./widgetSurface";
 import ApplyCta from "./application/ApplyCta";
 import type { AcademicFormPayload } from "./Cards";
 import MarkdownContent from "./MarkdownContent";
 import { copyCleanText } from "../utils/cleanCopy";
-import { renderUniIcon } from "./Icons";
+import { renderUniIcon } from "./renderUniIcon";
 import { sanitizeHelplineNumbers } from "../utils/sanitizeNumbers";
 import { FEE_CARD_TYPES, WELCOME_MESSAGE_ID } from "../utils/messageActions";
 import type { ReplyPreview } from "../utils/messageActions";
@@ -120,7 +121,7 @@ function MessageBubble({
   // Old conversations can contain the whole internal source header. Keep
   // user-authored text and Markdown links intact, including when copying.
   const visibleContent = role === "assistant"
-    ? content.replace(/[ \t]?\[f(?:act)?(?:\.[\w]+)+[ \t]*\|[^\[\]\n|]{1,80}\|\s*source:[^\[\]\n]{1,450}\](?!\()/gi, "")
+    ? content.replace(/[ \t]?\[f(?:act)?(?:\.[\w]+)+[ \t]*\|[^[\]\n|]{1,80}\|\s*source:[^[\]\n]{1,450}\](?!\()/gi, "")
     : content;
   const displayContent = sanitizeHelplineNumbers(
     obsoleteForm ? "To save a mobile number, say **take my number**." : hasPlacementCard
@@ -159,7 +160,7 @@ function MessageBubble({
       return { mainText: displayContent, followupText: null };
     }
     // Check if last paragraph ends with '?' or starts with a typical follow-up invitation
-    const isQuestion = lastPara.endsWith("?");
+    const isQuestion = /[?？؟]$/.test(lastPara);
     const isCallToAction = /^(would you|do you|if you|let me know|feel free|shall i|should i|can i|want me to|could i|reach out to)\b/i.test(lastPara);
 
     if (isQuestion || isCallToAction) {

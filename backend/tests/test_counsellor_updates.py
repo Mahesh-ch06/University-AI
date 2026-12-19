@@ -373,3 +373,13 @@ async def test_campus_visit_uncertainty_keeps_the_specific_question(requests, qu
     reply = await turn(uuid.uuid4().hex, question)
     assert detail in reply["answer"] and get_card(reply)["missing"] == ["name", "phone"]
     assert not requests
+
+
+async def test_short_branch_keeps_topic_for_callback(requests):
+    sid = uuid.uuid4().hex
+    await memory.update_conversation_state(sid, "chat", active_topic="placements")
+    initial = await updates.offer_for({"answer": "I can’t verify a separate CSE average."}, "CSE", sid, "chat")
+    assert initial["gap_topic"] == "Placement averages"
+    card = get_card(await turn(sid, "Call me back"))
+    await turn(sid, NEXT, {"offer_id": card["offer_id"], "consent": True, "name": "Asha", "phone": PHONE})
+    assert requests[0]["metadata"]["followup_topic"] == "Placement averages"

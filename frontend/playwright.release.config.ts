@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { defineConfig, devices } from "@playwright/test";
 
 /*
@@ -5,6 +6,7 @@ import { defineConfig, devices } from "@playwright/test";
  * with production-default chat settings and the language model replaced by a fixed fake. The caller provides
  * DISPOSABLE services: DATABASE_URL (a fresh, migrated test database) and REDIS_URL (a throwaway Redis database).
  */
+const staffKey = process.env.SRU_RELEASE_TEST_KEY ??= randomUUID();
 const WEB = Number(process.env.E2E_WEB_PORT || 4175);
 const API = Number(process.env.E2E_API_PORT || 8099);
 const python = process.env.E2E_PYTHON || "python";
@@ -25,7 +27,7 @@ export default defineConfig({
       url: `http://127.0.0.1:${API}/ping`,
       reuseExistingServer: false,
       timeout: 120_000,
-      env: { E2E_API_PORT: String(API), E2E_WEB_ORIGIN: `http://localhost:${WEB}` },
+      env: { ADMIN_API_KEY: staffKey, E2E_API_PORT: String(API), E2E_WEB_ORIGIN: `http://localhost:${WEB}` },
     },
     {
       command: `npx vite --port ${WEB} --strictPort`,

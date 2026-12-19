@@ -177,8 +177,10 @@ def _split(md: str, source: str) -> list:
 def reload(directory=None) -> int:
     """(Re)read the handbook from disk. Returns the number of passages indexed."""
     global _chunks, _doc_freq, _avg_len, _loaded_from, _postings
-    supplement = Path(__file__).with_name("knowledge_base") if directory is None else None
-    directory = Path(directory) if directory else _handbook_dir()
+    default = _handbook_dir()
+    directory = Path(directory) if directory else default
+    # Restoring the normal index after a temporary corpus must restore its supplements too.
+    supplement = Path(__file__).with_name("knowledge_base") if directory == default else None
     chunks = []
     if directory and directory.is_dir():
         # Approved updates ship alongside verified facts, independent of the persisted embeddings.

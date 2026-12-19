@@ -108,6 +108,7 @@ class Settings(BaseSettings):
     CORS_ORIGIN_REGEX: str = (
         r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$"
         r"|^https://university-ai-companion(-[a-z0-9-]+)?\.vercel\.app$"
+        r"|^https://(?:www\.)?srubuddy\.in$"
         r"|^https://([a-zA-Z0-9-]+\.)*sru\.edu\.in$"
     )
 

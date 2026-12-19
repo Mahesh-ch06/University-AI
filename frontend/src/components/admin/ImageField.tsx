@@ -25,11 +25,6 @@ async function shrink(file: File): Promise<{ blob: Blob; name: string }> {
   throw new Error("The image is still too large after making it smaller. Try a smaller picture.");
 }
 
-export function isImageSource(u: string) {
-  const v = (u || "").trim();
-  return !v || /^https:\/\/\S+$/i.test(v) || MEDIA_PATH.test(v);
-}
-
 export default function ImageField({ label, value, onChange, adminKey, placeholder }: {
   label: string; value: string; onChange: (v: string) => void; adminKey: string; placeholder?: string;
 }) {

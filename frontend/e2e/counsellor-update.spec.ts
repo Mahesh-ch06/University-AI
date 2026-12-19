@@ -77,3 +77,41 @@ test("a lost acknowledgement keeps the original offer available for a safe retry
   await expect(page.getByText("Your question is with SR University Admissions.")).toBeVisible();
   expect(sent[2].counsellor_update).toEqual(sent[1].counsellor_update);
 });
+
+for (const [language, script, submit, dismiss, invalid] of [
+  ["te", "Telu", "కాల్ కోరండి", "ఇప్పుడు వద్దు", "దయచేసి సరైన 10 అంకెల మొబైల్ నంబర్ ఇవ్వండి."],
+  ["te", "Latn", "Call korandi", "Ippudu vaddu", "Dayachesi saraina 10 ankela mobile number ivvandi."],
+  ["hi", "Deva", "कॉल का अनुरोध करें", "अभी नहीं", "कृपया 10 अंकों का सही मोबाइल नंबर लिखें।"],
+  ["hi", "Latn", "Call ka anurodh karein", "Abhi nahi", "Kripya 10 ankon ka sahi mobile number likhein."],
+]) {
+  test("localised callback and validation in " + language + "-" + script, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 840 });
+    await mockApi(page, {
+      "/api/v1/agent/stream": (route, body) => route.fulfill({
+        headers: { "Content-Type": "text/event-stream" },
+        body: sseAnswer("SR University", {
+          language: { language, script, source: "preferred", status: "supported" },
+          cards: [{ type: "counsellor_update", offer_id: "b".repeat(32),
+            missing: body.counsellor_update ? [] : ["name", "phone"],
+            phone_last4: body.counsellor_update ? "4321" : null }],
+        }),
+      }),
+    });
+    await page.goto("/?mode=widget");
+    const chat = page.getByRole("textbox").first();
+    await chat.fill("Campus visit");
+    await chat.press("Enter");
+    const form = page.getByRole("form").filter({ has: page.getByRole("button", { name: submit }) });
+    await expect(form.getByText(dismiss)).toBeVisible();
+    await form.locator('[name="name"]').fill("Asha");
+    await form.locator('[name="phone"]').fill("123");
+    await form.getByText(submit).click();
+    await expect(form.getByRole("alert")).toHaveText(invalid);
+    await form.locator('[name="phone"]').fill("9000014321");
+    await form.getByText(submit).click();
+    await expect(form).toContainText("4321");
+    await expect(form).not.toContainText("9000014321");
+    await expect(form.getByRole("textbox")).toHaveCount(0);
+    expect(await form.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  });
+}

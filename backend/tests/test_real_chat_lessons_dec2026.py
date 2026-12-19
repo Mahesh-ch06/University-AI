@@ -101,7 +101,9 @@ def _turns(messages, *, profile=True):
 def test_a_reaction_gets_a_short_reply_without_a_pitch(monkeypatch):
     fake = _fake_model(monkeypatch)
     done = _turns(["Tell me about placements at SRU", "Haha 😂"])
-    reaction_prompts = fake.prompts[1:]
+    # The public overview is now served from the verified guide without generation.
+    assert done[0]["cards"][0]["view"] == "overview"
+    reaction_prompts = fake.prompts
     assert reaction_prompts, "the reaction is written by the model for this conversation"
     for p in reaction_prompts:
         assert "only reacted" in p

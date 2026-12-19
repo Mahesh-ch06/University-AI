@@ -26,9 +26,10 @@ def test_the_built_in_pattern_is_used_as_is_and_refuses_unrelated_sites(monkeypa
     monkeypatch.setattr(settings, "CORS_ORIGIN_REGEX", DEFAULT)
     assert security.cors_origin_regex() == (DEFAULT, None)
     for origin in ("https://university-ai-companion.vercel.app", "https://sru.edu.in", "https://www.sru.edu.in",
-                   "http://localhost:5173"):
+                   "https://srubuddy.in", "https://www.srubuddy.in", "http://localhost:5173"):
         assert re.fullmatch(DEFAULT, origin), origin
-    for origin in ("https://evil.vercel.app", "https://sru.edu.in.evil.com", "https://evilsru.edu.in", "null"):
+    for origin in ("https://evil.vercel.app", "https://sru.edu.in.evil.com", "https://evilsru.edu.in", "null",
+                   "https://srubuddy.in.evil.com", "https://fake.srubuddy.in", "http://srubuddy.in"):
         assert not re.fullmatch(DEFAULT, origin), origin
 
 

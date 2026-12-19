@@ -21,7 +21,7 @@ _REPAIR = re.compile(
 _RETURN = re.compile(r"\b(?:same|it|(?<!is )(?<!are )there|that|those|this|then|and if|"
                      r"adi|akkada|usme|usmein|wahan|tithe|tyat)\b|అక్కడ|అది|वहाँ|तिथे", re.I)
 _INTEREST = re.compile(r"\b(?:library|hostels?|gyms?|campus|fees?|scholarship|courses?|accommodation|"
-                       r"attendance|exams?|rooms?|transport|buses?|timings?|placements?|atm|wi-?fi|"
+                       r"attendance|exams?|rooms?|transport|bus(?:es)?|timings?|placements?|atm|wi-?fi|"
                        r"eligibility|visits?|labs?|reimbursement|loans?|iep|visa|transfer|admission)\b", re.I)
 _BOUNDARY = re.compile(
     r"\s+(?:mariyu|inka|alage|aur|aani|ani|మరియు|ఇంకా|और|आणि|also|plus|and)\s+"

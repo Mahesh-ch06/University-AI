@@ -68,7 +68,7 @@ function selectionPolicy(data: any) {
 export function GroupedConcessionsCard({ card, onSelect }: { card: any; onSelect?: Select }) {
   const data = card.data || card;
   const groups: { key: string; title: string; hint: string; private?: boolean; items: { category: string; per_year: string }[] }[] =
-    data.groups || [];
+    useMemo(() => data.groups || [], [data.groups]);
   const scholarshipAmt = Number(data.scholarship_amount || 0);
   const { maxAllowed, band, hint } = selectionPolicy(data);
 
@@ -402,8 +402,8 @@ export function ConcessionFeeCard({ card }: { card: any }) {
 }
 
 export function FeePlanCard({ card }: { card: any }) {
-  const d = card.data || {};
-  const rows: any[] = d.rows || [];
+  const d = useMemo(() => card.data || {}, [card.data]);
+  const rows: any[] = useMemo(() => d.rows || [], [d.rows]);
   const imageModel = useMemo<FeeImageModel>(() => {
     const merit = rows.find((r) => r.kind === "discount" && /scholarship/i.test(r.item || ""));
     return {
@@ -593,8 +593,8 @@ const STATUS_TEXT: Record<string, string> = {
 };
 
 export function FeeSummaryCard({ card }: { card: any }) {
-  const d = card.data || {};
-  const rows: any[] = d.rows || [];
+  const d = useMemo(() => card.data || {}, [card.data]);
+  const rows: any[] = useMemo(() => d.rows || [], [d.rows]);
   const sems: any[] = semestersOf(d) || [];
   const sch = useMemo(() => d.scholarship || {}, [d.scholarship]);
   const cons = d.special_consideration || {};
