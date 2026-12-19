@@ -2896,7 +2896,8 @@ async def _run_turn(
             or tools.find_phone(topic) or intents.is_callback_request(topic)):
         lang = language_turn.current()
         if require_contact_details and not held and not details_forms.needs_phone(topic):
-            report = placement_answers.read(topic, conv_state)
+            previous = history[-1] if history and history[-1].get("role") in ("assistant", "model") else {}
+            report = placement_answers.read(topic, conv_state, previous=previous.get("text") or "")
         focused = report.reply if report else focused_answers.read(topic, history, source=source,
                                        roman=lang.language if lang and lang.script == "Latn" else "")
     view = None
@@ -3235,9 +3236,11 @@ async def _run_turn(
                              cards=[guide.card] if guide else [],
                              suggestions=(("Full placement", "Branch recruiters", placement_answers.STREAMS)
                                           if program and placement_view == "overview" else guide.chips if guide else ()),
-                             exact_chips=bool(program and placement_view == "overview"),
+                             exact_chips=placement_view == "overview",
                              sources=[{"document_id": focused_answers.CAREER_POLICY, "title": "SRU placement results"},
-                                      {"document_id": placements.PACKAGES, "title": "University-reported packages"}]):
+                                      {"document_id": placements.PACKAGES, "title": "University-reported packages"}]
+                                     + ([{"document_id": "recruiters.json", "title": "SRU campus recruiters"}]
+                                        if placement_view == "overview" else [])):
             yield ev
         return
 
