@@ -159,7 +159,7 @@ async def test_model_cannot_promise_unsaved_handoff_or_leak_disclaimers(requests
             yield "text", chunk
         yield "response", reply
 
-    monkeypatch.setattr(agent, "_can_stream", lambda link, ring=None: streaming)
+    monkeypatch.setattr(agent, "_can_stream", lambda link, runtime=None: streaming)
     monkeypatch.setattr(llm_loop.GeminiAgentProvider, "stream_with_tools", fake_stream)
     events = [ev async for ev in agent.run_agent("How do I get university updates?", sid, conv,
               source="typed", require_contact_details=True, client=Recorder([reply]))]
@@ -240,7 +240,7 @@ async def test_timeout_keeps_checked_facts_without_releasing_an_unearned_promise
     from app.sru_agent import llm_loop
 
     sid = uuid.uuid4().hex
-    monkeypatch.setattr(agent, "_can_stream", lambda link, ring=None: True)
+    monkeypatch.setattr(agent, "_can_stream", lambda link, runtime=None: True)
     monkeypatch.setattr(agent, "_use_model", lambda client: True)
 
     async def interrupted(self, contents, cfg):
@@ -383,3 +383,24 @@ async def test_short_branch_keeps_topic_for_callback(requests):
     card = get_card(await turn(sid, "Call me back"))
     await turn(sid, NEXT, {"offer_id": card["offer_id"], "consent": True, "name": "Asha", "phone": PHONE})
     assert requests[0]["metadata"]["followup_topic"] == "Placement averages"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("message,offer", [
+    ("How can I get a counsellor update if next year's exact orientation date is pending?", True),
+    ("How do I request a callback about the hostel menu?", True),
+    ("I only want to understand the callback process. What does it involve?", False),
+    ("Is a callback mandatory?", False),
+    ("How can I get a counsellor update about transport? Don't call me.", False),
+])
+async def test_process_questions_are_never_consent(requests, message, offer):
+    sid = uuid.uuid4().hex
+    await memory.update_profile(sid, name="Asha", phone=PHONE)
+    result = await turn(sid, message)
+    assert not requests and not result["tools_used"]
+    assert "optional" in result["answer"] and PHONE not in result["answer"]
+    assert bool([c for c in result["cards"] if c["type"] == updates.CARD]) == offer
+    if offer:
+        state = await memory.get_conversation_state(sid, "chat")
+        assert state["update_offer"]["question"] == message
+        assert not get_card(result).get("requested")

@@ -43,8 +43,7 @@ def production_wiring():
 def model(monkeypatch):
     rec = Recorder()
     monkeypatch.setattr(agent, "get_client", lambda *a, **k: rec)
-    monkeypatch.setattr(agent.config, "GEMINI_API_KEYS", [], raising=False)
-    monkeypatch.setattr(agent._ring, "next_key", lambda: None)
+    monkeypatch.setattr(agent.config, "GEMINI_API_KEY", "")
     return rec
 
 

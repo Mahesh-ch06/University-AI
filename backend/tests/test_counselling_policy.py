@@ -246,7 +246,7 @@ async def test_placement_requirements_keep_general_and_top_recruiter_rules_toget
     events = [e async for e in agent.run_agent(question, uuid.uuid4().hex, "c", client=model,
                                                source="typed", require_contact_details=True)]
     assert events[-1]["type"] == "done"
-    if "cgpa" in question.lower():
+    if "cgpa" in question.lower() or "backlog" in question.lower():
         # The focused handbook answer on main deliberately bypasses the model.
         assert not model.prompts
         assert any(s["document_id"] == "05_career_and_placement_policy.md" for s in events[-1]["sources"])

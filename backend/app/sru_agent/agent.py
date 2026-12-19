@@ -36,12 +36,12 @@ from . import admission_answers, applicants, card_budget, affordability, ai_guar
 from app.config import GEMINI_FALLBACK_MODELS as _FALLBACK_MODELS
 from app.services import card_service, video_service
 from .lingo import localize as lingo_localize, normalize as lingo_normalize, quality as lingo_quality
-from . import companion, placement_answers, conversation, focused_answers, guidance, merit, social_suggestions, counsellor_updates
+from . import companion, placement_answers, study_guidance, conversation, focused_answers, guidance, merit, social_suggestions, counsellor_updates
 from . import campus_life, citations, conduct, programme_catalogue, education_loans, language, names, language_turn, compound, library, fact_service, fee_coordinator, fee_journey, fee_plan, llm_loop, observability, policy_engine, policy_models, policy_service, postprocess, semantic_router, structured_flows, suggestion_policy, tool_runner, understanding
 from .llm_loop import (
     GeminiAgentProvider,
     ModelUnavailable,
-    _KeyRing,
+    _GeminiRuntime,
     _apply_rounds_telemetry,
     _can_stream,
     _error_kind,
@@ -53,7 +53,7 @@ from .llm_loop import (
     _handle_call_error,
     _record_round_usage,
     _remaining_budget,
-    _ring,
+    _runtime,
     _with_thinking,
 )
 from .tool_runner import (
@@ -73,7 +73,6 @@ from .postprocess import (
 from .prompt import build_dynamic_suffix, build_static_prefix, build_system_prompt
 
 log = logging.getLogger("sru_agent")
-_client = None
 _TURN_STARTED: contextvars.ContextVar[float | None] = contextvars.ContextVar("_TURN_STARTED", default=None)
 _TURN_TELEMETRY_RECORDED: contextvars.ContextVar[bool] = contextvars.ContextVar("_TURN_TELEMETRY_RECORDED", default=False)
 
@@ -147,117 +146,11 @@ _VISIT_DETAIL = re.compile(r"\b(?:parents?|timings?|hours?|allowed|dress|bring|d
 
 # ------------------------------------------------------------ model access ----
 def get_client():
-    """A Gemini client on the first configured key (kept for scripts and older code)."""
-    global _client
-    if _client is None:
-        _client = _ring.client(_ring.next_key() or config.GEMINI_API_KEY)
-    return _client
+    """Shared SDK client for scripts and older call sites."""
+    return _runtime.client()
 
 
 _DEFAULT_GET_CLIENT = get_client
-
-
-def _gate() -> asyncio.Semaphore:
-    """At most AGENT_MAX_CONCURRENCY model calls at a time; the rest queue instead of failing."""
-    loop = asyncio.get_running_loop()
-    gate = _gates.get(loop)
-    if gate is None:
-        gate = _gates[loop] = asyncio.Semaphore(max(1, config.AGENT_MAX_CONCURRENCY))
-    return gate
-
-
-def _error_kind(exc: Exception) -> str:
-    """'model' (try another model), 'rate' (try another key / wait), 'busy' (wait), 'config' (the
-    model refused a setting such as the thinking level), or 'fatal'."""
-    code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
-    text = str(exc).lower()
-    if (code == 400 or "400" in text or "invalid_argument" in text) and "think" in text:
-        return "config"
-    if code == 404 or "not found" in text or "404" in text or "no longer available" in text:
-        return "model"
-    if code == 429 or "429" in text or "resource_exhausted" in text or "resource exhausted" in text \
-            or "quota" in text or "rate limit" in text:
-        return "rate"
-    if isinstance(exc, (ConnectionError, OSError)) or "connecterror" in type(exc).__name__.lower() \
-            or "connection" in text or "timed out" in text or "name resolution" in text:
-        return "busy"  # the network or Google is unreachable: wait, then answer without the model
-    if code in (500, 502, 503, 504) or isinstance(exc, (asyncio.TimeoutError, TimeoutError)) \
-            or any(w in text for w in ("503", "unavailable", "overloaded", "deadline exceeded", "internal error")):
-        return "busy"
-    return "fatal"
-
-
-class ModelUnavailable(Exception):
-    """Every key has used up its quota: answer without the model instead of making students wait."""
-
-
-def _remaining_budget(link: dict) -> float:
-    deadline = link.get("deadline")
-    if deadline is None:
-        return config.AGENT_CALL_TIMEOUT
-    remaining = deadline - time.monotonic()
-    if remaining <= 0:
-        link.setdefault("error_kind", "busy")  # v4.19 (P0-6): answered with the busy reply, not a bare error
-        raise ModelUnavailable("agent request time budget exhausted")
-    return min(config.AGENT_CALL_TIMEOUT, remaining)
-
-
-def _is_daily_limit(exc: Exception) -> bool:
-    text = str(exc).lower().replace(" ", "").replace("_", "")
-    return "perday" in text or "daily" in text or "requestsperday" in text
-
-
-async def _handle_call_error(exc, link: dict, attempt: int, model: str) -> float | None:
-    """Decide what to do after a failed model call: None = try the next model at once, a number =
-    wait that long and retry; raises when there is nothing left to try."""
-    kind = link["error_kind"] = _error_kind(exc)
-    err_str = str(exc).lower()
-    if "name resolution" in err_str or "clientconnectordnserror" in type(exc).__name__.lower():
-        raise exc
-    if kind in ("model", "busy") and link["model_idx"] + 1 < len(link["models"]):
-        log.warning("Agent model %s %s (%s), trying the next model", model, kind, str(exc)[:120])
-        link["model_idx"] += 1
-        return None
-    if kind == "config" and link.get("thinking"):
-        log.warning("Model %s refused the thinking setting (%s); retrying without it", model, str(exc)[:120])
-        link["thinking"] = False
-        return None
-    if kind in ("fatal", "model", "config") or attempt >= len(config.AGENT_RETRY_DELAYS):
-        raise exc
-    wait = config.AGENT_RETRY_DELAYS[attempt]
-    if kind == "rate" and not link["fixed"]:
-        # A per-day limit will not clear in a few seconds: rest that key for an hour.
-        daily = _is_daily_limit(exc)
-        new_key = _ring.rate_limited(link["key"], config.AGENT_DAILY_LIMIT_COOLDOWN if daily else None)
-        if _ring.all_resting() and (daily or _ring.size() > 1):
-            raise ModelUnavailable(str(exc)[:200]) from exc
-        if new_key != link["key"]:
-            link["key"], wait = new_key, 0.2  # a fresh key: go again almost at once
-    log.warning("Model call %s (%s); retry %d in %.1fs", kind, str(exc)[:120], attempt + 1, wait)
-    return wait
-
-
-def _with_thinking(cfg, link: dict, model: str):
-    """Ask for the least thinking the model allows (AGENT_THINKING_LEVEL), which is the biggest
-    single speed setting on Gemini 3 models. Dropped automatically if a model refuses it."""
-    level = (link.get("thinking_level") or config.AGENT_THINKING_LEVEL or "").upper()
-    if not link.get("thinking") or not level or level == "DEFAULT":
-        return cfg
-    if model.startswith("gemini-2"):
-        thinking = types.ThinkingConfig(thinking_budget=0)
-    else:
-        if level == "MINIMAL" and not any(model.startswith(m) for m in _MINIMAL_OK):
-            level = "LOW"
-        thinking = types.ThinkingConfig(thinking_level=level)
-    return cfg.model_copy(update={"thinking_config": thinking})
-
-
-# Models that accept thinking_level MINIMAL (the others get LOW).
-_MINIMAL_OK = ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-3.6-flash",
-               "gemini-3-flash")
-
-
-# (_generate, _can_stream, _generate_stream are imported from .llm_loop)
 
 
 _DECLARATIONS = {}
@@ -738,7 +631,7 @@ def _use_model(client=None) -> bool:
         return False
     if client is not None:
         return not _is_mock_or_test_client(client)
-    return _ring.size() > 0 and not _ring.all_resting()
+    return bool(config.GEMINI_API_KEY) and not _runtime.cooling_down()
 
 
 def _conversation_note(conv_state: dict | None, profile: dict | None, history: list | None = None) -> str:
@@ -952,14 +845,13 @@ async def _model_words(brief: str, message: str, session_id: str, *, history=Non
             has_tools=False,
         )
         link = {"fixed": client if (client is not None and not _is_mock_or_test_client(client)) else None,
-                "key": None, "models": models, "model_idx": 0, "error_kind": None, "thinking": True,
+                "models": models, "model_idx": 0, "error_kind": None, "thinking": True,
                 "thinking_level": tier_thinking,
                 "deadline": time.monotonic() + max(1.0, config.AGENT_TOTAL_TIMEOUT)}
         if link["fixed"] is None and get_client is not _DEFAULT_GET_CLIENT:
             link["fixed"] = get_client()
         elif link["fixed"] is None:
-            link["key"] = _ring.next_key()
-            if not link["key"]:
+            if not config.GEMINI_API_KEY:
                 return None
         contents = [types.Content(role=h["role"], parts=[types.Part.from_text(text=h["text"])])
                     for h in history[-12:] if h.get("text")]
@@ -985,8 +877,7 @@ async def _model_words(brief: str, message: str, session_id: str, *, history=Non
         resp = await _generate(contents, cfg, link)
         text = (getattr(resp, "text", None) or "").strip()
     except Exception as exc:
-        log.warning("model words unavailable for session %s (%s): %s", (session_id or "")[:8],
-                    type(exc).__name__, str(exc)[:160])
+        log.warning("Model wording unavailable (%s)", type(exc).__name__)
         return None
     if not text or ai_guard.leak_reason(text) or guidance.empty_referral(text):
         return None
@@ -1357,7 +1248,7 @@ _WHY_CHOOSE_SRU_TEXT = """### 🌟 Why Choose SR University?
 What SR University offers, in verified facts:
 
 • **Top Private University of Telangana & AP** (SRU's own description): one of India's youngest universities with national and global rankings, and the first private university in Telangana and AP with ICAR accreditation.
-• **Rankings & Recognition**: **NIRF 91st in Engineering** (in the top 100 for 4 consecutive years), **NBA Tier-I** accredited B.Tech programmes (a programme accreditation), and **7th among private Indian universities** by Times Higher Education.
+• **Rankings & Recognition**: **NIRF 91st in Engineering** (in the top 100 for 4 consecutive years), **NBA Tier-I** accredited B.Tech programmes (a programme accreditation), and **7th among private Indian universities** by Times Higher Education (THE). SRU also reports 6th in Research Quality in India.
 • **Placements (university-reported)**: highest packages of **₹51 LPA (Microsoft, 2024)**, **₹46.38 LPA (Amazon, 2025)** and **₹49.30 LPA (ServiceNow, 2026)**, with placement training and 3,500+ internships. Offers depend on each student's interviews.
 • **Global Collaborations**: Tie-ups with **80+ international universities** allowing students to study abroad, pursue joint research, or complete international engineering dual degrees.
 • **Next-Gen Living & Learning Campus**: A **170-acre campus** with modern AC/Non-AC hostels, 4,000-seat central dining hall, DST-funded **SRiX Startup Incubator** (₹76+ Cr raised), and flexible choice-based credit learning (FFCS)."""
@@ -2579,10 +2470,10 @@ def _translator(client=None):
         return None
 
     async def call(prompt: str) -> str | None:
-        link = {"fixed": None, "key": _ring.next_key(), "models": [config.AGENT_LITE_MODEL],
+        link = {"fixed": None, "models": [config.AGENT_LITE_MODEL],
                 "model_idx": 0, "error_kind": None, "thinking": True, "thinking_level": "MINIMAL",
                 "deadline": time.monotonic() + lingo_localize.TIMEOUT_SECONDS}
-        if not link["key"]:
+        if not config.GEMINI_API_KEY:
             return None
         cfg = types.GenerateContentConfig(temperature=0.0, max_output_tokens=1200,
                                           response_mime_type="application/json")
@@ -2599,14 +2490,14 @@ def _understander(client=None):
     # the model-first answer this plan is for is written by the model either way). While any key is resting after a
     # rate limit the plan is skipped: the quota goes to answers first.
     if (not config.AGENT_UNDERSTANDING or client is not None or get_client is not _DEFAULT_GET_CLIENT
-            or _ring.size() == 0 or _ring.under_pressure()):
+            or not config.GEMINI_API_KEY or _runtime.cooling_down()):
         return None
 
     async def call(instructions: str, payload: str) -> str | None:
-        link = {"fixed": None, "key": _ring.next_key(), "models": [config.AGENT_UNDERSTAND_MODEL],
+        link = {"fixed": None, "models": [config.AGENT_UNDERSTAND_MODEL],
                 "model_idx": 0, "error_kind": None, "thinking": True, "thinking_level": "MINIMAL",
                 "deadline": time.monotonic() + config.AGENT_UNDERSTAND_TIMEOUT}
-        if not link["key"]:
+        if not config.GEMINI_API_KEY:
             return None
         cfg = types.GenerateContentConfig(system_instruction=instructions, temperature=0.0, max_output_tokens=400,
                                           response_mime_type="application/json",
@@ -2900,14 +2791,25 @@ async def _run_turn(
         topic = held
     # A bus destination, payment method or scheme question cannot select a
     # programme or supply a score. Resolve before writes, reply after the gate.
-    focused = report = None
+    focused = report = study = None
     if not (form or reply_context or conv_state.get("pending_action") or conv_state.get("confirm_lead")
             or tools.find_phone(topic) or intents.is_callback_request(topic)):
         lang = language_turn.current()
         if require_contact_details and not held and not details_forms.needs_phone(topic):
             report = placement_answers.read(topic, conv_state)
-        focused = report.reply if report else focused_answers.read(topic, history, source=source,
+        if require_contact_details and not report and (not held or held == topic):
+            study = study_guidance.read(topic, conv_state, history, source=source)
+        focused = study.reply if study else report.reply if report else focused_answers.read(topic, history, source=source,
                                        roman=lang.language if lang and lang.script == "Latn" else "")
+    # A course-code lookup is a continuation only when it uses the current
+    # programme's subject prefix. Unrelated turns must retire a stale study focus.
+    if (not study and conv_state.get("study_focus") == "btech_eee" and focused
+            and re.search(r"\b\d{2}EE\d{3}[A-Z]{2}\d{3}\b", topic, re.I)
+            and any(s.get("document_id") == focused_answers._CURRICULUM for s in focused.sources)):
+        study = study_guidance.Guide("btech_eee", focused)
+    if conv_state.get("study_focus") and not study and not (form and conv_state.get("gate_pending")):
+        conv_state["study_focus"] = None
+        await memory.update_conversation_state(session_id, conversation_id, study_focus=None)
     view = None
     if focused:
         _MARKS_NOTE.set("")
@@ -3132,6 +3034,20 @@ async def _run_turn(
             conv_state["gate_pending"] = None
             await memory.update_conversation_state(session_id, conversation_id, gate_pending=None, gate_asked=False)
 
+    # A question about the process is never consent, even with a complete profile.
+    if source == "typed" and not form and details_forms.asks_about_callback(message):
+        line = ("A callback is optional. You can ask for a counsellor update, check your contact "
+                "details and confirm the request. You can also keep chatting without a call.")
+        cards = []
+        if not (reply_context or (view and view.temporary) or details_forms.refuses_contact(message)):
+            if re.search(r"\b(?:if|about|regarding|for my|on my)\b", message, re.I):
+                offer = await counsellor_updates.offer_for({}, message, session_id, conversation_id, unresolved=True)
+                if offer:
+                    cards.append(offer)
+        async for ev in _say(line, message, session_id, conversation_id, cards=cards, plain=True, resume=False):
+            yield ev
+        return
+
     # A standalone callback request only opens a consent form. It needs no generated answer.
     if source == "typed" and not (form or reply_context or (view and view.temporary)):
         callback = await counsellor_updates.direct_offer(message, session_id, conversation_id, conv_state, profile)
@@ -3142,7 +3058,35 @@ async def _run_turn(
                 yield ev
             return
 
+    if study and message == topic:
+        # Let follow-ups reference a browsed course without changing an application in progress.
+        changes = {"study_focus": study.area, "active_topic": "programs", "placement_program": None}
+        if (conv_state.get("dialogue") or {}).get("step") == "program_aspect":
+            changes["dialogue"] = None
+        if study.area in fees.load_data()["programs"] and not any(conv_state.get(k) for k in (
+                "fee_eval", "fee_intake", "last_fee_args", "selected_program", "applicant_details", "active_applicant")):
+            changes.update(active_program=study.area, active_level=fees.program_level(study.area))
+        await memory.update_conversation_state(session_id, conversation_id, **changes)
+        async for ev in _say(study.reply.text, message, session_id, conversation_id, plain=True, resume=False,
+                             profile=profile, sources=study.reply.sources, suggestions=study.reply.chips,
+                             exact_chips=True, auto_videos=False):
+            yield ev
+        return
+
     if not (form or reply_context or held or conv_state.get("pending_action") or conv_state.get("confirm_lead")):
+        if (source == "typed" and guide and guide.topic == "campus_visit"
+                and campus_guide.visit_arrangement(message)):
+            # The public visit card already has all scheduling channels. A visit
+            # enquiry gives no consent to save a lead, even with a saved number.
+            await memory.update_conversation_state(session_id, conversation_id, active_topic="campus_visit")
+            text = ("SRU’s admissions team arranges **campus visits**. You can call or WhatsApp them below "
+                    "to confirm a date before travelling. I can’t reserve a slot here.")
+            async for ev in _say(text, message, session_id, conversation_id, cards=[guide.card], plain=True,
+                                 suggestions=guide.chips, exact_chips=True,
+                                 sources=[{"document_id": "12_strengths_faculty_and_visits_nov2026.md",
+                                           "title": "Arranging a campus visit"}]):
+                yield ev
+            return
         if re.fullmatch(r"explore ug\s*(?:&|and|/)\s*pg program(?:me)?s[.!? ]*", message.strip(), re.I):
             menu = dialogue._ask_explore_level({})
             await memory.update_conversation_state(session_id, conversation_id, dialogue=menu["state"],
@@ -3365,6 +3309,14 @@ async def _run_turn(
         conv_state["dialogue"] = {k: v for k, v in (conv_state.get("dialogue") or {}).items() if k != "step"}
         await memory.update_conversation_state(session_id, conversation_id, fee_intake=None,
                                                dialogue=conv_state["dialogue"])
+    # A fee preview closes the guided check. An explicit stage choice from the previous
+    # card can reopen it for the same applicant and programme, without reusing old marks.
+    if not (dlg_busy or form or reply_context or ctx.get("fee_needs_phone") or intake_now):
+        previous = next((h.get("text", "") for h in reversed(history) if h.get("role") == "user"), "")
+        resumed = fee_intake.resume_stage(message, previous, conv_state)
+        if resumed:
+            conv_state["dialogue"] = resumed
+            await memory.update_conversation_state(session_id, conversation_id, dialogue=resumed)
     if not dlg_busy and not side_q and intake_now.get("waiting_for") not in (None, "done") \
             and not (conv_state.get("dialogue") or {}).get("step"):
         try:  # the fee intake is waiting for an answer and this message is one: let it continue
@@ -3818,6 +3770,11 @@ async def _run_turn(
                 else:
                     focus = f" **{short}**" if short else ""
                     lead = f"Before I give you the{focus} fee, let's check your eligibility for a scholarship or concession."
+                if (step["state"].get("waiting_for") == "board"
+                        and re.search(r"\b(?:SBTET|lateral entry|polytechnic)\b", last_reply, re.I)):
+                    lead = ("This scholarship check uses **Intermediate (10+2)** results. "
+                            "For diploma lateral entry, ask Admissions to confirm the applicable concession. "
+                            "Continue below only if you want to check the 10+2 route.")
                 body = _FEE_STEP_OPENER.sub("", step["text"]).strip()
                 if not fee_prog and "branch" in step["text"]:
                     body = "Which B.Tech branch are you interested in?"
@@ -5371,6 +5328,27 @@ async def _run_turn(
     else:
         fee_args = _fee_args_from_message(message, profile) if not action_note else None
 
+    # The standard-price button has a complete answer from the calculator. Do not ask
+    # the model to estimate it again or interpret an interim result as a final grade.
+    if require_contact_details and not (action_note or form or reply_context or ctx.get("fee_needs_phone")):
+        key = fee_intake.standard_choice(message)
+        if key:
+            result = await tools.run_tool("calculate_fee", {"program": key, "standard_fee": True}, ctx)
+            if result.get("status") == "ok" and result.get("first_year_total_payable"):
+                for ev in _tool_events("calculate_fee", result):
+                    yield ev
+                text = (f"**{result['program']}** costs **{result['first_year_total_payable']}** for the first "
+                        f"year ({result['academic_year']}) before scholarships, excluding hostel and transport. "
+                        "Would you like to check your scholarship?")
+                async for ev in _say(text, message, session_id, conversation_id,
+                                     [{"name": "calculate_fee", "status": "ok", "is_action": False}],
+                                     [{"type": "calculate_fee", "data": result}], plain=True, resume=False,
+                                     sources=[{"document_id": fees.load_data()["policy_id"],
+                                               "title": fees.load_data()["source"]}],
+                                     suggestions=["Calculate my scholarship"], exact_chips=True):
+                    yield ev
+                return
+
     want_spec_faculty = bool(
         not fee_args
         and not action_note
@@ -5506,7 +5484,7 @@ async def _run_turn(
     final = ""
     model_text = None   # the model's own words (the self-check runs only on these)
     marked_model_text = ""  # the same with the passage ids it cited ([Pa3f1]); the student never sees the ids
-    link = {"fixed": client, "key": None, "models": models, "model_idx": 0, "error_kind": None,
+    link = {"fixed": client, "models": models, "model_idx": 0, "error_kind": None,
             "thinking": True, "thinking_level": tier_thinking, "model_tier": model_tier,
             "deadline": deadline,
             "static_prefix": build_static_prefix(), "cache_tag": ",".join(selected_tools)}
@@ -5550,8 +5528,7 @@ async def _run_turn(
         if link["fixed"] is None and get_client is not _DEFAULT_GET_CLIENT:
             link["fixed"] = get_client()
         else:
-            link["key"] = None if client else _ring.next_key()
-            if link["fixed"] is None and not link["key"]:
+            if link["fixed"] is None and not config.GEMINI_API_KEY:
                 link["fixed"] = get_client()
         last_assistant_text = next(
             (h.get("text", "") for h in reversed(history) if h.get("role") in ("model", "assistant")),
@@ -5643,8 +5620,8 @@ async def _run_turn(
                 tool_config=types.ToolConfig(function_calling_config=types.FunctionCallingConfig(
                     mode="NONE" if (last_round or speculative_single_round) else "AUTO")),
             )
-            provider = GeminiAgentProvider(link, ring=_ring)
-            if live_ok and _can_stream(link, ring=_ring):
+            provider = GeminiAgentProvider(link, runtime=_runtime)
+            if live_ok and _can_stream(link, runtime=_runtime):
                 resp, round_text = None, ""
                 async for kind, value in provider.stream_with_tools(contents, cfg):
                     if kind == "text":
@@ -5809,7 +5786,7 @@ async def _run_turn(
         if reimbursement and not multiple and guidance.loan_diversion(model_text):
             bare = True
         can_rewrite = not (pending or action_note or any(t.get("is_action") for t in used) or
-                           time.monotonic() >= link["deadline"] - 1 or _ring.under_pressure())
+                           time.monotonic() >= link["deadline"] - 1 or _runtime.cooling_down())
         if model_text and can_rewrite and not bare and (duplicate or missed):
             why = ("The draft missed part(s) " + ", ".join(map(str, missed)) + ". " if missed
                    else "The draft repeats your previous answer. ")
@@ -5832,7 +5809,7 @@ async def _run_turn(
                     marked_model_text, model_text, final = candidate, clean, clean
                     missed = []
             except Exception:
-                log.exception("answer repair skipped")
+                log.warning("Answer repair skipped")
         if (bare and not (pending or action_note or used or multiple or shown or form or reply_context)
                 and (hours := campus_guide.residence_hours(message))):
             async for ev in _say(hours, message, session_id, conversation_id, profile=profile, plain=True,
@@ -5889,9 +5866,9 @@ async def _run_turn(
         turn_telemetry.total_latency_ms = round((time.perf_counter() - started) * 1000, 2)
         if link.get("error_kind") in ("rate", "busy"):
             # expected on the free tier: one line in the log, not a stack trace
-            log.warning("model unavailable (%s) for session %s: %s", link["error_kind"], session_id, str(exc)[:160])
+            log.warning("Model unavailable (%s, %s)", link["error_kind"], type(exc).__name__)
         else:
-            log.exception("agent failed for session %s", session_id)
+            log.error("Agent model call failed (%s)", type(exc).__name__)
         if canned_action_text:  # the request itself was saved; say so even though the model failed
             async for ev in _say(canned_action_text, message, session_id, conversation_id, used, cards,
                                  telemetry=turn_telemetry.to_dict()):
@@ -6240,7 +6217,7 @@ async def _run_turn(
         intake_now = (conv_state or {}).get("fee_intake") or {}
         known_now = {**(ctx.get("profile") or profile or {}),
                      **{k: intake_now[k] for k in fee_intake._ACADEMIC_FIELDS if intake_now.get(k) is not None}}
-        cards[:] = details_forms.forms_for_reply(final, cards, known_now)
+        cards[:] = details_forms.forms_for_reply(final, cards, known_now, user_message=message)
         if ctx.get("fee_phone_asked") and tools.phone_needed_for_fees(ctx):
             # docs/85: a fee tool was held back for want of a mobile number: the contact form goes under the reply,
             # and the question is answered once the number is added.

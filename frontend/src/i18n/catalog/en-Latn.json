@@ -94,5 +94,6 @@
   "followup.invalidPhone": "Please enter a valid 10-digit mobile number.",
   "followup.request": "Request a call",
   "followup.dismiss": "Not now",
-  "followup.retry": "We couldn’t confirm your request. Please try again using the form above."
+  "followup.retry": "We couldn’t confirm your request. Please try again using the form above.",
+  "chat.form_dismissed": "No problem — feel free to keep asking about programmes, eligibility, placements, or campus life."
 }

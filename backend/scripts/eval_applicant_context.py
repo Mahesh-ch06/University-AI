@@ -14,7 +14,7 @@ import uuid
 
 # Standalone test process only. Prevent accidental use of configured credentials or Redis.
 if __name__ == "__main__":
-    for key in ("GEMINI_API_KEYS", "GOOGLE_API_KEY", "GEMINI_API_KEY", "LLM_API_KEY", "REDIS_URL"):
+    for key in ("GEMINI_API_KEY", "LLM_API_KEY", "REDIS_URL"):
         os.environ[key] = ""
 
 from app.sru_agent import agent, config, memory

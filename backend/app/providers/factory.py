@@ -17,14 +17,14 @@ def create_llm_provider() -> LLMProvider:
         )
     elif provider == "gemini":
         from app.providers.gemini import GeminiProvider
-        keys = settings.get_gemini_api_keys()
-        if not keys:
+        key = settings.GEMINI_API_KEY
+        if not key:
             raise ValueError(
-                "GEMINI_API_KEYS, GEMINI_API_KEY, or LLM_API_KEY is required when LLM_PROVIDER='gemini'."
+                "GEMINI_API_KEY is required when LLM_PROVIDER='gemini'."
             )
         model = settings.LLM_MODEL if "gemini" in settings.LLM_MODEL.lower() else "gemini-3.5-flash-lite"
         return GeminiProvider(
-            api_keys=keys,
+            api_key=key,
             model=model,
             base_url=settings.GEMINI_BASE_URL,
         )
@@ -59,13 +59,13 @@ def create_embedding_provider() -> EmbeddingProvider:
         )
     elif provider == "gemini":
         from app.providers.embedding_gemini import GeminiEmbeddingProvider
-        keys = settings.get_gemini_api_keys()
-        if not keys:
+        key = settings.GEMINI_API_KEY
+        if not key:
             raise ValueError(
-                "GEMINI_API_KEYS, GEMINI_API_KEY, or LLM_API_KEY is required when EMBEDDING_PROVIDER='gemini'."
+                "GEMINI_API_KEY is required when EMBEDDING_PROVIDER='gemini'."
             )
         return GeminiEmbeddingProvider(
-            api_keys=keys,
+            api_key=key,
             model=settings.EMBEDDING_MODEL,
             base_url=settings.GEMINI_BASE_URL,
         )

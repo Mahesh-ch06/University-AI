@@ -603,8 +603,8 @@ def classify_agent_intent(message: str, state: dict | None = None) -> AgentInten
     if _HOSTEL_INFO_PATTERN.search(msg):
         return "HOSTEL_INFO_QUERY"
 
-    # 6d. Eligibility criteria inquiry
-    if _ELIGIBILITY_PATTERN.match(msg):
+    # 6d. Eligibility criteria inquiry (never hijack active placement/internship/hostel threads)
+    if _ELIGIBILITY_PATTERN.match(msg) and state.get("active_topic") not in ("placements", "cssp", "internship", "hostel"):
         return "ELIGIBILITY_QUERY"
 
     # 7. Deterministic quick responses (when user hasn't provided a specific score/rank to calculate)

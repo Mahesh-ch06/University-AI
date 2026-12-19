@@ -86,7 +86,7 @@ function useWidth<T extends HTMLElement>(fallback: number) {
 }
 
 function Trend({ data }: { data: LanguageInsights["trend"] }) {
-  const [hover, setHover] = useState<number | null>(null);
+  const [hovered, setHover] = useState<number | null>(null);
   const [asTable, setAsTable] = useState(false);
   const [wrapRef, wrapWidth] = useWidth<HTMLDivElement>(560);
   const totals = new Map<string, number>();
@@ -102,8 +102,9 @@ function Trend({ data }: { data: LanguageInsights["trend"] }) {
     });
     return { date: d.date, row };
   });
+  const hover = hovered !== null && points[hovered] ? hovered : null;
   if (!points.length) return <p className="li-empty">No chat turns in this range.</p>;
-  const W = Math.max(320, wrapWidth), H = 180, L = 32, R = 72, T = 10, B = 22;
+  const W = Math.max(320, wrapWidth), H = 180, L = 32, R = 14, T = 10, B = 22;
   const max = Math.max(1, ...points.flatMap((p) => Object.values(p.row)));
   const x = (i: number) => L + (points.length === 1 ? (W - L - R) / 2 : (i * (W - L - R)) / (points.length - 1));
   const y = (v: number) => T + (H - T - B) * (1 - v / max);
@@ -113,7 +114,7 @@ function Trend({ data }: { data: LanguageInsights["trend"] }) {
     <div className="li-trend">
       <div className="li-legend">
         {!asTable && series.map((s, i) => (
-          <span key={s}><i className="li-key" style={{ background: SERIES[i] }} />{name(s)}</span>
+          <span key={s}><i className="li-key" style={{ background: SERIES[i] }} />{name(s)}{points.length === 1 && " " + points[0].row[s]}</span>
         ))}
         <button type="button" className="li-link" onClick={() => setAsTable((v) => !v)}>
           {asTable ? "Show chart" : "Show table"}
@@ -134,25 +135,20 @@ function Trend({ data }: { data: LanguageInsights["trend"] }) {
         <div className="li-svg-wrap" ref={wrapRef}>
           <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="li-svg" role="img"
             aria-label="Chat turns per day by reply language" onMouseLeave={() => setHover(null)}>
-            {[0, 0.5, 1].map((f) => (
+            {[...new Set([0, Math.round(max / 2), max])].map((f) => (
               <g key={f}>
-                <line x1={L} x2={W - R} y1={y(max * f)} y2={y(max * f)} className="li-grid" />
-                <text x={L - 6} y={y(max * f) + 4} className="li-axis" textAnchor="end">{Math.round(max * f)}</text>
+                <line x1={L} x2={W - R} y1={y(f)} y2={y(f)} className="li-grid" />
+                <text x={L - 6} y={y(f) + 4} className="li-axis" textAnchor="end">{f}</text>
               </g>
             ))}
             {series.map((s, i) => (
               <polyline key={s} fill="none" stroke={SERIES[i]} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round"
                 points={points.map((p, j) => `${x(j)},${y(p.row[s])}`).join(" ")} />
             ))}
-            {series.map((s, i) => {
-              const last = points[points.length - 1];
-              return (
-                <text key={s} x={x(points.length - 1) + 6} y={y(last.row[s]) + 4} className="li-end-label"
-                  style={{ fill: "var(--text-muted)" }}>
-                  <tspan style={{ fill: SERIES[i] }}>●</tspan> {name(s)}
-                </text>
-              );
-            })}
+            {series.map((s, i) => (
+              <circle key={s} cx={x(points.length - 1)} cy={y(points[points.length - 1].row[s])}
+                r={3} fill={SERIES[i]} className="li-dot" />
+            ))}
             <text x={L} y={H - 4} className="li-axis">{points[0].date}</text>
             {points.length > 1 && <text x={W - R} y={H - 4} className="li-axis" textAnchor="end">{points[points.length - 1].date}</text>}
             {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} className="li-cross" />}
@@ -166,7 +162,7 @@ function Trend({ data }: { data: LanguageInsights["trend"] }) {
             ))}
           </svg>
           {hover !== null && (
-            <div className="li-tip" style={{ left: `${(100 * x(hover)) / W}%` }} role="status">
+            <div className="li-tip" style={{ left: `clamp(72px, ${(100 * x(hover)) / W}%, 100% - 72px)` }} role="status">
               <b>{points[hover].date}</b>
               {series.map((s, i) => (
                 <span key={s}><i className="li-key" style={{ background: SERIES[i] }} />{name(s)}: {points[hover].row[s]}</span>

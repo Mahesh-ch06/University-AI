@@ -76,7 +76,7 @@ async def _ask(monkeypatch, message, text):
     from app.sru_agent import agent
     m = FeeModel(text)
     monkeypatch.setattr(agent, "get_client", lambda *a, **k: m)
-    monkeypatch.setattr(agent._ring, "next_key", lambda: None)
+    monkeypatch.setattr(agent.config, "GEMINI_API_KEY", "")
     out = await _chat([message])
     return m, out[-1]
 

@@ -30,6 +30,11 @@ def overview(message: str) -> str | None:
     if words & {"package", "packages", "placements", "placement"} and _YEARLY.search(message.casefold()):
         if words <= _BROAD_WORDS | set("package highest top by year years yearly wise yearwise each every last three 3".split()):
             return "years"
+    # The brochure period identifies a university overview, not a branch
+    # profile or a claim that every historical high was earned this year.
+    if words & {"highlights", "overview", "performance"} and re.search(
+            r"\b2026\s*[-–—/]\s*(?:20)?27\b", message):
+        words -= {"2026", "2027", "27"}
     if words & {"placements", "placement"} or {"packages", "record"} <= words:
         if words <= _BROAD_WORDS or ("and" in words and "highest" in words and
                                     words <= _BROAD_WORDS | {"highest", "package"}):
@@ -86,9 +91,25 @@ def _lpa(value: float) -> str:
     return f"₹{amount} LPA"
 
 
+def university_overview(message: str) -> bool:
+    # Reserve the institution-wide framing for explicit report requests.
+    # Ordinary "how are placements at SRU?" keeps the applicant's branch.
+    return (overview(message) == "overview"
+            and bool(re.search(r"\b(?:highlights|overview|performance|overall)\b", message, re.I))
+            and bool(re.search(r"\b(?:sru|sr university|overall|2026)\b", message, re.I)))
+
+
 def programme(message: str, state: dict, profile: dict) -> str | None:
+    named = fees.find_program(message)
+    # A public statistic can follow an unrelated branch profile. Suppress
+    # that branch for this invitation only, without clearing the applicant.
+    if not named and (university_overview(message) or (
+            re.search(r"\b(?:sru|sr university|across the university|university[- ]wide|overall|"
+                      r"total (?:job )?offers|highest (?:recorded |salary )?package)\b", message, re.I)
+            and single_stat(message, state.get("active_topic"), structured=True))):
+        return None
     focus = state.get("placement_program") if state.get("active_topic") == "placements" else None
-    key = fees.find_program(message) or focus or state.get("active_program") or (state.get("dialogue") or {}).get("program")
+    key = named or focus or state.get("active_program") or (state.get("dialogue") or {}).get("program")
     if not key:
         key = fees.find_program(profile.get("program_interest") or "")
         if state.get("active_level") and fees.program_level(key) != state["active_level"]:
@@ -367,6 +388,14 @@ def single_stat(message: str, active_topic: str | None, *, structured: bool) -> 
     subjects = words - set("a about and are at been can campus did do does for give has have how i in is listed "
                            "many me of on please reported sr sru tell the there to university was were what whats s show "
                            "you your total number count recorded much".split())
+    if words & {"university", "sru"}:
+        subjects -= {"students", "student", "by", "an", "from", "across", "wide"}
+    subjects.discard("overall")
+    if "highest" in subjects and "package" in subjects:
+        subjects.discard("offered")
+        if subjects == {"which", "company", "highest", "package"}:
+            subjects = {"highest", "package"}
+            structured = True
     if "recruiter" in subjects:
         subjects = (subjects - {"recruiter"}) | {"recruiters"}
     metric = None

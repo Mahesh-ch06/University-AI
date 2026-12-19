@@ -130,7 +130,7 @@
     ".tooltip{position:absolute;bottom:calc(100% + 10px);" + side + ":0;background:#fff;color:#0F0F11;font-size:12px;font-weight:600;padding:6px 10px;border-radius:6px;" +
     "box-shadow:0 2px 10px rgba(15,15,17,.12);border:1px solid #E4E6EB;white-space:nowrap;pointer-events:none;z-index:2}" +
     ".tooltip::after{content:'';position:absolute;top:100%;" + side + ":24px;border-width:5px;border-style:solid;border-color:#fff transparent transparent transparent}" +
-    ".launcher.is-open .tooltip,.has-greet .tooltip{display:none}" +
+    ".launcher.is-open .tooltip,.has-greet .tooltip{display:none}.launcher-cluster.has-dup-label .tooltip{display:none}.launcher-cluster.is-open .register-btn{display:none}" +
     ".launcher:focus-visible{outline:none}.launcher:focus-visible .dot{outline:3px solid #297DE5;outline-offset:3px}" +
     ".greet{position:fixed;bottom:calc(" + bottom + " + 76px);" + side + ":" + edge + ";max-width:min(300px,calc(100vw - 40px));background:#fff;color:#0F0F11;font-size:14px;" +
     "line-height:1.45;padding:12px 40px 12px 14px;border-radius:10px;border:1px solid #E4E6EB;border-" + other + ":3px solid " + color + ";box-shadow:0 6px 20px rgba(15,15,17,.14);cursor:pointer;z-index:2147483000;" +
@@ -167,7 +167,7 @@
   root.appendChild(wrap);
 
   var cluster = document.createElement("div");
-  cluster.className = "launcher-cluster";
+  cluster.className = label === "Ask SRU Buddy" ? "launcher-cluster has-dup-label" : "launcher-cluster";
 
   var regBtn = document.createElement("button");
   regBtn.className = "register-btn";
@@ -371,6 +371,7 @@
     panel.classList.add("open");
     wrap.classList.add("open-mobile");
     launcher.classList.add("is-open");
+    cluster.classList.add("is-open");
     launcher.setAttribute("aria-expanded", "true");
     launcher.setAttribute("aria-label", "Close SRU Buddy");
     syncPanelVV();
@@ -388,6 +389,7 @@
     panel.classList.remove("open");
     wrap.classList.remove("open-mobile");
     launcher.classList.remove("is-open");
+    cluster.classList.remove("is-open");
     clearPanelVV();
     unlockScroll();
     setResizesContent(false);

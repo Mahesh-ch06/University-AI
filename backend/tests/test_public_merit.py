@@ -120,7 +120,7 @@ async def test_incomplete_opening_never_becomes_the_saved_answer(chat, monkeypat
         self.link["error_kind"] = "busy"
         raise llm_loop.ModelUnavailable("agent request time budget exhausted")
 
-    monkeypatch.setattr(agent, "_can_stream", lambda link, ring=None: True)
+    monkeypatch.setattr(agent, "_can_stream", lambda link, runtime=None: True)
     monkeypatch.setattr(llm_loop.GeminiAgentProvider, "stream_with_tools", unavailable)
     done = await chat("What is the student community like at SR University?", phone=False)
     assert fragment not in done["answer"] and done["answer"] in agent._LIMIT_REPLY_OPTIONS
@@ -136,7 +136,7 @@ async def test_explicit_calculation_survives_a_provider_timeout(chat, monkeypatc
         self.link["error_kind"] = "busy"
         raise llm_loop.ModelUnavailable("agent request time budget exhausted")
 
-    monkeypatch.setattr(agent, "_can_stream", lambda link, ring=None: True)
+    monkeypatch.setattr(agent, "_can_stream", lambda link, runtime=None: True)
     monkeypatch.setattr(llm_loop.GeminiAgentProvider, "stream_with_tools", unavailable)
     done = await chat("I got 85% in intermediate. Calculate my B.Tech CSE fee.")
     assert "₹" in done["answer"] and "Your total" not in done["answer"]

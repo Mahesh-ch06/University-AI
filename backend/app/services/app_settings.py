@@ -200,10 +200,10 @@ _THUMB = "https://i.ytimg.com/vi/{}/hqdefault.jpg"
 # From SR University's official sources only (sru.edu.in Events / Campus Life pages, the admissions presentation
 # of 30 Oct 2026, the official YouTube channel), as approved by the admissions team on 24 Nov 2026.
 DEFAULT_EVENT_HIGHLIGHTS = [
-    {"id": "sparkrill", "title": "Sparkrill – Annual Cultural Fest", "when": "26 January 2027 (Sparkill '27)",
+    {"id": "sparkrill", "title": "Sparkrill – Annual Cultural Fest", "when": "26 January 2027 (Sparkrill '27)",
      "summary": "SRU's annual day and biggest cultural festival: performances, live music by guest artists and the "
                 "fashion ramp walk.",
-     "image_url": f"{_IMG}/2026/09/Upcoming_Events_7.webp", "video_id": "kFkaSToBX-A",
+     "image_url": _THUMB.format("kFkaSToBX-A"), "video_id": "kFkaSToBX-A",
      "keywords": "sparkrill, sparkill, spark rill, spark ill, annual day, annual fest, cultural fest"},
     {"id": "lumina", "title": "Lumina – Hostel Night", "when": "Every year · Girls' and Boys' nights",
      "summary": "The hostellers' own annual celebration (Hostel Night, also called Hostel Hawa): music, dance and "

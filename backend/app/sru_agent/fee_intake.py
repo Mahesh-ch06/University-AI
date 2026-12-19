@@ -460,6 +460,14 @@ def without_award_rates(message: str) -> str:
     return _AWARD_RATE.sub(" ", message)
 
 
+_DRIVE_CONTEXT = re.compile(
+    r"\b(?:plac(?:e)?ments?|placed|campus interviews?|drives?|recruiters?|recruitment|backlogs?|"
+    r"arrears?|crt|cjac|placement training|attendance)\b", re.I)
+_SCHOOL_OR_ADMISSION = re.compile(
+    r"\b(?:10\s*\+\s*2|12th|class\s*(?:12|xii)|inter(?:mediate)?|board|cbse|icse|tsbie|bieap|"
+    r"admissions?|scholarships?|tuition|fees?)\b", re.I)
+
+
 def parse_details(message: str) -> dict:
     """Everything fee-relevant the student typed in this one message."""
     low = (message or "").lower()
@@ -703,6 +711,11 @@ def parse_details(message: str) -> dict:
         has_concrete_score = bool(out.get("eapcet_rank") or out.get("jee_percentile"))
         if not is_broad and not has_concrete_score:
             out["counsellor_triggered"] = True
+    # Filter before any caller (marks sync, applicant memory or fee intake)
+    # can persist a drive cutoff, training attendance or converted college CGPA.
+    if _DRIVE_CONTEXT.search(low) and not _SCHOOL_OR_ADMISSION.search(low):
+        for field in ("percent", "raw_marks", "max_marks", "degree_percent", "cgpa"):
+            out.pop(field, None)
     if re.search(r"\b(?:diploma|polytechnic)\b", low) and not re.search(r"\b(?:intermediate|inter|12th|10\+2)\b", low):
         # A diploma result cannot be used as Intermediate marks for a scholarship.
         for field in ("percent", "raw_marks", "max_marks"):
@@ -889,6 +902,29 @@ def _counsellor_pg(prog_key: str, known: dict, said: dict, state: dict, intake: 
 _ACADEMIC_FIELDS = ("board", "board_label", "board_key", "academic_stage", "stage_label", "raw_marks", "max_marks",
                     "percent", "is_projected", "admission_route", "route_label", "eapcet_rank", "jee_percentile",
                     "ib_score", "stream", "no_entrance", "marks_confirmed", "jee_rank")
+
+
+def standard_choice(message: str) -> str | None:
+    """Only a whole label emitted by the widget, never a mixed fee question."""
+    match = re.fullmatch(r"just show (?:me )?the (.+) fees?[.?! ]*", message.strip(), re.I)
+    if match and fees.load_data().get("verified"):
+        return next((key for key in fees.load_data()["programs"]
+                     if fees.short_name(key).casefold() == match[1].casefold()), None)
+    return None
+
+
+def resume_stage(message: str, previous: str, state: dict) -> dict | None:
+    if not re.fullmatch(r"Intermediate (?:1st Year \(11th\)|2nd Year \(12th\))|"
+                        r"Completed Intermediate(?: \(Passed out\))?", message.strip(), re.I):
+        return None
+    key = standard_choice(previous)
+    dialogue = state.get("dialogue") or {}
+    if not key or fees.is_pg_program(key) or state.get("active_program") != key or dialogue.get("step"):
+        return None
+    if dialogue.get("program") == key and dialogue.get("board_key"):
+        return {**{k: dialogue[k] for k in ("board", "board_key", "board_label") if k in dialogue},
+                "step": "stage", "program": key, "goal": "eligibility", "intent": "join"}
+    return None
 
 
 def decide(message: str, profile: dict, intake: dict | None, first_name: str | None = None) -> dict | None:

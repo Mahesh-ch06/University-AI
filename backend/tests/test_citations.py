@@ -144,8 +144,7 @@ class FakeModel:
 def _run(monkeypatch, reply, message="Can I sit and study there on a Sunday evening?", given=PASSAGES):
     fake = FakeModel(reply)
     monkeypatch.setattr(agent, "get_client", lambda *a, **k: fake)
-    monkeypatch.setattr(agent.config, "GEMINI_API_KEYS", [], raising=False)
-    monkeypatch.setattr(agent._ring, "next_key", lambda: None)
+    monkeypatch.setattr(agent.config, "GEMINI_API_KEY", "")
 
     async def passages(_query):
         return given

@@ -193,11 +193,11 @@ async def test_repeated_first_question_is_never_served_from_a_saved_copy(monkeyp
             calls.append(1)
             return _text(f"SR University is in Warangal, Telangana. (answer {len(calls)})")
 
-    ring = agent._KeyRing()
+    ring = agent._GeminiRuntime()
     monkeypatch.setattr(config, "AGENT_ANSWER_CACHE_SECONDS", 0)
-    monkeypatch.setattr(config, "GEMINI_API_KEYS", ["key-A"])
-    monkeypatch.setattr(ring, "client", lambda key: Counting())
-    monkeypatch.setattr(agent, "_ring", ring)
+    monkeypatch.setattr(config, "GEMINI_API_KEY", "key-A")
+    monkeypatch.setattr(ring, "client", lambda: Counting())
+    monkeypatch.setattr(agent, "_runtime", ring)
     answers = []
     for sid in ("r2-cache-1", "r2-cache-2", "r2-cache-3"):
         events = [e async for e in run_agent("What is the library like at SR University?", sid)]
@@ -216,19 +216,19 @@ async def test_daily_limit_is_not_retried_and_gets_a_useful_reply(monkeypatch):
         async def generate_content(self, model, contents, config):
             raise _ApiError(429, "429 RESOURCE_EXHAUSTED: GenerateRequestsPerDayPerProjectPerModel-FreeTier")
 
-    ring = agent._KeyRing()
+    ring = agent._GeminiRuntime()
     monkeypatch.setattr(config, "AGENT_ANSWER_CACHE_SECONDS", 0)
-    monkeypatch.setattr(config, "GEMINI_API_KEYS", ["key-A"])
+    monkeypatch.setattr(config, "GEMINI_API_KEY", "key-A")
     monkeypatch.setattr(config, "AGENT_ANSWER_CACHE_SECONDS", 0)
-    monkeypatch.setattr(ring, "client", lambda key: DailyLimit())
-    monkeypatch.setattr(agent, "_ring", ring)
+    monkeypatch.setattr(ring, "client", lambda: DailyLimit())
+    monkeypatch.setattr(agent, "_runtime", ring)
     monkeypatch.setattr(agent.asyncio, "sleep", no_sleep)
     events = [e async for e in run_agent("what is the grade improvement policy", "r2-daily")]
     # v4.17.0: an honest "busy" reply with buttons that work without the model (no keyword-matched passage)
     assert events[-1]["type"] == "done" and "handbook" not in events[-1]["answer"]
     assert events[-1]["suggestions"] == list(agent._BUSY_CHIPS)
     assert slept == []                                             # no pointless waiting on a per-day limit
-    assert ring.all_resting()
+    assert ring.cooling_down()
     # the next student is answered at once, without even trying the exhausted key
     events = [e async for e in run_agent("zzz qqq", "r2-daily-2")]
     assert events[-1]["type"] == "done" and events[-1]["answer"] in agent._LIMIT_REPLY_OPTIONS

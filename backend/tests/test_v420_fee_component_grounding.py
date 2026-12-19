@@ -110,7 +110,7 @@ async def test_hostel_fees_in_a_chat_shows_one_hostel_card_and_no_programme_card
     from app.sru_agent import agent
     m = AssumingModel()
     monkeypatch.setattr(agent, "get_client", lambda *a, **k: m)
-    monkeypatch.setattr(agent._ring, "next_key", lambda: None)
+    monkeypatch.setattr(agent.config, "GEMINI_API_KEY", "")
     out = await _chat(["Hostel fees"])
     done = out[-1]
     assert not _cards(done, "calculate_fee")                  # no B.Tech CSE fee card

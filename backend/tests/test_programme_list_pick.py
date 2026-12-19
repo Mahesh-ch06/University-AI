@@ -94,7 +94,7 @@ class ListingModel:
 async def test_the_list_shown_by_the_model_also_reads_a_typed_pick(monkeypatch):
     m = ListingModel()
     monkeypatch.setattr(agent, "get_client", lambda *a, **k: m)
-    monkeypatch.setattr(agent._ring, "next_key", lambda: None)
+    monkeypatch.setattr(agent.config, "GEMINI_API_KEY", "")
     sid, conv, out = await _turns(["what UG courses do you have?"], sources={0: "typed"})
     assert any(c.get("type") == "programme_catalogue" for c in out[-1].get("cards") or [])
     st = await memory.get_conversation_state(sid, conv)

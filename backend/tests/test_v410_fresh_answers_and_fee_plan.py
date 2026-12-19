@@ -33,7 +33,7 @@ class CountingModel:
 def model(monkeypatch):
     m = CountingModel()
     monkeypatch.setattr(agent, "get_client", lambda *a, **k: m)
-    monkeypatch.setattr(agent._ring, "next_key", lambda: None)
+    monkeypatch.setattr(agent.config, "GEMINI_API_KEY", "")
     return m
 
 

@@ -126,7 +126,7 @@ export default function ScholarshipCalculatorModal(props: Props) {
       <div className="scholarship-modal-card" role="dialog" aria-label="Fee calculator" onClick={(e) => e.stopPropagation()}>
         <div className="calc-header">
           <h3 className="calc-title">Fee &amp; Scholarship Calculator</h3>
-          <button type="button" onClick={props.onClose} aria-label="Close"><CloseIcon size={20} /></button>
+          <button type="button" className="calc-close-btn" onClick={props.onClose} aria-label="Close"><CloseIcon size={20} /></button>
         </div>
         <form className="calc-input-section" onSubmit={unlock}>
           <div className="calc-input-box">
@@ -141,11 +141,11 @@ export default function ScholarshipCalculatorModal(props: Props) {
               <label className="calc-input-label" htmlFor="fee-phone">Mobile number for a personalised estimate</label>
               <p>Adding your number does not request a call.</p>
               <div className="calc-input-action-row">
-                <input type="tel" className="calc-main-input" id="fee-phone" value={phone} autoComplete="tel"
+                <input type="tel" className="calc-main-input" id="fee-phone" value={phone} autoComplete="tel" inputMode="numeric" placeholder="10-digit mobile number"
                   onChange={(e) => setPhone(e.target.value)} />
                 <button className="calc-submit-btn" type="submit">View calculator</button>
               </div>
-              <button type="button" onClick={props.onClose}>Not now</button>
+              <button type="button" className="calc-not-now-btn" onClick={props.onClose}>Not now</button>
             </> : <button type="button" className="calc-submit-btn" onClick={retry}>Retry</button>}
             {error && <p role="alert">{error}</p>}
           </div>

@@ -136,9 +136,6 @@ async def lifespan(fastapi_app: FastAPI):
     logger.info("Starting University AI Companion")
     logger.info("LLM Provider: %s (%s)", settings.LLM_PROVIDER, settings.LLM_MODEL)
     _log_buddy_settings()
-    if settings.LLM_PROVIDER.lower() == "gemini":
-        gemini_keys = settings.get_gemini_api_keys()
-        logger.info("Gemini API Key Pool: %d key(s) active with auto-failover", len(gemini_keys))
     logger.info("Embedding Model: %s", settings.EMBEDDING_MODEL)
     if settings.admin_key_is_default():
         logger.error(
@@ -146,11 +143,6 @@ async def lifespan(fastapi_app: FastAPI):
             "documents) is %s. Set ADMIN_API_KEY to a long random value in the server environment.",
             "locked until you do" if security.is_production() else "usable on this development machine only",
         )
-    keys = settings.get_gemini_api_keys()
-    if len(keys) > 1:
-        # v4.19 (P0-6): Gemini rate limits apply per Google Cloud project, not per key.
-        logger.info("Gemini key pool: %d keys. Limits are per Google Cloud project: keys from one project share "
-                    "one quota, so only keys from different projects add capacity.", len(keys))
     for warning in security.startup_warnings():
         logger.warning("SECURITY CONFIGURATION: %s", warning)
 
@@ -369,15 +361,17 @@ async def global_exception_handler(request: Request, exc: Exception):
 @app.head("/", tags=["system"])
 async def root():
     """Root health check for Render / load balancer pings."""
-    return {
+    payload = {
         "status": "healthy",
         "service": "University AI Companion API",
-        "docs": "/docs",
         "health": "/health",
         "live": "/live",
         "ready": "/ready",
         "api_v1": "/api/v1",
     }
+    if not security.is_production():
+        payload["docs"] = "/docs"
+    return payload
 
 
 @app.get("/live", tags=["system"])
@@ -418,9 +412,11 @@ async def health_check(request: Request) -> HealthResponse:
         r = getattr(request.app.state, "redis", None)
         owns_client = r is None
         r = r or aioredis.from_url(settings.REDIS_URL)
-        await r.ping()
-        if owns_client:
-            await r.aclose()
+        try:
+            await r.ping()
+        finally:
+            if owns_client:
+                await r.aclose()
         services["redis"] = "healthy"
     except Exception:
         services["redis"] = "unhealthy"
@@ -444,7 +440,8 @@ async def health_check(request: Request) -> HealthResponse:
     except asyncio.TimeoutError:
         services["chromadb"] = "busy (indexing in progress)"
     except Exception as e:
-        services["chromadb"] = f"unhealthy ({e})"
+        logger.warning("ChromaDB health check failed: %s", type(e).__name__)
+        services["chromadb"] = "unhealthy"
 
     # Check LLM / Embedding Provider
     if settings.LLM_PROVIDER.lower() == "ollama" or settings.EMBEDDING_PROVIDER.lower() == "ollama":
@@ -458,7 +455,7 @@ async def health_check(request: Request) -> HealthResponse:
             services["ollama"] = "unhealthy"
     else:
         # Provider is Gemini or OpenRouter
-        has_gemini = bool(settings.get_gemini_api_keys())
+        has_gemini = bool(settings.GEMINI_API_KEY)
         has_openrouter = bool(settings.OPENROUTER_API_KEY)
         is_healthy = has_gemini if settings.LLM_PROVIDER.lower() == "gemini" else has_openrouter
         services[settings.LLM_PROVIDER.lower()] = "healthy" if is_healthy else "unconfigured (missing API key)"

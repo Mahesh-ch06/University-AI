@@ -190,16 +190,73 @@ def asks_contact(text: str) -> bool:
     return bool(_ASKS_CONTACT.search(text or ""))
 
 
-def forms_for_reply(text: str, cards: list, profile: dict | None = None) -> list:
+_USER_CONTACT_NEGATION = re.compile(
+    r"\b(?:(?:don['’]?t|do\s+not|never|no|not\s+now|skip|without)\s+"
+    r"(?:want\s+(?:a\s+|to\s+(?:give|provide|share|enter)\s+)?|need\s+(?:a\s+)?|"
+    r"(?:giving|providing|sharing|entering|adding)\s+(?:my\s+|a\s+)?)?"
+    r"(?:call(?:\s*back)?|callback|contact|phone|mobile|number|counsell?or)|"
+    r"call\s+cheyy?aku|call\s+vaddu|call\s+mat\s+karo|mat\s+call\s+karo)\b",
+    re.I,
+)
+_USER_CALLBACK_INFO_ONLY = re.compile(
+    r"\b(?:(?:what\s+is|explain|is|how\s+does|understand)\s+(?:a\s+|the\s+)?call\s*-?\s*back|"
+    r"how\s+(?:can|do|would|could)\s+(?:i|we|students?)\s+(?:get|request|arrange|ask for|book)\s+"
+    r"(?:an?\s+)?(?:admissions?\s+)?(?:call[ -]?back|counsell?or\s+(?:update|call))|"
+    r"(?:call[ -]?back|counsell?or update)\s+(?:process|procedure|steps))\b",
+    re.I,
+)
+
+
+def asks_about_callback(text: str) -> bool:
+    return bool(_USER_CALLBACK_INFO_ONLY.search(text or ""))
+
+
+_USER_CONTACT_INTENT = re.compile(
+    r"\b(?:(?:call|ring|phone)\s+me(?:\s+back)?|"
+    r"(?:request|arrange|schedule|book|want|need|get)\s+(?:a\s+)?call\s*-?\s*back|"
+    r"(?:book|schedule|arrange|plan)\s+(?:a\s+)?(?:campus\s+)?visit|"
+    r"(?:have|ask|connect\s+me\s+with)\s+(?:a\s+)?(?:admissions?\s+)?counsell?or|"
+    r"contact\s+me|reach\s+out\s+to\s+me|take\s+my\s+(?:mobile|phone|number))\b",
+    re.I,
+)
+
+
+def refuses_contact(text: str) -> bool:
+    return bool(_USER_CONTACT_NEGATION.search(text or "") or re.search(
+        r"\b(?:do not|don['’]?t|never|without|please avoid)\s+(?:want to |wish to )?"
+        r"(?:give|provide|share|enter|giving|providing|sharing|entering)\s+(?:my |a )?"
+        r"(?:mobile|number|phone|contact details)\b", text or "", re.I))
+
+
+def forms_for_reply(
+    text: str,
+    cards: list,
+    profile: dict | None = None,
+    *,
+    user_message: str | None = None,
+) -> list:
     """The form cards a reply needs because it asks for details: contact, board, marks/rank.
 
-    Only what is still unknown is asked; nothing is added when a matching card is already there."""
+    Only what is still unknown is asked; nothing is added when a matching card is already there.
+    When user_message is supplied, a contact form is only attached if the student actually asked
+    about fees/scholarships, offered their phone, or requested a contact/callback/visit action."""
     profile = profile or {}
     out = list(cards or [])
     types = {c.get("type") for c in out if isinstance(c, dict)}
     name_ok = len(str(profile.get("name") or "").strip()) >= 2
     phone_ok = len(re.sub(r"\D", "", str(profile.get("phone") or ""))) >= 10
-    if CONTACT_CARD not in types and asks_contact(text) and not (name_ok and phone_ok):
+    user_negates_contact = bool(user_message and refuses_contact(user_message))
+    if user_negates_contact:
+        out = [c for c in out if not (isinstance(c, dict) and c.get("type") in {CONTACT_CARD, "counsellor_update"})]
+        types = {c.get("type") for c in out if isinstance(c, dict)}
+    callback_info_only = asks_about_callback(user_message)
+    user_allows_contact = not user_negates_contact and not callback_info_only and (
+        user_message is None
+        or needs_phone(user_message)
+        or offers_phone(user_message)
+        or bool(_USER_CONTACT_INTENT.search(user_message))
+    )
+    if CONTACT_CARD not in types and asks_contact(text) and user_allows_contact and not (name_ok and phone_ok):
         out.append(contact_form_card(profile, reason="action"))
     if types & _ACADEMIC_CARDS:
         return out

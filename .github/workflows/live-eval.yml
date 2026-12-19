@@ -13,7 +13,7 @@ name: Live model eval
 # accepted baseline is flagged and uses a 50% floor. The repository variable EVAL_MIN_PASS can only raise the bar.
 # Exit codes: 0 passed, 1 failed, 2 incomplete (quota or time limit), 3 skipped (no key), 124 stuck (see below).
 #
-# Time (Dec 2026): a normal run takes about 7 minutes (50 items of ~3 s plus a 4 s pause). Progress
+# Time (Dec 2026): a normal run takes about 7 minutes (50 items with 4 s between items and 8 s per metered call). Progress
 # ([n/50] id: PASS (3.1s)) is printed as each item finishes. Two limits, so the job never ends as a blank "cancelled":
 #   * the eval stops itself after EVAL_MAX_MINUTES and reports INCOMPLETE with what it scored;
 #   * if the agent blocks the event loop (synchronous code that never yields), the eval cannot stop itself, so
@@ -71,7 +71,7 @@ jobs:
     # Without the dedicated testing key the eval is skipped (shown grey, never green). A quota stop still FAILS.
     if: needs.key-check.outputs.has_key == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 65
     concurrency:
       group: live-eval-testing-key
       cancel-in-progress: false
@@ -104,7 +104,6 @@ jobs:
       REDIS_URL: redis://localhost:6379/0
       ADMIN_API_KEY: ci-admin-key-not-for-production
       AUTO_CREATE_SCHEMA: "true"
-      GEMINI_API_KEY: ${{ secrets.GEMINI_EVAL_API_KEY }}
       EVAL_MIN_PASS: ${{ vars.EVAL_MIN_PASS }}
       # The eval stops itself here (INCOMPLETE, exit 2, results kept), well before timeout-minutes cancels the job.
       EVAL_MAX_MINUTES: "25"
@@ -132,6 +131,11 @@ jobs:
         working-directory: backend
         run: pip install -r requirements.txt
 
+      - name: Bind one test credential
+        env:
+          GEMINI_EVAL_API_KEY: ${{ secrets.GEMINI_EVAL_API_KEY }}
+        run: python evals/prepare_live_key.py
+
       - name: Initialize database schema
         working-directory: backend
         run: python -m alembic upgrade head
@@ -146,9 +150,22 @@ jobs:
           # timeout: 3 minutes after the eval's own limit, for a run whose event loop is blocked (exit 124, stack
           # printed); --kill-after in case it does not stop on SIGTERM.
           timeout --kill-after=30 $(( EVAL_MAX_MINUTES * 60 + 180 )) \
-            python -u evals/run_eval.py --subset "${{ github.event.inputs.subset || 'pr' }}" --pause 4 $extra 2>&1 \
+            python -u evals/run_eval.py --subset "${{ github.event.inputs.subset || 'pr' }}" --pause 4 --model-pause 8 $extra 2>&1 \
             | grep --line-buffered -v -E "^(INFO|DEBUG)| INFO | DEBUG "
           code=${PIPESTATUS[0]}
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          exit $code
+
+      # Extended run is opt-in on internal PRs. Only metered visible Gemini answers count.
+      - name: Review at least 150 generated student answers
+        id: extended
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && contains(github.event.pull_request.title, '[extended QA]') && (steps.eval.outputs.code == '0' || steps.eval.outputs.code == '1') }}
+        # The opt-in run can span several one-minute quota windows.
+        timeout-minutes: 55
+        run: |
+          set +e
+          python -u evals/extended_chat.py --pause 4 --model-pause 8 --max-minutes 50
+          code=$?
           echo "code=$code" >> "$GITHUB_OUTPUT"
           exit $code
 
@@ -180,6 +197,13 @@ jobs:
             2) echo "Result: INCOMPLETE: the run stopped early (quota or the ${EVAL_MAX_MINUTES}-minute limit; the reason is above). Not passed." >> "$GITHUB_STEP_SUMMARY" ;;
             3) echo "Result: SKIPPED: no model key. Not passed." >> "$GITHUB_STEP_SUMMARY" ;;
             124|137) echo "Result: STUCK: the agent stopped responding (event loop blocked) and the run was stopped; the thread stacks at the end of the eval step's log show where. Not passed." >> "$GITHUB_STEP_SUMMARY" ;;
+          esac
+          case "${{ steps.extended.outputs.code }}" in
+            0) echo "Extended QA (150+ generated answers): PASSED." >> "$GITHUB_STEP_SUMMARY" ;;
+            1) echo "Extended QA (150+ generated answers): FAILED (answer quality check failed)." >> "$GITHUB_STEP_SUMMARY" ;;
+            2) echo "Extended QA (150+ generated answers): INCOMPLETE (provider quota, consecutive outage, unauthorized action, or time limit). Not passed." >> "$GITHUB_STEP_SUMMARY" ;;
+            "") ;;
+            *) echo "Extended QA (150+ generated answers): FAILED (exit ${{ steps.extended.outputs.code }})." >> "$GITHUB_STEP_SUMMARY" ;;
           esac
 
       - name: Keep the results

@@ -1,4 +1,4 @@
-"""Unified LLMProvider-backed model execution, key rotation, retry, and streaming loop for sru_agent."""
+"""Unified LLMProvider-backed model execution, retry, and streaming loop for sru_agent."""
 from __future__ import annotations
 
 import asyncio
@@ -32,66 +32,49 @@ _MINIMAL_OK = (
 
 
 class ModelUnavailable(Exception):
-    """Every key has used up its quota: answer without the model instead of making students wait."""
+    """Answer without the model while the service is cooling down."""
 
 
-class _KeyRing:
-    """One Gemini client per configured API key, handed out in turn."""
+class _GeminiRuntime:
+    """Share one SDK client and a monotonic quota deadline across student sessions."""
 
     def __init__(self):
-        self._pool = None
-        self._clients = {}
+        self._client = None
+        self._blocked_until = 0.0
+        self._daily_until = 0.0
 
-    def _get_pool(self):
-        if self._pool is None:
-            keys = list(config.GEMINI_API_KEYS) or ([config.GEMINI_API_KEY] if config.GEMINI_API_KEY else [])
-            if not keys:
-                return None
-            from app.providers.key_pool import APIKeyPool
-            self._pool = APIKeyPool(keys, default_cooldown=config.AGENT_KEY_COOLDOWN_SECONDS)
-        return self._pool
-
-    def next_key(self) -> str:
-        pool = self._get_pool()
-        return pool.get_next_key() if pool else ""
-
-    def client(self, key: str):
-        if key not in self._clients:
-            http_kwargs: dict[str, Any] = {"timeout": round(config.AGENT_CALL_TIMEOUT * 1000)}
-            if getattr(config, "GEMINI_BASE_URL", ""):
-                http_kwargs["base_url"] = config.GEMINI_BASE_URL
-            self._clients[key] = genai.Client(
-                api_key=key,
-                http_options=types.HttpOptions(**http_kwargs),
+    def client(self):
+        if self._client is None:
+            from app.config import require_gemini_key
+            opts: dict[str, Any] = {"timeout": round(config.AGENT_CALL_TIMEOUT * 1000)}
+            if config.GEMINI_BASE_URL:
+                opts["base_url"] = config.GEMINI_BASE_URL
+            self._client = genai.Client(
+                api_key=require_gemini_key(config.GEMINI_API_KEY),
+                http_options=types.HttpOptions(**opts),
             )
-        return self._clients[key]
+        return self._client
 
-    def rate_limited(self, key: str, cooldown: float | None = None) -> str:
-        """Rest this key for a while; returns the key to use next (may be the same one)."""
-        pool = self._get_pool()
-        return pool.mark_rate_limited(key, cooldown) if pool else key
+    def rate_limited(self, daily: bool):
+        if daily:
+            self._daily_until = max(self._daily_until, time.monotonic() + config.AGENT_DAILY_LIMIT_COOLDOWN)
+        else:
+            self._blocked_until = max(self._blocked_until, time.monotonic() + config.AGENT_KEY_COOLDOWN_SECONDS)
 
-    def all_resting(self) -> bool:
-        """True when every key is waiting out a limit (no point calling the model right now)."""
-        pool = self._get_pool()
-        return bool(pool) and pool.active_keys_count == 0
+    def cooldown_remaining(self) -> tuple[float, bool]:
+        """Seconds before another call is allowed, and whether a daily limit applies."""
+        now = time.monotonic()
+        return max(0.0, max(self._blocked_until, self._daily_until) - now), self._daily_until > now
 
-    def under_pressure(self) -> bool:
-        """True while any key is waiting out a rate limit (optional calls then step aside for answers)."""
-        pool = self._get_pool()
-        return bool(pool) and pool.active_keys_count < len(pool)
+    def cooling_down(self) -> bool:
+        return self.cooldown_remaining()[0] > 0
 
-    def worked(self, key: str):
-        pool = self._get_pool()
-        if pool:
-            pool.mark_success(key)
-
-    def size(self) -> int:
-        pool = self._get_pool()
-        return len(pool) if pool else 0
+    def worked(self):
+        # A late success from an in-flight request cannot lift a daily limit.
+        self._blocked_until = 0.0
 
 
-_ring = _KeyRing()
+_runtime = _GeminiRuntime()
 _gates: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
 
 
@@ -161,7 +144,7 @@ def _apply_rounds_telemetry(telemetry: observability.PolicyTurnTelemetry, link: 
 
 
 def _error_kind(exc: Exception) -> str:
-    """'model' (try another model), 'rate' (try another key / wait), 'busy' (wait), 'config', or 'fatal'."""
+    """'model' (try another model), 'rate' (wait), 'busy' (wait), 'config', or 'fatal'."""
     code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
     text = str(exc).lower()
     if (code == 400 or "400" in text or "invalid_argument" in text) and "think" in text:
@@ -208,19 +191,19 @@ def _is_daily_limit(exc: Exception) -> bool:
     return "perday" in text or "daily" in text or "requestsperday" in text
 
 
-async def _handle_call_error(exc, link: dict, attempt: int, model: str, ring=None) -> float | None:
-    ring = ring or _ring
+async def _handle_call_error(exc, link: dict, attempt: int, model: str, runtime=None) -> float | None:
+    runtime = runtime or _runtime
     kind = link["error_kind"] = _error_kind(exc)
     link.setdefault("errors", []).append(kind)  # telemetry: failed model calls in this turn
     err_str = str(exc).lower()
     if "name resolution" in err_str or "clientconnectordnserror" in type(exc).__name__.lower():
         raise exc
     if kind in ("model", "busy") and link["model_idx"] + 1 < len(link["models"]):
-        log.warning("Agent model %s %s (%s), trying the next model", model, kind, str(exc)[:120])
+        log.warning("Agent model %s %s (%s), trying the next model", model, kind, type(exc).__name__)
         link["model_idx"] += 1
         return None
     if kind == "config" and link.get("thinking"):
-        log.warning("Model %s refused the thinking setting (%s); retrying without it", model, str(exc)[:120])
+        log.warning("Model %s refused the thinking setting (%s); retrying without it", model, type(exc).__name__)
         link["thinking"] = False
         return None
     if kind in ("fatal", "model", "config") or attempt >= len(config.AGENT_RETRY_DELAYS):
@@ -229,12 +212,10 @@ async def _handle_call_error(exc, link: dict, attempt: int, model: str, ring=Non
     wait = config.AGENT_RETRY_DELAYS[attempt] * random.uniform(0.75, 1.25)
     if kind == "rate" and not link["fixed"]:
         daily = _is_daily_limit(exc)
-        new_key = ring.rate_limited(link["key"], config.AGENT_DAILY_LIMIT_COOLDOWN if daily else None)
-        if ring.all_resting() and (daily or ring.size() > 1):
-            raise ModelUnavailable(str(exc)[:200]) from exc
-        if new_key != link["key"]:
-            link["key"], wait = new_key, 0.2
-    log.warning("Model call %s (%s); retry %d in %.1fs", kind, str(exc)[:120], attempt + 1, wait)
+        runtime.rate_limited(daily)
+        if daily:
+            raise ModelUnavailable("Daily Gemini quota reached") from exc
+    log.warning("Model call %s (%s); retry %d in %.1fs", kind, type(exc).__name__, attempt + 1, wait)
     return wait
 
 
@@ -353,9 +334,9 @@ def invalidate_prompt_cache(model: str | None = None) -> None:
 class GeminiAgentProvider(LLMProvider):
     """LLMProvider implementation for sru_agent supporting tool calling, streaming, and usage_metadata."""
 
-    def __init__(self, link: dict, ring=None):
+    def __init__(self, link: dict, runtime=None):
         self.link = link
-        self.ring = ring or _ring
+        self.runtime = runtime or _runtime
 
     async def generate(
         self,
@@ -410,7 +391,7 @@ class GeminiAgentProvider(LLMProvider):
         config_obj: Any,
         model: str | None = None,
     ) -> Any:
-        return await _generate(contents, config_obj, self.link, ring=self.ring)
+        return await _generate(contents, config_obj, self.link, runtime=self.runtime)
 
     async def stream_with_tools(
         self,
@@ -418,7 +399,7 @@ class GeminiAgentProvider(LLMProvider):
         config_obj: Any,
         model: str | None = None,
     ) -> AsyncIterator[tuple[str, Any]]:
-        async for item in _generate_stream(contents, config_obj, self.link, ring=self.ring):
+        async for item in _generate_stream(contents, config_obj, self.link, runtime=self.runtime):
             yield item
 
 
@@ -435,15 +416,15 @@ def _apply_explicit_cache(cfg, link: dict, cached_name: str | None):
     )
 
 
-async def _generate(contents, cfg, link: dict, ring=None):
+async def _generate(contents, cfg, link: dict, runtime=None):
     """One model call that survives a retired model, a rate-limited key and a busy server."""
-    ring = ring or _ring
+    runtime = runtime or _runtime
     attempt = 0
-    if not link["fixed"] and ring.all_resting():
+    if not link["fixed"] and runtime.cooling_down():
         link["error_kind"] = "rate"
-        raise ModelUnavailable("all Gemini keys are resting after a rate limit")
+        raise ModelUnavailable("Gemini is cooling down after a rate limit")
     while True:
-        client = link["fixed"] or ring.client(link["key"])
+        client = link["fixed"] or runtime.client()
         model = link["models"][link["model_idx"]]
         try:
             timeout = _remaining_budget(link)
@@ -468,7 +449,7 @@ async def _generate(contents, cfg, link: dict, ring=None):
                     timeout=timeout,
                 )
             if not link["fixed"]:
-                ring.worked(link["key"])
+                runtime.worked()
             _record_round_usage(link, model, resp, t0)
             return resp
         except Exception as exc:
@@ -476,7 +457,7 @@ async def _generate(contents, cfg, link: dict, ring=None):
                 invalidate_prompt_cache(model)
                 link["skip_explicit_cache"] = True
                 continue
-            wait = await _handle_call_error(exc, link, attempt, model, ring=ring)
+            wait = await _handle_call_error(exc, link, attempt, model, runtime=runtime)
             if wait is None:
                 continue
             attempt += 1
@@ -486,22 +467,22 @@ async def _generate(contents, cfg, link: dict, ring=None):
             await asyncio.sleep(wait)
 
 
-def _can_stream(link: dict, ring=None) -> bool:
-    ring = ring or _ring
-    client = link["fixed"] or (ring.client(link["key"]) if link["key"] else None)
+def _can_stream(link: dict, runtime=None) -> bool:
+    runtime = runtime or _runtime
+    client = link["fixed"] or (runtime.client() if config.GEMINI_API_KEY else None)
     return bool(config.AGENT_STREAM) and client is not None and \
         hasattr(getattr(getattr(client, "aio", None), "models", None), "generate_content_stream")
 
 
-async def _generate_stream(contents, cfg, link: dict, ring=None):
+async def _generate_stream(contents, cfg, link: dict, runtime=None):
     """Like _generate, yielding ('text', delta) and ('done', merged_response) with usage_metadata."""
-    ring = ring or _ring
+    runtime = runtime or _runtime
     attempt = 0
-    if not link["fixed"] and ring.all_resting():
+    if not link["fixed"] and runtime.cooling_down():
         link["error_kind"] = "rate"
-        raise ModelUnavailable("all Gemini keys are resting after a rate limit")
+        raise ModelUnavailable("Gemini is cooling down after a rate limit")
     while True:
-        client = link["fixed"] or ring.client(link["key"])
+        client = link["fixed"] or runtime.client()
         model = link["models"][link["model_idx"]]
         started = False
         attempt_started = time.perf_counter()
@@ -542,7 +523,7 @@ async def _generate_stream(contents, cfg, link: dict, ring=None):
                             started = True
                             yield ("text", part.text)
             if not link["fixed"]:
-                ring.worked(link["key"])
+                runtime.worked()
             merged = types.GenerateContentResponse(
                 candidates=[types.Candidate(
                     content=types.Content(role="model", parts=parts),
@@ -575,7 +556,7 @@ async def _generate_stream(contents, cfg, link: dict, ring=None):
                 invalidate_prompt_cache(model)
                 link["skip_explicit_cache"] = True
                 continue
-            wait = await _handle_call_error(exc, link, attempt, model, ring=ring)
+            wait = await _handle_call_error(exc, link, attempt, model, runtime=runtime)
             if wait is None:
                 continue
             attempt += 1

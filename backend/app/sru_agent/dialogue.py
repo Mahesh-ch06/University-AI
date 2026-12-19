@@ -377,7 +377,12 @@ def program_overview(key: str, *, include_prices: bool = True) -> str:
     m = re.search(r"\(([^)]+)\)", prog.get("name") or "")
     spec = _named(key)
     if "(" in spec and spec != short_name(key):          # the specialisation the student named
-        lines.append(f"• **Specialisation:** {spec.split('(')[-1].rstrip(')')}, one of the B.Tech CSE specialisations")
+        lines.append(f"• **Specialisation:** {spec.split('(')[-1].rstrip(')')}, one of the {short_name(key)} specialisations")
+    elif key in ("mtech", "msc"):
+        # The grouped PG names contain a list per discipline. The first pair of
+        # parentheses only describes CSE for M.Tech and Computer Science for M.Sc.
+        groups = re.split(r"(?<=\))\s*(?:,|/)\s*", prog["name"])
+        lines.extend(f"• {group}" for group in groups)
     elif m and "," in m.group(1):
         lines.append(f"• **Specialisations:** {m.group(1)}")
     if years:

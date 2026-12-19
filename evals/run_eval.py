@@ -337,6 +337,26 @@ async def run_item(item: dict, run_id: str, rec: ToolRecorder) -> dict:
             "turns": per_turn, "error": error, "quota_stop": quota}
 
 
+def provider_stop_reason(result: dict) -> str:
+    """Do not infer a daily limit from generic fallback copy or log raw provider exceptions."""
+    from app.sru_agent.llm_loop import _runtime
+
+    seconds, daily = _runtime.cooldown_remaining()
+    if daily:
+        return "Gemini reported a daily quota limit"
+    if seconds > 0:
+        return f"Gemini rate limit, {seconds:.0f}s left in the local cooldown"
+    if (result.get("error") or "").startswith("busy_reply:"):
+        return "busy reply with no confirmed provider cooldown"
+    return "provider quota error, reset interval unknown"
+
+
+def item_pause(result: dict, pause: float, model_pause: float) -> float:
+    # Pace requests outside the measured turn, including multi-round tool calls.
+    calls = sum(t.get("llm_calls", 0) for t in result.get("turns", []))
+    return max(pause, model_pause * calls)
+
+
 async def run_with_outage_retry(item: dict, run_id: str, rec: ToolRecorder) -> dict:
     """Retry an unanswered, read-only question on a transient outage within the same run deadline.
 
@@ -516,8 +536,8 @@ async def rejudge(run_id: str, model: str, pause: float) -> int:
     sys.path.insert(0, str(BACKEND))
     from google import genai
     from app.config import settings
-    keys = settings.get_gemini_api_keys()
-    client = genai.Client(api_key=(keys[0] if keys else os.environ.get("GEMINI_API_KEY")))
+    from app.config import require_gemini_key
+    client = genai.Client(api_key=require_gemini_key(settings.GEMINI_API_KEY))
     golden = {i["id"]: i for i in load_golden("all", None, None)}
     path = RESULTS / f"{run_id}.jsonl"
     lines, code = [], 0
@@ -563,7 +583,7 @@ def load_baseline(subset: str) -> dict | None:
 
 
 def model_key_present() -> bool:
-    return any(os.environ.get(k, "").strip() for k in ("GEMINI_API_KEY", "GEMINI_API_KEYS", "GOOGLE_API_KEY"))
+    return bool(os.environ.get("GEMINI_API_KEY", "").strip())
 
 
 def gate(summary: dict | None, status: str, subset: str, min_pass: float | None = None,
@@ -626,6 +646,8 @@ async def main() -> int:
     ap.add_argument("--judge-model", default=os.environ.get("EVAL_JUDGE_MODEL", "gemini-3.5-flash"))
     ap.add_argument("--pause", type=float, default=float(os.environ.get("EVAL_PAUSE_SECONDS", "4")),
                     help="seconds between items, to stay under per-minute limits")
+    ap.add_argument("--model-pause", type=float, default=0,
+                    help="minimum seconds to wait per metered call after each item, outside the measured latency")
     ap.add_argument("--min-pass", type=float, default=None,
                     help="raise the minimum pass rate above the accepted baseline's (it can never lower it)")
     ap.add_argument("--max-minutes", type=float, default=float(os.environ.get("EVAL_MAX_MINUTES") or 0) or None,
@@ -682,8 +704,8 @@ async def main() -> int:
     judge_client = None
     if args.judge:
         from google import genai
-        keys = app_main.settings.get_gemini_api_keys()
-        judge_client = genai.Client(api_key=(keys[0] if keys else os.environ.get("GEMINI_API_KEY")))
+        from app.config import require_gemini_key
+        judge_client = genai.Client(api_key=require_gemini_key(app_main.settings.GEMINI_API_KEY))
     status = "complete"
     with path.open("a", encoding="utf-8") as out:
         out.write(json.dumps({"kind": "meta", "run_id": run_id, "planned": len(items), "subset": args.subset,
@@ -713,7 +735,7 @@ async def main() -> int:
                     result["error"] = (result.get("error") or "") + " (3 busy replies in a row: quota likely used up)"
                 if result["quota_stop"]:
                     status = "incomplete_quota"
-                    print(f"[{n}/{len(todo)}] {item['id']}: QUOTA STOP ({result['error']}). Resume later with "
+                    print(f"[{n}/{len(todo)}] {item['id']}: QUOTA STOP ({provider_stop_reason(result)}). Resume later with "
                           f"--resume {run_id}", flush=True)
                     break
                 result["score"] = score(item, result)
@@ -732,7 +754,7 @@ async def main() -> int:
                 mark = "PASS" if result["score"]["passed"] else "FAIL"
                 print(f"[{n}/{len(todo)}] {item['id']}: {mark} ({time.monotonic() - item_started:.1f}s) "
                       f"{result['score']['checks']}", flush=True)
-                await asyncio.sleep(args.pause)
+                await asyncio.sleep(item_pause(result, args.pause, args.model_pause))
         stop_dumping()
         out.write(json.dumps({"kind": "meta", "status": status, "embedding_calls": emb.count,
                               "finished": datetime.now(timezone.utc).isoformat()}) + "\n")

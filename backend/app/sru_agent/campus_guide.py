@@ -391,6 +391,15 @@ _VISIT = re.compile(
 _COMPANY = re.compile(r"\b(?:recruit\w*|companies|firms|employers?|placements?|hiring|hires?)\b")
 
 
+def visit_arrangement(message: str) -> bool:
+    """Only the standalone request. Dates, contact details and other questions have their own flows."""
+    return bool(re.fullmatch(
+        r"(?:(?:can|could|would) you |i (?:want|would like) to |how (?:do|can) (?:i|we) )?"
+        r"(?:please )?(?:book|arrange|schedule|plan|request|reserve) (?:a |my |our |the )?"
+        r"(?:(?:sru|sr university) )?campus visit(?: for (?:me|us|my family))?(?: please)?[.!? ]*",
+        understood(message).strip(), re.I))
+
+
 def for_chat(message: str, state: dict, *, typed: bool, mixed_fees: bool) -> Guide | None:
     """Keep recruiter visits, hostel visitor rules and an applicant's own trip distinct."""
     guide = read(message, state, mixed_fees=mixed_fees)

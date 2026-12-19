@@ -72,7 +72,8 @@ def run(tree: Path) -> dict:
 
 def count_tokens(texts: list[str], model: str) -> list[int]:
     from google import genai
-    client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY") or "set-by-proxy")
+    from app.config import require_gemini_key
+    client = genai.Client(api_key=require_gemini_key(os.environ.get("GEMINI_API_KEY", "")))
     return [client.models.count_tokens(model=model, contents=t).total_tokens for t in texts]
 
 
