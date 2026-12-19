@@ -3307,6 +3307,15 @@ async def _run_turn(
     # bot has just asked (see _structured_turn). Fee amounts still come only from the fee engine (tools).
     structured = None if reply_context or (source == "typed" and view and view.scenario) else _structured_turn(source, rewritten, conv_state, message, step_answer,
                                                              dlg_busy)
+    # An explicit request to start the calculator is equivalent to tapping it.
+    # Leave general questions, extra details and decisions in progress to their normal routes.
+    if (structured is None and source == "typed" and not (reply_context or dlg_busy or step_answer
+            or (view and view.scenario) or conv_state.get("pending_action") or conv_state.get("confirm_lead")
+            or conv_state.get("offer") or conv_state.get("fee_intake") or conv_state.get("fee_eval"))
+            and re.fullmatch(r"(?:(?:can|could) you )?(?:please )?(?:calculate|estimate|check|work out) "
+                             r"my (?:merit )?scholarship(?: please)?[.?! ]*", message.strip(), re.I)
+            and _starts_fee_evaluation(message, conv_state)):
+        structured = "calculator_request"
     # An information chip should get the same contextual answer as typed text.
     if guide and (guide.focused or guide.card.get("campus_visit")) and source == "button" and not step_answer:
         structured = None

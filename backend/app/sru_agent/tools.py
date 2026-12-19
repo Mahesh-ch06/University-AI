@@ -649,7 +649,9 @@ async def tool_check_eligibility(args, ctx):
 
 async def tool_start_guided_check(args, ctx):
     """Hand-over to the guided board-first steps; the agent shows the first step card (v4.17.1)."""
-    program = fees.find_program(args.get("program") or "") if args.get("program") else None
+    # The programme in a tool call can be a guess. Apply the same grounding
+    # rule as a fee calculation before the first card can save that choice.
+    _, program = _resolve_context_program(args, ctx)
     ctx["guided_check"] = {"program": program}
     return {"status": "started", "note": "The steps are shown to the student now; do not ask anything yourself."}
 

@@ -112,3 +112,24 @@ async def test_source_distinction_survives_model_outage(monkeypatch):
     assert "website" in result["answer"] and "engineering presentation" in result["answer"]
     assert result["sources"][0]["document_id"] == placements.AVERAGE_SOURCE
     assert result["answer"] == "".join(e["delta"] for e in events if e["type"] == "token")
+
+
+@pytest.mark.parametrize("request_text", ["Calculate my scholarship", "Could you estimate my merit scholarship?",
+                                           "Please check my scholarship"])
+async def test_open_calculator_without_assuming_a_course(chat, request_text):
+    reply = await chat(request_text)
+    assert "programme" in reply["answer"] and "CSE" not in reply["answer"]
+    assert reply["cards"][0]["type"] == "counsellor_choice" and chat.model.calls == 0
+    assert not (await chat.state()).get("active_program")
+    pg = await chat("Postgraduate (PG)", source="button")
+    assert "MBA" in str(pg["cards"]) and "B.Tech CSE" not in str(pg["cards"])
+
+
+async def test_model_cannot_choose_a_branch_for_a_guided_check():
+    from app.sru_agent import tools
+    ctx = {"source": "typed", "message": "Can we work out if I qualify?", "profile": {}, "conv_state": {}}
+    await tools.tool_start_guided_check({"program": "cse"}, ctx)
+    assert ctx["guided_check"]["program"] is None and ctx["program_not_chosen"]
+    ctx["conv_state"]["active_program"] = "btech_ece"
+    await tools.tool_start_guided_check({"program": "cse"}, ctx)
+    assert ctx["guided_check"]["program"] == "btech_ece"
