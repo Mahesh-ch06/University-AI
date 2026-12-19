@@ -16,3 +16,5 @@ Keep the existing model settings. The client enforces a timeout, bounds concurre
 See `app/config.py`, `app/providers/factory.py`, `app/sru_agent/llm_loop.py`, `tests/test_gemini_provider.py` and `evals/extended_chat.py`.
 
 The extended live evaluation waits for a temporary provider cooldown before sending the next synthetic turn. Daily quota exhaustion ends the run as incomplete. Busy notices, deterministic replies and planning calls cannot satisfy the 150 generated-answer minimum. The runner records the original turn, including its flags, without replaying that student's action.
+
+The golden CI run waits at least four seconds between questions and eight seconds per reported generation call, whichever is longer. This includes tool rounds and excludes waits from measured response latency. A quota stop reports a provider-declared daily limit, a local rate-limit cooldown or an unconfirmed busy reply. All three leave the run incomplete. No failed item is turned into a pass.

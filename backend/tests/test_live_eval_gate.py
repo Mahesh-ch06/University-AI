@@ -296,3 +296,21 @@ async def test_localised_busy_notice_is_retried_but_a_sourced_fallback_is_scored
     result = await ev.run_with_outage_retry(item, "test", SimpleNamespace(calls=[]))
     assert result["outage_retries"] == 1 and len(result["turns"]) == 2
     assert result["answer"] == "170 acres" and not result["error"]
+
+
+def test_pacing_respects_tool_rounds_and_never_shortens_the_configured_pause():
+    assert ev.item_pause({"turns": [{"llm_calls": 0}]}, 4, 8) == 4
+    assert ev.item_pause({"turns": [{"llm_calls": 1}, {"llm_calls": 2}]}, 4, 8) == 24
+    assert ev.item_pause({"turns": [{"llm_calls": 2}]}, 5, 0) == 5
+
+
+@pytest.mark.parametrize("remaining, daily, expected", [
+    (0, False, "no confirmed provider cooldown"),
+    (45, False, "45s left"),
+    (3600, True, "daily quota"),
+])
+def test_quota_stop_reports_confirmed_state_only(monkeypatch, remaining, daily, expected):
+    from app.sru_agent import llm_loop
+    monkeypatch.setattr(llm_loop._runtime, "cooldown_remaining", lambda: (remaining, daily))
+    reason = ev.provider_stop_reason({"error": "busy_reply: synthetic-sensitive-value"})
+    assert expected in reason and "sensitive-value" not in reason

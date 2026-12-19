@@ -13,7 +13,7 @@ name: Live model eval
 # accepted baseline is flagged and uses a 50% floor. The repository variable EVAL_MIN_PASS can only raise the bar.
 # Exit codes: 0 passed, 1 failed, 2 incomplete (quota or time limit), 3 skipped (no key), 124 stuck (see below).
 #
-# Time (Dec 2026): a normal run takes about 7 minutes (50 items of ~3 s plus a 4 s pause). Progress
+# Time (Dec 2026): a normal run takes about 7 minutes (50 items with 4 s between items and 8 s per metered call). Progress
 # ([n/50] id: PASS (3.1s)) is printed as each item finishes. Two limits, so the job never ends as a blank "cancelled":
 #   * the eval stops itself after EVAL_MAX_MINUTES and reports INCOMPLETE with what it scored;
 #   * if the agent blocks the event loop (synchronous code that never yields), the eval cannot stop itself, so
@@ -150,7 +150,7 @@ jobs:
           # timeout: 3 minutes after the eval's own limit, for a run whose event loop is blocked (exit 124, stack
           # printed); --kill-after in case it does not stop on SIGTERM.
           timeout --kill-after=30 $(( EVAL_MAX_MINUTES * 60 + 180 )) \
-            python -u evals/run_eval.py --subset "${{ github.event.inputs.subset || 'pr' }}" --pause 4 $extra 2>&1 \
+            python -u evals/run_eval.py --subset "${{ github.event.inputs.subset || 'pr' }}" --pause 4 --model-pause 8 $extra 2>&1 \
             | grep --line-buffered -v -E "^(INFO|DEBUG)| INFO | DEBUG "
           code=${PIPESTATUS[0]}
           echo "code=$code" >> "$GITHUB_OUTPUT"
