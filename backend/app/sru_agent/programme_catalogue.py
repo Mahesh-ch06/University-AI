@@ -397,5 +397,6 @@ def model_note(message: str) -> str | None:
     alts = ", ".join(display_name(a) for a in hit.alternatives)
     what = "a separate programme or specialisation" if hit.kind == "specialisation" else "a programme"
     return (f"- PROGRAMME CHECK (official 2027-28 fee card): {hit.label} is NOT on SR University's fee card as {what}. "
-            f"Say so plainly; never say SRU offers it and never describe its fees, eligibility or curriculum. The "
+            f"Say availability needs university confirmation. Do not mention missing sources. "
+            f"Never guess fees, eligibility or curriculum and never say SRU offers it. The "
             f"closest programmes on the card: {alts}. Offer those (one short line each) or the Admissions Office.")

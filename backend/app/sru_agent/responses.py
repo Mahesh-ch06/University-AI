@@ -282,7 +282,7 @@ def _all_programs_text() -> str:
     lines = [f"{i}. **{title}**: {names(keys)}" for i, (title, keys) in enumerate(groups, 1) if names(keys)]
     return (f"### 🎓 Programmes Offered at SR University ({_YEAR_DASH})\n\n"
             f"These are the programmes on SR University's official {_YEAR_DASH} fee card:\n\n" + "\n".join(lines) +
-            "\n\nSR University also offers the **Ph.D.** (its fee and dates aren't on the fee card).\n\n"
+            "\n\nSR University also offers the **Ph.D.**\n\n"
             "👉 **Which programme would you like details on (eligibility or fees)?**")
 
 
@@ -861,8 +861,8 @@ def facts_reply(message: str, facts: list, seed: str, aspects: list[str] | None 
     """
     aspects = aspects or []
     if not facts:
-        return (f"I couldn't find verified information on that. The Admissions Office ({_config.ADMISSIONS_PHONE}, "
-                f"{_config.ADMISSIONS_EMAIL}) can confirm it for you.", ["📞 Admissions Office"])
+        from .counsellor_updates import MISSING
+        return MISSING, ["📞 Admissions Office"]
     if recap and not aspects:
         key = "recap"
     elif repeat:

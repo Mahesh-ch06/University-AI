@@ -13,7 +13,7 @@ from app.sru_agent import intents, quick_facts
 ])
 def test_programmes_not_on_the_fee_card_are_said_plainly(question, named):
     a = quick_facts.answer(question)
-    assert a and named in a.text and "isn't among the programmes" in a.text
+    assert a and named in a.text and "can’t confirm whether SR University offers" in a.text
     assert "B.Tech" in a.text                                    # and what SRU does offer
 
 
@@ -24,7 +24,7 @@ def test_fee_increase_quotes_the_fee_circular():
 
 def test_unprinted_payment_rules_go_to_the_admissions_office():
     a = quick_facts.answer("can i pay in instalments")
-    assert a and ("isn't printed" in a.text.lower() or "not on the" in a.text.lower())
+    assert a and "confirm the instalment rule" in a.text and "@" not in a.text
     assert "833 100 3030" in a.text
 
 
@@ -184,7 +184,7 @@ def test_unpublished_ratio_and_age_limit_are_not_guessed():
     r = quick_facts.answer("what is the student teacher ratio")
     assert r and "hasn't published" in r.text and "316 of the 340" in r.text and "15:1" not in r.text
     a = quick_facts.answer("is there age limit")
-    assert a and "don't mention an age limit" in a.text and "Admissions" in a.text
+    assert a and "confirm whether an age limit applies" in a.text and "Admissions" in a.text and "@" not in a.text
 
 
 @pytest.mark.parametrize("question,lead", [

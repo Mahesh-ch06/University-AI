@@ -211,9 +211,10 @@ async def _save_lead(args: dict, ctx: dict, request_type: str, extra: dict) -> d
     except Exception as exc:  # never show a raw error to the student
         return {"status": "failed", "problem": "Could not save the request right now.",
                 "fallback": f"Ask the student to call {config.ADMISSIONS_PHONE}.", "_error": str(exc)}
-    if extra.get("update_questions") and (not (saved or {}).get("id") or saved.get("status") == "failed"):
+    # An empty or rejected receipt cannot establish that Admissions has a callback or a visit.
+    if not isinstance(saved, dict) or not saved.get("id") or saved.get("status") in ("failed", "error", "rejected"):
         return {"status": "failed"}
-    lead_id = str((saved or {}).get("id", ""))
+    lead_id = str(saved["id"])
     label = "campus visit" if request_type == "campus_visit" else "callback"
     try:
         await memory.update_conversation_state(ctx["session_id"], ctx.get("conversation_id"), confirm_lead=None)

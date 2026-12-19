@@ -215,9 +215,13 @@ def in_background(coro, name: str = "write"):
         except Exception as exc:  # the chat must never fail because a background write did
             log.warning("background %s failed: %s", name, exc)
     try:
-        task = asyncio.get_running_loop().create_task(_guard())
+        loop = asyncio.get_running_loop()
     except RuntimeError:
+        # Synchronous callers have no event loop to take ownership of this coroutine.
+        if asyncio.iscoroutine(coro):
+            coro.close()
         return None
+    task = loop.create_task(_guard())
     _tasks.add(task)
     task.add_done_callback(_tasks.discard)
     return task
@@ -401,15 +405,19 @@ def public_profile(profile: dict) -> dict:
 
 
 _profile_saving: dict = {}  # session_id -> latest profile still to be written to the database
+_profile_writing: set[str] = set()  # keep ownership while the database write is in flight
 
 
 async def _save_profile_now(session_id: str):
-    while session_id in _profile_saving:
-        profile = _profile_saving.pop(session_id)
-        try:
-            await _profile_saver(session_id, profile)
-        except Exception:
-            pass  # the chat must go on even if the database is briefly unavailable
+    try:
+        while session_id in _profile_saving:
+            profile = _profile_saving.pop(session_id)
+            try:
+                await _profile_saver(session_id, profile)
+            except Exception as exc:
+                log.warning("profile save failed: %s", type(exc).__name__)
+    finally:
+        _profile_writing.discard(session_id)
 
 
 async def _save_profile(session_id: str, profile: dict):
@@ -420,10 +428,10 @@ async def _save_profile(session_id: str, profile: dict):
     await _set(f"sru:profile:{session_id}", profile)
     if not _profile_saver:
         return
-    first = session_id not in _profile_saving
     _profile_saving[session_id] = copy.deepcopy(profile)
     if config.AGENT_LOCAL_CACHE and config.AGENT_BACKGROUND_WRITES:
-        if first:
+        if session_id not in _profile_writing:
+            _profile_writing.add(session_id)
             in_background(_save_profile_now(session_id), "profile save")
         return
     await _save_profile_now(session_id)

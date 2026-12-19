@@ -28,7 +28,7 @@ active_response_script active_conversation_language language_detection_confidenc
 # Suspended academic steps can resume. Consent to act on an older request cannot.
 PENDING = frozenset("""
 confirm_lead pending_action pending_phone pending_name pending_turns pending_visit_date
-awaiting_date_confirmation awaiting_name gate_pending gate_asked
+awaiting_date_confirmation awaiting_name gate_pending gate_asked update_offer
 """.split())
 MAX_APPLICANTS = 8
 ROLE = {
@@ -157,6 +157,11 @@ class Turn:
         if self.temporary:
             state = dict(self.original_state)
             state.pop("rank_question", None)
+            # The previous card has left the screen. Only carry a fresh offer,
+            # never the temporary programme or its academic details.
+            state.pop("update_offer", None)
+            if self.aside and self.state.get("update_offer"):
+                state["update_offer"] = self.state["update_offer"]
             if self.scenario:
                 state["preview_last"] = True
             if self.pending_rank and self.person == self.original_state.get("active_applicant", "self"):

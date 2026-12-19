@@ -1591,9 +1591,8 @@ _CUTOFF_TEXT = (
 _SEATS_Q = re.compile(r"\bhow\s+many\s+seats\b|\b(?:number|no\.?)\s+of\s+seats\b|\bseat\s+(?:intake|matrix|count|capacity)\b|"
                       r"\btotal\s+seats\b|\bseats\s+(?:available|are\s+there)\b|\bintake\s+(?:for|in|of)\b", re.IGNORECASE)
 _SEATS_TEXT = (
-    "The number of seats in each programme isn't published on the official SR University pages I use, so I can't "
-    f"give a verified figure: the Admissions Office can confirm it ({config.ADMISSIONS_PHONE}, {config.ADMISSIONS_EMAIL}). "
-    "Seats are filled on eligibility and merit, so applying early helps.")
+    "We’re waiting for SR University to confirm the seat intake for this programme. "
+    "Admission depends on eligibility, merit and seat availability.")
 
 
 def _concession_requested(message: str):
@@ -2423,17 +2422,23 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                     if form:
                         yield {"type": "card", "card": form}
                 view = applicants.current(session_id, conv)
-                update = None
-                if kwargs.get("require_contact_details") and not (view and view.temporary):
+                direct = next((c for c in ev.get("cards") or [] if c.get("type") == counsellor_updates.CARD), None)
+                update = direct
+                # A real question about a different course can get a call without
+                # switching courses. Never act on a simulation or a pending confirmation.
+                blocked = view and (view.scenario or view.clarify or (view.aside and (
+                    view.original_state.get("pending_action") or view.original_state.get("confirm_lead"))))
+                if not direct and kwargs.get("require_contact_details") and not blocked:
                     update = await counsellor_updates.offer_for(
                         ev, message, session_id, conv, unresolved=_TURN_GAP.get())
                 ev = await _checked_chips(ev, message, session_id, conv)
                 if update:
-                    ev["cards"] = [*ev.get("cards", []), update]
+                    if not direct:
+                        ev["cards"] = [*ev.get("cards", []), update]
+                        yield {"type": "card", "card": update}
                     # The form itself is the next step. Do not compete with the name or state prompt.
                     ev["suggestions"] = [c for c in ev.get("suggestions", [])
                                          if not re.search(r"counsell?or|callback|call me", c, re.I)]
-                    yield {"type": "card", "card": update}
                 try:
                     extra = [] if update or (view and view.temporary) else await hostel.after_turn(
                         ev, message, session_id, conv, writer=writer)
@@ -3091,6 +3096,16 @@ async def _run_turn(
             # The student moved on without adding the number ("Not now"): the held fee question is dropped.
             conv_state["gate_pending"] = None
             await memory.update_conversation_state(session_id, conversation_id, gate_pending=None, gate_asked=False)
+
+    # A standalone callback request only opens a consent form. It needs no generated answer.
+    if source == "typed" and not (form or reply_context or (view and view.temporary)):
+        callback = await counsellor_updates.direct_offer(message, session_id, conversation_id, conv_state, profile)
+        if callback:
+            line = ("Please confirm where our admissions counsellor can reach you."
+                    if callback.get("callback_only") else "A counsellor can follow up on your question.")
+            async for ev in _say(line, message, session_id, conversation_id, cards=[callback], plain=True, resume=False):
+                yield ev
+            return
 
     # Merit estimates obey the same contact policy as the calculator, including board replies.
     # Run after a held question is restored so the original marks stay in scope.

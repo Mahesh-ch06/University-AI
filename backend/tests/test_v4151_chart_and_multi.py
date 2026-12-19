@@ -71,7 +71,7 @@ def test_the_model_gets_the_list_of_questions():
     ("can i bring a bike", "**bicycle is fine**"),
     ("is there an atm", "Canara Bank ATM"),
     ("is ragging there", "zero tolerance"),
-    ("when do classes start", "hasn't been announced"),
+    ("when do classes start", "confirm the start date for the new batch"),
 ])
 def test_everyday_campus_facts_come_from_the_handbook(question, expected):
     from app.sru_agent import quick_facts

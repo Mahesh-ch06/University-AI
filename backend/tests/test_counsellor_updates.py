@@ -259,3 +259,117 @@ async def test_timeout_keeps_checked_facts_without_releasing_an_unearned_promise
     visible = "".join(e.get("delta", "") for e in events) + done["answer"]
     assert "official sources" not in visible and "escalated" not in visible
     assert not requests
+
+
+@pytest.mark.parametrize("text", [
+    "The provided context doesn't say which batches qualify.",
+    "No mention of this in the official website.",
+    "The **official sources** do not include the date.",
+    "We are escalating your query. Our admissions counsellor will contact you soon.",
+    "We’ll email you when we have the answer.",
+    "Your enquiry is being forwarded to the department.",
+    "You’ll receive an email once the university responds.",
+    "I’m escalating your question.",
+    "The official source does not have this.",
+    "I will send you an email.",
+    "The available information doesn't specify the start date. Please share your email address.",
+])
+def test_unconfirmed_handoff_and_missing_source_variants(text):
+    assert updates.polish(text) == updates.MISSING
+
+
+def test_keep_supported_detail_and_remove_inline_contact_requests():
+    detail = "SRU offers hostel accommodation."
+    assert updates.polish(detail[:-1] + ", but the provided documents don't mention weekend timings.") == (
+        detail + " " + updates.MISSING)
+    gap = "I can't confirm Sunday hours."
+    assert updates.polish(gap + " Please provide your email, name and mobile number.") == gap
+    assert updates.needs_update(gap)
+
+
+@pytest.mark.parametrize("contact", [{}, {"name": "Asha"}, {"phone": PHONE}, {"name": "Asha", "phone": PHONE}])
+async def test_direct_callback_needs_no_model_and_waits_for_form(requests, contact):
+    from .test_v417_model_first import Recorder
+
+    client = Recorder()
+    sid = uuid.uuid4().hex
+    await memory.update_profile(sid, **contact)
+    events = [e async for e in agent.run_agent("Call me back", sid, "chat", source="typed", client=client,
+                                                require_contact_details=True)]
+    card = get_card(events[-1])
+    assert not requests and not client.requests
+    assert card.get("callback_only") and card["missing"] == [k for k in ("name", "phone") if k not in contact]
+    assert len([e for e in events if e["type"] == "card"]) == 1
+    data = {"name": "Asha", "phone": PHONE}
+    result = await turn(sid, NEXT, {"offer_id": card["offer_id"], "consent": True,
+                                    "phone_last4": card["phone_last4"], **{k: data[k] for k in card["missing"]}})
+    assert "will call you" in result["answer"] and "has an update" not in result["answer"]
+    assert len(requests) == 1 and requests[0]["metadata"]["request_type"] == "callback"
+
+
+async def test_requesting_callback_after_gap_retains_original_question(requests):
+    sid = uuid.uuid4().hex
+    first = get_card(await turn(sid))
+    card = get_card(await turn(sid, "Please call me back"))
+    assert card["offer_id"] != first["offer_id"] and not card.get("callback_only") and not requests
+    result = await turn(sid, NEXT, {"offer_id": card["offer_id"], "consent": True, "name": "Asha", "phone": PHONE})
+    assert "as soon as the university has an update" in result["answer"]
+    assert requests[0]["metadata"]["update_questions"] == [QUESTION]
+
+
+@pytest.mark.parametrize("text", ["Do not call me", "when will you call me?", "Call me Sai", "Call me about fees",
+                                  "Call me back tomorrow", "I need to change my callback"])
+async def test_callback_shortcut_skips_other_intents(text):
+    assert await updates.direct_offer(text, uuid.uuid4().hex, "chat", {}, {}) is None
+
+
+@pytest.mark.parametrize("receipt", [None, {}, {"status": "new"}, {"status": "rejected", "id": "rejected"}])
+async def test_regular_callback_also_requires_real_receipt(requests, monkeypatch, receipt):
+    async def save(data):
+        return receipt
+
+    monkeypatch.setattr(tools, "_lead_saver", save)
+    sid = uuid.uuid4().hex
+    result = await tools.tool_request_counsellor_callback(
+        {"name": "Asha", "phone": PHONE, "consent": True},
+        {"session_id": sid, "profile": {}, "lead_confirmed": True})
+    assert result["status"] == "failed"
+    assert not (await memory.get_profile(sid)).get("last_lead_id")
+
+
+@pytest.mark.parametrize("answer", [
+    "The scholarship does not cover hostel charges.",
+    "The tuition fee does not include transport.",
+    "SRU does not provide a guarantee of employment.",
+])
+def test_confirmed_exclusions_do_not_trigger_followup(answer):
+    assert not updates.needs_update(updates.polish(answer))
+
+
+@pytest.mark.parametrize("question", ["How many seats in CSE?", "How many CSE seats are available?"])
+async def test_course_side_question_can_be_sent_without_switching_programme(requests, question):
+    from .test_v417_model_first import Recorder, _text
+
+    sid = uuid.uuid4().hex
+    await memory.update_profile(sid, phone=PHONE, program_interest="btech_ece")
+    await memory.update_conversation_state(sid, "chat", selected_program="btech_ece")
+    client = Recorder([_text("The official sources do not contain the requested information. Please send your email.")])
+    done = [e async for e in agent.run_agent(question, sid, "chat", source="typed", client=client,
+                                             require_contact_details=True)][-1]
+    card = get_card(done)
+    assert not requests and card["missing"] == ["name"]
+    assert "official sources" not in done["answer"] and "email" not in done["answer"]
+    await turn(sid, NEXT, {"offer_id": card["offer_id"], "consent": True, "phone_last4": "3210", "name": "Asha"})
+    assert requests[0]["metadata"]["update_questions"] == [question]
+    assert (await memory.get_profile(sid))["program_interest"] == "btech_ece"
+    assert (await memory.get_conversation_state(sid, "chat"))["selected_program"] == "btech_ece"
+
+
+@pytest.mark.parametrize("question, detail", [
+    ("Which campus blocks have wheelchair access?", "wheelchair"),
+    ("What documents should I bring for a campus visit?", "document list"),
+])
+async def test_campus_visit_uncertainty_keeps_the_specific_question(requests, question, detail):
+    reply = await turn(uuid.uuid4().hex, question)
+    assert detail in reply["answer"] and get_card(reply)["missing"] == ["name", "phone"]
+    assert not requests

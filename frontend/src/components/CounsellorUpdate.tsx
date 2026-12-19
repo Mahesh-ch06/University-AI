@@ -6,6 +6,7 @@ import "./CounsellorUpdate.css";
 
 type Offer = {
   offer_id: string;
+  callback_only?: boolean;
   missing: ("name" | "phone")[];
   phone_last4?: string | null;
 };
@@ -55,9 +56,11 @@ export function CounsellorUpdate({ card, onSelect }: {
 
   return (
     <form className="buddy-update" aria-label="Counsellor follow-up" onSubmit={request}>
-      <div className="buddy-update-title"><PhoneIcon size={17} /> Get a counsellor update</div>
-      <p>A counsellor can check with the university and call you{card.phone_last4
-        ? " on the number ending in " + card.phone_last4 : ""} when there’s an update.</p>
+      <div className="buddy-update-title"><PhoneIcon size={17} /> {card.callback_only
+        ? "Request a counsellor call" : "Get a counsellor update"}</div>
+      <p>{card.callback_only ? "Our admissions team can call you" : "A counsellor can check with SR University and call you"}
+        {card.phone_last4 ? " on the number ending in " + card.phone_last4 : ""}
+        {card.callback_only ? "." : " as soon as there’s an update."}</p>
       {needName && <label>Your name
         <input name="name" autoComplete="name" required maxLength={80} placeholder="Full name" />
       </label>}

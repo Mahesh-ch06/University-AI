@@ -555,7 +555,8 @@ def _visit_information(text: str) -> Reply | None:
         when = day.capitalize() if day.endswith("day") and day != "today" else day
         answer = f"I can’t confirm a campus visit for {when}. Please check the date and time before travelling."
     else:
-        answer = "I don’t have a confirmed document list for campus visits. Please check what to bring before travelling."
+        answer = ("We can’t confirm what to bring for a campus visit yet. "
+                  "Please check the document list before travelling.")
     return Reply(f"{answer} You can call or WhatsApp the campus visit team on **{config.CAMPUS_VISIT_PHONE}**.",
                  (_source(_VISITS, "Campus visits"),))
 
@@ -563,7 +564,7 @@ def _visit_information(text: str) -> Reply | None:
 def _campus_followup(text: str, previous: str) -> Reply | None:
     if re.fullmatch(r"(?:which|what) (?:campus )?(?:blocks|buildings) (?:have wheelchair access|"
                     r"are wheelchair[- ]accessible)[?!. ]*", text):
-        return Reply("I don’t have a verified list of wheelchair-accessible buildings. Before travelling, "
+        return Reply("We don’t have a verified list of wheelchair-accessible buildings yet. Before travelling, "
                      f"call or WhatsApp the campus visit team on **{config.CAMPUS_VISIT_PHONE}**. "
                      "Give them the building and room so they can check the step-free route and lift access.",
                      (_source(_VISITS, "Campus visit contact"),))

@@ -52,3 +52,11 @@ The existing callback service stores an open `chat_inquiry` in `prospective_lead
 The same wording check applies when a response stops after a partial stream. A temporary service outage alone does not count as a missing university fact.
 
 The evaluation previously treated every generic busy reply as a quota error because the message mentioned rate limits. It can now retry a single unanswered question after 10 and 20 seconds when telemetry confirms a service outage or timeout. It keeps attempt history and the original run deadline. An answer, a tool call, a card, multiple turns or a rate limit rules out this retry. An unresolved outage still stops the run. The questions, required facts, thresholds and fee and consent checks are unchanged.
+
+## Follow-up audit on 19 December 2026
+
+- A standalone “Call me back” opens the consent form even when the model is unavailable. A general request sets the optional card flag `callback_only=true` and uses “General admissions callback” in the queue. A request immediately after an unanswered question keeps that question instead.
+- A question about a different course can now offer a call while preserving the student's selected programme. Hypothetical scenarios and pending confirmations remain separate. A previous offer expires when the student changes the subject.
+- Checked additional replies about seats, campus visits, accessible buildings, programme fees and scholarship conditions. The wording check keeps useful facts such as what a scholarship excludes and removes unsupported promises to call or email. It leaves legitimate information about verification emails intact.
+- A callback or visit needs a saved reference before Buddy confirms it. Background profile saves now run in order for each session within a worker, so an older write cannot finish after a newer one in that queue.
+- Added a fifth browser journey for a direct callback on a 320-pixel screen. The local database check found one consented question and one consented general callback, with no additional row for the declined offer. The database schema and live evaluation thresholds are unchanged.

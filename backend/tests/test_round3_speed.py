@@ -248,3 +248,37 @@ async def test_a_fee_amount_is_not_streamed_before_the_self_check():
     done = events[-1]
     assert tokens[0] == "With "                          # shown live only up to the first detail ("92%")
     assert "".join(tokens) == done["answer"]            # the rest is sent after the self-check
+
+
+@pytest.mark.asyncio
+async def test_save_during_an_inflight_profile_write_keeps_latest_contact(monkeypatch):
+    """A profile update during a slow INSERT must wait for that INSERT to finish."""
+    sid = uuid.uuid4().hex
+    started, release = asyncio.Event(), asyncio.Event()
+    saved = []
+
+    async def store(session, profile):
+        if "phone" not in profile:
+            started.set()
+            await release.wait()
+        saved.append(profile)
+
+    monkeypatch.setattr(config, "AGENT_LOCAL_CACHE", True)
+    monkeypatch.setattr(config, "AGENT_BACKGROUND_WRITES", True)
+    monkeypatch.setattr(memory, "_profile_saver", store)
+    await memory.update_profile(sid, name="Asha")
+    await asyncio.wait_for(started.wait(), 2)
+    await memory.update_profile(sid, phone="9000012345")
+    await asyncio.sleep(0)
+    release.set()
+    await memory.flush()
+    assert saved == [{"name": "Asha"}, {"name": "Asha", "phone": "9000012345"}]
+
+
+def test_background_write_outside_event_loop_closes_unused_coroutine():
+    async def write():
+        raise AssertionError("No event loop is running")
+
+    pending = write()
+    assert memory.in_background(pending) is None
+    assert pending.cr_frame is None

@@ -97,13 +97,13 @@ def test_tool_selection_picks_concessions_and_domain_tools_for_weak_hints():
 
 def test_not_offered_pivots_only_to_relevant_alternatives():
     med = quick_facts.answer("Do you offer MBBS or medicine?")
-    assert med and "isn't among the programmes" in med.text
+    assert med and "can’t confirm whether SR University offers" in med.text
     assert "B.Tech Biotechnology with AI" in med.text
     assert "B.Sc Agriculture" in med.text
     assert "Mechanical" not in med.text and "BBA" not in med.text
 
     arch = quick_facts.answer("Do you have Architecture?")
-    assert arch and "isn't among the programmes" in arch.text
+    assert arch and "can’t confirm whether SR University offers" in arch.text
     assert "B.Des" in arch.text and "Civil" in arch.text
     assert "B.Sc Agriculture" not in arch.text and "MBA" not in arch.text
 
