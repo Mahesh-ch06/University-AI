@@ -47,6 +47,9 @@ for key in list(os.environ):
     if key.lower() in {"http_proxy", "https_proxy", "all_proxy"}:
         os.environ.pop(key)
 os.environ["ANONYMIZED_TELEMETRY"] = "False"
+# The release journeys share one loopback IP. Fast CI runners can submit the
+# entire suite inside a minute. Keep per-student limits and production defaults.
+os.environ["AI_IP_RATE_LIMIT_PER_MIN"] = "80"
 _index = Path(tempfile.mkdtemp(prefix="sru-e2e-chroma-")) / "chroma_data"
 shutil.copytree(BACKEND / "chroma_data", _index)
 os.environ["CHROMA_PERSIST_DIR"] = str(_index)           # absolute: used as given (app/db/chroma.persist_dir)

@@ -84,3 +84,15 @@ The overview and direct answer read the active placement fact's lower and upper 
 Both replays used a scripted provider in isolated sessions. They measure routing, fallback behaviour and consistency. The [live model run for PR 179](https://github.com/Mahesh-ch06/University-AI/actions/runs/50461479482/job/155701962778) separately passed 50 of 50 checks, including the scholarship prompt.
 
 In a browser sample, the university widget at 390 px and srubuddy.in at 1280 px both displayed the inline poster without horizontal overflow. The placement tile took 7.4 seconds to show text and a typed overview took 9.6 seconds. In both cases the browser first observed reply text around stream completion. These individual samples cannot establish a percentile or identify a bottleneck. Compare server timings for session loading, preparation, first event and completion with browser event arrival and first text before changing caching or stream delivery.
+
+## Placement replies and suggested directions
+
+An overview opens the existing highlights and names campus recruiters. A student can accept the interview preparation invitation, pick a branch voluntarily or ask a specific question. A repeated overview offers another aspect of campus recruitment. The last assistant answer carries a student-count question across a short branch change. A fresh topic takes precedence.
+
+The 2026–27 placement brochure's academic profile on page 5 lists 914 core CSE students and 1,456 including specialisations. Neither figure is a count of students hired. The assistant reads the class sizes and recruiter examples from the brochure tables, states when the hiring count is unavailable and keeps the optional counsellor route.
+
+For normal public browsing, the default next steps remember up to four recent sets of suggested replies within a conversation. By the third related answer, or sooner if all the choices repeat, the student can switch to another university topic. Branch-specific controls keep their programme scope. Exact menus, yes/no decisions, pending admission steps, callback consent, the calculator and the questions-only setting retain their existing controls. The rotation runs before localization and makes no additional model call.
+
+Regression coverage is in `test_suggestion_rotation.py`, `test_placement_answers.py` and the narrow widget journeys in `frontend/e2e/release/journey.spec.ts`.
+
+The stream menu counts as a visit without losing any programme choices. Selecting a different stream unlocks its own recruiter list and academic profile, while the already used “All placement streams” button rests. The library resources button uses the library profile, and lab picker choices use the corresponding handbook entries. The local release server gives its shared loopback address a separate test budget for the ten journeys. Per-student limits and production settings stay unchanged.

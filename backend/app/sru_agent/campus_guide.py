@@ -295,7 +295,7 @@ def _placement_results(view: str) -> Guide | None:
                              "superstars": results["years"]},
                   "view": view, "highlights": results, "initial": 0,
                   "groups": recruiter_groups() if view == "overview" else []}, True,
-                 ("Placement training", "Internships", "Placement videos"))
+                 ("Placement training", "Internships", "Explore by branch", "Placement videos"))
 
 
 def _recruiters(text: str, focused: bool) -> Guide:

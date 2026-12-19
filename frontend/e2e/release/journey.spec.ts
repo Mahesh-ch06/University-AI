@@ -130,7 +130,9 @@ test("a placement overview and a focused answer survive reopening the chat", asy
   await expect(guide).toHaveCount(1);
   await expect(guide.locator("dd")).toHaveText(["₹51 LPA", "₹8–8.5 LPA", "1,300+", "3,500+", "150+"]);
   await expect(guide.locator(".guide-poster img")).toBeVisible();
-  await expect(page.getByText(/preferred branch\?/)).toBeVisible();
+  await expect(page.getByText(/how SRU helps you prepare for interviews/)).toBeVisible();
+  await expect(page.getByText(/preferred branch|comparing engineering options/i)).toHaveCount(0);
+  await expect(page.getByRole("button", {name: "Explore by branch"})).toBeVisible();
   await say(page, "How many paid internships?");
   const answer = page.getByText("3,500+ paid internships", {exact: true});
   await expect(answer).toBeVisible();
@@ -221,7 +223,7 @@ test("anonymous programme overview stays public and the next placement tap remem
   await tap(page, /^Internships$/);
   await expect(page.getByText(/115 internships/).last()).toBeVisible();
   await say(page, "How many students were actually placed? I mean ECE only, not job offers.");
-  await expect(page.getByText(/distinct students placed/).last()).toBeVisible();
+  await expect(page.getByText(/ECE students were placed/).last()).toBeVisible();
   await expect(page.getByText(/fact\.placements|attribute it/)).toHaveCount(0);
 });
 
@@ -262,6 +264,7 @@ test("branch details, academic counts and recruiter choices on a narrow widget",
   await page.setViewportSize({ width: 340, height: 800 });
   await page.goto("/?mode=widget");
   await say(page, "Tell me about placements at SRU");
+  await tap(page, "Explore by branch");
   await tap(page, "Mechanical branch");
   await tap(page, "Internships");
   await expect(page.getByText(/153 internships/).first()).toBeVisible();
@@ -274,5 +277,35 @@ test("branch details, academic counts and recruiter choices on a narrow widget",
   await tap(page, "ECE placements");
   await tap(page, "Student profile by marks");
   await expect(page.getByText("VLSI", { exact: true }).last()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("placement overview follows the interview invitation and answers a CSE hiring question", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/?mode=widget");
+  await tap(page, /Placements & Careers/i);
+  await expect(page.getByText(/how SRU helps you prepare for interviews/)).toBeVisible();
+  await say(page, "Yes");
+  await expect(page.getByText(/Centre for Student Services and Placements/).last()).toBeVisible();
+  await say(page, "How many students has been placed at CSE?");
+  await expect(page.getByText("CSE students were placed", {exact: true})).toBeVisible();
+  await expect(page.getByText(/class sizes/).last()).toContainText("914");
+  await expect(page.getByText(/class sizes/).last()).toContainText("1,456");
+  await expect(page.getByText("60+ recruiters", {exact: true}).last()).toBeVisible();
+  await expect(page.locator(".placement-guide")).toHaveCount(1);
+  await expect(page.getByText(/preferred branch/i)).toHaveCount(0);
+  await expect(page.getByRole("form", {name:"Counsellor follow-up"})).toHaveCount(1);
+});
+
+test("a student can leave placement training using only suggested replies", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/?mode=widget");
+  await tap(page, /Placements & Careers/i);
+  await tap(page, /^Placement training$/i);
+  await tap(page, /^Technical skills$/i);
+  await expect(page.getByText(/RDBMS/).last()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Corporate skills", exact: true }).last()).toBeVisible();
+  await tap(page, /^Explore UG & PG programmes$/i);
+  await expect(page.getByText(/26 programmes/).last()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

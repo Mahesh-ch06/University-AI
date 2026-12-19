@@ -161,7 +161,7 @@ async def test_chat_placements_keep_the_poster_inside_one_guide_and_videos_on_re
 async def test_chat_placement_quality_question_gives_context_without_extra_media():
     _, [(done, _)] = await _chat(["is placement good at SRU?"])
     assert _types(done) == ["campus_guide"]
-    assert "typical pay" in done["answer"]
+    assert "mock interviews" in done["answer"] and "paid internships" in done["answer"]
 
 
 @pytest.mark.asyncio
