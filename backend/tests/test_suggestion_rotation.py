@@ -113,3 +113,19 @@ async def test_lab_menu_buttons_use_the_handbook(chat, button, expected):
     assert expected in reply["answer"]
     assert reply["sources"][0]["document_id"].startswith("13_laboratories")
     assert not chat.model.calls and not reply["cards"]
+
+
+async def test_library_resources_do_not_send_students_straight_back_to_opening_hours(chat):
+    hours = await chat("Library timings", phone=False, source="button")
+    assert "Library e-resources" in hours["suggestions"]
+    resources = await chat("Library e-resources", phone=False, source="button")
+    assert "Library timings" not in resources["suggestions"]
+    assert "Explore UG & PG programmes" in resources["suggestions"]
+
+
+async def test_who_coordinates_placements_and_follow_up(chat):
+    answer = await chat("Who is responsible for placements at SRU?", phone=False)
+    assert "CSSP" in answer["answer"] and "CJAC" in answer["answer"]
+    assert answer["sources"] and not answer["cards"]
+    accepted = await chat("Yes", phone=False)
+    assert "Technical skills" in accepted["suggestions"] and not chat.model.calls

@@ -328,7 +328,7 @@ _BROWSE_CHIP = re.compile(
     r"full placement|branch recruiters|student profile by marks|highest package by year|"
     r"(?:technical|corporate|soft) skills|srix .+|women entrepreneurs at srix|"
     r".*\bclubs(?: at sru)?|events(?: at sru)?|sports|hostel life|hostel facilities|"
-    r"hostel room options|mess timings|hostel in-time rules|library e-resources|wi-fi|campus tour)", re.I)
+    r"hostel room options|mess timings|hostel in-time rules|library (?:e-resources|timings)|wi-fi|campus tour)", re.I)
 _PUBLIC = {"placements", "hostel", "research", "academics", "campus", "faculty", "transport", "about",
            "international", "programs"}
 

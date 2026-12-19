@@ -270,6 +270,13 @@ def read(message: str, state: dict) -> Answer | None:
         return None
     if _EXCLUDE.search(text) or re.search(r"\b20(?!26\b|27\b)\d\d\b", text):
         return None
+    if re.fullmatch(r"(?:who|which (?:cell|team|department)) (?:is responsible for|handles|coordinates|manages|"
+                    r"looks after) (?:the )?(?:campus )?(?:placements?|recruitment)(?: at (?:sru|sr university))?", text):
+        policy = quick_facts._lines(placements._POLICY, "coordinate all campus recruitment")
+        if policy:
+            return Answer(Reply(policy[0] + "\n\n" + placements.PREP_QUESTION,
+                                (_source(placements._POLICY, "Placement coordination at SRU"),),
+                                chips=(TRAINING, "Internships", STREAMS)))
     if answer := _incubator(text, topic == "srix") or _training(text, topic in {"cssp", "placements"}):
         return answer
     if "bridging classrooms with boardrooms" in text or text == "placement brochure logos":
