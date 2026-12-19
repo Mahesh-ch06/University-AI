@@ -1,0 +1,59 @@
+.buddy-update {
+  --update-ink: #163757;
+  --update-copy: #385271;
+  --update-edge: #ccddec;
+  --update-input: #fff;
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  width: 100%;
+  max-width: 27rem;
+  box-sizing: border-box;
+  border: 1px solid var(--update-edge);
+  border-radius: 15px;
+  background: #f4f8fe;
+  color: var(--update-ink);
+  font-size: .93rem;
+  line-height: 1.45;
+}
+.buddy-update-title { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.buddy-update p { margin: 0; color: var(--update-copy); }
+.buddy-update label { display: grid; gap: 4px; font-size: .87rem; font-weight: 600; }
+.buddy-update input {
+  box-sizing: border-box;
+  border-radius: 9px;
+  min-width: 0;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--update-edge);
+  background: var(--update-input);
+  color: var(--update-ink);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 400;
+}
+.buddy-update-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.buddy-update-actions button {
+  min-height: 44px;
+  border-radius: 10px;
+  padding: 8px 12px;
+  border: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--update-ink);
+  background: transparent;
+  cursor: pointer;
+}
+.buddy-update-actions button[type=submit] { flex: auto; color: white; background: #165494; }
+.buddy-update-actions button[type=submit]:hover { background: #0f4278; }
+.buddy-update :is(button,input):focus-visible { outline: 2px solid var(--update-ink); outline-offset: 2px; }
+.buddy-update [role=alert] { color: #a01926; }
+:root[data-theme=dark] .buddy-update {
+  --update-ink: #eef7ff;
+  --update-copy: #c4def8;
+  --update-edge: #466884;
+  --update-input: #0d1b2c;
+  background: #132942;
+  color-scheme: dark;
+}
+:root[data-theme=dark] .buddy-update [role=alert] { color: #ffb5bd; }

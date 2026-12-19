@@ -327,6 +327,35 @@ async def run_item(item: dict, run_id: str, rec: ToolRecorder) -> dict:
             "turns": per_turn, "error": error, "quota_stop": quota}
 
 
+async def run_with_outage_retry(item: dict, run_id: str, rec: ToolRecorder) -> dict:
+    """Retry an unanswered, read-only question on a transient outage within the same run deadline.
+
+    A busy message mentions rate limits even on a 503, so the generic quota check otherwise ends the entire
+    run. Only retry before scoring, with explicit transient telemetry and no tools or cards. A real quota,
+    wrong answer, action or multi-turn conversation never gets a second attempt.
+    """
+    result = await run_item(item, run_id, rec)
+    prior = []
+    for attempt, delay in enumerate((10, 20), 1):
+        turns = result.get("turns") or []
+        errors = turns[0].get("model_errors", []) if len(turns) == 1 else []
+        if (not (result.get("error") or "").startswith("busy_reply:")
+                or not BUSY_RE.search(result.get("answer") or "")
+                or result.get("cards") or result.get("tool_calls") or not errors
+                or not all(e in {"busy", "timeout", "stream_timeout", "agent_budget_exhausted"}
+                           or e.startswith("stream_busy_") for e in errors)):
+            break
+        print(f"{item['id']} had no response during a service outage. Retrying in {delay}s.", flush=True)
+        prior.extend(turns)
+        await asyncio.sleep(delay)
+        result = await run_item(item, f"{run_id}-retry{attempt}", rec)
+    if prior:
+        # Count all attempts and their costs. Keep the same scoring rules and original test question.
+        result["turns"] = prior + result["turns"]
+        result["outage_retries"] = len(prior)
+    return result
+
+
 def dump_stacks_on_terminate():
     """When the process is told to stop (SIGTERM, as CI's `timeout` sends), print every thread's stack first.
 
@@ -660,7 +689,7 @@ async def main() -> int:
         async with app_main.lifespan(app_main.app):
             for n, item in enumerate(todo, 1):
                 item_started = time.monotonic()
-                result = await within_time_limit(run_item(item, run_id, rec), deadline)
+                result = await within_time_limit(run_with_outage_retry(item, run_id, rec), deadline)
                 if result is None:
                     status = "incomplete_time"
                     print(f"[{n}/{len(todo)}] {item['id']}: TIME LIMIT ({args.max_minutes:g} min) reached after "

@@ -29,7 +29,7 @@ def test_a_question_about_something_else_goes_to_the_model(question):
     ("Is M.Tech available at SRU?", "M.Tech"),
     ("Who is the Vice-Chancellor of SRU?", "Vice-Chancellor"),
     ("who founded sru", "1976"),
-    ("What is the PhD fee?", "fee card"),          # the 12 Dec 2026 fee card has no Ph.D. fee: said so, never guessed
+    ("What is the PhD fee?", "confirm the 2027-28 Ph.D. fee"),  # The charge still needs university confirmation.
 ])
 def test_the_questions_these_rules_are_for_still_get_the_quick_answer(question, must):
     got = quick_facts.answer(question)

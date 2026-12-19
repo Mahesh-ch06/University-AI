@@ -164,6 +164,51 @@ test("a voluntary mobile save goes to the profile once and is recognised on the 
   expect(posts).toEqual(["profile"]);
 });
 
+test("missing information to confirmed counsellor request, without a fee or name prompt", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 840 });
+  await page.goto("/?mode=widget");
+  await say(page, "Can I taste the hostel food?");
+  const form = page.getByRole("form", { name: "Counsellor follow-up" });
+  await expect(form).toBeVisible();
+  await expect(page.getByText(/official sources/i)).toHaveCount(0);
+  await form.getByLabel("Your name").fill("Asha Verma");
+  await form.getByLabel("Mobile number").fill("9000012356");
+  await form.getByRole("button", { name: "Request a call" }).click();
+  await expect(page.getByText(/A counsellor will call you/)).toBeVisible();
+  await expect(page.getByText(/9000012356/)).toHaveCount(0);
+  await expect(form).toHaveCount(0);
+  await say(page, "Are admissions open for MTech in 2026?");
+  await expect(form).toBeVisible();
+  await expect(form.getByRole("textbox")).toHaveCount(0);
+  await expect(form).toContainText("2356");
+  await form.getByRole("button", { name: "Not now" }).click();
+  await say(page, "Google Maps location of SRU");
+  await expect(page.getByRole("link", { name: /Open in Google Maps/ })).toBeVisible();
+});
+
+test("a direct call request needs consent, only missing fields and no duplicate lead", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  const otherPosts: string[] = [];
+  page.on("request", request => {
+    if (request.method() === "POST" && request.url().includes("/leads")) otherPosts.push(request.url());
+  });
+  await page.goto("/?mode=widget");
+  await say(page, "Call me back");
+  const form = page.getByRole("form", { name: "Counsellor follow-up" });
+  await expect(form).toContainText("Request a counsellor call");
+  await expect(form.getByRole("textbox")).toHaveCount(2);
+  await form.getByLabel("Your name").fill("Asha Verma");
+  await form.getByLabel("Mobile number").fill("9000012367");
+  await form.getByRole("button", { name: "Request a call" }).click();
+  await expect(page.getByText(/A counsellor will call you/)).toBeVisible();
+  await expect(page.getByText(/9000012367/)).toHaveCount(0);
+  await say(page, "Can I taste the hostel food?");
+  await expect(form).toContainText("2367");
+  await expect(form.getByRole("textbox")).toHaveCount(0);
+  await form.getByRole("button", { name: "Not now" }).click();
+  expect(otherPosts).toEqual([]);
+});
+
 test("anonymous programme overview stays public and the next placement tap remembers ECE", async ({ page }) => {
   await page.goto("/?mode=widget");
   await tap(page, /Explore Programmes/i);

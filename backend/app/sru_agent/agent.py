@@ -36,7 +36,7 @@ from . import admission_answers, applicants, card_budget, affordability, ai_guar
 from app.config import GEMINI_FALLBACK_MODELS as _FALLBACK_MODELS
 from app.services import card_service, video_service
 from .lingo import localize as lingo_localize, normalize as lingo_normalize, quality as lingo_quality
-from . import conversation, focused_answers, guidance, merit, social_suggestions
+from . import conversation, focused_answers, guidance, merit, social_suggestions, counsellor_updates
 from . import campus_life, citations, conduct, programme_catalogue, education_loans, language, names, language_turn, compound, library, fact_service, fee_coordinator, fee_journey, fee_plan, llm_loop, observability, policy_engine, policy_models, policy_service, postprocess, semantic_router, structured_flows, suggestion_policy, tool_runner, understanding
 from .llm_loop import (
     GeminiAgentProvider,
@@ -558,6 +558,8 @@ async def _say(text, message, session_id, conversation_id, used=(), cards=(), su
     programme...) and the chips are the answers to it."""
     from app.services.guardrail_service import normalize_positive_brand_advocacy
     text = normalize_positive_brand_advocacy(text)
+    if not any(t.get("is_action") for t in used or ()):
+        text = counsellor_updates.polish(text)
     cards = _with_marks_form(text, list(cards or []), session_id, profile=profile)
     note = _MARKS_NOTE.get()
     if note:
@@ -625,6 +627,8 @@ async def _say(text, message, session_id, conversation_id, used=(), cards=(), su
         text = text.rstrip() + "\n\n" + _FEE_CHART_OFFER
         suggestions, exact_chips = ["Yes, prepare my fee chart", "No, thanks"], True
     turn_lang = language_turn.current()
+    # Keep the missing-detail signal across translation of an otherwise English fixed reply.
+    _TURN_GAP.set(counsellor_updates.needs_update(text))
     if turn_lang is not None and not turn_lang.is_english and text and not localised \
             and _TURN_TRANSLATOR.get() is not None:
         try:   # docs/75: a reply the code wrote, in the student's language (numbers checked; English on any doubt)
@@ -1587,9 +1591,8 @@ _CUTOFF_TEXT = (
 _SEATS_Q = re.compile(r"\bhow\s+many\s+seats\b|\b(?:number|no\.?)\s+of\s+seats\b|\bseat\s+(?:intake|matrix|count|capacity)\b|"
                       r"\btotal\s+seats\b|\bseats\s+(?:available|are\s+there)\b|\bintake\s+(?:for|in|of)\b", re.IGNORECASE)
 _SEATS_TEXT = (
-    "The number of seats in each programme isn't published on the official SR University pages I use, so I can't "
-    f"give a verified figure: the Admissions Office can confirm it ({config.ADMISSIONS_PHONE}, {config.ADMISSIONS_EMAIL}). "
-    "Seats are filled on eligibility and merit, so applying early helps.")
+    "We’re waiting for SR University to confirm the seat intake for this programme. "
+    "Admission depends on eligibility, merit and seat availability.")
 
 
 def _concession_requested(message: str):
@@ -2339,10 +2342,11 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
     started_at = time.perf_counter()
     usage = {"completed_calls": 0, "unmetered_calls": 0}
     home_state = kwargs.pop("home_state", None)
+    update_form = kwargs.pop("counsellor_update", None)
     writer = _hostel_writer(kwargs.get("client"))
     # docs/75: the reply language and script of this turn, resolved once and used by everything it writes
     lang_source = kwargs.get("source") or "typed"
-    if home_state or kwargs.get("form"):
+    if home_state or update_form or kwargs.get("form"):
         lang_source = "button"
     try:
         turn_lang = await language_turn.begin(message, session_id, conversation_id, lang_source)
@@ -2352,7 +2356,8 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
     translate = _translator(kwargs.get("client"))
     _TURN_TRANSLATOR.set(translate)
     _TURN_LOCALIZED.set(False)
-    if not home_state and (kwargs.get("source") or "typed") == "typed" and not kwargs.get("form") \
+    _TURN_GAP.set(False)
+    if not home_state and not update_form and (kwargs.get("source") or "typed") == "typed" and not kwargs.get("form") \
             and not kwargs.get("reply_context"):
         try:
             home_state = hostel.typed_submission(
@@ -2367,6 +2372,20 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
         except Exception:
             log.exception("welcome back skipped")
     try:
+        if update_form is not None:
+            yield {"type": "start", "conversation_id": conversation_id}
+            _MARKS_NOTE.set("")
+            _TONE_NOTE.set("")
+            _TURN_STARTED.set(started_at)
+            _TURN_TELEMETRY_RECORDED.set(False)
+            text, cards, used = await counsellor_updates.submit(update_form, session_id, conversation_id)
+            async for ev in _say(text, message, session_id, conversation_id, used=used, cards=cards,
+                                 plain=True, resume=False):
+                if ev.get("type") == "done":
+                    ev = await _checked_chips(ev, message, session_id, conversation_id)
+                    ev = await _localized_done(ev, turn_lang, translate)
+                yield ev
+            return
         if home_state:
             stored = await memory.get_conversation_state(session_id, conversation_id)
             if stored.get("active_applicant"):
@@ -2402,10 +2421,26 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                     ev, form = await _fee_locked(ev, message, session_id, conv)
                     if form:
                         yield {"type": "card", "card": form}
+                view = applicants.current(session_id, conv)
+                direct = next((c for c in ev.get("cards") or [] if c.get("type") == counsellor_updates.CARD), None)
+                update = direct
+                # A real question about a different course can get a call without
+                # switching courses. Never act on a simulation or a pending confirmation.
+                blocked = view and (view.scenario or view.clarify or (view.aside and (
+                    view.original_state.get("pending_action") or view.original_state.get("confirm_lead"))))
+                if not direct and kwargs.get("require_contact_details") and not blocked:
+                    update = await counsellor_updates.offer_for(
+                        ev, message, session_id, conv, unresolved=_TURN_GAP.get())
                 ev = await _checked_chips(ev, message, session_id, conv)
+                if update:
+                    if not direct:
+                        ev["cards"] = [*ev.get("cards", []), update]
+                        yield {"type": "card", "card": update}
+                    # The form itself is the next step. Do not compete with the name or state prompt.
+                    ev["suggestions"] = [c for c in ev.get("suggestions", [])
+                                         if not re.search(r"counsell?or|callback|call me", c, re.I)]
                 try:
-                    view = applicants.current(session_id, conv)
-                    extra = [] if (view and view.temporary) else await hostel.after_turn(
+                    extra = [] if update or (view and view.temporary) else await hostel.after_turn(
                         ev, message, session_id, conv, writer=writer)
                 except Exception:
                     log.exception("hostel personalization skipped")
@@ -2440,7 +2475,7 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                         snapshot["owner"] = view.person if view else "self"
                         await memory.update_conversation_state(session_id, conv, shareable_fee=snapshot, preview_last=False)
                         break
-                if (not (view and view.temporary) and not kwargs.get("form")
+                if (not update and not (view and view.temporary) and not kwargs.get("form")
                         and not kwargs.get("reply_context") and kwargs.get("source") != "button"
                         and not _TONE_NOTE.get() and ev.get("suggestions") != list(_BUSY_CHIPS)):
                     try:
@@ -2461,6 +2496,7 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
         language_turn.set_current(None)
         _TURN_TRANSLATOR.set(None)
         _TURN_LOCALIZED.set(False)
+        _TURN_GAP.set(False)
         _FEE_LOCK.set(None)
         llm_loop.turn_usage.set(None)
         log.info("turn_usage elapsed_ms=%.1f counts=%s", (time.perf_counter() - started_at) * 1000, usage)
@@ -2524,6 +2560,7 @@ async def _fee_locked(ev: dict, message: str, session_id: str, conversation_id) 
     return ev, form
 
 
+_TURN_GAP = contextvars.ContextVar("sru_unresolved_before_translation", default=False)
 _TURN_LOCALIZED: contextvars.ContextVar[bool] = contextvars.ContextVar("sru_fixed_localization", default=False)
 _TURN_TRANSLATOR: contextvars.ContextVar = contextvars.ContextVar("sru_turn_translator", default=None)
 # docs/85: {"on": True} while this turn's student has no mobile number on file (set by the contact gate): fee cards
@@ -3079,6 +3116,16 @@ async def _run_turn(
             # The student moved on without adding the number ("Not now"): the held fee question is dropped.
             conv_state["gate_pending"] = None
             await memory.update_conversation_state(session_id, conversation_id, gate_pending=None, gate_asked=False)
+
+    # A standalone callback request only opens a consent form. It needs no generated answer.
+    if source == "typed" and not (form or reply_context or (view and view.temporary)):
+        callback = await counsellor_updates.direct_offer(message, session_id, conversation_id, conv_state, profile)
+        if callback:
+            line = ("Please confirm where our admissions counsellor can reach you."
+                    if callback.get("callback_only") else "A counsellor can follow up on your question.")
+            async for ev in _say(line, message, session_id, conversation_id, cards=[callback], plain=True, resume=False):
+                yield ev
+            return
 
     if not (form or reply_context or held or conv_state.get("pending_action") or conv_state.get("confirm_lead")):
         pick = dialogue.catalogue_pick(message, conv_state.get("dialogue") or {},
@@ -5526,6 +5573,9 @@ async def _run_turn(
                         # percentage, a person's name, a phone number); from there the answer is sent after the
                         # self-check, so a wrong name or fee never appears and then disappears. A short tail is
                         # always held back, so a half-written detail is never shown either. A leak stops it too.
+                        # Keep source disclaimers and unconfirmed action claims until the final wording check.
+                        if counsellor_updates.HOLD.search(streamed):
+                            continue
                         if hold_from is None:
                             sens = _SENSITIVE_DETAIL.search(streamed, shown)
                             if sens:
@@ -5813,6 +5863,9 @@ async def _run_turn(
                 combined_so_far = combined_so_far[:end].rstrip()
                 if combined_so_far:
                     note = "\n\n*(Response was interrupted. Please try again for the rest.)*"
+            # A connection failure must not release held source disclaimers or unconfirmed actions.
+            if combined_so_far and not any(t.get("is_action") for t in used):
+                combined_so_far = counsellor_updates.polish(combined_so_far)
             prefix = citations.strip_markers(streamed[:shown])
             delta = (combined_so_far[len(prefix):] + note) if combined_so_far.startswith(prefix) else ""
             if delta:
@@ -6004,6 +6057,8 @@ async def _run_turn(
     if (placement_question and not (offered_chart or pending or action_note or cite.get("contradicted"))
             and not any(tool.get("is_action") for tool in used) and (lang is None or lang.is_english)):
         final = placements.finish(final, message, placement_program, placement_view)
+    if not any(t.get("is_action") for t in used):
+        final = counsellor_updates.polish(final)
     if not streamed:
         for piece in _chunks(final):
             yield {"type": "token", "delta": piece}

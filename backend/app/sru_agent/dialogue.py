@@ -462,8 +462,8 @@ def _process_text(key: str | None) -> str:
             "3. **Submit your scores**: JEE Main or EAPCET result where available; your Intermediate / 10+2 marks "
             "are used for merit scholarships.\n"
             "4. **Confirm your seat**: accept the offer and pay the fee.\n\n"
-            "The official page does not list the documents to upload, the important dates or the refund policy; "
-            f"the Admissions Office confirms these ({config.ADMISSIONS_PHONE}, {config.ADMISSIONS_EMAIL}).")
+            "Before submitting, check the document checklist, application dates and refund policy "
+            "for your intake with SR University Admissions.")
 
 
 def _marks_question(key: str) -> str:

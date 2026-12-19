@@ -115,7 +115,7 @@ def contains_fee_amount(text: str) -> bool:
         r"(?:scholarship|waiver|discount|concession)|"
         r"(?:scholarship|waiver|discount|concession)\s*(?:of|is|:|up to)?\s*\d+(?:\.\d+)?\s*%|"
         r"\b(?:tuition|fees?|scholarship|waiver|discount|concession|charges?)\b"
-        r"[^\n.!?₹]{0,36}(?:₹|rs\.?|inr)\s*\d)", clean, re.I))
+        r"[^\n.!?₹]{0,36}(?:₹|\brs\.?|\binr)\s*\d)", clean, re.I))
 
 
 def needs_phone(message: str) -> bool:

@@ -169,8 +169,7 @@ def _branch_summary(key: str) -> str:
         if rows and (match := re.search(r"Other CSE offers highlighted for Batch ([\d/]+): ([\d.]+) LPA \(([^)]+)\)", rows[0])):
             return (f"SRU lists individual **{label}** offers of **₹{match[2]} LPA** at {match[3]} "
                     f"for the {match[1]} batches. I can’t verify a separate CSE average.")
-    return (_internships(key) or f"I can’t verify a separate placement figure for **{label}**. "
-            "Ask the placement cell for eligible students and unique hires from the same graduating batch.")
+    return _internships(key) or f"We can’t yet confirm a separate placement figure for **{label}**."
 
 
 def _missing_metrics(text: str, active: bool, program: str | None) -> str:
@@ -198,8 +197,7 @@ def _missing_metrics(text: str, active: bool, program: str | None) -> str:
     scope = f" for {program}" if program else ""
     metrics = " or ".join(filter(None, ("the median salary" if median else "",
                                         "the number of distinct students placed" if count else "")))
-    return (f"I can’t verify **{metrics}**{scope} from SRU’s placement figures. "
-            "Ask the placement cell for the report for your graduating batch.")
+    return f"We can’t yet confirm **{metrics}**{scope}."
 
 
 def selection(message: str, state: dict, history: list) -> Reply | None:
@@ -245,8 +243,7 @@ def selection(message: str, state: dict, history: list) -> Reply | None:
                      "You’ll need to meet the drive requirements and pass the employer’s selection process.",
                      (_source(_POLICY, "Placement eligibility and selection"),))
     if key and text in ("is this on campus or off campus", "on campus or off campus"):
-        return Reply(f"The published {label} figures don’t separate on-campus and off-campus hires. "
-                     "Ask the placement cell for that split for your graduating batch.", source)
+        return Reply(f"We can’t yet confirm the split between on-campus and off-campus hires for {label}.", source)
     if key and text in ("average", "average package", "what about the average", "what is the average", "avg"):
         if key in ("mba", "bba"):
             return Reply(_branch_summary(key), source)

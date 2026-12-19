@@ -89,7 +89,7 @@ async def test_repeats_and_specific_questions():
     assert out[1]["answer"].startswith("In short") and len(out[1]["answer"]) < len(out[0]["answer"])
     out, _, _ = await _chat(["is there a cricket ground", "swimming pool?", "non veg?"])
     assert out[0]["answer"].startswith("Yes. **Cricket**")
-    assert "isn't among the facilities" in out[1]["answer"]
+    assert "can’t confirm whether SR University has facilities for **Swimming**" in out[1]["answer"]
     assert "non-vegetarian" in out[2]["answer"]
 
 

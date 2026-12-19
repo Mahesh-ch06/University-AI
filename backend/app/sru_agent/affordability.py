@@ -392,9 +392,8 @@ def process_affordability_flow(
             f"**Paying it:** fees are paid semester by semester, so you never pay the whole year at once "
             f"(Semester 1 {with_conc['sem1_total_payable']}, Semester 2 {with_conc['sem2_total_payable']}). For an "
             f"education loan, SR University appears in the QHEI lists of the Government's **PM-Vidyalaxmi** scheme "
-            f"(collateral-free bank loans; apply at pmvidyalaxmi.co.in, and the bank decides the loan). Any other "
-            f"instalment arrangement isn't on the fee card, so the Admissions Office ({config.ADMISSIONS_PHONE}) can "
-            f"guide you on it.\n\n"
+            f"(collateral-free bank loans; apply at pmvidyalaxmi.co.in, and the bank decides the loan). For other "
+            f"instalment arrangements, contact the Admissions Office on {config.ADMISSIONS_PHONE}.\n\n"
             f"Would you like me to connect you with an admissions counsellor?"
         )
 

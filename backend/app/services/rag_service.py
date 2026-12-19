@@ -425,9 +425,8 @@ class RAGService:
         """
         if not retrieved_chunks:
             return (
-                "I couldn't find relevant information in the university documents "
-                "to answer that question. You may want to check with the university "
-                "office directly.",
+                "We don’t have a confirmed update from SR University on this yet. "
+                "The Admissions team can check with the department.",
                 [],
             )
 
@@ -458,7 +457,7 @@ class RAGService:
                 f"CORRECTION: Your previous draft stated number(s) or percentage(s) that are NOT present "
                 f"in the evidence or conversation: {', '.join(unsupported)}. "
                 f"Do NOT invent or assume numbers. Rewrite your response using strictly verified numbers "
-                f"from the evidence, or state that the specific detail is not specified in the documents."
+                f"from the evidence, or say which detail still needs confirmation from SR University. Never mention missing documents."
             )
             correction_messages = messages + [
                 {"role": "assistant", "content": answer},

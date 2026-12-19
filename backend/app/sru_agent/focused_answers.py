@@ -362,9 +362,8 @@ def _policy_detail(text: str, previous: str) -> Reply | None:
         line = " ".join(quick_facts._lines(_FEES, "no application form fee"))
         year = fees.load_data().get("academic_year")
         if year and year in line and "no application form fee" in line:
-            return Reply(f"The application form fee is not listed on SRU’s {year} fee card. "
-                         "That doesn’t establish whether applying is free. Confirm the amount with Admissions "
-                         "before paying. Enrolment charges are separate.",
+            return Reply(f"We can’t confirm the application form fee for {year} yet, "
+                         "so it’s not part of my fee estimate. Enrolment charges are separate.",
                          (_source(_FEES, "Application fee disclosure"),))
     if (re.search(r"\b(?:salary|remuneration|pay|earn\w*|paid)\b", text)
             and re.search(r"\b(?:vice[- ]?chancellor|chancellor|registrar|dean|vc)\b", text)
@@ -395,12 +394,11 @@ def _policy_detail(text: str, previous: str) -> Reply | None:
     if year and (intake.search(text) or (correction and intake.search(previous))):
         policy = fees.load_data()
         if policy.get("verified"):
-            note = ("A fee card alone doesn’t confirm the deadline." if correction else
-                    f"The fee card I can check covers **{policy['academic_year']}**.")
-            return Reply(f"I can’t verify whether the **{year[0]} intake** is open. {note} "
-                         "Check the application portal for your programme’s closing date and whether "
-                         "it still accepts submissions for that intake.",
-                         (_source(policy["policy_id"], policy["source"]),))
+            note = ("The closing date depends on the programme and intake." if correction else
+                    "Select your programme and intake to check whether applications are still being accepted.")
+            return Reply(f"We don’t have a confirmed update on whether the **{year[0]} intake** is open. "
+                         f"{note}\n\n[Check the application portal]({config.APPLY_URL})",
+                         ({**_source(policy["policy_id"], "Application portal"), "page_url": config.APPLY_URL},))
     code = re.fullmatch(r"(?:what is |tell me about |course code )?([0-9]{2}[a-z]{2,4}\d{3}[a-z]{2}\d{3})"
                         r"(?:\s+what is this (?:course )?code)?[ ?.]*", text)
     if code:
@@ -558,7 +556,8 @@ def _visit_information(text: str) -> Reply | None:
         when = day.capitalize() if day.endswith("day") and day != "today" else day
         answer = f"I can’t confirm a campus visit for {when}. Please check the date and time before travelling."
     else:
-        answer = "I don’t have a confirmed document list for campus visits. Please check what to bring before travelling."
+        answer = ("We can’t confirm what to bring for a campus visit yet. "
+                  "Please check the document list before travelling.")
     return Reply(f"{answer} You can call or WhatsApp the campus visit team on **{config.CAMPUS_VISIT_PHONE}**.",
                  (_source(_VISITS, "Campus visits"),))
 
@@ -566,7 +565,7 @@ def _visit_information(text: str) -> Reply | None:
 def _campus_followup(text: str, previous: str) -> Reply | None:
     if re.fullmatch(r"(?:which|what) (?:campus )?(?:blocks|buildings) (?:have wheelchair access|"
                     r"are wheelchair[- ]accessible)[?!. ]*", text):
-        return Reply("I don’t have a verified list of wheelchair-accessible buildings. Before travelling, "
+        return Reply("We don’t have a verified list of wheelchair-accessible buildings yet. Before travelling, "
                      f"call or WhatsApp the campus visit team on **{config.CAMPUS_VISIT_PHONE}**. "
                      "Give them the building and room so they can check the step-free route and lift access.",
                      (_source(_VISITS, "Campus visit contact"),))
