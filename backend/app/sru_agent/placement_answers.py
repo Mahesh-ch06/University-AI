@@ -238,6 +238,11 @@ def read(message: str, state: dict) -> Answer | None:
             return None
     if not key and re.search(r"\bagriculture\b", text):
         key = "bsc_agri"
+    # Let the university-wide statistic and leaderboard keep their own scope.
+    # Only a named stream or a branch-specific choice should select an employer list.
+    if not key and re.search(r"\b(?:recruiters?|companies|employers|hire|hires|recruit)\b", text):
+        if not re.search(r"\b(?:branch|stream|department|programme|course|my|for it)\b", text):
+            return None
     if not key and active and not re.search(r"\b(?:bca|biotech|phd|chemical|bcom|bdes|food technology)\b", text):
         key = state.get("placement_program") or state.get("active_program")
     if key not in _TITLES:
@@ -276,9 +281,12 @@ def read(message: str, state: dict) -> Answer | None:
         return None
     if re.search(r"\b(?:recruiters?|companies|employers|hire|hires|recruit)\b", text):
         return _branch(key, "recruiters", focus)
-    if text == PROFILE.lower() or re.search(r"\b(?:academic profile|throughout|score bands|total (?:no of |number of )?students)\b", text):
+    if text == PROFILE.lower() or re.search(
+            r"\b(?:academic profile|throughout|score bands|total (?:no of |number of )?students|"
+            r"how many (?:cse |ece |eee |mechanical |civil |mba |bba |mca )?students(?: are there)?(?: in|$))\b", text):
         return _branch(key, "profile", focus)
-    if "full placement" in text or text == "full branch details":
+    if (re.fullmatch(r"(?:(?:show|give|tell) (?:me )?)?full placements?(?: details| report)?(?: for (?:my )?branch)?", text)
+            or ("full placement" in text and brochure._programme(message))):
         return _branch(key, "full", focus)
     if focus or (re.search(r"\bplacements?\b", text) and re.search(r"\b(?:details|results|2026|2027|indetaid)\b", text)
                  and brochure._programme(message)):

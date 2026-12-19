@@ -105,3 +105,20 @@ async def test_repeated_curriculum_questions_keep_the_same_scope(chat):
         assert result["cards"][0]["type"] == "counsellor_update"
         assert "official" not in result["answer"].lower()
     assert chat.model.calls == 0
+
+
+async def test_overall_recruiter_total_and_branch_list_have_different_scopes(chat):
+    await chat("Tell me about placements at SRU", phone=False)
+    await chat("Mechanical branch", source="button", phone=False)
+    total = await chat("How many recruiters?", phone=False)
+    assert "150+ recruiters" in total["answer"] and "across the university" in total["answer"]
+    branch = await chat("Branch recruiters", source="button", phone=False)
+    assert "29+ recruiters" in branch["answer"] and "Hyundai Mobis" in branch["answer"]
+    assert "150+" not in branch["answer"] and chat.model.calls == 0
+
+
+def test_student_count_and_named_full_report():
+    profile = answers.read("How many students are there in Mechanical?", {})
+    assert "48 | 17 | 27 | 34" in profile.reply.text
+    report = answers.read("Full placement details for Mechanical Engineering", {})
+    assert "48 students" in report.reply.text and "Hyundai Mobis" in report.reply.text
