@@ -318,3 +318,28 @@ def test_old_warning_does_not_reappear_with_a_supported_answer(monkeypatch):
                                   + citations.INSUFFICIENT_NOTE)
     assert events[-1]["answer"] == "The library closes at 6 PM on Sunday evenings."
     assert events[-1]["sources"]
+
+
+def test_current_prompt_headers_survive_as_citations_only():
+    from app.sru_agent import fact_service
+
+    facts = fact_service.get_all_facts()
+    assert any(f.verification_status == "university_reported" for f in facts)
+    for fact in facts:
+        header = fact_service.format_facts_for_prompt([fact]).split("] ", 1)[0][2:] + "]"
+        answer = "Reported by SRU " + header + "."
+        assert citations.claims(answer) == [("Reported by SRU.", [fact.fact_id.lower()])]
+        assert citations.strip_markers(answer) == "Reported by SRU."
+        for i in range(1, len(header)):
+            assert citations.safe_stream_cut(header, i) == 0
+        assert citations.strip_markers(header + "(https://sru.edu.in/)").startswith(header)
+
+
+def test_reported_header_supports_a_claim_without_exposing_the_internal_label():
+    from app.sru_agent import fact_service, placements
+
+    block = fact_service.format_facts_for_prompt([fact_service.get_fact(placements.PACKAGES)])
+    header = block.split("] ", 1)[0][2:] + "]"
+    result = response_builder.answer_citations("SRU reports 1,300+ job offers " + header + ".", [], block)
+    assert result["answer"] == "SRU reports 1,300+ job offers."
+    assert result["supported"] == 1 and result["sources"]

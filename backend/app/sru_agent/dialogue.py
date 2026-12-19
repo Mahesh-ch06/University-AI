@@ -367,7 +367,7 @@ _ABOUT_Q = re.compile(r"\b(?:tell\s+me\s+(?:about|more\s+about)|about|details?|o
                       r"what\s+is)\b", re.IGNORECASE)
 
 
-def program_overview(key: str) -> str:
+def program_overview(key: str, *, include_prices: bool = True) -> str:
     prog = fees.load_data()["programs"].get(key) or {}
     if not prog:
         return ""
@@ -385,6 +385,8 @@ def program_overview(key: str) -> str:
     if prog.get("eligibility_note"):
         lines.append(f"• **Eligibility:** {prog['eligibility_note']}"
                      + (f", with at least {prog['min_percent']}%" if prog.get("min_percent") else ""))
+    if not include_prices:
+        return "\n".join(lines)
     if prog.get("tuition_per_year"):
         extra = prog.get("specialization_fee_per_year_from_year2")
         lines.append(f"• **Tuition {config.ADMISSION_YEAR}:** {fees.inr(prog['tuition_per_year'])} a year, before any scholarship"
@@ -429,14 +431,19 @@ def _named(key: str) -> str:
     return p
 
 
-def _ask_aspect(key: str, state: dict, lead: str = "Sure! ", overview: bool = False) -> dict:
+def _ask_aspect(key: str, state: dict, lead: str = "Sure! ", overview: bool = False,
+                *, include_prices: bool = True) -> dict:
     """What to explore about one programme. With ``overview`` (or an "about" question) its key facts from the fee
     circular come first: a programme picked from the programme list gets them whether it was tapped or typed."""
-    state.pop("catalogue", None)
+    if state.pop("catalogue", None) and overview:
+        state["catalogue_pick"] = True
+    else:
+        state.pop("catalogue_pick", None)
     state.update(step="program_aspect", intent="explore", program=key)
     p = _named(key)
-    if (overview or _ABOUT_Q.search(_MESSAGE.get() or "")) and program_overview(key):
-        text = (program_overview(key) + f"\n\nWhat would you like to explore about {p} next: eligibility, fees, "
+    summary = program_overview(key, include_prices=include_prices) if overview or _ABOUT_Q.search(_MESSAGE.get() or "") else ""
+    if summary:
+        text = (summary + f"\n\nWhat would you like to explore about {p} next: eligibility, fees, "
                                          f"curriculum, placements, or how to join?")
         return _ask(text, ["Eligibility", "Fees", "Placements", "I'm interested in joining"], state)
     if _AVAILABILITY_Q.search(_MESSAGE.get() or "") or re.search(r"\b(?:available|offered)\b", _MESSAGE.get() or "", re.I):
@@ -958,6 +965,18 @@ def _explore_level_reply(level: str, state: dict) -> dict:
     return _ask(text, ["Check my eligibility"], clean_state, cards=[card])
 
 
+def catalogue_pick(message: str, state: dict, *, include_prices: bool) -> dict | None:
+    """Resolve an exact button label before topic shortcuts such as 'food' or 'hotel'."""
+    if not state.get("catalogue") or state.get("step") != "program":
+        return None
+    from app.services.card_service import catalogue_label
+    for key in fees.load_data()["programs"]:
+        if fees.program_level(key) == state.get("level") and catalogue_label(key).casefold() == message.strip().casefold():
+            _MESSAGE.set(message)
+            return _ask_aspect(key, dict(state), lead="", overview=True, include_prices=include_prices)
+    return None
+
+
 def catalogue_state(level: str) -> dict:
     """The dialogue state after the programme list (the programme_catalogue card) is shown, by this module or by the
     model's show_programmes tool. The list asked "which programme?", so a reply that names one is read as a pick from
@@ -967,7 +986,7 @@ def catalogue_state(level: str) -> dict:
 
 
 # ------------------------------------------------------------------------------------------- decide()
-def decide(message: str, conv_state: dict, profile: dict, name: str | None = None) -> dict | None:
+def decide(message: str, conv_state: dict, profile: dict, name: str | None = None, *, include_prices: bool = True) -> dict | None:
     """See _decide. Topics already asked about in this conversation are remembered across every step (several
     steps return a fresh state), so a topic question is never asked twice."""
     _MESSAGE.set(message or "")
@@ -981,7 +1000,7 @@ def decide(message: str, conv_state: dict, profile: dict, name: str | None = Non
         state.update(step="program", intent="join")
         return _ask(lead + "Would you like to check your eligibility for a programme, or see how to apply?",
                     ["Check my eligibility", "How do I apply?", "Programmes offered"], state)
-    result = _decide(message, conv_state, profile, name)
+    result = _decide(message, conv_state, profile, name, include_prices=include_prices)
     asked = (conv_state.get("dialogue") or {}).get("asked_topics")
     if result and asked and result.get("state") is not None:
         merged = list(dict.fromkeys(list(asked) + list(result["state"].get("asked_topics") or [])))[-8:]
@@ -989,7 +1008,7 @@ def decide(message: str, conv_state: dict, profile: dict, name: str | None = Non
     return result
 
 
-def _decide(message: str, conv_state: dict, profile: dict, name: str | None = None) -> dict | None:
+def _decide(message: str, conv_state: dict, profile: dict, name: str | None = None, *, include_prices: bool = True) -> dict | None:
     """What to do with this message before any other route. None = not handled (state unchanged).
     Otherwise a dict with kind 'reply' (send text + chips), 'rewrite' (continue with a more specific
     message) or 'pass' (continue as is), plus the new dialogue state."""
@@ -1076,7 +1095,7 @@ def _decide(message: str, conv_state: dict, profile: dict, name: str | None = No
                     return _ask_goal(program_now, state)
                 if state.get("catalogue"):
                     # picked from the programme list: its key facts, then what to explore next
-                    return _ask_aspect(program_now, state, lead="", overview=True)
+                    return _ask_aspect(program_now, state, lead="", overview=True, include_prices=include_prices)
                 return _ask_aspect(program_now, state, lead="Got it. ")
             if _generic_btech(message):
                 return _ask_branch(state.get("intent") or "join", state)
@@ -1286,7 +1305,7 @@ def _decide(message: str, conv_state: dict, profile: dict, name: str | None = No
 
     key, generic = _broad_program(message)
     if key:
-        return _ask_aspect(key, state)
+        return _ask_aspect(key, state, include_prices=include_prices)
     if generic:
         return _ask_branch("explore", state)
 

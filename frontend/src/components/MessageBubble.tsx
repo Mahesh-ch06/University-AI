@@ -117,10 +117,15 @@ function MessageBubble({
   // Older conversations may contain a model-written embed command instead of a form.
   // Keep it out of the rendered reply and the Copy action. Never interpret it as a UI event.
   const obsoleteForm = role === "assistant" && /(?:<|&lt;)\s*script\b|\bwindow\.parent\.postMessage\b|\bOPEN_FORM\b/i.test(content);
+  // Old conversations can contain the whole internal source header. Keep
+  // user-authored text and Markdown links intact, including when copying.
+  const visibleContent = role === "assistant"
+    ? content.replace(/[ \t]?\[f(?:act)?(?:\.[\w]+)+[ \t]*\|[^\[\]\n|]{1,80}\|\s*source:[^\[\]\n]{1,450}\](?!\()/gi, "")
+    : content;
   const displayContent = sanitizeHelplineNumbers(
     obsoleteForm ? "To save a mobile number, say **take my number**." : hasPlacementCard
-      ? content.replace(/!\[.*?\]\(\/placements-three-years\.png\)/g, "").trim()
-      : content
+      ? visibleContent.replace(/!\[.*?\]\(\/placements-three-years\.png\)/g, "").trim()
+      : visibleContent
   );
 
   // the widget leaves out cards whose facts the text already gives (docs/101 Phase 4): a reply whose cards are all

@@ -208,3 +208,19 @@ test("a direct call request needs consent, only missing fields and no duplicate 
   await form.getByRole("button", { name: "Not now" }).click();
   expect(otherPosts).toEqual([]);
 });
+
+test("anonymous programme overview stays public and the next placement tap remembers ECE", async ({ page }) => {
+  await page.goto("/?mode=widget");
+  await tap(page, /Explore Programmes/i);
+  await tap(page, /Undergraduate \(UG\)/);
+  await tap(page, /B\.Tech ECE/);
+  await expect(page.getByText(/Electronics & Communication Engineering \(ECE\)/).last()).toBeVisible();
+  await expect(page.getByRole("region", { name: "Student details" })).toHaveCount(0);
+  await tap(page, /^Placements$/);
+  await expect(page.getByText(/October 2026 presentation/).last()).toBeVisible();
+  await tap(page, /^Internships$/);
+  await expect(page.getByText(/115 internships/).last()).toBeVisible();
+  await say(page, "How many students were actually placed? I mean ECE only, not job offers.");
+  await expect(page.getByText(/distinct students placed/).last()).toBeVisible();
+  await expect(page.getByText(/fact\.placements|attribute it/)).toHaveCount(0);
+});

@@ -60,3 +60,7 @@ The evaluation previously treated every generic busy reply as a quota error beca
 - Checked additional replies about seats, campus visits, accessible buildings, programme fees and scholarship conditions. The wording check keeps useful facts such as what a scholarship excludes and removes unsupported promises to call or email. It leaves legitimate information about verification emails intact.
 - A callback or visit needs a saved reference before Buddy confirms it. Background profile saves now run in order for each session within a worker, so an older write cannot finish after a newer one in that queue.
 - Added a fifth browser journey for a direct callback on a 320-pixel screen. The local database check found one consented question and one consented general callback, with no additional row for the declined offer. The database schema and live evaluation thresholds are unchanged.
+
+### Compatibility with the student widget
+
+The public programme catalogue and placement follow-ups from PR #177 remain available. A student can browse a programme without entering a phone number. For a missing placement median, unique student count or laundry allowance, Buddy keeps confirmed details and offers a call. The release suite now includes the anonymous programme and placement journey as well as both callback cases.
