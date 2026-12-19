@@ -96,3 +96,19 @@ async def test_public_typed_placement_matches_tile_and_switches_branches(chat):
     assert "CSE" in avg["answer"] and placements.highlights("overview")["average"] not in avg["answer"]
     await chat("Do you have a music club?", phone=False)
     assert (await chat.state()).get("active_topic") != "placements"
+
+
+async def test_source_distinction_survives_model_outage(monkeypatch):
+    import uuid
+
+    from app.sru_agent import agent, config
+    from tests.test_v417_model_first import RateLimited
+
+    monkeypatch.setattr(config, "AGENT_RETRY_DELAYS", ())
+    events = [e async for e in agent.run_agent("What is the average package?", uuid.uuid4().hex, "avg",
+                                               source="typed", client=RateLimited(), require_contact_details=True)]
+    result = events[-1]
+    assert result["type"] == "done" and not result["cards"]
+    assert "website" in result["answer"] and "engineering presentation" in result["answer"]
+    assert result["sources"][0]["document_id"] == placements.AVERAGE_SOURCE
+    assert result["answer"] == "".join(e["delta"] for e in events if e["type"] == "token")

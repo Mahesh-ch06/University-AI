@@ -2959,8 +2959,11 @@ async def _run_turn(
             if not (held or details_forms.needs_phone(message) or conv_state.get("offer")):
                 placement_choice = placements.selection(message, conv_state, history, button=source == "button")
             if not placement_choice:
+                # A standalone average needs both source passages in the model prompt.
+                # Short continuations can use the published results already in scope.
+                active = conv_state.get("active_topic")
                 placement_stat = placements.single_stat(
-                    message, conv_state.get("active_topic"), structured=source != "typed" or require_contact_details)
+                    message, active, structured=source != "typed" or (require_contact_details and active == "placements"))
         if visit_offer and guide and guide.topic in ("placements", "hostel"):
             # A new subject ends a visit invitation. No request was made or confirmed.
             reset = dict(pending_action=None, pending_turns=0, pending_name=None, pending_phone=None)
@@ -3147,7 +3150,7 @@ async def _run_turn(
     placement_view = guide.card.get("view") if guide and guide.topic == "placements" else None
     # In the public chat a verified card is the answer, whether typed or selected.
     # Internal free-text clients still use the model-first path.
-    if placement_stat or (placement_view and (source != "typed" or require_contact_details)):
+    if placement_stat or (placement_view and not corrected_topic and (source != "typed" or require_contact_details)):
         await memory.update_conversation_state(session_id, conversation_id, active_topic="placements")
         program = placements.programme(message, conv_state, profile)
         lead = placement_stat or placements.introduction(message, placement_view, program)
@@ -5843,6 +5846,17 @@ async def _run_turn(
                 _TURN_TELEMETRY_RECORDED.set(True)
             yield _done(conversation_id, final_partial, used, cards, list(_BUSY_CHIPS),
                         telemetry=turn_telemetry.to_dict(), profile=profile, sources=[], options=True)
+            return
+        # The same two published averages are available if the provider goes offline.
+        if (averages and placement_question and not (shown or used or form or reply_context or placement_program)
+                and link.get("error_kind") in ("rate", "busy")
+                and (value := placements.single_stat(message, active_topic, structured=True))):
+            await memory.update_conversation_state(session_id, conversation_id, active_topic="placements")
+            async for ev in _say(placements.finish(value, message, None), message, session_id, conversation_id,
+                                 profile=profile, plain=True, telemetry=turn_telemetry,
+                                 sources=[{"document_id": placements.AVERAGE_SOURCE,
+                                           "title": "Placement averages by source"}]):
+                yield ev
             return
         # This is a public timetable lookup only. Never infer permission, fees or a disciplinary decision.
         if (link.get("error_kind") in ("rate", "busy")
