@@ -11,6 +11,7 @@ except ImportError:
     chromadb = None
 
 from app.config import settings
+from app.sru_agent.knowledge import without_retired_averages
 from app.providers.base import LLMProvider
 from app.providers.embedding_base import EmbeddingProvider
 from app.services.exemplar_service import ExemplarService
@@ -80,7 +81,7 @@ ABOUT_SRU_QUERIES = (
 )
 
 ABOUT_SRU_ANGLES = [
-    "1. Placements & Career Launchpad (6 LPA avg, highest 51 LPA Microsoft 2024, 46.38 LPA Amazon 2025, 49.30 LPA ServiceNow 2026, 1300+ offers, top MNCs)",
+    "1. Placements & Career Launchpad (current engineering average from the placement policy, highest 51 LPA Microsoft 2024, 46.38 LPA Amazon 2025, 49.30 LPA ServiceNow 2026, 1300+ offers, top MNCs)",
     "2. Innovation, Startups & Entrepreneurship (SRiX DST-backed incubator, 171+ startups, ₹76+ Cr funding, MakerSpace)",
     "3. Research Excellence & Patent Powerhouse (6th in India Research Quality by THE, 9,300+ papers, 2,700+ patents, 159 granted)",
     "4. Accreditations, NIRF Rankings & UGC Recognition (NIRF 91st Engineering 4 years running, NBA Tier-I for B.Tech CSE, ECE, EEE, ME and CE, ICAR (NAEAB) for the School of Agriculture and B.Sc. (Hons.) Agriculture, UGC 2(f))",
@@ -248,6 +249,9 @@ class RAGService:
             raw_distances = results.get("distances")
             has_distances = bool(raw_distances and raw_distances[0])
             for i, doc in enumerate(results["documents"][0]):
+                doc = without_retired_averages(doc)
+                if not doc:
+                    continue
                 raw_meta = raw_metadatas[0][i] if (has_metadatas and i < len(raw_metadatas[0])) else {}
                 metadata = raw_meta if isinstance(raw_meta, dict) else {}
                 distance = raw_distances[0][i] if (has_distances and i < len(raw_distances[0])) else None

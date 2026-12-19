@@ -188,6 +188,7 @@ async def test_rate_limit_gives_an_honest_busy_reply_never_a_keyword_answer(mess
     done = events[-1]
     assert done["type"] == "done"
     assert done["answer"] in agent._LIMIT_REPLY_OPTIONS
+    assert done["telemetry"]["fallback_reason"] == "busy_reply"
     assert "₹" not in done["answer"]
     assert done["suggestions"] == list(agent._BUSY_CHIPS)
     assert not done["cards"]

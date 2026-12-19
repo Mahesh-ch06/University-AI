@@ -708,7 +708,8 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   useEffect(() => {
     if (!isWidget || window.parent === window) return;
     const handleEscape = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
+      // Native modal dialogs handle Escape themselves before the host widget should close.
+      if (e.key !== "Escape" || e.defaultPrevented || document.querySelector("dialog:modal")) return;
       if (isCalculatorOpen) {
         setIsCalculatorOpen(false);
         return;

@@ -174,6 +174,21 @@ def _split(md: str, source: str) -> list:
     return chunks
 
 
+# The archived handbook and its vector index predate the December 19 correction.
+# Strip only the superseded claims before ranking. Keep school, percentile and high
+# figures with their original sources. The new range has its own attributed passage.
+def without_retired_averages(text: str) -> str:
+    if not text or "average" not in text.lower():
+        return text
+    if "The average placement package across graduating students is 6 LPA." in text:
+        return ""  # The standalone legacy FAQ has no other answer.
+    text = text.replace("* **Average Package**: **6 LPA** across graduating engineering disciplines.", "")
+    text = text.replace("**Overall Average Package**: **6 LPA** across graduating B.Tech batches ", "")
+    text = text.replace("Average package: 6.5 LPA. ", "")
+    return re.sub(r'^- The website shows an average package of \*\*6\.5 LPA\*\*; .*?never promise a package\.$',
+                  "", text, flags=re.MULTILINE)
+
+
 def reload(directory=None) -> int:
     """(Re)read the handbook from disk. Returns the number of passages indexed."""
     global _chunks, _doc_freq, _avg_len, _loaded_from, _postings
@@ -189,7 +204,8 @@ def reload(directory=None) -> int:
             paths.extend(sorted(supplement.glob("*.md")))
         for path in paths:
             try:
-                chunks += _split(path.read_text(encoding="utf-8"), path.name)
+                text = path.read_text(encoding="utf-8")
+                chunks += _split(without_retired_averages(text) if supplement else text, path.name)
             except OSError:
                 continue
     doc_freq = {}

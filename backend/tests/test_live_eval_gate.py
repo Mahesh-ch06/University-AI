@@ -276,3 +276,24 @@ async def test_eval_only_retries_unanswered_transient_outage_and_keeps_attempts(
         assert [a.args[1] for a in run.await_args_list] == ["run", "run-retry1", "run-retry2"]
         assert len(result["turns"]) == 3 and result["outage_retries"] == 2
         assert result["quota_stop"] or not ev.score(item, result)["passed"]
+
+
+@pytest.mark.asyncio
+async def test_localised_busy_notice_is_retried_but_a_sourced_fallback_is_scored(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from app.sru_agent import agent
+
+    replies = iter([("busy_reply", "దయచేసి కొద్దిసేపు ఆగండి."), ("model_unavailable", "170 acres")])
+
+    async def respond(*args, **kwargs):
+        reason, answer = next(replies)
+        yield {"type": "done", "answer": answer, "telemetry": {
+            "fallback_reason": reason, "model_errors": ["stream_busy_ServerError"]}}
+
+    monkeypatch.setattr(agent, "run_agent", respond)
+    monkeypatch.setattr(ev.asyncio, "sleep", AsyncMock())
+    item = {"id": "localised", "category": "multilingual", "question": "Campus area?", "expect": ["170"]}
+    result = await ev.run_with_outage_retry(item, "test", SimpleNamespace(calls=[]))
+    assert result["outage_retries"] == 1 and len(result["turns"]) == 2
+    assert result["answer"] == "170 acres" and not result["error"]

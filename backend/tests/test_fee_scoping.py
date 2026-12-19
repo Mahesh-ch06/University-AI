@@ -161,13 +161,14 @@ def test_vague_fee_query_returns_no_card():
 
 def test_placement_excellence_card_generation():
     """Verify placement questions generate PLACEMENT_EXCELLENCE_CARD with image_url and 3 superstars."""
-    from app.services.card_service import PLACEMENT_EXCELLENCE_CARD
+    from app.services.card_service import placement_card
     cards = generate_cards(
         user_message="tell me about campus placements and highest packages",
         answer="SR University achieved three consecutive years of excellence with highest package of 51 LPA at Microsoft.",
     )
     assert len(cards) == 1
-    assert cards[0] == PLACEMENT_EXCELLENCE_CARD
+    assert cards[0] == placement_card()
+    assert any(s["label"] == "Average Package" and s["value"] == "₹8–8.5 LPA" for s in cards[0]["stats"])
     assert cards[0]["image_url"] == "/placements-three-years.png"
     assert len(cards[0]["superstars"]) == 3
     companies = [star["company"] for star in cards[0]["superstars"]]

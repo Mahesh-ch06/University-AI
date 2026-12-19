@@ -496,7 +496,6 @@ PLACEMENT_EXCELLENCE_CARD = {
     "stats": [
         {"label": "Total Job Offers", "value": "1,300+", "note": "Till April and counting"},
         {"label": "Paid Internships", "value": "3,500+", "note": "Stipends up to ₹1.25L/month"},
-        {"label": "Average Package", "value": "6 LPA", "note": "Across graduating cohorts"},
         {"label": "Highest Monthly Stipend", "value": "₹1.25L / mo", "note": "Microsoft (Batch 2025)"},
         {"label": "Recruiters", "value": "150+", "note": "Including Microsoft, Amazon and ServiceNow"},
         {"label": "Placement Support", "value": "100%", "note": "One Student–One Job + Dream option"},
@@ -689,6 +688,16 @@ def record_session_card(session_id: str, card_type: str) -> None:
             pass
 
 
+def placement_card() -> dict:
+    """Read the range at delivery time, including for legacy poster replies."""
+    from app.sru_agent.fact_service import engineering_average
+
+    stats = list(PLACEMENT_EXCELLENCE_CARD["stats"])
+    if average := engineering_average():
+        stats.insert(2, {"label": "Average Package", "value": average, "note": "Across engineering disciplines"})
+    return {**PLACEMENT_EXCELLENCE_CARD, "stats": stats}
+
+
 def placement_poster_once(scope: str) -> dict | None:
     """The placement poster for a placement turn that is not answered by the model path (the "what would you like to
     know about placements?" question), at most once per conversation (scope = "session:conversation"), like the
@@ -696,7 +705,7 @@ def placement_poster_once(scope: str) -> dict | None:
     if scope and "placement_highlights" in get_session_shown_cards(scope):
         return None
     record_session_card(scope, "placement_highlights")
-    return dict(PLACEMENT_EXCELLENCE_CARD)
+    return placement_card()
 
 
 async def record_session_card_async(session_id: str, card_type: str) -> None:
@@ -948,7 +957,7 @@ def generate_cards(
     from app.sru_agent import placements
     if placements.overview(msg_lower) == "overview":
         if _can_show("placement_highlights"):
-            cards.append(PLACEMENT_EXCELLENCE_CARD)
+            cards.append(placement_card())
             _mark_shown("placement_highlights")
 
     # 4b. Campus visit: whom to contact (no booking form; visits are arranged by the admissions team)

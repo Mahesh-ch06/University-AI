@@ -38,7 +38,7 @@ def _contextual_query(
         if terms & requirements:
             return message + " general campus placements minimum CGPA active backlogs"
         if terms & averages:
-            return message + " website average package graduating engineering disciplines"
+            return message + " current average package graduating engineering disciplines"
     words = low.split()
 
     if len(words) > 7 and not re.search(r"\b(?:it|this|that|these|those)\b", low):

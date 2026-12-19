@@ -1348,7 +1348,7 @@ SR University is a multidisciplinary, research-driven institution in Warangal, T
 
 • **Top Private University of Telangana & AP** (SRU's own description): the first private university in Telangana and AP with **ICAR accreditation** for agricultural programmes.
 • **Rankings & Accreditations**: **91st in NIRF Engineering** (top 100 for 4 consecutive years), **NBA Tier-I accreditation** for eligible B.Tech programmes (a programme accreditation), and **7th among private universities in India** (6th in Research Quality) by Times Higher Education (THE).
-• **Placements (university-reported)**: highest packages of **₹51 LPA (Microsoft, 2024)**, **₹46.38 LPA (Amazon, 2025)** and **₹49.30 LPA (ServiceNow, 2026)**, an average package of 6 to 6.5 LPA, over 1,300 job offers and 150+ recruiters, with placement training for every student. Offers depend on each student's interviews.
+• **Placements (university-reported)**: highest packages of **₹51 LPA (Microsoft, 2024)**, **₹46.38 LPA (Amazon, 2025)** and **₹49.30 LPA (ServiceNow, 2026)**, over 1,300 job offers and 150+ recruiters, with placement training for every student. Offers depend on each student's interviews.
 • **Global Collaborations**: Tie-ups with **80+ universities** across the US, UK, Australia and Europe for student exchange, semester abroad, and 2+2 dual-degree international pathways.
 • **Next-Gen Living & Learning Campus**: A vibrant **170-acre green campus** featuring 15+ advanced research centers, DST-backed **SRiX Technology Business Incubator** (171+ startups, ₹76+ Cr funding), a 4,000-seat mega central dining complex, and modern 24/7 secured hostels."""
 
@@ -2999,8 +2999,7 @@ async def _run_turn(
             if not (held or details_forms.needs_phone(message) or conv_state.get("offer")):
                 placement_choice = placements.selection(message, conv_state, history, button=source == "button")
             if not placement_choice:
-                # A standalone average needs both source passages in the model prompt.
-                # Short continuations can use the published results already in scope.
+                # Resolve the branch first, then use the current facts for unqualified statistics.
                 active = conv_state.get("active_topic")
                 placement_stat = placements.single_stat(
                     message, active, structured=source != "typed" or (require_contact_details and active == "placements"))
@@ -5561,8 +5560,8 @@ async def _run_turn(
             notes.append("Compare only the named options. Start with how they fit the student’s priorities. "
                          "Do not rank hiring volume without comparable figures for both branches and the same batch.")
         if averages:
-            notes.append("Report both placement averages in LPA. Attribute each separately to the SRU website "
-                         "or the engineering admissions presentation. Do not combine them or imply a guarantee.")
+            notes.append("Use the current engineering average range in LPA. Keep historical or branch "
+                         "results separate and do not imply a guarantee.")
         if guide:
             notes.append(guide.direction)
             if turn.repeat:
@@ -5942,15 +5941,15 @@ async def _run_turn(
             yield _done(conversation_id, final_partial, used, cards, list(_BUSY_CHIPS),
                         telemetry=turn_telemetry.to_dict(), profile=profile, sources=[], options=True)
             return
-        # The same two published averages are available if the provider goes offline.
+        # Keep the same engineering range during a provider outage.
         if (averages and placement_question and not (shown or used or form or reply_context or placement_program)
                 and link.get("error_kind") in ("rate", "busy")
                 and (value := placements.single_stat(message, active_topic, structured=True))):
             await memory.update_conversation_state(session_id, conversation_id, active_topic="placements")
             async for ev in _say(placements.finish(value, message, None), message, session_id, conversation_id,
                                  profile=profile, plain=True, telemetry=turn_telemetry,
-                                 sources=[{"document_id": placements.AVERAGE_SOURCE,
-                                           "title": "Placement averages by source"}]):
+                                 sources=[{"document_id": placements.PACKAGES,
+                                           "title": "Current engineering average"}]):
                 yield ev
             return
         # This is a public timetable lookup only. Never infer permission, fees or a disciplinary decision.
@@ -5998,9 +5997,12 @@ async def _run_turn(
             return
         if link.get("error_kind") in ("rate", "busy"):
             used_busy = [u for u in used if not provisional_contact_card or u.get("name") != "get_contact_and_apply_links"]
+            # Only the actual busy notice is unanswered. A successful sourced fallback
+            # or a partial answer must still be scored, regardless of its language.
+            turn_telemetry.fallback_reason = "busy_reply"
             async for ev in _say(get_limit_reply(session_id), message, session_id, conversation_id, used_busy,
                                  cards if used_busy else [], list(_BUSY_CHIPS), exact_chips=True, plain=True,
-                                 telemetry=turn_telemetry.to_dict()):
+                                 telemetry=turn_telemetry):
                 yield ev
             return
         if not _TURN_TELEMETRY_RECORDED.get():
