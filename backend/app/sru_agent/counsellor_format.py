@@ -121,8 +121,8 @@ def format_counsellor_assessment(fee_res: dict, details: dict) -> str:
 
     if verdict.get("status") == eligibility.CONFIRM:
         lines.append(
-            f"The official sources list different minimum marks for {prog_name}, so please confirm "
-            f"eligibility with the Admissions Office ({config.ADMISSIONS_PHONE})."
+            f"The minimum marks for {prog_name} need confirmation from SR University. "
+            f"You can call the Admissions Office on {config.ADMISSIONS_PHONE}."
         )
     elif verdict.get("status") == eligibility.MEETS and not details.get("eligibility_shown"):
         lines.append("You also meet the minimum marks for it.")

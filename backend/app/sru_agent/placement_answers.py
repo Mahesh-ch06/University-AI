@@ -1,0 +1,288 @@
+"""Fast public answers from the dated SRU placement tables, with short contextual choices."""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+from . import placement_brochure as brochure, placements, quick_facts
+from .focused_answers import Reply, _source
+
+STREAMS = "All placement streams"
+PROFILE = "Student profile by marks"
+COMPANIES = "Branch recruiters"
+TRAINING = "Placement training"
+_SPECIALISATION = re.compile(r"\b(ai\s*(?:and|[&/])?\s*ml|cyber\s*security|data science|vlsi)\b", re.I)
+_PLACEMENT = re.compile(r"\b(?:placements?|placement details|recruiters?|companies|employers|academic profile|"
+                        r"students?|score bands|packages?|placed|throughout|hiring|recruit|hire|hires)\b")
+_EXCLUDE = re.compile(r"\b(?:fees?|scholarships?|admission\w*|eligible|eligibility|criteria|mandatory|"
+                      r"apply|guarantee\w*|assured|backlogs?|cgpa|syllabus|hostel|refund|payment|versus|vs|compare|"
+                      r"campus drive|on campus|off campus|international|abroad|schedule\w*|roles?|deadline\w*|"
+                      r"computer lab|faculty|cutoff|cut off|seats?|requirements?|contact)\b")
+_TITLES = {"btech_cse": "CSE", "btech_ece": "ECE", "btech_eee": "EEE", "btech_mech": "Mechanical",
+           "btech_civil": "Civil", "mtech": "M.Tech", "mca": "MCA", "mba": "MBA", "bba": "BBA",
+           "bsc_agri": "B.Sc. Agriculture"}
+
+
+@dataclass(frozen=True)
+class Answer:
+    reply: Reply
+    program: str | None = None
+    topic: str = "placements"
+
+
+def _pages(*pages: int) -> tuple[dict, ...]:
+    numbers = ", ".join(map(str, sorted(set(pages))))
+    return (_source(brochure._tables()["source"], f"SRU placements 2026–27 · p. {numbers}"),)
+
+
+def _rows(key: str) -> dict:
+    return brochure._tables()["academic_profiles"][key]["rows"]
+
+
+def _total(key: str) -> int:
+    rows = _rows(key)
+    return rows["Total"][0] if "Total" in rows else sum(row[0] for row in rows.values())
+
+
+def _all_streams() -> Answer:
+    tables = brochure._tables()["academic_profiles"]
+    counts = [(_TITLES[key], _total(key)) for key in tables]
+    total = sum(value for _, value in counts)
+    lines = [f"SRU’s **2026–27** academic tables add up to **{total:,} student entries** across "
+             f"{len(counts)} programme groups. These figures describe class sizes. They don’t measure hires.",
+             "", "| Programme group | Students |", "|---|---:|"]
+    lines += [f"| {name} | {count:,} |" for name, count in counts]
+    lines += ["", "CSE and ECE include their specialisations. The ECE total combines the three listed rows.",
+              "", "Which stream would you like to explore?"]
+    return Answer(Reply("\n".join(lines), _pages(5, 6, 7, 8), chips=("CSE placements", "ECE placements",
+                                                                  "Mechanical placements", "Agriculture placements")))
+
+
+def _profile(key: str, focus: str | None = None) -> str:
+    table = brochure._tables()["academic_profiles"][key]
+    rows = table["rows"]
+    if focus in rows:
+        rows = {focus: rows[focus]}
+    lines = ["| Stream | Students | " + " | ".join(table["columns"][1:]) + " |", "|---|---:|---:|---:|---:|"]
+    for name, row in rows.items():
+        lines.append(f"| {name} | " + " | ".join(f"{v:,}" for v in row) + " |")
+    return "\n".join(lines) + "\n\nScore groups overlap. These are academic counts, so they can’t establish a placement rate."
+
+
+def _high(key: str) -> str:
+    school = placements._SCHOOLS.get(key)
+    if not school:
+        return ""
+    for line in quick_facts._lines(placements._PRESENTATION, f"**{school}**:"):
+        if line.startswith(f"**{school}**:") and (match := re.search(r"highest ₹?([\d.]+) LPA", line)):
+            return f"SRU’s October 2026 presentation reports a high of **₹{match[1]} LPA** for {school}."
+    return ""
+
+
+def _branch(key: str, intent: str, focus: str | None = None) -> Answer:
+    label = _TITLES[key]
+    table = brochure._tables()["academic_profiles"][key]
+    group = "mba_bba" if key in ("mba", "bba") else key
+    recruiters = brochure._tables()["recruiters"].get(group)
+    sources = _pages(table["page"])
+    choices = (PROFILE, TRAINING, STREAMS)
+    company_text = ""
+    if recruiters:
+        company_text = recruiters["text"].split(" It gives no ")[0].split(" The brochure gives no ")[0]
+    if intent == "recruiters":
+        if not recruiters:
+            return Answer(Reply(f"We can’t yet confirm a separate recruiter list for **{label}**.", sources), key)
+        text = company_text
+        text += "\n\nWould you like the student profile or placement training details?"
+    elif intent == "profile":
+        text = f"**{label} · 2026–27**\n\n" + _profile(key, focus)
+        text += "\n\nWhich stream would you like to check next?"
+        choices = ((COMPANIES,) if recruiters else ()) + (STREAMS, TRAINING)
+    else:
+        count = _rows(key)[focus][0] if focus else _total(key)
+        stream = f"{label} · {focus}" if focus else label
+        lines = [f"**{stream} · 2026–27**\n\nSRU lists **{count:,} students** in this academic group."]
+        if focus:
+            lines.append(_profile(key, focus))
+        if recruiters:
+            intro = company_text if intent == "full" else company_text.split(" Examples include")[0]
+            if focus:
+                intro = f"Recruiters are listed for {label} as a whole. " + intro
+            lines.append(intro)
+        if intent == "full":
+            if not focus:
+                lines.append(_profile(key))
+            highlights = [value for value in (_high(key), placements._school_average(key), placements._internships(key)) if value]
+            if highlights and not focus:
+                lines.append("**Earlier results**\n" + "\n".join("- " + value for value in highlights))
+                sources += (_source(placements._PRESENTATION, "SRU October 2026 admissions presentation"),)
+        elif not focus:
+            lines.append("This is a student count, separate from the number of hires.")
+        choices = ((COMPANIES,) if recruiters and intent != "full" else ()) + (
+            (PROFILE,) if intent != "full" and not focus else ()) + (TRAINING, STREAMS)
+        lines.append("Would you like to explore training or compare streams?" if intent == "full" else
+                     "Which details would help you decide?")
+        text = "\n\n".join(lines)
+    return Answer(Reply(text, sources, chips=choices), key)
+
+
+def _incubator(text: str, active: bool) -> Answer | None:
+    if not (active or re.search(r"\b(?:tbi|srix|startups?|sr innovation exchange)\b", text)):
+        return None
+    if re.search(r"\b(?:founders?|founded|which startups|names?|how to|can i|apply|criteria|contact|ceo|supported|incubate|incubated|last year|received funding)\b", text):
+        return None
+    if re.fullmatch(r"(?:what is |tell me about |explore )?(?:tbi|srix|sr innovation exchange|startup incubator srix|srix facilities)", text):
+        detail = ("SRiX is SR University’s on-campus technology business incubator. It offers mentoring and seed funding "
+                  "support, a design thinking studio, prototyping facilities and an IoT and ESDM lab.")
+    elif re.search(r"\bwomen entrepreneurs?\b", text):
+        detail = "SRiX reports **37 women entrepreneurs**."
+    elif "mentoring support" in text:
+        detail = "SRiX helps students turn ideas into startups through mentoring and seed funding support."
+    elif re.search(r"\b(?:funds? raised|funding|raised|disbursed|funds?|seed funding support)\b", text):
+        detail = ("SRiX startups raised **₹105 crore+** and disbursed **₹16 crore+**. "
+                  "These are separate measures.")
+    elif re.search(r"\b(?:jobs?|internships?|impact|innovators?)\b", text):
+        detail = ("SRiX reports **740+ jobs** and **1,000+ student internships** created. It also reports "
+                  "1,000+ students and 800+ student innovators reached. Those groups can overlap.")
+    elif re.search(r"\b(?:how many|number|count|total|registered)\b", text) and "startup" in text:
+        detail = "SRiX lists **171 registered startups**."
+    else:
+        return None
+    options = ("SRiX funding", "SRiX jobs and internships", "Women entrepreneurs at SRiX", "SRiX facilities")
+    return Answer(Reply("**SRiX · 2026–27**\n\n" + detail, _pages(1),
+                        chips=tuple(c for c in options if c.casefold() != text)[:3]), topic="srix")
+
+
+def _training(text: str, active: bool) -> Answer | None:
+    if re.fullmatch(r"(?:what is |tell me about )?cssp(?: man?i?ly focuses on)?|what cssp (?:mainly|manily) focuses on|"
+                    r"placement (?:training|preparation)|cssp training", text):
+        body = ("SR University’s **Centre for Student Services and Placements (CSSP)** helps you prepare for recruitment "
+                "with technical practice, aptitude training and communication skills.\n\nWhich area would you like to practise?")
+    elif active or "cssp" in text:
+        if not re.fullmatch(r"(?:what |tell me about )?(?:cssp )?(?:technical|corporate|soft) skills"
+                            r"(?: will it provide| does cssp teach)?", text):
+            return None
+        if "technical" in text:
+            body = ("**Technical skills** include problem solving, data structures and algorithms, object-oriented programming, "
+                    "Python and RDBMS. CSSP uses practical projects, hackathons and job-specific exercises.")
+        elif "corporate" in text:
+            body = "**Corporate skills** cover verbal ability, quantitative aptitude, logical reasoning and game-based aptitude."
+        else:
+            body = "**Soft skills** focus on communicating and working well with others in a professional setting."
+    else:
+        return None
+    options = ("Technical skills", "Corporate skills", "Soft skills")
+    return Answer(Reply(body, _pages(4), chips=tuple(c for c in options if c.lower() not in text)), topic="cssp")
+
+
+def read(message: str, state: dict) -> Answer | None:
+    """Restricted to public information. Leave actions, mixed intents and other years to the normal router."""
+    if len(message) > 200 or re.search(r"[@₹]|https?://", message, re.I):
+        return None
+    text = " ".join(re.findall(r"\w+", message.lower().replace("placment", "placement").replace("therecruit", "the recruit")))
+    text = re.sub(r"\bf(2026)\b", r"\1", text)
+    topic = state.get("active_topic")
+    active = topic == "placements"
+    if re.search(r"\b(?:what about my|my (?:marks|score|rank)|i (?:got|scored)|admit|please book|"
+                 r"visits?|brother|sister|daughter|son|wife|husband|instead|different|which is better|"
+                 r"accommodation|transport|scholarship|policy|medical|loan|contact|guaranteed|why|safety)\b", text):
+        return None
+    if _EXCLUDE.search(text) or re.search(r"\b20(?!26\b|27\b)\d\d\b", text):
+        return None
+    if answer := _incubator(text, topic == "srix") or _training(text, topic in {"cssp", "placements"}):
+        return answer
+    if "bridging classrooms with boardrooms" in text or text == "placement brochure logos":
+        names = brochure._tables()["logos"]["text"].split("\n\n", 1)[-1]
+        logos = ("**Bridging Classrooms with Boardrooms · 2026–27**\n\n"
+                 "These organisations appear on SRU’s logo panel. For hiring details, choose a stream.\n\n" + names)
+        return Answer(Reply(logos, _pages(3), chips=(STREAMS, TRAINING)))
+    if re.fullmatch(r"(?:show |give |list )?(?:placement (?:results |details )?for )?all (?:placement )?streams"
+                    r"(?: placement(?:s| details)?)?|(?:stream|branch) wise placements?(?: details)?", text):
+        if active or "placement" in text:
+            return _all_streams()
+    if active and text == "choose another branch":
+        return Answer(Reply(placements.BRANCH_QUESTION, chips=tuple(placements.branch_options())))
+    if not _PLACEMENT.search(text) and not (active and (text == PROFILE.lower() or _SPECIALISATION.search(message)
+           or re.fullmatch(r"(?:cse|ece|eee|civil|mechanical|mech|mba|bba|mca|agriculture) branch", text))):
+        return None
+    if re.fullmatch(r"(?:b tech )?cse 2026 placements?(?: details| results)?", text):
+        internships = placements._internships("btech_cse")
+        if internships:
+            return Answer(Reply(internships + " This count covers the whole school. "
+                                "Are you looking for internship data or the 2026–27 CSE student profile?",
+                                (_source(placements._PRESENTATION, "SRU October 2026 admissions presentation"),),
+                                chips=(PROFILE, COMPANIES)), "btech_cse")
+    if re.search(r"\b(?:2026|2027)\b", text) and "2026 2027" not in text and "2026 27" not in text:
+        return None
+    if re.fullmatch(r"(?:what is the |the )?highest (?:placement )?package (?:of |for |in )?2026 (?:20)?27", text):
+        high = placements.single_stat("highest package 2026", "placements", structured=True)
+        if high:
+            return Answer(Reply(high + " This result is for the 2027 graduating batch.",
+                                (_source(placements._POLICY, "SRU placement results by batch"),),
+                                chips=("Highest package by year", STREAMS)))
+    if len(set(re.findall(r"\b(?:cse|ece|eee|mechanical|civil|mba|bba|mca)\b", text))) > 1:
+        return None
+    key = brochure._programme(message)
+    if re.search(r"\beee\b", text):
+        key = "btech_eee"
+    special = _SPECIALISATION.search(message)
+    if special and brochure._AIML.search(message):
+        if not re.search(r"\b(?:cse|ece|computer science|electronics)\b", text):
+            if not ("placement" in text or active and re.fullmatch(r"ai (?:and )?ml|aiml", text)):
+                return None
+            return Answer(Reply("SRU lists AI & ML in both CSE and ECE. Which stream should I show?",
+                                _pages(5, 6), chips=("CSE AI & ML placements", "ECE AI & ML placements")))
+        key = "btech_ece" if re.search(r"\b(?:ece|electronics)\b", text) else "btech_cse"
+    if special and not re.search(r"\b(?:placements?|students?|profile|recruiters?)\b", text):
+        if not (active and re.fullmatch(r"(?:b tech )?(?:cse |ece )?(?:aiml|ai (?:and )?ml|vlsi|cyber ?security|data science)", text)):
+            return None
+    if not key and re.search(r"\bagriculture\b", text):
+        key = "bsc_agri"
+    if not key and active and not re.search(r"\b(?:bca|biotech|phd|chemical|bcom|bdes|food technology)\b", text):
+        key = state.get("placement_program") or state.get("active_program")
+    if key not in _TITLES:
+        return None
+    focus = None
+    if special:
+        focus = next((row for row in _rows(key) if re.sub(r"\W", "", row.lower()) ==
+                      re.sub(r"\W|and", "", special[0].lower())), None)
+        if not focus:
+            return None
+    if re.search(r"\b(?:placed|hired|placement rate|placement percentage|median|selected|got jobs?)\b", text):
+        if re.search(r"\b(?:how many|number|total|rate|percentage|median|count)\b", text):
+            if "median" in text and re.search(r"\b(?:placed|hired|selected)\b", text):
+                metric = "median salary or the number of distinct students placed"
+            else:
+                metric = ("median salary" if "median" in text else "placement rate" if re.search(r"rate|percentage", text)
+                          else "number of distinct students placed")
+            label = _TITLES[key] + (" " + focus if focus else "")
+            return Answer(Reply(f"We don’t have a confirmed update from SR University on the **{metric}** for "
+                                f"**{label}** yet.", _pages(brochure._tables()["academic_profiles"][key]["page"])), key)
+        return None
+    branch_high = re.fullmatch(r"(?:what is the )?(?:(?:branch|mechanical|mech|ece|eee|civil|cse|mba|bba) )?"
+                               r"highest package(?: (?:in|for) (?:mechanical|mech|ece|eee|civil|cse|mba|bba))?", text)
+    if branch_high and (active or brochure._programme(message)) and (high := _high(key)):
+        return Answer(Reply(high + "\n\nWould you like to see SRU’s university-wide highs by year?",
+                            (_source(placements._PRESENTATION, "SRU October 2026 admissions presentation"),),
+                            chips=("Highest package by year", COMPANIES)), key)
+    if active and re.fullmatch(r"(?:cse|ece|eee|mechanical|mech|civil|mba|bba|mca|agriculture) branch", text):
+        if key in placements._SCHOOLS or key == "btech_cse":
+            return Answer(Reply(placements._branch_summary(key) + "\n\nWould you like internships or the full branch profile?",
+                                (_source(placements._PRESENTATION, "SRU October 2026 admissions presentation"),),
+                                chips=("Internships", "Full placement", COMPANIES)), key)
+        return _branch(key, "overview")
+    if re.search(r"\b(?:highest|average|avg|offers?|salary|salaries|stipend|internships?|package|training|preparation|"
+                 r"companies visited|pay|recruitment process|how to|should|will|does|can i)\b", text):
+        return None
+    if re.search(r"\b(?:recruiters?|companies|employers|hire|hires|recruit)\b", text):
+        return _branch(key, "recruiters", focus)
+    if text == PROFILE.lower() or re.search(r"\b(?:academic profile|throughout|score bands|total (?:no of |number of )?students)\b", text):
+        return _branch(key, "profile", focus)
+    if "full placement" in text or text == "full branch details":
+        return _branch(key, "full", focus)
+    if focus or (re.search(r"\bplacements?\b", text) and re.search(r"\b(?:details|results|2026|2027|indetaid)\b", text)
+                 and brochure._programme(message)):
+        return _branch(key, "overview", focus)
+    if re.fullmatch(r"(?:b tech )?(?:cse|ece|eee|mech(?:anical)?|agriculture|civil|bba|mba|mca)(?: engineering)? placements?", text):
+        return _branch(key, "overview", focus)
+    return None

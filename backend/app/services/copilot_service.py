@@ -28,7 +28,10 @@ _SIGNAL_POINTS = {
 def _case(lead: ProspectiveLead) -> dict:
     meta = lead.metadata_ or {}
     case = meta.get("case")
-    return case if isinstance(case, dict) else {}
+    summary = dict(case) if isinstance(case, dict) else {}
+    if isinstance(meta.get("update_questions"), list):
+        summary["update_questions"] = [q for q in meta["update_questions"] if isinstance(q, str)]
+    return summary
 
 
 def score(lead: ProspectiveLead, now: datetime | None = None) -> tuple[int, list[str], str]:

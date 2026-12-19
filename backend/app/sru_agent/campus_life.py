@@ -562,9 +562,9 @@ def _answer(key: str, message: str = "", interest: str | None = None) -> Answer:
             return Answer(f"{CLUB_GROUPS[group]} at SR University:\n\n{rows}\n\nWould you like to see the "
                           f"{others[0].lower()} or the {others[1].lower()}?", others[:2], [])
         unknown = _unknown_club(message)
-        lead = (f"A **{unknown.title()}** club isn't on SR University's official list of clubs. " if unknown else "")
+        lead = (f"We can’t confirm whether SR University has a **{unknown.title()}** club yet. " if unknown else "")
         if re.search(r"\b(?:start|create|form|found)\b.{0,20}\b(?:own|new|a)\b.{0,10}\bclubs?\b", (message or "").lower()):
-            lead = ("The official sources I use don't describe how a new club is started; the Student Affairs team "
+            lead = ("I can’t confirm the process for starting a new club yet. The Student Affairs team "
                     "can tell you once you join. ")
         elif re.search(r"\b(?:join|register|sign\s+up|apply)\b.{0,20}\bclubs?\b", (message or "").lower()):
             lead = "Yes, students can join SR University's clubs. "
@@ -596,9 +596,9 @@ def _answer(key: str, message: str = "", interest: str | None = None) -> Answer:
                           ["Annual Sports Day", "Sports clubs"], ids)
         if unlisted:
             names = " / ".join(unlisted)
-            return Answer(f"**{names.title()}** isn't among the facilities SR University lists for its sports complex "
-                          "(basketball, cricket, football, badminton, tennis and more, plus an Olympic-standard gym). "
-                          "The Admissions team can confirm it for you.\n\nWould you like to know about the sports clubs?",
+            return Answer(f"We can’t confirm whether SR University has facilities for **{names.title()}** yet. "
+                          "The sports complex includes basketball, cricket, football, badminton, tennis and an "
+                          "Olympic-standard gym.\n\nWould you like to know about the sports clubs?",
                           ["Sports clubs", "Talk to a counsellor"], [])
         return Answer(_SPORTS_TEXT, ["Clubs at SRU", "Events at SRU"], ids)
     if key == "food":
@@ -630,8 +630,8 @@ def _answer(key: str, message: str = "", interest: str | None = None) -> Answer:
                       "outside food", "order food": "ordering food in", "swiggy": "ordering food in (Swiggy)",
                       "zomato": "ordering food in (Zomato)", "cook": "cooking in the hostel", "cooking":
                       "cooking in the hostel", "special diet": "special diets"}.get(word, f"{word.capitalize()} food")
-            return Answer(f"The official sources I use don't mention {phrase}, so I can't confirm that; "
-                          "the hostel office can. What they do say: 4 meals a day in the 4,000-seat dining hall, "
+            return Answer(f"I can’t confirm the hostel policy on {phrase} yet. "
+                          "Residents get 4 meals a day in the 4,000-seat dining hall, "
                           "vegetarian and non-vegetarian, healthy and hygienic, plus the Central Cafeteria (8:30 AM–6:00 PM) "
                           "and food kiosks (9:00 AM–7:00 PM).\n\nWould you like the mess timings?",
                           ["Mess timings", "Talk to a counsellor"], [])

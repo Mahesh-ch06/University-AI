@@ -6,7 +6,8 @@
  * conversation id or chat message: only the programme, year, scholarship, semester table, first-year payable,
  * pending concessions (clearly marked) and a verification note.
  */
-import { money, type SemesterBlock } from "../components/SemesterFeeTable";
+import { money } from "./money";
+import type { SemesterBlock } from "../components/SemesterFeeTable";
 
 import { UNIVERSITY_CONFIG } from "../config/university";
 

@@ -95,8 +95,8 @@ def test_the_electric_vehicles_course_is_not_the_campus_vehicle_rule():
 def test_a_programme_not_on_the_card_is_said_plainly_with_card_alternatives(question, label):
     got = quick_facts.answer(question)
     assert got and label in got.text, (question, got and got.text)
-    assert "fee card" in got.text and not got.text.startswith("Yes")
-    assert "isn't" in got.text or "aren't" in got.text
+    assert "2027-28" in got.text and not got.text.startswith("Yes")
+    assert "can’t confirm whether SR University offers" in got.text and "fee card" not in got.text
 
 
 def test_m_sc_physics_points_to_the_card_m_sc_programmes_only():
@@ -120,7 +120,7 @@ def test_bdes_specialisations_printed_on_the_card_are_confirmed():
 
 def test_a_name_the_card_does_not_print_is_not_confirmed():
     got = quick_facts.answer("do you have bba fintech")
-    assert got and "BBA" in got.text and "doesn't name" in got.text and "833 100 3030" in got.text
+    assert got and "BBA" in got.text and "can’t confirm whether" in got.text and "833 100 3030" in got.text
     assert not got.text.startswith("Yes")
 
 
@@ -180,7 +180,7 @@ def test_a_facility_named_with_a_degree_is_not_a_programme_answer(question):
 
 def test_a_subject_the_card_does_not_list_under_a_degree_is_not_a_yes():
     got = quick_facts.answer("do you have mtech network security")
-    assert got and not got.text.startswith("Yes") and "**Network Security** isn't among them" in got.text
+    assert got and not got.text.startswith("Yes") and "can’t confirm whether **Network Security** is available" in got.text
     assert "VLSI" in got.text and "833 100 3030" in got.text
     # filler words after a degree are not a subject
     assert pc.unlisted_subject("mba", "is mba available") is None
@@ -240,4 +240,4 @@ def test_the_agent_answers_a_card_programme_with_the_cards_yes(monkeypatch, ques
 
 def test_the_agent_answers_a_programme_not_on_the_card_plainly(monkeypatch):
     text, fake = _agent_answer(monkeypatch, "is msc physics available")
-    assert "**M.Sc Physics** isn't among the programmes" in text and fake.calls == 0, text
+    assert "can’t confirm whether SR University offers **M.Sc Physics**" in text and fake.calls == 0, text

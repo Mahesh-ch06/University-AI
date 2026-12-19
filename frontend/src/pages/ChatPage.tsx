@@ -21,7 +21,7 @@ import { CalculatorIcon } from "../components/Icons";
 import { getSessionId, startFreshSession } from "../hooks/useSession";
 import { applicationPreviewEnabled, loadPreviewApplication, offerDismissed, resetApplicationPreview } from "../config/applicationPreview";
 import { applyServerProfile, cleanPhone, forgetStudentDetails, keepContactOnly, readStudentDetails, saveStudentDetails, syncStudentDetails } from "../utils/studentProfile";
-import { deduplicateCards } from "../components/Cards";
+import { deduplicateCards } from "../utils/deduplicateCards";
 import type { AcademicFormPayload } from "../components/Cards";
 import { WELCOME_QUICK_ACTIONS } from "../data/welcomeQuickActions";
 import {
@@ -116,7 +116,7 @@ const WELCOME_QUICK_ACTIONS_CARD = {
   live: true, // the tiles set in Admin -> Agent -> Quick Start tiles (these are the fallback)
 };
 
-export function getInitialWelcomeMessage(_seed: string = ""): MessageData {
+function getInitialWelcomeMessage(_seed: string = ""): MessageData {
   return {
     id: WELCOME_MESSAGE_ID,
     role: "assistant",
@@ -125,8 +125,6 @@ export function getInitialWelcomeMessage(_seed: string = ""): MessageData {
     cards: [WELCOME_QUICK_ACTIONS_CARD],
   };
 }
-
-export const DEFAULT_WELCOME_MESSAGE: MessageData = getInitialWelcomeMessage();
 
 const MESSAGE_RENDER_WINDOW = 60;
 // Minutes without a message after which a returning student is asked "continue or start new". The server
@@ -170,10 +168,15 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   const [sessionId, setSessionId] = useState<string>(() => getSessionId());
   // Bumped whenever the conversation on screen is replaced (new chat, restore). A reply or restore that
   // belongs to an earlier generation is dropped instead of landing in the new conversation.
+  const [error, setError] = useState<string | null>(null);
+  const [deepLink] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get("chat") || params.get("cid") || params.get("chat_id");
+  });
+  const [isRestoringConv, setIsRestoringConv] = useState(Boolean(deepLink));
   const chatGenRef = useRef(0);
   // Read by callbacks created before a re-render (e.g. a question sent right after "Start a new chat").
   const sessionIdRef = useRef(sessionId);
-  sessionIdRef.current = sessionId;
 
   // Widget visibility state: closed by default so floating bubble is visible, clicks open it
   const [isWidgetOpen, setIsWidgetOpen] = useState(false);
@@ -243,7 +246,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
-      const urlConvId = params.get("chat") || params.get("cid") || params.get("chat_id");
+      const urlConvId = deepLink;
       // Staff view: the admin key comes only from this tab's admin sign-in (sessionStorage), never from
       // the URL. A key left in an old link is removed from the address bar and not used.
       if (params.has("admin_key")) {
@@ -257,11 +260,12 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
       try {
         adminKeyParam = safeSession.getItem("university_ai_admin_key") || "";
       } catch {}
-      if (urlConvId && urlConvId !== activeConvIdRef.current) {
-        setIsRestoringConv(true);
+      if (urlConvId && urlConvId !== activeConvIdRef.current && chatGenRef.current === 0) {
+        let active = true;
+        const generation = chatGenRef.current;
         getConversation(urlConvId, sessionId, adminKeyParam || undefined)
           .then((conv) => {
-            if (conv && conv.messages && conv.messages.length > 0) {
+            if (active && generation === chatGenRef.current && conv?.messages?.length) {
               setMessages(conv.messages);
               setActiveConvId(urlConvId);
               activeConvIdRef.current = urlConvId;
@@ -272,11 +276,12 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
             console.warn("Could not load deep-linked conversation:", err);
           })
           .finally(() => {
-            setIsRestoringConv(false);
+            if (active) setIsRestoringConv(false);
           });
+        return () => { active = false; };
       }
     } catch {}
-  }, [sessionId]);
+  }, [sessionId, deepLink]);
 
   const handleCopyShareLink = () => {
     if (!activeConvId) return;
@@ -339,7 +344,6 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
 
   const [isLoading, setIsLoading] = useState(false);
   const [activeToolStatus, setActiveToolStatus] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [streamingMsgId, setStreamingMsgId] = useState<string | null>(null);
 
   // Modals
@@ -354,7 +358,6 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   // v4.15.0: the previous conversation found on opening is HELD here, not shown. The choice appears only after
   // the student sends their first message (no pop-up on load; nothing restored behind their back).
   const heldOfferRef = useRef<ConversationRecoveryContext | null>(null);
-  const [isRestoringConv, setIsRestoringConv] = useState<boolean>(false);
   const [pendingRecoveryQuery, setPendingRecoveryQuery] = useState<string | null>(null);
   const pendingRecoveryQueryRef = useRef<string | null>(null);
   // Where a held message came from ("typed" or a "button" tap): kept so that, once the welcome-back choice or the
@@ -643,6 +646,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     const freshId = startFreshSession();
     sessionIdRef.current = freshId;
     setSessionId(freshId);
+    setIsRestoringConv(false);
     setRecovery(null);
     setResumeDivider(null);
     recordUserActivity();
@@ -938,6 +942,13 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     replayRef.current = [];
     setIsReplaying(false);
 
+    // An explicit fresh start uses the same session boundary as the New Chat button.
+    if (source === "typed" && !form && !action.editOf && !action.replyTo &&
+        /^(?:no[, ]+)?(?:please )?(?:start (?:the )?(?:chat|convo|conversation) (?:new|afresh|again)|start (?:a )?new (?:chat|conversation)|start (?:fresh|afresh)|new chat)[.! ]*$/i.test(trimmed)) {
+      void handleStartNewConversation();
+      return;
+    }
+
     // The first message of a visit, with an earlier conversation on file: ask now, after this message, whether to
     // continue it or start fresh (the message is answered once the student chooses).
     const held = heldOfferRef.current;
@@ -1024,12 +1035,16 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
       return;
     }
     contactResentRef.current = question;
+    const generation = chatGenRef.current;
     saveStudentDetails(sessionIdRef.current, { name: reason === "fee" ? undefined : local?.name, phone: local?.phone || "" })
       .then(() => {
+        if (generation !== chatGenRef.current) return;
         setMessages((prev) => prev.filter((m) => m.id !== gateMsgId));
-        window.setTimeout(() => void executeSendMessage(question, true, undefined, source), 0);
+        window.setTimeout(() => {
+          if (generation === chatGenRef.current) void executeSendMessage(question, true, undefined, source);
+        }, 0);
       })
-      .catch(() => showForm());
+      .catch(() => { if (generation === chatGenRef.current) showForm(); });
   }
 
   async function executeSendMessage(
@@ -1205,10 +1220,13 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
 
         // An empty final list is authoritative too. Never resurrect a filtered or gated card.
         const rawCards = Array.isArray(data.cards) ? data.cards : accumulatedCards;
+        if (form && "counsellor_update" in form && rawCards.some(c => c.type === "counsellor_update")) {
+          lastButtonTapRef.current = null; // The server returned a form to correct or retry.
+        }
         // Leave the student's next step clear when the browser is about to ask for a name.
         const introKey = "sru_intro:" + sessionIdRef.current;
         const introProgress = safeSession.getItem(introKey);
-        const countAnswer = !skipAppendUserMsg && !action.editOf && !isReplayingRef.current &&
+        const countAnswer = !(form && "counsellor_update" in form) && !skipAppendUserMsg && !action.editOf && !isReplayingRef.current &&
           Boolean((data.answer || accumulatedContent).trim()) && !readStudentDetails()?.name && !data.profile?.name;
         const askingName = countAnswer && introProgress === "one";
         const finalCards = deduplicateCards(rawCards).flatMap((card) => {
@@ -1326,6 +1344,13 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
         setError(err.message || "Failed to get response.");
         replayRef.current = [];
         setIsReplaying(false);
+        if (form && "counsellor_update" in form) {
+          // Keep the offer usable if the server saved the request but its acknowledgement was lost.
+          lastButtonTapRef.current = null;
+          setMessages(prev => prev.filter(m => m.id !== shownUserMsgId && m.id !== assistantMsgId));
+          setError(t("followup.retry"));
+          return;
+        }
         const refused = (err as { code?: string }).code === "message_action";
         if (refused || (action.editOf && action.restoreOnRefusal)) {
           // the server refused the reply / edit, or the edited answer failed before it was saved: either way the
@@ -1468,7 +1493,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
 
   // stable callbacks for the memoised bubbles, always calling the latest handlers
   const actionHandlersRef = useRef({ startReply, submitEdit });
-  actionHandlersRef.current = { startReply, submitEdit };
+  React.useLayoutEffect(() => { actionHandlersRef.current = { startReply, submitEdit }; });
   const onReplyStable = useCallback((id: string) => actionHandlersRef.current.startReply(id), []);
   const onEditStable = useCallback((id: string, text: string) => actionHandlersRef.current.submitEdit(id, text), []);
 
@@ -1600,7 +1625,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
                 <MessageBubble
                   role={msg.role}
                   content={msg.id === WELCOME_MESSAGE_ID ? t("welcome.text") : msg.content}
-                  cards={msg.cards}
+                  cards={msg === visibleMessages.at(-1) ? msg.cards : msg.cards?.filter(c => c.type !== "counsellor_update")}
                   sources={msg.sources}
                   suggestions={msg.suggestions}
                   suggestionLabels={msg.suggestion_labels}
@@ -2124,7 +2149,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
                     <MessageBubble
                       role={msg.role}
                       content={msg.id === WELCOME_MESSAGE_ID ? t("welcome.text") : msg.content}
-                      cards={msg.cards}
+                      cards={msg === visibleMessages.at(-1) ? msg.cards : msg.cards?.filter(c => c.type !== "counsellor_update")}
                       sources={msg.sources}
                       suggestions={msg.suggestions}
                       suggestionLabels={msg.suggestion_labels}

@@ -89,7 +89,7 @@ def test_clubs_one_group_and_a_club_that_is_not_listed():
     tech = campus_life.answer("clubs", "tech clubs").text
     assert "Google Developers Club" in tech and "Dance Club" not in tech
     chess = campus_life.answer("clubs", "is there a chess club").text
-    assert "Chess** club isn't on SR University's official list" in chess
+    assert "can’t confirm whether SR University has a **Chess** club" in chess
 
 
 def test_food_and_hostel_life_use_the_verified_facts():

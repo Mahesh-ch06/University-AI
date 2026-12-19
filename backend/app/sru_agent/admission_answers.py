@@ -34,7 +34,7 @@ def _room_lines(text: str) -> str:
     if _SHARING.search(text):
         keys = [k for k in keys if k.endswith("_" + fees.room_sharing(text))]
     if not keys:
-        return "That room type isn't listed on the fee card."
+        return "We can’t confirm the rate for that room type yet."
     amounts = ", ".join(f"{fees.HOSTEL_LABELS[k]} {fees.inr(prices[k])}" for k in keys)
     extras = sorted({sum(int(a) for _, _, a in fees.hostel_one_time_charges(k)) for k in keys})
     return f"**Hostel per year** — {amounts}. One-time charges add {'–'.join(map(fees.inr, extras))}."

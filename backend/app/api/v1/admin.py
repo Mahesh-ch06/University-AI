@@ -41,6 +41,8 @@ from app.schemas.chat_settings import ChatSettingsResponse, ChatSettingsUpdate
 from app.schemas.common import ErrorResponse
 from app.schemas.document import DocumentListResponse, DocumentResponse
 from app.schemas.finance import FinanceCatalog
+from app.schemas import followup
+from app.services import followup_service
 from app.schemas.lead import (
     HostelInsightsResponse,
     LanguageInsightsResponse,
@@ -629,6 +631,27 @@ async def list_evaluations(
 
 
 # ---- Prospective Leads & Admissions Inquiries ----
+
+@router.get("/follow-ups", response_model=followup.Dashboard, dependencies=[Depends(verify_admin_key)])
+async def follow_ups(response: Response, status: followup.Filter = "open",
+                     owner: str | None = Query(None, max_length=64), page: int = Query(1, ge=1, le=1_000_000),
+                     size: int = Query(10, ge=1, le=50), db: AsyncSession = Depends(get_db)):
+    response.headers["Cache-Control"] = "no-store"
+    return await followup_service.dashboard(db, status, owner, page, size)
+
+
+@router.patch("/follow-ups/{task_id}", response_model=followup.Task, dependencies=[Depends(verify_admin_key)])
+async def record_follow_up(task_id: UUID, change: followup.Change, response: Response,
+                           db: AsyncSession = Depends(get_db)):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        task = await followup_service.update(db, task_id, change)
+    except followup_service.Conflict:
+        raise HTTPException(409, "Review the latest status before updating this request.") from None
+    if task is None:
+        raise HTTPException(404, "This request is no longer available.")
+    return task
+
 
 @router.get("/leads", response_model=LeadListResponse)
 async def list_leads(

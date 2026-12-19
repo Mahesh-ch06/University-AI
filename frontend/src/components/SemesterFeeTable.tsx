@@ -1,4 +1,5 @@
 import "./SemesterFeeTable.css";
+import { money } from "../utils/money";
 
 /**
  * Semester-by-semester fee table, shared by every fee card in the chat.
@@ -12,16 +13,6 @@ export interface SemesterBlock {
   items: Array<{ item?: string; label?: string; amount?: string | number; formatted?: string; kind?: string }>;
   total?: string | number;
   formatted_total?: string;
-}
-
-export function money(value: unknown): string {
-  if (value === null || value === undefined || value === "") return "—";
-  if (typeof value === "number") {
-    const sign = value < 0 ? "− " : "";
-    return `${sign}₹${Math.abs(Math.round(value)).toLocaleString("en-IN")}`;
-  }
-  const text = String(value).trim();
-  return text.startsWith("-") ? `− ${text.slice(1)}` : text;
 }
 
 const KIND_NOTE: Record<string, string> = { optional: "optional", concession: "if approved" };

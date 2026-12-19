@@ -51,7 +51,7 @@ _HOW_MUCH = re.compile(r"\b(?:how\s+much|enta|entha|kitn[aie]|evlo|evvalavu)\b",
 _NOT_MONEY = re.compile(
     r"\b(?:packages?|salary|salaries|ctc|lpa|stipend|placements?|marks?|percent\w*|rank|cut\s*off|seats?|"
     r"time|days?|hours?|years?|acres?|area|distance|far|km|students?|courses?|branch\w*|programs?|programmes?|"
-    r"mandi|people|members?|clubs?|faculty|teachers?|labs?|buses|floors?|blocks?)\b", re.I)
+    r"funds? raised|funding|disbursed|startups?|srix|mandi|people|members?|clubs?|faculty|teachers?|labs?|buses|floors?|blocks?)\b", re.I)
 
 
 def contact_required(profile: dict | None, *, standard=False) -> bool:
@@ -115,7 +115,7 @@ def contains_fee_amount(text: str) -> bool:
         r"(?:scholarship|waiver|discount|concession)|"
         r"(?:scholarship|waiver|discount|concession)\s*(?:of|is|:|up to)?\s*\d+(?:\.\d+)?\s*%|"
         r"\b(?:tuition|fees?|scholarship|waiver|discount|concession|charges?)\b"
-        r"[^\n.!?₹]{0,36}(?:₹|rs\.?|inr)\s*\d)", clean, re.I))
+        r"[^\n.!?₹]{0,36}(?:₹|\brs\.?|\binr)\s*\d)", clean, re.I))
 
 
 def needs_phone(message: str) -> bool:

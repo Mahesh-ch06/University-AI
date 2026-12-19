@@ -17,7 +17,7 @@ interface Props {
   onSkip?: () => void;
 }
 
-export function detectProgramInterest(text?: string | null): string | undefined {
+function detectProgramInterest(text?: string | null): string | undefined {
   const existing = readStudentDetails();
   if (
     existing?.program_interest &&

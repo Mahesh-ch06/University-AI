@@ -156,7 +156,8 @@ async def _save_lead(args: dict, ctx: dict, request_type: str, extra: dict) -> d
         return {"status": "invalid", "problem": "Phone must be a 10-digit Indian mobile number. Ask again."}
     # Same request already saved in this chat (double click, model retry): do not create it twice.
     lead_key = f"{request_type}:{phone[-4:]}:{extra.get('visit_date', '')}"
-    if profile.get("last_lead_key") == lead_key and profile.get("last_lead_id"):
+    # Additional questions belong on the current open lead. The service merges them.
+    if not extra.get("update_questions") and profile.get("last_lead_key") == lead_key and profile.get("last_lead_id"):
         return {"status": "saved", "already_saved": True, "reference": str(profile["last_lead_id"])[:8],
                 "name": name, "phone_last4": phone[-4:], **extra}
     # v4.19 (P0-3): nothing is sent until the student confirms THIS request (name, number, type) in their own
@@ -210,7 +211,10 @@ async def _save_lead(args: dict, ctx: dict, request_type: str, extra: dict) -> d
     except Exception as exc:  # never show a raw error to the student
         return {"status": "failed", "problem": "Could not save the request right now.",
                 "fallback": f"Ask the student to call {config.ADMISSIONS_PHONE}.", "_error": str(exc)}
-    lead_id = str((saved or {}).get("id", ""))
+    # An empty or rejected receipt cannot establish that Admissions has a callback or a visit.
+    if not isinstance(saved, dict) or not saved.get("id") or saved.get("status") in ("failed", "error", "rejected"):
+        return {"status": "failed"}
+    lead_id = str(saved["id"])
     label = "campus visit" if request_type == "campus_visit" else "callback"
     try:
         await memory.update_conversation_state(ctx["session_id"], ctx.get("conversation_id"), confirm_lead=None)
@@ -945,6 +949,12 @@ async def tool_note_hostel_interest(args, ctx):
     return {"status": "noted", "note": "Answer the student's question as usual. Do not ask for their home state, "
                                        "city or address in your reply: the chat shows its own short form when it "
                                        "is needed. Never say a hostel room was booked or reserved."}
+
+
+async def save_question_callback(name: str, phone: str, question: str, ctx: dict) -> dict:
+    """Server-side form submission only. The model has no access to this path."""
+    return await _save_lead({"name": name, "phone": phone, "consent": True}, ctx, "callback",
+                            {"update_questions": [question], "followup_topic": ctx.get("followup_topic")})
 
 
 async def tool_request_counsellor_callback(args, ctx):

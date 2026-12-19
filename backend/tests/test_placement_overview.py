@@ -70,7 +70,8 @@ async def test_scoped_question_is_never_answered_with_university_numbers():
     done = await ask("What is the average package for B.Tech CSE?",
                      answer="I can’t verify a CSE average. Which branch are you interested in?")
     assert "CSE" in done["answer"] and "Which branch" not in done["answer"]
-    assert not done["cards"] and "LPA" not in done["answer"]
+    assert [card["type"] for card in done["cards"]] == ["counsellor_update"]
+    assert "LPA" not in done["answer"] and not done["tools_used"]
 
 
 async def test_average_keeps_both_sources_and_emphasises_the_values():

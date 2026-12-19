@@ -74,5 +74,21 @@
  "home_away.action.community.title": "अपनी कम्युनिटी खोजें",
  "home_away.action.community.description": "क्लब्स, कैंपस लाइफ, इवेंट्स और सपोर्ट",
  "home_away.action.journey.title": "अपनी यात्रा प्लान करें",
- "home_away.action.journey.description": "लोकेशन, ट्रैवल, अराइवल और हॉस्टल जॉइनिंग"
+ "home_away.action.journey.description": "लोकेशन, ट्रैवल, अराइवल और हॉस्टल जॉइनिंग",
+ "followup.form": "काउंसलर से संपर्क",
+ "followup.call": "काउंसलर से कॉल का अनुरोध करें",
+ "followup.title": "काउंसलर से जानकारी पाएँ",
+ "followup.direct": "हमारी प्रवेश टीम आपको कॉल कर सकती है।",
+ "followup.directSaved": "हमारी प्रवेश टीम आपको उस नंबर पर कॉल कर सकती है जिसके आखिरी चार अंक {last4} हैं।",
+ "followup.offer": "काउंसलर SR University से जानकारी लेकर आपको अपडेट मिलते ही कॉल कर सकते हैं।",
+ "followup.offerSaved": "SR University से अपडेट मिलते ही काउंसलर आपको उस नंबर पर कॉल कर सकते हैं जिसके आखिरी चार अंक {last4} हैं।",
+ "followup.name": "आपका नाम",
+ "followup.fullName": "पूरा नाम",
+ "followup.mobile": "मोबाइल नंबर",
+ "followup.digits": "10 अंकों का मोबाइल नंबर",
+ "followup.invalidName": "कृपया अपना नाम केवल अक्षरों में लिखें।",
+ "followup.invalidPhone": "कृपया 10 अंकों का सही मोबाइल नंबर लिखें।",
+ "followup.request": "कॉल का अनुरोध करें",
+ "followup.dismiss": "अभी नहीं",
+ "followup.retry": "आपके अनुरोध की पुष्टि नहीं हो सकी। कृपया ऊपर दिए गए फ़ॉर्म से फिर कोशिश करें।"
 }

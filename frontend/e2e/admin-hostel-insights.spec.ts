@@ -21,7 +21,7 @@ const INSIGHTS = {
 const LEAD = {
   id: "11111111-1111-4111-8111-111111111111", name: "Test Student", phone: "9000000001", email: null,
   program_interest: "B.Tech CSE", score: null, exam_type: null, source: "chat_inquiry", conversation_id: null,
-  status: "new", created_at: "2026-12-09T10:00:00Z", metadata: null, home_state: "Karnataka",
+  status: "new", created_at: "2026-12-09T10:00:00Z", metadata: { update_questions: ["Can I taste the hostel food?"] }, home_state: "Karnataka",
   hostel_interested: true, hostel_interest_at: "2026-12-09T10:05:00Z", state_captured_at: "2026-12-09T10:06:00Z",
 };
 
@@ -61,6 +61,8 @@ test("hostel insights section, lead columns and filters", async ({ page }) => {
   const row = page.locator("tr.lead-row").first();
   await expect(row).toContainText("Karnataka");
   await expect(row).toContainText("Hostel interested");
+  await row.getByText("University follow-up").click();
+  await expect(row.getByText("Can I taste the hostel food?")).toBeVisible();
   if (SHOTS) await page.locator(".admin-table-card").screenshot({ path: `${SHOTS}/admin-leads.png` });
 
   await page.getByRole("combobox", { name: "Home state" }).selectOption("Kerala");

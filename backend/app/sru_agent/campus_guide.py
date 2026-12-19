@@ -192,7 +192,7 @@ def hostel_detail(message: str, active: bool, history: list | None = None) -> st
                              "clothes items can i send per a week weekly limit quota there available".split())):
             response = "SRU hostels have an **in-house laundry service**."
             if words & {"free", "included", "many", "limit", "week", "weekly", "quota"}:
-                response += " The handbook doesn’t list a price or weekly allowance. Check both with the hostel warden."
+                response += " We can’t yet confirm the cost or how many items you can send each week."
             return response
     meals = {"breakfast", "lunch", "snacks", "dinner"}
     if not (words & meals or "mess" in words and words & {"timings", "schedule", "times"}):

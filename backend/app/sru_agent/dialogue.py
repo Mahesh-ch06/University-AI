@@ -462,8 +462,8 @@ def _process_text(key: str | None) -> str:
             "3. **Submit your scores**: JEE Main or EAPCET result where available; your Intermediate / 10+2 marks "
             "are used for merit scholarships.\n"
             "4. **Confirm your seat**: accept the offer and pay the fee.\n\n"
-            "The official page does not list the documents to upload, the important dates or the refund policy; "
-            f"the Admissions Office confirms these ({config.ADMISSIONS_PHONE}, {config.ADMISSIONS_EMAIL}).")
+            "Before submitting, check the document checklist, application dates and refund policy "
+            "for your intake with SR University Admissions.")
 
 
 def _marks_question(key: str) -> str:
@@ -840,7 +840,7 @@ _RESULTS = re.compile(
 # space after the level was inside the last alternative only, so "Explore UG programmes" never matched.)
 _LEVEL_WORD = r"(?:(?:ug|pg|undergrad(?:uate)?|postgrad(?:uate)?)\s+)?"
 _EXPLORE_PROGRAMS = re.compile(
-    rf"\bexplore\s+(?:all\s+)?(?:the\s+)?{_LEVEL_WORD}(?:programs?|programmes?|courses?)\b"
+    rf"\bexplore\s+(?:all\s+)?(?:the\s+)?(?:ug\s*(?:&|and|/)\s*pg\s+|{_LEVEL_WORD})(?:programs?|programmes?|courses?)\b"
     r"|\b(?:programs?|programmes?|courses?|degrees?)\s+(?:offered|available)\b(?!\s+(?:after|for|with))"
     rf"|\bwhat\s+(?:all\s+)?{_LEVEL_WORD}(?:courses?|programs?|programmes?|degrees?)\s+(?:do|does|are|can)\b"
     rf"|\b(?:list\s+of|all)\s+(?:the\s+)?{_LEVEL_WORD}(?:courses?|programs?|programmes?)\b"

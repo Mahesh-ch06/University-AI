@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { getUiLocale, t, useI18n } from "../i18n";
+import { CounsellorUpdate, type UpdatePayload } from "./CounsellorUpdate";
 import { CampusGuide, VisitDetails } from "./CampusGuide";
 import { EventHighlightsCard } from "./CampusCards";
 import { WELCOME_QUICK_ACTIONS } from "../data/welcomeQuickActions";
@@ -23,14 +24,6 @@ import {
   SruHostelIcon,
   CheckIcon,
 } from "./Icons";
-import {
-  ConcessionFeeCard,
-  ConcessionsCard,
-  FeePlanCard,
-  FeeScheduleCard,
-  FeeSummaryCard,
-  FeeTuitionCard,
-} from "./FeePlanCards";
 import { AgentPlanCard, CounsellorConnectCard } from "./AgentCards";
 import { HomeAwayCard, HomeStateFormCard, type HomeStatePayload } from "./HostelCards";
 import { ProgrammeCatalogueCard } from "./ProgrammeCatalogueCard";
@@ -475,7 +468,7 @@ export function ProgramsOfferedCard(_props: CardProps) {
   return null;
 }
 
-export function cleanDisplayProgramName(name: string, specialization?: string): string {
+function cleanDisplayProgramName(name: string, specialization?: string): string {
   if (!name) return name;
   const branch = /^B\.Tech (CSE|ECE) \(AIML,/i.exec(name)?.[1]?.toUpperCase();
   if (branch) {
@@ -1178,37 +1171,8 @@ export function HostelFacilitiesCard({ card, onSelect }: { card: any; onSelect?:
   );
 }
 
-/**
- * Deduplicates cards so the user is never shown duplicate cards (e.g. multiple video cards or repeated contact cards).
- */
-export function deduplicateCards(cards: any[] | undefined | null): any[] {
-  if (!cards || !Array.isArray(cards) || cards.length <= 1) return cards || [];
-  const result: any[] = [];
-  const seenCategories = new Set<string>();
-
-  for (const card of cards) {
-    if (!card) continue;
-    const type = card.type || "";
-    let category = type;
-    if (type === "get_university_videos" || type === "video_recommendations") {
-      category = "video_recommendations";
-    } else if (type === "campus_visit_contact" || type === "get_contact_and_apply_links") {
-      category = `contact_${Boolean(card.data?.campus_visit)}`;
-    } else if (type === "calculate_fee" || type === "fee_breakdown") {
-      category = "fee_card";
-    }
-
-    if (seenCategories.has(category)) {
-      continue;
-    }
-    seenCategories.add(category);
-    result.push(card);
-  }
-  return result;
-}
-
 /** What a card can send with its message: the academic details form, or the home state form (docs/74). */
-export type AcademicFormPayload = AcademicDetailsPayload | HomeStatePayload;
+export type AcademicFormPayload = AcademicDetailsPayload | HomeStatePayload | UpdatePayload;
 
 export type AcademicDetailsPayload = {
   mode: "eligibility" | "scholarship";
@@ -1989,6 +1953,14 @@ export function WelcomeActionsCard({ card, onSelect }: { card: any; onSelect?: (
   );
 }
 
+// Defer the fee renderer and image-sharing code until a fee card is visible.
+const ConcessionFeeCard = lazy(() => import("./FeePlanCards").then(m => ({ default: m.ConcessionFeeCard })));
+const ConcessionsCard = lazy(() => import("./FeePlanCards").then(m => ({ default: m.ConcessionsCard })));
+const FeePlanCard = lazy(() => import("./FeePlanCards").then(m => ({ default: m.FeePlanCard })));
+const FeeScheduleCard = lazy(() => import("./FeePlanCards").then(m => ({ default: m.FeeScheduleCard })));
+const FeeSummaryCard = lazy(() => import("./FeePlanCards").then(m => ({ default: m.FeeSummaryCard })));
+const FeeTuitionCard = lazy(() => import("./FeePlanCards").then(m => ({ default: m.FeeTuitionCard })));
+
 export function RenderCard({ card, onSelect }: { card: any; onSelect?: (text: string, form?: AcademicFormPayload) => void }) {
   if (!card || !card.type) return null;
   if (card.type === "campus_guide") return <CampusGuide card={card} />;
@@ -2009,6 +1981,8 @@ export function RenderCard({ card, onSelect }: { card: any; onSelect?: (text: st
       return <WelcomeActionsCard card={card} onSelect={onSelect} />;
     case "academic_details_form":
       return <AcademicDetailsFormCard card={card} onSelect={onSelect} />;
+    case "counsellor_update":
+      return <CounsellorUpdate card={card} onSelect={onSelect} />;
     case "home_state_form": // hostel personalization (docs/74)
       return <HomeStateFormCard card={card} onSelect={onSelect} />;
     case "home_away_card":
@@ -2042,17 +2016,17 @@ export function RenderCard({ card, onSelect }: { card: any; onSelect?: (text: st
     case "calculate_fee":
       return <AgentFeeCard card={card} />;
     case "get_special_concessions": // the concessions table: pick one and apply it to your fee
-      return <ConcessionsCard card={card} onSelect={onSelect} />;
+      return <Suspense fallback={<span role="status">Loading…</span>}><ConcessionsCard card={card} onSelect={onSelect} /></Suspense>;
     case "concession_fee":
-      return <ConcessionFeeCard card={card} />;
+      return <Suspense fallback={<span role="status">Loading…</span>}><ConcessionFeeCard card={card} /></Suspense>;
     case "fee_plan": // older chats (v4.10.0)
-      return <FeePlanCard card={card} />;
+      return <Suspense fallback={<span role="status">Loading…</span>}><FeePlanCard card={card} /></Suspense>;
     case "fee_summary": // the fee evaluation agent's final card (v4.11.0)
-      return <FeeSummaryCard card={card} />;
+      return <Suspense fallback={<span role="status">Loading…</span>}><FeeSummaryCard card={card} /></Suspense>;
     case "fee_tuition":
-      return <FeeTuitionCard card={card} />;
+      return <Suspense fallback={<span role="status">Loading…</span>}><FeeTuitionCard card={card} /></Suspense>;
     case "fee_schedule":
-      return <FeeScheduleCard card={card} />;
+      return <Suspense fallback={<span role="status">Loading…</span>}><FeeScheduleCard card={card} /></Suspense>;
     case "agent_plan": // the agent's visible plan (v4.12.0)
       return <AgentPlanCard card={card} />;
     case "counsellor_connect": // "talk to a counsellor" (v4.12.0)

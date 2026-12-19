@@ -103,7 +103,8 @@ async def test_admissions_year_and_pdf_are_not_claimed_as_verified(chat):
     assert "2026 intake" in correction["answer"]
     pdf = await chat("send me the pdf of the fee details of mtech eee")
     assert config.FEE_PORTAL_URL in pdf["answer"] and "direct PDF" in pdf["answer"]
-    assert not pdf["cards"]
+    # A follow-up about the unavailable PDF must not restart the fee flow.
+    assert [c["type"] for c in pdf["cards"]] == ["counsellor_update"]
 
 
 def test_scoped_queries_do_not_answer_a_different_question():

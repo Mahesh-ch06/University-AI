@@ -137,7 +137,7 @@ _UNASKED_NON_TUITION_RE = re.compile(
     re.IGNORECASE,
 )
 _UNASKED_RUPEE_RE = re.compile(
-    r"(?:₹|rs\.?|inr)\s*\d[\d,]*(?:\.\d+)?(?!\s*\+?\s*(?:lpa\b|l\b|lakhs?\b|lacs?\b|cr\b|crores?\b|k\b|/\s*(?:month|mo)\b|per\s+month\b))",
+    r"(?:₹|\brs\.?|\binr)\s*\d[\d,]*(?:\.\d+)?(?!\s*\+?\s*(?:lpa\b|l\b|lakhs?\b|lacs?\b|cr\b|crores?\b|k\b|/\s*(?:month|mo)\b|per\s+month\b))",
     re.IGNORECASE,
 )
 

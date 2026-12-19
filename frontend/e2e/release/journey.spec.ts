@@ -164,6 +164,51 @@ test("a voluntary mobile save goes to the profile once and is recognised on the 
   expect(posts).toEqual(["profile"]);
 });
 
+test("missing information to confirmed counsellor request, without a fee or name prompt", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 840 });
+  await page.goto("/?mode=widget");
+  await say(page, "Can I taste the hostel food?");
+  const form = page.getByRole("form", { name: "Counsellor follow-up" });
+  await expect(form).toBeVisible();
+  await expect(page.getByText(/official sources/i)).toHaveCount(0);
+  await form.getByLabel("Your name").fill("Asha Verma");
+  await form.getByLabel("Mobile number").fill("9000012356");
+  await form.getByRole("button", { name: "Request a call" }).click();
+  await expect(page.getByText(/A counsellor will call you/)).toBeVisible();
+  await expect(page.getByText(/9000012356/)).toHaveCount(0);
+  await expect(form).toHaveCount(0);
+  await say(page, "Are admissions open for MTech in 2026?");
+  await expect(form).toBeVisible();
+  await expect(form.getByRole("textbox")).toHaveCount(0);
+  await expect(form).toContainText("2356");
+  await form.getByRole("button", { name: "Not now" }).click();
+  await say(page, "Google Maps location of SRU");
+  await expect(page.getByRole("link", { name: /Open in Google Maps/ })).toBeVisible();
+});
+
+test("a direct call request needs consent, only missing fields and no duplicate lead", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  const otherPosts: string[] = [];
+  page.on("request", request => {
+    if (request.method() === "POST" && request.url().includes("/leads")) otherPosts.push(request.url());
+  });
+  await page.goto("/?mode=widget");
+  await say(page, "Call me back");
+  const form = page.getByRole("form", { name: "Counsellor follow-up" });
+  await expect(form).toContainText("Request a counsellor call");
+  await expect(form.getByRole("textbox")).toHaveCount(2);
+  await form.getByLabel("Your name").fill("Asha Verma");
+  await form.getByLabel("Mobile number").fill("9000012367");
+  await form.getByRole("button", { name: "Request a call" }).click();
+  await expect(page.getByText(/A counsellor will call you/)).toBeVisible();
+  await expect(page.getByText(/9000012367/)).toHaveCount(0);
+  await say(page, "Can I taste the hostel food?");
+  await expect(form).toContainText("2367");
+  await expect(form.getByRole("textbox")).toHaveCount(0);
+  await form.getByRole("button", { name: "Not now" }).click();
+  expect(otherPosts).toEqual([]);
+});
+
 test("anonymous programme overview stays public and the next placement tap remembers ECE", async ({ page }) => {
   await page.goto("/?mode=widget");
   await tap(page, /Explore Programmes/i);
@@ -178,4 +223,56 @@ test("anonymous programme overview stays public and the next placement tap remem
   await say(page, "How many students were actually placed? I mean ECE only, not job offers.");
   await expect(page.getByText(/distinct students placed/).last()).toBeVisible();
   await expect(page.getByText(/fact\.placements|attribute it/)).toHaveCount(0);
+});
+
+test("consented university question reaches the staff queue and is resolved", async ({ page }) => {
+  await page.goto("/?mode=widget");
+  await say(page, "What documents should I bring for a campus visit?");
+  const form = page.getByRole("form", { name: "Counsellor follow-up" });
+  await form.getByLabel("Your name").fill("Asha Verma");
+  await form.getByLabel("Mobile number").fill("9000012378");
+  await form.getByRole("button", { name: "Request a call" }).click();
+  await expect(page.getByText(/A counsellor will call you/).first()).toBeVisible();
+  await page.evaluate(key => sessionStorage.setItem("university_ai_admin_key", key), process.env.SRU_RELEASE_TEST_KEY!);
+  await page.goto("/?tab=follow-ups#sru-ops-9f4a7c2e");
+  const panel = page.getByRole("region", { name: "Counsellor follow-ups" });
+  const task = panel.getByRole("article").filter({ hasText: "9000012378" });
+  await expect(task).toContainText("Asha Verma");
+  const counts = panel.getByRole("row").filter({ hasText: "Campus visits" });
+  await expect(counts.locator("td").nth(1)).toHaveText(/[1-9]/);
+  await expect(counts.locator("td").nth(2)).toHaveText(/[1-9]/);
+  await task.getByLabel("Counsellor name").fill("Neha");
+  const click = (name: string) => task.getByRole("button", { name, exact: true }).click();
+  await click("Assign");
+  await click("Await university");
+  await expect(task.getByText("Awaiting university")).toBeVisible();
+  await expect(task.getByText("Resolve")).toHaveCount(0);
+  await click("University replied");
+  await click("Mark student reached");
+  await click("Resolve");
+  await expect(panel.getByText("Request resolved.")).toBeVisible();
+  await panel.getByLabel("Request status").selectOption("resolved");
+  const closed = panel.getByRole("article").filter({ hasText: "Ending in 2378" });
+  await closed.getByText("Activity (IST)").click();
+  await expect(closed).toContainText("University replied");
+  await expect(closed).toContainText("Student reached");
+});
+
+test("branch details, academic counts and recruiter choices on a narrow widget", async ({ page }) => {
+  await page.setViewportSize({ width: 340, height: 800 });
+  await page.goto("/?mode=widget");
+  await say(page, "Tell me about placements at SRU");
+  await tap(page, "Mechanical branch");
+  await tap(page, "Internships");
+  await expect(page.getByText(/153 internships/).first()).toBeVisible();
+  await say(page, "full placement");
+  await expect(page.getByText(/48 students/).first()).toBeVisible();
+  await expect(page.getByText(/Hyundai Mobis/).first()).toBeVisible();
+  await expect(page.getByRole("form", { name: "Counsellor follow-up" })).toHaveCount(0);
+  await tap(page, "All placement streams");
+  await expect(page.getByText(/2,530 student entries/).first()).toBeVisible();
+  await tap(page, "ECE placements");
+  await tap(page, "Student profile by marks");
+  await expect(page.getByText("VLSI", { exact: true }).last()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

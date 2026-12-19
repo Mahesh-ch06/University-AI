@@ -28,7 +28,7 @@ CONFIRM = "needs_confirmation"
 NEED_MARKS = "need_marks"
 UNKNOWN_PROGRAM = "unknown_program"
 
-ADMISSIONS_CONTACT = "the Admissions Office (833 100 3030, info@sru.edu.in)"
+ADMISSIONS_CONTACT = f"the Admissions Office ({config.ADMISSIONS_PHONE})"
 
 # Streams a student may name, and the words that identify them.
 _STREAM_WORDS = {
@@ -281,7 +281,7 @@ def explain(result: dict, score_text: str | None = None, *, interest="") -> str:
     req = result.get("stream_requirement") or {}
     if status == CONFIRM:
         listed = "; ".join(f"{s['source']}: {show_percent(s['percent'])}" for s in result["sources"])
-        lines.append(f"{given} The official sources list different minimum marks for **{name}** ({listed}). "
+        lines.append(f"{given} The minimum marks for **{name}** need confirmation from SR University ({listed}). "
                      f"Your score meets the lowest of these but not the highest, so I can't confirm your "
                      f"eligibility. Please confirm it with {ADMISSIONS_CONTACT}.")
     else:
@@ -343,8 +343,8 @@ def rule_text(program_key: str, *, invite_check: bool = True) -> str:
     lines.append(f"- Qualification: {prog.get('eligibility_note') or 'as listed by the Admissions Office'}")
     if t["conflict"]:
         parts = ", ".join(f"{show_percent(s['percent'])} in {s['source'].replace('the ', '', 1)}" for s in t["sources"])
-        lines.append(f"- Minimum marks: the official sources differ ({parts}); the Admissions Office confirms the "
-                     f"{config.ADMISSION_YEAR} figure ({config.ADMISSIONS_PHONE}).")
+        lines.append(f"- Minimum marks: SR University needs to confirm the {config.ADMISSION_YEAR} "
+                     f"threshold ({parts}). You can call Admissions on {config.ADMISSIONS_PHONE}.")
     else:
         lines.append(f"- Minimum marks: {_minimum_cell(program_key)}")
     if t.get("entrance_note"):

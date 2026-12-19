@@ -1,6 +1,6 @@
 import React, { useState } from "react";
+import { renderUniIcon } from "./renderUniIcon";
 import {
-  renderUniIcon,
   AlertTriangleIcon,
   InfoIcon,
   SparklesIcon,

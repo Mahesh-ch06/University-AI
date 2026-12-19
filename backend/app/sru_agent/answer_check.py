@@ -389,7 +389,7 @@ _ROLE_CLAIM = re.compile(
     r"Chancellor|Vice[\s-]Chancellor|Pro[\s-]Vice[\s-]Chancellor|Pro[\s-]Chancellor|CEO|Principal|Warden|Coordinator)"
     r"(?:\s+(?:of|for)\s+(?:the\s+)?([A-Z][\w&\-]*(?:\s+(?:and|&|of|for)?\s*[A-Z][\w&\-]*){0,5}))?")
 _NEGATED = re.compile(r"\b(?:not|isn't|is not|no longer|never|neither|nor)\b|n't\b", re.IGNORECASE)
-_UNVERIFIED_LINE = "I couldn't verify that detail in SR University's official records."
+_UNVERIFIED_LINE = "I couldn't verify that detail with SR University yet."
 _corpus_cache: dict = {"at": 0.0, "text": ""}
 _name_corpus_cache: dict[str, tuple[float, str]] = {}
 _corpus_lock = threading.RLock()

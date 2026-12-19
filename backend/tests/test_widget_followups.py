@@ -67,6 +67,7 @@ async def test_select_branch_and_keep_it_for_the_next_tap(chat, choice):
     gap = await chat("I only want the median and the number of ECE students placed. Please keep it short.")
     assert "median" in gap["answer"] and "distinct" in gap["answer"] and "ECE" in gap["answer"]
     assert "₹" not in gap["answer"] and "1,300" not in gap["answer"]
+    assert "counsellor_update" in card_types(gap)
 
 
 async def test_refusing_phone_keeps_public_questions_open(chat):
@@ -81,7 +82,8 @@ async def test_meal_times_and_hostel_limits(chat):
     await chat("Hostel infrastructure")
     assert "7:00 PM" in (await chat("Hot water timings?"))["answer"]
     laundry = await chat("What about laundry? Is it free and how many clothes per week?")
-    assert "in-house laundry" in laundry["answer"] and "doesn’t list" in laundry["answer"]
+    assert "in-house laundry" in laundry["answer"] and "each week" in laundry["answer"]
+    assert "handbook" not in laundry["answer"].lower() and "counsellor_update" in card_types(laundry)
     assert "8:30 PM" in (await chat("Hostel in-time rules", "button"))["answer"]
     dinner = await chat("What time is dinner?")
     assert "7:30 PM" in dinner["answer"] and "Lunch" not in dinner["answer"]

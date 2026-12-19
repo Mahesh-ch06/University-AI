@@ -1,0 +1,26 @@
+.fu { color: #20334d; font-size: 14px; line-height: 1.55; padding: 4px; overflow-wrap: anywhere; }
+.fu h2, .fu h3, .fu p { margin: 0 0 10px; }
+.fu .fu-line, .fu fieldset { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.fu small { font-size: 12px; margin-left: auto; color: #54677c; }
+.fu button, .fu input, .fu select { background: white; font: inherit; color: inherit; border: 1px solid #cbd6e3; border-radius: 8px; padding: 7px 11px; min-width: 0; max-width: 100%; }
+.fu button { cursor: pointer; font-weight: 600; }
+.fu button:disabled { cursor: default; opacity: .5; }
+.fu button:hover:enabled { border-color: #1a6197; }
+.fu button.primary, .fu button[aria-pressed=true] { background: #174f82; border-color: #174f82; color: white; }
+.fu .fu-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%),1fr)); gap: 10px; margin: 16px 0; }
+.fu .fu-stats button { text-align: left; font-size: 13px; }
+.fu .fu-stats b { display: block; font-size: 24px; }
+.fu-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(290px, 30%); gap: 18px; align-items: start; }
+.fu article, .fu aside { background: white; border-radius: 12px; padding: 16px; border: 1px solid #d9e3ec; }
+.fu article { margin: 12px 0; }
+.fu .fu-question { font-size: 16px; margin: 10px 0; }
+.fu fieldset { border: 0; padding: 0; margin: 14px 0 0; min-width: 0; justify-content: space-between; }
+.fu details, .fu aside p { color: #54677c; margin-top: 12px; font-size: 13px; }
+.fu summary { cursor: pointer; }
+.fu-tag { font-size: 12px; font-weight: 600; border-radius: 12px; padding: 2px 9px; background: #edf4fc; color: #174f82; }
+.fu-tag.waiting { background: #fff1cf; color: #734703; }
+.fu-tag.ready, .fu-tag.resolved { background: #dff6ee; color: #126047; }
+.fu table { width: 100%; font-size: 13px; border-collapse: collapse; }
+.fu td, .fu th { text-align: right; padding: 7px 3px; border-bottom: 1px solid #e4ebf2; }
+.fu td:first-child, .fu th:first-child { text-align: left; }
+@media (max-width: 1000px) { .fu-panel { grid-template-columns: minmax(0, 1fr); } }

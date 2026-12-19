@@ -74,5 +74,21 @@
  "home_away.action.community.title": "Apni Community Dhoondhein",
  "home_away.action.community.description": "Clubs, campus life, events aur support",
  "home_away.action.journey.title": "Apna Safar Plan Karein",
- "home_away.action.journey.description": "Location, travel, arrival aur hostel joining"
+ "home_away.action.journey.description": "Location, travel, arrival aur hostel joining",
+ "followup.form": "Counsellor se sampark",
+ "followup.call": "Counsellor se call ka anurodh karein",
+ "followup.title": "Counsellor se jaankari paayen",
+ "followup.direct": "Hamari admission team aapko call kar sakti hai.",
+ "followup.directSaved": "Hamari admission team aapke {last4} par khatam hone wale number par call kar sakti hai.",
+ "followup.offer": "SR University se update milte hi counsellor aapko call kar sakte hain.",
+ "followup.offerSaved": "SR University se update milte hi counsellor aapke {last4} par khatam hone wale number par call kar sakte hain.",
+ "followup.name": "Aapka naam",
+ "followup.fullName": "Poora naam",
+ "followup.mobile": "Mobile number",
+ "followup.digits": "10 ankon ka mobile number",
+ "followup.invalidName": "Kripya apna naam sirf aksharon mein likhein.",
+ "followup.invalidPhone": "Kripya 10 ankon ka sahi mobile number likhein.",
+ "followup.request": "Call ka anurodh karein",
+ "followup.dismiss": "Abhi nahi",
+ "followup.retry": "Aapke anurodh ki pushti nahi ho saki. Kripya upar diye gaye form se phir koshish karein."
 }

@@ -1,7 +1,7 @@
 """Short, exact answers to specific questions the open-question audit found answered badly (v4.15.1).
 
 Every answer comes from the official 2027-28 fee card (fee_policy_2027_28.json: its programmes and `terms`), the verified
-facts registry, or says plainly that the information is not in the official sources and who confirms it. Nothing is
+facts registry, or identifies the detail that needs university confirmation. Nothing is
 added from general knowledge. answer() returns None when the message is not one of these questions.
 """
 from __future__ import annotations
@@ -60,11 +60,10 @@ def _fee_value(message: str) -> QuickAnswer:
 
 def _scholarship_renewal(message: str) -> QuickAnswer:
     return QuickAnswer(
-        f"The {config.ADMISSION_YEAR} fee card gives the merit scholarship slabs (from your Intermediate marks, EAPCET rank or JEE "
-        "Main percentile) but does not print the rules for keeping the scholarship in later years. It does say "
-        "that tuition rises every year *irrespective of the scholarship awarded*, and that all scholarships are "
-        "subject to university policies.\n\n"
-        f"The Admissions Office confirms the renewal conditions ({_phone()}).",
+        "We cannot confirm SR University’s scholarship renewal conditions, including any minimum CGPA, yet. "
+        f"The {config.ADMISSION_YEAR} merit scholarship depends on your Intermediate marks, EAPCET rank or JEE "
+        "Main percentile. Tuition rises every year *irrespective of the scholarship awarded*. "
+        "All scholarships are subject to university policies.",
         ["Scholarship slabs", "Calculate my scholarship", "Talk to a counsellor"])
 
 
@@ -79,12 +78,12 @@ def _backlogs(message: str) -> QuickAnswer:
 
 def _naac(message: str) -> QuickAnswer:
     return QuickAnswer(
-        "The accreditations in the verified facts I use are: **NBA Tier-I** for the B.Tech programmes (CSE, ECE, "
+        "SR University reports **NBA Tier-I** for the B.Tech programmes (CSE, ECE, "
         "EEE, ME, CE), **ICAR** accreditation for the School of Agriculture and its B.Sc. (Hons.) Agriculture "
         "programme (the first private university in Telangana and Andhra Pradesh to get it at both levels) and "
         "**UGC 2(f)** recognition under the TS Private Universities "
         "Act 2018, with **NIRF 91st in Engineering**.\n\n"
-        f"For SRU's current NAAC grade, please check with the Admissions Office ({_phone()}).",
+        "We’re waiting for SR University to confirm its current NAAC grade.",
         ["Rankings", "Why choose SRU?", "Talk to a counsellor"])
 
 
@@ -182,7 +181,7 @@ def _per_semester(message: str, program: str | None = None) -> QuickAnswer | Non
         f"• **Semester 1:** {r['sem1_total_payable']} (tuition + {extras})\n"
         f"• **Semester 2:** {r['sem2_total_payable']} (tuition + examination fee)\n"
         f"• **First year:** {r['first_year_total_payable']}\n\n"
-        f"Payment dates aren't on the fee card; the Admissions Office confirms them ({_phone()}).",
+        "The Admissions Office can confirm your payment dates.",
         ["Calculate my fee", f"{fees.short_name(key)} fees", "Scholarships"])
 
 
@@ -193,8 +192,9 @@ def _course_total(message: str, program: str | None = None) -> QuickAnswer | Non
     r = fees.calculate_fee(key)
     if not r.get("full_course_total"):
         return QuickAnswer(
-            f"The course duration for **{fees.short_name(key)}** isn't on the fee card, so I can't give a "
-            f"full-course total. The first year comes to **{r['first_year_total_payable']}** before any scholarship.",
+            f"We’re waiting for SR University to confirm the duration of **{fees.short_name(key)}** "
+            f"before estimating the full-course total. The first year comes to **{r['first_year_total_payable']}** "
+            "before any scholarship.",
             ["Calculate my fee", "Scholarships"])
     rows = "\n".join(f"• Year {y['year']}: {y['total_payable']} (tuition {y['after_scholarship']})"
                       for y in r["year_by_year"])
@@ -237,16 +237,16 @@ def _transport(message: str) -> QuickAnswer:
     fact = fact_service.get_fact("fact.campus.transport")
     mail = ((fact.metadata or {}).get("contact_email") if fact else None) or "transport@sru.edu.in"
     text = (f"The university bus is **{fees.inr(d['charges']['bus']['amount'])} a year** on the {config.ADMISSION_YEAR} fee "
-            "card. It's optional, so it's added to your fee only if you choose it. The fee card doesn't list "
-            f"route-wise charges; the transport office confirms routes, pickup points and the fee for your route ({mail}).")
+            "card. It’s optional. The transport office can confirm route-wise charges, "
+            f"routes and pickup points ({mail}).")
     return QuickAnswer(text, ["Bus routes and timings", "Calculate my fee"])
 
 
 def _not_on_fee_card(topic: str):
     def fn(message: str) -> QuickAnswer:
         return QuickAnswer(
-            f"The {topic} isn't printed on the official {config.ADMISSION_YEAR} fee card, so I can't state it. The Admissions Office "
-            f"confirms it ({_phone()}, {config.ADMISSIONS_EMAIL}).",
+            f"We’re waiting for SR University to confirm the {topic} for {config.ADMISSION_YEAR}. "
+            f"You can also call the Admissions Office on {_phone()}.",
             ["Calculate my fee", "Talk to a counsellor"])
     return fn
 
@@ -345,14 +345,12 @@ def _not_on_card_answer(message: str) -> QuickAnswer | None:
     if not hit:
         return None
     year = config.ADMISSION_YEAR
-    verb = "aren't" if hit.plural else "isn't"
-    text = (f"**{hit.label}** {verb} listed as a separate programme or specialisation on SR University's {year} fee card."
-            if hit.kind == "specialisation" else
-            f"**{hit.label}** {verb} among the programmes on SR University's {year} fee card.")
+    scope = " as a separate specialisation" if hit.kind == "specialisation" else ""
+    text = f"We can’t confirm whether SR University offers **{hit.label}**{scope} for {year} yet."
     if hit.lead:
         text += f" {hit.lead}"
     if re.search(r"\b(?:fees?|cost|tuition|eligib\w*|seats?|cut\s*-?\s*off|admission)\b", message or "", re.I):
-        text += f" There's no fee or seat information for it to quote; the Admissions Office ({_phone()}) can confirm."
+        text += f" You can also check with the Admissions Office on {_phone()}."
     if not hit.alternatives:
         if hit.label.startswith("MA "):
             return QuickAnswer(text, ["Talk to a counsellor"])
@@ -385,9 +383,9 @@ def _offered_answer(message: str) -> QuickAnswer | None:
                            "Would you like the fees for one of these?",
                            [f"{others[0]} fees" if others else "Programmes offered", f"{short} fees", "Talk to a counsellor"])
     if got.unlisted_alias:
-        return QuickAnswer(f"SR University offers **{pc.display_name(key)}**. The {year} fee card doesn't name "
-                           f"**{pc.alias_label(got.unlisted_alias)}** separately under it, so the Admissions Office confirms "
-                           f"what the programme covers ({_phone()}).",
+        return QuickAnswer(f"SR University offers **{pc.display_name(key)}**. We can’t confirm whether "
+                           f"**{pc.alias_label(got.unlisted_alias)}** is a separate option for {year} yet. "
+                           f"You can also call the Admissions Office on {_phone()}.",
                            [f"{short} fees", f"{short} eligibility", "Talk to a counsellor"])
     if got.degree and not re.match(r"\s*(?:do|does|is|are|any|can|will|have|has)\b", message or "", re.I) \
             and re.search(r"\b(?:programmes?|programs?|courses?|branches)\b", message or "", re.I):
@@ -425,8 +423,8 @@ def _offered_answer(message: str) -> QuickAnswer | None:
         subject = pc.unlisted_subject(key, message)
         listed = p["name"].replace("M.Tech ", "", 1) if key == "mtech" else ", ".join(fees.specialisations(key))
         return QuickAnswer(f"SR University offers **{short}** with these specialisations on its {year} fee card: "
-                           f"{listed}. **{subject}** isn't among them, so the Admissions Office ({_phone()}) can confirm "
-                           "whether it is covered.\n\nWould you like the fees for one of these?",
+                           f"{listed}. We can’t confirm whether **{subject}** is available yet. "
+                           f"You can also call the Admissions Office on {_phone()}.",
                            [f"{short} fees", f"{short} eligibility", "Talk to a counsellor"])
     elif key == "mtech":
         text = f"Yes, SR University offers **M.Tech** in these specialisations: {p['name'].replace('M.Tech ', '', 1)}"
@@ -473,8 +471,8 @@ def _pg_research(message: str) -> QuickAnswer | None:
     if _PG_OTHER_TOPIC.search(low):
         return None
     if "phd" in low or "ph.d" in low or "doctor" in low:
-        return QuickAnswer("Yes, SR University offers the **Ph.D.** The Ph.D. fee, admission dates and the entrance process "
-                           f"aren't on the {config.ADMISSION_YEAR} fee card; the Admissions Office confirms them ({_phone()}).",
+        return QuickAnswer("Yes, SR University offers the **Ph.D.** We’re waiting for SR University to confirm "
+                           f"the {config.ADMISSION_YEAR} Ph.D. fee, admission dates and entrance process.",
                            ["Research at SRU", "Talk to a counsellor"], entity_rule=True)
     p = d["programs"]["mtech"]
     specs = fees.specialisations("mtech")
@@ -734,13 +732,13 @@ def _entrance_test(message: str) -> QuickAnswer:
     except OSError:
         pass
     named = re.search(r"\bsrsat\b", message or "", re.I)
-    text = (("I haven't come across \"SRSAT\" in SRU's official information, so I'd rather not guess about it. "
+    text = (("We’re waiting for SR University to confirm whether SRSAT applies to this intake. "
              if named else "") +
             "For undergraduate admission, SRU doesn't list an entrance test of its own: what counts is your 10+2 / "
             "Intermediate with the right subjects for the programme. Your scholarship is based on the best of your "
             "Intermediate marks, EAPCET rank or JEE Main percentile." +
             ("\n\n" + lines[0] if lines else "") +
-            f"\n\nThe Admissions Office can confirm the latest process ({_phone()}, {config.ADMISSIONS_EMAIL}).")
+            f"\n\nThe Admissions Office can confirm the latest process ({_phone()}).")
     return QuickAnswer(text, ["How do I apply?", "Check my eligibility", "Scholarships"])
 
 
@@ -770,8 +768,8 @@ def _ratio(message: str) -> QuickAnswer:
 
 def _age_limit(message: str) -> QuickAnswer:
     return QuickAnswer(
-        "SRU's eligibility rules don't mention an age limit, but I wouldn't want to promise either way. The Admissions "
-        f"Office can confirm it for you ({_phone()}, {config.ADMISSIONS_EMAIL}).",
+        "We’re waiting for SR University to confirm whether an age limit applies to your programme. "
+        f"You can also call the Admissions Office on {_phone()}.",
         ["Check my eligibility", "How do I apply?"])
 
 
@@ -895,8 +893,7 @@ def _exams(message: str) -> QuickAnswer | None:
 
 
 def _classes_start(message: str) -> QuickAnswer:
-    return QuickAnswer("The start date for the new batch hasn't been announced in anything I have yet. The Admissions "
-                       f"Office will confirm it once you're admitted ({_phone()}, {config.ADMISSIONS_EMAIL}).",
+    return QuickAnswer("We’re waiting for SR University to confirm the start date for the new batch.",
                        ["How do I apply?", "Admission process", "Talk to a counsellor"])
 
 

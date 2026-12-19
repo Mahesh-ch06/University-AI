@@ -272,8 +272,10 @@ export function sendMessageStream(
             conversation_id: conversationId || null,
             channel: CHANNEL,
             ...(url.includes("/agent/") ? { source } : {}),
-            // the home state form (docs/74) travels as `home_state`; every other card form as `form`
-            ...(form && url.includes("/agent/") ? ("home_state" in form ? { home_state: form.home_state } : { form }) : {}),
+            ...(form && url.includes("/agent/") ? (
+              "counsellor_update" in form ? { counsellor_update: form.counsellor_update } :
+              "home_state" in form ? { home_state: form.home_state } : { form }
+            ) : {}),
             ...(action.replyTo && url.includes("/agent/") ? { reply_to: action.replyTo } : {}),
             ...(action.editOf && url.includes("/agent/") ? { edit_of: action.editOf } : {}),
           }),
@@ -1293,6 +1295,11 @@ async function adminJson<T>(adminKey: string, path: string, init: RequestInit = 
 }
 
 // Images uploaded in Admin -> Campus media (v4.15.1): stored in the database, served at /api/v1/agent/media/<id>.
+export function isImageSource(u: string) {
+  const v = (u || "").trim();
+  return !v || /^https:\/\/\S+$/i.test(v) || MEDIA_PATH.test(v);
+}
+
 export const MEDIA_PATH = /^\/api\/v1\/agent\/media\/[a-f0-9]{20}$/;
 
 /** A usable image address: an https:// link, or an uploaded image (made absolute against the API). */

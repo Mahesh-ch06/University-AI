@@ -16,7 +16,7 @@ _BROAD_WORDS = set("""
     report results s show sr sru statistics stats tell the there to university want what whats with would
     you your opportunities performance scenario packages more data provide share available does
     have get has situation track summary brief briefly warangal pls hi hello buddy explain include
-    info over guide through walk us ur clg
+    info over guide through walk us ur clg rsults
 """.split())
 _YEARLY = re.compile(r"\b(?:by year|each year|every year|yearly|year[ -]?(?:wise|by[ -]year)|last (?:3|three) years)\b")
 _TOPIC = re.compile(r"\b(?:placements?|packages?|recruit\w*|ctc|lpa|job offers?|jobs|internships?|campus hiring)\b", re.I)
@@ -91,7 +91,8 @@ def _lpa(value: float) -> str:
 
 
 def programme(message: str, state: dict, profile: dict) -> str | None:
-    key = fees.find_program(message) or state.get("active_program") or (state.get("dialogue") or {}).get("program")
+    focus = state.get("placement_program") if state.get("active_topic") == "placements" else None
+    key = fees.find_program(message) or focus or state.get("active_program") or (state.get("dialogue") or {}).get("program")
     if not key:
         key = fees.find_program(profile.get("program_interest") or "")
         if state.get("active_level") and fees.program_level(key) != state["active_level"]:
@@ -168,9 +169,8 @@ def _branch_summary(key: str) -> str:
         rows = quick_facts._lines(_PRESENTATION, "Other CSE offers highlighted")
         if rows and (match := re.search(r"Other CSE offers highlighted for Batch ([\d/]+): ([\d.]+) LPA \(([^)]+)\)", rows[0])):
             return (f"SRU lists individual **{label}** offers of **₹{match[2]} LPA** at {match[3]} "
-                    f"for the {match[1]} batches. I can’t verify a separate CSE average.")
-    return (_internships(key) or f"I can’t verify a separate placement figure for **{label}**. "
-            "Ask the placement cell for eligible students and unique hires from the same graduating batch.")
+                    f"for the {match[1]} batches. These are individual results.")
+    return _internships(key) or f"We can’t yet confirm a separate placement figure for **{label}**."
 
 
 def _missing_metrics(text: str, active: bool, program: str | None) -> str:
@@ -198,8 +198,7 @@ def _missing_metrics(text: str, active: bool, program: str | None) -> str:
     scope = f" for {program}" if program else ""
     metrics = " or ".join(filter(None, ("the median salary" if median else "",
                                         "the number of distinct students placed" if count else "")))
-    return (f"I can’t verify **{metrics}**{scope} from SRU’s placement figures. "
-            "Ask the placement cell for the report for your graduating batch.")
+    return f"We can’t yet confirm **{metrics}**{scope}."
 
 
 def selection(message: str, state: dict, history: list, *, button: bool = False) -> Reply | None:
@@ -220,7 +219,8 @@ def selection(message: str, state: dict, history: list, *, button: bool = False)
     programme_menu = (state.get("dialogue") or {}).get("step") == "program_aspect"
     if not (active or programme_menu or re.search(r"\b(?:median|placed|hired|got jobs?|selected)\b", text)):
         return None
-    key = fees.find_program(message) or (state.get("active_program") if active or programme_menu else None)
+    key = fees.find_program(message) or (state.get("placement_program") if active else None)
+    key = key or (state.get("active_program") if active or programme_menu else None)
     if programme_menu:
         key = (state.get("dialogue") or {}).get("program") or key
     if key not in fees.load_data()["programs"]:
@@ -249,8 +249,7 @@ def selection(message: str, state: dict, history: list, *, button: bool = False)
                      "You’ll need to meet the drive requirements and pass the employer’s selection process.",
                      (_source(_POLICY, "Placement eligibility and selection"),))
     if key and text in ("is this on campus or off campus", "on campus or off campus"):
-        return Reply(f"The published {label} figures don’t separate on-campus and off-campus hires. "
-                     "Ask the placement cell for that split for your graduating batch.", source)
+        return Reply(f"We can’t yet confirm the split between on-campus and off-campus hires for {label}.", source)
     if key and text in ("average", "average package", "what about the average", "what is the average", "what is the average package", "avg"):
         if key in ("mba", "bba"):
             return Reply(_branch_summary(key), source)
@@ -260,8 +259,10 @@ def selection(message: str, state: dict, history: list, *, button: bool = False)
         return Reply("SRU’s placement training includes **mock interviews, coding assessments and soft skills workshops**.",
                      (_source(_POLICY, "SRU placement preparation"),))
     if key and text == "internships":
-        return Reply(_internships(key) or f"I can’t verify a separate internship count for **{label}**. "
-                     "The placement cell can confirm which employers accepted students from this programme.", source)
+        if internships := _internships(key):
+            return Reply(internships + f"\n\nWould you like to see recruiters or placement training for {label}?",
+                         source, chips=("Branch recruiters", "Placement training"))
+        return Reply(f"We can’t yet confirm the internship count for **{label}**.", source)
     return None
 
 

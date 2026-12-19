@@ -54,5 +54,5 @@ async def register_lead(
         security.audit(request, "lead_create", "rate_limited_lead_day")
         raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                             detail=LEAD_DAILY_MESSAGE)
-    lead = await lead_service.create_lead(db, data)
+    lead = await lead_service.create_lead(db, lead_service.public_submission(data))
     return LeadCreatedResponse.model_validate(lead)

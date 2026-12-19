@@ -72,8 +72,8 @@ def test_a_specific_club_or_group_is_unchanged():
     tech = campus_life.answer("clubs", "tech clubs").text
     assert "Google Developers Club" in tech and "Dance Club" not in tech
     chess = campus_life.answer("clubs", "is there a chess club")
-    assert "Chess** club isn't on SR University's official list" in chess.text
-    assert "Chess** club isn't" in chess.facts         # the model keeps the honest answer first
+    assert "can’t confirm whether SR University has a **Chess** club" in chess.text
+    assert "can’t confirm whether SR University has a **Chess** club" in chess.facts         # the model keeps the honest answer first
 
 
 def test_the_settings_accept_featured_clubs():
