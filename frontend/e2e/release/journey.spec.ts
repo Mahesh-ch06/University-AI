@@ -296,3 +296,16 @@ test("placement overview follows the interview invitation and answers a CSE hiri
   await expect(page.getByText(/preferred branch/i)).toHaveCount(0);
   await expect(page.getByRole("form", {name:"Counsellor follow-up"})).toHaveCount(1);
 });
+
+test("a student can leave placement training using only suggested replies", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/?mode=widget");
+  await tap(page, /Placements & Careers/i);
+  await tap(page, /^Placement training$/i);
+  await tap(page, /^Technical skills$/i);
+  await expect(page.getByText(/RDBMS/).last()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Corporate skills", exact: true }).last()).toBeVisible();
+  await tap(page, /^Explore UG & PG programmes$/i);
+  await expect(page.getByText(/26 programmes/).last()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});

@@ -311,7 +311,7 @@ def introduction(message: str, view: str, program: str | None = None) -> str:
 _ASK_BRANCH = re.compile(r"\b(?:branch|course|program(?:me)?|stream|department|speciali[sz]ation)\b", re.I)
 
 
-def finish(text: str, message: str, program: str | None, view: str | None = None) -> str:
+def finish(text: str, message: str, program: str | None, view: str | None = None, *, history=()) -> str:
     """Keep the closing question in history, in its own paragraph for MessageBubble."""
     body = text.strip()
     question = ""
@@ -332,6 +332,19 @@ def finish(text: str, message: str, program: str | None, view: str | None = None
                   lambda m: m[0] if m[0].startswith("**") else f"**{m[0]}**", body)
     if view or not question or _ASK_BRANCH.search(question):
         question = followup(message, program)
+    recent = [h.get("text") or "" for h in history[-6:] if h.get("role") in ("assistant", "model")]
+    if view == "overview" and len(recent) >= 2 and body in recent[-2] and "Before campus drives" in recent[-1]:
+        body = ("You can explore **Campus recruiters** below to see who hires at SRU. "
+                "Choose **Top Packages** or **As per Selections** to compare the two lists.")
+        question = "Which part of campus recruitment would you like to know more about?"
+    elif view == "overview" and recent and body in recent[-1]:
+        # Keep the requested card, but address another aspect of recruitment.
+        body = ("Before campus drives, SRU helps you practise with **coding assessments** and "
+                "**mock interviews**. Each employer sets its own selection criteria.")
+        question = "What would you like to explore next?"
+    elif any(reply.endswith(question) for reply in recent):
+        # Repeating the same invitation under each statistic feels like a script.
+        return body
     return f"{body}\n\n{question}"
 
 

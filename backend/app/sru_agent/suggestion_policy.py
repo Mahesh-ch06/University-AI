@@ -311,3 +311,98 @@ def select(chips, *, message: str, answer: str, options: bool = False, shown_bef
             break
         take(chip)
     return out[:limit]
+
+
+# These are public questions with existing handlers, never applications or lead actions.
+# Use the same language as the widget. Localization runs after the final chip check.
+_OTHER_TOPICS = (
+    ("programs", "Explore UG & PG programmes"), ("life", "Student clubs"),
+    ("hostel", "Hostel facilities"), ("library", "Library timings"),
+    ("campus", "Campus tour"), ("life", "Sports facilities"),
+    ("placements", "Tell me about placements at SRU"), ("research", "SRiX facilities"),
+)
+# Only known informational rows can opt out of exact-choice behaviour. A new
+# board, form or programme picker is protected by default.
+_BROWSE_CHIP = re.compile(
+    r"(?:placement (?:training|videos)|internships|explore by branch|all placement streams|"
+    r"full placement|branch recruiters|student profile by marks|highest package by year|"
+    r"(?:technical|corporate|soft) skills|srix .+|women entrepreneurs at srix|"
+    r".*\bclubs(?: at sru)?|events(?: at sru)?|sports|hostel life|hostel facilities|"
+    r"hostel room options|mess timings|hostel in-time rules|library e-resources|wi-fi|campus tour)", re.I)
+_PUBLIC = {"placements", "hostel", "research", "academics", "campus", "faculty", "transport", "about",
+           "international", "programs"}
+
+
+def _browse_topic(message: str, active: str | None) -> str | None:
+    from . import followups
+
+    if re.search(r"\b(?:srix|startups?|tbi)\b", message, re.I):
+        return "research"
+    if re.search(r"\b(?:library|reading hall)\b", message, re.I):
+        return "library"
+    if re.search(r"\b(?:clubs?|events?|campus life|sports|fests?)\b", message, re.I):
+        return "life"
+    if re.search(r"\b(?:mess|breakfast|lunch|dinner|snacks|laundry)\b", message, re.I):
+        return "hostel"
+    if re.search(r"\b(?:cssp|technical skills|corporate skills|soft skills|branch recruiters|"
+                 r"student profile by marks|explore by branch|companies|job offers)\b", message, re.I):
+        return "placements"
+    topic = followups.topic_of(message)
+    if topic in _PUBLIC:
+        return topic
+    if active in {"cssp", "placements"} and re.fullmatch(
+            r"(?:yes(?: please)?|sure|ok(?:ay)?|(?:cse|ece|eee|civil|mechanical)(?: branch)?|"
+            r"(?:what about (?:the )?)?(?:average|highest|offers|recruiters|internships))", _norm(message)):
+        return "placements"
+    return None
+
+
+def vary_browsing(chips: list[str], *, message: str, state: dict, options: bool, cards: list,
+                  answer: str) -> tuple[list[str], list[dict]]:
+    """Keep a short, conversation-local trail of public suggestions. Never retain student input."""
+    from . import intents
+
+    if (not answer or admissions_step_open(state) or state.get("confirm_lead") or state.get("merit_step")
+            or intents.is_cancel_contact(message)
+            or (admissions_now(message) and _norm(message) != "student profile by marks")
+            or any(c.get("type") not in {"campus_guide", "video_recommendations"} for c in cards)
+            or any(_YES_NO.match(c) or _STRONG_PUSH.search(c) for c in chips)
+            or (options and (not chips or not all(_BROWSE_CHIP.fullmatch(c) for c in chips)))):
+        return chips, []
+    topic = _browse_topic(message, state.get("active_topic"))
+    if not topic:
+        return chips, []
+    trail = state.get("suggestion_trail") or []
+    if trail and trail[-1]["topic"] != topic:
+        trail = []
+    # An ECE recruiter list is a different destination from a CSE recruiter list.
+    scope = state.get("placement_program") if topic == "placements" else None
+    recent = {item for turn in trail if turn["scope"] == scope for item in turn["shown"]}
+    last_seen = {item: i for i, turn in enumerate(trail) for item in turn["shown"]}
+    current = _norm(message)
+    used = {turn["tap"] for turn in trail if turn["scope"] == scope} | {current}
+    eligible = [c for c in chips if _norm(c) not in used]
+    result = [c for c in eligible if _norm(c) not in recent][:MAX_CHIPS]
+    if trail and (len(trail) >= 2 or (chips and not result)):
+        # Keep a route within the subject. Prefer a new question, then the
+        # least recently offered choice they haven't already selected.
+        if not result and not (scope and eligible) and topic == "placements" and state.get("active_topic") == "placements":
+            for prompt in ("Highest package by year", "Placement training", "How many recruiters?"):
+                if _norm(prompt) not in recent | used and not subject_words(prompt) <= subject_words(message):
+                    result = [prompt]
+                    break
+        if not result and eligible:
+            result = [min(eligible, key=lambda c: last_seen.get(_norm(c), -1))]
+        result = result[:MAX_CHIPS - 1]
+        # Rotate even on long visits. Never exhaust the menu or turn an
+        # informational detour into an admissions action.
+        alternatives = sorted(_OTHER_TOPICS, key=lambda pair: last_seen.get(_norm(pair[1]), -1))
+        for other, prompt in alternatives:
+            if other == topic or _norm(prompt) in used or prompt in result:
+                continue
+            result.append(prompt)
+            if len(result) >= 3 or (len(result) == 2 and not eligible):
+                break
+    turn = {"topic": topic, "scope": scope, "shown": [_norm(c) for c in result],
+            "tap": current if current in last_seen else None}
+    return result, [*trail[-3:], turn]

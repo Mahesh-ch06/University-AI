@@ -230,9 +230,31 @@ _BRANCH_OVERVIEW = re.compile(
     rf"(?:(?:tell me|can you tell me|give me|show me|what|how|i want to know) )?(?:(?:about|are|is) )?(?:the )?"
     rf"(?:{_BRANCH_NAME} placements?|placements? (?:in|for|of) {_BRANCH_NAME})(?: at sru)?"
 )
+_CORE = re.compile(r"(?:how many (?:in )?|what about )?(?:cse core|core cse)(?: only)?")
 
 
-def read(message: str, state: dict, *, previous: str = "") -> Answer | None:
+def with_context(report: Answer, message: str, state: dict, history: list) -> Answer:
+    """Refine only an already recognised programme answer using the last assistant turn."""
+    key = report.program
+    if not key or state.get("active_topic") != "placements" or not history:
+        return report
+    if history[-1].get("role") not in ("assistant", "model"):
+        return report
+    previous = history[-1].get("text") or ""
+    text = " ".join(re.findall(r"\w+", message.casefold()))
+    if ("students were placed" in previous or "distinct students placed" in previous) and (
+            _SHORT_SWITCH.fullmatch(text) or _CORE.fullmatch(text)):
+        return _outcome(key, "CSE" if _CORE.fullmatch(text) else None, "number of distinct students placed")
+    if (_BRANCH_OVERVIEW.fullmatch(text) and state.get("placement_program") == key
+            and (intro := _recruiter_summary(key)) and intro in previous
+            and (internships := placements._internships(key))):
+        return Answer(Reply(internships + "\n\n" + placements.PREP_QUESTION,
+                            (_source(placements._PRESENTATION, "Internships by school · 2026"),),
+                            chips=(TRAINING, PROFILE, STREAMS)), key)
+    return report
+
+
+def read(message: str, state: dict) -> Answer | None:
     """Restricted to public information. Leave actions, mixed intents and other years to the normal router."""
     if len(message) > 200 or re.search(r"[@₹]|https?://", message, re.I):
         return None
@@ -260,9 +282,7 @@ def read(message: str, state: dict, *, previous: str = "") -> Answer | None:
     if active and text in ("choose another branch", "explore by branch"):
         return Answer(Reply(placements.BRANCH_QUESTION, chips=tuple(placements.branch_options())))
     switch = active and _SHORT_SWITCH.fullmatch(text)
-    if active and re.fullmatch(r"(?:how many (?:in )?|what about )?(?:cse core|core cse)(?: only)?", text):
-        if "students were placed" in previous or "distinct students placed" in previous:
-            return _outcome("btech_cse", "CSE", "number of distinct students placed")
+    if active and _CORE.fullmatch(text):
         return _branch("btech_cse", "profile", "CSE")
     if not _PLACEMENT.search(text) and not (active and (switch or text == PROFILE.lower() or _SPECIALISATION.search(message)
            or re.fullmatch(r"(?:cse|ece|eee|civil|mechanical|mech|mba|bba|mca|agriculture) branch", text))):
@@ -321,8 +341,6 @@ def read(message: str, state: dict, *, previous: str = "") -> Answer | None:
         if not focus:
             return None
     if switch:
-        if "students were placed" in previous or "distinct students placed" in previous:
-            return _outcome(key, None, "number of distinct students placed")
         return _branch(key, "overview")
     if key == "btech_cse" and re.search(r"\b(?:core cse|cse core)\b", text):
         focus = "CSE"
