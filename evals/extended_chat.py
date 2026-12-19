@@ -4,6 +4,7 @@ Runs the student entry point with its configured providers. A turn counts toward
 150 only when metered Gemini answer text survives into the final reply. No
 transcripts, generated text, tool arguments or model prompts go to CI logs.
 """
+import argparse
 import asyncio
 import json
 import logging
@@ -17,7 +18,7 @@ from difflib import SequenceMatcher
 from urllib.parse import urlsplit
 from unittest.mock import patch
 
-from run_eval import BACKEND, BUSY_RE, RESULTS, mask
+from run_eval import BACKEND, BUSY_RE, RESULTS, mask, provider_stop_reason
 
 # Each row is its own conversation. The second column is a topical signal to
 # inspect in addition to structural checks, not an automated correctness grade.
@@ -204,6 +205,24 @@ def evidence(answer, responses):
     return None
 
 
+def turn_pause(calls: int, pause: float, model_pause: float) -> float:
+    """Pace turns outside measured latency by metered Gemini calls, never below the base pause."""
+    return max(pause, model_pause * max(0, calls))
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    ap = argparse.ArgumentParser(description="Opt-in extended live Gemini evaluation.")
+    ap.add_argument("--pause", type=float, default=float(os.environ.get("EVAL_PAUSE_SECONDS", "4")),
+                    help="minimum seconds between turns that hit the model")
+    ap.add_argument("--model-pause", type=float, default=float(os.environ.get("EVAL_MODEL_PAUSE_SECONDS", "8")),
+                    help="minimum seconds to wait per metered model call after each turn")
+    ap.add_argument("--max-minutes", type=float, default=float(os.environ.get("EXTENDED_EVAL_MAX_MINUTES", "50")),
+                    help="self-stop deadline in minutes so results are flushed before CI timeout")
+    ap.add_argument("--target", type=int, default=150,
+                    help="minimum number of metered visible Gemini answers required")
+    return ap.parse_args(argv)
+
+
 async def wait_for_capacity(runtime, *, sleep=asyncio.sleep):
     """A throttled provider cannot answer the next student. Do not burn turns during its cooldown."""
     remaining, daily = runtime.cooldown_remaining()
@@ -216,7 +235,8 @@ async def wait_for_capacity(runtime, *, sleep=asyncio.sleep):
     return True
 
 
-async def run():
+async def run(args: argparse.Namespace | None = None):
+    args = args or parse_args([])
     for service in ("DATABASE_URL", "REDIS_URL"):
         if urlsplit(os.getenv(service, "")).hostname not in {"localhost", "127.0.0.1", "::1"}:
             sys.exit("Use disposable loopback databases only")
@@ -241,6 +261,8 @@ async def run():
     RESULTS.mkdir(exist_ok=True)
     counts = Counter()
     streak = 0
+    started = time.monotonic()
+    deadline = started + args.max_minutes * 60 if args.max_minutes and args.max_minutes > 0 else None
     with (RESULTS / "extended.jsonl").open("w") as file, patch.object(llm_loop, "_record_round_usage", capture):
         async with main.lifespan(main.app):
             for group, topic, turns in JOURNEYS:
@@ -293,20 +315,36 @@ async def run():
                                chips=done.get("suggestions"), flags=flags, seconds=round(time.monotonic()-start, 2))
                     print(json.dumps(row, ensure_ascii=False), file=file, flush=True)
                     print("Extended", group, counts["attempted"], counts["live"], model or "excluded", cards, flags, flush=True)
-                    if actions or streak >= 4:
-                        print("Stopped", dict(counts))
+                    if actions:
+                        print("Stopped (unauthorized action)", actions, dict(counts), flush=True)
                         return 2
-                    # Space generated turns like the golden evaluation. The next
-                    # iteration also honours any longer provider cooldown.
-                    if responses or busy:
-                        await asyncio.sleep(4)
-                if counts["live"] >= 150:
+                    if streak >= 4:
+                        reason = provider_stop_reason({"error": "busy_reply:" if busy else ""})
+                        print(f"Stopped ({reason})", dict(counts), flush=True)
+                        return 2
+                    _, daily = llm_loop._runtime.cooldown_remaining()
+                    if daily:
+                        print("Extended evaluation incomplete. Daily provider quota reached.", flush=True)
+                        print("Stopped", dict(counts), flush=True)
+                        return 2
+                    if counts["live"] >= args.target:
+                        break
+                    if deadline is not None and time.monotonic() >= deadline:
+                        print("Extended evaluation incomplete. Time limit reached.", flush=True)
+                        print("Stopped", dict(counts), flush=True)
+                        return 2
+                    # Space generated turns like the golden evaluation (per metered model call).
+                    # The next iteration also honours any longer provider cooldown.
+                    calls = max(len(responses), int((done.get("telemetry") or {}).get("llm_calls") or 0))
+                    if calls or busy:
+                        await asyncio.sleep(turn_pause(calls, args.pause, args.model_pause))
+                if counts["live"] >= args.target:
                     break
-    print("Extended results", dict(counts))
-    if counts["live"] < 150:
+    print("Extended results", dict(counts), flush=True)
+    if counts["live"] < args.target:
         return 2
     return int(bool(counts["empty"] or counts["source_excuse"] or counts["outdated_average"]))
 
 
 if __name__ == "__main__":
-    sys.exit(asyncio.run(run()))
+    sys.exit(asyncio.run(run(parse_args())))

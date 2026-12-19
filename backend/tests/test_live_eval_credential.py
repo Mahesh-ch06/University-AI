@@ -35,3 +35,19 @@ async def test_extended_eval_respects_throttle_and_stops_on_daily_quota(monkeypa
     runtime.rate_limited(daily=True)
     assert not await wait(runtime, sleep=sleep)
     sleep.assert_awaited_once()
+
+
+def test_extended_eval_paces_by_metered_calls_and_has_safe_defaults(monkeypatch):
+    directory = Path(__file__).resolve().parents[2] / "evals"
+    monkeypatch.syspath_prepend(str(directory))
+    ns = runpy.run_path(str(directory / "extended_chat.py"))
+    pause = ns["turn_pause"]
+    assert pause(0, 4, 8) == 4
+    assert pause(1, 4, 8) == 8
+    assert pause(3, 4, 8) == 24
+    assert pause(2, 5, 0) == 5
+    args = ns["parse_args"]([])
+    assert args.pause == 4
+    assert args.model_pause == 8
+    assert args.max_minutes == 50
+    assert args.target == 150

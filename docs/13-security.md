@@ -52,7 +52,7 @@ This document defines the production security standards, defense-in-depth archit
 ## Secret Management & Rotation Policy
 1. **Never Commit Secrets**: Environment variables (`.env`, credentials) are strictly ignored in `.gitignore`.
 2. **Historical Commits Advisory**: Any secrets that were historically present in git commit `51f8a99` must be rotated immediately in hosting provider configuration dashboards (Render, Neon, Vercel).
-3. **Environment Isolation**: Production environments must provide independent, high-entropy secrets for `ADMIN_API_KEY`, `DATABASE_URL`, and `GEMINI_API_KEYS`.
+3. **Environment Isolation**: Production environments must provide independent, high-entropy secrets for `ADMIN_API_KEY`, `DATABASE_URL`, and `GEMINI_API_KEY`.
 
 
 ---

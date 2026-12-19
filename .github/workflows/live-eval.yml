@@ -158,10 +158,16 @@ jobs:
 
       # Extended run is opt-in on internal PRs. Only metered visible Gemini answers count.
       - name: Review at least 150 generated student answers
+        id: extended
         if: ${{ !cancelled() && github.event_name == 'pull_request' && contains(github.event.pull_request.title, '[extended QA]') && (steps.eval.outputs.code == '0' || steps.eval.outputs.code == '1') }}
         # The opt-in run can span several one-minute quota windows.
         timeout-minutes: 55
-        run: python -u evals/extended_chat.py
+        run: |
+          set +e
+          python -u evals/extended_chat.py --pause 4 --model-pause 8 --max-minutes 50
+          code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          exit $code
 
       - name: Summary
         if: always()
@@ -191,6 +197,13 @@ jobs:
             2) echo "Result: INCOMPLETE: the run stopped early (quota or the ${EVAL_MAX_MINUTES}-minute limit; the reason is above). Not passed." >> "$GITHUB_STEP_SUMMARY" ;;
             3) echo "Result: SKIPPED: no model key. Not passed." >> "$GITHUB_STEP_SUMMARY" ;;
             124|137) echo "Result: STUCK: the agent stopped responding (event loop blocked) and the run was stopped; the thread stacks at the end of the eval step's log show where. Not passed." >> "$GITHUB_STEP_SUMMARY" ;;
+          esac
+          case "${{ steps.extended.outputs.code }}" in
+            0) echo "Extended QA (150+ generated answers): PASSED." >> "$GITHUB_STEP_SUMMARY" ;;
+            1) echo "Extended QA (150+ generated answers): FAILED (answer quality check failed)." >> "$GITHUB_STEP_SUMMARY" ;;
+            2) echo "Extended QA (150+ generated answers): INCOMPLETE (provider quota, consecutive outage, unauthorized action, or time limit). Not passed." >> "$GITHUB_STEP_SUMMARY" ;;
+            "") ;;
+            *) echo "Extended QA (150+ generated answers): FAILED (exit ${{ steps.extended.outputs.code }})." >> "$GITHUB_STEP_SUMMARY" ;;
           esac
 
       - name: Keep the results
