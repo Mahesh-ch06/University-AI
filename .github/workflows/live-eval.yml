@@ -104,7 +104,6 @@ jobs:
       REDIS_URL: redis://localhost:6379/0
       ADMIN_API_KEY: ci-admin-key-not-for-production
       AUTO_CREATE_SCHEMA: "true"
-      GEMINI_API_KEY: ${{ secrets.GEMINI_EVAL_API_KEY }}
       EVAL_MIN_PASS: ${{ vars.EVAL_MIN_PASS }}
       # The eval stops itself here (INCOMPLETE, exit 2, results kept), well before timeout-minutes cancels the job.
       EVAL_MAX_MINUTES: "25"
@@ -132,6 +131,11 @@ jobs:
         working-directory: backend
         run: pip install -r requirements.txt
 
+      - name: Bind one test credential
+        env:
+          GEMINI_EVAL_API_KEY: ${{ secrets.GEMINI_EVAL_API_KEY }}
+        run: python evals/prepare_live_key.py
+
       - name: Initialize database schema
         working-directory: backend
         run: python -m alembic upgrade head
@@ -154,7 +158,7 @@ jobs:
 
       # Extended run is opt-in on internal PRs. Only metered visible Gemini answers count.
       - name: Review at least 150 generated student answers
-        if: ${{ !cancelled() && github.event_name == 'pull_request' && contains(github.event.pull_request.title, '[extended QA]') && steps.eval.outputs.code != '2' }}
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && contains(github.event.pull_request.title, '[extended QA]') && (steps.eval.outputs.code == '0' || steps.eval.outputs.code == '1') }}
         timeout-minutes: 32
         run: python -u evals/extended_chat.py
 

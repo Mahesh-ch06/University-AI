@@ -1,6 +1,7 @@
 """Tests for in-process LRU cache in GeminiEmbeddingProvider."""
 
 import pytest
+import httpx
 from unittest.mock import AsyncMock, MagicMock, patch
 from app.providers.embedding_gemini import GeminiEmbeddingProvider
 
@@ -36,16 +37,17 @@ async def test_embed_single_lru_cache_hit():
 
 
 @pytest.mark.asyncio
-async def test_embed_single_item_batch_uses_cache():
-    """Verify that single-item embed([text]) also benefits from the query cache."""
+async def test_one_document_does_not_reuse_or_replace_a_query_embedding():
+    """The same text has different retrieval tasks when indexing and searching."""
+    response = httpx.Response(200, json={"embeddings": [{"values": [0.7, 0.8]}]},
+                              request=httpx.Request("POST", "https://example.invalid"))
     provider = GeminiEmbeddingProvider(api_key="test-api-key")
-
-    # Prime cache manually
-    provider._set_cached_embedding("placement stats", [0.5, 0.6])
-
-    with patch.object(provider._client, "post", new_callable=AsyncMock) as mock_post:
-        result = await provider.embed(["placement stats"])
-        assert result == [[0.5, 0.6]]
-        mock_post.assert_not_called()
-
-    await provider.close()
+    try:
+        provider._set_cached_embedding("placement stats", [0.5, 0.6])
+        with patch.object(provider._client, "post", new_callable=AsyncMock, return_value=response) as post:
+            assert await provider.embed(["placement stats"]) == [[0.7, 0.8]]
+            assert await provider.embed_single("placement stats") == [0.5, 0.6]
+            post.assert_awaited_once()
+            assert post.await_args.kwargs["json"]["requests"][0]["taskType"] == "RETRIEVAL_DOCUMENT"
+    finally:
+        await provider.close()

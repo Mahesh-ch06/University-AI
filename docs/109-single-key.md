@@ -2,7 +2,7 @@
 
 Set `GEMINI_API_KEY` to one server-side secret. Chat, the tool-calling agent, embeddings, live evaluation and catalogue generation use that setting. The application ignores legacy plural and Google aliases. A list in the canonical field fails validation. OpenRouter has its own settings.
 
-The current GitHub Actions workflow maps one repository secret named `GEMINI_EVAL_API_KEY` to `GEMINI_API_KEY`. The repository secret name is a binding only. Configure the same approved value in both places. Never provide the credential as a Vite variable, workflow argument or log entry. Budget for evaluation traffic and use trusted branches only.
+The GitHub Actions workflow uses a dedicated testing secret named `GEMINI_EVAL_API_KEY`. Set it to one approved test key. For older comma-separated test secrets, `evals/prepare_live_key.py` selects and masks only the primary value before database setup, then sets `GEMINI_API_KEY` for the remaining steps. An invalid primary fails setup. No fallback keys are used. The application still rejects lists. Never provide the credential as a Vite variable, workflow argument or log entry. Budget for evaluation traffic and use trusted branches only.
 
 Keep the existing model settings. The client enforces a timeout, bounds concurrency, retries transient errors with jitter and backs off after daily quota exhaustion. An unavailable provider can return a deterministic answer. Such answers do not count towards the live generation minimum. A partial stream must never replay from the beginning.
 
