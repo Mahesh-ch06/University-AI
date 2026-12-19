@@ -3770,6 +3770,11 @@ async def _run_turn(
                 else:
                     focus = f" **{short}**" if short else ""
                     lead = f"Before I give you the{focus} fee, let's check your eligibility for a scholarship or concession."
+                if (step["state"].get("waiting_for") == "board"
+                        and re.search(r"\b(?:SBTET|lateral entry|polytechnic)\b", last_reply, re.I)):
+                    lead = ("This scholarship check uses **Intermediate (10+2)** results. "
+                            "For diploma lateral entry, ask Admissions to confirm the applicable concession. "
+                            "Continue below only if you want to check the 10+2 route.")
                 body = _FEE_STEP_OPENER.sub("", step["text"]).strip()
                 if not fee_prog and "branch" in step["text"]:
                     body = "Which B.Tech branch are you interested in?"

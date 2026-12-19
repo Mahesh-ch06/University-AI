@@ -285,6 +285,26 @@ def _placement_detail(text: str, roman: str) -> Reply | None:
             chips=_PLACEMENT_ELIG_CHIPS,
         )
 
+    if (re.search(r"\bcrt\b", text) and "attendance" in text and not (has_admission_or_fee or has_backlog_ctx)
+            and (threshold := re.search(r"Minimum \*\*(\d+%) attendance", " ".join(
+                quick_facts._lines(CAREER_POLICY, "university-mandated job-ready training"))))):
+        return Reply(f"SRU requires **{threshold[1]} CRT attendance** for campus drives. "
+                     "Check your training record and registration with CSSP.",
+                     (_source(CAREER_POLICY, "Recruitment training attendance"),), chips=_PLACEMENT_ELIG_CHIPS)
+    if has_placement_ctx and not (has_admission_or_fee or has_backlog_ctx):
+        if (re.search(r"\d\s*(?:%|percent\b)", text)
+                and re.search(r"\b(?:participate|eligible|attend|sit for|enough|get placed|apply for)\b", text)
+                and not re.search(r"\b(?:attendance|crt|offers?|salary|placement rate|students placed|package)\b", text)
+                and (rule := _placement_rule())):
+            return Reply("A percentage alone doesn’t establish placement eligibility. Check your official CGPA "
+                         "or ask CSSP which conversion applies. " + rule +
+                         " Check the recruiter’s criteria, training attendance and CJAC registration as well.",
+                         (_source(CAREER_POLICY, "Placement eligibility"),), chips=_PLACEMENT_ELIG_CHIPS)
+        if re.search(r"\b(?:low cgpa|cgpa is low|improve my (?:cgpa|placement chances))\b", text) and (rule := _placement_rule()):
+            return Reply("Prioritise clearing outstanding subjects and improving grades in high-credit courses. "
+                         "Practise aptitude questions, build a project you can explain and ask CSSP about "
+                         "mock interviews and upcoming drives. " + rule,
+                         (_source(CAREER_POLICY, "Placement eligibility"),), chips=_PLACEMENT_ELIG_CHIPS)
     if has_placement_ctx and has_elig_ctx and not has_admission_or_fee and not re.search(
         r"\b(?:package|salary|highest|average|offer|compare|recruiters?\s+list|companies\s+list)\b", text, re.I
     ) and re.search(r"\b(?:eligibility\s+criteria|placement\s+eligibility|eligible\s+for\s+(?:campus\s+)?placements?)\b", text, re.I):

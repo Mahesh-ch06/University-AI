@@ -460,6 +460,14 @@ def without_award_rates(message: str) -> str:
     return _AWARD_RATE.sub(" ", message)
 
 
+_DRIVE_CONTEXT = re.compile(
+    r"\b(?:plac(?:e)?ments?|placed|campus interviews?|drives?|recruiters?|recruitment|backlogs?|"
+    r"arrears?|crt|cjac|placement training|attendance)\b", re.I)
+_SCHOOL_OR_ADMISSION = re.compile(
+    r"\b(?:10\s*\+\s*2|12th|class\s*(?:12|xii)|inter(?:mediate)?|board|cbse|icse|tsbie|bieap|"
+    r"admissions?|scholarships?|tuition|fees?)\b", re.I)
+
+
 def parse_details(message: str) -> dict:
     """Everything fee-relevant the student typed in this one message."""
     low = (message or "").lower()
@@ -703,6 +711,11 @@ def parse_details(message: str) -> dict:
         has_concrete_score = bool(out.get("eapcet_rank") or out.get("jee_percentile"))
         if not is_broad and not has_concrete_score:
             out["counsellor_triggered"] = True
+    # Filter before any caller (marks sync, applicant memory or fee intake)
+    # can persist a drive cutoff, training attendance or converted college CGPA.
+    if _DRIVE_CONTEXT.search(low) and not _SCHOOL_OR_ADMISSION.search(low):
+        for field in ("percent", "raw_marks", "max_marks", "degree_percent", "cgpa"):
+            out.pop(field, None)
     if re.search(r"\b(?:diploma|polytechnic)\b", low) and not re.search(r"\b(?:intermediate|inter|12th|10\+2)\b", low):
         # A diploma result cannot be used as Intermediate marks for a scholarship.
         for field in ("percent", "raw_marks", "max_marks"):

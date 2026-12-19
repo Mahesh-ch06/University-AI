@@ -209,6 +209,15 @@ def _training(text: str, active: bool) -> Answer | None:
                     r"placement (?:training|preparation)|cssp training", text):
         return Answer(training_intro(), topic="cssp")
     elif active or "cssp" in text:
+        if re.fullmatch(r"(?:what (?:is |are )?(?:the )?)?(?:primary objective of cssp|"
+                        r"(?:three|3) (?:major )?aspects of (?:student )?personality development)", text):
+            body = ("**CSSP** helps students prepare for recruitment through **soft skills**, "
+                    "**corporate aptitude** and **technical skills**. Which area would you like to practise?")
+            return Answer(Reply(body, _pages(4), chips=("Technical skills", "Corporate skills", "Soft skills")), topic="cssp")
+        if re.fullmatch(r"(?:(?:what|which) )?(?:programming )?languages (?:are )?covered in (?:technical|cssp) training", text):
+            return Answer(Reply("CSSP lists **Python**, from basics to advanced practice. Training also covers "
+                                "algorithms, object-oriented programming and relational databases.",
+                                _pages(4), chips=("Technical skills", "Corporate skills")), topic="cssp")
         if not re.fullmatch(r"(?:what |tell me about )?(?:cssp )?(?:technical|corporate|soft) skills"
                             r"(?: will it provide| does cssp teach)?", text):
             return None
@@ -285,6 +294,8 @@ def read(message: str, state: dict) -> Answer | None:
                     r"internship role breakdowns? for (?:b tech )?cse 2027", text):
         return Answer(Reply("We don’t have a confirmed update from SR University on the 2027 CSE training "
                             "schedule or internship roles yet.", chips=("CSE placements", TRAINING)), "btech_cse")
+    if placements.university_overview(message):
+        return None
     if _EXCLUDE.search(text) or re.search(r"\b20(?!26\b|27\b)\d\d\b", text):
         return None
     if re.fullmatch(r"(?:who|which (?:cell|team|department)) (?:is responsible for|handles|coordinates|manages|"
@@ -294,6 +305,7 @@ def read(message: str, state: dict) -> Answer | None:
             return Answer(Reply(policy[0] + "\n\n" + placements.PREP_QUESTION,
                                 (_source(placements._POLICY, "Placement coordination at SRU"),),
                                 chips=(TRAINING, "Internships", STREAMS)))
+    text = re.sub(r"^(?:center|centre) for student services and placements(?: cssp)?$", "cssp", text)
     if answer := _incubator(text, topic == "srix") or _training(text, topic in {"cssp", "placements"}):
         return answer
     if "bridging classrooms with boardrooms" in text or text == "placement brochure logos":
@@ -341,6 +353,8 @@ def read(message: str, state: dict) -> Answer | None:
             return Answer(Reply("SRU lists AI & ML in both CSE and ECE. Which stream should I show?",
                                 _pages(5, 6), chips=("CSE AI & ML placements", "ECE AI & ML placements")))
         key = "btech_ece" if re.search(r"\b(?:ece|electronics)\b", text) else "btech_cse"
+    if active and special and key and re.fullmatch(r"(?:cyber ?security|data science|ai (?:and )?ml|aiml|vlsi) (?:cse|ece) table", text):
+        text += " academic profile"
     if special and not re.search(r"\b(?:placements?|students?|profile|recruiters?)\b", text):
         if not (active and re.fullmatch(r"(?:b tech )?(?:cse |ece )?(?:aiml|ai (?:and )?ml|vlsi|cyber ?security|data science)", text)):
             return None
@@ -375,6 +389,17 @@ def read(message: str, state: dict) -> Answer | None:
     if key == "btech_cse" and re.search(r"\b(?:core cse|cse core)\b", text):
         focus = "CSE"
     asking_count = re.search(r"\b(?:how many|number|count|headcount|total)\b", text)
+    # Questions about rows in the brochure describe an academic group.
+    # An explicit hiring outcome must still pass through the separate guard below.
+    if (asking_count and re.search(r"\bstudents?\b", text)
+            and re.search(r"\b(?:mentioned|listed|shown|profile|table)\b", text)
+            and not re.search(r"\b(?:placed|hired|selected|jobs?|salary|median|offers?|rate|percentage|recruiters?|companies)\b", text)
+            and set(text.split()) <= set("""
+                how many what is the number of total are were students student mentioned listed shown in
+                placement statistics report brochure table profile for cse ece eee civil mechanical engineering
+                mca mba bba agriculture b tech 2026 2027 27
+            """.split())):
+        return _branch(key, "profile", focus)
     if (re.search(r"\b(?:placed|hired|placement rate|placement percentage|median|selected|got jobs?)\b", text)
             or (asking_count and re.search(r"\bplacements?\b", text)
                 and not re.search(r"\b(?:recruiters?|companies|offers?|students? in the profile)\b", text))):

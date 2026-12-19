@@ -72,6 +72,15 @@ def _engineering(q: str, area: str) -> Guide | None:
                       "ROS (Robot Operating System) and collaborative robot safety.")
         return _course(_ME, intro + "\n\nWhich part would you like to explore?",
                        ("Mechanical course details", "Eligibility criteria", "Scholarship slabs", "Mechanical placements"))
+    if re.fullmatch(r"how many btech speciali[sz]ations (?:are available|does sru offer)", q):
+        programs = fees.load_data()["programs"]
+        counts = {fees.short_name(key): len(fees.specialisations(key)) for key in programs
+                  if key.startswith("btech_") and key != "btech_iep" and fees.specialisations(key)}
+        return Guide("engineering", Reply(
+            f"SRU lists **{sum(counts.values())} specialisation options** across these B.Tech branches. "
+            "A track offered by two branches counts once in each.\n\n"
+            + "\n".join(f"- {name} · {count}" for name, count in counts.items()),
+            (_policy(),), chips=("B.Tech courses", "B.Tech CSE courses", "B.Tech ECE courses")))
     if q in {"me mechanical engineering", "mechanical course details", "btech mechanical engineering course details"}:
         return _course(_ME, "**B.Tech Mechanical Engineering** covers machine design, manufacturing and heat transfer. "
                        "Do you prefer building robots or improving production processes?",
@@ -161,6 +170,21 @@ def _computing(q: str) -> Guide | None:
     if re.fullmatch(r"bca (?:with )?cloud computing(?: course)?(?: details)?", q):
         return _course("bca", "**Cloud Computing** is a subject in SRU’s three-year BCA, alongside programming, "
                        "databases and web development. The current degree title is **BCA**.")
+    if q in {"bca careers", "career options after bca"}:
+        return _course("bca", "BCA subjects include Java, web programming and databases. "
+                       "You could explore junior developer, web developer or database support roles. "
+                       "Which area interests you most?", ("BCA course details", "Placement training"))
+    if (re.search(r"\b(?:bachelor of computer applications|bca)\b", q)
+            and set(q.split()) <= set("please tell me about give show explain the bachelor of computer applications "
+                                      "bca course and details placements placement eligibility criteria".split())
+            and "placement" in q and "eligibility" in q and ("course" in q or "details" in q or "and" in q)):
+        return Guide("bca", Reply(
+            "**BCA** covers programming, databases, web development and cloud computing.\n\n"
+            + eligibility.rule_text("bca", invite_check=False)
+            + "\n\n**Placements**\nCSSP offers aptitude practice, technical training and interview preparation. "
+              "Each employer sets its own selection criteria. Would you like to explore BCA careers?",
+            (_policy(), _CURRICULUM, _source("05_career_and_placement_policy.md", "Placement preparation")),
+            chips=("BCA careers", "Placement training")))
     if q in {"mca", "mca subjects", "mca course details"}:
         return _course("mca", "SRU’s **two-year MCA** covers advanced data structures, databases, software "
                        "engineering, AI and cloud computing. R23 includes a full-semester major project.",

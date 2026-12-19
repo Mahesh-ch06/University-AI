@@ -32,7 +32,9 @@ The public leads endpoint discards queue-specific metadata. Only confirmed in-ch
 
 ## Conversation audit
 
-The review covered all 334 messages of the supplied transcript and a separate Mechanical Engineering journey. The transcript remains outside the repository. For a local replay, the same 167 student turns ran in order with a synthetic profile and scripted provider. The merged starting point made 126 scripted calls. The revised local replay made 87, including zero for the last 32 turns. These figures describe routing, not production latency or factual accuracy. The live evaluation uses the repository’s separate golden set.
+The expanded December review covered **400+ messages** (444 total, with 222 student questions and 222 replies). A local replay of the 222 questions used a synthetic profile, disabled lead writes and a scripted model. The transcript and the individual review notes remain outside the repository. This exercise checks routing. It cannot certify the answers a live model would generate.
+
+An earlier review also covered a separate Mechanical Engineering journey. Its original replay ran 167 student turns in order with a synthetic profile and scripted provider. The merged starting point made 126 scripted calls. The revised local replay made 87, including zero for the last 32 turns. These figures describe routing, not production latency or factual accuracy. The live evaluation uses the repository’s separate golden set.
 
 | Student turn | Behaviour |
 | --- | --- |
@@ -52,6 +54,13 @@ The supplied extract agrees with all ten academic tables and seven recruiter gro
 ### Visit requests
 
 A standalone typed request to book or schedule a campus visit shows the verified admissions contact card. It cannot reserve a slot, initiate a callback or collect a number by itself. A supplied date, contact details, a cancellation or a second question still goes to the corresponding existing flow. The student can explicitly request a callback separately.
+
+## Follow-up checks for 20 December 2026
+
+- A drive cutoff, recruiter score or CRT attendance percentage is separate from an admission result. The shared details parser filters drive-only scores before profile or fee intake can save them. Explicit school results and ordinary answers to a marks question still use the fee engine.
+- University-wide reports and single statistics can follow a branch enquiry. Keep the student’s programme for later and omit it from the university-wide answer. A branch question still needs its own evidence. The CSSP answer must distinguish academic table counts from hiring outcomes.
+- The school scholarship flow explains the switch from a diploma discussion to a 10+2 check. It does not apply a school scholarship to lateral entry.
+- Run `tests/test_placement_context_december.py` with the existing placement and study suites. The browser release journey checks that Reset Chat keeps the local contact, changes the session and drops the old placement branch. Repeating the same consent payload must leave a single staff task in the disposable database.
 
 ## Verification and release
 

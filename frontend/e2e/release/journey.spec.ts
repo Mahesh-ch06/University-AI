@@ -227,18 +227,56 @@ test("anonymous programme overview stays public and the next placement tap remem
   await expect(page.getByText(/fact\.placements|attribute it/)).toHaveCount(0);
 });
 
+test("New Chat rotates the session and drops M.Tech placement context while retaining local contact", async ({ page }) => {
+  await page.goto("/?mode=widget");
+  await say(page, "take my number");
+  const form = page.getByRole("region", { name: "Student details" });
+  await form.getByLabel("Mobile Number").fill("9000012389");
+  await form.getByRole("button", { name: "Save number" }).click();
+  await expect(page.getByText("Mobile number saved.")).toBeVisible();
+
+  const nextStream = () => page.waitForRequest(req => req.method() === "POST" && req.url().endsWith("/agent/stream"));
+  const previous = nextStream();
+  await say(page, "M.Tech placements");
+  const previousSession = (await previous).postDataJSON().session_id;
+  await expect(page.getByText(/M.Tech/).last()).toBeVisible();
+  await expect(page.getByRole("textbox", { name: /Ask anything|Ask SRU Buddy/ }).first()).toBeEnabled();
+  await page.getByRole("button", { name: "Reset Chat", exact: true }).click();
+  await expect(page.getByText(/M.Tech/)).toHaveCount(0);
+  const contact = await page.evaluate(() => JSON.parse(localStorage.getItem("sru_student_lead") || "{}"));
+  expect(contact.phone).toBe("9000012389");
+  const fresh = nextStream();
+  await say(page, "How are placements at SRU?");
+  const request = (await fresh).postDataJSON();
+  expect(request.session_id).toBeTruthy();
+  expect(request.session_id).not.toBe(previousSession);
+  await expect(page.locator(".placement-guide dd")).toHaveText(["₹51 LPA", "₹8–8.5 LPA", "1,300+", "3,500+", "150+"]);
+  await expect(page.getByText(/M.Tech/)).toHaveCount(0);
+  await expect(page.getByText(/how SRU helps you prepare for interviews/)).toBeVisible();
+});
+
 test("consented university question reaches the staff queue and is resolved", async ({ page }) => {
   await page.goto("/?mode=widget");
   await say(page, "What documents should I bring for a campus visit?");
   const form = page.getByRole("form", { name: "Counsellor follow-up" });
   await form.getByLabel("Your name").fill("Asha Verma");
   await form.getByLabel("Mobile number").fill("9000012378");
+  const submission = page.waitForRequest(req => req.method() === "POST" && req.url().endsWith("/agent/stream")
+    && req.postDataJSON().counsellor_update?.consent === true);
   await form.getByRole("button", { name: "Request a call" }).click();
   await expect(page.getByText(/A counsellor will call you/).first()).toBeVisible();
+  // Repeat the exact submission after the first write, as if the receipt had been lost.
+  const sent = await submission;
+  const api = "http://127.0.0.1:" + (process.env.E2E_API_PORT || 8099);
+  expect(new URL(sent.url()).origin).toBe(api);
+  const retry = await page.request.post(sent.url(), { data: sent.postDataJSON(), maxRedirects: 0 });
+  expect(retry.ok()).toBeTruthy();
+  expect(await retry.text()).toContain("No additional call was requested");
   await page.evaluate(key => sessionStorage.setItem("university_ai_admin_key", key), process.env.SRU_RELEASE_TEST_KEY!);
   await page.goto("/?tab=follow-ups#sru-ops-9f4a7c2e");
   const panel = page.getByRole("region", { name: "Counsellor follow-ups" });
   const task = panel.getByRole("article").filter({ hasText: "9000012378" });
+  await expect(task).toHaveCount(1);
   await expect(task).toContainText("Asha Verma");
   const counts = panel.getByRole("row").filter({ hasText: "Campus visits" });
   await expect(counts.locator("td").nth(1)).toHaveText(/[1-9]/);
