@@ -159,7 +159,8 @@ jobs:
       # Extended run is opt-in on internal PRs. Only metered visible Gemini answers count.
       - name: Review at least 150 generated student answers
         if: ${{ !cancelled() && github.event_name == 'pull_request' && contains(github.event.pull_request.title, '[extended QA]') && (steps.eval.outputs.code == '0' || steps.eval.outputs.code == '1') }}
-        timeout-minutes: 32
+        # The opt-in run can span several one-minute quota windows.
+        timeout-minutes: 55
         run: python -u evals/extended_chat.py
 
       - name: Summary

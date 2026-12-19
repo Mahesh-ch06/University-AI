@@ -14,3 +14,5 @@ Keep the existing model settings. The client enforces a timeout, bounds concurre
 4. Deploy the image with writable uploads and Chroma storage for the runtime user. Check an existing mounted volume separately because a mount can override the image's permissions.
 
 See `app/config.py`, `app/providers/factory.py`, `app/sru_agent/llm_loop.py`, `tests/test_gemini_provider.py` and `evals/extended_chat.py`.
+
+The extended live evaluation waits for a temporary provider cooldown before sending the next synthetic turn. Daily quota exhaustion ends the run as incomplete. Busy notices, deterministic replies and planning calls cannot satisfy the 150 generated-answer minimum. The runner records the original turn, including its flags, without replaying that student's action.

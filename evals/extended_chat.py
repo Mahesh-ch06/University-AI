@@ -204,6 +204,18 @@ def evidence(answer, responses):
     return None
 
 
+async def wait_for_capacity(runtime, *, sleep=asyncio.sleep):
+    """A throttled provider cannot answer the next student. Do not burn turns during its cooldown."""
+    remaining, daily = runtime.cooldown_remaining()
+    if daily:
+        print("Extended evaluation incomplete. Daily provider quota reached.", flush=True)
+        return False
+    if remaining > 0:
+        print(f"Waiting {remaining:.1f}s for the provider rate limit.", flush=True)
+        await sleep(remaining)
+    return True
+
+
 async def run():
     for service in ("DATABASE_URL", "REDIS_URL"):
         if urlsplit(os.getenv(service, "")).hostname not in {"localhost", "127.0.0.1", "::1"}:
@@ -236,6 +248,9 @@ async def run():
                 if group in {"fees", "scholarships", "concessions", "residence"}:
                     await memory.update_profile(sid, phone="9000000001", name="Test Student")
                 for question in turns:
+                    if not await wait_for_capacity(llm_loop._runtime):
+                        print("Stopped", dict(counts))
+                        return 2
                     responses.clear()
                     start = time.monotonic()
                     done, stream = {}, []
@@ -264,9 +279,11 @@ async def run():
                         "outdated_average": bool(re.search(r"average.{0,32}6(?:[–-]6)?\.5 LPA", answer, re.I)),
                     }
                     flags = [k for k, v in checks.items() if v]
-                    if BUSY_RE.search(answer):
+                    busy = bool(BUSY_RE.search(answer) or (done.get("telemetry") or {}).get("fallback_reason") == "busy_reply")
+                    if busy:
                         model = None
-                    streak = streak + 1 if not answer or BUSY_RE.search(answer) else 0
+                        flags.append("busy")
+                    streak = streak + 1 if not answer or busy else 0
                     counts.update(flags)
                     counts["attempted"] += 1
                     counts["live" if model else "excluded"] += 1
@@ -279,8 +296,10 @@ async def run():
                     if actions or streak >= 4:
                         print("Stopped", dict(counts))
                         return 2
-                    if responses:
-                        await asyncio.sleep(1)
+                    # Space generated turns like the golden evaluation. The next
+                    # iteration also honours any longer provider cooldown.
+                    if responses or busy:
+                        await asyncio.sleep(4)
                 if counts["live"] >= 150:
                     break
     print("Extended results", dict(counts))

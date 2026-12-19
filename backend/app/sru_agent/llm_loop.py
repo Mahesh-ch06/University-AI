@@ -61,8 +61,13 @@ class _GeminiRuntime:
         else:
             self._blocked_until = max(self._blocked_until, time.monotonic() + config.AGENT_KEY_COOLDOWN_SECONDS)
 
+    def cooldown_remaining(self) -> tuple[float, bool]:
+        """Seconds before another call is allowed, and whether a daily limit applies."""
+        now = time.monotonic()
+        return max(0.0, max(self._blocked_until, self._daily_until) - now), self._daily_until > now
+
     def cooling_down(self) -> bool:
-        return time.monotonic() < max(self._blocked_until, self._daily_until)
+        return self.cooldown_remaining()[0] > 0
 
     def worked(self):
         # A late success from an in-flight request cannot lift a daily limit.
