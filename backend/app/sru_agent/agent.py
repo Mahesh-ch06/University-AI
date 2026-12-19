@@ -3065,6 +3065,19 @@ async def _run_turn(
         return
 
     if not (form or reply_context or held or conv_state.get("pending_action") or conv_state.get("confirm_lead")):
+        if (source == "typed" and guide and guide.topic == "campus_visit"
+                and campus_guide.visit_arrangement(message)):
+            # The public visit card already has all scheduling channels. A visit
+            # enquiry gives no consent to save a lead, even with a saved number.
+            await memory.update_conversation_state(session_id, conversation_id, active_topic="campus_visit")
+            text = ("SRU’s admissions team arranges **campus visits**. You can call or WhatsApp them below "
+                    "to confirm a date before travelling. I can’t reserve a slot here.")
+            async for ev in _say(text, message, session_id, conversation_id, cards=[guide.card], plain=True,
+                                 suggestions=guide.chips, exact_chips=True,
+                                 sources=[{"document_id": "12_strengths_faculty_and_visits_nov2026.md",
+                                           "title": "Arranging a campus visit"}]):
+                yield ev
+            return
         if re.fullmatch(r"explore ug\s*(?:&|and|/)\s*pg program(?:me)?s[.!? ]*", message.strip(), re.I):
             menu = dialogue._ask_explore_level({})
             await memory.update_conversation_state(session_id, conversation_id, dialogue=menu["state"],

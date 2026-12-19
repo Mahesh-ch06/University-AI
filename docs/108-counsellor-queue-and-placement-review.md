@@ -49,6 +49,10 @@ The review covered all 334 messages of the supplied transcript and a separate Me
 
 The supplied extract agrees with all ten academic tables and seven recruiter groups in the PR. See [the brochure evidence notes](106-placement-brochure-2026-27.md) for page 2 discrepancies. Do not change disputed person-to-employer associations without CSSP confirmation. The calendar year of the highest package differs from the graduation year. A logo is not proof of hiring.
 
+### Visit requests
+
+A standalone typed request to book or schedule a campus visit shows the verified admissions contact card. It cannot reserve a slot, initiate a callback or collect a number by itself. A supplied date, contact details, a cancellation or a second question still goes to the corresponding existing flow. The student can explicitly request a callback separately.
+
 ## Verification and release
 
 Use a disposable PostgreSQL and Redis instance, apply migrations, and run the backend test suite. The browser release suite uses a scripted model, loopback origins and an ephemeral admin key. It verifies the mobile placement journey and a consented callback through resolution. The production build lazy-loads the fee-plan renderer. Run the frontend lint, tests, build, browser suite and release suite after changes.

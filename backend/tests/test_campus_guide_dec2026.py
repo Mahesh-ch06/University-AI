@@ -198,3 +198,29 @@ async def test_overall_average_uses_current_facts_without_asking_the_model():
     assert campus_guide.average_evidence("And the average?", "placements")
     for msg in ("What is the average hostel fee?", "Average package at Microsoft?", "Average ECE salary?"):
         assert not campus_guide.average_evidence(msg, "placements")
+
+
+@pytest.mark.parametrize("prompt, public", [
+    ("Book a campus visit for me", False), ("Please arrange a campus visit for us", True),
+    ("How can I schedule a campus visit?", True), ("I would like to plan my campus visit", False),
+])
+async def test_typed_visit_arrangements_do_not_attempt_callbacks(prompt, public):
+    sid = uuid.uuid4().hex
+    model = Recorder([])
+    if public:
+        await memory.update_profile(sid, name="Test Visitor", phone="9000000001")
+    events = [e async for e in agent.run_agent(prompt, sid, "booking", client=model, source="typed",
+                                               require_contact_details=public)]
+    done = events[-1]
+    assert "can’t reserve" in done["answer"] and "admissions" in done["answer"]
+    assert done["cards"][0]["type"] == "campus_visit_contact"
+    assert not done["tools_used"] and not model.requests
+    assert not (await memory.get_conversation_state(sid, "booking")).get("pending_action")
+
+
+@pytest.mark.parametrize("prompt", [
+    "Book a campus visit on Monday", "Book a campus visit and call me", "Can I bring my parents?",
+    "Don't book a campus visit", "Plan a campus visit and show hostel rooms", "Plan a campus visit 9000000001",
+])
+def test_detailed_or_negated_visit_enquiries_keep_their_own_routes(prompt):
+    assert not campus_guide.visit_arrangement(prompt)
