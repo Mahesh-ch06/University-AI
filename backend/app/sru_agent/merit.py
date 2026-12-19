@@ -114,6 +114,108 @@ def _fee_followup(step, text, profile, state, person):
     return result
 
 
+# A volunteered result is not consent to open the fee form. Clarify one missing
+# detail at a time, then use the same policy engine as a guided eligibility check.
+_RESULT = re.compile(r"(?:i (?:got|scored|secured|have)|my (?:score|result) (?:is|was)) "
+                     r"\d{1,4}(?:\.\d+)?(?:\s*%| marks?)"
+                     r"(?: in (?:my )?(?:inter(?:mediate)?|class 12|12th|cbse|icse)(?: mpc| bipc)?)?[.! ]*", re.I)
+
+
+def _score_turn(message, history, profile, state, step):
+    if (state.get("active_level") == "pg" or state.get("fee_eval") or state.get("offer")
+            or (state.get("dialogue") or {}).get("step") or profile.get("is_projected")):
+        return
+    text = message.strip().casefold()
+    program = state.get("active_program")
+    if program and (program not in fees.load_data()["programs"] or fees.is_pg_program(program)):
+        return
+    if isinstance(step, dict) and step.get("kind") == "score_board" and board_reply(text):
+        # A denominator on its own establishes a percentage, never a board.
+        score = step["score"]
+        total = re.fullmatch(r"(?:out of |total )?(\d{2,4})[. ]*", text)
+        if total and score.get("raw_marks") and 0 < score["raw_marks"] <= int(total[1]):
+            score = {**score, "max_marks": int(total[1])}
+            pct = eligibility.percent_from_marks(score["raw_marks"], score["max_marks"])
+            if not score.get("board_key"):
+                return {"text": f"That works out to **{eligibility.show_percent(pct)}**. Which board issued your result?",
+                        "chips": _CHOICES, "next": {**step, "score": score}}
+        elif total:
+            return {"text": "The total can’t be lower than your marks. Could you check both numbers?"}
+        else:
+            board = fee_intake.parse_details("state board" if text in ("inter", "intermediate") else text)
+            if not board.get("board_key"):
+                return
+            score = {**score, **board}
+    elif _RESULT.fullmatch(text):
+        score = fee_intake.parse_details(text)
+    elif isinstance(step, dict) and step.get("kind") == "subjects" and step.get("program") == program:
+        stream = eligibility.parse_stream(text)
+        if not stream or not re.fullmatch(r"(?:i studied )?(?:mpc|bipc|mec|cec)(?: \([^()]+\))?[. ]*", text):
+            return
+        return _eligibility_reply(program, {**profile, "stream": stream}, {"stream": stream})
+    else:
+        return
+    raw, pct = score.get("raw_marks"), score.get("percent")
+    if raw is None and pct is None:
+        return
+    board = score.get("board_key")
+    name = companion.first_name(profile, history)
+    if not board:
+        value = f"{raw:g} marks" if raw is not None else eligibility.show_percent(pct)
+        return {"text": companion.address(f"You scored **{value}**. Which board issued your result?", name),
+                "chips": _CHOICES, "next": {"kind": "score_board", "score": score}}
+    if board not in ("ts_state_board", "ap_state_board", "cbse", "icse"):
+        return
+    updates = {k: score[k] for k in ("board_key", "board_label", "board") if score.get(k)}
+    if raw is not None:
+        full = fee_intake.get_max_marks(board, "completed") if board in ("ts_state_board", "ap_state_board") else None
+        total = score.get("max_marks") or full
+        if not total:
+            return {"text": f"What was the maximum score for your **{raw:g} marks**?",
+                    "next": {"kind": "score_board", "score": score}}
+        if raw > total or (full and total != full):
+            return {"text": "Could you check the marks and total on your final result?"}
+        pct = eligibility.percent_from_marks(raw, total)
+        updates.update(raw_marks=raw, max_marks=total)
+    if pct is None or not 0 <= pct <= 100:
+        return
+    updates.update(percent=pct, academic_stage="completed", is_projected=False)
+    if stream := eligibility.parse_stream(text):
+        updates["stream"] = stream
+    if program:
+        return _eligibility_reply(program, {**profile, **updates}, updates, name)
+    shown = _confirmed_result(updates)
+    text = companion.address(f"With your **{shown}** result, I can check the entry requirements. "
+                             "Which programme are you considering?", name)
+    return {"text": text, "updates": updates, "next": "programme"}
+
+
+def _eligibility_reply(program, profile, updates, name=None):
+    policy = fees.load_data()
+    if not policy.get("verified") or not program or fees.is_pg_program(program):
+        return
+    result = eligibility.assess(program, profile.get("percent"), profile.get("stream"))
+    text = admission_answers._eligibility_line(program, profile)
+    if result.get("minimum_confirmed") and not result.get("conflict") and result.get("eligible") is not False:
+        score = result["percent_text"]
+        threshold = eligibility.show_percent(result["ceiling"])
+        comparison = "meets the minimum" if score == threshold else f"clears the **{threshold}** minimum"
+        text = f"Your **{score}** {comparison} for **{fees.short_name(program)}**."
+        if result.get("needs_stream"):
+            text += f" You’ll also need {result['stream_requirement']['label']}."
+        elif result.get("stream"):
+            text = (f"With **{score}** and **{result['stream']}**, you meet the academic requirements "
+                    f"for **{fees.short_name(program)}**. Admission still depends on document checks and seat availability.")
+        else:
+            text += " Admission still depends on document checks and seat availability."
+    reply = {"text": companion.address(text, name), "program": program, "updates": updates,
+             "sources": [_source(policy)]}
+    if result.get("needs_stream") and not result.get("conflict") and result.get("eligible") is not False:
+        reply.update(next={"kind": "subjects", "program": program}, chips=("MPC", "BiPC", "MEC", "CEC"))
+        reply["text"] += "\n\nWhich subjects did you study?"
+    return reply
+
+
 def estimate(message, history, profile, state, view):
     """Use only the active applicant's score. A board alone can complete the immediately preceding question."""
     if (view and view.temporary) or state.get("pending_action") or state.get("confirm_lead"):
@@ -123,19 +225,38 @@ def estimate(message, history, profile, state, view):
     if (state.get("fee_intake") or {}).get("waiting_for"):
         return
     person = getattr(view, "person", "self")
+    if person == "self" and (reply := _score_turn(message, history, profile, state, step)):
+        return reply
     if isinstance(step, dict) and history and history[-1].get("fee_invitation"):
         if reply := _fee_followup(step, text.strip(), profile, state, person):
             return reply
+    if step == "board" and person == "self" and not _OTHER.search(text):
+        # A student can give the course before the board. Retain only the relevant
+        # numeric input for one reply, never the raw question or any contact data.
+        from . import followups
+        key = fees.find_program(text)
+        if key and not fees.is_pg_program(key) and followups._only_names_a_programme(text):
+            last = next((h for h in reversed(history) if h.get("role") == "user"), {})
+            if not last.get("scenario") and _MERIT.search(last.get("text") or ""):
+                parsed = fee_intake.parse_details(last["text"])
+                score = {k: parsed[k] for k in ("percent", "raw_marks", "max_marks") if k in parsed}
+                if score:
+                    return {"text": f"I’ll check **{fees.short_name(key)}**. Which board issued your result?",
+                            "program": key, "chips": _CHOICES,
+                            "next": {"kind": "merit_board", "score": score, "program": key}}
     if step == "programme" and len(text.split()) <= 8 and not _OTHER.search(text):
         # Only a programme selection completes this prompt, never a new question about the course.
-        program = fees.find_program(text)
+        choice = re.sub(r"^(?:can i (?:join|apply for)|i (?:want|prefer|am considering)(?: to join)?) ", "", text, flags=re.I)
+        program = fees.find_program(choice)
         policy = fees.load_data()
         entry = policy["programs"].get(program, {})
         labels = [entry.get("name", ""), *entry.get("aliases", [])]
         if program:
             labels += [fees.short_name(program)]
         if (policy.get("verified") and program and entry.get("level") == "ug" and profile.get("percent") is not None
-                and _program_label(text) and any(_program_label(text) == _program_label(name) for name in labels)):
+                and _program_label(choice) and any(_program_label(choice) == _program_label(name) for name in labels)):
+            if person == "self" and not state.get("fee_eval"):
+                return _eligibility_reply(program, profile, {}, companion.first_name(profile, history))
             result = {"text": admission_answers._eligibility_line(program, profile), "program": program,
                       "sources": [_source(policy)]}
             return _offer(result, program, profile, state, person)
@@ -180,7 +301,10 @@ def estimate(message, history, profile, state, view):
             prior = {k: profile[k] for k in ("percent", "raw_marks", "max_marks", "board_key", "board_label")
                      if profile.get(k) is not None}
     total_reply = re.fullmatch(r"(?:out of |total )?(\d{2,4})(?: marks)?[.! ]*", message.strip(), re.I)
-    if step == "total" and total_reply and profile.get("raw_marks") is not None:
+    if (isinstance(step, dict) and step.get("kind") == "merit_board" and person == "self"
+            and step.get("program") == state.get("active_program") and current.get("board_key") and board_reply(message)):
+        prior = step["score"]
+    elif step == "total" and total_reply and profile.get("raw_marks") is not None:
         current.update(raw_marks=profile["raw_marks"], max_marks=int(total_reply[1]))
     elif not tuition and not _MERIT.search(text):
         if not current.get("board_key") or not board_reply(message):
@@ -222,8 +346,9 @@ def estimate(message, history, profile, state, view):
     if not key and total == 1000:
         key = "ts_state_board"
     if not key:
-        known = f"I have **{eligibility.show_percent(score['percent'])}**. " if raw is None else ""
-        return {"text": known + "Which board issued the Intermediate or Class 12 result? The merit bands vary by board.",
+        shown = f"{raw:g} marks" if raw is not None else eligibility.show_percent(score["percent"])
+        lead = f"The scholarship estimate for **{shown}** depends on the board."
+        return {"text": lead + " Which board issued the Intermediate or Class 12 result?",
                 "chips": _CHOICES, "next": "board"}
     if key not in ("ts_state_board", "ap_state_board", "cbse", "icse"):
         return
@@ -292,9 +417,12 @@ def estimate(message, history, profile, state, view):
                            f"the first-year total is **{quote['first_year_total_payable']}**, excluding hostel and transport.")
             if not tuition:
                 can_offer = True
-                result += (f" For {fees.short_name(program)}, final eligibility also depends on "
-                           f"{assessment['stream_requirement']['label']}." if assessment.get("needs_stream") else
-                           f" For {fees.short_name(program)}, SRU still needs to verify the qualifying documents.")
+                if not band and assessment.get("minimum_confirmed") and not assessment.get("needs_stream"):
+                    result += f" The marks still meet the academic minimum for **{fees.short_name(program)}**."
+                else:
+                    result += (f" For {fees.short_name(program)}, final eligibility also depends on "
+                               f"{assessment['stream_requirement']['label']}." if assessment.get("needs_stream") else
+                               f" For {fees.short_name(program)}, SRU still needs to verify the qualifying documents.")
     else:
         result += "\n\nWhich programme should I check for eligibility?"
     updates = {"board": board, "percent": pct, "academic_stage": "completed", "is_projected": False}

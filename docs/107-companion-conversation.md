@@ -45,3 +45,25 @@ The separate multilingual and family scenarios in `eval_conversation_quality.py`
 ## When the provider is unavailable
 
 The model can time out even when Buddy has already retrieved the residence handbook. A precise return-time question can use the labelled first-year, senior weekday and senior weekend rows when generation is unavailable or returns only a referral. A short cohort follow-up uses the immediately preceding question. Exceptions, visitors, fines, bundled questions, partial streams and actions are excluded. Missing or ambiguous time records never supply a guessed deadline. Biometric attendance deadlines are distinct from the hostel return times.
+
+## Public chat follow-ups, 19 December
+
+Answer layout v6 keeps ranks, years, prices and requirements on separate lines. A student can type a new question at any point. A short club question refers to the latest answer only when the club is identifiable. Unlisted groups and unverified registration dates remain unconfirmed. The directory and the handbook supply the answers.
+
+The public chat uses the same verified placement guide for a typed overview and its quick action. The poster is visible immediately and opens in the existing zoom viewer. Recruiter controls stay collapsed on the overview. An individual statistic stays in text. A student can select a branch, change it or leave the topic.
+
+For a volunteered school result, ask for one missing detail at a time. A score alone cannot establish admission, a scholarship or an amount payable. Use the existing board, marks, programme and subject checks. A separate fee request still goes through the contact policy and calculator.
+
+The default origin pattern covers the exact HTTPS hosts srubuddy.in and www.srubuddy.in. Explicit deployment overrides still apply.
+
+### Reproduction
+
+Run these from the backend directory. The pair uses two processes and different synthetic sessions. The two shards together cover 2,000 paths, including branch changes, marks, club questions, selected suggestions and topic switches. A miss records an expected text fragment or missing poster for review. A matching fragment alone cannot establish that a reply is natural or wholly correct.
+
+```sh
+PYTHONPATH=. python scripts/eval_student_followups.py 0 2 &
+PYTHONPATH=. python scripts/eval_student_followups.py 1 2 &
+wait
+```
+
+The live model gate runs separately. The runner can wait 10 seconds and then 20 seconds for an unanswered single-turn question with explicit temporary outage telemetry, no tool calls and no cards. A retry uses a fresh session and retains attempt telemetry. The overall deadline, scored answers, daily quota stops, fee and consent checks and pass threshold stay unchanged.

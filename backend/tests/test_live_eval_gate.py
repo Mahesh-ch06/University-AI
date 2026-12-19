@@ -238,3 +238,41 @@ def test_a_stuck_run_prints_where_it_is_stuck_when_stopped():
         proc.kill()
     assert proc.returncode == -signal.SIGTERM                      # still stops, as `timeout` expects
     assert "stuck_in_sync_code" in err and "most recent call first" in err.lower()
+
+
+def _outage():
+    return {"answer": "I'm a little busy right now.", "error": "busy_reply: timeout",
+            "quota_stop": True, "turns": [{"model_errors": ["busy", "timeout"]}]}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("change", [
+    {"turns": [{"model_errors": ["rate"]}]},
+    {"turns": [{"model_errors": ["busy", "rate"]}]},
+    {"turns": [{"model_errors": ["busy"]}, {"model_errors": ["busy"]}]},
+    {"tool_calls": [{"name": "request_counsellor_callback"}]},
+    {"cards": [{"type": "calculate_fee"}]},
+    {"answer": "A wrong answer.", "error": None, "quota_stop": False},
+    {"error": "429 quota exceeded"},
+])
+async def test_live_eval_never_retries_answers_actions_or_quota(monkeypatch, change):
+    from unittest.mock import AsyncMock
+    run = AsyncMock(return_value={**_outage(), **change})
+    monkeypatch.setattr(ev, "run_item", run)
+    result = await ev.run_with_outage_retry({"id": "test"}, "run", None)
+    assert result == run.return_value and run.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_eval_only_retries_unanswered_transient_outage_and_keeps_attempts(monkeypatch):
+    from unittest.mock import AsyncMock
+    sleep = AsyncMock()
+    monkeypatch.setattr(ev.asyncio, "sleep", sleep)
+    item = {"id": "test", "expect": ["confirmed"]}
+    for final in ({"answer": "wrong answer", "turns": [{}], "error": None, "quota_stop": False}, _outage()):
+        run = AsyncMock(side_effect=[_outage(), _outage(), final])
+        monkeypatch.setattr(ev, "run_item", run)
+        result = await ev.run_with_outage_retry(item, "run", None)
+        assert [a.args[1] for a in run.await_args_list] == ["run", "run-retry1", "run-retry2"]
+        assert len(result["turns"]) == 3 and result["outage_retries"] == 2
+        assert result["quota_stop"] or not ev.score(item, result)["passed"]

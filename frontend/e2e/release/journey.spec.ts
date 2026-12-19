@@ -129,7 +129,7 @@ test("a placement overview and a focused answer survive reopening the chat", asy
   const guide = page.locator(".placement-guide");
   await expect(guide).toHaveCount(1);
   await expect(guide.locator("dd")).toHaveText(["₹51 LPA", "₹6–6.5 LPA", "1,300+", "3,500+", "150+"]);
-  await expect(guide.locator(".guide-poster img")).toBeHidden();
+  await expect(guide.locator(".guide-poster img")).toBeVisible();
   await expect(page.getByText(/preferred branch\?/)).toBeVisible();
   await say(page, "How many paid internships?");
   const answer = page.getByText("3,500+ paid internships", {exact: true});

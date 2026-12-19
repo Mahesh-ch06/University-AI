@@ -40,7 +40,7 @@ const copy: Record<string, Record<string, string>> = {
     "Total job offers": "మొత్తం ఉద్యోగ ఆఫర్లు", "Paid internships": "చెల్లింపు ఇంటర్న్‌షిప్‌లు", Recruiters: "నియామక సంస్థలు",
     "Highest packages by year": "ఏడాది వారీగా అత్యధిక ప్యాకేజీలు",
     "SRU’s reported highs include internships.": "SRU తెలిపిన అత్యధిక ప్యాకేజీల్లో ఇంటర్న్‌షిప్‌లు ఉన్నాయి.",
-    "View official placement highlights": "అధికారిక ప్లేస్‌మెంట్ వివరాలు చూడండి", "Hostel handbook": "హాస్టల్ మార్గదర్శిని",
+    "Hostel handbook": "హాస్టల్ మార్గదర్శిని",
   },
   hi: {
     "Campus recruiters": "कैंपस भर्तियाँ", "Top packages": "टॉप पैकेज", "By selections": "चयन के अनुसार",
@@ -50,7 +50,7 @@ const copy: Record<string, Record<string, string>> = {
     "Total job offers": "कुल नौकरी के ऑफ़र", "Paid internships": "सवेतन इंटर्नशिप", Recruiters: "भर्ती कंपनियाँ",
     "Highest packages by year": "वर्ष के अनुसार सर्वाधिक पैकेज",
     "SRU’s reported highs include internships.": "SRU के अनुसार इन पैकेजों में इंटर्नशिप शामिल है।",
-    "View official placement highlights": "आधिकारिक प्लेसमेंट विवरण देखें", "Hostel handbook": "हॉस्टल पुस्तिका",
+    "Hostel handbook": "हॉस्टल पुस्तिका",
   },
 };
 
@@ -170,10 +170,9 @@ export function CampusGuide({ card }: { card: GuideData }) {
         </details>
       )}
       {placements && card.poster && (
-        <details className="guide-poster">
-          <summary>{label("View official placement highlights")}</summary>
+        <div className="guide-poster">
           <PlacementPoster card={card.poster} />
-        </details>
+        </div>
       )}
     </section>
   );

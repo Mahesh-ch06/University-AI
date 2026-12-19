@@ -2959,7 +2959,8 @@ async def _run_turn(
             if not (held or details_forms.needs_phone(message) or conv_state.get("offer")):
                 placement_choice = placements.selection(message, conv_state, history, button=source == "button")
             if not placement_choice:
-                placement_stat = placements.single_stat(message, conv_state.get("active_topic"), structured=source != "typed")
+                placement_stat = placements.single_stat(
+                    message, conv_state.get("active_topic"), structured=source != "typed" or require_contact_details)
         if visit_offer and guide and guide.topic in ("placements", "hostel"):
             # A new subject ends a visit invitation. No request was made or confirmed.
             reset = dict(pending_action=None, pending_turns=0, pending_name=None, pending_phone=None)
@@ -3130,6 +3131,9 @@ async def _run_turn(
 
     if focused and message == topic:
         text = focused.text
+        if conv_state.get("active_topic") == "placements" and any(
+                s.get("document_id") in (focused_answers._ACTIVITIES, library._FILE.name) for s in focused.sources):
+            await memory.update_conversation_state(session_id, conversation_id, active_topic=None)
         if any(s.get("document_id") == focused_answers.CAREER_POLICY for s in focused.sources):
             await memory.update_conversation_state(session_id, conversation_id, active_topic="placements")
             if not focused.localised:
@@ -3141,10 +3145,13 @@ async def _run_turn(
         return
 
     placement_view = guide.card.get("view") if guide and guide.topic == "placements" else None
-    if placement_stat or (placement_view and source != "typed"):
+    # In the public chat a verified card is the answer, whether typed or selected.
+    # Internal free-text clients still use the model-first path.
+    if placement_stat or (placement_view and (source != "typed" or require_contact_details)):
         await memory.update_conversation_state(session_id, conversation_id, active_topic="placements")
-        lead = placement_stat or placements.introduction(message, placement_view)
-        text = placements.finish(lead, message, placements.programme(message, conv_state, profile), placement_view)
+        program = placements.programme(message, conv_state, profile)
+        lead = placement_stat or placements.introduction(message, placement_view, program)
+        text = placements.finish(lead, message, program, placement_view)
         async for ev in _say(text, message, session_id, conversation_id, auto_videos=False, profile=profile,
                              cards=[guide.card] if guide else [], suggestions=guide.chips if guide else (),
                              sources=[{"document_id": focused_answers.CAREER_POLICY, "title": "SRU placement results"},
