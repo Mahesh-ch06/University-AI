@@ -742,8 +742,33 @@ def _conversation_detail(text: str, previous: str) -> Reply | None:
     return None
 
 
+def lab_choice(label: str) -> Reply | None:
+    """Resolve the public lab picker from the handbook after dialogue confirms the selection."""
+    file = "13_laboratories_and_research_centers.md"
+    terms = {
+        "AI & Computer Science": ("Artificial Intelligence & Machine Learning Lab", "Data Science & Big Data Analytics Lab",
+                                  "Cybersecurity & Network Security Lab"),
+        "Robotics & IoT": ("Robotics & Automation Lab", "Internet of Things (IoT) Project Lab", "IoT & ESDM Lab"),
+        "Electronics": ("VLSI Design Lab", "Digital Signal Processing (DSP) Lab", "Microprocessors & Microcontrollers Lab"),
+        "Agriculture": ("Experimental Farm", "Soil Science & Agricultural Chemistry Lab", "Agronomy & Crop Physiology Lab"),
+    }.get(label)
+    if terms and (items := quick_facts._lines(file, *terms)):
+        lines = ["- " + line for line in items if len(line) < 120]
+        if lines:
+            return Reply(f"For **{label}**, SRU lists these facilities.\n\n" + "\n".join(lines),
+                         (_source(file, "Laboratories and research centres"),),
+                         chips=("SRiX facilities", "Library timings", "Student clubs"))
+    return None
+
+
 def read(message: str, history: list, *, source: str, roman: str = "") -> Reply | None:
     text = message.strip().casefold()
+    if source in ("typed", "button") and text in {"library e-resources", "library e resources"}:
+        resources = (library.facts() or {}).get("eresources")
+        if resources:
+            return Reply("SRU’s library lists these digital resources for your coursework and research.\n\n"
+                         + "\n".join("- **" + name + "**" for name in resources),
+                         (_source(library._FILE.name, library.SOURCE),), chips=("Library timings", "Campus tour"))
     if source == "button" and text == fee_journey.LOAN_CHIP.casefold():
         bank = education_loans._fact(education_loans.BANK_FACT)
         if bank and bank.verification_status == "verified" and fact_service._is_active(bank):

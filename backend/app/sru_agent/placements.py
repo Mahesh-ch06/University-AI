@@ -16,7 +16,7 @@ _BROAD_WORDS = set("""
     report results s show sr sru statistics stats tell the there to university want what whats with would
     you your opportunities performance scenario packages more data provide share available does
     have get has situation track summary brief briefly warangal pls hi hello buddy explain include
-    info over guide through walk us ur clg rsults
+    info over guide through walk us ur clg rsults careers something describe
 """.split())
 _YEARLY = re.compile(r"\b(?:by year|each year|every year|yearly|year[ -]?(?:wise|by[ -]year)|last (?:3|three) years)\b")
 _TOPIC = re.compile(r"\b(?:placements?|packages?|recruit\w*|ctc|lpa|job offers?|jobs|internships?|campus hiring)\b", re.I)
@@ -96,21 +96,27 @@ def programme(message: str, state: dict, profile: dict) -> str | None:
     return fees.short_name(key) if key in fees.load_data()["programs"] else None
 
 
+PREP_QUESTION = "Would you like to see how SRU helps you prepare for interviews?"
+AVERAGE_QUESTION = "Would you like to compare this with the average engineering package?"
+HIGH_QUESTION = "Would you like to see SRU’s highest recorded package?"
+
+
 def followup(message: str, program: str | None) -> str:
     if program:
         if re.search(r"\b(?:internships?|training|preparation)\b", message, re.I):
             return f"Would you like to explore career paths for {program}?"
         return f"Would you like to explore internships or placement preparation for {program}?"
-    if re.search(r"\b(?:internships?|guarantee\w*|assurance|cgpa)\b", message, re.I):
-        return "Would you like to know how SRU prepares students for interviews?"
-    if re.search(r"\b(?:highest|top) (?:package|ctc|offer)\b", message, re.I):
-        return "Would you like to compare this with the average engineering package?"
-    return BRANCH_QUESTION
+    if re.search(r"\b(?:highest|top|maximum) (?:package|ctc|offer)", message, re.I):
+        return AVERAGE_QUESTION
+    if re.search(r"\b(?:average|avg|typical)\b", message, re.I):
+        return HIGH_QUESTION
+    return PREP_QUESTION
 
 
 # Only an answer to our own question can select a placement branch. "ECE" in
 # a course picker, an application or a fee estimate belongs to that workflow.
-BRANCH_QUESTION = "What’s your preferred branch?"
+BRANCH_QUESTION = "Choose a programme below, or type its name to see placement details."
+_PREVIOUS_BRANCH_QUESTION = "What’s your preferred branch?"
 _OLD_BRANCH_QUESTION = "Would you like to explore placement opportunities for your preferred branch?"
 _PRESENTATION = "10_admissions_presentation_oct2026.md"
 _POLICY = "05_career_and_placement_policy.md"
@@ -179,9 +185,9 @@ def _missing_metrics(text: str, active: bool, program: str | None) -> str:
     if count and not re.search(r"\b(?:how many|number|count|headcount|total)\b", text):
         return ""
     if not set(text.split()) <= set("""
-        how many student students were are got actually placed hired selected job jobs number of the
+        how many student students were are has have been got actually placed hired selected job jobs number of the
         distinct individual unique total count headcount what is was median salary package ctc and did get placement placements
-        at sr university sru please for branch in i mean only want not offers it keep short tell me
+        at sr university sru overall across wide please for branch in i mean only want not offers it keep short tell me
         b tech cse ece eee mechanical civil engineering bba mba bca mca
     """.split()):
         return ""
@@ -194,6 +200,11 @@ def _missing_metrics(text: str, active: bool, program: str | None) -> str:
     scope = f" for {program}" if program else ""
     metrics = " or ".join(filter(None, ("the median salary" if median else "",
                                         "the number of distinct students placed" if count else "")))
+    if count and not median and not program and not fees.find_program(text):
+        offers = published_stats().get(COUNTS["offers"])
+        if offers:
+            return (f"SRU reports **{offers} job offers**. A student can receive more than one offer, "
+                    "so I can’t confirm the number of **distinct students placed** from that total.")
     return f"We can’t yet confirm **{metrics}**{scope}."
 
 
@@ -203,8 +214,19 @@ def selection(message: str, state: dict, history: list, *, button: bool = False)
 
     previous = (history[-1].get("text") or "").strip() if history and history[-1].get("role") in ("assistant", "model") else ""
     active = state.get("active_topic") == "placements"
-    picking = active and previous.endswith((BRANCH_QUESTION, _OLD_BRANCH_QUESTION))
+    picking = active and previous.endswith((BRANCH_QUESTION, _PREVIOUS_BRANCH_QUESTION, _OLD_BRANCH_QUESTION))
     text = " ".join(re.findall(r"\w+", message.casefold()))
+    if active and previous.endswith((PREP_QUESTION, AVERAGE_QUESTION, HIGH_QUESTION)):
+        if text in ("no", "no thanks", "not now"):
+            return Reply("Of course. You can ask me about another topic whenever you’re ready.")
+        if text in ("yes", "yes please", "please do", "sure", "yeah", "ok", "okay", "show me"):
+            if previous.endswith(PREP_QUESTION):
+                from .placement_answers import training_intro
+                return training_intro()
+            metric = "average package" if previous.endswith(AVERAGE_QUESTION) else "highest package"
+            if answer := single_stat(metric, "placements", structured=True):
+                return Reply(answer, (_source(PACKAGES, "SRU placement figures"),),
+                             chips=("Highest package by year", "Placement training"))
     if picking and text in ("yes", "yes please", "sure", "yeah", "ok", "okay"):
         return Reply("Which programme should I check? You can choose below or type another branch.",
                      chips=tuple(branch_options(state.get("active_level"))))
@@ -224,7 +246,8 @@ def selection(message: str, state: dict, history: list, *, button: bool = False)
     label = fees.short_name(key) if key else None
     if re.search(r"[%₹+/@]", message):
         return None
-    gap = _missing_metrics(text, active, label)
+    overall = re.search(r"\b(?:at sru|at sr university|university wide|across sru|overall)\b", text)
+    gap = _missing_metrics(text, active, None if overall and not fees.find_program(message) else label)
     if gap and not comparisons.extract_targets(message):
         return Reply(gap, (_source(PACKAGES, "SRU placement figures and scope"),))
     # A short branch switch is local to the preceding placement answer.
@@ -255,7 +278,10 @@ def selection(message: str, state: dict, history: list, *, button: bool = False)
     if text in ("placement training", "placement preparation", "how do i prepare", "how can i prepare") and quick_facts._lines(_POLICY, "mock interviews"):
         return Reply("SRU’s placement training includes **mock interviews, coding assessments and soft skills workshops**.",
                      (_source(_POLICY, "SRU placement preparation"),))
-    if key and text == "internships":
+    if active and not key and text in ("internships", "paid internships", "what about internships", "what about paid internships"):
+        if answer := single_stat("How many paid internships?", "placements", structured=True):
+            return Reply(answer, (_source(_POLICY, "SRU internships"),), chips=("Placement training", "Explore by branch"))
+    if key and text in ("internships", "paid internships", "what about internships"):
         if internships := _internships(key):
             return Reply(internships + f"\n\nWould you like to see recruiters or placement training for {label}?",
                          source, chips=("Branch recruiters", "Placement training"))
@@ -267,22 +293,25 @@ def introduction(message: str, view: str, program: str | None = None) -> str:
     if view == "years":
         return "Here’s how SR University’s highest reported package changed each year."
     if program:
-        return (f"If you’re weighing **{program}**, these figures give you the university-wide picture. "
-                "For your branch, check which roles recruiters offer and how many graduates were placed.")
-    if re.search(r"\b(?:does|do|have|available|provide)\b", message, re.I):
-        return ("SR University organises campus recruitment drives. "
-                "Students can prepare with coding practice and mock interviews.")
+        return (f"For **{program}**, you can prepare for campus drives with aptitude practice "
+                "and mock interviews. The highlights below cover SRU as a whole.")
+    from .campus_guide import directory
+    employers = directory().get("selections", [])[:2]
+    hiring = ("At SRU, companies such as **" + "** and **".join(employers) + "** recruit on campus."
+              if employers else "SRU organises campus recruitment drives.")
     if re.search(r"\bgood\b", message, re.I):
-        return ("The engineering average gives you a better sense of typical pay than the highest offer. "
-                "Your own prospects depend on your branch, skills and interviews.")
-    return ("If you’re comparing engineering options, start with the **average package**. "
-            "The highest package is one result, and the offer count doesn’t tell you how many students were placed.")
+        return (f"{hiring} You can build experience through **paid internships** and practise for "
+                "recruitment drives with **mock interviews**.")
+    if re.search(r"\b(?:does|do|available|provide)\b", message, re.I):
+        return ("Yes, SRU organises **campus recruitment drives** and offers placement training. "
+                "You can also gain work experience through **paid internships**.")
+    return f"{hiring} You can also gain work experience through **paid internships** while you study."
 
 
 _ASK_BRANCH = re.compile(r"\b(?:branch|course|program(?:me)?|stream|department|speciali[sz]ation)\b", re.I)
 
 
-def finish(text: str, message: str, program: str | None, view: str | None = None) -> str:
+def finish(text: str, message: str, program: str | None, view: str | None = None, *, history=()) -> str:
     """Keep the closing question in history, in its own paragraph for MessageBubble."""
     body = text.strip()
     question = ""
@@ -292,7 +321,7 @@ def finish(text: str, message: str, program: str | None, view: str | None = None
             question = parts[-1]
             body = body[:-len(question)].strip()
         elif not view:
-            return followup(message, program) if program and _ASK_BRANCH.search(body) else body
+            return followup(message, program) if _ASK_BRANCH.search(body) else body
     if view and (not body or "can’t confirm" in body.lower() or "can't confirm" in body.lower()
                  or len(body.split()) > 44 or len(re.findall(r"[.!](?:\s|$)", body)) > 2
                  or re.search(r"\d|\||\n|\?|^#|[•🚀📊🎯]", body)):
@@ -301,8 +330,21 @@ def finish(text: str, message: str, program: str | None, view: str | None = None
     # The model can return already-formatted Markdown. Leave bold spans intact.
     body = re.sub(r"\*\*[^*]+\*\*|₹?\d+(?:\.\d+)?(?:[–-]\d+(?:\.\d+)?)? LPA\b",
                   lambda m: m[0] if m[0].startswith("**") else f"**{m[0]}**", body)
-    if view or not question or (program and _ASK_BRANCH.search(question)):
+    if view or not question or _ASK_BRANCH.search(question):
         question = followup(message, program)
+    recent = [h.get("text") or "" for h in history[-6:] if h.get("role") in ("assistant", "model")]
+    if view == "overview" and len(recent) >= 2 and body in recent[-2] and "Before campus drives" in recent[-1]:
+        body = ("You can explore **Campus recruiters** below to see who hires at SRU. "
+                "Choose **Top Packages** or **As per Selections** to compare the two lists.")
+        question = "Which part of campus recruitment would you like to know more about?"
+    elif view == "overview" and recent and body in recent[-1]:
+        # Keep the requested card, but address another aspect of recruitment.
+        body = ("Before campus drives, SRU helps you practise with **coding assessments** and "
+                "**mock interviews**. Each employer sets its own selection criteria.")
+        question = "What would you like to explore next?"
+    elif any(reply.endswith(question) for reply in recent):
+        # Repeating the same invitation under each statistic feels like a script.
+        return body
     return f"{body}\n\n{question}"
 
 

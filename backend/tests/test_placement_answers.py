@@ -122,3 +122,64 @@ def test_student_count_and_named_full_report():
     assert "48 | 17 | 27 | 34" in profile.reply.text
     report = answers.read("Full placement details for Mechanical Engineering", {})
     assert "48 students" in report.reply.text and "Hyundai Mobis" in report.reply.text
+
+
+@pytest.mark.parametrize("question", ["Placements", "Tell me about placement", "About placements at SRU",
+                                      "How are SRU placements?", "Tell me about SRU placements and careers"])
+async def test_overview_answers_first_and_accepts_the_actual_invitation(chat, question):
+    first = await chat(question, phone=False)
+    assert first["cards"][0]["view"] == "overview"
+    assert "Accenture" in first["answer"] and "paid internships" in first["answer"]
+    assert first["answer"].endswith("prepare for interviews?")
+    assert all(term not in first["answer"].lower() for term in (
+        "preferred branch", "engineering options", "students were placed", "offer count", "1,300", "3,500"))
+    assert "Explore by branch" in first["suggestions"] and "CSE branch" not in first["suggestions"]
+    accepted = await chat("Yes, please", phone=False)
+    assert "CSSP" in accepted["answer"] and "Technical skills" in accepted["suggestions"]
+    assert "RDBMS" in (await chat("Technical skills", source="button", phone=False))["answer"]
+    assert chat.model.calls == 0
+
+
+async def test_overview_branch_is_optional_and_previous_question_keeps_its_scope(chat):
+    await chat("Tell me about placements at SRU", source="button", phone=False)
+    choices = await chat("Explore by branch", source="button", phone=False)
+    assert "CSE branch" in choices["suggestions"]
+    result = await chat("CSE branch", source="button", phone=False)
+    assert "60+ recruiters" in result["answer"] and "Microsoft" in result["answer"]
+    assert "1,456" not in result["answer"]
+    companies = await chat("Which companies?", phone=False)
+    assert "PayPal" in companies["answer"] and "CSE" in companies["answer"]
+    count = await chat("how many got placed?", phone=False)
+    assert "914" in count["answer"] and "1,456" in count["answer"]
+    switched = await chat("What about ECE?", phone=False)
+    assert "323" in switched["answer"] and "373" in switched["answer"] and "CSE" not in switched["answer"]
+    assert "₹5 LPA" in (await chat("What about the average?", phone=False))["answer"]
+    assert chat.model.calls == 0
+
+
+@pytest.mark.parametrize("question", ["How many students has been placed at CSE?", "How many CSE students got jobs?",
+                                      "CSE placement count?", "How many placements were there in CSE?"])
+async def test_cse_placed_count_never_converts_academic_rows_or_offers(chat, question):
+    reply = await chat(question, phone=False)
+    body = reply["answer"]
+    assert "can’t confirm how many **CSE students were placed**" in body
+    assert "class sizes" in body and "**914** in core CSE" in body and "**1,456** including specialisations" in body
+    assert "60+ recruiters" in body and "PayPal" in body and "1,300" not in body
+    assert all(str(n) not in body for n in [561, 665, 756, 1258])
+    assert "p. 5" in reply["sources"][0]["title"]
+    assert [c["type"] for c in reply["cards"]] == ["counsellor_update"]
+    core = await chat("how many in CSE core?", phone=False)
+    assert "914" in core["answer"] and "class size" in core["answer"] and "1,456" not in core["answer"]
+    assert chat.model.calls == 0
+
+
+def test_even_brochure_changes_cannot_turn_a_class_size_into_an_outcome(monkeypatch):
+    table = placement_brochure._tables()["academic_profiles"]["btech_cse"]
+    monkeypatch.setitem(table["rows"], "CSE", [123, 99, 100, 119])
+    monkeypatch.setitem(table["rows"], "Total", [1789, 105, 111, 121])
+    text = answers.read("How many students got placed in CSE?", {}).reply.text
+    assert "123" in text and "1,789" in text and "can’t confirm" in text
+    assert "914" not in text and "1,456" not in text
+    for query in ("How many CSE students got placed at Microsoft?", "How many CSE students were placed in 2023?",
+                  "How many CSE students placed above 10 LPA?", "How many CSE students placed vs ECE?"):
+        assert answers.read(query, {}) is None

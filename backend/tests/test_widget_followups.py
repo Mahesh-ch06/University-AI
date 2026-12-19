@@ -56,6 +56,9 @@ async def test_all_anonymous_catalogue_selections(chat, key, source):
 @pytest.mark.parametrize("choice", ["ECE", "button", "yes"])
 async def test_select_branch_and_keep_it_for_the_next_tap(chat, choice):
     menu = await chat("Tell me about placements at SRU", "button")
+    assert "Explore by branch" in menu["suggestions"]
+    assert not any("ECE" in label for label in menu["suggestions"])
+    menu = await chat("Explore by branch", "button")
     if choice == "yes":
         menu = await chat("Yes")
         assert "₹" not in menu["answer"]

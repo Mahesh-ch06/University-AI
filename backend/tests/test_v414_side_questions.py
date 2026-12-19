@@ -76,7 +76,7 @@ async def test_placement_questions():
     assert "including **BBA**" in bba["answer"]
     (bare,), _, _ = await _chat(["placements"])
     assert bare["cards"][0]["view"] == "overview"
-    assert "preferred branch?" in bare["answer"]
+    assert "paid internships" in bare["answer"] and "preferred branch" not in bare["answer"]
 
 
 @pytest.mark.asyncio

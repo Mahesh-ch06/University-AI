@@ -2757,11 +2757,20 @@ async def _checked_chips(done: dict, message: str, session_id: str, conversation
                 re.search(r"fee|scholar|concession|eligib|admission|callback", str(c.get("type") or ""))
                 for c in done.get("cards") or [] if isinstance(c, dict)))
         final = _chips_for(done.get("answer"), picked + resume, options)
+        from app.services import app_settings
+        changes = {}
+        if not resume and app_settings.get("suggestion_chips") in ("next_steps", "always"):
+            final, trail = suggestion_policy.vary_browsing(
+                list(final), message=message, state=state, options=options, cards=done.get("cards") or [],
+                answer=done.get("answer") or "")
+            if trail or state.get("suggestion_trail"):
+                changes["suggestion_trail"] = trail
         done["suggestions"] = list(final)
         shown = [c for c in final if c != fee_journey.RESUME and not re.match(r"^\W*(?:yes|no)\b", c, re.I)]
         if shown and not options:
-            await memory.update_conversation_state(
-                session_id, conversation_id, chips_shown=(list(state.get("chips_shown") or []) + shown)[-20:])
+            changes["chips_shown"] = (list(state.get("chips_shown") or []) + shown)[-20:]
+        if changes:
+            await memory.update_conversation_state(session_id, conversation_id, **changes)
     except Exception:
         log.exception("chip check skipped")
     return done
@@ -3153,6 +3162,7 @@ async def _run_turn(
                 yield ev
             return
         if report and message == topic:
+            report = placement_answers.with_context(report, message, conv_state, history)
             # A placement enquiry can be a detour from another applicant's fee estimate.
             # Keep its branch in a separate field and leave all academic data untouched.
             await memory.update_conversation_state(session_id, conversation_id, active_topic=report.topic,
@@ -3215,7 +3225,7 @@ async def _run_turn(
             await memory.update_conversation_state(session_id, conversation_id, active_topic=None)
         if any(s.get("document_id") == focused_answers.CAREER_POLICY for s in focused.sources):
             await memory.update_conversation_state(session_id, conversation_id, active_topic="placements")
-            if not focused.localised:
+            if not focused.localised and not focused.chips:
                 text = placements.finish(text, message, placements.programme(message, conv_state, profile))
         async for ev in _say(text, message, session_id, conversation_id, plain=True, resume=False,
                              profile=profile, sources=focused.sources, localised=focused.localised,
@@ -3230,14 +3240,16 @@ async def _run_turn(
         await memory.update_conversation_state(session_id, conversation_id, active_topic="placements")
         program = placements.programme(message, conv_state, profile)
         lead = placement_stat or placements.introduction(message, placement_view, program)
-        text = placements.finish(lead, message, program, placement_view)
+        text = placements.finish(lead, message, program, placement_view, history=history)
         async for ev in _say(text, message, session_id, conversation_id, auto_videos=False, profile=profile,
                              cards=[guide.card] if guide else [],
                              suggestions=(("Full placement", "Branch recruiters", placement_answers.STREAMS)
                                           if program and placement_view == "overview" else guide.chips if guide else ()),
-                             exact_chips=bool(program and placement_view == "overview"),
+                             exact_chips=placement_view == "overview",
                              sources=[{"document_id": focused_answers.CAREER_POLICY, "title": "SRU placement results"},
-                                      {"document_id": placements.PACKAGES, "title": "University-reported packages"}]):
+                                      {"document_id": placements.PACKAGES, "title": "University-reported packages"}]
+                                     + ([{"document_id": "recruiters.json", "title": "SRU campus recruiters"}]
+                                        if placement_view == "overview" else [])):
             yield ev
         return
 
@@ -3924,6 +3936,14 @@ async def _run_turn(
                     "clubs" if ans.text.rstrip().endswith("all 39 clubs?") else None)
                 await memory.update_conversation_state(session_id, conversation_id, campus_offer=offer,
                                                        active_topic="campus_life", campus_told=told)
+                if source == "button" and message.casefold() in {"student clubs", "sports facilities"}:
+                    # These navigation buttons already have a complete directory answer.
+                    async for ev in _say(ans.text, message, session_id, conversation_id, profile=profile,
+                                         cards=campus_cards, suggestions=ans.chips, exact_chips=ans.options,
+                                         plain=True, sources=[{"document_id": focused_answers._ACTIVITIES,
+                                                               "title": "Student life at SRU"}]):
+                        yield ev
+                    return
                 async for ev in _reply(ans.text, message, session_id, conversation_id, client=client, history=history,
                                        profile=profile, conv_state=conv_state, cards=campus_cards, suggestions=ans.chips,
                                        exact_chips=ans.options, facts=ans.facts or None,
@@ -3964,6 +3984,14 @@ async def _run_turn(
                         yield ev
                     return
                 if dlg["kind"] == "rewrite":
+                    if source == "button" and any(message == label and dlg["message"] == target
+                                                  for label, _, target in dialogue.TOPICS["labs"]["aspects"]):
+                        if lab := focused_answers.lab_choice(message):
+                            await memory.update_conversation_state(session_id, conversation_id, active_topic="campus")
+                            async for ev in _say(lab.text, message, session_id, conversation_id, plain=True,
+                                                 suggestions=lab.chips, sources=lab.sources, exact_chips=True):
+                                yield ev
+                            return
                     message = dlg["message"]
 
         # ---- Semantic Routing & Approved Answer Policy Matching ----
