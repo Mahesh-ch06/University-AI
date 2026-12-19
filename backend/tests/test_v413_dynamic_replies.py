@@ -40,10 +40,9 @@ class RecordingModel:
 def model(monkeypatch):
     m = RecordingModel()
     app_settings.set_for_tests(ai_answers=True)
-    monkeypatch.setattr(agent._ring, "size", lambda: 1)
-    monkeypatch.setattr(agent._ring, "all_resting", lambda: False)
-    monkeypatch.setattr(agent._ring, "next_key", lambda: "test-key")
-    monkeypatch.setattr(agent._ring, "client", lambda key: m)
+    monkeypatch.setattr(agent._runtime, "cooling_down", lambda: False)
+    monkeypatch.setattr(agent.config, "GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr(agent._runtime, "client", lambda: m)
     monkeypatch.setattr(agent, "get_client", lambda *a, **k: m)
     yield m
     app_settings.set_for_tests(ai_answers=False)
@@ -147,7 +146,7 @@ async def test_admin_switch_off_sends_the_verified_text_without_a_model_call(mod
 
 @pytest.mark.asyncio
 async def test_keys_resting_after_a_rate_limit_send_the_verified_text(model, monkeypatch):
-    monkeypatch.setattr(agent._ring, "all_resting", lambda: True)
+    monkeypatch.setattr(agent._runtime, "cooling_down", lambda: True)
     [done] = await _chat(["does the campus have food stalls and various food options"])
     assert model.calls == [] and "Tasty Treat" in done["answer"]
 

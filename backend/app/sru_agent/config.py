@@ -3,7 +3,7 @@ import os
 
 try:
     from app.config import GEMINI_MODEL_ALIASES as MODEL_ALIASES
-except Exception:
+except ImportError:
     MODEL_ALIASES = {
         "gemini-2.0-flash": "gemini-3.5-flash-lite",
         "gemini-2.0-flash-lite": "gemini-3.5-flash-lite",
@@ -17,8 +17,7 @@ except Exception:
 
 try:
     from app.config import settings, normalize_gemini_base_url
-    _default_keys = settings.get_gemini_api_keys()
-    _default_key = _default_keys[0] if _default_keys else ""
+    _default_key = settings.GEMINI_API_KEY
     _default_base_url = getattr(settings, "GEMINI_BASE_URL", "")
     _default_redis = settings.REDIS_URL or ""
     from app.config import DEFAULT_LLM_MODEL, DEFAULT_AGENT_MODEL
@@ -26,7 +25,7 @@ try:
         settings.LLM_MODEL if settings.LLM_MODEL != DEFAULT_LLM_MODEL else DEFAULT_AGENT_MODEL)
     _lite_model = settings.AGENT_LITE_MODEL
     FEE_CONTACT_POLICY = settings.FEE_CONTACT_POLICY.strip().lower()
-except Exception:
+except ImportError:
     def normalize_gemini_base_url(raw_url: str | None) -> str:
         url = (raw_url or "").strip().rstrip("/")
         if url and not url.lower().startswith("https://"):   # key and messages only over HTTPS (app/config.py)
@@ -41,24 +40,7 @@ except Exception:
     _lite_model = "gemini-3.5-flash-lite"
     FEE_CONTACT_POLICY = "strict"
 
-_raw_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or _default_key
-GEMINI_API_KEY = _raw_key.split(",")[0].strip() if _raw_key else ""
-
-
-def _all_keys() -> list:
-    """Every Gemini key configured (GEMINI_API_KEYS, GEMINI_API_KEY, GOOGLE_API_KEY), in order, no repeats.
-    The agent rotates through them, so adding keys from separate Google projects adds capacity."""
-    found = []
-    try:
-        found += list(_default_keys)
-    except NameError:
-        pass
-    for var in ("GEMINI_API_KEYS", "GEMINI_API_KEY", "GOOGLE_API_KEY"):
-        found += [k.strip() for k in (os.getenv(var) or "").split(",") if k.strip()]
-    return list(dict.fromkeys(found))
-
-
-GEMINI_API_KEYS = _all_keys()
+GEMINI_API_KEY = _default_key
 GEMINI_BASE_URL = normalize_gemini_base_url(os.getenv("GEMINI_BASE_URL") or _default_base_url)
 
 # Map any legacy or deprecated model name to active production Gemini models
@@ -77,8 +59,6 @@ RECOVERY_RESUME_AFTER_MINUTES = int(os.getenv("RECOVERY_RESUME_AFTER_MINUTES", "
 # Load handling: how many model calls may run at the same moment (the rest wait their turn),
 # how long to wait before retrying a busy / rate-limited call, and how long one call may take.
 AGENT_MAX_CONCURRENCY = int(os.getenv("AGENT_MAX_CONCURRENCY", "6"))
-# Shorter waits than before (1.5, 4, 8 s): with several keys the next key is tried at once anyway,
-# and a student would rather get the quick fee-table answer than wait 13 seconds.
 AGENT_RETRY_DELAYS = tuple(float(x) for x in os.getenv("AGENT_RETRY_DELAYS", "0.5,1.5").split(",") if x.strip())
 AGENT_CALL_TIMEOUT = float(os.getenv("AGENT_CALL_TIMEOUT", "10"))
 AGENT_TOTAL_TIMEOUT = float(os.getenv("AGENT_TOTAL_TIMEOUT", "22"))

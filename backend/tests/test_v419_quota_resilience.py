@@ -37,7 +37,7 @@ def test_stream_deadline_failure_is_logged_as_busy_without_retry():
     }
 
     async def consume():
-        async for _ in llm_loop._generate_stream([], None, link, ring=object()):
+        async for _ in llm_loop._generate_stream([], None, link, runtime=object()):
             pass
 
     with pytest.raises(llm_loop.ModelUnavailable):
@@ -60,7 +60,8 @@ def test_gemini_client_has_a_bounded_http_timeout(monkeypatch):
     monkeypatch.setattr(llm_loop, "genai", FakeGenai())
     monkeypatch.setattr(config, "AGENT_CALL_TIMEOUT", 7.5)
 
-    llm_loop._KeyRing().client("test-key")
+    monkeypatch.setattr(config, "GEMINI_API_KEY", "test-key")
+    llm_loop._GeminiRuntime().client()
 
     assert captured["http_options"].timeout == 7500
 

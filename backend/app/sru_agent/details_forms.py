@@ -199,9 +199,18 @@ _USER_CONTACT_NEGATION = re.compile(
     re.I,
 )
 _USER_CALLBACK_INFO_ONLY = re.compile(
-    r"\b(?:what\s+is|explain|is|how\s+does)\s+(?:a\s+|the\s+)?call\s*-?\s*back\b",
+    r"\b(?:(?:what\s+is|explain|is|how\s+does|understand)\s+(?:a\s+|the\s+)?call\s*-?\s*back|"
+    r"how\s+(?:can|do|would|could)\s+(?:i|we|students?)\s+(?:get|request|arrange|ask for|book)\s+"
+    r"(?:an?\s+)?(?:admissions?\s+)?(?:call[ -]?back|counsell?or\s+(?:update|call))|"
+    r"(?:call[ -]?back|counsell?or update)\s+(?:process|procedure|steps))\b",
     re.I,
 )
+
+
+def asks_about_callback(text: str) -> bool:
+    return bool(_USER_CALLBACK_INFO_ONLY.search(text or ""))
+
+
 _USER_CONTACT_INTENT = re.compile(
     r"\b(?:(?:call|ring|phone)\s+me(?:\s+back)?|"
     r"(?:request|arrange|schedule|book|want|need|get)\s+(?:a\s+)?call\s*-?\s*back|"
@@ -240,7 +249,7 @@ def forms_for_reply(
     if user_negates_contact:
         out = [c for c in out if not (isinstance(c, dict) and c.get("type") in {CONTACT_CARD, "counsellor_update"})]
         types = {c.get("type") for c in out if isinstance(c, dict)}
-    callback_info_only = bool(user_message and _USER_CALLBACK_INFO_ONLY.search(user_message))
+    callback_info_only = asks_about_callback(user_message)
     user_allows_contact = not user_negates_contact and not callback_info_only and (
         user_message is None
         or needs_phone(user_message)

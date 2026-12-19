@@ -130,8 +130,7 @@ def _main(monkeypatch, tmp_path, answers, quota_on=None, key=True, stall_on=None
     if key:
         monkeypatch.setenv("GEMINI_API_KEY", "synthetic-test-key")
     else:
-        for k in ("GEMINI_API_KEY", "GEMINI_API_KEYS", "GOOGLE_API_KEY"):
-            monkeypatch.delenv(k, raising=False)
+        monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.setattr(sys, "argv", ["run_eval.py", "--subset", "pr", "--pause", "0", *extra_args])
     monkeypatch.chdir(Path.cwd())
     code = asyncio.run(ev.main())

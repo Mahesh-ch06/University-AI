@@ -27,7 +27,7 @@ class ContextEchoModel:
         return types.GenerateContentResponse(candidates=[types.Candidate(content=types.Content(
             role="model", parts=[types.Part.from_text(text=text)]))])
 
-# REVIEW_MODEL=live: keep the real Gemini client (keys from GEMINI_API_KEYS / GEMINI_API_KEY; in the review sandbox a
+# REVIEW_MODEL=live: keep the real Gemini client (key from GEMINI_API_KEY; in the review sandbox a
 # placeholder key, the network proxy adds the real one). Default: the test model above, no key needed.
 if os.environ.get("REVIEW_MODEL") != "live":
     agent.get_client = lambda *a, **k: ContextEchoModel()

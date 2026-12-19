@@ -89,8 +89,6 @@ class ScriptedModel:
 def _install(fake: ScriptedModel):
     from app.sru_agent import agent
     agent.get_client = lambda *a, **k: fake
-    agent.config.GEMINI_API_KEYS = []
-    agent._ring.next_key = lambda: None
 
 
 async def run_chat(chat: dict, fake: ScriptedModel) -> list[dict]:

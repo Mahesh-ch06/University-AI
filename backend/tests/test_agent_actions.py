@@ -429,7 +429,7 @@ async def test_busy_server_is_retried(no_waiting):
 
 
 @pytest.mark.asyncio
-async def test_rate_limited_key_rotates_to_the_next_key(no_waiting, monkeypatch):
+async def test_transient_rate_limit_retries_with_same_credential(no_waiting, monkeypatch):
     calls = []
 
     class KeyClient(ScriptedClient):
@@ -439,22 +439,22 @@ async def test_rate_limited_key_rotates_to_the_next_key(no_waiting, monkeypatch)
 
         async def generate_content(self, model, contents, config):
             calls.append(self.key)
-            if self.key == "key-A":
+            if len(calls) == 1:
                 raise _ApiError(429, "429 RESOURCE_EXHAUSTED: quota exceeded")
-            return _text("Answered on the second key.")
+            return _text("Answered after retry.")
 
-    ring = agent._KeyRing()
+    ring = agent._GeminiRuntime()
     monkeypatch.setattr(config, "AGENT_ANSWER_CACHE_SECONDS", 0)  # each student must reach the model here
-    monkeypatch.setattr(config, "GEMINI_API_KEYS", ["key-A", "key-B"])
-    monkeypatch.setattr(ring, "client", lambda key: KeyClient(key))
-    monkeypatch.setattr(agent, "_ring", ring)
+    monkeypatch.setattr(config, "GEMINI_API_KEY", "key-A")
+    monkeypatch.setattr(ring, "client", lambda: KeyClient(config.GEMINI_API_KEY))
+    monkeypatch.setattr(agent, "_runtime", ring)
 
     events = [e async for e in run_agent("what is the library like at sru?", "act-rotate")]
-    assert events[-1]["type"] == "done" and events[-1]["answer"] == "Answered on the second key."
-    assert calls == ["key-A", "key-B"]
-    # the next student starts on a healthy key, not the rate-limited one
+    assert events[-1]["type"] == "done" and events[-1]["answer"] == "Answered after retry."
+    assert calls == ["key-A", "key-A"]
+    assert not ring.cooling_down()
     events = [e async for e in run_agent("what is the library like at sru?", "act-rotate-2")]
-    assert calls[-1] == "key-B" and len(calls) == 3
+    assert calls[-1] == "key-A" and len(calls) == 3
 
 
 @pytest.mark.asyncio
@@ -502,7 +502,7 @@ def test_prompt_is_compact_and_has_no_fee_numbers():
 
 @pytest.mark.asyncio
 async def test_twenty_students_at_once_are_all_answered(monkeypatch):
-    """The 16 Nov load blocker (20 at once -> 5 answered). Three keys, each allowing only a few
+    """The 16 Nov load blocker (20 at once -> 5 answered). One credential allowing only a few
     calls per moment, 20 students at the same instant: every one must get an answer."""
     import asyncio
     import time
@@ -510,9 +510,9 @@ async def test_twenty_students_at_once_are_all_answered(monkeypatch):
     monkeypatch.setattr(config, "AGENT_RETRY_DELAYS", (0.05, 0.1, 0.2))
     monkeypatch.setattr(config, "AGENT_KEY_COOLDOWN_SECONDS", 0.15)
     monkeypatch.setattr(config, "AGENT_MAX_CONCURRENCY", 6)
-    monkeypatch.setattr(config, "GEMINI_API_KEYS", ["key-A", "key-B", "key-C"])
+    monkeypatch.setattr(config, "GEMINI_API_KEY", "key-A")
     window, allowed = 0.15, 5          # each key: 5 calls per 0.15 s, like a per-minute quota in miniature
-    used_at = {"key-A": [], "key-B": [], "key-C": []}
+    used_at = {"key-A": []}
     running = {"now": 0, "peak": 0}
 
     class QuotaClient(ScriptedClient):
@@ -535,9 +535,9 @@ async def test_twenty_students_at_once_are_all_answered(monkeypatch):
                 return _call("list_programs")
             return _text("Here are the programs SR University offers.")
 
-    ring = agent._KeyRing()
-    monkeypatch.setattr(ring, "client", lambda key: QuotaClient(key))
-    monkeypatch.setattr(agent, "_ring", ring)
+    ring = agent._GeminiRuntime()
+    monkeypatch.setattr(ring, "client", lambda: QuotaClient(config.GEMINI_API_KEY))
+    monkeypatch.setattr(agent, "_runtime", ring)
     monkeypatch.setattr(agent, "_gates", {})  # a fresh concurrency gate with the limit set above
 
     async def one_student(i):
@@ -547,7 +547,7 @@ async def test_twenty_students_at_once_are_all_answered(monkeypatch):
     results = await asyncio.gather(*(one_student(i) for i in range(20)))
     assert results.count("done") == 20, results
     assert running["peak"] <= 6                      # never more than AGENT_MAX_CONCURRENCY at once
-    assert all(len(calls) > 0 for calls in used_at.values())  # the load was spread over every key
+    assert used_at["key-A"] and len(used_at["key-A"]) <= allowed
 
 
 @pytest.mark.asyncio

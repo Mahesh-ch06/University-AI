@@ -11,7 +11,7 @@ async def test_midstream_timeout_after_tokens_emits_done_instead_of_hanging(monk
     conv_id = f"conv-{uuid.uuid4().hex[:8]}"
     await memory.update_profile(sid, welcome_actions_shown=True)
 
-    monkeypatch.setattr(agent, "_can_stream", lambda link, ring=None: True)
+    monkeypatch.setattr(agent, "_can_stream", lambda link, runtime=None: True)
     monkeypatch.setattr(agent, "_use_model", lambda client: True)
 
     async def fake_stream(self, contents, cfg):

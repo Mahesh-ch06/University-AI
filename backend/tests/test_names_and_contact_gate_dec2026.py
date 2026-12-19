@@ -150,8 +150,7 @@ def _turns(monkeypatch, messages):
     app_settings.set_for_tests(ai_answers=True)
     fake = _Model()
     monkeypatch.setattr(agent, "get_client", lambda *a, **k: fake)
-    monkeypatch.setattr(agent.config, "GEMINI_API_KEYS", [], raising=False)
-    monkeypatch.setattr(agent._ring, "next_key", lambda: None)
+    monkeypatch.setattr(agent.config, "GEMINI_API_KEY", "")
     saved = []
 
     async def saver(lead):

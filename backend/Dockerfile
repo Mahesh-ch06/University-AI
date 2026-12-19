@@ -18,7 +18,10 @@ RUN --mount=type=bind,from=builder,source=/wheels,target=/wheels pip install --n
 
 RUN useradd --create-home --shell /usr/sbin/nologin appuser
 
-COPY --chown=appuser:appuser . .
+COPY . .
+
+# Keep source read-only to the runtime user. Seed ownership for fresh named volumes.
+RUN install -d -m 0750 -o appuser -g appuser /app/uploads /app/chroma_data
 
 USER appuser
 

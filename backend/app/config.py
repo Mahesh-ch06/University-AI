@@ -1,6 +1,7 @@
 """Application configuration loaded from environment variables."""
 
 import re
+from pydantic import Field, field_validator
 from pathlib import Path
 try:
     from pydantic_settings import BaseSettings
@@ -63,10 +64,8 @@ class Settings(BaseSettings):
     AGENT_LITE_MODEL: str = DEFAULT_LLM_MODEL
     FEE_CONTACT_POLICY: str = "strict"
     LLM_API_KEY: str = ""
-    GEMINI_API_KEY: str = ""
-    GEMINI_API_KEYS: str = ""  # Comma-separated list of Gemini API keys for pooling/rotation
+    GEMINI_API_KEY: str = Field(default="", repr=False)
     GEMINI_BASE_URL: str = ""  # Optional proxy base URL (e.g. https://gemini-proxy.workers.dev)
-    GOOGLE_API_KEY: str | None = None
     OPENROUTER_API_KEY: str = ""
 
     # ---- Embedding ----
@@ -159,26 +158,24 @@ class Settings(BaseSettings):
         ],
         "env_file_encoding": "utf-8",
         "extra": "ignore",
+        "hide_input_in_errors": True,
     }
 
     def admin_key_is_default(self) -> bool:
         """True while ADMIN_API_KEY is missing or still the placeholder shipped in the source code."""
         return (self.ADMIN_API_KEY or "").strip() in ("", "change-me-in-production")
 
-    def get_gemini_api_keys(self) -> list[str]:
-        """Return a deduplicated list of Gemini API keys configured from GEMINI_API_KEYS, GEMINI_API_KEY, or GOOGLE_API_KEY.
-        Handles comma-separated strings in any key variable so users can paste lists into GEMINI_API_KEY or GEMINI_API_KEYS.
-        """
-        all_keys: list[str] = []
-        candidates = [self.GEMINI_API_KEYS, self.GEMINI_API_KEY, self.GOOGLE_API_KEY]
-        if self.LLM_PROVIDER.lower() == "gemini" and self.LLM_API_KEY:
-            candidates.append(self.LLM_API_KEY)
+    @field_validator("GEMINI_API_KEY")
+    @classmethod
+    def single_credential(cls, value: str) -> str:
+        return require_gemini_key(value) if value.strip() else ""
 
-        for raw in candidates:
-            if raw:
-                all_keys.extend(k.strip() for k in str(raw).split(",") if k.strip())
 
-        return list(dict.fromkeys(all_keys))
+def require_gemini_key(value: str) -> str:
+    """Validate direct clients too. Never include the input in an exception."""
+    if not isinstance(value, str) or not re.fullmatch(r"[a-zA-Z0-9._-]+", value.strip()):
+        raise ValueError("One Gemini API key is required in GEMINI_API_KEY.")
+    return value.strip()
 
 
 settings = Settings()

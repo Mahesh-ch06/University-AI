@@ -516,8 +516,8 @@ async def rejudge(run_id: str, model: str, pause: float) -> int:
     sys.path.insert(0, str(BACKEND))
     from google import genai
     from app.config import settings
-    keys = settings.get_gemini_api_keys()
-    client = genai.Client(api_key=(keys[0] if keys else os.environ.get("GEMINI_API_KEY")))
+    from app.config import require_gemini_key
+    client = genai.Client(api_key=require_gemini_key(settings.GEMINI_API_KEY))
     golden = {i["id"]: i for i in load_golden("all", None, None)}
     path = RESULTS / f"{run_id}.jsonl"
     lines, code = [], 0
@@ -563,7 +563,7 @@ def load_baseline(subset: str) -> dict | None:
 
 
 def model_key_present() -> bool:
-    return any(os.environ.get(k, "").strip() for k in ("GEMINI_API_KEY", "GEMINI_API_KEYS", "GOOGLE_API_KEY"))
+    return bool(os.environ.get("GEMINI_API_KEY", "").strip())
 
 
 def gate(summary: dict | None, status: str, subset: str, min_pass: float | None = None,
@@ -682,8 +682,8 @@ async def main() -> int:
     judge_client = None
     if args.judge:
         from google import genai
-        keys = app_main.settings.get_gemini_api_keys()
-        judge_client = genai.Client(api_key=(keys[0] if keys else os.environ.get("GEMINI_API_KEY")))
+        from app.config import require_gemini_key
+        judge_client = genai.Client(api_key=require_gemini_key(app_main.settings.GEMINI_API_KEY))
     status = "complete"
     with path.open("a", encoding="utf-8") as out:
         out.write(json.dumps({"kind": "meta", "run_id": run_id, "planned": len(items), "subset": args.subset,

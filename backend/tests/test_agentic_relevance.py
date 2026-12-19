@@ -242,8 +242,7 @@ def test_a_small_talk_reply_is_told_the_reply_language(monkeypatch):
     app_settings.set_for_tests(ai_answers=True)
     fake = _Model()
     monkeypatch.setattr(agent, "get_client", lambda *a, **k: fake)
-    monkeypatch.setattr(agent.config, "GEMINI_API_KEYS", [], raising=False)
-    monkeypatch.setattr(agent._ring, "next_key", lambda: None)
+    monkeypatch.setattr(agent.config, "GEMINI_API_KEY", "")
 
     async def go():
         sid, conv = f"tel-{uuid.uuid4().hex}", f"conv-{uuid.uuid4().hex[:8]}"
@@ -265,8 +264,6 @@ def test_the_agentic_scenarios_have_no_violations(monkeypatch, mode):
     spec.loader.exec_module(harness)
     # the harness swaps in its scripted model; monkeypatch puts the real ones back after the test
     monkeypatch.setattr(agent, "get_client", agent.get_client)
-    monkeypatch.setattr(agent.config, "GEMINI_API_KEYS", agent.config.GEMINI_API_KEYS, raising=False)
-    monkeypatch.setattr(agent._ring, "next_key", agent._ring.next_key)
     app_settings.reset_for_tests()                 # the app's own defaults, as in a standalone run
     report = asyncio.run(harness.run_all(mode))
     s = report["summary"]

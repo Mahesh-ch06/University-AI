@@ -14,7 +14,7 @@ import sys
 import uuid
 
 # The real provider, database, CRM and vector callbacks are unnecessary here.
-for key in ("REDIS_URL", "GEMINI_API_KEY", "GEMINI_API_KEYS", "GOOGLE_API_KEY", "LLM_API_KEY"):
+for key in ("REDIS_URL", "GEMINI_API_KEY", "LLM_API_KEY"):
     os.environ[key] = ""
 os.environ["DATABASE_URL"] = "postgresql+asyncpg://localhost:1/synthetic"
 

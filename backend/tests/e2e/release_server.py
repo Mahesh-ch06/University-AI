@@ -83,8 +83,6 @@ class FakeModel:
 
 _fake = FakeModel()
 agent.get_client = lambda *a, **k: _fake
-agent.config.GEMINI_API_KEYS = []
-agent._ring.next_key = lambda: None
 
 if __name__ == "__main__":
     import uvicorn

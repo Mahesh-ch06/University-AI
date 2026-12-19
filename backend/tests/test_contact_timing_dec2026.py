@@ -263,7 +263,7 @@ async def test_invented_form_code_is_not_streamed_or_saved(monkeypatch, streamin
             yield "text", chunk
         yield "response", reply
 
-    monkeypatch.setattr(agent, "_can_stream", lambda link, ring=None: streaming)
+    monkeypatch.setattr(agent, "_can_stream", lambda link, runtime=None: streaming)
     monkeypatch.setattr(llm_loop.GeminiAgentProvider, "stream_with_tools", fake_stream)
     events = [ev async for ev in agent.run_agent("How do I get university updates?", sid, conv,
                                                 source="typed", client=Recorder([reply]))]

@@ -20,7 +20,7 @@ ready() {
   exit 1
 }
 ready
-docker exec "$name" sh -ec 'test "$(id -u)" != 0; test -s chroma_data/chroma.sqlite3; touch chroma_data/probe'
+docker exec "$name" sh -ec 'test "$(id -u)" != 0; test -w uploads; test -s chroma_data/chroma.sqlite3; touch chroma_data/probe'
 python - <<'PY'
 import json, urllib.request
 def get(path):

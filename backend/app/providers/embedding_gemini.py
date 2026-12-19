@@ -3,13 +3,11 @@
 import asyncio
 from collections import OrderedDict
 import hashlib
-import logging
 import httpx
 
 from app.providers.embedding_base import EmbeddingProvider
-from app.providers.key_pool import APIKeyPool
+from app.config import require_gemini_key
 
-logger = logging.getLogger(__name__)
 
 # Gemini's current text embedding model — outputs 3072-dimensional vectors
 GEMINI_EMBEDDING_MODEL = "gemini-embedding-001"
@@ -23,21 +21,17 @@ def _cache_key(text: str) -> str:
 
 
 class GeminiEmbeddingProvider(EmbeddingProvider):
-    """Embedding provider using Google Gemini's text embedding models with multi-key pool failover
+    """Embedding provider using Google Gemini's text embedding models
     and an in-process LRU cache for query embeddings to avoid redundant network round-trips.
     """
 
     def __init__(
         self,
-        api_key: str | list[str] = "",
+        api_key: str = "",
         model: str = GEMINI_EMBEDDING_MODEL,
-        api_keys: list[str] | str | None = None,
         base_url: str | None = None,
     ):
-        raw_keys = api_keys if api_keys is not None else api_key
-        if not raw_keys:
-            raise ValueError("Gemini API key is required for embeddings.")
-        self.key_pool = APIKeyPool(raw_keys)
+        self.api_key = require_gemini_key(api_key)
         self.model = model.replace("models/", "")
         from app.config import normalize_gemini_base_url
         root_url = normalize_gemini_base_url(base_url) or "https://generativelanguage.googleapis.com"
@@ -47,11 +41,6 @@ class GeminiEmbeddingProvider(EmbeddingProvider):
         )
         # In-process LRU cache for query embeddings (saves 300-500ms on repeat/similar queries)
         self._lru_cache: OrderedDict[str, list[float]] = OrderedDict()
-
-    @property
-    def api_key(self) -> str:
-        """Current active key for backwards compatibility."""
-        return self.key_pool.get_current_key()
 
     def _get_cached_embedding(self, text: str) -> list[float] | None:
         key = _cache_key(text)
@@ -68,15 +57,9 @@ class GeminiEmbeddingProvider(EmbeddingProvider):
             self._lru_cache.popitem(last=False)
 
     async def embed(self, texts: list[str]) -> list[list[float]]:
-        """Embed a batch of texts using Gemini batchEmbedContents with multi-key failover."""
+        """Embed a batch of texts using Gemini batchEmbedContents."""
         if not texts:
             return []
-
-        # Check if single item is already in LRU cache
-        if len(texts) == 1:
-            cached = self._get_cached_embedding(texts[0])
-            if cached is not None:
-                return [cached]
 
         requests = [
             {
@@ -88,101 +71,40 @@ class GeminiEmbeddingProvider(EmbeddingProvider):
         ]
 
         url = f"{self.base_url}/models/{self.model}:batchEmbedContents"
-        total_keys = len(self.key_pool)
-        last_response = None
-        max_attempts = max(total_keys * 2, 5)
+        data = await self._post(url, {"requests": requests}, attempts=5)
+        return [item["values"] for item in data.get("embeddings", [])]
 
-        for attempt in range(max_attempts):
-            active_key = self.key_pool.get_next_key(advance=True)
+    async def _post(self, url: str, payload: dict, attempts: int) -> dict:
+        for attempt in range(1, attempts + 1):
             try:
                 response = await self._client.post(
-                    url,
-                    json={"requests": requests},
-                    headers={"x-goog-api-key": active_key},
+                    url, json=payload, headers={"x-goog-api-key": self.api_key},
                 )
-                last_response = response
-                if response.status_code == 200:
-                    self.key_pool.mark_success(active_key)
-                    data = response.json()
-                    embeddings = [item["values"] for item in data.get("embeddings", [])]
-                    if len(texts) == 1 and embeddings:
-                        self._set_cached_embedding(texts[0], embeddings[0])
-                    return embeddings
-                elif response.status_code in (401, 403, 429, 500, 502, 503):
-                    logger.warning(
-                        "Gemini embedding key %s hit HTTP %d. Rotating key (attempt %d/%d).",
-                        self.key_pool.label(active_key),
-                        response.status_code,
-                        attempt + 1,
-                        max_attempts,
-                    )
-                    self.key_pool.mark_rate_limited(active_key)
-                    backoff = 3.0 * (attempt + 1) if response.status_code == 429 else 1.0
-                    await asyncio.sleep(backoff)
-                    continue
-                else:
+                if attempt == attempts or response.status_code not in (429, 500, 502, 503, 504):
                     response.raise_for_status()
+                    return response.json()
+                delay = 3 * attempt if response.status_code == 429 else 1
             except httpx.TimeoutException:
-                logger.warning("Gemini embedding request with key %s timed out. Retrying...", self.key_pool.label(active_key))
-                await asyncio.sleep(2.0)
-                continue
-
-        if last_response is not None:
-            last_response.raise_for_status()
-        raise RuntimeError("All Gemini API keys exhausted or rate-limited for embeddings.")
+                if attempt == attempts:
+                    raise
+                delay = 2
+            await asyncio.sleep(delay)
+        raise RuntimeError("No embedding attempts configured.")
 
     async def embed_single(self, text: str) -> list[float]:
-        """Embed a single query text using Gemini embedContent with LRU caching and multi-key failover."""
-        # 1. Fast path: check in-process LRU cache
+        """Only retrieval queries share this cache. Document vectors use a different task."""
         cached = self._get_cached_embedding(text)
         if cached is not None:
-            logger.debug("Embedding LRU cache HIT for query: %.40s", text)
             return cached
-
-        # 2. Cache miss: fetch from Gemini API
-        url = f"{self.base_url}/models/{self.model}:embedContent"
-        payload = {
-            "model": f"models/{self.model}",
-            "content": {"parts": [{"text": text}]},
-            "taskType": "RETRIEVAL_QUERY",
-        }
-        total_keys = len(self.key_pool)
-        last_response = None
-
-        for attempt in range(max(total_keys, 3)):
-            active_key = self.key_pool.get_next_key(advance=True)
-            try:
-                response = await self._client.post(
-                    url,
-                    json=payload,
-                    headers={"x-goog-api-key": active_key},
-                )
-                last_response = response
-                if response.status_code == 200:
-                    self.key_pool.mark_success(active_key)
-                    data = response.json()
-                    embedding = data["embedding"]["values"]
-                    self._set_cached_embedding(text, embedding)
-                    return embedding
-                elif response.status_code in (401, 403, 429, 500, 502, 503):
-                    logger.warning(
-                        "Gemini query embedding key %s hit HTTP %d. Rotating key.",
-                        self.key_pool.label(active_key),
-                        response.status_code,
-                    )
-                    self.key_pool.mark_rate_limited(active_key)
-                    await asyncio.sleep(0.5)
-                    continue
-                else:
-                    response.raise_for_status()
-            except httpx.TimeoutException:
-                logger.warning("Gemini query embedding with key %s timed out. Retrying...", self.key_pool.label(active_key))
-                await asyncio.sleep(1.0)
-                continue
-
-        if last_response is not None:
-            last_response.raise_for_status()
-        raise RuntimeError("All Gemini API keys exhausted or rate-limited for single embedding.")
+        data = await self._post(
+            f"{self.base_url}/models/{self.model}:embedContent",
+            {"model": f"models/{self.model}", "content": {"parts": [{"text": text}]},
+             "taskType": "RETRIEVAL_QUERY"},
+            attempts=3,
+        )
+        embedding = data["embedding"]["values"]
+        self._set_cached_embedding(text, embedding)
+        return embedding
 
     async def close(self):
         """Close the HTTP client."""

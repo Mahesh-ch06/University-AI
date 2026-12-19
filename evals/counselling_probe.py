@@ -86,7 +86,7 @@ async def main():
     agent._lookup_exemplar_block = empty
     config.AGENT_UNDERSTANDING = config.AGENT_EXPLICIT_CACHE = False
     config.AGENT_RETRY_DELAYS = ()
-    config.GEMINI_API_KEYS, config.GEMINI_API_KEY = [], ""
+    config.GEMINI_API_KEY = ""
     app_settings.set_for_tests(ai_answers=False, suggestion_chips="questions_only", fee_questions="evaluate_first")
     static, stash = prompt.build_static_prefix(), {}
     original = agent.build_dynamic_suffix

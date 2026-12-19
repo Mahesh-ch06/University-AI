@@ -94,7 +94,8 @@ def generate(lang: dict, script: str, scripts: dict, english: dict, model: str) 
     from google.genai import types
 
     key = f"{lang['code']}-{script}"
-    client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY", "set-by-proxy"))
+    from app.config import require_gemini_key
+    client = genai.Client(api_key=require_gemini_key(os.environ.get("GEMINI_API_KEY", "")))
     last = "no attempt"
     for _attempt in range(6):
         if (CATALOG / f"{key}.json").exists() and not FORCE:

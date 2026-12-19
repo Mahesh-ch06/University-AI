@@ -56,8 +56,7 @@ class ScriptedModel:
 def _chat(monkeypatch, replies, messages, passages=""):
     fake = ScriptedModel(replies)
     monkeypatch.setattr(agent, "get_client", lambda *a, **k: fake)
-    monkeypatch.setattr(agent.config, "GEMINI_API_KEYS", [], raising=False)
-    monkeypatch.setattr(agent._ring, "next_key", lambda: None)
+    monkeypatch.setattr(agent.config, "GEMINI_API_KEY", "")
 
     async def given_passages(_query):
         return passages
