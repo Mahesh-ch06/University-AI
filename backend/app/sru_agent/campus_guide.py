@@ -17,8 +17,8 @@ _CATALOG = Path(__file__).resolve().parents[1] / "data" / "recruiters.json"
 _HOUSING = re.compile(r"\b(?:host[ae]ls?|hostle|hstel|dorms?|accommodation|residence halls?|hostelrooms?)\b")
 _FACILITIES = re.compile(
     r"\b(?:infra(?:structure)?|facilit\w*|amenit\w*|rooms?|dorms?|furnish\w*|furniture|beds?|wardrobes?|cupboards?|"
-    r"mattress\w*|water|laundry|wi[ -]?fi|internet|study (?:area|hall|room)s?|mess|dining|food|security|safety|"
-    r"security guards?|cctv|life|living|accommodation|vasathulu|vasatulu|suvidha\w*)\b"
+    r"mattress\w*|water|laundry|wi[ -]?fi|internet|study (?:area|hall|room)s?|mess|dining|food|security|safe|safety|"
+    r"security guards?|cctv|medical support|emergency care|desks?|chairs?|life|living|accommodation|vasathulu|vasatulu|suvidha\w*)\b"
     r"|सुविध|कमरे|कमरा|सामान|पानी|సౌకర్య|వసతు|రూమ్|గదుల")
 _HIRING = re.compile(
     r"\b(?:recrui\w*|recuit\w*|compan(?:y|ies|ys|ieslo)|employers?|firms?|hiring|hire[sd]?|who pays the most|highest[ -]paying|select(?:ion|ions|ed)|"
@@ -87,19 +87,127 @@ class Guide:
     chips: tuple[str, ...]
 
 
-def _housing(text: str, focused: bool) -> Guide | None:
+# Match the handbook row, not just its tab. The widget expands the first item.
+# Reorder a request-local copy so concurrent students never change each other's card.
+_AMENITIES = (
+    (r"\b(?:safe|safety|security|cctv|surveillance|guards?)\b|सुरक्षा|భద్రత", "Security & Surveillance"),
+    (r"\b(?:medical|emergency|ambulance|nurse)\b", "Medical Support"),
+    (r"\b(?:laundry|water|utilities|atm)\b|पानी|నీ[ళట]", "Utilities"),
+    (r"\b(?:wi[ -]?fi|internet)\b|वाई.?फाई|వైఫై", "Wi-Fi"),
+    (r"\b(?:study (?:area|hall|room)s?|reading rooms?|quiet zones?)\b", "Study Areas"),
+    (r"\b(?:furnish\w*|furniture|beds?|wardrobes?|cupboards?|mattress\w*|desks?|chairs?)\b", "Furnished"),
+    (r"\b(?:sports?|recreation\w*|fitness|gym)\b", "Recreational"),
+    (r"\b(?:dining hall|capacity|seating)\b", "Mega Dining"),
+    (r"\b(?:mess|food|meals?|dining|breakfast|lunch|snacks?|dinner)\b", "Healthy & Hygienic"),
+    (r"\b(?:rooms?|sharing|ac|dorms?)\b", "Room options"),
+)
+
+
+def _room_focus(text: str) -> tuple[list[dict], int]:
     groups = hostel_groups()
+    for pattern, title in _AMENITIES:
+        if not re.search(pattern, text):
+            continue
+        for i, group in enumerate(groups):
+            if any(title in row["title"] for row in group["items"]):
+                items = sorted(group["items"], key=lambda row: title not in row["title"])
+                return [*groups[:i], {**group, "items": items}, *groups[i + 1:]], i
+    return groups, 0
+
+
+def _curfew() -> list[str]:
+    return quick_facts._lines(_HOSTEL, "**1st Year Students (All Programmes)", "**Senior Students")
+
+
+def hostel_detail(message: str, active: bool) -> str:
+    """Narrow handbook lookups. Menus, prices, dates and exceptions need their own evidence."""
+    text = " ".join(re.findall(r"\w+", message.casefold()))
+    words = set(text.split())
+    if not (active or words & {"mess", "hostel", "hostels"}):
+        return ""
+    if active and re.fullmatch(r"(?:what (?:is|are) )?(?:the )?(?:hostel )?(?:in time|intime|curfew)(?: rules| timings?)?", text):
+        times = [t[1] for row in _curfew() if (t := re.search(r"\*\*(\d{1,2}:\d\d PM)\*\*", row))]
+        if len(times) == 3:
+            return (f"First-year students must return by **{times[0]}** for biometric roll call.\n\n"
+                    f"For seniors, in-time is **{times[1]}** on weekdays and **{times[2]}** on weekends.")
+    if "water" in words or "laundry" in words:
+        utility = " ".join(quick_facts._lines(_HOSTEL, "**Utilities**:"))
+        if {"hot", "water"} <= words <= set("what is are the hostel hot water supply timings timing time available "
+                                            "when do we get in morning evening and at about".split()):
+            if match := re.search(r"Hot water supply twice daily \(([^)]+)\)", utility):
+                return f"Hot water is available twice a day, **{match[1].replace(' & ', '** and **')}**."
+        if ("in-house laundry service" in utility and "laundry" in words and
+                words <= set("what about the laundry service is it free included and in hostel do you have how many "
+                             "clothes items can i send per a week weekly limit quota there available".split())):
+            response = "SRU hostels have an **in-house laundry service**."
+            if words & {"free", "included", "many", "limit", "week", "weekly", "quota"}:
+                response += " The handbook doesn’t list a price or weekly allowance. Check both with the hostel warden."
+            return response
+    meals = {"breakfast", "lunch", "snacks", "dinner"}
+    if not (words & meals or "mess" in words and words & {"timings", "schedule", "times"}):
+        return ""
+    if not words <= meals | set("a the what about and when is are do does in at hostel hostels girls boys "
+                                 "served start starts end ends mess meal meals evening time times timings timing "
+                                 "schedule for me tell show please".split()):
+        return ""
+    wanted = words & meals or meals
+    times = []
+    for line in quick_facts._lines(_HOSTEL, "| **Breakfast", "| **Lunch", "| **Snacks", "| **Dinner"):
+        cells = [col.strip(" *") for col in line.strip("|").split("|")]
+        if len(cells) >= 2 and cells[0].lower() in wanted and re.fullmatch(
+                r"\d{1,2}:\d\d (?:AM|PM|Noon) to \d{1,2}:\d\d (?:AM|PM)", cells[1]):
+            times.append(f"{cells[0]} is served from **{cells[1]}**." if cells[0] != "Snacks"
+                         else f"Snacks are served from **{cells[1]}**.")
+    return "\n\n".join(times) if len(times) == len(wanted) else ""
+
+
+def guide_summary(guide: Guide, message: str) -> str:
+    """A verified alternative to a bare referral for a single public guide.
+    Do not silently replace an unsupported detail with a general overview."""
+    if not guide.focused or guide.card.get("campus_visit"):
+        return ""
+    if guide.topic == "placements":
+        if view := guide.card.get("view"):
+            return placements.introduction(message, view)
+        if re.search(r"\b(?:who|which|recruiters?|selections?|packages?|compan\w*|hires?)\b|कंपन|కంపెన", message, re.I):
+            group = guide.card["groups"][guide.card["initial"]]
+            names = group["items"][:3]
+            by = "selections" if guide.card["initial"] else "package"
+            return f"SRU’s list by {by} starts with **{', '.join(names)}**." if names else ""
+    if guide.topic != "hostel" or re.search(
+            r"\b(?:free|paid|weekly|per week|limit|quota|rules?|which|when|where|how many|inside|bathrooms?|"
+            r"allowed|speed|mbps|visitors?|guarantee\w*|available now|vacanc\w*|complaint|ragging|warden)\b", message, re.I):
+        return ""
+    active = guide.card["groups"][guide.card["initial"]]["items"][0]
+    title, detail = active["title"], active["detail"]
+    if title == "Room options":
+        return f"SRU lists **{detail}**. You can check furnishings, meals and safety below."
+    if "Security" in title and re.search("medical|emergency|ambulance", message, re.I):
+        medical = next((row for group in guide.card["groups"] for row in group["items"]
+                        if "Medical Support" in row["title"]), None)
+        if medical:
+            return f"**{title}**\n\n{detail}\n\n**Medical support**\n\n{medical['detail']}"
+    if title == "Utilities":
+        parts = detail.split(", ")
+        matched = [p for p in parts if any(w in p.casefold() and w in message.casefold()
+                                          for w in ("hot water", "laundry", "purified", "atm"))]
+        if matched:
+            detail = ". ".join(p[:1].upper() + p[1:].rstrip(".") for p in matched) + "."
+    return f"**{title}**\n\n{detail}"
+
+
+def _housing(text: str, focused: bool) -> Guide | None:
+    groups, index = _room_focus(text)
     if not groups:
         return None
-    focus = ("Safety" if re.search(r"safety|security|cctv|medical|emergency", text) else
-             "Daily life" if re.search(r"laundry|water|mess|food|meals?|dining|పానీ|पानी", text) else "Rooms")
-    index = next((i for i, group in enumerate(groups) if group["label"] == focus), 0)
     rows = [f"{r['title']}: {r['detail']}" for group in groups for r in group["items"]]
     room = next((r for r in rows if r.startswith("Room options:")), None)
     if room:
         rows.remove(room)
     if re.search(r"mess|food|dining|meals?|breakfast|dinner", text):
         rows.extend(quick_facts._lines(_HOSTEL, "| **Breakfast", "| **Lunch", "| **Snacks", "| **Dinner"))
+    if re.search(r"safe|security|curfew|in.time|cctv|medical|emergency", text):
+        rows.extend(_curfew())
     facts = _passage_block("Hostel rooms, amenities and dining", _HOSTEL, "\n".join(rows))
     if room:
         policy = fees.load_data()
@@ -111,7 +219,9 @@ def _housing(text: str, focused: bool) -> Guide | None:
                  "Describe the specific part of hostel life they asked about. For a broad question, explain what "
                  "students get in their room, then two practical details in short bullets. For a follow-up, "
                  "answer just that point. Never infer a particular block, bathroom type, quality or vacancy. "
-                 "The room and amenities guide is below the reply. No fee intake for a facilities question.",
+                 "The room and amenities guide is below the reply. No fee intake for a facilities question. "
+                 "Keep the answer to the facilities requested. Use ordinary local phrasing, not literal translations. "
+                 "Laundry availability alone gives no price, inclusion, quota or allocation terms.",
                  {"type": "campus_guide", "topic": "hostel", "title": "Hostel facilities",
                   "groups": groups, "initial": index}, focused,
                  ("Hostel room options", "Mess timings", "Hostel in-time rules"))
@@ -164,6 +274,10 @@ def read(message: str, state: dict, *, mixed_fees: bool = False) -> Guide | None
     text = understood(message).casefold()
     if _SKIP.search(text):
         return None
+    # "में" also adds the English hint "inside". It is a preposition in
+    # this recruiter question, not a second request about a building.
+    if _HIRING.search(message) and not _HOUSING.search(text) and "कंपन" in message:
+        text = text.removesuffix(" (placement inside)")
     view = placements.overview(message)
     if view and not mixed_fees:
         # "Placements" selected from a programme menu belongs to that programme.
@@ -188,7 +302,8 @@ def read(message: str, state: dict, *, mixed_fees: bool = False) -> Guide | None
     subject = re.sub(r"\b(?:visit|visiting|visits)\b", "", text) if hiring and not _PERSONAL_VISIT.search(text) else text
     focused = not (_OTHER.search(subject) or (housing and (placement or hiring)) or
                    re.search(r"\b(?:compare|versus|vs|and also|as well as)\b", text))
-    if housing and (infra or re.fullmatch(r"(?:(?:about|tell me about|how (?:is|are)) )?(?:the )?hostels?[?.! ]*", text)):
+    if housing and (infra or re.fullmatch(r"(?:(?:about|tell me about|how (?:is|are)) )?(?:the )?hostels?[?.! ]*", text) or re.fullmatch(
+            r"(?:i want |show me )?hostel details[?.! ]*", text)):
         return _housing(text, focused and not mixed_fees)
     if housing:
         return None
