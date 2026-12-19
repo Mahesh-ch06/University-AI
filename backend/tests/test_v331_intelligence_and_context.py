@@ -157,7 +157,7 @@ async def test_scenario_d_placements_and_guarantee_flow():
     for reply in results[1:3]:
         assert "LPA" not in reply["answer"] and reply["answer"].endswith("?")
         highlights = reply["cards"][0]["highlights"]
-        assert highlights["average"] == "₹6–6.5 LPA"
+        assert highlights["average"] == "₹8–8.5 LPA"
         assert highlights["highest"] == "₹51 LPA"
 
     # Turn 4: Honest clarification of guarantee

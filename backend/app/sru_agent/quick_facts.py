@@ -10,7 +10,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import config, fees
+from . import config, fact_service, fees
 
 
 @dataclass
@@ -46,12 +46,14 @@ def _fee_increase(message: str) -> QuickAnswer:
 
 
 def _fee_value(message: str) -> QuickAnswer:
+    average = fact_service.engineering_average()
+    average_text = f", an engineering average of **{average}**" if average else ""
     return QuickAnswer(
         "Most students at SR University pay well below the listed tuition:\n\n"
         "• **Merit scholarships up to 40%** of tuition, from Intermediate marks, EAPCET rank or JEE Main percentile\n"
         f"• **{_concessions_summary()}**, for example for siblings of current students, girl students from "
         "other states or sports achievers\n"
-        "• **Placements:** 1,300+ offers, average 6 to 6.5 LPA and a highest of ₹51 LPA (Microsoft, 2024)\n"
+        f"• **Placements:** 1,300+ offers{average_text} and a high of ₹51 LPA (Microsoft, 2024)\n"
         "• **Recognition:** NIRF 91st in Engineering, NBA Tier-I B.Tech programmes, the first private university "
         "in Telangana and Andhra Pradesh with ICAR accreditation\n\n"
         "Shall I work out what you would actually pay?",

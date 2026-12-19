@@ -141,8 +141,8 @@
    },
    {
     "label": "Average Package",
-    "value": "6 LPA",
-    "note": "Across graduating cohorts"
+    "value": "₹8–8.5 LPA",
+    "note": "Across engineering disciplines"
    },
    {
     "label": "Highest Monthly Stipend",
@@ -308,6 +308,6 @@
   "phone": "833 100 3030",
   "email": "info@sru.edu.in"
  },
- "placement_record_reply": "The average package is **6 to 6.5 LPA** across 1,300+ offers (as reported by SRU). The highest was **₹51 LPA** at Microsoft in 2024, **₹46.38 LPA** at Amazon in 2025 and **₹49.30 LPA** at ServiceNow in 2026.",
+ "placement_record_reply": "The engineering average is **₹8–8.5 LPA**. SRU reports 1,300+ job offers. The highest was **₹51 LPA** at Microsoft in 2024, **₹46.38 LPA** at Amazon in 2025 and **₹49.30 LPA** at ServiceNow in 2026.",
  "placement_recruiters_reply": "Most offers came from **Accenture (254), Cognizant (165), Brakes India (66), Capgemini (57), Virtusa (48)**. The highest packages were from Microsoft, ServiceNow, Amazon, Salesforce and PayPal. 150+ companies recruit on campus."
 }

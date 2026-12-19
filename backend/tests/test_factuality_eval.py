@@ -93,7 +93,7 @@ class TestFactualityEvaluation:
     def test_highest_placement_package_grounded(self):
         answer = (
             "The highest placement package achieved by SR University students is 51 LPA at Microsoft. "
-            "The overall average placement package is 6 LPA across engineering batches."
+            "The overall average placement package is ₹8–8.5 LPA across engineering batches."
         )
         res = evaluate_answer_factuality("highest_placement_package", answer)
         assert res.is_faithful is True
@@ -107,7 +107,7 @@ class TestFactualityEvaluation:
             "attendance_condonation_policy": "Attendance between 65% and 74% can be granted condonation for genuine medical reasons.",
             "btech_cse_tuition_fee": "The official tuition fee for CSE is ₹1,47,500 per semester (₹2,95,000 per year).",
             "merit_scholarships_slabs": "Students scoring 92% to 97.99% in intermediate qualify for a 40% merit scholarship for CSE.",
-            "highest_placement_package": "The highest package is 51 LPA at Microsoft and average package is 6 LPA.",
+            "highest_placement_package": "The highest package is 51 LPA at Microsoft and average package is ₹8–8.5 LPA.",
         }
         benchmark_summary = evaluate_all_benchmark_answers(sample_grounded_answers)
         assert benchmark_summary["total_policies"] == 7

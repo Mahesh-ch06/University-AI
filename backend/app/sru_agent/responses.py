@@ -521,7 +521,7 @@ The **B.Tech in Artificial Intelligence & Robotics** is a specialized, future-re
 • 🛠️ **Project-Based Experiential Learning**: Hands-on curriculum covering Robot Operating System (ROS), Computer Vision, Autonomous Navigation, Deep Learning, and Industrial Robotics from Year 1.
 • 🔬 **Innovation**: maker spaces and incubation support at **SRiX (SR Innovation Exchange)**, which has incubated 171+ startups.
 • 🏆 **National & Global Distinctions**: SR University ranks **#6 in India for Research Quality** by Times Higher Education (THE) and **NIRF 91st in Engineering** (NBA Tier-I accreditation for B.Tech CSE, ECE, EEE, ME and CE).
-• 💼 **Placements & Career Pathways**: High-demand roles as Robotics Engineer, AI/ML Specialist, and Autonomous Vehicle Engineer with leading tech innovators (top package ₹51 LPA, avg ₹6–6.5 LPA).
+• 💼 **Placements & Career Pathways**: High-demand roles as Robotics Engineer, AI/ML Specialist, and Autonomous Vehicle Engineer with leading tech innovators.
 
 What would you like to explore about **B.Tech in AI & Robotics**?"""
 

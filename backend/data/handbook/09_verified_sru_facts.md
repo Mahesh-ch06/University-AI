@@ -146,7 +146,7 @@
     1. **2024 (Batch 2025)**: **51 LPA** — B. Shiva Krishna (Software Engineer at **Microsoft**), with **₹1.25 Lakh / month** internship stipend.
     2. **2025 (Batch 2026)**: **46.38 LPA** — Kencha Bhavana (Software Development Engineer at **Amazon**), with **₹1.10 Lakh / month** internship stipend.
     3. **2026 (Batch 2027)**: **49.30 LPA** — Mohammed Akramuddin (Associate Software Engineer at **ServiceNow**), with **₹0.80 Lakh / month** internship stipend.
-  - **Overall Average Package**: **6 LPA** across graduating B.Tech batches (School-wise: ECE 5 LPA, EEE 4 LPA, Mech 4 LPA, Civil 6 LPA, Business 5 LPA).
+  - **School averages from the October 2026 presentation** include ECE 5 LPA, EEE 4 LPA, Mech 4 LPA, Civil 6 LPA and Business 5 LPA. For the current engineering average see the career and placement policy (05).
   - **Placement & Internship Scale**: **1,300+ total placement offers**, **3,500+ internships**, **150+ recruiters**.
   - **Top MNC Offers Volume**:
     - Accenture: **254 offers**

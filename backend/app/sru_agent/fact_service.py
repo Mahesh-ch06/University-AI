@@ -182,6 +182,22 @@ def _is_active(fact: VerifiedFact, today: Optional[date] = None) -> bool:
         return True
 
 
+PLACEMENT_PACKAGES = "fact.placements.packages_and_averages"
+
+
+def engineering_average(metadata: dict | None = None) -> str:
+    """Use the current engineering range only when both bounds are available."""
+    if metadata is None:
+        fact = get_fact(PLACEMENT_PACKAGES)
+        if not fact or not _is_active(fact):
+            return ""
+        metadata = fact.metadata or {}
+    low, high = metadata.get("average_lpa_min"), metadata.get("average_lpa_max")
+    if not isinstance(low, (int, float)) or not isinstance(high, (int, float)) or not 0 < low <= high:
+        return ""
+    return f"₹{low:g}–{high:g} LPA" if low != high else f"₹{low:g} LPA"
+
+
 def detect_aspects(question: str) -> List[str]:
     """The aspects a question asks about, in the order they appear."""
     q = f" {(question or '').lower()} "

@@ -57,7 +57,7 @@ def test_versioned_verified_facts_metadata():
     # Check placement stats fact
     placement_fact = fact_service.get_fact("fact.placements.packages_and_averages")
     assert placement_fact is not None
-    assert "average package is 6 to 6.5 LPA" in placement_fact.statement
+    assert "average package is ₹8–8.5 LPA" in placement_fact.statement
     assert placement_fact.verification_status == "university_reported" and "audit" not in placement_fact.source.lower().replace("not independently audited", "")
     assert "₹51 LPA" in placement_fact.statement
 
@@ -69,7 +69,7 @@ def test_approved_answer_policy_schema_and_lifecycle():
     """Verify policies adhere to schema with version, response mode, required points & prohibited claims."""
     policy = policy_service.get_policy("policy.why_choose_sru")
     assert policy is not None
-    assert policy.version == "1.0.0"
+    assert policy.version == "1.0.1"
     assert policy.approval_status == ApprovalStatus.APPROVED
     assert policy.response_mode == ResponseMode.GUIDED
     assert len(policy.required_points) >= 4
@@ -119,7 +119,7 @@ async def test_placement_guarantee_policy_execution():
     )
     assert "100% placement assistance" in answer
     assert "interview performance" in answer
-    assert "6 to 6.5 LPA" in answer
+    assert "₹8–8.5 LPA" in answer
     assert "not guarantee" not in answer.lower() or "assistance" in answer.lower()
 
 

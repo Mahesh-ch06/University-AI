@@ -454,7 +454,7 @@ def study_evidence(message: str, active_program: str | None, previous: str) -> s
 
 
 def average_evidence(message: str, active_topic: str | None) -> str:
-    """Retain both published figures for an overall question, with their different scopes."""
+    """Keep the current engineering range separate from historical and branch results."""
     text = message.casefold()
     if not re.search(r"\b(?:average|avg|typical)\b", text):
         return ""
@@ -467,4 +467,4 @@ def average_evidence(message: str, active_topic: str | None) -> str:
     ):
         return ""
     statement = placements.average_statement()
-    return _passage_block("Placement averages by source", placements.AVERAGE_SOURCE, statement) if statement else ""
+    return _passage_block("Current engineering average", placements.PACKAGES, statement) if statement else ""

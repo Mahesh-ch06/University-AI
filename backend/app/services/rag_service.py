@@ -80,7 +80,7 @@ ABOUT_SRU_QUERIES = (
 )
 
 ABOUT_SRU_ANGLES = [
-    "1. Placements & Career Launchpad (6 LPA avg, highest 51 LPA Microsoft 2024, 46.38 LPA Amazon 2025, 49.30 LPA ServiceNow 2026, 1300+ offers, top MNCs)",
+    "1. Placements & Career Launchpad (current engineering average from the placement policy, highest 51 LPA Microsoft 2024, 46.38 LPA Amazon 2025, 49.30 LPA ServiceNow 2026, 1300+ offers, top MNCs)",
     "2. Innovation, Startups & Entrepreneurship (SRiX DST-backed incubator, 171+ startups, ₹76+ Cr funding, MakerSpace)",
     "3. Research Excellence & Patent Powerhouse (6th in India Research Quality by THE, 9,300+ papers, 2,700+ patents, 159 granted)",
     "4. Accreditations, NIRF Rankings & UGC Recognition (NIRF 91st Engineering 4 years running, NBA Tier-I for B.Tech CSE, ECE, EEE, ME and CE, ICAR (NAEAB) for the School of Agriculture and B.Sc. (Hons.) Agriculture, UGC 2(f))",

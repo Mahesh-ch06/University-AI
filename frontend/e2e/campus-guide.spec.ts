@@ -141,7 +141,7 @@ for (const [path, width] of [["/", 1280], ["/", 360], ["/?mode=widget", 320], ["
         "SR University offers coding practice and mock interviews before campus drives. These results cover the university as a whole.\n\n" + question);
       await page.evaluate(t => { document.documentElement.dataset.theme = t; }, theme);
       await expect(guide).toHaveCSS("color-scheme", theme);
-      await expect(guide.locator("dd")).toHaveText(["₹51 LPA", "₹6–6.5 LPA", "1,300+", "3,500+", "150+"]);
+      await expect(guide.locator("dd")).toHaveText(["₹51 LPA", "₹8–8.5 LPA", "1,300+", "3,500+", "150+"]);
       await expect(guide.locator("time")).toHaveText(["2026", "2025", "2024"]);
       await expect(guide.locator(".guide-years strong")).toHaveText(["₹49.30 LPA", "₹46.38 LPA", "₹51 LPA"]);
       await expect(guide.getByText(/include internships/)).toBeVisible();
@@ -197,4 +197,34 @@ test("a yearly comparison works without totals or recruiter groups", async ({pag
   await expect(guide.locator("time")).toHaveCount(3);
   await expect(guide.locator("dl, .guide-recruiters")).toHaveCount(0);
   await expect(guide.locator(".guide-poster img")).toBeVisible();
+});
+
+test("Escape closes the enlarged poster before the embedded chat", async ({ page }) => {
+  await mockApi(page, {
+    "/api/v1/agent/profile": route => route.fulfill({json:{status:"ok",profile:{}}}),
+    "/api/v1/agent/stream": route => route.fulfill({
+      headers: { "Content-Type": "text/event-stream" }, body: sseAnswer("Placement highlights", { cards: [placement] }),
+    }),
+  });
+  await page.route("**/test-host", route => route.fulfill({
+    contentType: "text/html",
+    body: `<iframe src="/?mode=widget" width="340" height="720"></iframe>
+      <script>window.addEventListener("message", e => {
+        if (e.data?.type === "sru-buddy:close") document.querySelector("iframe").hidden = true;
+      });</script>`,
+  }));
+  await page.goto("/test-host");
+  const widget = page.frameLocator("iframe");
+  const input = widget.getByRole("textbox", {name:/Ask anything|Ask SRU Buddy/}).filter({visible:true}).first();
+  await input.fill("Placements");
+  await input.press("Enter");
+  const poster = widget.getByRole("button", {name:/poster full size/});
+  await poster.click();
+  const dialog = widget.getByRole("dialog", {name:"Placement poster"});
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(poster).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("iframe")).toBeHidden();
 });

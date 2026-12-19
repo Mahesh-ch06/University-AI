@@ -67,3 +67,20 @@ wait
 ```
 
 The live model gate runs separately. The runner can wait 10 seconds and then 20 seconds for an unanswered single-turn question with explicit temporary outage telemetry, no tool calls and no cards. A retry uses a fresh session and retains attempt telemetry. The overall deadline, scored answers, daily quota stops, fee and consent checks and pass threshold stay unchanged.
+
+## Engineering average and post-merge audit, 19 December 2026
+
+The SRU Buddy owner supplied a corrected **₹8–8.5 LPA** range for graduating engineering students. Handbook 05 records the correction. The November website snapshot and October admissions slides predate it. No new independent audit or branch breakdown was supplied.
+
+The overview and direct answer read the active placement fact's lower and upper bounds. An overall question can be answered without generation. If a student has just selected a branch, a short average question stays with that branch. A missing branch figure cannot be inferred from the overall range. The golden checks require both bounds for direct and follow-up questions. The first Escape in the embedded poster viewer dismisses the image and the second can close the chat.
+
+### What was measured on merged commit 6ef945d before the correction
+
+| Replay | Conversations | Turns | Button selections | Observed result |
+| --- | ---: | ---: | ---: | --- |
+| Student follow-ups | 2,000 | 8,000 | 650 | All expected fragments and poster checks matched |
+| Widget journeys | 2,560 | 8,000 | 1,224 | Every stream matched its final answer and no raw provider referral appeared |
+
+Both replays used a scripted provider in isolated sessions. They measure routing, fallback behaviour and consistency. The [live model run for PR 179](https://github.com/Mahesh-ch06/University-AI/actions/runs/50461479482/job/155701962778) separately passed 50 of 50 checks, including the scholarship prompt.
+
+In a browser sample, the university widget at 390 px and srubuddy.in at 1280 px both displayed the inline poster without horizontal overflow. The placement tile took 7.4 seconds to show text and a typed overview took 9.6 seconds. In both cases the browser first observed reply text around stream completion. These individual samples cannot establish a percentile or identify a bottleneck. Compare server timings for session loading, preparation, first event and completion with browser event arrival and first text before changing caching or stream delivery.

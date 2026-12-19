@@ -38,10 +38,10 @@
        "model": "Welcome! SR University in Warangal is a NAAC A+ private university known for research (6th in India for Research Quality by THE) and industry-ready programmes in engineering, agriculture, business and design, with 171+ startups incubated at SRiX.\n\nWhat would you like to explore first: programmes, campus life or placements?",
        "media": ["Campus Tour & Infrastructure"], "cards_ok": ["campus_tour"]},
       {"user": "what are the placements like?", "intent": "info", "topic": "placements",
-       "model": "Recent placements at SRU: an average of 6-6.5 LPA, a top package of 51 LPA and 300+ recruiters including Amazon, Deloitte and TCS.\n\nWant the CSE-specific numbers?",
+       "model": "Recent placements at SRU: an engineering average of ₹8–8.5 LPA, a top package of 51 LPA and 150+ recruiters including Amazon, Deloitte and TCS.\n\nWant the CSE-specific numbers?",
        "media": ["Placements & Careers"], "cards_ok": ["placement_highlights"]},
       {"user": "and the average package for CSE?", "intent": "info", "topic": "placements",
-       "model": "For B.Tech CSE the average package is about 6.5 LPA, with top offers above 40 LPA.\n\nWould you like to see which companies hire CSE students?",
+       "model": "I can’t verify a separate average package for B.Tech CSE.\n\nWould you like to see which companies hire CSE students?",
        "media": [], "cards_ok": ["placement_highlights"], "answered": "average package|placement record"}
     ]},
     {"id": "current_student", "persona": "current 2nd-year CSE student", "turns": [
@@ -79,7 +79,7 @@
     ]},
     {"id": "topic_change", "persona": "prospective student switching topics", "turns": [
       {"user": "Tell me about placements in CSE", "intent": "info", "topic": "placements",
-       "model": "CSE placements at SRU: an average of about 6.5 LPA, a top package of 51 LPA and recruiters like Amazon, Deloitte and TCS.\n\nWant to know about internships too?",
+       "model": "For CSE placements, I can help with recruiter information and preparation.\n\nWant to know about internships too?",
        "media": ["Placements & Careers"], "cards_ok": ["placement_highlights"]},
       {"user": "ok what about sports facilities?", "intent": "info", "topic": "sports",
        "model": "SRU has cricket and football grounds, basketball, volleyball and badminton courts, an indoor sports complex and a gym.\n\nWould you like to know about sports clubs or tournaments?",
@@ -204,7 +204,7 @@
     ]},
     {"id": "reaction_after_answer", "persona": "student, English (real chats, Dec 2026: 'Haha' and 'so funny' got a placements pitch, twice)", "turns": [
       {"user": "Tell me about placements at SRU", "intent": "info", "topic": "placements",
-       "model": "SR University's placement cell recorded 1,300+ offers, with an average of 6 to 6.5 LPA and a highest offer of 51 LPA (Microsoft).\n\nWould you like to know about the top recruiters?",
+       "model": "SR University's placement cell recorded 1,300+ offers, with an engineering average of ₹8–8.5 LPA and a highest offer of 51 LPA (Microsoft).\n\nWould you like to know about the top recruiters?",
        "media": ["Placements"], "cards_ok": "*"},
       {"user": "Haha 😂", "intent": "smalltalk", "topic": "general",
        "model": "😄 Glad that made you smile! Shall we look at the top recruiters?", "media": [], "answer_not": "LPA|\\d|[Rr]anking|NIRF|QS", "prompt_not": "HANDBOOK PASSAGES ALREADY FOUND FOR THIS MESSAGE|VERIFIED FACTS FOR THIS QUESTION \\(use these"},

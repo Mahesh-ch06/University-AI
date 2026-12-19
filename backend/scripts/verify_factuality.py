@@ -68,7 +68,7 @@ REFERENCE_GROUNDED_RESPONSES = {
     ),
     "highest_placement_package": (
         "The highest placement package at SR University is 51 LPA, secured by students at Microsoft. "
-        "The overall average placement package is 6 LPA across engineering batches. Top recruiter eligibility "
+        "The overall average placement package is ₹8–8.5 LPA across engineering batches. Top recruiter eligibility "
         "requires a minimum CGPA of 7.5 and no active backlogs."
     ),
 }

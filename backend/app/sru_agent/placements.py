@@ -6,7 +6,7 @@ import re
 from . import fact_service, fees, quick_facts
 from .focused_answers import Reply, _source
 
-PACKAGES = "fact.placements.packages_and_averages"
+PACKAGES = fact_service.PLACEMENT_PACKAGES
 COUNTS = {"offers": "Total Job Offers", "internships": "Paid Internships", "recruiters": "Recruiters"}
 # Only public overview requests get the full card. A named branch, cohort, threshold,
 # employer or individual metric needs its own evidence and remains a text answer.
@@ -54,12 +54,9 @@ def published_stats() -> dict[str, str]:
     return {s["label"]: s["value"] for s in PLACEMENT_EXCELLENCE_CARD["stats"]}
 
 
-AVERAGE_SOURCE = "11_official_website_facts_nov2026.md"
-
-
 def average_statement() -> str:
-    lines = quick_facts._lines(AVERAGE_SOURCE, "website shows an average package")
-    return lines[0].partition(". Quote")[0] + "." if lines else ""
+    amount = fact_service.engineering_average()
+    return f"SR University’s current average package across engineering disciplines is **{amount}**." if amount else ""
 
 
 def highlights(view: str) -> dict | None:
@@ -79,9 +76,8 @@ def highlights(view: str) -> dict | None:
         result.update({key: stats[label] for key, label in COUNTS.items() if stats.get(label)})
         if data.get("highest_lpa"):
             result["highest"] = _lpa(data["highest_lpa"])
-        low, high = data.get("average_lpa_min"), data.get("average_lpa_max")
-        if low and high:
-            result["average"] = f"₹{low:g}–{high:g} LPA" if low != high else _lpa(low)
+        if average := fact_service.engineering_average(data):
+            result["average"] = average
     return result
 
 
@@ -250,7 +246,8 @@ def selection(message: str, state: dict, history: list, *, button: bool = False)
                      (_source(_POLICY, "Placement eligibility and selection"),))
     if key and text in ("is this on campus or off campus", "on campus or off campus"):
         return Reply(f"We can’t yet confirm the split between on-campus and off-campus hires for {label}.", source)
-    if key and text in ("average", "average package", "what about the average", "what is the average", "what is the average package", "avg"):
+    words = set(text.split())
+    if key and _asks_average(words) and not words & {"overall", "engineering", "sru", "university"}:
         if key in ("mba", "bba"):
             return Reply(_branch_summary(key), source)
         return Reply(_school_average(key) or f"I can’t verify a separate average package for **{label}**. "
@@ -309,10 +306,20 @@ def finish(text: str, message: str, program: str | None, view: str | None = None
     return f"{body}\n\n{question}"
 
 
+def _asks_average(words: set[str]) -> bool:
+    return bool(words & {"average", "avg", "typical"}) and words <= set(
+        "a about and at can current currently do engineering for give how i in is latest me much of overall "
+        "please reported s show sr sru tell the university what whats you your average avg typical placement "
+        "placements package packages ctc pay salary".split())
+
+
 def single_stat(message: str, active_topic: str | None, *, structured: bool) -> str | None:
-    """Only match unqualified counts or a published year. Leave scoped requests to retrieval."""
+    """Only match unqualified placement statistics or a published year. Leave scoped requests to retrieval."""
     words = set(re.findall(r"\w+", message.casefold()))
     public_count = words & {"offers", "companies"} and words & {"sru", "university", "campus"}
+    if _asks_average(words) and (active_topic == "placements" or words & {
+            "placement", "placements", "package", "packages", "ctc", "pay", "salary"}):
+        return average_statement() or None
     if not (is_placement(message, active_topic) or public_count):
         return None
     subjects = words - set("a about and are at been can campus did do does for give has have how i in is listed "
@@ -350,12 +357,7 @@ def single_stat(message: str, active_topic: str | None, *, structured: bool) -> 
             if subjects & {"highest", "top", "maximum"} and data.get("average") and data.get("highest"):
                 return (f"SR University reports a high of **{data['highest']}** including internships "
                         f"and an engineering average of **{data['average']}**.")
-            statement = average_statement()
-            amounts = re.findall(r"\*\*([\d.]+ LPA)\*\*", statement)
-            if len(amounts) == 2 and "engineering" in statement:
-                return (f"SRU’s website lists **{amounts[0]}** as the average package. "
-                        f"The engineering presentation reports **{amounts[1]}**.")
-            return statement or None
+            return None
         if data.get("highest"):
             row = next((r for r in data["years"] if r["package"] == data["highest"]), None)
             if row:

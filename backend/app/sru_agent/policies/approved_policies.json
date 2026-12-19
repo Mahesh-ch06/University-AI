@@ -1,6 +1,6 @@
 {
-  "version": "1.0.0",
-  "last_updated": "2026-11-22T17:00:00Z",
+  "version": "1.0.1",
+  "last_updated": "2026-12-19T08:00:00Z",
   "policies": [
     {
       "policy_id": "policy.about_sru",
@@ -54,7 +54,7 @@
         "Times Higher Education (THE) 2027 ranks SRU #6 in India in Research Quality and #7 among private universities nationwide",
         "First private university in Telangana and Andhra Pradesh with ICAR (NAEAB) accreditation at both school and programme level: the School of Agriculture and B.Sc. (Hons.) Agriculture, valid five years from 16 March 2026",
         "NIRF 2025 #91 in Engineering (Top 100 for 4 consecutive years) and NBA Tier-I accreditation for B.Tech CSE, ECE, EEE, ME and CE",
-        "100% placement assistance with 6–6.5 LPA average package and highest packages of ₹51 LPA (Microsoft, 2024), ₹46.38 LPA (Amazon, 2025) and ₹49.30 LPA (ServiceNow, 2026)",
+        "100% placement assistance with the current engineering average from the placement fact and highest packages of ₹51 LPA (Microsoft, 2024), ₹46.38 LPA (Amazon, 2025) and ₹49.30 LPA (ServiceNow, 2026)",
         "171+ startups incubated at DST-supported SRiX incubator with ₹76+ Cr funding"
       ],
       "prohibited_claims": [
@@ -94,7 +94,7 @@
         "Campus Life & Clubs",
         "Plan a campus visit"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "approval_status": "approved"
     },
     {
@@ -106,7 +106,7 @@
       "required_points": [
         "SR University provides 100% placement assistance and career readiness training through CSSP and CGC",
         "Individual job offers depend on student interview performance, coding skills, and recruiter selection",
-        "6 to 6.5 LPA average engineering salary with the highest package each year: ₹51 LPA (Microsoft, 2024), ₹46.38 LPA (Amazon, 2025) and ₹49.30 LPA (ServiceNow, 2026)",
+        "Current engineering average from the placement fact with the highest package each year: ₹51 LPA (Microsoft, 2024), ₹46.38 LPA (Amazon, 2025) and ₹49.30 LPA (ServiceNow, 2026)",
         "150+ marquee recruiters and 1,300+ campus offers",
         "Entrepreneurship and startup venture incubation available through DST-backed SRiX"
       ],
@@ -137,7 +137,7 @@
         "Placement Eligibility Rules",
         "Book a Campus Visit"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "approval_status": "approved"
     },
     {

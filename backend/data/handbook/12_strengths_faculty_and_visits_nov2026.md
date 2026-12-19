@@ -14,7 +14,7 @@
 
 ## 2. Placements and careers [sru.edu.in/placements]
 
-- Highest package: 51 LPA (2024; 46.38 LPA in 2025, 49.30 LPA in 2026). Average package: 6.5 LPA. Top-10-percentile average: 21 LPA.
+- Highest package: 51 LPA (2024; 46.38 LPA in 2025, 49.30 LPA in 2026). For the current engineering average see the updated career and placement policy (05). Top-10-percentile average: 21 LPA.
 - 150+ recruiters, 25 industry partners, 1,300+ job offers.
 - Recent offers named on the page include 44 LPA (ServiceNow), 45 LPA, 34.5 LPA, 25 LPA, 19.75 LPA, 16.75 LPA and 14.5 LPA for CSE students.
 - Training: career counselling, aptitude and coding assessments, communication and leadership skills, internships and live projects, industry mentorship and alumni connect.

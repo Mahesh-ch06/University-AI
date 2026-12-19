@@ -98,7 +98,7 @@ async def test_public_typed_placement_matches_tile_and_switches_branches(chat):
     assert (await chat.state()).get("active_topic") != "placements"
 
 
-async def test_source_distinction_survives_model_outage(monkeypatch):
+async def test_current_engineering_average_survives_model_outage(monkeypatch):
     import uuid
 
     from app.sru_agent import agent, config
@@ -109,8 +109,8 @@ async def test_source_distinction_survives_model_outage(monkeypatch):
                                                source="typed", client=RateLimited(), require_contact_details=True)]
     result = events[-1]
     assert result["type"] == "done" and not result["cards"]
-    assert "website" in result["answer"] and "engineering presentation" in result["answer"]
-    assert result["sources"][0]["document_id"] == placements.AVERAGE_SOURCE
+    assert "**₹8–8.5 LPA**" in result["answer"] and "engineering" in result["answer"]
+    assert placements.PACKAGES in {source["document_id"] for source in result["sources"]}
     assert result["answer"] == "".join(e["delta"] for e in events if e["type"] == "token")
 
 

@@ -55,6 +55,8 @@ def _synthesize_guided_response(
     """Deterministic, high-fidelity guided synthesizer used in offline / test mode.
     Accurately weaves the approved required points and facts into a natural, positive narrative.
     """
+    average = fact_service.engineering_average() if policy.intent_id in ("WHY_CHOOSE_SRU", "PLACEMENT_GUARANTEE") else ""
+    average_line = f"The engineering average is **{average}**. " if average else ""
     if policy.intent_id == "WHY_CHOOSE_SRU":
         # Rule 22 (docs/79): verified rankings in their own wording, no unsourced "premier" or "top-ranked"
         ans = (
@@ -64,7 +66,7 @@ def _synthesize_guided_response(
             "• 🌾 **Pioneering ICAR Accreditation**: The **1st private university in the Telugu States** (Telangana and Andhra Pradesh) "
             "with ICAR accreditation for both its School of Agriculture and its B.Sc. (Hons.) Agriculture programme.\n"
             "• ⚙️ **Engineering Excellence**: **91st in India** in Engineering by NIRF 2025 (in the Top 100 for 4 consecutive years; **101-150 band** in NIRF's University category) with **NBA Tier-I** accreditation for eligible B.Tech programmes.\n"
-            "• 💼 **Proven Placements**: 100% placement assistance with a **6 to 6.5 LPA average package** and the highest package **₹51 LPA** (Microsoft) in 2024, "
+            f"• **Placements**: 100% placement assistance. {average_line}The highest package was **₹51 LPA** (Microsoft) in 2024, "
             "**₹46.38 LPA** (Amazon) in 2025 and **₹49.30 LPA** (ServiceNow) in 2026.\n"
             "• 🚀 **Startups**: **171+ startups** incubated at DST-backed **SRiX incubator** with ₹76+ Cr in funding.\n\n"
             "Which engineering or management program are you looking to explore?"
@@ -76,7 +78,7 @@ def _synthesize_guided_response(
             "At **SR University**, we provide **100% placement assistance** and structured career readiness training for all eligible graduates.\n\n"
             "While final job offers depend on student interview performance, coding proficiency, and academic standing, SRU delivers comprehensive support:\n\n"
             "• 💼 **Recruitment Drives**: 150+ recruiters (including Microsoft, Amazon and ServiceNow) and 1,300+ job offers (university-reported).\n"
-            "• 📊 **Competitive Packages**: **6 to 6.5 LPA** average salary, with highest offers reaching **₹51 LPA** (2024), **₹46.38 LPA** (2025) and **₹49.30 LPA** (2026).\n"
+            f"• **Packages**: {average_line}Highest offers reached **₹51 LPA** (2024), **₹46.38 LPA** (2025) and **₹49.30 LPA** (2026).\n"
             "• 🚀 **Entrepreneurship at SRiX**: Prototyping labs and venture funding for student founders.\n\n"
             "Would you like placement stats for a specific engineering branch?"
         )

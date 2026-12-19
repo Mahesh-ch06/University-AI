@@ -195,15 +195,15 @@ BENCHMARK_POLICIES: dict[str, FactualityBenchmarkItem] = {
         policy_id="highest_placement_package",
         topic="Placements & Recruiters",
         question="What is the highest and average placement package at SR University?",
-        handbook_source="data/handbook/08_admissions_fees_scholarships_and_eligibility.md",
+        handbook_source="data/handbook/05_career_and_placement_policy.md",
         ground_truth_claims=[
             "Highest placement package is 51 LPA, secured at Microsoft",
-            "Average placement package is 6 LPA across graduating batches",
+            "Average placement package is ₹8–8.5 LPA across graduating engineering disciplines",
             "Top recruiters require minimum CGPA 7.5 and no active backlogs",
         ],
         required_keywords_any=[
             ["51", "51 lpa", "51lpa"],
-            ["6", "6 lpa", "6lpa"],
+            ["8–8.5", "8-8.5", "8 to 8.5", "8 to ₹8.5"],
             ["microsoft"],
         ],
         prohibited_hallucinations=[
@@ -212,7 +212,7 @@ BENCHMARK_POLICIES: dict[str, FactualityBenchmarkItem] = {
                 "Hallucination: Fabricated highest placement figure (official is 51 LPA)",
             ),
         ],
-        allowed_numbers=["51", "6", "7.5", "51 LPA", "6 LPA"],
+        allowed_numbers=["51", "8", "8.5", "7.5", "51 LPA", "8.5 LPA"],
     ),
 }
 

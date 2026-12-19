@@ -21,7 +21,7 @@ The **Centre for Student Services and Placements (CSSP)** and the **Career and J
 * **Placement & Internship Scale**:
   * **Total Job Offers**: **1,300+** offers (and counting).
   * **Total Internships**: **3,500+** internships with top-tier technology and corporate organizations.
-  * **Average Package**: **6 LPA** across graduating engineering disciplines.
+  * **Current average package** across graduating engineering disciplines is **₹8–8.5 LPA** (SRU Buddy owner update, 19 December 2026). This range is for engineering as a whole. It does not establish an individual branch average or guarantee a salary.
 
 * **Marquee Offers & Superstar Achievements**:
   * **44 LPA** @ **Salesforce**: Thangallapally Nithal (CSE – Batch 2025)

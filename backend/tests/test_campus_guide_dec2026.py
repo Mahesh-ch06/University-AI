@@ -187,14 +187,13 @@ def test_employers_visiting_are_not_an_invitation_to_travel():
         assert guide.topic == "placements" and "campus_visit" not in guide.card
 
 
-async def test_overall_average_shows_the_model_both_sources_without_replacing_its_words():
+async def test_overall_average_uses_current_facts_without_asking_the_model():
     model = Recorder([_text("SRU's website lists 6.5 LPA. The engineering presentation reports 6 LPA.")])
     events = [e async for e in agent.run_agent("What is the average package?", uuid.uuid4().hex, "averages",
                                                 client=model, source="typed", require_contact_details=True)]
-    prompt = model.prompts[0]
-    assert all(x in prompt for x in ("Report both placement averages", "6.5 LPA", "6 LPA",
-                                     "October 2026 admissions presentation"))
-    assert "engineering presentation" in events[-1]["answer"]
+    assert not model.prompts
+    assert "**₹8–8.5 LPA**" in events[-1]["answer"]
+    assert "₹8–8.5 LPA" in campus_guide.average_evidence("Average salary entha?", None)
     assert not any(c["type"] == "campus_guide" for c in events[-1]["cards"])
     assert campus_guide.average_evidence("And the average?", "placements")
     for msg in ("What is the average hostel fee?", "Average package at Microsoft?", "Average ECE salary?"):
