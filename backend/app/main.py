@@ -369,15 +369,17 @@ async def global_exception_handler(request: Request, exc: Exception):
 @app.head("/", tags=["system"])
 async def root():
     """Root health check for Render / load balancer pings."""
-    return {
+    payload = {
         "status": "healthy",
         "service": "University AI Companion API",
-        "docs": "/docs",
         "health": "/health",
         "live": "/live",
         "ready": "/ready",
         "api_v1": "/api/v1",
     }
+    if not security.is_production():
+        payload["docs"] = "/docs"
+    return payload
 
 
 @app.get("/live", tags=["system"])
@@ -418,9 +420,11 @@ async def health_check(request: Request) -> HealthResponse:
         r = getattr(request.app.state, "redis", None)
         owns_client = r is None
         r = r or aioredis.from_url(settings.REDIS_URL)
-        await r.ping()
-        if owns_client:
-            await r.aclose()
+        try:
+            await r.ping()
+        finally:
+            if owns_client:
+                await r.aclose()
         services["redis"] = "healthy"
     except Exception:
         services["redis"] = "unhealthy"
@@ -444,7 +448,8 @@ async def health_check(request: Request) -> HealthResponse:
     except asyncio.TimeoutError:
         services["chromadb"] = "busy (indexing in progress)"
     except Exception as e:
-        services["chromadb"] = f"unhealthy ({e})"
+        logger.warning("ChromaDB health check failed: %s", type(e).__name__)
+        services["chromadb"] = "unhealthy"
 
     # Check LLM / Embedding Provider
     if settings.LLM_PROVIDER.lower() == "ollama" or settings.EMBEDDING_PROVIDER.lower() == "ollama":

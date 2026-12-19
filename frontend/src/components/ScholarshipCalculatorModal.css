@@ -1388,3 +1388,20 @@
   opacity: 0.55;
   cursor: not-allowed;
 }
+
+.calc-not-now-btn {
+  align-self: flex-start;
+  background: transparent;
+  border: 0;
+  padding: 6px 2px;
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--text-muted, #64748b);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.calc-not-now-btn:hover {
+  color: var(--text-1, #0f172a);
+}

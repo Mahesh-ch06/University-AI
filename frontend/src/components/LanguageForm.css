@@ -11,7 +11,7 @@
   padding: 16px;
   border: 1px solid var(--border);
   border-radius: 14px;
-  background: var(--surface-elevated, var(--surface-1));
+  background: var(--surface-elevated, #ffffff);
   box-shadow: 0 6px 22px rgba(15, 23, 42, 0.07);
   flex-shrink: 0;            /* inside the scrolling chat body: never squeezed by the messages */
   color: var(--text-1, var(--text));
@@ -127,7 +127,7 @@
 
 .lf-list {
   position: absolute;
-  z-index: 30;
+  z-index: 220;
   left: 0;
   right: 0;
   top: calc(100% + 4px);
@@ -136,7 +136,7 @@
   margin: 0;
   padding: 4px;
   list-style: none;
-  background: var(--surface-elevated, var(--surface-1));
+  background: var(--surface-elevated, #ffffff);
   border: 1px solid var(--border);
   border-radius: 10px;
   box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
@@ -346,7 +346,7 @@
 /* in-chat settings: a popover under the header */
 .lf-popover {
   position: absolute;
-  z-index: 60;
+  z-index: 200;
   top: 64px;
   right: 10px;
   left: 10px;
@@ -358,8 +358,18 @@
 
 .lf-popover > .lf-card {
   pointer-events: auto;
-  max-height: calc(100% - 20px);
-  overflow: visible;
+  max-height: calc(100dvh - 96px);
+  overflow-y: auto;
+  overflow-x: visible;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.18);
+}
+
+/* Keep the language dropdown in-flow inside the scrollable popover so it never clips or covers the Save button. */
+.lf-popover .lf-list {
+  position: static;
+  margin-top: 6px;
+  max-height: 220px;
+  box-shadow: none;
 }
 
 .lf-close {

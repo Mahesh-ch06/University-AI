@@ -90,5 +90,6 @@
  "followup.invalidPhone": "Dayachesi saraina 10 ankela mobile number ivvandi.",
  "followup.request": "Call korandi",
  "followup.dismiss": "Ippudu vaddu",
- "followup.retry": "Mee abhyarthananu nirdhaarinchalekapoyaam. Dayachesi paina unna form dwaara malli prayatninchandi."
+ "followup.retry": "Mee abhyarthananu nirdhaarinchalekapoyaam. Dayachesi paina unna form dwaara malli prayatninchandi.",
+  "chat.form_dismissed": "Parvaledu — meeru mee prashna continue cheyavachu."
 }

@@ -22,6 +22,8 @@ import { getSessionId, startFreshSession } from "../hooks/useSession";
 import { applicationPreviewEnabled, loadPreviewApplication, offerDismissed, resetApplicationPreview } from "../config/applicationPreview";
 import { applyServerProfile, cleanPhone, forgetStudentDetails, keepContactOnly, readStudentDetails, saveStudentDetails, syncStudentDetails } from "../utils/studentProfile";
 import { deduplicateCards } from "../utils/deduplicateCards";
+import { clearFollowupCooldown, decrementFollowupCooldown, startFollowupCooldown, isFollowupSuppressed } from "../utils/followupCooldown";
+import { stripObsoleteFormPrompt } from "../utils/stripFormPrompt";
 import type { AcademicFormPayload } from "../components/Cards";
 import { WELCOME_QUICK_ACTIONS } from "../data/welcomeQuickActions";
 import {
@@ -116,13 +118,13 @@ const WELCOME_QUICK_ACTIONS_CARD = {
   live: true, // the tiles set in Admin -> Agent -> Quick Start tiles (these are the fallback)
 };
 
-function getInitialWelcomeMessage(_seed: string = ""): MessageData {
+function getInitialWelcomeMessage(seed: string = ""): MessageData {
   return {
     id: WELCOME_MESSAGE_ID,
     role: "assistant",
     content: uiText("welcome.text"),
     created_at: new Date().toISOString(),
-    cards: [WELCOME_QUICK_ACTIONS_CARD],
+    cards: [{ ...WELCOME_QUICK_ACTIONS_CARD, resetKey: seed || "init" }],
   };
 }
 
@@ -294,7 +296,8 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     } catch {}
   };
 
-  // "Not now" on the fee contact step: the form closes and the held (fee) question is dropped (docs/85).
+  // "Not now" on the fee contact step: the form closes, the held (fee) question is dropped (docs/85),
+  // and only obsolete form-related sentences on the last assistant bubble are removed.
   const handleLeadFormSkip = () => {
     setShowPublicChoices(leadFormReason === "fee");
     setShowInlineLeadForm(false);
@@ -302,6 +305,16 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     pendingQuestionRef.current = null;
     setPendingQuestion(null);
     pendingActionRef.current = {};
+    startFollowupCooldown(undefined, safeSession);
+    const fallback = t("chat.form_dismissed");
+    setMessages((prev) => {
+      if (!prev.length) return prev;
+      const last = prev[prev.length - 1];
+      if (last.role !== "assistant") return prev;
+      const cleaned = stripObsoleteFormPrompt(last.content || "", fallback);
+      if (cleaned === last.content) return prev;
+      return [...prev.slice(0, -1), { ...last, content: cleaned }];
+    });
   };
 
   const handleLeadFormComplete = () => {
@@ -424,11 +437,15 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   // "Latest" appears only when the student scrolls UP, away from the newest messages (not while they read a
   // new answer from its top, which is where a new answer is shown), and goes away near the bottom.
   const lastScrollTopRef = useRef(0);
+  const autoFollowRef = useRef(false);
+  const scrollRafRef = useRef<number | null>(null);
+
   const handleBodyScroll = (e: React.UIEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
     const fromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
     const scrolledUp = el.scrollTop < lastScrollTopRef.current - 4;
     lastScrollTopRef.current = el.scrollTop;
+    autoFollowRef.current = fromBottom <= 40;
     setShowJumpToLatest((prev) => {
       if (fromBottom < 120) return false;
       if (scrolledUp && fromBottom > 360) return true;
@@ -437,13 +454,53 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   };
 
   const scrollToLatest = (behavior: ScrollBehavior = "auto") => {
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
+    autoFollowRef.current = true;
+    if (scrollRafRef.current !== null) {
+      cancelAnimationFrame(scrollRafRef.current);
+      scrollRafRef.current = null;
+    }
+    scrollRafRef.current = requestAnimationFrame(() => {
+      scrollRafRef.current = requestAnimationFrame(() => {
+        scrollRafRef.current = null;
         const el = messagesAreaRef.current;
-        if (el) el.scrollTo({ top: el.scrollHeight, behavior });
+        if (el) {
+          el.scrollTo({ top: el.scrollHeight, behavior });
+          lastScrollTopRef.current = el.scrollTop;
+        }
       });
     });
   };
+
+  useEffect(() => {
+    const container = messagesAreaRef.current;
+    if (!container || typeof ResizeObserver === "undefined") return;
+    const syncBottom = () => {
+      if (!autoFollowRef.current) return;
+      container.scrollTo({ top: container.scrollHeight, behavior: "auto" });
+      lastScrollTopRef.current = container.scrollTop;
+    };
+    const ro = new ResizeObserver(syncBottom);
+    ro.observe(container);
+    for (const child of container.children) ro.observe(child);
+    // Descendant resizes are covered by observing their top-level row. Never
+    // re-observe the full chat history on every streamed Markdown mutation.
+    const mo = new MutationObserver((changes) => {
+      for (const change of changes) {
+        for (const el of change.removedNodes) if (el instanceof Element) ro.unobserve(el);
+        for (const el of change.addedNodes) if (el instanceof Element) ro.observe(el);
+      }
+      syncBottom();
+    });
+    mo.observe(container, { childList: true });
+    return () => {
+      ro.disconnect();
+      mo.disconnect();
+      if (scrollRafRef.current !== null) {
+        cancelAnimationFrame(scrollRafRef.current);
+        scrollRafRef.current = null;
+      }
+    };
+  }, [isWidget, isWidgetOpen]);
 
   /**
    * Load a saved conversation into the chat. Used for "Continue conversation" and for the quiet restore
@@ -777,7 +834,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   const currentStatus = isRestoringConv
     ? { text: "Restoring conversation...", type: "setting_up" }
     : isLoading
-    ? { text: activeToolStatus || "Thinking...", type: "thinking" }
+    ? { text: activeToolStatus || t("chat.thinking"), type: "thinking" }
     : connStatus === "setting_up"
       ? { text: "Setting up...", type: "setting_up" }
       : error
@@ -864,6 +921,11 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     const container = messagesAreaRef.current;
     if (!container) return;
     const takeOver = () => {
+      autoFollowRef.current = false;
+      if (scrollRafRef.current !== null) {
+        cancelAnimationFrame(scrollRafRef.current);
+        scrollRafRef.current = null;
+      }
       if (!revealPendingRef.current && glideFrameRef.current === null) return;
       userScrolledSinceSendRef.current = true;
       stopGlide();
@@ -1231,9 +1293,18 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
           Boolean((data.answer || accumulatedContent).trim()) && !readStudentDetails()?.name && !data.profile?.name;
         const askingName = countAnswer && introProgress === "one";
         const finalCards = deduplicateCards(rawCards).flatMap((card) => {
+          if (card.type === "counsellor_update" && isFollowupSuppressed(
+            card.offer_id, card.callback_only || card.requested, safeSession
+          )) return [];
           if (!askingName || !card?.campus_links || card.campus_links.requested) return [card];
           return card.type === "campus_links" ? [] : [{ ...card, campus_links: undefined }];
         });
+
+        // Filter first, then count one finished turn. A failed send, reset,
+        // edit, resumed form or replayed tap does not consume the cooldown.
+        if (!skipAppendUserMsg && !action.editOf && !isReplayingRef.current && !form) {
+          decrementFollowupCooldown(safeSession);
+        }
 
         // v4.17.1 Edit: replay the next earlier button choice if this answer still offers it
         if (replayRef.current.length) {
@@ -1418,6 +1489,12 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     pendingActionRef.current = {};
     replayRef.current = [];
     setIsReplaying(false);
+    autoFollowRef.current = false;
+    if (scrollRafRef.current !== null) {
+      cancelAnimationFrame(scrollRafRef.current);
+      scrollRafRef.current = null;
+    }
+    clearFollowupCooldown(safeSession);
   }
 
   // Handle bottom floating dock input submit

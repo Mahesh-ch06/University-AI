@@ -69,7 +69,19 @@ def _scholarship_renewal(message: str) -> QuickAnswer:
         ["Scholarship slabs", "Calculate my scholarship", "Talk to a counsellor"])
 
 
-def _backlogs(message: str) -> QuickAnswer:
+_NON_ADMISSION_BACKLOG = re.compile(
+    r"\b(?:placements?|placments?|placed|campus\s+interviews?|interviews?|drives?|recruiters?|hiring|"
+    r"internships?|cgpa|arrears?|scholarships?|promot\w*|detain\w*|detention|"
+    r"(?:1st|first|2nd|second|3rd|third|4th|fourth|final)\s+year|sem(?:ester)?\s*\d|"
+    r"microsoft|amazon|tcs|infosys|accenture|cognizant|servicenow|cisco|wipro|capgemini|deloitte)\b",
+    re.I,
+)
+_EXPLICIT_10_2 = re.compile(r"\b(?:inter|intermediate|12th|10\+2|class\s*12|join\s+sr)\b", re.I)
+
+
+def _backlogs(message: str) -> QuickAnswer | None:
+    if _NON_ADMISSION_BACKLOG.search(message or "") and not _EXPLICIT_10_2.search(message or ""):
+        return None
     return QuickAnswer(
         "To join, you need to have **passed 10+2 / Intermediate** with the subjects and minimum marks your "
         "programme asks for. If you have backlogs, clear them in the supplementary exams first; your marks after "
@@ -119,7 +131,7 @@ _RULES = [
                 r"\bscholarships?\b.{0,40}\b(?:lose|losing|keep|retain|renew\w*|every\s+year|all\s+(?:4|four)\s+years|"
                 r"only\s+(?:for\s+)?(?:the\s+)?first\s+year|next\s+year|if\s+(?:my\s+)?(?:marks|cgpa|grades)\s+(?:drop|fall|go\s+down))\b",
                 re.I), _scholarship_renewal),
-    (re.compile(r"\b(?:backlogs?|supplementary|supply|compartment|failed\s+in)\b.{0,40}\b(?:inter|intermediate|12th|"
+    (re.compile(r"\b(?:backlogs?|supplementary|supply|compartment|failed(?:\s+in)?)\b.{0,40}\b(?:inter|intermediate|12th|"
                 r"join|admission|apply|eligib\w*)\b|\b(?:join|admission|apply|eligib\w*)\b.{0,40}\b(?:backlogs?|"
                 r"supplementary|compartment)\b", re.I), _backlogs),
     (re.compile(r"\bnaac\b", re.I), _naac),

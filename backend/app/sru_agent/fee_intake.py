@@ -891,6 +891,29 @@ _ACADEMIC_FIELDS = ("board", "board_label", "board_key", "academic_stage", "stag
                     "ib_score", "stream", "no_entrance", "marks_confirmed", "jee_rank")
 
 
+def standard_choice(message: str) -> str | None:
+    """Only a whole label emitted by the widget, never a mixed fee question."""
+    match = re.fullmatch(r"just show (?:me )?the (.+) fees?[.?! ]*", message.strip(), re.I)
+    if match and fees.load_data().get("verified"):
+        return next((key for key in fees.load_data()["programs"]
+                     if fees.short_name(key).casefold() == match[1].casefold()), None)
+    return None
+
+
+def resume_stage(message: str, previous: str, state: dict) -> dict | None:
+    if not re.fullmatch(r"Intermediate (?:1st Year \(11th\)|2nd Year \(12th\))|"
+                        r"Completed Intermediate(?: \(Passed out\))?", message.strip(), re.I):
+        return None
+    key = standard_choice(previous)
+    dialogue = state.get("dialogue") or {}
+    if not key or fees.is_pg_program(key) or state.get("active_program") != key or dialogue.get("step"):
+        return None
+    if dialogue.get("program") == key and dialogue.get("board_key"):
+        return {**{k: dialogue[k] for k in ("board", "board_key", "board_label") if k in dialogue},
+                "step": "stage", "program": key, "goal": "eligibility", "intent": "join"}
+    return None
+
+
 def decide(message: str, profile: dict, intake: dict | None, first_name: str | None = None) -> dict | None:
     """What to do with a fee enquiry (see _decide). v4.13.0: the older consolidated "Fee & Merit Scholarship
     Assessment Form" card is never shown in the chat (its marks field was a percentage, so "867" became "867%").

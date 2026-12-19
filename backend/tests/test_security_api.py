@@ -292,9 +292,8 @@ def test_chunked_body_without_length_is_counted():
         sent.append(message)
 
     mw = security.BodySizeLimitMiddleware(app_reads_body, default_limit=100, upload_limit=100)
-    with pytest.raises(HTTPException) as err:
-        asyncio.run(mw({"type": "http", "path": "/x", "headers": []}, receive, send))
-    assert err.value.status_code == 413
+    asyncio.run(mw({"type": "http", "path": "/x", "headers": []}, receive, send))
+    assert sent and sent[0]["status"] == 413
 
 
 # ---------------------------------------------------------------- CORS (SEC-12)

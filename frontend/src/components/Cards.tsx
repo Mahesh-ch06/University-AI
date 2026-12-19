@@ -1895,7 +1895,8 @@ export function CounsellorProgramCard({ card, onSelect }: { card: any; onSelect?
 
 export function WelcomeActionsCard({ card, onSelect }: { card: any; onSelect?: (text: string) => void }) {
   useI18n();
-  const [selectedPrompt, setSelectedPrompt] = useState<string | null>(null);
+  const [selectedState, setSelectedState] = useState<{ resetKey: unknown; prompt: string } | null>(null);
+  const selectedPrompt = selectedState && selectedState.resetKey === card.resetKey ? selectedState.prompt : null;
   // The opening welcome message (card.live) shows the tiles set in the admin panel; the built-in list until they
   // arrive, or if they can't be loaded. Saved chats keep the tiles they showed.
   const [liveItems, setLiveItems] = useState<any[] | null>(null);
@@ -1914,7 +1915,7 @@ export function WelcomeActionsCard({ card, onSelect }: { card: any; onSelect?: (
   const items = liveItems || card.items || WELCOME_QUICK_ACTIONS;
 
   const handleClick = (prompt: string) => {
-    setSelectedPrompt(prompt);
+    setSelectedState({ resetKey: card.resetKey, prompt });
     onSelect?.(prompt);
   };
 

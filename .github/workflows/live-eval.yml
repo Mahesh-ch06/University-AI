@@ -71,7 +71,7 @@ jobs:
     # Without the dedicated testing key the eval is skipped (shown grey, never green). A quota stop still FAILS.
     if: needs.key-check.outputs.has_key == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 65
     concurrency:
       group: live-eval-testing-key
       cancel-in-progress: false
@@ -151,6 +151,12 @@ jobs:
           code=${PIPESTATUS[0]}
           echo "code=$code" >> "$GITHUB_OUTPUT"
           exit $code
+
+      # Extended run is opt-in on internal PRs. Only metered visible Gemini answers count.
+      - name: Review at least 150 generated student answers
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && contains(github.event.pull_request.title, '[extended QA]') && steps.eval.outputs.code != '2' }}
+        timeout-minutes: 32
+        run: python -u evals/extended_chat.py
 
       - name: Summary
         if: always()

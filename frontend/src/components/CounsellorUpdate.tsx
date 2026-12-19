@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { cleanPhone } from "../utils/studentProfile";
 import { safeSession } from "../utils/safeStorage";
+import { FOLLOWUP_DISMISSED_KEY, isFollowupSuppressed, startFollowupCooldown } from "../utils/followupCooldown";
 import { useI18n } from "../i18n";
 import { PhoneIcon } from "./Icons";
 import "./CounsellorUpdate.css";
@@ -8,6 +9,7 @@ import "./CounsellorUpdate.css";
 type Offer = {
   offer_id: string;
   callback_only?: boolean;
+  requested?: boolean;
   missing: ("name" | "phone")[];
   phone_last4?: string | null;
 };
@@ -27,8 +29,7 @@ export function CounsellorUpdate({ card, onSelect }: {
   onSelect?: (text: string, form: UpdatePayload) => void;
 }) {
   const { t } = useI18n();
-  const dismissKey = "sru_followup_dismissed";
-  const [dismissed, setDismissed] = useState(() => safeSession.getItem(dismissKey) === card.offer_id);
+  const [dismissed, setDismissed] = useState(() => isFollowupSuppressed(card.offer_id, card.callback_only || card.requested, safeSession));
   const [error, setError] = useState("");
   if (dismissed || !card.offer_id || !Array.isArray(card.missing)) return null;
   const needName = card.missing.includes("name");
@@ -74,7 +75,8 @@ export function CounsellorUpdate({ card, onSelect }: {
       <div className="buddy-update-actions">
         <button type="submit" disabled={!onSelect}>{t("followup.request")}</button>
         <button type="button" onClick={() => {
-          safeSession.setItem(dismissKey, card.offer_id);
+          safeSession.setItem(FOLLOWUP_DISMISSED_KEY, card.offer_id);
+          startFollowupCooldown(undefined, safeSession);
           setDismissed(true);
         }}>{t("followup.dismiss")}</button>
       </div>

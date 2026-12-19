@@ -50,6 +50,8 @@ def _visit_line(text: str) -> str:
 
 def _eligibility_line(program: str, profile: dict) -> str:
     pg = fees.is_pg_program(program)
+    if not pg and profile.get("is_projected"):
+        return eligibility.rule_text(program, invite_check=False) + "\n\nEligibility depends on your final Class 12 result."
     percent = fees.pg_degree_percent(profile) if pg else profile.get("percent")
     result = eligibility.assess(program, percent, profile.get("stream"))
     if result["status"] == eligibility.NEED_MARKS:

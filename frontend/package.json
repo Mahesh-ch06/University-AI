@@ -15,7 +15,7 @@
     "test:revoked": "node scripts/test-revoked-session.mjs",
     "test:voice": "node scripts/test-voice.mjs",
     "test:surface": "node scripts/test-widget-surface.mjs",
-    "test": "npm run test:calc && npm run test:effects && npm run test:widget && npm run test:stream && npm run test:revoked && npm run test:voice && npm run test:surface && node scripts/test-applicants.mjs",
+    "test": "npm run test:calc && npm run test:effects && npm run test:widget && npm run test:stream && npm run test:revoked && npm run test:voice && npm run test:surface && node scripts/test-applicants.mjs && node scripts/test-audit-fixes.mjs",
     "test:e2e": "playwright test",
     "test:release": "playwright test -c playwright.release.config.ts"
   },

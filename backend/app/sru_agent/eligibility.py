@@ -239,6 +239,9 @@ def guidance(message: str, profile: dict, program=None, level=None) -> str:
         # The fee concession is unrelated to the entrance requirement.
         route = lateral.statement.split(" Lateral entry students pay")[0] if lateral else ""
         return (route + "\n" + options_text(qualification=message, level=level)).strip()
+    if level == "ug" and profile.get("is_projected") and pct is not None:
+        rule = rule_text(program, invite_check=False) if program else "Which programme are you considering?"
+        return f"{rule}\n\nYour interim marks don’t decide eligibility. We’ll need your final Class 12 result."
     if not program:
         if pct is None and not stream:
             return ""

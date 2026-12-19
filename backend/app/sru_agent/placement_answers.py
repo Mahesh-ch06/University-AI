@@ -187,6 +187,23 @@ def read(message: str, state: dict) -> Answer | None:
                  r"visits?|brother|sister|daughter|son|wife|husband|instead|different|which is better|"
                  r"accommodation|transport|scholarship|policy|medical|loan|contact|guaranteed|why|safety)\b", text):
         return None
+    if re.fullmatch(r"will my (?:child|son|daughter) (?:definitely |surely )?get (?:a )?(?:job|placement|placed)", text):
+        return Answer(Reply("SRU provides placement training and interview preparation. A job isn’t guaranteed. "
+                            "Each employer decides based on the student’s eligibility, skills and interview. "
+                            "Would you like to see how students prepare?", _pages(4), chips=(TRAINING, STREAMS)))
+    prompt = re.fullmatch(r"(?:would you like to explore )?internships (?:or|and) placement preparation for "
+                          r"(?:b tech )?(cse|ece|eee|mechanical|civil)", text)
+    if prompt:
+        program = "btech_" + ("mech" if prompt[1] == "mechanical" else prompt[1])
+        if count := placements._internships(program):
+            return Answer(Reply(count + " CSSP prepares students through technical practice, aptitude and soft skills. "
+                                "Which area would you like to explore?", _pages(4) +
+                                (_source(placements._PRESENTATION, "Internships by school · 2026"),),
+                                chips=("Technical skills", "Corporate skills", "Soft skills")), program)
+    if re.fullmatch(r"(?:specific )?(?:placement (?:training|preparation) schedules? (?:or|and) )?"
+                    r"internship role breakdowns? for (?:b tech )?cse 2027", text):
+        return Answer(Reply("We don’t have a confirmed update from SR University on the 2027 CSE training "
+                            "schedule or internship roles yet.", chips=("CSE placements", TRAINING)), "btech_cse")
     if _EXCLUDE.search(text) or re.search(r"\b20(?!26\b|27\b)\d\d\b", text):
         return None
     if answer := _incubator(text, topic == "srix") or _training(text, topic in {"cssp", "placements"}):
@@ -279,6 +296,8 @@ def read(message: str, state: dict) -> Answer | None:
     if re.search(r"\b(?:highest|average|avg|offers?|salary|salaries|stipend|internships?|package|training|preparation|"
                  r"companies visited|pay|recruitment process|how to|should|will|does|can i)\b", text):
         return None
+    if re.search(r"\b(?:stats|statistics|highlights|numbers|figures|record)\b", text):
+        return _branch(key, "full", focus)
     if re.search(r"\b(?:recruiters?|companies|employers|hire|hires|recruit)\b", text):
         return _branch(key, "recruiters", focus)
     if text == PROFILE.lower() or re.search(

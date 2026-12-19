@@ -73,5 +73,6 @@
  "home_away.action.community.title": "तुमची कम्युनिटी शोधा",
  "home_away.action.community.description": "क्लब्स, campus लाईफ, इव्हेंट्स आणि सपोर्ट",
  "home_away.action.journey.title": "तुमच्या प्रवासाचे नियोजन करा",
- "home_away.action.journey.description": "लोकेशन, प्रवास, आगमन आणि hostel जॉईनिंग"
+ "home_away.action.journey.description": "लोकेशन, प्रवास, आगमन आणि hostel जॉईनिंग",
+  "chat.form_dismissed": "काही हरकत नाही — तुम्ही तुमचा प्रश्न पुढे विचारू शकता."
 }

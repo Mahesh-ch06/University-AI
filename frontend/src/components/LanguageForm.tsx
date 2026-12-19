@@ -296,6 +296,7 @@ export function LanguageSettingsPanel({
               try {
                 await onSave({ language, script, custom: language === OTHER ? custom.trim() : undefined });
                 setState("saved");
+                onClose();
               } catch {
                 setState("error");
               }

@@ -1,1 +1,3 @@
-/Users/apple/.gemini/antigravity/brain/0b8c30b6-0833-467b-b743-202de99cfe64/sru_chatbot_technical_audit.md
+# SRU Buddy Technical Audit
+
+Historical architecture, security, and conversation audits are maintained in `AUDIT_README.md` and the numbered audit documents under `docs/`.

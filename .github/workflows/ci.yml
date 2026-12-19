@@ -81,6 +81,10 @@ jobs:
         working-directory: backend
         run: python -m alembic upgrade head
 
+      - name: Build and exercise non-root container on disposable services
+        timeout-minutes: 15
+        run: bash backend/scripts/check_container.sh
+
       - name: Run backend tests
         working-directory: backend
         run: pytest -q
@@ -124,6 +128,30 @@ jobs:
       - name: Run browser tests (mocked API, no model or network)
         working-directory: frontend
         run: npm run test:e2e
+
+  compatibility:
+    name: Browser compatibility (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Widget interaction and responsive layout
+        run: npx playwright test --project=${{ matrix.browser }} e2e/audit-regressions.spec.ts e2e/campus-guide.spec.ts e2e/fee-stages.spec.ts
+        env:
+          CROSS_BROWSER: "1"
 
   release-journey:
     name: Release journey (browser, real backend, fake model)

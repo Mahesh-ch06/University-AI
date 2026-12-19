@@ -36,7 +36,7 @@ from . import admission_answers, applicants, card_budget, affordability, ai_guar
 from app.config import GEMINI_FALLBACK_MODELS as _FALLBACK_MODELS
 from app.services import card_service, video_service
 from .lingo import localize as lingo_localize, normalize as lingo_normalize, quality as lingo_quality
-from . import companion, placement_answers, conversation, focused_answers, guidance, merit, social_suggestions, counsellor_updates
+from . import companion, placement_answers, study_guidance, conversation, focused_answers, guidance, merit, social_suggestions, counsellor_updates
 from . import campus_life, citations, conduct, programme_catalogue, education_loans, language, names, language_turn, compound, library, fact_service, fee_coordinator, fee_journey, fee_plan, llm_loop, observability, policy_engine, policy_models, policy_service, postprocess, semantic_router, structured_flows, suggestion_policy, tool_runner, understanding
 from .llm_loop import (
     GeminiAgentProvider,
@@ -1357,7 +1357,7 @@ _WHY_CHOOSE_SRU_TEXT = """### 🌟 Why Choose SR University?
 What SR University offers, in verified facts:
 
 • **Top Private University of Telangana & AP** (SRU's own description): one of India's youngest universities with national and global rankings, and the first private university in Telangana and AP with ICAR accreditation.
-• **Rankings & Recognition**: **NIRF 91st in Engineering** (in the top 100 for 4 consecutive years), **NBA Tier-I** accredited B.Tech programmes (a programme accreditation), and **7th among private Indian universities** by Times Higher Education.
+• **Rankings & Recognition**: **NIRF 91st in Engineering** (in the top 100 for 4 consecutive years), **NBA Tier-I** accredited B.Tech programmes (a programme accreditation), and **7th among private Indian universities** by Times Higher Education (THE). SRU also reports 6th in Research Quality in India.
 • **Placements (university-reported)**: highest packages of **₹51 LPA (Microsoft, 2024)**, **₹46.38 LPA (Amazon, 2025)** and **₹49.30 LPA (ServiceNow, 2026)**, with placement training and 3,500+ internships. Offers depend on each student's interviews.
 • **Global Collaborations**: Tie-ups with **80+ international universities** allowing students to study abroad, pursue joint research, or complete international engineering dual degrees.
 • **Next-Gen Living & Learning Campus**: A **170-acre campus** with modern AC/Non-AC hostels, 4,000-seat central dining hall, DST-funded **SRiX Startup Incubator** (₹76+ Cr raised), and flexible choice-based credit learning (FFCS)."""
@@ -2891,14 +2891,25 @@ async def _run_turn(
         topic = held
     # A bus destination, payment method or scheme question cannot select a
     # programme or supply a score. Resolve before writes, reply after the gate.
-    focused = report = None
+    focused = report = study = None
     if not (form or reply_context or conv_state.get("pending_action") or conv_state.get("confirm_lead")
             or tools.find_phone(topic) or intents.is_callback_request(topic)):
         lang = language_turn.current()
         if require_contact_details and not held and not details_forms.needs_phone(topic):
             report = placement_answers.read(topic, conv_state)
-        focused = report.reply if report else focused_answers.read(topic, history, source=source,
+        if require_contact_details and not report and (not held or held == topic):
+            study = study_guidance.read(topic, conv_state, history, source=source)
+        focused = study.reply if study else report.reply if report else focused_answers.read(topic, history, source=source,
                                        roman=lang.language if lang and lang.script == "Latn" else "")
+    # A course-code lookup is a continuation only when it uses the current
+    # programme's subject prefix. Unrelated turns must retire a stale study focus.
+    if (not study and conv_state.get("study_focus") == "btech_eee" and focused
+            and re.search(r"\b\d{2}EE\d{3}[A-Z]{2}\d{3}\b", topic, re.I)
+            and any(s.get("document_id") == focused_answers._CURRICULUM for s in focused.sources)):
+        study = study_guidance.Guide("btech_eee", focused)
+    if conv_state.get("study_focus") and not study and not (form and conv_state.get("gate_pending")):
+        conv_state["study_focus"] = None
+        await memory.update_conversation_state(session_id, conversation_id, study_focus=None)
     view = None
     if focused:
         _MARKS_NOTE.set("")
@@ -3133,6 +3144,21 @@ async def _run_turn(
                 yield ev
             return
 
+    if study and message == topic:
+        # Let follow-ups reference a browsed course without changing an application in progress.
+        changes = {"study_focus": study.area, "active_topic": "programs", "placement_program": None}
+        if (conv_state.get("dialogue") or {}).get("step") == "program_aspect":
+            changes["dialogue"] = None
+        if study.area in fees.load_data()["programs"] and not any(conv_state.get(k) for k in (
+                "fee_eval", "fee_intake", "last_fee_args", "selected_program", "applicant_details", "active_applicant")):
+            changes.update(active_program=study.area, active_level=fees.program_level(study.area))
+        await memory.update_conversation_state(session_id, conversation_id, **changes)
+        async for ev in _say(study.reply.text, message, session_id, conversation_id, plain=True, resume=False,
+                             profile=profile, sources=study.reply.sources, suggestions=study.reply.chips,
+                             exact_chips=True, auto_videos=False):
+            yield ev
+        return
+
     if not (form or reply_context or held or conv_state.get("pending_action") or conv_state.get("confirm_lead")):
         if re.fullmatch(r"explore ug\s*(?:&|and|/)\s*pg program(?:me)?s[.!? ]*", message.strip(), re.I):
             menu = dialogue._ask_explore_level({})
@@ -3215,7 +3241,7 @@ async def _run_turn(
             await memory.update_conversation_state(session_id, conversation_id, active_topic=None)
         if any(s.get("document_id") == focused_answers.CAREER_POLICY for s in focused.sources):
             await memory.update_conversation_state(session_id, conversation_id, active_topic="placements")
-            if not focused.localised:
+            if not focused.localised and not focused.chips:
                 text = placements.finish(text, message, placements.programme(message, conv_state, profile))
         async for ev in _say(text, message, session_id, conversation_id, plain=True, resume=False,
                              profile=profile, sources=focused.sources, localised=focused.localised,
@@ -3353,6 +3379,14 @@ async def _run_turn(
         conv_state["dialogue"] = {k: v for k, v in (conv_state.get("dialogue") or {}).items() if k != "step"}
         await memory.update_conversation_state(session_id, conversation_id, fee_intake=None,
                                                dialogue=conv_state["dialogue"])
+    # A fee preview closes the guided check. An explicit stage choice from the previous
+    # card can reopen it for the same applicant and programme, without reusing old marks.
+    if not (dlg_busy or form or reply_context or ctx.get("fee_needs_phone") or intake_now):
+        previous = next((h.get("text", "") for h in reversed(history) if h.get("role") == "user"), "")
+        resumed = fee_intake.resume_stage(message, previous, conv_state)
+        if resumed:
+            conv_state["dialogue"] = resumed
+            await memory.update_conversation_state(session_id, conversation_id, dialogue=resumed)
     if not dlg_busy and not side_q and intake_now.get("waiting_for") not in (None, "done") \
             and not (conv_state.get("dialogue") or {}).get("step"):
         try:  # the fee intake is waiting for an answer and this message is one: let it continue
@@ -5343,6 +5377,27 @@ async def _run_turn(
     else:
         fee_args = _fee_args_from_message(message, profile) if not action_note else None
 
+    # The standard-price button has a complete answer from the calculator. Do not ask
+    # the model to estimate it again or interpret an interim result as a final grade.
+    if require_contact_details and not (action_note or form or reply_context or ctx.get("fee_needs_phone")):
+        key = fee_intake.standard_choice(message)
+        if key:
+            result = await tools.run_tool("calculate_fee", {"program": key, "standard_fee": True}, ctx)
+            if result.get("status") == "ok" and result.get("first_year_total_payable"):
+                for ev in _tool_events("calculate_fee", result):
+                    yield ev
+                text = (f"**{result['program']}** costs **{result['first_year_total_payable']}** for the first "
+                        f"year ({result['academic_year']}) before scholarships, excluding hostel and transport. "
+                        "Would you like to check your scholarship?")
+                async for ev in _say(text, message, session_id, conversation_id,
+                                     [{"name": "calculate_fee", "status": "ok", "is_action": False}],
+                                     [{"type": "calculate_fee", "data": result}], plain=True, resume=False,
+                                     sources=[{"document_id": fees.load_data()["policy_id"],
+                                               "title": fees.load_data()["source"]}],
+                                     suggestions=["Calculate my scholarship"], exact_chips=True):
+                    yield ev
+                return
+
     want_spec_faculty = bool(
         not fee_args
         and not action_note
@@ -6212,7 +6267,7 @@ async def _run_turn(
         intake_now = (conv_state or {}).get("fee_intake") or {}
         known_now = {**(ctx.get("profile") or profile or {}),
                      **{k: intake_now[k] for k in fee_intake._ACADEMIC_FIELDS if intake_now.get(k) is not None}}
-        cards[:] = details_forms.forms_for_reply(final, cards, known_now)
+        cards[:] = details_forms.forms_for_reply(final, cards, known_now, user_message=message)
         if ctx.get("fee_phone_asked") and tools.phone_needed_for_fees(ctx):
             # docs/85: a fee tool was held back for want of a mobile number: the contact form goes under the reply,
             # and the question is answered once the number is added.

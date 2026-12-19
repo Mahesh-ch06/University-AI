@@ -176,7 +176,8 @@ test("admin Language & Regional Insights shows the API's numbers and exports CSV
       other_states: 0, outside_india: 0, not_provided: 0, states_represented: 0, completion_rate: 0, by_state: [] } }),
     "/api/v1/admin/language-insights": (route) => {
       insightQueries.push(new URL(route.request().url()).searchParams);
-      return route.fulfill({ json: DATA });
+      const today = [{ date: "2026-12-09", languages: { en: 1, te: 1 } }];
+      return route.fulfill({ json: insightQueries.length > 1 ? { ...DATA, trend: today } : DATA });
     },
     "/api/v1/admin/language-insights/export": (route) =>
       route.fulfill({ headers: { "Content-Type": "text/csv" }, body: "Student (masked)\n" }),
@@ -206,6 +207,9 @@ test("admin Language & Regional Insights shows the API's numbers and exports CSV
 
   await panel.getByRole("combobox", { name: "Filter insights by language" }).selectOption("te");
   await expect.poll(() => insightQueries.at(-1)?.get("language")).toBe("te");
+  await expect(panel.locator(".li-svg circle")).toHaveCount(2);
+  await expect(panel.locator(".li-svg .li-axis")).toHaveText(["0", "1", "2026-12-09"]);
+  await expect(panel.locator(".li-legend")).toContainText("Telugu 1");
   const exported = page.waitForRequest((r) => r.url().includes("/api/v1/admin/language-insights/export"));
   await panel.getByRole("button", { name: "Export language insights as CSV" }).click();
   expect(new URL((await exported).url()).searchParams.get("language")).toBe("te");

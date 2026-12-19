@@ -181,8 +181,122 @@ def _placement_rule() -> str:
             "top recruiters. Both require no active backlogs.")
 
 
+_PLACEMENT_ELIG_CHIPS = (
+    "Placement eligibility criteria",
+    "Minimum CGPA requirements",
+    "Placements with cleared backlogs",
+)
+_CURRENT_EARLY_YEAR = re.compile(r"\b(?:1st|first|2nd|second|3rd|third)\s+year\b", re.I)
+_PARTIAL_BACKLOG = re.compile(
+    r"\b(?:but\s+(?:still\s+)?have|still\s+have\s+[^.?!]{0,30}(?:backlog|arrear|active|subject)|"
+    r"except\s+(?:one|1|two|2|\d+)|remaining|pending\s+(?:backlog|arrear|subject))\b",
+    re.I,
+)
+_NEGATED_OR_FUTURE_CLEAR = re.compile(
+    r"\b(?:haven['’]?t|have\s+not|not\s+yet|didn['’]?t|did\s+not|yet\s+to|need\s+to|have\s+to|"
+    r"before(?:\s+i)?|will|going\s+to|plan\s+to|not|never)\s+(?:yet\s+)?(?:clear\w*|pass\w*)\b",
+    re.I,
+)
+_HYPOTHETICAL_CLEAR = re.compile(
+    r"\b(?:if|once|after|when)\s+i\s+(?:clear\w*|pass\w*)\b",
+    re.I,
+)
+_FULLY_CLEARED_BACKLOG = re.compile(
+    r"\b(?:cleared\s+(?:all\s+)?(?:my\s+)?(?:backlogs?|arrears?)|"
+    r"with\s+cleared\s+(?:backlogs?|arrears?)|"
+    r"no\s+(?:active\s+)?(?:backlogs?|arrears?)|"
+    r"without\s+(?:any\s+)?active\s+(?:backlogs?|arrears?)|"
+    r"(?:0|zero)\s+active\s+(?:backlogs?|arrears?)|"
+    r"all\s+(?:my\s+)?(?:backlogs?|arrears?)\s+(?:are\s+)?cleared)\b",
+    re.I,
+)
+_NAMED_COMPANY = re.compile(
+    r"\b(microsoft|amazon|servicenow|paypal|cisco|salesforce|flipkart|jpmorgan|accenture|cognizant|"
+    r"infosys|tcs|wipro|capgemini|deloitte|virtusa|tech\s+mahindra|hcltech|ibm|pwc|hsbc|dbs)\b",
+    re.I,
+)
+
+
+def classify_backlog_status(text: str) -> str:
+    """Classify student backlog state accurately without mistaking negations, partial clears, or future plans for cleared."""
+    t = text or ""
+    if re.search(r"\b(?:no|zero|0)\s+(?:active\s+)?(?:backlogs?|arrears?)\s+(?:left|remaining)\b", t, re.I):
+        return "cleared"
+    if _PARTIAL_BACKLOG.search(t):
+        return "partial"
+    if _NEGATED_OR_FUTURE_CLEAR.search(t):
+        return "active_or_future"
+    if _HYPOTHETICAL_CLEAR.search(t):
+        return "hypothetical"
+    if _FULLY_CLEARED_BACKLOG.search(t):
+        return "cleared"
+    return "active"
+
+
 def _placement_detail(text: str, roman: str) -> Reply | None:
-    """Distinguish general from restricted drives, and the highest offer from the latest."""
+    """Distinguish campus placement/internship eligibility (CGPA, backlogs, arrears) from admission eligibility."""
+    has_placement_ctx = bool(re.search(
+        r"\b(?:placements?|placments?|placed|campus\s+interviews?|interviews?|drives?|recruiters?|recruitment)\b",
+        text, re.I,
+    ))
+    has_internship_ctx = bool(re.search(r"\binternships?\b", text, re.I))
+    has_backlog_ctx = bool(re.search(
+        r"\b(?:backlogs?|arrears?|supply|supplementary|passed\s+all\s+subjects?\s+except)\b",
+        text, re.I,
+    ))
+    has_elig_ctx = bool(re.search(r"\b(?:eligib\w*|criteria|requirements?|allow\w*|attend|sit\s+for|participat\w*|get\s+placed)\b", text, re.I))
+    has_admission_or_fee = bool(re.search(r"\b(?:inter|intermediate|12th|10\+2|admission|scholarship|fees?|loan|hostel)\b", text, re.I))
+
+    if has_backlog_ctx and re.search(r"\b(?:salary|package|median|offers?|statistics|scholarships?)\b", text):
+        return None
+    if has_internship_ctx and has_backlog_ctx and not has_admission_or_fee:
+        body = ("**Internships** can have different eligibility rules from campus drives. "
+                "Ask **CSSP** at stu.cssp@sru.edu.in which backlog rules apply to the internship you want.")
+        return Reply(
+            body,
+            (_source(CAREER_POLICY, "Placement & internship eligibility"),),
+            chips=("Placement eligibility criteria", "Minimum CGPA requirements", "Placement training"),
+        )
+
+    if has_backlog_ctx and (has_placement_ctx or _NAMED_COMPANY.search(text)) and not has_admission_or_fee:
+        rule = _placement_rule()
+        status = classify_backlog_status(text)
+        if not rule:
+            return None
+        company_match = _NAMED_COMPANY.search(text)
+        if company_match:
+            company = company_match.group(1)
+            name = {"servicenow": "ServiceNow", "paypal": "PayPal", "jpmorgan": "JPMorgan"}.get(
+                company, company.upper() if len(company) <= 4 else company.title())
+            parts = [f"**{name}** may set additional criteria. {rule}",
+                     f"Check the {name} drive notice with **CSSP** at stu.cssp@sru.edu.in for its rules on past backlogs."]
+        elif status == "cleared":
+            parts = ["With **no active backlogs**, you meet SR University’s backlog requirement. " + rule,
+                     "Check the recruiter’s conditions on previously cleared subjects."]
+        elif status == "hypothetical":
+            parts = ["Once you clear all active backlogs, you meet the backlog requirement for campus drives. " + rule]
+        else:
+            parts = [rule, "Clear all remaining subjects before taking part in campus drives."]
+            if _CURRENT_EARLY_YEAR.search(text):
+                parts[-1] = "Use the time before final-year drives to clear outstanding subjects and complete training."
+        return Reply(
+            "\n\n".join(parts),
+            (_source(CAREER_POLICY, "Placement eligibility"),),
+            chips=_PLACEMENT_ELIG_CHIPS,
+        )
+
+    if has_placement_ctx and has_elig_ctx and not has_admission_or_fee and not re.search(
+        r"\b(?:package|salary|highest|average|offer|compare|recruiters?\s+list|companies\s+list)\b", text, re.I
+    ) and re.search(r"\b(?:eligibility\s+criteria|placement\s+eligibility|eligible\s+for\s+(?:campus\s+)?placements?)\b", text, re.I):
+        rule = _placement_rule()
+        if rule:
+            return Reply(
+                rule + " Students also need **90% CRT attendance**, cleared fees and conduct standing, "
+                "and registration on the **CJAC** portal (individual recruiters may set additional criteria).",
+                (_source(CAREER_POLICY, "Placement eligibility"),),
+                chips=_PLACEMENT_ELIG_CHIPS,
+            )
+
     if re.search(r"\b(?:placements?|recruiters?|recruitment|drives?)\b", text) and "cgpa" in text:
         if re.search(r"\d|\b(?:scholarship|fees?|loan|hostel|marks|attendance|admission|package|salary|"
                      r"compare|inter[nm]|batch|placement training|calculate|convert|and|or)\b", text):
@@ -193,7 +307,8 @@ def _placement_detail(text: str, roman: str) -> Reply | None:
         rule = _placement_rule()
         if rule:
             return Reply(rule + " Your eligibility also depends on training attendance, registration "
-                         "and the recruiter’s requirements.", (_source(CAREER_POLICY, "Placement eligibility"),))
+                         "and the recruiter’s requirements.", (_source(CAREER_POLICY, "Placement eligibility"),),
+                         chips=_PLACEMENT_ELIG_CHIPS)
     # Limit the record comparison to institution-wide questions. The maximum from a
     # campus poster cannot settle a specific branch, company, batch, or median.
     normalized = re.sub(r"[^a-z0-9]+", " ", text).strip()
@@ -754,6 +869,33 @@ def read(message: str, history: list, *, source: str, roman: str = "") -> Reply 
                          chips=tuple(education_loans.chips(text)))
     if source == "button" and _SCHEME.fullmatch(text):
         return _scheme()
+    if source in {"typed", "button"} and len(text) < 250 and not re.search(
+            r"\b(?:register|call me|callback|contact me|book|reserve|fees?|admission|scholarships?|"
+            r"intermediate|12th|examination|exam dates?|supplementary exam|promotion|detention)\b", text):
+        question = text.strip(" ?.!")
+        last = next((h.get("text", "") for h in reversed(history) if h.get("role") in ("model", "assistant")), "")
+        related = bool(re.search(r"no active backlogs|campus drives|backlog rules|placement eligibility", last, re.I))
+        # A follow-up asks for policy, never a stored verdict about the student.
+        if related and re.fullmatch(r"(?:can i (?:attend|apply for|do) |what about )?internships?", question):
+            return _placement_detail("internships with backlogs", roman)
+        if related and re.fullmatch(r"(?:(?:how|what) about |and |for )?" + _NAMED_COMPANY.pattern, question, re.I):
+            return _placement_detail(question + " campus placements backlog rules", roman)
+        if related and re.fullmatch(r"(?:what is the )?(?:minimum|min) cgpa(?: requirements?)?|eligibility criteria", question):
+            return _placement_detail("placement eligibility criteria", roman)
+        if (re.search(r"\b(?:backlogs?|arrears?|passed all subjects except)\b", question) and
+                re.search(r"\b(?:i |i['’]ve |my |before clearing|no active|placements?|internships?|drives?)", question)
+                and not re.search(r"\b(?:inter|10\+2|diploma|hostel|degree certificate|refund|attendance shortage)\b", question)):
+            q = question if re.search(r"placements?|internship|drives?", question) else question + " campus placement"
+            if answer := _placement_detail(q, roman):
+                return answer
+    if source == "button" and text in {
+        "placement eligibility criteria",
+        "minimum cgpa requirements",
+        "placements with cleared backlogs",
+    }:
+        q = "minimum cgpa required for placements" if text == "minimum cgpa requirements" else text
+        if detail := _placement_detail(q, roman):
+            return detail
     if source in ("typed", "button") and len(text) <= 100:
         last = history[-1] if history else {}
         last_answer = last.get("text", "") if last.get("role") in ("model", "assistant") else ""
@@ -824,7 +966,8 @@ def read(message: str, history: list, *, source: str, roman: str = "") -> Reply 
     if not re.search(
             r"bus|transport|medium|teach|taught|instruction|lecture|class|pay|accept|lateral|library|fail|pass|"
             r"fee|tuition|cost|vidya|iep|international|\+|%|percent|offer|available|have|out[- ]?pass|"
-            r"menu|meals|veg|guest|batch|group|placement|package|pakage|ctc|cgpa|salary|earn|paid|remuneration|"
+            r"menu|meals|veg|guest|batch|group|placement|placment|placed|backlog|arrear|internship|interview|"
+            r"recruiter|microsoft|amazon|servicenow|infosys|accenture|cognizant|wipro|tcs|package|pakage|ctc|cgpa|salary|earn|paid|remuneration|"
             r"start[- ]?up|director|admissions?|dean|bad|downsides|drawbacks|disadvantages|cons\b|nirf|"
             r"application|scholarship|number|first|1st|#1|20\d\d|\d\d[a-z]{2,4}\d", text):
         return None
@@ -863,4 +1006,5 @@ def read(message: str, history: list, *, source: str, roman: str = "") -> Reply 
     if not focused:
         return None
     sources = {s["document_id"]: s for answer in replies for s in answer.sources}
-    return Reply("\n\n".join(r.text for r in replies), tuple(sources.values()), all(r.localised for r in replies))
+    merged_chips = tuple(dict.fromkeys(c for r in replies for c in r.chips))[:3]
+    return Reply("\n\n".join(r.text for r in replies), tuple(sources.values()), all(r.localised for r in replies), chips=merged_chips)

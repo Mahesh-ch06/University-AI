@@ -119,6 +119,7 @@ def _contact(profile: dict) -> tuple[str | None, str | None]:
 def _card(offer: dict, profile: dict) -> dict:
     name, phone = _contact(profile)
     return {"type": CARD, "offer_id": offer["id"],
+            **({"requested": True} if offer.get("requested") else {}),
             **({"callback_only": True} if offer.get("callback_only") else {}),
             "missing": [k for k, v in (("name", name), ("phone", phone)) if not v],
             "phone_last4": phone[-4:] if phone else None}
@@ -137,6 +138,7 @@ async def direct_offer(message: str, session: str, conv, state: dict, profile: d
     prior = previous.get("question")
     offer = {"id": uuid4().hex, "question": prior or "General admissions callback"}
     offer["topic"] = previous.get("topic") or followup_topics.classify(offer["question"])
+    offer["requested"] = True
     if not prior or previous.get("callback_only"):
         offer["callback_only"] = True
     await memory.update_conversation_state(session, conv, update_offer=offer)
@@ -150,6 +152,9 @@ async def offer_for(done: dict, question: str, session: str, conv, *, unresolved
     # The UI shows only the latest offer. Retire it on the next question, including topic switches.
     if previous:
         await memory.update_conversation_state(session, conv, update_offer=None)
+    from . import details_forms
+    if details_forms.refuses_contact(question):
+        return None
     if not (unresolved or needs_update(answer)) or _EXCLUDE.search(question):
         return None
     if any(t.get("is_action") for t in done.get("tools_used", [])):

@@ -73,5 +73,6 @@
  "home_away.action.community.title": "உங்களுக்கான நண்பர்களைக் கண்டறியுங்கள்",
  "home_away.action.community.description": "கிளப்புகள், campus வாழ்க்கை, நிகழ்வுகள் மற்றும் உதவி",
  "home_away.action.journey.title": "உங்கள் பயணத்தைத் திட்டமிடுங்கள்",
- "home_away.action.journey.description": "இருப்பிடம், பயணம், வருகை மற்றும் hostel சேர்ப்பு"
+ "home_away.action.journey.description": "இருப்பிடம், பயணம், வருகை மற்றும் hostel சேர்ப்பு",
+  "chat.form_dismissed": "பரவாயில்லை — நீங்கள் உங்கள் கேள்வியைத் தொடரலாம்."
 }
