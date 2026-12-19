@@ -86,6 +86,8 @@ def _recruiter_summary(key: str) -> str:
     if not entry:
         return ""
     lead, _, examples = entry["text"].partition(" Examples include ")
+    if not examples:
+        lead, _, examples = entry["text"].partition(" examples including ")
     names = examples.split(", ")[:3] if examples else []
     if len(names) < 3:
         return lead
@@ -340,7 +342,11 @@ def read(message: str, state: dict) -> Answer | None:
                       re.sub(r"\W|and", "", special[0].lower())), None)
         if not focus:
             return None
-    if switch:
+    if switch or (active and re.fullmatch(r"(?:cse|ece|eee|mechanical|mech|civil|mba|bba|mca|agriculture) branch", text)):
+        if key in placements._SCHOOLS:
+            return Answer(Reply(placements._branch_summary(key) + "\n\nWould you like internships or the full branch profile?",
+                                (_source(placements._PRESENTATION, "SRU October 2026 admissions presentation"),),
+                                chips=("Internships", "Full placement", COMPANIES)), key)
         return _branch(key, "overview")
     if key == "btech_cse" and re.search(r"\b(?:core cse|cse core)\b", text):
         focus = "CSE"
@@ -371,12 +377,6 @@ def read(message: str, state: dict) -> Answer | None:
         return Answer(Reply(high + "\n\nWould you like to see SRU’s university-wide highs by year?",
                             (_source(placements._PRESENTATION, "SRU October 2026 admissions presentation"),),
                             chips=("Highest package by year", COMPANIES)), key)
-    if active and re.fullmatch(r"(?:cse|ece|eee|mechanical|mech|civil|mba|bba|mca|agriculture) branch", text):
-        if key in placements._SCHOOLS:
-            return Answer(Reply(placements._branch_summary(key) + "\n\nWould you like internships or the full branch profile?",
-                                (_source(placements._PRESENTATION, "SRU October 2026 admissions presentation"),),
-                                chips=("Internships", "Full placement", COMPANIES)), key)
-        return _branch(key, "overview")
     if re.search(r"\b(?:highest|average|avg|offers?|salary|salaries|stipend|internships?|package|training|preparation|"
                  r"companies visited|pay|recruitment process|how to|should|will|does|can i)\b", text):
         return None

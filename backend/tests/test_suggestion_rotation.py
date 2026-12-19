@@ -77,3 +77,39 @@ def test_long_sequences_stay_bounded_and_do_not_remember_student_text():
         assert out and out != previous and len(trail) <= 4
         assert "asha" not in str(trail).lower()
         previous, state["suggestion_trail"] = out, trail
+
+
+async def test_stream_picker_keeps_choices_without_sending_the_new_branch_back_to_it(chat):
+    first = await chat("CSE placements", phone=False)
+    assert "All placement streams" in first["suggestions"]
+    streams = await chat("All placement streams", source="button", phone=False)
+    assert streams["suggestions"] == ["CSE placements", "ECE placements", "Mechanical placements", "Agriculture placements"]
+    next_branch = await chat("Agriculture placements", source="button", phone=False)
+    assert "Coromandel" in next_branch["answer"] and "Explore UG & PG programmes" in next_branch["suggestions"]
+    assert "All placement streams" not in next_branch["suggestions"]
+    assert "Branch recruiters" in next_branch["suggestions"]
+    names = await chat("Branch recruiters", source="button", phone=False)
+    assert "Savannah" in names["answer"] and "Savannah" not in next_branch["answer"]
+
+
+async def test_incubator_and_library_navigation_do_not_bounce_back_or_request_contact(chat):
+    await chat("SRiX facilities", source="button", phone=False)
+    funds = await chat("SRiX funding", source="button", phone=False)
+    assert "SRiX facilities" not in funds["suggestions"]
+    result = await chat("Library e-resources", source="button", phone=False)
+    assert "IEEE Xplore" in result["answer"] and "DELNET" in result["answer"]
+    assert result["sources"] and not result["cards"]
+    assert not chat.model.calls
+
+
+@pytest.mark.parametrize("button, expected", [
+    ("AI & Computer Science", "Cybersecurity"), ("Robotics & IoT", "Robotics & Automation"),
+    ("Electronics", "VLSI"), ("Agriculture", "Agronomy"),
+])
+async def test_lab_menu_buttons_use_the_handbook(chat, button, expected):
+    menu = await chat("Labs", phone=False, source="button")
+    assert button in menu["suggestions"]
+    reply = await chat(button, phone=False, source="button")
+    assert expected in reply["answer"]
+    assert reply["sources"][0]["document_id"].startswith("13_laboratories")
+    assert not chat.model.calls and not reply["cards"]

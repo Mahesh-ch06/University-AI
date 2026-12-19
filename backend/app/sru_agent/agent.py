@@ -3984,6 +3984,14 @@ async def _run_turn(
                         yield ev
                     return
                 if dlg["kind"] == "rewrite":
+                    if source == "button" and any(message == label and dlg["message"] == target
+                                                  for label, _, target in dialogue.TOPICS["labs"]["aspects"]):
+                        if lab := focused_answers.lab_choice(message):
+                            await memory.update_conversation_state(session_id, conversation_id, active_topic="campus")
+                            async for ev in _say(lab.text, message, session_id, conversation_id, plain=True,
+                                                 suggestions=lab.chips, sources=lab.sources, exact_chips=True):
+                                yield ev
+                            return
                     message = dlg["message"]
 
         # ---- Semantic Routing & Approved Answer Policy Matching ----

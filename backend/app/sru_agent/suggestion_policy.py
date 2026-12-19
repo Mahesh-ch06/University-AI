@@ -362,14 +362,19 @@ def vary_browsing(chips: list[str], *, message: str, state: dict, options: bool,
     """Keep a short, conversation-local trail of public suggestions. Never retain student input."""
     from . import intents
 
+    current = _norm(message)
+    # Explicit branch menus count as part of the visit, but their actual
+    # choices are required and must remain available, including on a revisit.
+    menu = (options and state.get("active_topic") == "placements"
+            and current in {"all placement streams", "explore by branch", "choose another branch"})
     if (not answer or admissions_step_open(state) or state.get("confirm_lead") or state.get("merit_step")
             or intents.is_cancel_contact(message)
-            or (admissions_now(message) and _norm(message) != "student profile by marks")
-            or any(c.get("type") not in {"campus_guide", "video_recommendations"} for c in cards)
+            or (admissions_now(message) and current != "student profile by marks")
+            or any(c.get("type") not in {"campus_guide", "video_recommendations", "library_showcase", "event_highlights"} for c in cards)
             or any(_YES_NO.match(c) or _STRONG_PUSH.search(c) for c in chips)
-            or (options and (not chips or not all(_BROWSE_CHIP.fullmatch(c) for c in chips)))):
+            or (options and not menu and (not chips or not all(_BROWSE_CHIP.fullmatch(c) for c in chips)))):
         return chips, []
-    topic = _browse_topic(message, state.get("active_topic"))
+    topic = "placements" if menu else _browse_topic(message, state.get("active_topic"))
     if not topic:
         return chips, []
     trail = state.get("suggestion_trail") or []
@@ -379,14 +384,17 @@ def vary_browsing(chips: list[str], *, message: str, state: dict, options: bool,
     scope = state.get("placement_program") if topic == "placements" else None
     recent = {item for turn in trail if turn["scope"] == scope for item in turn["shown"]}
     last_seen = {item: i for i, turn in enumerate(trail) for item in turn["shown"]}
-    current = _norm(message)
-    used = {turn["tap"] for turn in trail if turn["scope"] == scope} | {current}
+    scoped = {"branch recruiters", "student profile by marks", "full placement", "internships"}
+    used = {turn["tap"] for turn in trail if turn["scope"] == scope or turn["tap"] not in scoped} | {current}
     eligible = [c for c in chips if _norm(c) not in used]
     result = [c for c in eligible if _norm(c) not in recent][:MAX_CHIPS]
-    if trail and (len(trail) >= 2 or (chips and not result)):
+    if menu:
+        result = chips
+    elif trail and (len(trail) >= 2 or (chips and not result)):
         # Keep a route within the subject. Prefer a new question, then the
         # least recently offered choice they haven't already selected.
-        if not result and not (scope and eligible) and topic == "placements" and state.get("active_topic") == "placements":
+        if (not result and not (scope and eligible) and topic == "placements"
+                and state.get("active_topic") == "placements"):
             for prompt in ("Highest package by year", "Placement training", "How many recruiters?"):
                 if _norm(prompt) not in recent | used and not subject_words(prompt) <= subject_words(message):
                     result = [prompt]
@@ -403,6 +411,7 @@ def vary_browsing(chips: list[str], *, message: str, state: dict, options: bool,
             result.append(prompt)
             if len(result) >= 3 or (len(result) == 2 and not eligible):
                 break
+    known = current in last_seen or any(current == _norm(prompt) for _, prompt in _OTHER_TOPICS)
     turn = {"topic": topic, "scope": scope, "shown": [_norm(c) for c in result],
-            "tap": current if current in last_seen else None}
+            "tap": current if known or menu else None}
     return result, [*trail[-3:], turn]
