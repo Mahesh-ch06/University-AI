@@ -165,3 +165,16 @@ def test_legacy_chunks_without_source_metadata_count_as_not_current(volume):
 def test_an_empty_index_is_not_current(volume):
     assert auto_seed.handbook_index_problem(_collection(), HANDBOOK) == \
         f"{HANDBOOK_DOCS[0]['file']} is not indexed at its current version"
+
+
+def test_placement_correction_suppresses_stale_vector_claims_and_preserves_school_figures(committed_index):
+    from app.sru_agent.knowledge import without_retired_averages
+
+    docs = committed_index.get(include=["documents"])["documents"]
+    passages = "\n".join(without_retired_averages(doc) for doc in docs)
+    for retired in ("graduating students is 6 LPA", "6 LPA** across graduating", "Average package: 6.5 LPA",
+                    "Quote \"about 6 LPA\"", "average package of **6.5 LPA**"):
+        assert retired not in passages
+    assert "Civil Engineering**: average 6 LPA" in passages
+    assert "highest 6 LPA; average 4 LPA" in passages
+    assert "Top-10-percentile average: 21 LPA" in passages

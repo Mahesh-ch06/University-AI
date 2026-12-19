@@ -123,6 +123,9 @@ async def agent_knowledge_search(query: str) -> list:
         for d, m, dist in zip(docs, metas, dists):
             if dist is not None and dist > _SEMANTIC_MAX_DISTANCE:
                 continue  # not about this question
+            d = knowledge.without_retired_averages(d)
+            if not d:
+                continue
             m = m or {}
             semantic.append({
                 "title": m.get("title", ""),

@@ -262,7 +262,8 @@ async def test_placement_requirements_keep_general_and_top_recruiter_rules_toget
 async def test_placement_average_retrieves_current_engineering_policy(question):
     query = agent._contextual_query(question, active_topic="placements")
     context = await agent._hybrid_handbook_context(query)
-    assert "05_career_and_placement_policy.md" in context
+    assert "23_engineering_average_dec2026.md" in context
+    assert "6.5 LPA" not in context and "6 LPA** across graduating" not in context
     assert "₹8–8.5 LPA" in context and "graduating engineering disciplines" in context
 
 

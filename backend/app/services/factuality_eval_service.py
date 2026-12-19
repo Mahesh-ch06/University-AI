@@ -195,7 +195,7 @@ BENCHMARK_POLICIES: dict[str, FactualityBenchmarkItem] = {
         policy_id="highest_placement_package",
         topic="Placements & Recruiters",
         question="What is the highest and average placement package at SR University?",
-        handbook_source="data/handbook/05_career_and_placement_policy.md",
+        handbook_source="app/sru_agent/knowledge_base/23_engineering_average_dec2026.md",
         ground_truth_claims=[
             "Highest placement package is 51 LPA, secured at Microsoft",
             "Average placement package is ₹8–8.5 LPA across graduating engineering disciplines",

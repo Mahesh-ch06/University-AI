@@ -21,11 +21,11 @@ def test_golden_set_is_well_formed():
     ids = [r["id"] for r in rows]
     assert len(ids) == len(set(ids)) >= 100
     assert sum(1 for r in rows if r.get("pr")) == 50
-    handbook = ROOT / "backend/data/handbook"
+    runner = _runner()
     for r in rows:
         assert r.get("question") or r.get("turns"), r["id"]
         if r.get("source"):
-            assert (handbook / r["source"]).is_file(), r["id"]
+            assert runner.reference_file(r) is not None, r["id"]
     cats = {r["category"] for r in rows}
     assert {"unanswerable", "security", "multilingual", "context", "tools"} <= cats
 
@@ -34,12 +34,12 @@ def test_expected_facts_are_in_their_source_files():
     """Every expected fact of an answerable item can be found in the handbook file it cites (no invented facts)."""
     import re
     rows = [json.loads(l) for l in (ROOT / "evals/golden/golden_v1.jsonl").read_text(encoding="utf-8").splitlines() if l]
-    handbook = ROOT / "backend/data/handbook"
+    runner = _runner()
     for r in rows:
         if not r.get("source") or r["category"] in ("fees", "unanswerable", "multilingual", "admissions") \
                 or r.get("unanswerable"):
             continue
-        text = (handbook / r["source"]).read_text(encoding="utf-8")
+        text = runner.reference_file(r).read_text(encoding="utf-8")
         for pattern in r["expect"]:
             if pattern in ("₹|Rs\\.?|INR",):
                 continue

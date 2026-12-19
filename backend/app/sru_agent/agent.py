@@ -5997,9 +5997,12 @@ async def _run_turn(
             return
         if link.get("error_kind") in ("rate", "busy"):
             used_busy = [u for u in used if not provisional_contact_card or u.get("name") != "get_contact_and_apply_links"]
+            # Only the actual busy notice is unanswered. A successful sourced fallback
+            # or a partial answer must still be scored, regardless of its language.
+            turn_telemetry.fallback_reason = "busy_reply"
             async for ev in _say(get_limit_reply(session_id), message, session_id, conversation_id, used_busy,
                                  cards if used_busy else [], list(_BUSY_CHIPS), exact_chips=True, plain=True,
-                                 telemetry=turn_telemetry.to_dict()):
+                                 telemetry=turn_telemetry):
                 yield ev
             return
         if not _TURN_TELEMETRY_RECORDED.get():

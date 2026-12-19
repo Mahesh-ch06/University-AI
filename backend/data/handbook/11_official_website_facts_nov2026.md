@@ -49,7 +49,7 @@ The website's admission page does **not** list the documents to upload, the impo
 ## 6. Placements (from sru.edu.in/placements, no batch year given on the page)
 
 - Highest package: **51 LPA** (2024; the highest was 46.38 LPA in 2025 and 49.30 LPA in 2026). Offers: **1,300+**. Recruiters: **150+**.
-- Historical figures only. The November 2026 website snapshot showed an average of **6.5 LPA** and the October 2026 admissions presentation listed **6 LPA** for engineering. For the current engineering average use the updated career and placement policy (05).
+- The website shows an average package of **6.5 LPA**; the university's October 2026 admissions presentation gives **6 LPA** across graduating engineering disciplines. Quote "about 6 LPA" and never promise a package.
 - Recruiters named on the website include Amazon, ServiceNow, Salesforce, PayPal, Cisco, J.P. Morgan, Flipkart and Infosys.
 
 ## 7. Contact (from sru.edu.in)

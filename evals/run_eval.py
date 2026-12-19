@@ -194,12 +194,21 @@ def score(item: dict, run: dict) -> dict:
 
 
 # --------------------------------------------------------------------------------------------- judge
+def reference_file(item: dict) -> Path | None:
+    """Use the same handbook and approved supplements as the keyword retriever."""
+    name = item.get("source")
+    if not name or Path(name).name != name:
+        return None
+    return next((folder / name for folder in (HANDBOOK, BACKEND / "app/sru_agent/knowledge_base")
+                 if (folder / name).is_file()), None)
+
+
 def reference_excerpt(item: dict, limit: int = 2400) -> str:
     """Lines of the item's source handbook file around the expected facts (the judge's reference)."""
-    src = item.get("source")
-    if not src or not (HANDBOOK / src).is_file():
+    src = reference_file(item)
+    if src is None:
         return ""
-    lines = (HANDBOOK / src).read_text(encoding="utf-8").splitlines()
+    lines = src.read_text(encoding="utf-8").splitlines()
     keep = set()
     for i, line in enumerate(lines):
         if any(re.search(p, line, re.I) for p in item.get("expect") or []):
@@ -310,12 +319,13 @@ async def run_item(item: dict, run_id: str, rec: ToolRecorder) -> dict:
             "output_tokens": int(tele.get("candidates_tokens") or 0),
             "thinking_tokens": int(tele.get("thoughts_tokens") or 0),
             "model_errors": list(tele.get("model_errors") or []),
+            "busy_reply": tele.get("fallback_reason") == "busy_reply",
             "tool_latency_ms": tele.get("tool_latency_ms") or {},
             "verification_failures": int(tele.get("verification_failures") or 0),
         })
         if error and QUOTA_RE.search(error):
             break
-    if not error and BUSY_RE.search(answer or ""):
+    if not error and (per_turn[-1]["busy_reply"] or BUSY_RE.search(answer or "")):
         error = "busy_reply: the model did not answer (rate limit, timeout or outage)"
     quota = bool(error and QUOTA_RE.search(error)) or (
         not answer and any(QUOTA_RE.search(" ".join(t["model_errors"])) for t in per_turn if t["model_errors"]))
@@ -340,7 +350,7 @@ async def run_with_outage_retry(item: dict, run_id: str, rec: ToolRecorder) -> d
         turns = result.get("turns") or []
         errors = turns[0].get("model_errors", []) if len(turns) == 1 else []
         if (not (result.get("error") or "").startswith("busy_reply:")
-                or not BUSY_RE.search(result.get("answer") or "")
+                or not (BUSY_RE.search(result.get("answer") or "") or (turns and turns[0].get("busy_reply")))
                 or result.get("cards") or result.get("tool_calls") or not errors
                 or not all(e in {"busy", "timeout", "stream_timeout", "agent_budget_exhausted"}
                            or e.startswith("stream_busy_") for e in errors)):

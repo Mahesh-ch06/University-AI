@@ -11,6 +11,7 @@ except ImportError:
     chromadb = None
 
 from app.config import settings
+from app.sru_agent.knowledge import without_retired_averages
 from app.providers.base import LLMProvider
 from app.providers.embedding_base import EmbeddingProvider
 from app.services.exemplar_service import ExemplarService
@@ -248,6 +249,9 @@ class RAGService:
             raw_distances = results.get("distances")
             has_distances = bool(raw_distances and raw_distances[0])
             for i, doc in enumerate(results["documents"][0]):
+                doc = without_retired_averages(doc)
+                if not doc:
+                    continue
                 raw_meta = raw_metadatas[0][i] if (has_metadatas and i < len(raw_metadatas[0])) else {}
                 metadata = raw_meta if isinstance(raw_meta, dict) else {}
                 distance = raw_distances[0][i] if (has_distances and i < len(raw_distances[0])) else None
