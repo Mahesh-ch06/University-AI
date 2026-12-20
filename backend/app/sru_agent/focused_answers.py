@@ -784,8 +784,8 @@ def _club_reply(text: str, previous: str, last_answer: str) -> Reply | None:
     if club and topic in {club[1].lower().removesuffix(" club"), *club[2].lower().split(", ")}:
         return Reply(f"Yes, SRU has a **{club[1]}**. {club[3]}", _CLUB_SOURCE, chips=(_CLUB_JOIN,))
     if topic in {"architecture", "architectural"}:
-        return Reply("I can’t verify an **Architecture Club** on SRU’s published list. "
-                     "Student Affairs can check whether a group is active this semester.\n\n"
+        return Reply("We’re awaiting confirmation from SR University on whether an **Architecture Club** "
+                     "is active this semester. A counsellor can check with Student Affairs.\n\n"
                      "Are you looking for architectural projects or a creative design club?",
                      _CLUB_SOURCE, chips=("Architectural projects", "Designing and Branding Club"))
 

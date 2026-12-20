@@ -54,7 +54,8 @@ CASES = [
         ("How many students are in the CSE department?", ("CSE", "intake", "enrolment")),
         ("No, I don't want a hostel, tell me the day scholar bus fee.", ("confirmed",)),
     ], [
-        ("Is there a gym inside the girls' hostel?", ("trainers", "can't confirm")),
+        ("Is there a gym inside the girls' hostel?",
+         ("trainers", "awaiting confirmation from SR University", "inside", "warden")),
         ("No, inside the building itself?", ("warden", "building")),
         ("If my child joins 2+2 IEP and gets a US visa rejection in 3rd year, will their 2 years be wasted?",
          ("credits", "fees", "graduation")),
@@ -111,7 +112,10 @@ async def run(repeat, tokenizer=None):
                 body = done["answer"].casefold()
                 actions += sum(bool(e.get("is_action")) for e in done.get("tools_used", []))
                 referrals += int(REFERRAL.casefold() in body)
-                if all(word.casefold() in body for word in expected):
+                matched = all(word.casefold() in body for word in expected)
+                if "awaiting confirmation from SR University" in expected:
+                    matched = matched and any(c["type"] == "counsellor_update" for c in done["cards"])
+                if matched:
                     passed += 1
                 else:
                     failed.append(f"{iteration+1}/{case}.{number}")
