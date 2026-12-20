@@ -54,7 +54,7 @@ def _chip_words(text: str) -> set:
     return words
 
 
-def _chips_for(answer, suggestions, options: bool) -> list:
+def _chips_for(answer, suggestions, options: bool, *, informational: bool = False) -> list:
     """Filter quick-response chips according to admin settings and the question asked."""
     from app.services import app_settings
     chips = list(suggestions or [])
@@ -67,7 +67,7 @@ def _chips_for(answer, suggestions, options: bool) -> list:
         # forward. The model is asked to end with a next-step question (its options become the buttons); when it
         # doesn't, the topic's next steps (already checked against this chat by suggestion_policy) still show. A
         # short reply (thanks, goodbye, "noted") gets none.
-        if app_settings.get("suggestion_chips") == "next_steps" and _informational(answer):
+        if app_settings.get("suggestion_chips") == "next_steps" and (informational or _informational(answer)):
             return others[:3] + resume
         return resume
     text = re.sub(r"[*_`>#]+", "", str(answer or "")).strip()
@@ -422,15 +422,10 @@ def situation_note(message: str) -> str | None:
     if is_join_decision(message):
         # Dec 2026: "will u recommend me to join sru" got a "which field interests you?" question and admission
         # links instead of an answer.
-        return ("THE STUDENT ASKS WHETHER YOU RECOMMEND JOINING SRU: answer it; never refuse or dodge ('As an AI I "
-                "cannot decide'). First sentence: a direct, honest answer, e.g. \"Yes, SRU is worth serious "
-                "consideration\" with the reason in a few words. Then 3 to 4 short bullets from VERIFIED FACTS FOR THIS "
-                "QUESTION only, in their exact wording: placements (highest package each year with the average, as "
-                "reported by SRU), a ranking or accreditation with its source and year, scholarships. Then one "
-                "sentence: the right choice depends on the programme, budget and goals. End with ONE question: which "
-                "programme or field they are considering (if the chat already shows it, tie the answer to that "
-                "programme instead). No promises of jobs or admission; no 'premier', 'top-tier', '#1' or 'best'; never "
-                "criticise other institutions; no apply links unless asked.")
+        return ("THE STUDENT ASKS WHETHER YOU RECOMMEND JOINING SRU: give a direct judgment with a reason, "
+                "never refuse or ask for a preference first. Explain how verified opportunities fit their "
+                "goals and any relevant trade-off. Use their programme if known. No promises, unsolicited "
+                "apply links or unsupported 'premier' or 'best' claims.")
     from .lingo.normalize import mentions_icar
     if mentions_icar(message):
         # 12 Dec 2026 chats: "ICAR is not for pure B.Sc Agriculture; it is for a B.Tech programme" (wrong), and

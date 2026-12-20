@@ -318,11 +318,6 @@ def _campus(q: str, state: dict) -> Guide | None:
         return Guide("campus", Reply("SRU has **24-hour security staff** and CCTV across the academic blocks, "
                      "hostels and gates. Are you asking about residence rules or getting to campus?",
                      (_CAMPUS,), chips=("Hostel rules", "Campus directions")))
-    if re.fullmatch(r"why (?:should (?:we|i) )?choose (?:sru|sr university)", q):
-        return Guide("campus", Reply("Two things worth comparing are **hands-on projects** and **career training**. "
-                     "SRU offers project work and placement preparation. Which matters most for your decision?",
-                     (_CURRICULUM, _source("05_career_and_placement_policy.md", "Placement preparation")),
-                     chips=("View UG programmes", "Placements at SRU", "Hostel fees")))
     if q in {"what is the hostel fee and food quality", "hostel fees and food", "hostel fee and food quality"}:
         prices = fees.load_data()["hostel"]["per_year"].values()
         return Guide("hostel", Reply(f"The **2027–28 hostel fee** ranges from **{fees.inr(min(prices))} to "

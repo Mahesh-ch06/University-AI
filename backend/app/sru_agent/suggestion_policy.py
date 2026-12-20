@@ -262,6 +262,8 @@ def select(chips, *, message: str, answer: str, options: bool = False, shown_bef
         kept = [c for c in dict.fromkeys(chips)
                 if _YES_NO.match(c) or not push(c)[0] or adm_now or asked(subject_words(c))]
         return kept[:7]          # e.g. the five rooms on the 12 Dec 2026 fee card, "no hostel", "show my fee"
+    from . import university_overview
+    overview = university_overview.matches(message)
     seen = {_norm(c) for c in shown_before or ()}
     open_invite = bool(question and _OPEN_INVITE.search(question))
     offered = options_from_question(answer)
@@ -297,7 +299,8 @@ def select(chips, *, message: str, answer: str, options: bool = False, shown_bef
                 return                                   # the answer already says it (2+ subjects, all in it)
             # on an admissions topic, an admissions action is on topic ("How do I apply?" -> "Talk to a counsellor");
             # under a question about the whole campus, its facilities are
-            related = (any(_covers(context, w) for w in words) or (adm_now and (strong or soft))
+            related = ((overview and chip in university_overview.PUBLIC_TOPICS)
+                       or any(_covers(context, w) for w in words) or (adm_now and (strong or soft))
                        or (broad and any(_key(w) in _facility_keys() for w in words))
                        or (hostel_talk and any(_key(w) in _hostel_family() for w in words)))
             if not (related or asked_for or (open_invite and not strong)):

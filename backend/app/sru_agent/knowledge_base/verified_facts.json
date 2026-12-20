@@ -1,7 +1,7 @@
 {
-  "version": "2027-28.8",
+  "version": "2027-28.9",
   "academic_year": "2027-28",
-  "last_updated": "2026-12-19T08:00:00Z",
+  "last_updated": "2026-12-20T15:00:00Z",
   "facts": [
     {
       "fact_id": "fact.rankings.the_2027_research",
@@ -31,7 +31,8 @@
         ],
         "aspect": "rankings",
         "priority": 9,
-        "legacy_id_note": "Research Quality edition: the presentation labels it 2026, handbook 14 labels it 2027; the year is therefore not stated in answers."
+        "legacy_id_note": "Research Quality edition: the presentation labels it 2026, handbook 14 labels it 2027; the year is therefore not stated in answers.",
+        "overview": "Times Higher Education places SRU sixth in India for Research Quality."
       }
     },
     {
@@ -67,7 +68,8 @@
           "School of Agriculture",
           "B.Sc. (Hons.) Agriculture"
         ],
-        "announced": "2026-04-14 (university announcement, as reported by The Hindu)"
+        "announced": "2026-04-14 (university announcement, as reported by The Hindu)",
+        "overview": "ICAR accredits both SRU’s School of Agriculture and its B.Sc. (Hons.) Agriculture programme."
       }
     },
     {
@@ -100,7 +102,8 @@
         ],
         "aspect": "rankings",
         "priority": 9,
-        "validity_note": "NIRF 2025 is the latest edition found for SRU (checked 2026-11-23); replace when the next edition is confirmed."
+        "validity_note": "NIRF 2025 is the latest edition found for SRU (checked 2026-11-23); replace when the next edition is confirmed.",
+        "overview": "NIRF 2025 ranked SRU 91st in Engineering and placed it in the 101–150 band in the University category."
       }
     },
     {
@@ -137,7 +140,8 @@
         "priority": 10,
         "reported_claims": [
           "ahead of nearly 60% of ranked Asian institutions (Chancellor, Telangana Today) - not used in answers"
-        ]
+        ],
+        "overview": "SRU entered the QS Asia University Rankings 2027 in the 701–710 band."
       }
     },
     {
@@ -170,7 +174,8 @@
           "legit"
         ],
         "aspect": "accreditation",
-        "priority": 7
+        "priority": 7,
+        "overview": "SRU’s B.Tech programmes in CSE, ECE, EEE, Mechanical and Civil Engineering hold NBA Tier-I accreditation."
       }
     },
     {
@@ -210,7 +215,7 @@
             "name": "Mohammed Akramuddin"
           }
         ],
-        "short": "**Placements (as reported by SRU):** highest package **₹51 LPA (2024)**, **₹46.38 LPA (2025)** and **₹49.30 LPA (2026)**; engineering average **₹8–8.5 LPA**; 1,300+ offers from 150+ recruiters",
+        "short": "**Placements (as reported by SRU):** highest packages by year, including internships, **₹51 LPA (2024)**, **₹46.38 LPA (2025)** and **₹49.30 LPA (2026)**; engineering average **₹8–8.5 LPA**; 1,300+ offers from 150+ recruiters",
         "tags": [
           "placement",
           "placements",
@@ -271,7 +276,8 @@
           "guarantee"
         ],
         "aspect": "placements",
-        "priority": 5
+        "priority": 5,
+        "overview": "SRU’s placement team helps students practise coding and prepare for interviews. Employers make the final hiring decisions."
       }
     },
     {
@@ -301,7 +307,8 @@
           "maker"
         ],
         "aspect": "innovation",
-        "priority": 8
+        "priority": 8,
+        "overview": "SR Innovation Exchange (SRiX) gives student founders access to maker spaces and a 3D prototyping facility."
       }
     },
     {
@@ -329,7 +336,8 @@
           "maker"
         ],
         "aspect": "campus",
-        "priority": 4
+        "priority": 4,
+        "overview": "SRU has 11 interdisciplinary research centres and teaching labs across six schools."
       }
     },
     {
@@ -558,7 +566,8 @@
         "resolved_conflicts": [
           "8,900+ publications (draft) -> 9,300+ (official handbook)",
           "2,900+ patents (one line) -> 2,700+ (news + handbook 12)"
-        ]
+        ],
+        "overview": "SRU faculty and students have published at least 9,300 research papers in international journals."
       },
       "academic_year": "2027-28",
       "last_audited": "2026-11-23"
@@ -616,7 +625,8 @@
           "study abroad"
         ],
         "aspect": "international",
-        "priority": 6
+        "priority": 6,
+        "overview": "SRU has at least 80 international academic collaborations, including with the University of Melbourne."
       },
       "academic_year": "2027-28",
       "last_audited": "2026-12-12"
@@ -671,7 +681,8 @@
           "B.S. Electronics & Communication Engineering"
         ],
         "tuition_at_sru_per_year": 340000,
-        "yearly_increase": 10000
+        "yearly_increase": 10000,
+        "overview": "Through SRU’s International Engineering Programme, CSE and ECE students can start at SRU and finish in the US on a 2+2 or 3+1 pathway."
       },
       "academic_year": "2027-28",
       "last_audited": "2026-12-12"
@@ -706,7 +717,8 @@
           "students"
         ],
         "aspect": "campus",
-        "priority": 6
+        "priority": 6,
+        "overview": "SRU’s Warangal campus has 39 student clubs, including the Google Developers Club, and hosts events such as Sparkrill."
       },
       "academic_year": "2027-28",
       "last_audited": "2026-11-24"
@@ -734,7 +746,8 @@
           "academics"
         ],
         "aspect": "academics",
-        "priority": 6
+        "priority": 6,
+        "overview": "At SRU, you can work on live projects with mentoring and gain experience through internships."
       },
       "academic_year": "2027-28",
       "last_audited": "2026-11-23"
