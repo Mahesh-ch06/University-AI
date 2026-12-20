@@ -600,6 +600,11 @@ def not_eligible(state: dict, profile: dict, lead: str = "") -> dict | None:
         return None
     if verdict.get("eligible") is not False:
         return None
+    if verdict["status"] == eligibility.BELOW and verdict["level"] == "ug" and profile.get("is_projected"):
+        interim = fee_intake.format_ineligible_response({**profile, "level": "ug"}, {}, program)
+        state.update(awaiting=None, asked_text=None, final_shown=False, blocked=None)
+        return {"kind": "reply", "text": interim["text"], "chips": interim["chips"], "cards": [],
+                "state": state, "provisional": True}
     stream = (profile or {}).get("stream")
     options = eligibility.alternatives(pct, stream, level=verdict["level"], exclude=program)
     text = (lead.strip() + "\n\n" if lead.strip() else "") + eligibility.explain(verdict)

@@ -17,6 +17,9 @@ async def test_chat_order_profile_and_lead_update_in_postgres():
     from sqlalchemy import text
 
     from app.db.session import async_session_factory, engine
+    # asyncpg connections belong to the event loop which created them. A pooled
+    # connection from an earlier test can masquerade as an unavailable database.
+    await engine.dispose(close=False)
     try:
         async with engine.connect() as conn:
             await conn.execute(text("select 1"))

@@ -55,6 +55,7 @@ shutil.copytree(BACKEND / "chroma_data", _index)
 os.environ["CHROMA_PERSIST_DIR"] = str(_index)           # absolute: used as given (app/db/chroma.persist_dir)
 os.environ.setdefault("GEMINI_API_KEY", "e2e-placeholder-not-a-key")
 os.environ.setdefault("ADMIN_API_KEY", "e2e-admin-key-not-for-production")
+os.environ["APP_DEBUG"] = "false"  # avoid logging student form fields as SQL parameters
 os.environ.setdefault("CORS_ORIGINS", os.environ.get("E2E_WEB_ORIGIN", "http://localhost:4175"))
 
 from google.genai import types  # noqa: E402

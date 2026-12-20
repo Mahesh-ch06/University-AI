@@ -115,16 +115,17 @@ def _evening_departure() -> Reply:
                  "Please check your return time with the transport office.")
 
 
-def _routes() -> Reply:
+def _routes(*, overview: bool = False) -> Reply:
     line = " ".join(quick_facts._lines(_CAMPUS, "**Routes**")[:1])
     routes = re.search(r"Operates (.+?) covering .*?tri-cities \(([^)]+)\) and neighboring towns: ([^.]+)\.", line)
     if not routes:
         return Reply("I can't confirm the current bus routes. Ask the transport office for the nearest pickup "
                      "point and return time for your locality.")
     days, cities, towns = routes.groups()
-    return Reply(f"SRU buses run **{days}**. The listed routes cover {cities}, {towns}. "
+    next_step = ("Ask the transport office for the closest boarding point and return time." if overview else
                  "For any other town, service is unconfirmed. Ask the transport office for the closest "
-                 "boarding point and return time before planning your commute.",
+                 "boarding point and return time before planning your commute.")
+    return Reply(f"SRU buses run **{days}**. The listed routes cover {cities}, {towns}. " + next_step,
                  (_source(_CAMPUS, "Campus transport routes"),))
 
 
@@ -904,6 +905,24 @@ def read(message: str, history: list, *, source: str, roman: str = "") -> Reply 
             return Reply("SRU’s library lists these digital resources for your coursework and research.\n\n"
                          + "\n".join("- **" + name + "**" for name in resources),
                          (_source(library._FILE.name, library.SOURCE),), chips=("Library timings", "Campus tour"))
+    if source in {"typed", "button"} and re.fullmatch(
+            r"(?:how much |what (?:is the |percentage of )?|minimum )?(?:crt |placement training )?attendance"
+            r"(?: is (?:required|needed))? (?:in|for|during) (?:campus recruitment training|placement training|crt)"
+            r"|(?:what is the )?(?:minimum )?(?:placement training|crt) attendance(?: requirement| required)?",
+            text.strip(" ?.!")):
+        return Reply("SRU requires at least **90% attendance** in Campus Recruitment Training (CRT), "
+                     "including mock interviews, coding assessments and soft skills workshops. "
+                     "Would you like to check the other placement requirements?",
+                     (_source("05_career_and_placement_policy.md", "CRT attendance"),),
+                     chips=("Placement eligibility criteria", "Minimum CGPA requirements"))
+    if source in {"typed", "button"} and re.fullmatch(
+            r"(?:what (?:happens|should i do) if i (?:miss|missed)|i missed) (?:a |my )?mock interview"
+            r"(?: due to illness| because i was (?:ill|sick))?", text.strip(" ?.!")):
+        return Reply("Contact **CSSP** promptly with the interview date and reason for missing it. "
+                     "Ask whether another slot is possible and how the absence affects your CRT attendance. "
+                     "A replacement slot depends on CSSP’s approval.",
+                     (_source("05_career_and_placement_policy.md", "CRT attendance"),),
+                     chips=("CRT attendance", "Placement eligibility criteria"))
     if source == "button" and text == fee_journey.LOAN_CHIP.casefold():
         bank = education_loans._fact(education_loans.BANK_FACT)
         if bank and bank.verification_status == "verified" and fact_service._is_active(bank):

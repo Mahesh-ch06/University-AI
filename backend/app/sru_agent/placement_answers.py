@@ -366,8 +366,12 @@ def read(message: str, state: dict) -> Answer | None:
                            "full recruiter list", "what companies", "which companies recruit", "which companies hire"):
         # Bare company questions immediately after a branch answer retain that branch.
         key = state.get("placement_program") or state.get("active_program")
+    # Short employer-list follow-ups can use the last placement branch, never a fee preference.
     if not key and re.search(r"\b(?:recruiters?|companies|employers|hire|hires|recruit)\b", text):
-        if not re.search(r"\b(?:branch|stream|department|programme|course|my|for it)\b", text):
+        if active and re.fullmatch(r"(?:who are (?:the )?|list (?:the )?|show (?:me )?(?:the )?)?"
+                                   r"(?:recruiters|employers|companies)(?: for (?:it|this branch))?", text):
+            key = state.get("placement_program")
+        if not key and not re.search(r"\b(?:branch|stream|department|programme|course|my|for it)\b", text):
             return None
     if not key and active and not re.search(
             r"\b(?:bca|biotech|phd|chemical|bcom|bdes|food technology|at sru|at sr university|university wide|across sru|overall)\b", text):

@@ -3058,6 +3058,20 @@ async def _run_turn(
                 yield ev
             return
 
+    # An explicit media choice can be fulfilled by the curated catalogue. A
+    # successful video response needs neither generated prose nor a callback.
+    if (source == "button" and message.strip().casefold() == "show hostel videos"
+            and not (form or reply_context or conv_state.get("pending_action") or conv_state.get("confirm_lead"))):
+        text = "Explore SRU’s hostel videos. Would you like to compare rooms or check the hostel rules?"
+        videos = await _with_topic_videos(message, text, [], session_id, conversation_id)
+        if videos:
+            await memory.update_conversation_state(session_id, conversation_id, active_topic="hostel")
+            async for ev in _say(text, message, session_id, conversation_id, cards=videos, profile=profile,
+                                 plain=True, resume=False, suggestions=("Hostel facilities", "Hostel rules"),
+                                 exact_chips=True):
+                yield ev
+            return
+
     if study and message == topic:
         # Let follow-ups reference a browsed course without changing an application in progress.
         changes = {"study_focus": study.area, "active_topic": "programs", "placement_program": None}
@@ -3642,6 +3656,11 @@ async def _run_turn(
             asked_prog = fees.find_program(message or "") or (
                 conv_state.get("active_program") if not fees.find_program(message or "") else None)
             blocked = fee_journey.not_eligible({"program": asked_prog}, profile) if asked_prog else None
+            if blocked and blocked.get("provisional"):
+                async for ev in _say(blocked["text"], message, session_id, conversation_id, profile=profile,
+                                     suggestions=blocked["chips"], exact_chips=True, plain=True, resume=False):
+                    yield ev
+                return
             if blocked:
                 async for ev in _reply(blocked["text"], message, session_id, conversation_id, suggestions=blocked["chips"],
                                        exact_chips=True, client=client, history=history, profile=profile,

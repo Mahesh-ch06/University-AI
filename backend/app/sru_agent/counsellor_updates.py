@@ -12,8 +12,14 @@ MISSING = "We don’t have a confirmed update from SR University yet."
 # messages with further instructions still go through the conversation manager.
 _DIRECT = re.compile(
     r"(?:(?:please|pls|can you|could you|can someone|could someone)\s+)*"
-    r"(?:(?:call|ring|phone) me(?: back)?|(?:i(?:'d like| want| need) |request )?(?:a )?call[ -]?back)"
+    r"(?:(?:can i |could i |i want to )?(?:get|request) (?:a counsell?or update|an update from (?:a |the )?counsell?or)|"
+    r"(?:call|ring|phone) me(?: back)?|(?:i(?:'d like| want| need) |request )?(?:a )?call[ -]?back)"
     r"(?: please| pls)?[.!?]*", re.I)
+# A request about a pending subject is an offer to submit that question.
+# Never let the model attempt an action or ask for contact details in free text.
+_PENDING_UPDATE = re.compile(
+    r"(?:can i|could i|please) (?:get|request) (?:a counsell?or update|an update from a counsell?or) "
+    r"(?:if|when|about|on) [^.!?@\n]{2,180} (?:is|are) (?:still )?(?:pending|unconfirmed)[.?!]*", re.I)
 # Keep source commentary and unearned promises off the screen even when split across tokens.
 HOLD = re.compile(r"\b(?:official|sources?|records|handbook|documents?|materials?|provided|"
                   r"evidence|context|knowledge|database|references?|available|information|website|"
@@ -131,11 +137,14 @@ def needs_update(text: str) -> bool:
 
 async def direct_offer(message: str, session: str, conv, state: dict, profile: dict) -> dict | None:
     """A request for a call still needs explicit submission. Retain a pending university question."""
+    text = " ".join(message.split())
+    subject = _PENDING_UPDATE.fullmatch(text) and not _EXCLUDE.search(text)
+    from . import details_forms
     if (state.get("pending_action") or state.get("confirm_lead")
-            or not _DIRECT.fullmatch(" ".join(message.split()))):
+            or details_forms.refuses_contact(text) or not (subject or _DIRECT.fullmatch(text))):
         return None
-    previous = state.get("update_offer") or {}
-    prior = previous.get("question")
+    previous = {} if subject else state.get("update_offer") or {}
+    prior = case_summary._mask(text) if subject else previous.get("question")
     offer = {"id": uuid4().hex, "question": prior or "General admissions callback"}
     offer["topic"] = previous.get("topic") or followup_topics.classify(offer["question"])
     offer["requested"] = True

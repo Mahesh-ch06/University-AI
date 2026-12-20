@@ -255,6 +255,19 @@ test("New Chat rotates the session and drops M.Tech placement context while reta
   await expect(page.getByText(/how SRU helps you prepare for interviews/)).toBeVisible();
 });
 
+test("typing the update action reopens the specific question after a decline", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.goto("/?mode=widget");
+  const form = page.getByRole("form", { name: "Counsellor follow-up" });
+  await say(page, "Can I taste the hostel food?");
+  await form.getByRole("button", { name: "Not now" }).click();
+  await expect(form).toHaveCount(0);
+  await say(page, "Get a counsellor update");
+  await expect(form).toContainText("Get a counsellor update");
+  await expect(form.getByRole("textbox")).toHaveCount(2);
+  await expect(page.getByText(/A counsellor will call you/)).toHaveCount(0);
+});
+
 test("consented university question reaches the staff queue and is resolved", async ({ page }) => {
   await page.goto("/?mode=widget");
   await say(page, "What documents should I bring for a campus visit?");
