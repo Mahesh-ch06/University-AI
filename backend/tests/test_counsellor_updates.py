@@ -39,6 +39,33 @@ def get_card(done):
     return next(c for c in done["cards"] if c["type"] == updates.CARD)
 
 
+@pytest.mark.parametrize("via_form", [True, False])
+async def test_renewal_resumes_after_mobile_capture(requests, via_form):
+    sid = uuid.uuid4().hex
+    question = "What minimum CGPA do I need to keep my scholarship in the second year?"
+    gate = await turn(sid, question)
+    assert [c["type"] for c in gate["cards"]] == ["contact_details_form"]
+    if via_form:
+        await memory.update_profile(sid, phone=PHONE)
+    done = await turn(sid, question if via_form else PHONE)
+    assert "minimum CGPA" in done["answer"] and "counsellor can check" in done["answer"]
+    assert get_card(done)["missing"] == ["name"]
+    assert PHONE not in str((done["answer"], done["cards"], done["suggestions"]))
+    assert (await memory.get_conversation_state(sid, "chat"))["update_offer"]["question"] == question
+    assert not requests
+
+
+async def test_new_question_after_mobile_capture_replaces_pending_topic(requests):
+    sid = uuid.uuid4().hex
+    await turn(sid, "What minimum CGPA do I need to keep my scholarship in the second year?")
+    await memory.update_profile(sid, phone=PHONE)
+    result = await turn(sid, QUESTION)
+    assert get_card(result)["missing"] == ["name"]
+    state = await memory.get_conversation_state(sid, "chat")
+    assert not state.get("gate_pending") and state["update_offer"]["question"] == QUESTION
+    assert not requests
+
+
 @pytest.mark.parametrize("name,phone,missing", [
     (None, None, ["name", "phone"]), ("Asha", None, ["phone"]), (None, PHONE, ["name"]),
     ("Asha", PHONE, []),
