@@ -428,3 +428,22 @@ def test_process_or_payment_failure_does_not_become_a_university_enquiry():
 def test_polished_gap_avoids_repeated_university_and_dangling_yet():
     assert updates.polish("We can’t confirm whether SR University offers MBBS for 2027-28 yet.") == (
         "We’re awaiting confirmation from SR University on whether it offers MBBS for 2027-28.")
+
+
+@pytest.mark.parametrize("question", [
+    "What minimum CGPA do I need to keep my scholarship in the second year?",
+    "What is the salary of the Vice-Chancellor?",
+    "How many students failed the semester exams last year?",
+])
+async def test_pending_detail_offers_one_optional_request_without_contact_or_source_excuses(requests, question):
+    sid = uuid.uuid4().hex
+    await memory.update_profile(sid, name="Asha", phone=PHONE)
+    result = await turn(sid, question)
+    answer = result["answer"]
+    assert answer.count("SR University") == 1 and "counsellor can check" in answer
+    assert all(phrase not in answer.lower() for phrase in ("official source", "will call", "email", "escalated", ",."))
+    assert [card["type"] for card in result["cards"]] == [updates.CARD]
+    assert get_card(result)["missing"] == []
+    state = await memory.get_conversation_state(sid, "chat")
+    assert state["update_offer"]["question"] == question
+    assert not requests and not result["tools_used"]

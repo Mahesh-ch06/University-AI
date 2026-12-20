@@ -639,8 +639,14 @@ def _golden_prefix(items: list[dict], scope: dict) -> list[dict]:
     if not folder or not scope["actions_run"] or not scope["actions_sha"]:
         return []
     attempt = int(os.getenv("GITHUB_RUN_ATTEMPT", "1"))
-    for previous in range(attempt - 1, 0, -1):
-        root = Path(folder) / f"live-eval-results-{previous}"
+    # download-artifact extracts a single match directly into the destination.
+    # With multiple matches, each attempt gets its own named directory.
+    destination = Path(folder)
+    flat = any(destination.glob("*-pr.jsonl"))
+    if flat and any(destination.glob("live-eval-results-*")):
+        raise ValueError("Ambiguous golden evaluation layout")
+    for previous in ([None] if flat else range(attempt - 1, 0, -1)):
+        root = destination if previous is None else destination / f"live-eval-results-{previous}"
         files = list(root.glob("*-pr.jsonl"))
         if not files:
             continue  # A runner may have stopped before creating a report.
@@ -650,8 +656,10 @@ def _golden_prefix(items: list[dict], scope: dict) -> list[dict]:
         if not records:
             return []
         meta, end = records[0], records[-1]
+        saved_attempt = meta.get("attempt")
         if (meta.get("kind") != "meta" or any(meta.get(k) != v for k, v in scope.items())
-                or meta.get("attempt") != previous):
+                or type(saved_attempt) is not int or not 1 <= saved_attempt < attempt
+                or (previous is not None and saved_attempt != previous)):
             raise ValueError("Golden evaluation artifact does not match this workflow attempt")
         if end.get("kind") != "meta" or end.get("status") not in ("incomplete_quota", "incomplete_time"):
             return []  # A completed run is never a shortcut for a new review.

@@ -66,6 +66,7 @@ async def test_daily_stop_resumes_whole_journeys_without_counting_the_partial_tw
     assert await review.run(args) == 2
     prior, complete = review.restore(tmp_path, 3)
     assert complete == 1 and [r["model"] for r in prior] == ["gemini-test", None]
+    assert review.restore(review.RESULTS, 3) == (prior, complete)  # single artifact, flat extraction
     assert prior[1]["calls"] == 1  # planner affects pacing, never answer credit
     with pytest.raises(ValueError):
         review.restore(tmp_path, 2)

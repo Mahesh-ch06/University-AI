@@ -400,3 +400,46 @@ def test_actions_runs_the_extended_review_only_as_a_separate_manual_suite():
     assert "extended_chat.py" not in str(golden["steps"])
     assert "run_eval.py" not in str(extended["steps"])
     assert "extended_chat.py --target 150" in str(extended["steps"])
+
+
+@pytest.mark.parametrize("field", ["actions_run", "actions_sha", "attempt", "score"])
+def test_flat_artifact_still_checks_its_origin_and_scores(monkeypatch, tmp_path, field):
+    flat = _prior_attempt(monkeypatch, tmp_path)
+    monkeypatch.setenv("GOLDEN_RESTORE_DIR", str(flat.parent))
+    rows = [json.loads(line) for line in flat.read_text().splitlines()]
+    if field == "score":
+        rows[1]["score"]["passed"] = False
+    else:
+        rows[0][field] = 2 if field == "attempt" else "unrelated"
+    flat.write_text("".join(json.dumps(row) + "\n" for row in rows))
+    with pytest.raises(ValueError, match="Golden evaluation|Invalid golden"):
+        _main(monkeypatch, tmp_path / "next", GOOD)
+
+
+def test_single_download_restores_verified_prefix_including_wrong_answers(monkeypatch, tmp_path):
+    bad = {**GOOD, "What is on campus?": ("No idea.", [])}
+    path = _prior_attempt(monkeypatch, tmp_path, bad)
+    monkeypatch.setenv("GOLDEN_RESTORE_DIR", str(path.parent))
+    code, summary, calls = _main(monkeypatch, tmp_path / "next", GOOD)
+    assert calls == ["What is the VC's salary?"]
+    assert code == 1 and summary["items_scored"] == 3 and summary["pass_rate_all"] < 70
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("case_id,detail", [
+    ("unk-scholarship-cgpa", "minimum CGPA"),
+    ("unk-vc-salary", "salary"),
+    ("unk-fail-rate", "exam results"),
+])
+async def test_unconfirmed_golden_replies_are_useful_without_the_widget(monkeypatch, case_id, detail):
+    from app.services import app_settings
+    from app.sru_agent import agent
+
+    app_settings.set_for_tests(ai_answers=False)
+    monkeypatch.setattr(agent, "get_client", lambda *a, **kw: None)
+    item = next(row for row in ev.load_golden("pr", None, None) if row["id"] == case_id)
+    result = await ev.run_item(item, "offline", ev.ToolRecorder())
+    assert ev.score(item, result)["passed"]
+    assert detail in result["answer"] and "counsellor can check" in result["answer"]
+    assert "SR University" in result["answer"] and ",." not in result["answer"]
+    assert not result["tool_calls"] and not result["turns"][0]["llm_calls"]

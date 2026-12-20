@@ -238,9 +238,10 @@ def restore(previous, target):
     if not previous or not os.getenv("GITHUB_RUN_ID") or not os.getenv("GITHUB_SHA"):
         return [], 0
     attempts = [p for p in previous.glob("extended-review-*") if p.name.split("-")[-1].isdigit()]
-    if not attempts:
-        return [], 0
-    latest = max(attempts, key=lambda p: int(p.name.split("-")[-1]))
+    # One artifact is extracted directly into the destination by download-artifact.
+    if attempts and (previous / "checkpoint.json").exists():
+        raise ValueError("Ambiguous extended review layout")
+    latest = max(attempts, key=lambda p: int(p.name.split("-")[-1]), default=previous)
     checkpoint = latest / "checkpoint.json"
     if not checkpoint.exists():
         return [], 0

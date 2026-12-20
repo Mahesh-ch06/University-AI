@@ -504,8 +504,8 @@ def _policy_detail(text: str, previous: str) -> Reply | None:
     if (re.search(r"\b(?:salary|remuneration|pay|earn\w*|paid)\b", text)
             and re.search(r"\b(?:vice[- ]?chancellor|chancellor|registrar|dean|vc)\b", text)
             and not re.search(r"\b(?:placements?|fees?|tuition|scholarship|job|internship|and|or)\b", text)):
-        return Reply("I cannot verify the salary for that office. For an official figure, check whether "
-                     "the university’s annual report or a public pay disclosure lists that position separately.")
+        return Reply("We’re awaiting confirmation from SR University on whether the salary for that role "
+                     "is public. A counsellor can check which details the university can share.")
     if (re.search(r"\b(?:registration|application) fees?\b", text)
             and re.search(r"discount|waiver|debit card|off\b", text)
             and not re.search(r"hostel|tuition|scholarship|exam", text)):

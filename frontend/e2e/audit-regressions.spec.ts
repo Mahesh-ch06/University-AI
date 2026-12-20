@@ -219,6 +219,117 @@ test.describe("SRU Buddy Dec 2026 Audit Regressions", () => {
     await expect(page.getByRole("button", { name: "How do I apply?" })).toHaveCount(0);
     await expect(page.getByText(/10\+2|Intermediate/i)).toHaveCount(0);
   });
+  for (const surface of ["phone", "desktop", "portal"]) {
+    test(`sent question stays at the top through waiting, short replies and tall answers (${surface})`, async ({ page }) => {
+      const phone = surface === "phone";
+      const portal = surface === "portal";
+      await page.setViewportSize(phone ? { width: 360, height: 740 } : { width: 1280, height: 850 });
+      if (portal) await page.emulateMedia({ reducedMotion: "reduce" });
+      let release!: () => void;
+      const pending = new Promise<void>((resolve) => { release = resolve; });
+      let count = 0;
+      await mockApi(page, {
+        "/api/v1/agent/stream": async (route) => {
+          const first = ++count === 1;
+          if (first) await pending;
+          const answer = first ? "Here is a short reply." : Array.from({ length: 35 },
+            (_, i) => `Interview preparation step ${i + 1} for this test.`).join("\n\n");
+          await route.fulfill({
+            contentType: "text/event-stream",
+            body: sseAnswer(answer, { suggestions: first ? ["Explore interview preparation"] : [] }),
+          });
+        },
+      });
+      await page.goto(portal ? "/" : "/?mode=widget");
+      const input = page.locator(portal ? ".sru-dock-field" : ".sru-widget-textarea").first();
+      const body = page.locator(".sru-widget-body");
+      const question = body.locator('[data-role="user"]').last();
+      const offset = () => question.evaluate((row) => {
+        const list = row.closest(".sru-widget-body")!;
+        return Math.abs(row.getBoundingClientRect().top - list.getBoundingClientRect().top
+          - parseFloat(getComputedStyle(list).paddingTop));
+      });
+      await input.fill("Tell me about placements");
+      await input.press("Enter");
+      try {
+        await expect(body.locator(".sru-thinking-bubble-row")).toBeVisible();
+        await question.evaluate(row => { row.dataset.waitingQuestion = "true"; });
+        // Enough scroll range to align the question even before the first token.
+        await expect.poll(offset).toBeLessThan(2);
+      } finally {
+        release();
+      }
+      const chip = page.getByRole("button", { name: "Explore interview preparation" });
+      await expect(chip).toBeInViewport();
+      // The server replaced the local ID. The same question should still be on screen.
+      await expect(question).toHaveAttribute("data-waiting-question", "true");
+      await expect.poll(offset).toBeLessThan(2);
+
+      // A late-loading poster makes the formerly short turn taller than the whole widget.
+      await body.locator('[data-role="assistant"]').last().evaluate(async (row) => {
+        row.style.minHeight = "1400px";
+        await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      });
+      expect(await offset()).toBeLessThan(2);
+      // A delayed change above the question should also preserve the reading position.
+      await body.locator('[data-role="assistant"]').first().evaluate(row => { row.style.paddingBottom = "68px"; });
+      await expect.poll(offset).toBeLessThan(2);
+      await chip.click();
+      await expect(question).toContainText("Explore interview preparation");
+      await expect(body.getByText(/Interview preparation step 1 for this test/).first()).toBeVisible();
+      await expect.poll(offset).toBeLessThan(2);
+      await expect(body.locator('[data-role="assistant"]').last()).toBeInViewport();
+      expect(await body.evaluate(el => el.scrollHeight - el.scrollTop - el.clientHeight)).toBeGreaterThan(300);
+      if (phone) {
+        // Releasing the keyboard must not reveal the end of the answer.
+        await page.setViewportSize({ width: 360, height: 540 });
+        await page.setViewportSize({ width: 360, height: 800 });
+        await expect.poll(offset).toBeLessThan(2);
+      }
+    });
+  }
+
+  test("scrolling up during the wait cancels the question glide and the late answer cannot take over", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 660 });
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => { release = resolve; });
+    await mockApi(page, {
+      "/api/v1/agent/stream": async (route) => {
+        await pending;
+        await route.fulfill({
+          contentType: "text/event-stream",
+          body: sseAnswer("Delayed response. " + "Here is a further detail. ".repeat(110)),
+        });
+      },
+    });
+    await page.goto("/?mode=widget");
+    const input = page.locator(".sru-widget-textarea").first();
+    const body = page.locator(".sru-widget-body");
+    await input.fill("Tell me more about courses");
+    await input.press("Enter");
+    try {
+      await expect.poll(() => body.evaluate(el => el.scrollTop)).toBeGreaterThan(30);
+      await body.evaluate(el => {
+        el.dispatchEvent(new WheelEvent("wheel", { deltaY: -200, bubbles: true }));
+        el.scrollTop = 0;
+      });
+    } finally {
+      release();
+    }
+    await expect(body.getByText(/Delayed response/).first()).toBeVisible();
+    await page.waitForTimeout(500); // longer than a complete glide
+    expect(await body.evaluate(el => el.scrollTop)).toBeLessThan(2);
+    // Scroll up from within the long answer to expose Latest even if the welcome was short.
+    await body.evaluate(el => {
+      el.scrollTop = 200;
+      el.dispatchEvent(new Event("scroll"));
+      el.scrollTop = 0;
+      el.dispatchEvent(new Event("scroll"));
+    });
+    await body.getByRole("button", { name: "Scroll to the latest message" }).click();
+    await expect.poll(() => body.evaluate(el => el.scrollHeight - el.scrollTop - el.clientHeight)).toBeLessThan(3);
+  });
+
   test("ResizeObserver auto-scroll follows bottom and preserves user scroll-up intent", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 600 });
     let count = 0;
@@ -242,7 +353,7 @@ test.describe("SRU Buddy Dec 2026 Audit Regressions", () => {
     await expect(page.getByText(/Paragraph 1\.12:/)).toBeVisible();
 
     const scroller = page.locator(".sru-widget-body").first();
-    // Wait for initial glide-to-answer-top animation (up to 900ms) to finish
+    // Wait for sent-message glide (up to 440ms) to finish
     await page.waitForTimeout(1000);
 
     // 1. User scrolls to bottom -> ResizeObserver follows async height growth
