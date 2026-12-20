@@ -49,15 +49,9 @@ test("hostel insights section, lead columns and filters", async ({ page }) => {
   await page.addInitScript(() => sessionStorage.setItem("university_ai_admin_key", "test-admin-key"));
   await page.goto("/#sru-ops-9f4a7c2e");
 
-  const panel = page.getByRole("region", { name: "Hostel Interest & Regional Insights" });
-  await expect(panel).toBeVisible();
-  await expect(panel.locator(".metric-box").filter({ hasText: "Hostel-interested students" })).toContainText("12");
-  await expect(panel.locator(".metric-box").filter({ hasText: "State completion rate" })).toContainText("91.7%");
-  await expect(panel.getByRole("listitem", { name: "Telangana: 5 students" })).toBeVisible();
-  await expect(panel.getByRole("listitem", { name: "Goa: 0 students" })).toBeVisible();
-  await expect(panel.locator(".hi-bar-row").first()).toContainText("Telangana");
-  if (SHOTS) await panel.screenshot({ path: `${SHOTS}/admin-insights.png` });
-
+  // the tab opens on the leads list; the insights are one tap away
+  const views = page.getByRole("tablist", { name: "Leads views" });
+  await expect(views.getByRole("tab", { name: /Leads/ })).toHaveAttribute("aria-selected", "true");
   const row = page.locator("tr.lead-row").first();
   await expect(row).toContainText("Karnataka");
   await expect(row).toContainText("Hostel interested");
@@ -70,12 +64,24 @@ test("hostel insights section, lead columns and filters", async ({ page }) => {
   await expect.poll(() => leadQueries.at(-1)?.get("home_state")).toBe("Kerala");
   expect(leadQueries.at(-1)?.get("hostel_interested")).toBe("true");
 
+  await views.getByRole("tab", { name: "Hostel & regions" }).click();
+  const panel = page.getByRole("region", { name: "Hostel Interest & Regional Insights" });
+  await expect(panel).toBeVisible();
+  await expect(panel.locator(".metric-box").filter({ hasText: "Hostel-interested students" })).toContainText("12");
+  await expect(panel.locator(".metric-box").filter({ hasText: "State completion rate" })).toContainText("91.7%");
+  await expect(panel.getByRole("listitem", { name: "Telangana: 5 students" })).toBeVisible();
+  await expect(panel.getByRole("listitem", { name: "Goa: 0 students" })).toBeVisible();
+  await expect(panel.locator(".hi-bar-row").first()).toContainText("Telangana");
+  if (SHOTS) await panel.screenshot({ path: `${SHOTS}/admin-insights.png` });
+
   await panel.getByRole("button", { name: "7 days" }).click();
   await expect.poll(() => insightQueries.at(-1)?.get("date_from") || "").not.toBe("");
 
-  // a map tile filters the leads to that state's hostel-interested students
+  // a map tile filters the leads to that state's hostel-interested students and shows the list
   await panel.getByRole("listitem", { name: "Bihar: 1 student" }).click();
   await expect.poll(() => leadQueries.at(-1)?.get("home_state")).toBe("Bihar");
+  await expect(views.getByRole("tab", { name: /Leads/ })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("combobox", { name: "Home state" })).toHaveValue("Bihar");
 
   // the CSV uses the same filters
   const exportUrl = page.waitForRequest((r) => r.url().includes("/api/v1/admin/leads/export"));

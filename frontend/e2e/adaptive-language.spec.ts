@@ -186,6 +186,8 @@ test("admin Language & Regional Insights shows the API's numbers and exports CSV
   await page.addInitScript(() => sessionStorage.setItem("university_ai_admin_key", "test-admin-key"));
   await page.goto("/#sru-ops-9f4a7c2e");
 
+  const views = page.getByRole("tablist", { name: "Leads views" });
+  await views.getByRole("tab", { name: "Languages" }).click();
   const panel = page.getByRole("region", { name: "Language & Regional Insights" });
   await expect(panel).toBeVisible();
   await expect(panel.locator(".li-kpi").filter({ hasText: "Students who chose a language" })).toContainText("9");
@@ -214,6 +216,7 @@ test("admin Language & Regional Insights shows the API's numbers and exports CSV
   await panel.getByRole("button", { name: "Export language insights as CSV" }).click();
   expect(new URL((await exported).url()).searchParams.get("language")).toBe("te");
 
+  await views.getByRole("tab", { name: /Leads/ }).click();
   const row = page.locator("tr.lead-row").first();
   await expect(row).toContainText("Telugu");
   await expect(row).toContainText("Detected: Telugu");

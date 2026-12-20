@@ -109,14 +109,18 @@ export function LiveRequestBanner({ adminKey, onOpen }: { adminKey: string; onOp
   }, [requests.length]);
   if (!requests.length) return null;
   return (
-    <div className="agc-banner" role="alert">
-      <span className="agc-bell" aria-hidden="true">🔔</span>
-      <span>
+    <div className="agc-banner" role="status" aria-live="polite">
+      <svg className="agc-bell" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+        strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+      </svg>
+      <span className="agc-banner-text">
         {requests.length === 1
-          ? `${requests[0].first_name || "A student"} wants to talk to a counsellor now (${requests[0].seconds_left}s)`
+          ? `${requests[0].first_name || "A student"} wants to talk to a counsellor now`
           : `${requests.length} students want to talk to a counsellor now`}
+        {requests.length === 1 && <span className="agc-banner-timer" aria-hidden="true">{requests[0].seconds_left}s left</span>}
       </span>
-      <button type="button" className="admin-btn-primary" onClick={onOpen}>Open</button>
+      <button type="button" className="admin-btn-primary agc-banner-open" onClick={onOpen}>Open</button>
     </div>
   );
 }

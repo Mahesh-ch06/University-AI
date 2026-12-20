@@ -1,6 +1,7 @@
 /* Admin -> Campus media (v4.14.0). One column on phones, editor + preview side by side on laptops. */
 .cm-tab { display: flex; flex-direction: column; gap: 14px; }
-.cm-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.cm-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.cm-intro { margin: 0; }
 .cm-title { margin: 0; font-size: 1.15rem; font-weight: 700; color: var(--text-1); }
 .cm-muted { margin: 2px 0 10px; color: var(--text-3); font-size: 0.85rem; line-height: 1.45; max-width: 70ch; }
 .cm-seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; max-width: 100%; }

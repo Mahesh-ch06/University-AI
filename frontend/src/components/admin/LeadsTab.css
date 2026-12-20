@@ -1,0 +1,136 @@
+/* Admin -> Leads (Dec 2026 UX pass). The list opens first; insights sit one tap away. Filters carry visible labels
+   on a grid that never runs past the card, and fold behind one "Filters" button on phones. */
+
+/* view switch: same segmented style as Campus media */
+.lead-views {
+  display: inline-flex;
+  align-self: flex-start;
+  max-width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--surface-1);
+}
+.lead-views button {
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  padding: 8px 16px;
+  min-height: 40px;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.lead-views button + button { border-left: 1px solid var(--border); }
+.lead-views button:hover:not(.on) { background: var(--surface-2); color: var(--text-1); }
+.lead-views button.on { background: var(--primary); color: #fff; }
+.lead-views button:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.lead-views-count {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.lead-views button.on .lead-views-count { background: rgba(255, 255, 255, 0.22); color: #fff; }
+
+/* KPIs: four in a row on laptops */
+@media (min-width: 1025px) {
+  .admin-metrics-grid.lead-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+/* toolbar: search, Filters (phones), actions on one row; the labelled filter grid below */
+/* nowrap: a column flexbox that wraps sizes the grid below as if it had one column, leaving a tall gap */
+.admin-toolbar-card.lead-toolbar { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 12px; }
+.lead-toolbar-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.lead-toolbar-top .admin-search-wrap { flex: 1 1 260px; max-width: 460px; min-width: 0; }
+.lead-toolbar-top .toolbar-actions { margin-left: auto; }
+.lead-toolbar-top .admin-input-search,
+.lead-toolbar-top .admin-btn-secondary,
+.lead-toolbar-top .admin-btn-primary { min-height: 38px; }
+
+.lead-toolbar-top .lead-filter-toggle { display: none; }
+.lead-filter-count {
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.lead-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  gap: 10px 12px;
+  align-items: end;
+  align-content: start;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.lead-filter { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.lead-filter > span {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.lead-filter .admin-select { width: 100%; min-width: 0; min-height: 38px; }
+.lead-clear { min-height: 38px; justify-self: start; }
+
+/* table: student, contact and follow-up in one cell; programme with score. Rows hold several lines, so cells align to the top */
+.admin-clean-table.lead-table tbody td { vertical-align: top; }
+.lead-table .student-phone-link { display: inline-block; margin-top: 2px; white-space: nowrap; }
+.lead-table .student-sub-email { overflow-wrap: anywhere; }
+.lead-table .score-cell { margin-top: 6px; }
+.lead-table .col-status .status-select { min-height: 34px; }
+
+/* laptops: eight columns must fit a 1280px screen without sideways scrolling */
+@media (min-width: 721px) {
+  .admin-clean-table.lead-table thead th,
+  .admin-clean-table.lead-table tbody td { padding-left: 10px; padding-right: 10px; }
+  .admin-clean-table.lead-table thead th:first-child,
+  .admin-clean-table.lead-table tbody td:first-child { padding-left: 16px; }
+  .adm-body .admin-clean-table.lead-table td.col-name { min-width: 164px; max-width: 240px; }
+  .lead-table .col-program { min-width: 128px; max-width: 200px; }
+  .lead-table .col-state { min-width: 124px; }
+  /* the longest header may take two lines rather than widen its column */
+  .adm-body .admin-clean-table.lead-table th.col-state { white-space: normal; }
+  .lead-table .col-lang { min-width: 108px; }
+  /* Inspect above Live: one narrow column instead of two buttons side by side */
+  .lead-table .lead-actions-flex { flex-direction: column; align-items: stretch; gap: 6px; }
+  .lead-table .lead-actions-flex > button { justify-content: center; min-height: 32px; }
+}
+.lead-followup { margin-top: 6px; max-width: 21rem; overflow-wrap: anywhere; font-size: 0.8rem; }
+.lead-followup summary { cursor: pointer; color: var(--primary); font-weight: 600; }
+.lead-followup p { margin: 4px 0 0; color: var(--text-2); }
+.lead-captured { display: flex; flex-direction: column; gap: 2px; white-space: nowrap; }
+
+@media (max-width: 720px) {
+  .lead-views { display: flex; align-self: stretch; }
+  .lead-views button { flex: 1 1 0; justify-content: center; padding: 8px 6px; font-size: 0.82rem; min-height: 44px; }
+
+  .lead-toolbar-top .admin-search-wrap { flex: 1 1 100%; max-width: none; }
+  .lead-toolbar-top .lead-filter-toggle { display: inline-flex; min-height: 40px; }
+  .lead-toolbar-top .toolbar-actions { margin-left: auto; }
+  .lead-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lead-filters:not(.is-open) { display: none; }
+  .lead-filter .admin-select { min-height: 40px; }
+  .lead-clear { grid-column: 1 / -1; justify-self: stretch; justify-content: center; }
+
+  /* each lead is a card: the student cell is its header, stacked */
+  .lead-table td.col-name { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .lead-table .col-name, .lead-table .col-program { max-width: none; min-width: 0; }
+  .lead-table td.col-program { align-items: flex-start; }
+  .lead-table td.col-program .program-badge { margin-left: auto; }
+  .lead-table td .lead-state-cell { align-items: flex-end; text-align: right; }
+  .lead-table .lead-captured { align-items: flex-end; }
+}

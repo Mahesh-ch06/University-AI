@@ -158,6 +158,14 @@ function NavIcon({ d }: { d: string }) {
   );
 }
 
+
+/** The phone tab strip fades at an edge only while more tabs are hidden past it, so it reads as scrollable. */
+function markTabEdges(nav: HTMLElement) {
+  const max = nav.scrollWidth - nav.clientWidth;
+  nav.dataset.moreLeft = String(nav.scrollLeft > 4);
+  nav.dataset.moreRight = String(max - nav.scrollLeft > 4);
+}
+
 export default function AdminPage({ onBackToChat }: Props) {
   const [adminKey, setAdminKey] = useState<string>(
     () => safeSession.getItem("university_ai_admin_key") || ""
@@ -622,12 +630,12 @@ export default function AdminPage({ onBackToChat }: Props) {
         answer: msg.content,
       });
       setActionNotice({
-        text: `⭐ Exemplar Registered! Stored in ChromaDB verified_exemplars for dynamic few-shot learning.`,
+        text: "Saved as an approved answer. SRU Buddy will use it as a reference for similar questions.",
         type: "success",
       });
     } catch (err: unknown) {
       setActionNotice({
-        text: err instanceof Error ? err.message : "Failed to promote exemplar",
+        text: err instanceof Error ? err.message : "Could not save the approved answer",
         type: "error",
       });
     } finally {
@@ -755,13 +763,15 @@ export default function AdminPage({ onBackToChat }: Props) {
       </header>
 
       {/* Phones and tablets: one scrollable row of sections (the sidebar is hidden there) */}
-      <nav className="admin-nav-bar adm-mobile-tabs" ref={(nav) => {
+      <nav className="admin-nav-bar adm-mobile-tabs" aria-label="Dashboard sections" onScroll={(e) => markTabEdges(e.currentTarget)} ref={(nav) => {
         const active = nav?.querySelector<HTMLElement>(".admin-tab-btn.active");
         if (active && nav && nav.scrollWidth > nav.clientWidth) active.scrollIntoView({ block: "nearest", inline: "nearest" });
+        if (nav) markTabEdges(nav);
       }}>
         <div className="admin-tabs-list">
           {NAV.map((n) => (
-            <button key={n.key} className={`admin-tab-btn ${activeTab === n.key ? "active" : ""}`} onClick={() => setActiveTab(n.key)}>
+            <button key={n.key} type="button" className={`admin-tab-btn ${activeTab === n.key ? "active" : ""}`}
+              aria-current={activeTab === n.key ? "page" : undefined} onClick={() => setActiveTab(n.key)}>
               <span className="adm-tab-icon">{n.icon}</span> {n.label}
               {typeof n.count === "number" && n.count > 0 && <span className="tab-counter">{n.count}</span>}
             </button>
@@ -851,7 +861,8 @@ export default function AdminPage({ onBackToChat }: Props) {
                       <input
                         type="text"
                         className="admin-input-search"
-                        placeholder="Search questions, answers, topics, mobile numbers, or session IDs..."
+                        aria-label="Search chats by question, answer, topic, mobile number or session ID"
+                        placeholder="Search chats, topics, mobile or session ID"
                         value={chatSearch}
                         onChange={(e) => {
                           setChatSearch(e.target.value);
@@ -873,40 +884,48 @@ export default function AdminPage({ onBackToChat }: Props) {
 
                     <div className="filter-chips-list">
                       <button
+                        type="button"
+                        aria-pressed={feedbackFilter === "all"}
                         className={`filter-chip ${feedbackFilter === "all" ? "active" : ""}`}
                         onClick={() => {
                           setFeedbackFilter("all");
                           setCurrentPage(1);
                         }}
                       >
-                        All Chats ({conversationsTotal})
+                        All chats ({conversationsTotal})
                       </button>
                       <button
+                        type="button"
+                        aria-pressed={feedbackFilter === "positive"}
                         className={`filter-chip ${feedbackFilter === "positive" ? "active" : ""}`}
                         onClick={() => {
                           setFeedbackFilter("positive");
                           setCurrentPage(1);
                         }}
                       >
-                        👍 Helpful
+                        Helpful
                       </button>
                       <button
+                        type="button"
+                        aria-pressed={feedbackFilter === "negative"}
                         className={`filter-chip ${feedbackFilter === "negative" ? "active" : ""}`}
                         onClick={() => {
                           setFeedbackFilter("negative");
                           setCurrentPage(1);
                         }}
                       >
-                        👎 Inaccurate
+                        Not helpful
                       </button>
                       <button
+                        type="button"
+                        aria-pressed={feedbackFilter === "none"}
                         className={`filter-chip ${feedbackFilter === "none" ? "active" : ""}`}
                         onClick={() => {
                           setFeedbackFilter("none");
                           setCurrentPage(1);
                         }}
                       >
-                        No Feedback
+                        No feedback
                       </button>
                     </div>
                   </div>
@@ -1234,8 +1253,8 @@ export default function AdminPage({ onBackToChat }: Props) {
                                             >
                                               <span>
                                                 {m.feedback.rating === 1
-                                                  ? "👍 Student rated helpful"
-                                                  : "👎 Student rated inaccurate"}
+                                                  ? "Student rated helpful"
+                                                  : "Student rated not helpful"}
                                               </span>
                                               {m.feedback.comment && (
                                                 <span className="feedback-comment-quote">
@@ -1303,8 +1322,8 @@ export default function AdminPage({ onBackToChat }: Props) {
                                         >
                                           <span>
                                             {m.feedback.rating === 1
-                                              ? "👍 Student rated helpful"
-                                              : "👎 Student rated inaccurate"}
+                                              ? "Student rated helpful"
+                                              : "Student rated not helpful"}
                                           </span>
                                           {m.feedback.comment && (
                                             <span className="feedback-comment-quote">
@@ -1321,11 +1340,11 @@ export default function AdminPage({ onBackToChat }: Props) {
                                             className="btn-exemplar-promote"
                                             disabled={promotingMessageId === m.id}
                                             onClick={() => handlePromoteExemplar(m, selectedConvDetail.messages)}
-                                            title="Store this verified Q&A in ChromaDB verified_exemplars to train the AI model"
+                                            title="Check the facts first. SRU Buddy will use this answer as a reference for similar questions (it does not retrain the model)."
                                           >
                                             {promotingMessageId === m.id
-                                              ? "Registering..."
-                                              : "⭐ Promote to Verified Exemplar (Train Model)"}
+                                              ? "Saving…"
+                                              : "Save as approved answer"}
                                           </button>
                                         </div>
                                       )}
