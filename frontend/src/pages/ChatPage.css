@@ -1863,6 +1863,21 @@
   color: var(--o-text, #0f172a);
 }
 
+.sru-widget-body > .sru-turn {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+  flex: none;
+  min-width: 0;
+}
+
+/* Even a one-line reply needs enough room below the sent bubble to align it with the top inset.
+   The reply consumes this space as it grows. It is never added to the end of a long answer. */
+.sru-widget-body > .sru-turn-current {
+  min-height: 100%;
+  overflow-anchor: none;
+}
+
 .sru-widget-body::-webkit-scrollbar {
   width: 5px;
 }
