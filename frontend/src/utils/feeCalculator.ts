@@ -5,7 +5,7 @@
  *   - /api/v1/agent/fee-config gives, for every programme and scholarship slab, the semester-wise
  *     payable the engine worked out after the server applies the contact policy;
  *   - /api/v1/agent/calculate gives the exact schedule for the student's own score and options
- *     (hostel, bus).
+ *     (hostel choices).
  * This file only understands what the student typed, finds the matching slab row, and reads the
  * engine's numbers. Run the checks with:  npm run test:calc
  */
@@ -294,7 +294,7 @@ function nextSlabFor(program: FeeProgram, pct: number, examKey: string, current:
 
 /**
  * The day-scholar estimate for one scholarship %, read straight from the engine's slab row
- * (no arithmetic here). Hostel / bus estimates come from the backend (estimateFromBackend).
+ * (no arithmetic here). Hostel estimates come from the backend (estimateFromBackend).
  */
 export function estimateFromConfig(_config: FeeConfig, program: FeeProgram, scholarshipPercent: number,
   examKey: string): Estimate {

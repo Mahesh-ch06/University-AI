@@ -46,6 +46,10 @@ _YES = re.compile(r"^\s*(?:yes|yeah|yep|yup|sure|ok(?:ay)?|please|go\s+ahead|of\
 _NO = re.compile(r"^\s*(?:no|nope|nah|none|not\s+(?:now|yet|interested|needed|required)|skip|later|n|ledu|vaddu|nahi|"
                  r"nahin)\b",
                  re.IGNORECASE)
+_PROOF_READY = re.compile(
+    r"^\s*i(?:\s+have|[’']ve(?: got)?)\s+(?:it|them|both(?: documents| certificates)?|"
+    r"(?:the |my )?(?:proof|documents?|certificates?))(?: ready)?[.! ]*$", re.I)
+
 # The "Special Consideration" tile (and the student asking for it). "What special category concessions are
 # there?" is an information question, answered with the concessions table, not an evaluation.
 _SPECIAL = re.compile(r"\bspecial\s+considerations?\b", re.IGNORECASE)
@@ -574,7 +578,7 @@ def next_step(state: dict, profile: dict, lead: str = "", seed: str = "") -> dic
     if state.get("hostel") == "none" and state.get("transport") is None:
         return _ask(state, "transport",
                     lead + "Will you use the university bus? " + fees.transport_fee_notice(),
-                    ["Yes, add the bus", "No, I'll manage"])
+                    ["Yes, I'll use the bus", "No, I'll manage"])
     return final(state, profile, lead)
 
 
@@ -1083,7 +1087,7 @@ def _decide(message: str, state: dict | None, profile: dict, ctx: dict) -> dict 
             st.update(concession_decided=True)
             return final(st, profile)
     elif aw == "proof" and answering:
-        if _YES.match(msg):
+        if _YES.match(msg) or _PROOF_READY.match(msg):
             st["proof"] = "ready"
             return next_step(st, profile, "Great — keep it ready for the Admissions Office.", seed)
         if _NO.match(msg):
@@ -1102,11 +1106,12 @@ def _decide(message: str, state: dict | None, profile: dict, ctx: dict) -> dict 
             st["hostel"] = "none"
             return next_step(st, profile, "Okay, no hostel.", seed)
         if _YES.match(msg):
-            return hostel_step(st, "Sure. Choose your preferred room type.", seed)
+            return _ask(st, "hostel", "Which room would you prefer? These annual fees include meals.",
+                        _hostel_chips() + [NO_HOSTEL])
     elif aw == "transport" and answering:
         if _YES.match(msg):
             st["transport"] = True
-            return next_step(st, profile, "Noted. " + fees.transport_fee_notice(), seed)
+            return next_step(st, profile, "", seed)
         if _NO.match(msg):
             st["transport"] = False
             return next_step(st, profile, "", seed)

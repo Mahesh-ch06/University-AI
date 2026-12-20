@@ -996,7 +996,6 @@ def calculate_fee(program: str, percent=None, board="state_board", eapcet_rank=N
     s1, s2 = y1["semesters"][0], y1["semesters"][1]
     has_hostel = any(i["key"] == "hostel" for i in s1["items"] + s2["items"])
     hostel_fee = hostel_per_year().get(hostel, 0) if has_hostel else 0
-    transport_fee = 0
     spec_applies = bool(specialization) and key in data.get("schedule", {}).get("specialization_fee_programs", [])
 
     def money_rows(sem):
@@ -1033,7 +1032,7 @@ def calculate_fee(program: str, percent=None, board="state_board", eapcet_rank=N
             "one_time": [{"item": label, "amount": inr(amount)} for _k, label, amount in hostel_one_time_charges(hostel)],
             "yearly_increase_note": hostel_increase_note(),
         } if has_hostel else None,
-        "transport_per_year": inr(transport_fee) if transport_fee else None,
+        "transport_per_year": None,  # Compatibility field. The university confirms the amount at admission.
         "specialization_fee_per_year": inr(charge_amount("specialization_fee")) if spec_applies else None,
         "concessions_applied": [{"category": c["label"], "per_year": inr(c["amount"])} for c in plan["concessions"]],
         "concession_first_year": inr(y1.get("concession", 0)) if y1.get("concession") else None,

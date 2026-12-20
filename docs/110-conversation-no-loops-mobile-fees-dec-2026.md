@@ -21,10 +21,10 @@
 ## Regression checks
 
 - Replay the reported two-concession journey with button and typed proof responses, day scholar / bus yes and no, and resident hostel; ensure the fee snapshot is consistent across the three stages.
-- Verify public browsing allows leaving placement training and doesn't repeatedly offer previously followed navigation after returning to a topic. Preserve the ability to intentionally ask again.
-- Real local backend + browser, simulated model: follow the mobile workflow at 320 and 390 CSS pixels, check the fee card contents, no horizontal overflow, exam items and no bus charges. The original end-to-end journey also covers hostel changes, card sharing and reopening chat.
+- Verify that CSSP and the common CSPP typo lead to the same training menu. Check that public browsing allows leaving placement training and doesn't repeatedly offer previously followed navigation after returning to a topic. Preserve the ability to intentionally ask again.
+- Real local backend + browser, simulated model: follow the mobile workflow at 320 and 390 CSS pixels, check the fee card contents, no horizontal overflow, exam items and no bus charges. On the 390px touchscreen, interrupt after proof with a curfew question, tap Continue my fee estimate, and verify that only the hostel step resumes. The original end-to-end journey also covers hostel changes, card sharing and reopening chat.
 - Use screenshot-based fee card tests in light/dark mode and desktop as a regression guard; mobile is the primary design. No production CRM, payment, contact requests, model calls or deployment settings are changed by these tests.
 
 ## Release notes
 
-Existing saved historical fee cards are snapshots, not rewritten accounting records. A newly generated estimate uses the new rules; the old bus charge must not be included in new calculations. The transport preference is retained separately, pending university confirmation. Keep the strict mobile-number fee gate and existing data source for other fee amounts.
+Existing saved historical fee cards are snapshots, not rewritten accounting records. A newly generated estimate uses the new rules; the old bus charge must not be included in new calculations. Only the chat collects the transport preference. There is no transport option in the separate fee calculator. Keep the strict mobile-number fee gate and existing data source for other fee amounts.

@@ -2140,6 +2140,7 @@ def _answers_open_step(message: str, conv_state: dict) -> str | None:
     if aw:
         ok = {"program": bool(program),
               "concession": bool(fee_plan.find_concession(text)) or yes_no or _names_a_concession(text),
+              "proof": yes_no or bool(fee_journey._PROOF_READY.match(text)),
               "hostel": bool(fee_journey._read_hostel(text)) or yes_no,
               "entrance": bool(fee_journey._read_entrance(text, aw)) or entrance or yes_no,
               "eapcet_value": number, "jee_value": number,

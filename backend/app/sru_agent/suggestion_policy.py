@@ -344,7 +344,7 @@ def _browse_topic(message: str, active: str | None) -> str | None:
         return "life"
     if re.search(r"\b(?:mess|breakfast|lunch|dinner|snacks|laundry)\b", message, re.I):
         return "hostel"
-    if re.search(r"\b(?:cssp|technical skills|corporate skills|soft skills|branch recruiters|"
+    if re.search(r"\b(?:cssp|cspp|technical skills|corporate skills|soft skills|branch recruiters|"
                  r"student profile by marks|explore by branch|companies|job offers)\b", message, re.I):
         return "placements"
     topic = followups.topic_of(message)
@@ -365,18 +365,27 @@ def browse_key(chip: str, scope: str | None = None) -> str:
     key = _norm(chip)
     if key in {"placements", "placements at sru", "tell me about placements at sru"}:
         key = "placement overview"
+    if key in {"cssp", "cspp", "cssp training", "cspp training", "placement preparation"}:
+        key = "placement training"
     if key in _SCOPED_BROWSE and scope:
         return f"{scope}:{key}"
     return key
 
 
+_PUBLIC_ENTRY_KEYS = {browse_key(label) for _, label in _OTHER_TOPICS} | {
+    "placement training", "soft skills", "technical skills", "corporate skills",
+}
+
+
 def record_browse_visit(message: str, state: dict) -> list[str]:
-    """Remember only actual destinations offered by Buddy, never arbitrary student text."""
+    """Remember only listed destinations and fixed menu names, never arbitrary student text."""
     visited = list(state.get("suggestion_visited") or [])
     current = _norm(message)
     trail = state.get("suggestion_trail") or []
-    if trail and current in trail[-1]["shown"]:
-        key = browse_key(current, trail[-1]["scope"])
+    shown = next((turn for turn in reversed(trail) if current in turn["shown"]), None)
+    # The welcome tiles and the CSSP shortcut can be followed without a prior chip row.
+    key = browse_key(current, shown["scope"] if shown else None)
+    if shown or key in _PUBLIC_ENTRY_KEYS:
         if key not in visited:
             visited.append(key)
     return visited[-80:]
@@ -409,13 +418,12 @@ def vary_browsing(chips: list[str], *, message: str, state: dict, options: bool,
     scope = state.get("placement_program") if topic == "placements" else None
     recent = {item for turn in trail if turn["scope"] == scope for item in turn["shown"]}
     last_seen = {item: i for i, turn in enumerate(trail) for item in turn["shown"]}
-    scoped = {"branch recruiters", "student profile by marks", "full placement", "internships"}
-    used = {turn["tap"] for turn in trail if turn["scope"] == scope or turn["tap"] not in scoped} | {current}
+    used = {turn["tap"] for turn in trail if turn["scope"] == scope or turn["tap"] not in _SCOPED_BROWSE} | {current}
     eligible = [c for c in chips if _norm(c) not in used and browse_key(c, scope) not in visited]
     result = [c for c in eligible if _norm(c) not in recent][:MAX_CHIPS]
     if menu:
         result = chips
-    elif (trail and (len(trail) >= 2 or (chips and not result))) or (chips and not result):
+    elif len(trail) >= 2 or (chips and not result):
         # Keep a route within the subject. Prefer a new question, then the
         # least recently offered choice they haven't already selected.
         if (not result and not (scope and eligible) and topic == "placements"
