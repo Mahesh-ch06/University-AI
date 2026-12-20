@@ -99,6 +99,57 @@ def test_placeholder_admin_key_refused_over_http_on_render(monkeypatch, api):
     assert res.status_code == 503
 
 
+def test_short_admin_key_refused_in_production_even_when_sent_correctly(monkeypatch, api):
+    short = "short-real-key-17ch"  # fewer than MIN_ADMIN_KEY_LENGTH characters
+    assert len(short) < security.MIN_ADMIN_KEY_LENGTH
+    monkeypatch.setenv("RENDER", "true")
+    monkeypatch.setattr(settings, "ADMIN_API_KEY", short)
+    res = api.get("/api/v1/admin/stats", headers={"X-Admin-Key": short})
+    assert res.status_code == 503
+    assert str(security.MIN_ADMIN_KEY_LENGTH) in res.json()["detail"]
+    assert short not in res.text
+
+
+def test_short_admin_key_still_works_on_a_development_machine(monkeypatch):
+    from app.api.v1 import deps
+    monkeypatch.setattr(settings, "APP_ENV", "development")
+    monkeypatch.setattr(settings, "APP_DEBUG", True)
+    monkeypatch.delenv("RENDER", raising=False)
+    monkeypatch.setattr(settings, "ADMIN_API_KEY", "dev-key")
+    assert security.admin_key_problem() is None
+    assert asyncio.run(deps.verify_admin_key("dev-key")) == "dev-key"
+
+
+def test_long_admin_key_accepted_in_production(monkeypatch):
+    from app.api.v1 import deps
+    monkeypatch.setattr(settings, "APP_ENV", "production")
+    monkeypatch.setattr(settings, "ADMIN_API_KEY", STRONG_KEY)
+    assert security.admin_key_problem() is None
+    assert asyncio.run(deps.verify_admin_key(STRONG_KEY)) == STRONG_KEY
+
+
+def test_every_admin_route_checks_the_admin_key():
+    """The admin router has no router-level guard, so each route must depend on verify_admin_key itself."""
+    from fastapi.routing import APIRoute
+
+    from app.api.v1 import deps
+
+    def guarded(dependant) -> bool:
+        return any(d.call is deps.verify_admin_key or guarded(d) for d in dependant.dependencies)
+
+    def walk(routes):
+        for r in routes:
+            if isinstance(r, APIRoute):
+                yield r
+            elif getattr(r, "original_router", None) is not None:  # FastAPI keeps included routers wrapped
+                yield from walk(r.original_router.routes)
+
+    admin_routes = [r for r in walk(app.routes) if r.path.startswith("/api/v1/admin")]
+    assert admin_routes, "no admin routes found"
+    unguarded = sorted(f"{sorted(r.methods)} {r.path}" for r in admin_routes if not guarded(r.dependant))
+    assert unguarded == []
+
+
 def test_startup_warnings_name_the_problem_without_the_value(monkeypatch):
     monkeypatch.setattr(settings, "APP_ENV", "production")
     monkeypatch.setattr(settings, "APP_DEBUG", True)

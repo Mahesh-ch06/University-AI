@@ -93,14 +93,13 @@ def admin_key_problem() -> str | None:
     key = settings.ADMIN_API_KEY or ""
     if not key.strip():
         return "missing"
-    if key == PLACEHOLDER_ADMIN_KEY and is_production():
-        return "placeholder"
+    if is_production():
+        if key == PLACEHOLDER_ADMIN_KEY:
+            return "placeholder"
+        # A short key can be guessed from a handful of addresses despite the per-address lockout.
+        if len(key) < MIN_ADMIN_KEY_LENGTH:
+            return "too_short"
     return None
-
-
-def admin_key_is_weak() -> bool:
-    key = settings.ADMIN_API_KEY or ""
-    return key == PLACEHOLDER_ADMIN_KEY or len(key) < MIN_ADMIN_KEY_LENGTH
 
 
 def admin_key_matches(provided: str | None) -> bool:
@@ -115,11 +114,12 @@ def startup_warnings() -> list[str]:
     warnings = []
     if is_production():
         problem = admin_key_problem()
-        if problem:
+        if problem == "too_short":
+            warnings.append(f"ADMIN_API_KEY is shorter than {MIN_ADMIN_KEY_LENGTH} characters: the admin dashboard is "
+                            f"locked until it is replaced with a long random value (e.g. "
+                            f"`python -c \"import secrets; print(secrets.token_urlsafe(32))\"`).")
+        elif problem:
             warnings.append(f"ADMIN_API_KEY is {problem}: the admin dashboard is locked until a strong key is set.")
-        elif admin_key_is_weak():
-            warnings.append(f"ADMIN_API_KEY is shorter than {MIN_ADMIN_KEY_LENGTH} characters: replace it with a "
-                            f"long random value (e.g. `python -c \"import secrets; print(secrets.token_urlsafe(32))\"`).")
         if settings.APP_DEBUG:
             warnings.append("APP_DEBUG is true on a production server: set APP_DEBUG=false.")
         if not settings.REDIS_URL:

@@ -8,7 +8,7 @@ How each group of endpoints is protected after the hardening (v4.7.0). Contract 
 | Caller | Credential | Where it travels | Strength |
 |---|---|---|---|
 | Student / parent | `session_id`: a UUID made by the browser (`crypto.randomUUID`) | Query string (GET / DELETE) or JSON body | 122 random bits. The server accepts 16-64 URL-safe characters only. Anyone holding it can read that browser's profile and chats (bearer token) |
-| Staff | `ADMIN_API_KEY` | `X-Admin-Key` header only | As strong as the configured key. A warning is logged if it is under 24 characters. Shared by all staff |
+| Staff | `ADMIN_API_KEY` | `X-Admin-Key` header only | As strong as the configured key. In production (`APP_ENV=production`, on Render, or `APP_DEBUG=false`) a key under 24 characters or the built-in placeholder locks the admin API (503) and is named in the start-up warnings; development machines accept any key. Every `/api/v1/admin` route checks the key (`tests/test_security_api.py`). Shared by all staff |
 
 ## Endpoint matrix
 

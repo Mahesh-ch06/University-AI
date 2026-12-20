@@ -148,8 +148,8 @@ def test_placeholder_admin_key_is_refused_outside_debug(monkeypatch):
         asyncio.run(deps.verify_admin_key("change-me-in-production"))
     assert err.value.status_code == 503
 
-    monkeypatch.setattr(settings, "ADMIN_API_KEY", "a-real-long-secret")
-    assert asyncio.run(deps.verify_admin_key("a-real-long-secret")) == "a-real-long-secret"
+    monkeypatch.setattr(settings, "ADMIN_API_KEY", "a-real-long-secret-of-32-characters")
+    assert asyncio.run(deps.verify_admin_key("a-real-long-secret-of-32-characters")) == "a-real-long-secret-of-32-characters"
     with pytest.raises(HTTPException) as err:
         asyncio.run(deps.verify_admin_key("wrong"))
     assert err.value.status_code == 403

@@ -71,7 +71,8 @@ async def verify_admin_key(
             security.audit(request, "admin_auth", f"refused_{problem}")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Admin access is disabled until ADMIN_API_KEY is set on the server.",
+            detail=(f"Admin access is disabled until a strong ADMIN_API_KEY (at least "
+                    f"{security.MIN_ADMIN_KEY_LENGTH} characters) is set on the server."),
         )
 
     if not security.admin_key_matches(x_admin_key):
