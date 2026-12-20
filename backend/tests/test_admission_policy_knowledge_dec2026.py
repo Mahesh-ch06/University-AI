@@ -98,8 +98,8 @@ def test_lateral_entry_details_come_from_the_fact():
 def test_a_bus_question_is_transport_not_a_tuition_card():
     got = quick_facts.answer("bus fee for my route")
     assert got is not None and not got.cards
-    assert fees.inr(fees.load_data()["charges"]["bus"]["amount"]) in got.text
-    assert "transport@sru.edu.in" in got.text and "route-wise" in got.text
+    assert fees.transport_fee_notice() in got.text and "₹" not in got.text
+    assert "transport@sru.edu.in" in got.text and "based on your route" in got.text
     assert "varies by distance" not in got.text
 
 

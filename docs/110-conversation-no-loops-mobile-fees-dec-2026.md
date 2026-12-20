@@ -28,3 +28,5 @@
 ## Release notes
 
 Existing saved historical fee cards are snapshots, not rewritten accounting records. A newly generated estimate uses the new rules; the old bus charge must not be included in new calculations. Only the chat collects the transport preference. There is no transport option in the separate fee calculator. Keep the strict mobile-number fee gate and existing data source for other fee amounts.
+
+The bundled search index was refreshed offline. The startup fee cleanup retired the one passage that quoted the old bus price. All 28 remaining passages from the two edited handbook pages were matched against their current source text before reusing their vectors. The revised charge table is available through the fee policy, direct transport answers and handbook text search. It does not have a new semantic vector. The unrelated Year 2 specialisation fee remains unchanged.

@@ -1102,10 +1102,13 @@ def _decide(message: str, state: dict | None, profile: dict, ctx: dict) -> dict 
             st["scholarship"] = "no"
             return next_step(st, profile, "Okay, I'll leave the scholarship out.", seed)
     elif aw == "hostel" and answering:
-        if _NO.match(msg):
+        # Only a short answer decides this step. "Please call me" and other
+        # side requests must reach their own handler, even after a room prompt.
+        reply = re.sub(r"[, ]+(?:please|thanks|thank you)$", "", msg.strip(" .,!"), flags=re.I)
+        if _NO.fullmatch(reply):
             st["hostel"] = "none"
             return next_step(st, profile, "Okay, no hostel.", seed)
-        if _YES.match(msg):
+        if _YES.fullmatch(reply):
             return _ask(st, "hostel", "Which room would you prefer? These annual fees include meals.",
                         _hostel_chips() + [NO_HOSTEL])
     elif aw == "transport" and answering:

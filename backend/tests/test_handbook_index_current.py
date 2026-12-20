@@ -11,6 +11,7 @@ docs/71-handbook-index-dec-2026.md.
 from __future__ import annotations
 
 import asyncio
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -65,6 +66,12 @@ def test_the_committed_fingerprint_matches_the_handbook():
 def test_no_indexed_chunk_sends_students_to_the_old_application_site(committed_index):
     texts = committed_index.get(include=["documents"])["documents"]
     assert not [t for t in texts if "apply.sru.edu.in" in (t or "")]
+
+
+def test_no_indexed_chunk_quotes_the_retired_bus_amount(committed_index):
+    texts = committed_index.get(include=["documents"])["documents"]
+    old_price = re.compile(r"(?:transportation fee \(university bus\)|bus fee)\s*\|?\s*₹30,000", re.I)
+    assert not any(old_price.search(text or "") for text in texts)
 
 
 def test_the_committed_index_has_nothing_the_start_up_clean_up_would_remove(tmp_path, monkeypatch):
