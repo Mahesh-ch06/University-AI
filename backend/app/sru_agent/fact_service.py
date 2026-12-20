@@ -158,11 +158,12 @@ _JOIN_DECISION = re.compile(
 )
 
 
-def is_join_decision(question: str) -> bool:
+def is_join_decision(question: str, *, standalone: bool = False) -> bool:
     """True for "will you recommend me to join SRU?", "should I join SRU?", "is SRU worth joining?" and the like."""
     q = question or ""
     # "Why should I choose SRU?" asks for reasons, not a yes or no: it stays a plain broad question.
-    return bool(_JOIN_DECISION.search(q)) and not re.search(r"\bwhy\b", q, re.IGNORECASE)
+    match = _JOIN_DECISION.fullmatch if standalone else _JOIN_DECISION.search
+    return bool(match(q)) and not re.search(r"\bwhy\b", q, re.IGNORECASE)
 
 
 _DEFENSE_QUERY = re.compile(
@@ -276,13 +277,13 @@ def retrieve(question: str, k: int = 4, exclude: Iterable[str] = (), aspects: Op
     return (fresh + told)[:max(want, 1) if fresh else k]
 
 
-def format_facts_for_prompt(facts: List[VerifiedFact]) -> str:
+def format_facts_for_prompt(facts: List[VerifiedFact], *, lead_with_rank: bool = True) -> str:
     """Facts for the model, each with its status, so a university-reported claim is attributed."""
     lines = []
     for f in facts:
         label = "verified" if f.verification_status == "verified" else "as stated by SRU - attribute it"
         lines.append(f"- [{f.fact_id} | {label} | source: {f.source}] {f.statement}")
-    if any(getattr(f.category, "value", f.category) == "rankings" for f in facts):
+    if lead_with_rank and any(getattr(f.category, "value", f.category) == "rankings" for f in facts):
         lines.append(RANKINGS_RULE)
     return "\n".join(lines)
 

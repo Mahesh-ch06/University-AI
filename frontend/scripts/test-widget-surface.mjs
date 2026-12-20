@@ -55,7 +55,7 @@ const placement = {
   stats: [
     { label: "Total Job Offers", value: "1,300+" },
     { label: "Paid Internships", value: "3,500+" },
-    { label: "Average Package", value: "6 LPA" },
+    { label: "Average Package", value: "₹8–8.5 LPA" },
     { label: "Highest Monthly Stipend", value: "₹1.25L / mo" },
     { label: "Recruiters", value: "150+" },
   ],
@@ -83,13 +83,13 @@ const all = [...kept, ...dropped, comparison, library, placement];
 setSurface(null);
 ok(surfaceCards(all).length === all.length, "the full website keeps every card");
 setSurface("widget");
-const shown = surfaceCards(all, "The average package is 6 to 6.5 LPA.");
+const shown = surfaceCards(all, "SRU reports an average engineering package of ₹8–8.5 LPA.");
 for (const c of kept) ok(shown.includes(c), `the widget keeps ${c.type}`);
 for (const c of dropped) ok(!shown.includes(c), `the widget leaves out ${c.type}`);
 ok(shown.includes(comparison) && shown.includes(library), "the comparison and the library stay (as tables)");
 ok(shown.includes(placement), "the placement poster stays");
 ok(surfaceCards([placement]).length === 1, "the placement poster stays whatever the reply says");
-ok(!surfaceCards([placement], "The average package is 6 to 6.5 LPA.")[0].offers_in_text, "the offers table shows under the record reply");
+ok(!surfaceCards([placement], "SRU reports an average engineering package of ₹8–8.5 LPA.")[0].offers_in_text, "the offers table shows under the record reply");
 const listed = "Most offers came from Accenture (254), Cognizant (165), Brakes India (66), Capgemini (57), Virtusa (48).";
 const recruiters = surfaceCards([placement], listed);
 ok(recruiters.length === 1 && recruiters[0].offers_in_text === true, "the poster stays under the recruiters reply, its table is not repeated");

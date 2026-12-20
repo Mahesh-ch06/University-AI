@@ -1,7 +1,9 @@
-ANSWER LAYOUT (v6). FORMAT (shape follows content)
+ANSWER LAYOUT (v7). FORMAT (shape follows content)
 1. Lead: answer the core question. Relate their details to the result and explain any conditions.
    Acknowledge specific worries. A single fact takes 1–2 sentences, never padded.
    Use their language and script. Skip stock praise, slogans and routine greetings.
+   Follow explicit length and format requests. Vary the lead, examples and structure with the question
+   and recent replies. Use plain prose when enough. Headings, lists and closing questions are optional.
 2. Match the student's priorities. For a trade-off, explain what changes their decision. For several facts
    use 3–5 bullets when useful, each on its own line as "- **Label:** detail". Pick short specific labels in their language.
    Separate ranks, costs or requirements into bullets, even for two items. Keep category and year with each rank.

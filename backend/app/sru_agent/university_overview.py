@@ -1,0 +1,304 @@
+"""Select evidence for broad SRU enquiries. Never take a fee, action or specific policy question."""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+from . import fact_service, fees, programme_catalogue
+from .handbook_context import _passage_block
+from .policy_models import VerifiedFact
+
+_SRU = r"(?:sru|sr university|this university|this college)"
+_DECISION = re.compile(
+    rf"(?:why (?:should (?:i|we|my (?:son|daughter|child)) )?(?:(?:choose|join|consider|pick|prefer|select|opt for|go with|study at|study in) )?{_SRU}"
+    rf"|(?:what makes|how does) {_SRU} (?:different|special|unique|stand out)"
+    rf"|what sets {_SRU} apart|what(?: is|[’']s) (?:special|unique|different) about {_SRU}"
+    rf"|(?:convince|persuade) me to (?:choose|join|study at) {_SRU}"
+    rf"|(?:what are (?:the )?|(?:give|tell|show) me (?:\w+ )?)?(?:advantages|benefits|reasons?) "
+    rf"(?:(?:of |to |why i should )?(?:studying at|study at|joining|choosing|join|choose) |of ){_SRU}"
+    rf"|(?:is|how is) {_SRU}(?:(?: a)? good(?: choice)?| worth (?:it|joining))?"
+    rf"|(?:tell me (?:more )?about|about|describe|introduce|(?:give me an )?overview of|what is|"
+    rf"what can you tell me about|how good is|tell me why (?:i should )?(?:choose|join)) {_SRU}"
+    rf"|(?:should i|would you recommend (?:that i|me to)) (?:join|choose|consider) {_SRU}"
+    rf"|(?:explain |tell me about )?{_SRU}(?:[’']s)? (?:strengths|achievements|highlights|overview))")
+# Exclude specific requests even if they begin with "tell me about SRU".
+_FOCUS = re.compile(
+    r"(?:for|in|as|with|from) (?:my (?:child|daughter|son)(?:[’']s future)?|a parent|students?|"
+    r"engineering|btech|computer science|electronics|(?:btech )?(?:cse|ece|eee|civil|mechanical)|mba|bba|mca|bca|agriculture|bdes|"
+    r"placements?|jobs|careers?|research|innovation|startups?|entrepreneurship|campus life|student life|"
+    r"international exposure|study abroad|internships?|projects?|statistics|numbers|rankings|achievements|campus)")
+_COUNT = re.compile(r"\b([1-6]|one|two|three|four|five|six) (lines?|sentences?|reasons?|points?|benefits?|advantages?)\b")
+_MORE = re.compile(r"(?:what else|any (?:other|more) reasons|(?:give me |tell me )?more(?: reasons)?|another reason)")
+
+
+def _normal(message: str) -> str:
+    return " ".join((message or "").lower().replace("b.tech", "btech").replace("b.des", "bdes").strip(" .!?").split())
+
+
+def matches(message: str) -> bool:
+    q = _normal(message)
+    if not q or len(q) > 220:
+        return False
+    q = re.sub(r"^(?:please |briefly |as a parent,? |in brief,? |(?:hi|hey),? |can you |could you )", "", q)
+    q = re.sub(r",? (?:please|briefly|in (?:detail|brief|short|simple words|\w+ (?:lines?|sentences?)))$", "", q)
+    if re.search(r"^(?:can i|how (?:can|do) i) |\b(?:compare|vs|over|better than|instead of|fees?|"
+                 r"scholarships?|apply|eligible|guarantee\w*)\b", q):
+        return False
+    head = _DECISION.match(q)
+    if head:
+        tail = q[head.end():].strip()
+        return not tail or bool(_FOCUS.fullmatch(tail))
+    return fact_service.is_join_decision(q, standalone=True)
+
+
+_DEFAULT = ("academics", "placements", "innovation", "rankings", "campus", "research", "international")
+_CHIPS = {
+    "academics": "Explore UG & PG programmes", "innovation": "SRiX facilities",
+    "placements": "Placements at SRU", "rankings": "Rankings & achievements",
+    "campus": "Campus life", "research": "Research & innovation", "international": "Study abroad",
+    "accreditation": "Accreditation",
+}
+
+PUBLIC_TOPICS = frozenset(_CHIPS.values())
+# These three overview actions have no dedicated card. Keep the selected topic narrow.
+_RELATED = {
+    _CHIPS["rankings"].lower(): ["rankings"],
+    _CHIPS["research"].lower(): ["research", "innovation"],
+    _CHIPS["accreditation"].lower(): ["accreditation"],
+}
+
+
+def _sentence(fact: VerifiedFact) -> str:
+    if fact.fact_id == fact_service.PLACEMENT_PACKAGES:
+        value = fact_service.engineering_average(fact.metadata)
+        return f"SRU reports an average package of **{value}** across engineering disciplines." if value else ""
+    return fact.metadata.get("overview", "")
+
+
+@dataclass(frozen=True)
+class Overview:
+    facts: list[VerifiedFact]
+    course: str
+    programme: str
+    style: str
+    count: int
+    repeat: bool
+    parent: bool
+    related: bool
+
+    def evidence(self) -> str:
+        block = fact_service.format_facts_for_prompt(self.facts, lead_with_rank=False)
+        if self.course:
+            block += "\n" + _passage_block("Programme options", fees.load_data()["source_document"], self.course)
+        return block
+
+    def direction(self) -> str:
+        from app.services.prompt_service import load_prompt
+        notes = [load_prompt("university_overview_v1")]
+        if self.related:
+            notes.append("Answer only the selected topic. Preserve the year, category and scope.")
+        if self.programme:
+            notes.append(f"Focus on {self.programme}. Keep institution-wide opportunities separate.")
+        if self.parent:
+            notes.append("Address the parent directly. Distinguish student support from outcomes.")
+        if self.repeat:
+            notes.append("Build on the last reply with a different concrete example or perspective.")
+        if self.style == "lines":
+            notes.append(f"Write {self.count} short sentence(s), one per line, without a heading.")
+        elif self.style == "points":
+            notes.append(f"Give {self.count} distinct supported reasons in a compact list.")
+        elif self.style == "detail":
+            notes.append("Group related evidence and explain the relevance of each point.")
+        else:
+            notes.append("Choose two or three useful examples. A short paragraph is often enough.")
+        return "\n".join(notes)
+
+    def recovery(self) -> tuple[str, list[dict]]:
+        """Assemble only active, traceable claims when the provider cannot give a useful answer."""
+        claims = [(_sentence(f), f.fact_id, f.source) for f in self.facts]
+        if self.course:
+            policy = fees.load_data()
+            course = (self.course, policy["policy_id"], policy["source"])
+            if self.repeat and self.count > 1:
+                claims.insert(1, course)
+            else:
+                claims.insert(0, course)
+        claims = claims[:self.count]
+        lines = [line for line, _, _ in claims]
+        if self.style in {"points", "detail"}:
+            text = "\n".join(f"- {line}" for line in lines)
+        elif self.style == "lines":
+            text = "\n".join(lines)
+        else:
+            text = " ".join(lines[:2]) + ("\n\n" + " ".join(lines[2:]) if lines[2:] else "")
+        return text, [{"document_id": key, "title": title} for _, key, title in claims]
+
+    def remember(self, state: dict, sources: list[dict]) -> list[str]:
+        # Persist IDs only. Prefer sources actually used over the entire candidate set.
+        used = {s["document_id"].removeprefix("fact:") for s in sources if s.get("document_id")}
+        picked = [f.fact_id for f in self.facts if f.fact_id in used]
+        if not picked:
+            picked = [f.fact_id for f in self.facts[:self.count]]
+        return ([fid for fid in state.get("facts_shown") or [] if fid not in picked] + picked)[-30:]
+
+    def chips(self, answer: str = "") -> list[str]:
+        topics = [f.metadata["aspect"] for f in self.facts]
+        mentioned = [a for a in fact_service.detect_aspects(answer) if a in topics]
+        suggestions = [_CHIPS[key] for key in dict.fromkeys([*mentioned, *topics, *_DEFAULT])]
+        if self.programme:
+            suggestions = [f"{self.programme} placements", f"{self.programme} eligibility",
+                           *[s for s in suggestions if s not in {_CHIPS["academics"], _CHIPS["placements"]}]]
+        return suggestions
+
+
+def _priorities(q: str, previous: str, key: str | None, parent: bool) -> list[str]:
+    # Explicit interests outweigh earlier turns. Never let an unrelated policy crowd out a reason to join.
+    interests = [a for a in fact_service.detect_aspects(q) if a in _DEFAULT and "worth" not in q]
+    if not interests and not matches(previous):
+        interests = [a for a in fact_service.detect_aspects(previous) if a in _DEFAULT][:1]
+    if re.search(r"\b(?:careers?|jobs?)\b", q):
+        interests.insert(0, "placements")
+    if parent:
+        interests += ["placements", "campus", "academics"]
+    if key == "bsc_agri" or "agriculture" in q:
+        interests.insert(0, "accreditation")
+    elif key or "engineering" in q or "btech" in q:
+        interests += ["accreditation", "academics", "placements"]
+    elif "research" in interests:
+        interests += ["innovation", "rankings", "campus"]
+    elif "innovation" in interests:
+        interests += ["academics", "research", "campus"]
+    elif re.search(r"\b(?:special|stand out|sets|different|unique)\b", q):
+        interests += ["innovation", "research", "campus"]
+    elif re.search(r"\b(?:achievements|statistics|numbers|convince|persuade)\b", q):
+        interests += ["rankings", "placements", "research"]
+    elif re.search(r"\b(?:about|describe|overview|introduce|what is)\b", q):
+        interests += ["campus", "academics", "innovation"]
+    elif re.search(r"\b(?:placements?|careers?|jobs?|worth|recommend|join|consider)\b", q):
+        interests += ["placements", "academics", "rankings"]
+    return list(dict.fromkeys([*interests, *_DEFAULT]))
+
+
+def prepare(message: str, state: dict, history: list, *, parent: bool = False,
+            button: bool = False) -> Overview | None:
+    q = _normal(message)
+    related = _RELATED.get(q) if button else None
+    more = bool(_MORE.fullmatch(q))
+    if not (more or related or matches(q)):
+        return None
+    previous = next((h["text"] for h in reversed(history) if h.get("role") == "user" and h.get("text")
+                     and not _MORE.fullmatch(_normal(h["text"]))), "")
+    if more:
+        q = _normal(previous)
+        if not matches(q):
+            return None
+    if programme_catalogue.not_on_card(q):
+        return None
+    key = fees.find_program(q)
+    if not key and not re.search(r"\b(?:agriculture|engineering|btech)\b", q):
+        key = state.get("active_program")
+    policy = fees.load_data()
+    if key not in policy["programs"] or not policy.get("verified"):
+        key = None
+    programme = fees.short_name(key) if key else ""
+    specs = fees.specialisations(key) if key else []
+    course = ""
+    if related:
+        programme = ""
+    elif specs:
+        course = f"**{programme}** at SRU offers tracks such as " + programme_catalogue.join_names(specs[:3]) + "."
+    elif key and (years := policy["programs"][key].get("duration_years")):
+        course = f"SRU offers **{programme}** as a {years}-year programme."
+
+    parent = parent or bool(re.search(r"\b(?:parent|my child|my son|my daughter)\b", q))
+    count, style = 3, "prose"
+    requested = _COUNT.search(q)
+    if requested and not more:
+        word = requested[1]
+        count = int(word) if word.isdigit() else "zero one two three four five six".split().index(word)
+        style = "lines" if requested[2].startswith(("line", "sentence")) else "points"
+    elif re.search(r"\b(?:briefly|brief|short)\b", q) or q in {"why sru", "why sr university"}:
+        count, style = 2, "lines"
+    elif re.search(r"\b(?:convince|persuade|advantages|benefits)\b", q):
+        count, style = 3, "points"
+    elif re.search(r"\b(?:detail|statistics|numbers|achievements)\b", q):
+        count, style = 5, "detail"
+
+    if related:
+        count, style = 3, "detail"
+    elif style == "prose" and state.get("facts_shown") and (more or matches(previous)):
+        last = next((h["text"] for h in reversed(history) if h.get("role") in {"model", "assistant"}), "")
+        if not re.search(r"^(?:[-•*]|\d+[.)]) ", last, re.M):
+            style = "points"
+    aspects = related or _priorities(q, previous, key, parent)
+    records = fact_service.retrieve(q, k=24, aspects=aspects)
+    seen = state.get("facts_shown") or []
+    recent = {fid: i for i, fid in enumerate(seen)}
+    eligible = []
+    for f in records:
+        if not _sentence(f):
+            continue
+        if f.fact_id == fact_service.PLACEMENT_PACKAGES and (key or parent):
+            continue
+        if f.fact_id == "fact.rankings.icar_accreditation" and not related and "agriculture" not in q and key != "bsc_agri":
+            continue
+        if f.fact_id == "fact.rankings.accreditations_charter" and key not in {
+                "btech_cse", "btech_ece", "btech_eee", "btech_mech", "btech_civil"} and "engineering" not in q and not related:
+            continue
+        if f.fact_id == "fact.international.iep":
+            if key not in {None, "btech_cse", "btech_ece", "btech_iep"}:
+                continue
+            # The full pathway record also contains tuition. Only send its academic details.
+            f = f.model_copy(update={"statement": _sentence(f)})
+        eligible.append(f)
+    # After excluding inapplicable claims, interleave subjects again. Keep a directly requested
+    # subject in scope on repeats, choosing its least recently used evidence first.
+    primary = aspects[0] if re.search(r"\b(?:research|innovation|startups?|placements?|careers?|"
+                                        r"rankings|campus life|study abroad|internships?)\b", q) else None
+    eligible.sort(key=lambda f: recent.get(f.fact_id, -1))
+    first = {}
+    for fact in eligible:
+        first.setdefault(fact.metadata["aspect"], fact.fact_id)
+    eligible.sort(key=lambda f: (
+        f.metadata["aspect"] != primary if primary else False,
+        f.fact_id in recent, first[f.metadata["aspect"]] != f.fact_id,
+        recent.get(f.fact_id, -1), aspects.index(f.metadata["aspect"]),
+    ))
+    if not eligible:
+        return None
+    count = min(count, len(eligible) + bool(course))
+    return Overview(eligible[:max(count, 4)], course, programme, style, count, bool(seen), parent, bool(related))
+
+
+def needs_recovery(text: str, overview: Overview) -> bool:
+    """A clarification alone, a brochure slogan or a stale salary is not an overview."""
+    plain = text.replace("*", "").strip()
+    if re.search(r"\b(?:which matters most|what matters most|what are your priorities)\b.*\?$", plain, re.I):
+        return True
+    if not plain or (plain.endswith("?") and not re.search(r"[.!]\s", plain)):
+        return True
+    if re.search(r"\b(?:guarantee[sd]? (?:a )?(?:jobs?|admission|placements?)|100% placements?(?! assistance)|"
+                 r"top-tier|premier|mobile number|apply now|admission\.sru\.edu|call you back)\b", plain, re.I):
+        return True
+    if re.search(r"\b(?:tuition|fees?|scholarship)\b", plain, re.I) and re.search(r"₹|\d+%", plain):
+        return True
+    if not re.search(r"\b(?:SRiX|CSSP|NIRF|QS|THE World|ICAR|NBA|UGC|Sparkrill|Lumina|Warangal|"
+                     r"mentor\w*|internships?|labs?|laborator\w*|interviews?|patents?|clubs?|coding|curriculum|"
+                     r"prototyp\w*|maker spaces?|speciali[sz]ations?|accredit\w*|projects?|startups?|\d+)\b", plain, re.I):
+        return True
+    salary = re.search(r"\b(?:lpa|lakhs?)\b", plain, re.I)
+    if salary and not any(f.fact_id == fact_service.PLACEMENT_PACKAGES for f in overview.facts):
+        return True
+    if salary and re.search(r"\b(?:average|avg|mean)\b", plain, re.I):
+        amount = fact_service.engineering_average()
+        actual = re.sub(r"\s*(?:–|—|-|\bto\b)\s*₹?", "–", plain.lower().replace("₹", ""))
+        if not amount or amount.lstrip("₹").lower() not in actual or not re.search(r"\bengineering\b", plain, re.I):
+            return True
+    if re.search(r"\bhighest\b.{0,50}\b(?:lpa|lakhs?)\b", plain, re.I) and not re.search(
+            r"\binternships?\b", plain, re.I):
+        return True
+    if overview.style == "points" and len(re.findall(r"^(?:[-•*]|\d+[.)]) ", text, re.M)) != overview.count:
+        return True
+    if overview.style == "lines" and len([line for line in plain.splitlines() if line.strip()]) != overview.count:
+        return True
+    return False

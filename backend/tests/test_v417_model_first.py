@@ -131,13 +131,16 @@ def test_request_schema_defaults_to_typed_and_rejects_other_sources():
 async def test_typed_questions_are_answered_by_the_model(message):
     sid = _sid()
     await memory.update_profile(sid, name="Ravi Kumar", phone="9876543210", welcome_actions_shown=True)
-    client = Recorder([_text("Here is the answer written for this exact question.")])
+    # A university overview must include a concrete fact to pass the grounding check.
+    answer = ("SRU has student clubs on its Warangal campus." if message == "about sru"
+              else "Here is the answer written for this exact question.")
+    client = Recorder([_text(answer)])
     events = await _run(message, sid, client)
     done = events[-1]
     assert done["type"] == "done"
     assert client.requests, f"'{message}' was answered without the model"
     assert client.requests[0][-1].parts[0].text.lower() == message.lower()   # the student's own words
-    assert done["answer"].startswith("Here is the answer written for this exact question.")
+    assert done["answer"].startswith(answer)
 
 
 @pytest.mark.asyncio

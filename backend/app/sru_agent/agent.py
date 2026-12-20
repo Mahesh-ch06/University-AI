@@ -37,6 +37,7 @@ from . import admission_answers, applicants, card_budget, affordability, ai_guar
 from app.config import GEMINI_FALLBACK_MODELS as _FALLBACK_MODELS
 from app.services import card_service, video_service
 from .lingo import localize as lingo_localize, normalize as lingo_normalize, quality as lingo_quality
+from . import university_overview
 from . import companion, placement_answers, study_guidance, conversation, focused_answers, guidance, merit, social_suggestions, counsellor_updates
 from . import campus_life, citations, conduct, programme_catalogue, education_loans, language, names, language_turn, compound, library, fact_service, fee_coordinator, fee_journey, fee_plan, llm_loop, observability, policy_engine, policy_models, policy_service, postprocess, semantic_router, structured_flows, suggestion_policy, tool_runner, understanding
 from .llm_loop import (
@@ -2650,7 +2651,9 @@ async def _checked_chips(done: dict, message: str, session_id: str, conversation
             admissions_open=suggestion_policy.admissions_step_open(state) or any(
                 re.search(r"fee|scholar|concession|eligib|admission|callback", str(c.get("type") or ""))
                 for c in done.get("cards") or [] if isinstance(c, dict)))
-        final = _chips_for(done.get("answer"), picked + resume, options)
+        # Even a one-sentence overview can offer useful follow-ups without a closing question.
+        final = _chips_for(done.get("answer"), picked + resume, options,
+                           informational=university_overview.matches(message))
         from app.services import app_settings
         changes = {}
         if not resume and app_settings.get("suggestion_chips") in ("next_steps", "always"):
@@ -3388,17 +3391,28 @@ async def _run_turn(
     # An information chip should get the same contextual answer as typed text.
     if guide and (guide.focused or guide.card.get("campus_visit")) and source == "button" and not step_answer:
         structured = None
-    model_first = structured is None
     turn = conversation.read(message, history)
     if turn.repeat and not turn.refine and (_FEE_LOCK.get() or {}).get("resumed_question") == message:
         # The previous reply only asked for a mobile number. Answer this first attempt normally.
         turn = dataclasses.replace(turn, repeat=False)
     multiple = turn.multi or bool(compound.model_note(message))
+    # The welcome tile and typed overview requests share the same generation and evidence path.
+    overview = None
+    if (source in {"typed", "button"} and structured in {None, "button"}
+            and not (multiple or form or reply_context or step_answer or tools.find_phone(message)
+                     or intents.is_callback_request(message) or details_forms.needs_phone(message)
+                     or conv_state.get("pending_action") or conv_state.get("confirm_lead"))):
+        overview = university_overview.prepare(
+            message, conv_state, history, parent=profile.get("is_parent", False), button=source == "button",
+        )
+    if overview:
+        structured = guide = None
+    model_first = structured is None
     scoped_query = turn.search(lingo_normalize.understood(message))
     issue = guidance.concern(scoped_query)
     reimbursement = education_loans.reimbursement_only(message)
     # ---- Deterministic fast-path before model_first (Phase 2: 0 LLM calls for small talk, quick_facts, contact/apply)
-    if model_first and not guide and not tools.find_phone(message or "") and not intents.is_callback_request(message or ""):
+    if model_first and not (guide or overview) and not tools.find_phone(message or "") and not intents.is_callback_request(message or ""):
         if not (reply_context or dlg_busy):
             complete = conversation.quick_parts(turn, profile, conv_state)
             if complete:
@@ -3483,7 +3497,7 @@ async def _run_turn(
         intake_decision, is_other_fee_inquiry, early_details = None, False, {}
         active_topic = conv_state.get("active_topic")
         active_program = conv_state.get("active_program")
-        current_topic = guide.topic if guide else followups.topic_of(message, None, active_topic=active_topic)
+        current_topic = "about" if overview else guide.topic if guide else followups.topic_of(message, None, active_topic=active_topic)
         if current_topic and current_topic != "default" and current_topic != active_topic:
             active_topic = current_topic
             await set_state(active_topic=active_topic)
@@ -3540,7 +3554,9 @@ async def _run_turn(
             await set_state(**stale)
         shown_facts = list(conv_state.get("facts_shown") or [])
         sub_qs = turn.asks
-        if len(sub_qs) > 1:
+        if overview:
+            picked = overview.facts
+        elif len(sub_qs) > 1:
             picked = []
             seen_fact_ids = set()
             for sq in sub_qs[:conversation.MAX_ASKS]:
@@ -3560,8 +3576,8 @@ async def _run_turn(
         if reimbursement:
             # Keep the relevant state guidance without a generic borrowing pitch.
             picked = [f for f in picked if not str(getattr(f, "fact_id", "")).startswith("fact.finance.")]
-        facts_note = fact_service.format_facts_for_prompt(picked) if picked else None
-        lib_note = None if turn.repeat or multiple else library.attach(message, cards, f"{session_id}:{conversation_id or ''}")   # v4.19.3
+        facts_note = overview.evidence() if overview else fact_service.format_facts_for_prompt(picked) if picked else None
+        lib_note = None if turn.repeat or multiple or overview else library.attach(message, cards, f"{session_id}:{conversation_id or ''}")   # v4.19.3
         if lib_note:
             facts_note = lib_note + ("\n" + facts_note if facts_note else "")
         fit_note = _programme_fit_note(message, named_prog) or programme_catalogue.model_note(message)
@@ -3570,7 +3586,7 @@ async def _run_turn(
         elig_note = await _eligibility_note(message, named_prog, conv_state, ctx)
         if elig_note:
             facts_note = elig_note + ("\n" + facts_note if facts_note else "")
-        specs = fees.unnamed_specialisations(named_prog, message)
+        specs = [] if overview else fees.unnamed_specialisations(named_prog, message)
         if specs:
             # "M.Tech" alone: the official specialisations, so the model asks which one instead of assuming one
             # (v4.19.1: it answered as "M.Tech Computer Science & Engineering").
@@ -3586,11 +3602,11 @@ async def _run_turn(
             if spec_card:
                 cards.append(spec_card)
                 spec_chips = [f"{short} {sp}" for sp in specs[:4]]
-        admission_intent_now = bool(conv_state.get("admission_intent") or _has_admission_intent(message))
+        admission_intent_now = bool(conv_state.get("admission_intent") or (not overview and _has_admission_intent(message)))
         was_admission_intent = bool(conv_state.get("admission_intent"))
         if admission_intent_now and not was_admission_intent:
             await set_state(admission_intent=True)
-        if not (multiple or turn.repeat or issue) and _is_target_capture_turn(message, named_prog, conv_state, specs=specs) and not fit_note:
+        if not (overview or multiple or turn.repeat or issue) and _is_target_capture_turn(message, named_prog, conv_state, specs=specs) and not fit_note:
             short = fees.short_name(named_prog)
             picked_sp = fees.named_specialisation(named_prog, message)
             target_label = f"{short} ({picked_sp})" if picked_sp else fees.clean_program_name(named_prog)
@@ -3631,7 +3647,7 @@ async def _run_turn(
             ]
             target_suppress_guided = True
             await set_state(admission_intent=True, target_channels_for=named_prog)
-        elif _has_admission_intent(message) and not named_prog and not conv_state.get("join_card_shown"):
+        elif not overview and _has_admission_intent(message) and not named_prog and not conv_state.get("join_card_shown"):
             # General join intent without a programme yet: show interactive Apply + WhatsApp connect buttons right away.
             join_contact = await tools.tool_get_contact_and_apply_links(
                 {"topic": "2027-28 Admissions", "mode": "admissions"}, ctx
@@ -5279,10 +5295,19 @@ async def _run_turn(
                     assistant_openings.append(line)
                     break
     variant_id = (len(assistant_openings) % 6) + 1
+    if overview:
+        if overview.parent:
+            variant_id = 6
+        elif overview.style == "lines":
+            variant_id = 1
+        elif overview.programme or overview.repeat:
+            variant_id = 4
+        elif overview.facts[0].metadata["aspect"] in {"innovation", "academics", "research"}:
+            variant_id = 3
     from app.services.rag_service import determine_about_sru_angle, is_about_sru_query
     about_sru_angle = (
         determine_about_sru_angle("\n".join(f"{h.get('role')}: {h.get('text', '')}" for h in history), message)
-        if is_about_sru_query(message) else 1)
+        if not overview and is_about_sru_query(message) else None)
 
     pending = conv_state.get("pending_action")
     if pending and not action:
@@ -5300,7 +5325,7 @@ async def _run_turn(
     use_faq_cache = (client is None and get_client is _DEFAULT_GET_CLIENT) or getattr(client, "enable_faq_cache", False)
     faq_key = (
         memory.faq_cache_key(message, ctx.get("profile"), conv_state, has_history=bool(history))
-        if (model_first and use_faq_cache and not guide and not reply_context and not view
+        if (model_first and use_faq_cache and not overview and not guide and not reply_context and not view
             and not placements.is_placement(message, active_topic)
             and not (history or pending or action_note or issue or turn.multi or target_capture_brief
                      or ctx.get("fee_needs_phone") or tools._EXPLICIT_FEE_ASK.search(scoped_query)))   # a reply is about ITS message: never cached
@@ -5325,6 +5350,20 @@ async def _run_turn(
             ):
                 yield ev
             return
+
+    async def recover_overview(reason):
+        text, sources = overview.recovery()
+        await set_state(facts_shown=overview.remember(conv_state, sources), active_topic="about")
+        turn_telemetry.fallback_decision = True
+        turn_telemetry.fallback_reason = reason
+        async for event in _say(text, message, session_id, conversation_id, profile=profile, plain=True,
+                                suggestions=overview.chips(text), sources=sources, telemetry=turn_telemetry):
+            yield event
+
+    if overview and client is None and get_client is _DEFAULT_GET_CLIENT and not _use_model():
+        async for ev in recover_overview("local_overview"):
+            yield ev
+        return
 
     if not model_first and is_about_sru_query(message):
         from app.services.card_service import generate_cards
@@ -5428,11 +5467,11 @@ async def _run_turn(
 
     async with asyncio.TaskGroup() as group:
         understand_task = group.create_task(plan_turn()) if understand_call else None
-        example = group.create_task(_empty_passages() if isolated_guide else _lookup_exemplar_block(message))
+        example = group.create_task(_empty_passages() if isolated_guide or overview else _lookup_exemplar_block(message))
         spec_fee = group.create_task(_run_spec_fee())
         spec_faculty = group.create_task(_run_spec_faculty())
         search = group.create_task(_hybrid_handbook_context(search_q)
-                                   if not (isolated_guide or fee_args or want_spec_faculty) else _empty_passages())
+                                   if not (overview or isolated_guide or fee_args or want_spec_faculty) else _empty_passages())
         fee_result, fac_result, passages = await spec_fee, await spec_faculty, await search
         exemplar_block = await example
         plan = await _answer_plan(understand_task, turn_telemetry)
@@ -5442,7 +5481,7 @@ async def _run_turn(
         ctx["preview"] = True
         if view:
             view.scenario = True
-    if model_first and not (isolated_guide or fee_args or want_spec_faculty):
+    if model_first and not (overview or isolated_guide or fee_args or want_spec_faculty):
         from .handbook_context import recover_for_turn
         try:
             passages = recover_for_turn(scoped_query, passages or "", plan, turn)
@@ -5488,7 +5527,7 @@ async def _run_turn(
 
     placement_question = bool(
         (guide and guide.topic == "placements") or
-        (not guide and placements.is_placement(message, active_topic))
+        (not guide and not overview and placements.is_placement(message, active_topic))
     ) and not (multiple or pending or action_note or fee_args or details_forms.needs_phone(message)
                or video_service.is_explicit_video_query(message) or (guide and guide.card.get("campus_visit")))
     placement_program = placements.programme(message, conv_state, profile) if placement_question else None
@@ -5501,6 +5540,9 @@ async def _run_turn(
         passages = averages + "\n\n" + (passages or "")
 
     selected_tools = tools.select_tools_for_message(lingo_normalize.understood(message), conv_state, ctx.get("profile"), history=history)
+    if overview:
+        # An overview is read-only and pre-grounded. No form, contact or other side-effect tool is needed.
+        selected_tools = []
     if target_suppress_guided:
         selected_tools = [t for t in selected_tools if t != "start_guided_check"]
     tool_decl = _tool_declarations(selected_tools)
@@ -5590,6 +5632,8 @@ async def _run_turn(
             else None
         )
         notes = [understanding.render(plan), turn.brief(has_plan=bool(plan))]
+        if overview:
+            notes.append(overview.direction())
         if placement_question:
             from app.services.prompt_service import load_prompt
             notes.append(load_prompt("placement_reply_v1"))
@@ -5605,7 +5649,7 @@ async def _run_turn(
             notes.append(guide.direction)
             if turn.repeat:
                 notes.append("They have already seen the guide. Give a different useful detail or a simpler explanation.")
-        if issue and not reimbursement:
+        if issue and not reimbursement and not overview:
             notes.append(issue.instruction())
         if view and view.person != "self":
             notes.append("Only use the current applicant's supplied details. Do not infer any family member's scores.")
@@ -5615,7 +5659,7 @@ async def _run_turn(
         planned_parts = ([a["ask"] for a in plan.asks] + plan.additional) if plan else []
         asks = planned_parts if len(planned_parts) > len(turn.asks) else turn.asks
         # Avoid streaming an incomplete first draft during a narrow correction.
-        if repeated or multiple or issue or placement_question or isolated_guide or button_facts:
+        if overview or repeated or multiple or issue or placement_question or isolated_guide or button_facts:
             live_ok = False
         turn_telemetry.understanding.update({
             "history_chars": sum(len(h.get("text") or "") for h in model_history),
@@ -5637,7 +5681,7 @@ async def _run_turn(
                     target_capture_brief=target_capture_brief,
                     tone_note=_TONE_NOTE.get() or None,
                     understanding_note=understanding_note, planned_asks=bool(plan and plan.asks),
-                    focused=bool(issue or repeated or (plan and plan.strategy in ("conversation", "unknown"))),
+                    focused=bool(overview or issue or repeated or (plan and plan.strategy in ("conversation", "unknown"))),
                 ),  # the plan / several questions / target capture / subtle hints / reply context / tone
                 focus_program=_focus_prog_name,
                 exemplar_block=exemplar_block or None,
@@ -5647,7 +5691,7 @@ async def _run_turn(
             cfg = types.GenerateContentConfig(
                 system_instruction=link["static_prefix"] + "\n\n" + link["dynamic_suffix"],
                 tools=[tool_decl] if (tool_decl and not speculative_single_round) else None,
-                temperature=0.2,
+                temperature=0.45 if overview else 0.2,
                 max_output_tokens=900,
                 automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
                 # On the last round (or speculative 1-round execution) the model answers in words.
@@ -5821,7 +5865,7 @@ async def _run_turn(
             bare = True
         can_rewrite = not (pending or action_note or any(t.get("is_action") for t in used) or
                            time.monotonic() >= link["deadline"] - 1 or _runtime.cooling_down())
-        if model_text and can_rewrite and not bare and (duplicate or missed):
+        if model_text and can_rewrite and not bare and not overview and (duplicate or missed):
             why = ("The draft missed part(s) " + ", ".join(map(str, missed)) + ". " if missed
                    else "The draft repeats your previous answer. ")
             try:
@@ -5844,6 +5888,12 @@ async def _run_turn(
                     missed = []
             except Exception:
                 log.warning("Answer repair skipped")
+        if (overview and not (pending or action_note or multiple or shown or any(t.get("is_action") for t in used))
+                and (bare or not model_text or duplicate or (reply_lang.is_english
+                     and university_overview.needs_recovery(model_text, overview)))):
+            async for ev in recover_overview("overview_evidence"):
+                yield ev
+            return
         if (bare and not (pending or action_note or used or multiple or shown or form or reply_context)
                 and (hours := campus_guide.residence_hours(message))):
             async for ev in _say(hours, message, session_id, conversation_id, profile=profile, plain=True,
@@ -5979,6 +6029,11 @@ async def _run_turn(
                 _TURN_TELEMETRY_RECORDED.set(True)
             yield _done(conversation_id, final_partial, used, cards, list(_BUSY_CHIPS),
                         telemetry=turn_telemetry.to_dict(), profile=profile, sources=[], options=True)
+            return
+        if (overview and not (shown or pending or action_note or used or multiple)
+                and link.get("error_kind") in ("rate", "busy")):
+            async for ev in recover_overview("model_unavailable"):
+                yield ev
             return
         # Keep the same engineering range during a provider outage.
         if (averages and placement_question and not (shown or used or form or reply_context or placement_program)
@@ -6153,6 +6208,11 @@ async def _run_turn(
     except Exception:
         log.exception("source references skipped")
         cite = {"sources": [], "rejected": [], "had_passages": False}
+    if overview and not (shown or used or pending or action_note) and (cite.get("contradicted") or legacy):
+        turn_telemetry.verification_failures += 1
+        async for ev in recover_overview("overview_verification"):
+            yield ev
+        return
     if cite.get("contradicted"):
         log.info("unsupported cited detail withheld: %s", [r[2] for r in cite["contradicted"]][:3])
         final = guidance.conflict_reply(scoped_query, cite, passages, repeated=repeated)
@@ -6172,7 +6232,7 @@ async def _run_turn(
         # options become the buttons), so it is kept; the other modes still drop an "A or B?" closing question.
         from app.services import app_settings
         final = postprocess.strip_trailing_filler_question(
-            final, keep_question=app_settings.get("suggestion_chips") == "next_steps")
+            final, keep_question=not overview and app_settings.get("suggestion_chips") == "next_steps")
     lang = language_turn.current()
     if (placement_question and not (offered_chart or pending or action_note or cite.get("contradicted"))
             and not any(tool.get("is_action") for tool in used) and (lang is None or lang.is_english)):
@@ -6306,6 +6366,8 @@ async def _run_turn(
         async def _sugg_coro():
             if offered_chart:
                 return ["Yes, prepare my fee chart", "No, thanks"]
+            if overview and not (pending or action_note or multiple or cite.get("contradicted")):
+                return await _with_resume_chip(session_id, conversation_id, overview.chips(final))
             if (issue or repeated or (plan and plan.strategy in ("fact", "conversation"))) and not (
                     spec_chips or target_chips or pending or action_note):
                 base = suggestion_policy.options_from_question(final) if final.endswith("?") else []
@@ -6370,6 +6432,9 @@ async def _run_turn(
         state_tail = {
             "last_tools": [t.get("name") for t in used if t.get("name") and not t.get("is_action")][:3],
         }
+        if overview and not cite.get("contradicted"):
+            updated_topic = "about"
+            state_tail["facts_shown"] = overview.remember(conv_state, sources)
         if updated_topic and updated_topic != "default":
             state_tail["active_topic"] = updated_topic
         await memory.update_conversation_state(session_id, conversation_id, **state_tail)

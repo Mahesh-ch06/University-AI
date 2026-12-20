@@ -80,27 +80,28 @@ ABOUT_SRU_QUERIES = (
     "campus life", "campus facilities", "about campus", "about sru university"
 )
 
+# Topic labels are navigation hints only. All claims must come from the retrieved evidence.
 ABOUT_SRU_ANGLES = [
-    "1. Placements & Career Launchpad (current engineering average from the placement policy, highest 51 LPA Microsoft 2024, 46.38 LPA Amazon 2025, 49.30 LPA ServiceNow 2026, 1300+ offers, top MNCs)",
-    "2. Innovation, Startups & Entrepreneurship (SRiX DST-backed incubator, 171+ startups, ₹76+ Cr funding, MakerSpace)",
-    "3. Research Excellence & Patent Powerhouse (6th in India Research Quality by THE, 9,300+ papers, 2,700+ patents, 159 granted)",
-    "4. Accreditations, NIRF Rankings & UGC Recognition (NIRF 91st Engineering 4 years running, NBA Tier-I for B.Tech CSE, ECE, EEE, ME and CE, ICAR (NAEAB) for the School of Agriculture and B.Sc. (Hons.) Agriculture, UGC 2(f))",
-    "5. 170-Acre Master-Planned Campus Ecosystem (170-acre vast lush green campus in Warangal, next-gen architecture, Olympic gym, sports arenas)",
-    "6. 50-Year Sri Rajeshwara Educational Legacy (185 institutions across TS/AP/KA, 1,00,000+ students, 17,000 staff, 5L+ alumni)",
-    "7. Global Academic Collaborations & International Mobility (80+ global university tie-ups, student exchange, joint research, global faculty)",
-    "8. Fully Flexible Credit System (FFCS) & Student Choice (Students choose faculty and timetable slots, Outcome-Based Education, minors)",
-    "9. AI-Infused Curriculum & 6 Specialized Schools (CS & AI, Engineering, Astra Business, ICAR Agriculture, Design, Sciences; AI from Sem 1)",
-    "10. Hostel Community & 4,000-Seat Mega Dining Hall ('Living and learning continues', AC/Non-AC rooms, 4 nutritious meals daily, 24/7 security)",
-    "11. Student Life, Vibrant Clubs & Annual Festivals (20+ student clubs like GDG/Ashwavega, 50+ annual events like Sparkrill '27 & PRAGATHI 2.0)",
-    "12. World-Class Faculty & Academic Leadership (PhD/PostDoc faculty from IITs/NITs, Chancellor Sri A. Varada Reddy, VC Prof. Deepak Garg - AI pioneer)",
-    "13. Practical Engineering Labs & Prototyping Infrastructure (High-tech digital classrooms, robotics arenas, aerospace composite materials labs)",
-    "14. Transparent Fee Structure & Merit Scholarships (Transparent per-sem fees, programme-wise yearly increase on the fee card, 10%-40% merit scholarships, special-category concessions)",
-    "15. Campus Safety, Biometrics & Student Well-Being (Biometric roll call, 8:30 PM 1st-yr curfew, 9:00/9:30 PM seniors, CCTV, health dispensary)",
-    "16. ICAR-Accredited Agricultural Sciences Hub (1st private university in Telugu States with ICAR accreditation, experiential organic farms)",
-    "17. Astra School of Business & Modern Management (BBA/MBA with analytics, fintech, agribusiness, case-study pedagogy, corporate mentoring)",
-    "18. Freshman First-Year Transition & Mentorship (Dedicated freshman orientation, faculty mentors, bridge courses, peer learning networks)",
-    "19. Strategic Location in Warangal & Seamless Tri-Cities Connectivity (Serene educational capital, 30+ GPS bus routes across Warangal/Hanamkonda/Kazipet)",
-    "20. Multidisciplinary Synergy (Engineering + Design + Business) (Cross-disciplinary innovation, joint capstone prototypes, high-impact careers)",
+    "1. Placements & Career Launchpad",
+    "2. Innovation, Startups & Entrepreneurship",
+    "3. Research Excellence and publications",
+    "4. Accreditations, NIRF Rankings & UGC Recognition",
+    "5. 170-Acre Master-Planned Campus Ecosystem",
+    "6. 50-Year Sri Rajeshwara Educational Legacy",
+    "7. International study options",
+    "8. Fully Flexible Credit System",
+    "9. Curriculum and specialisations",
+    "10. Hostel life and dining",
+    "11. Student clubs and annual festivals",
+    "12. Faculty and academic leadership",
+    "13. Engineering labs and prototyping",
+    "14. Fees and scholarships",
+    "15. Campus safety and student support",
+    "16. Agricultural sciences",
+    "17. Business studies",
+    "18. First-year transition and mentoring",
+    "19. Campus location and transport",
+    "20. Interdisciplinary projects",
 ]
 
 
@@ -368,7 +369,9 @@ class RAGService:
 
         evidence_text = "\n\n".join(evidence_parts)
 
-        matching_exemplar = await self.exemplars.find_matching_exemplar(
+        from app.sru_agent import university_overview
+        overview = university_overview.matches(question)
+        matching_exemplar = None if overview else await self.exemplars.find_matching_exemplar(
             question, precomputed_embedding=precomputed_embedding
         )
         if matching_exemplar:
@@ -388,12 +391,9 @@ class RAGService:
         )
 
         calc_angle = about_sru_angle
-        if calc_angle is None and is_about_sru_query(question):
+        if calc_angle is None and not overview and is_about_sru_query(question):
             calc_angle = determine_about_sru_angle(conversation_context, question)
-        elif calc_angle is None:
-            calc_angle = 1
-
-        angle_str = ABOUT_SRU_ANGLES[(calc_angle - 1) % 20]
+        angle_str = ABOUT_SRU_ANGLES[(calc_angle - 1) % len(ABOUT_SRU_ANGLES)] if calc_angle else "None"
 
         rag_prompt = render_prompt(
             "rag",
