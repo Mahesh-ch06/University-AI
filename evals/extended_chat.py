@@ -15,6 +15,7 @@ import time
 import uuid
 from collections import Counter
 from difflib import SequenceMatcher
+from pathlib import Path
 from urllib.parse import urlsplit
 from unittest.mock import patch
 
@@ -212,6 +213,8 @@ def turn_pause(calls: int, pause: float, model_pause: float) -> float:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description="Opt-in extended live Gemini evaluation.")
+    ap.add_argument("--previous", type=Path,
+                    help="CI artifact directory from earlier attempts of this workflow run")
     ap.add_argument("--pause", type=float, default=float(os.environ.get("EVAL_PAUSE_SECONDS", "4")),
                     help="minimum seconds between turns that hit the model")
     ap.add_argument("--model-pause", type=float, default=float(os.environ.get("EVAL_MODEL_PAUSE_SECONDS", "8")),
@@ -221,6 +224,56 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--target", type=int, default=150,
                     help="minimum number of metered visible Gemini answers required")
     return ap.parse_args(argv)
+
+
+def _count(counts, row):
+    counts.update(row["flags"])
+    counts["attempted"] += 1
+    counts["live" if row["model"] else "excluded"] += 1
+    counts["live_cards"] += int(bool(row["model"] and row["cards"]))
+
+
+def restore(previous, target):
+    """Only resume a clean prefix of whole conversations from this exact run and revision."""
+    if not previous or not os.getenv("GITHUB_RUN_ID") or not os.getenv("GITHUB_SHA"):
+        return [], 0
+    attempts = [p for p in previous.glob("extended-review-*") if p.name.split("-")[-1].isdigit()]
+    # One artifact is extracted directly into the destination by download-artifact.
+    if attempts and (previous / "checkpoint.json").exists():
+        raise ValueError("Ambiguous extended review layout")
+    latest = max(attempts, key=lambda p: int(p.name.split("-")[-1]), default=previous)
+    checkpoint = latest / "checkpoint.json"
+    if not checkpoint.exists():
+        return [], 0
+    data = json.loads(checkpoint.read_text())
+    if (data["run"], data["sha"], data["target"]) != (os.environ["GITHUB_RUN_ID"], os.environ["GITHUB_SHA"], target):
+        raise ValueError("Different evaluation run, revision or target")
+    completed = data["completed"]
+    if not 0 <= completed < len(JOURNEYS):
+        raise ValueError("Invalid journey boundary")
+    expected = [(g, q) for g, _, turns in JOURNEYS[:completed] for q in turns]
+    rows = [json.loads(line) for line in (latest / "extended.jsonl").read_text().splitlines()[:len(expected)]]
+    if [(r["group"], r["question"]) for r in rows] != expected:
+        raise ValueError("Missing, repeated or reordered evaluation evidence")
+    for row in rows:
+        if (not row["answer"] or {"empty", "unauthorized_action", "source_excuse", "outdated_average"} & set(row["flags"])
+                or row["model"] and ("busy" in row["flags"] or not row["model"].startswith("gemini-"))):
+            raise ValueError("Invalid evaluation evidence")
+    return rows, completed
+
+
+def interrupted(counts, completed, target, reason):
+    """A quota or time stop is always incomplete. Never carry forward a failed quality check."""
+    message = f"{reason}. {counts['live']}/{target} qualifying answers in {counts['attempted']} turns."
+    print(message, flush=True)
+    if (completed and os.getenv("GITHUB_RUN_ID") and os.getenv("GITHUB_SHA")
+            and not any(counts[k] for k in ("empty", "unauthorized_action", "source_excuse", "outdated_average"))):
+        state = dict(run=os.environ["GITHUB_RUN_ID"], sha=os.environ["GITHUB_SHA"],
+                     target=target, completed=completed)
+        (RESULTS / "checkpoint.json").write_text(json.dumps(state))
+        message += f" Saved {completed} complete conversations. The interrupted conversation restarts from turn one."
+    (RESULTS / "progress.txt").write_text(message + "\n")
+    return 2
 
 
 async def wait_for_capacity(runtime, *, sleep=asyncio.sleep):
@@ -237,6 +290,7 @@ async def wait_for_capacity(runtime, *, sleep=asyncio.sleep):
 
 async def run(args: argparse.Namespace | None = None):
     args = args or parse_args([])
+    prior, completed = restore(args.previous, args.target)
     for service in ("DATABASE_URL", "REDIS_URL"):
         if urlsplit(os.getenv(service, "")).hostname not in {"localhost", "127.0.0.1", "::1"}:
             sys.exit("Use disposable loopback databases only")
@@ -250,30 +304,42 @@ async def run(args: argparse.Namespace | None = None):
     logging.disable(logging.CRITICAL)
     original = llm_loop._record_round_usage
     responses = []
+    calls = 0
 
     def capture(link, model, resp, started_perf):
+        nonlocal calls
         original(link, model, resp, started_perf)
-        if model.startswith("gemini-") and getattr(resp.usage_metadata, "candidates_token_count", 0):
+        calls += 1
+        if (not link.get("planning") and model.startswith("gemini-")
+                and getattr(resp.usage_metadata, "candidates_token_count", 0)):
             for candidate in resp.candidates or []:
                 parts = getattr(candidate.content, "parts", ()) or ()
                 responses.append((model, "".join(p.text for p in parts if p.text and not p.thought)))
 
     RESULTS.mkdir(exist_ok=True)
+    (RESULTS / "checkpoint.json").unlink(missing_ok=True)
+    (RESULTS / "progress.txt").unlink(missing_ok=True)
     counts = Counter()
     streak = 0
     started = time.monotonic()
     deadline = started + args.max_minutes * 60 if args.max_minutes and args.max_minutes > 0 else None
     with (RESULTS / "extended.jsonl").open("w") as file, patch.object(llm_loop, "_record_round_usage", capture):
+        for row in prior:
+            _count(counts, row)
+            print(json.dumps(row, ensure_ascii=False), file=file)
+        print(f"Starting after {completed} complete journeys ({counts['live']}/{args.target} live).", flush=True)
         async with main.lifespan(main.app):
-            for group, topic, turns in JOURNEYS:
+            for group, topic, turns in JOURNEYS[completed:]:
                 sid, cid = str(uuid.uuid4()), str(uuid.uuid4())
                 if group in {"fees", "scholarships", "concessions", "residence"}:
                     await memory.update_profile(sid, phone="9000000001", name="Test Student")
                 for question in turns:
                     if not await wait_for_capacity(llm_loop._runtime):
-                        print("Stopped", dict(counts))
-                        return 2
+                        return interrupted(counts, completed, args.target, "Daily provider quota reached")
+                    if deadline is not None and time.monotonic() >= deadline:
+                        return interrupted(counts, completed, args.target, "Time limit reached")
                     responses.clear()
+                    calls = 0
                     start = time.monotonic()
                     done, stream = {}, []
                     try:
@@ -306,41 +372,35 @@ async def run(args: argparse.Namespace | None = None):
                         model = None
                         flags.append("busy")
                     streak = streak + 1 if not answer or busy else 0
-                    counts.update(flags)
-                    counts["attempted"] += 1
-                    counts["live" if model else "excluded"] += 1
-                    counts["live_cards"] += int(bool(model and cards))
                     row = dict(group=group, question=question, answer=mask(answer), model=model, cards=cards,
                                sources=[s.get("document_id") for s in done.get("sources") or []],
-                               chips=done.get("suggestions"), flags=flags, seconds=round(time.monotonic()-start, 2))
+                               chips=done.get("suggestions"), flags=flags, calls=calls,
+                               seconds=round(time.monotonic()-start, 2))
+                    _count(counts, row)
                     print(json.dumps(row, ensure_ascii=False), file=file, flush=True)
                     print("Extended", group, counts["attempted"], counts["live"], model or "excluded", cards, flags, flush=True)
                     if actions:
                         print("Stopped (unauthorized action)", actions, dict(counts), flush=True)
                         return 2
+                    _, daily = llm_loop._runtime.cooldown_remaining()
+                    if daily:
+                        return interrupted(counts, completed, args.target, "Daily provider quota reached")
                     if streak >= 4:
                         reason = provider_stop_reason({"error": "busy_reply:" if busy else ""})
                         print(f"Stopped ({reason})", dict(counts), flush=True)
                         return 2
-                    _, daily = llm_loop._runtime.cooldown_remaining()
-                    if daily:
-                        print("Extended evaluation incomplete. Daily provider quota reached.", flush=True)
-                        print("Stopped", dict(counts), flush=True)
-                        return 2
                     if counts["live"] >= args.target:
                         break
-                    if deadline is not None and time.monotonic() >= deadline:
-                        print("Extended evaluation incomplete. Time limit reached.", flush=True)
-                        print("Stopped", dict(counts), flush=True)
-                        return 2
                     # Space generated turns like the golden evaluation (per metered model call).
                     # The next iteration also honours any longer provider cooldown.
-                    calls = max(len(responses), int((done.get("telemetry") or {}).get("llm_calls") or 0))
+                    calls = max(calls, int((done.get("telemetry") or {}).get("llm_calls") or 0))
                     if calls or busy:
                         await asyncio.sleep(turn_pause(calls, args.pause, args.model_pause))
                 if counts["live"] >= args.target:
                     break
+                completed += 1
     print("Extended results", dict(counts), flush=True)
+    (RESULTS / "progress.txt").write_text(f"{counts['live']}/{args.target} qualifying answers in {counts['attempted']} turns.\n")
     if counts["live"] < args.target:
         return 2
     return int(bool(counts["empty"] or counts["source_excuse"] or counts["outdated_average"]))

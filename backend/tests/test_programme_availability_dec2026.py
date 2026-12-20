@@ -239,4 +239,4 @@ def test_the_agent_answers_a_card_programme_with_the_cards_yes(monkeypatch, ques
 
 def test_the_agent_answers_a_programme_not_on_the_card_plainly(monkeypatch):
     text, fake = _agent_answer(monkeypatch, "is msc physics available")
-    assert "can’t confirm whether SR University offers **M.Sc Physics**" in text and fake.calls == 0, text
+    assert "We’re awaiting confirmation from SR University on whether it offers **M.Sc Physics**" in text and fake.calls == 0, text

@@ -83,7 +83,7 @@ async def test_auto_detect_switches_languages_for_same_concern(chat):
 async def test_explicit_language_choice_wins(chat):
     await memory.update_profile(chat.sid, preferred_language="en", preferred_script="Latn")
     reply = await chat("IEP mein visa reject ho gaya toh kya hoga?")
-    assert reply["language"]["language"] == "en" and "I can't confirm" in reply["answer"]
+    assert reply["language"]["language"] == "en" and "We’re awaiting confirmation from SR University" in reply["answer"]
 
 
 def test_only_uninterrupted_followups_keep_the_iep_topic():
@@ -224,10 +224,10 @@ def test_scoped_questions_must_not_receive_the_overall_record(q):
 async def test_missing_fee_is_not_zero_and_executive_pay_is_not_a_placement(chat):
     fee = await chat("What is the application form fee?")
     assert [c["type"] for c in fee["cards"]] == ["counsellor_update"]
-    assert "can’t confirm the application form fee" in fee["answer"] and "₹" not in fee["answer"] and fee["sources"]
+    assert "We’re awaiting confirmation from SR University about the application form fee" in fee["answer"] and "₹" not in fee["answer"] and fee["sources"]
     assert "not part of my fee estimate" in fee["answer"] and "Enrolment charges are separate" in fee["answer"]
     salary = await chat("How much does the vice chancellor earn?")
-    assert "cannot verify" in salary["answer"] and "salary" in salary["answer"]
+    assert "We’re awaiting confirmation from SR University" in salary["answer"] and "salary" in salary["answer"]
     assert "does not publish" not in salary["answer"]
     assert [c["type"] for c in salary["cards"]] == ["counsellor_update"]
 

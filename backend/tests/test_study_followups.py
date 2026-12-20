@@ -124,3 +124,95 @@ async def test_explicit_callback_with_previous_question_bypasses_cooldown(chat):
     assert card["requested"] and not card.get("callback_only")
     assert card["missing"] == ["name", "phone"]
     assert not (await memory.get_profile(chat.sid)).get("last_lead_id")
+
+
+@pytest.mark.parametrize("question", [
+    "Get a counsellor update", "Request a counselor update", "Can I get an update from a counsellor?",
+])
+async def test_typed_update_label_is_an_offer_not_a_saved_call(chat, question):
+    done = await chat(question, phone=False)
+    assert chat.model.calls == 0
+    assert done["cards"][0]["type"] == "counsellor_update"
+    assert done["cards"][0]["requested"] and done["cards"][0]["missing"] == ["name", "phone"]
+    assert not any(t.get("is_action") for t in done.get("tools_used", []))
+
+
+async def test_recruiter_followup_after_mechanical_preserves_scope(chat):
+    await chat("Tell me about placements at SRU", phone=False)
+    await chat("Mechanical branch", phone=False)
+    details = await chat("Who are the recruiters?", phone=False)
+    assert "Hyundai Mobis" in details["answer"] and "29+" in details["answer"]
+    assert not details["cards"] and chat.model.calls == 0
+    assert "150+" in (await chat("How many recruiters?", phone=False))["answer"]
+
+
+@pytest.mark.parametrize("button", ["B.Tech CSE eligibility", "Check B.Des eligibility",
+                                     "Calculate my scholarship for B.Tech Mechanical", "B.Sc Agriculture fees"])
+async def test_saved_interim_marks_never_become_a_final_rejection_on_a_later_button(chat, button):
+    await memory.update_profile(chat.sid, percent=40, raw_marks=200, max_marks=500,
+                                academic_stage="1st_year", is_projected=True)
+    await chat("Tell me about placements at SRU")
+    answer = await chat(button, source="button")
+    assert "interim" in answer["answer"] and "final Class 12" in answer["answer"]
+    assert "do not currently meet" not in answer["answer"] and "₹" not in answer["answer"]
+    assert answer.get("eligible") is not False
+    assert "Change my academic details" in answer["suggestions"]
+
+
+def test_final_score_and_postgraduate_marks_still_have_distinct_thresholds():
+    from app.sru_agent import fee_journey
+    final = fee_journey.not_eligible({"program": "btech_cse"}, {"percent": 40, "is_projected": False})
+    assert final["state"]["blocked"] == "btech_cse" and "interim" not in final["text"]
+    assert fee_journey.not_eligible({"program": "mca"},
+                                    {"percent": 40, "is_projected": True, "degree_percent": 80}) is None
+
+
+@pytest.mark.parametrize("button,expected", [
+    ("Explore other programmes", "level"), ("Hostel rules", "roll call"), ("Campus directions", "Google Maps"),
+    ("University bus routes", "Warangal"), ("M.Tech tuition", "₹1,00,000"), ("BBA branches", "Finance"),
+    ("BA courses", "confirmation"), ("Non-AC hostel fees", "Non-AC"), ("AC hostel fees", "AC"),
+])
+async def test_direct_menu_options_resolve_without_model(chat, button, expected):
+    result = await chat(button, source="button")
+    assert expected in result["answer"] and chat.model.calls == 0
+    if button == "AC hostel fees":
+        assert "Non-AC" not in result["answer"]
+    if button == "BA courses":
+        assert result["cards"][0]["type"] == "counsellor_update"
+
+
+@pytest.mark.parametrize("button", ["AC hostel fees", "Non-AC hostel fees", "M.Tech tuition"])
+async def test_price_button_checks_consent_before_returning_amount(chat, button):
+    result = await chat(button, source="button", phone=False)
+    assert "₹" not in result["answer"] and result["cards"][0]["type"] == "contact_details_form"
+
+
+async def test_successful_video_and_route_choices_dont_request_a_callback(chat):
+    routes = await chat("University bus routes", source="button", phone=False)
+    assert "Warangal" in routes["answer"] and not routes["cards"]
+    videos = await chat("Show hostel videos", source="button", phone=False)
+    assert [c["type"] for c in videos["cards"]] == ["video_recommendations"]
+    assert videos["cards"][0]["videos"] and "hostel" in videos["answer"]
+    assert chat.model.calls == 0
+
+
+async def test_training_attendance_uses_crt_policy_not_course_attendance(chat):
+    for text in ("How much attendance is required in placement training?", "CRT attendance"):
+        done = await chat(text, phone=False)
+        assert "90%" in done["answer"] and "75%" not in done["answer"] and not done["cards"]
+    missed = await chat("What happens if I miss a mock interview due to illness?", phone=False)
+    assert "CSSP" in missed["answer"] and "approval" in missed["answer"]
+    assert chat.model.calls == 0
+
+
+async def test_pending_update_has_specific_consent_form_and_no_model_action(chat):
+    info = await chat("How can I get a counselor update if the semester dates are pending?", phone=False)
+    assert "optional" in info["answer"] and not info["cards"][0].get("requested")
+    assert not info.get("tools_used")
+    done = await chat("Please request a counselor update if the semester dates are pending.", phone=False)
+    assert [c["type"] for c in done["cards"]] == ["counsellor_update"]
+    assert not done["cards"][0].get("callback_only") and done["cards"][0]["requested"]
+    assert "semester dates" in (await chat.state())["update_offer"]["question"]
+    assert chat.model.calls == 0 and not done.get("tools_used")
+    process = await chat("I only want to understand the callback process. What does it involve?", phone=False)
+    assert "optional" in process["answer"] and not process["cards"] and chat.model.calls == 0

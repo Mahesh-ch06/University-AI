@@ -35,8 +35,9 @@ def cases():
     for query, club, action, switch in itertools.product(
             questions, ("dance", "music", "coding", "photography", "drama", "sports", "fashion", "gardening",
                         "architecture", "design"), ("How can I join it?", "*How can I join it?"), next_topics):
-        yield "clubs", [(f"{query} {club} club?", "verify" if club == "architecture" else "Club"),
-                        (action, "Student Affairs"), switch]
+        pending = club == "architecture"
+        yield "clubs", [(f"{query} {club} club?", "pending_club" if pending else "Club"),
+                        (action, "pending_club" if pending else "Student Affairs"), switch]
     for lead, program, question, switch in itertools.product(
             ("*Tell me about placements at SRU", "How are placements?", "Placements", "Tell me about placement",
              "What about placements?"), ("CSE", "ECE", "Civil", "Mechanical", "EEE"),
@@ -83,6 +84,10 @@ async def replay(shard=0, count=1):
             totals[source] += 1
             poster = any(c.get("poster") and c.get("highlights") for c in done.get("cards", []))
             match = poster if expected == "poster" else expected.casefold() in answer.casefold() and not poster
+            if expected == "pending_club":
+                match = (not poster and all(term in answer for term in (
+                    "Architecture Club", "awaiting confirmation from SR University", "Student Affairs"))
+                    and any(c["type"] == "counsellor_update" for c in done["cards"]))
             if not match:
                 key = f"{group}-{n}-{expected}"
                 failures[key] += 1

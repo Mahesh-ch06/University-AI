@@ -255,6 +255,37 @@ test("New Chat rotates the session and drops M.Tech placement context while reta
   await expect(page.getByText(/how SRU helps you prepare for interviews/)).toBeVisible();
 });
 
+test("scholarship renewal resumes after mobile capture and a call remains optional", async ({ page }) => {
+  await page.setViewportSize({ width: 340, height: 760 });
+  await page.goto("/?mode=widget");
+  await say(page, "What minimum CGPA do I need to keep my scholarship in the second year?");
+  const gate = page.getByRole("region", { name: "Student details" });
+  await expect(gate.getByRole("textbox")).toHaveCount(1);
+  await gate.getByLabel("Mobile Number").fill("9000012164");
+  await gate.getByRole("button", { name: /Continue/ }).click();
+  await expect(page.getByText(/A counsellor can check the renewal rules/)).toBeVisible();
+  const form = page.getByRole("form", { name: "Counsellor follow-up" });
+  await expect(form.getByLabel("Your name")).toBeVisible();
+  await expect(form.getByLabel("Mobile number")).toHaveCount(0);
+  await expect(form).toContainText("2164");
+  await expect(page.getByText(/9000012164/)).toHaveCount(0);
+  await form.getByRole("button", { name: "Not now" }).click();
+  await expect(form).toHaveCount(0);
+});
+
+test("typing the update action reopens the specific question after a decline", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.goto("/?mode=widget");
+  const form = page.getByRole("form", { name: "Counsellor follow-up" });
+  await say(page, "Can I taste the hostel food?");
+  await form.getByRole("button", { name: "Not now" }).click();
+  await expect(form).toHaveCount(0);
+  await say(page, "Get a counsellor update");
+  await expect(form).toContainText("Get a counsellor update");
+  await expect(form.getByRole("textbox")).toHaveCount(2);
+  await expect(page.getByText(/A counsellor will call you/)).toHaveCount(0);
+});
+
 test("consented university question reaches the staff queue and is resolved", async ({ page }) => {
   await page.goto("/?mode=widget");
   await say(page, "What documents should I bring for a campus visit?");

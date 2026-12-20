@@ -47,14 +47,15 @@ for key in list(os.environ):
     if key.lower() in {"http_proxy", "https_proxy", "all_proxy"}:
         os.environ.pop(key)
 os.environ["ANONYMIZED_TELEMETRY"] = "False"
-# The release journeys share one loopback IP. Fast CI runners can submit the
-# entire suite inside a minute. Keep per-student limits and production defaults.
-os.environ["AI_IP_RATE_LIMIT_PER_MIN"] = "80"
+# All browsers share a loopback IP. CI can send over 80 turns in one minute
+# including form replays. Leave per-student limits and production defaults intact.
+os.environ["AI_IP_RATE_LIMIT_PER_MIN"] = "160"
 _index = Path(tempfile.mkdtemp(prefix="sru-e2e-chroma-")) / "chroma_data"
 shutil.copytree(BACKEND / "chroma_data", _index)
 os.environ["CHROMA_PERSIST_DIR"] = str(_index)           # absolute: used as given (app/db/chroma.persist_dir)
 os.environ.setdefault("GEMINI_API_KEY", "e2e-placeholder-not-a-key")
 os.environ.setdefault("ADMIN_API_KEY", "e2e-admin-key-not-for-production")
+os.environ["APP_DEBUG"] = "false"  # avoid logging student form fields as SQL parameters
 os.environ.setdefault("CORS_ORIGINS", os.environ.get("E2E_WEB_ORIGIN", "http://localhost:4175"))
 
 from google.genai import types  # noqa: E402

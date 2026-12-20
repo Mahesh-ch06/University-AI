@@ -62,6 +62,12 @@ def test_incomplete_and_skipped_are_never_passes():
                                        "skipped_missing_key")}.isdisjoint({0})
 
 
+def test_a_complete_loop_with_an_unscored_error_still_fails():
+    summary = {**_summary(100.0, scored=49), "items_planned": 50, "items_errored": 1}
+    result = ev.gate(summary, "complete", "pr")
+    assert result["exit_code"] == 1 and "49 of 50" in result["reasons"][0]
+
+
 def test_min_pass_only_tightens_and_a_missing_baseline_is_flagged():
     assert ev.gate(_summary(90.0), "complete", "pr", min_pass=0)["verdict"] == "passed"
     assert ev.gate(_summary(90.0), "complete", "pr", min_pass=0)["threshold"] == 86.0   # 0 cannot loosen it
@@ -167,8 +173,11 @@ def test_main_fails_on_a_wrong_fee_amount_alone(monkeypatch, tmp_path):
 
 
 def test_main_reports_a_quota_stop_as_incomplete(monkeypatch, tmp_path):
+    from app.sru_agent import llm_loop
+    monkeypatch.setattr(llm_loop._runtime, "cooldown_remaining", lambda: (3000, True))
     code, summary, calls = _main(monkeypatch, tmp_path, GOOD, quota_on="campus")
     assert code == 2 and summary["gate"]["verdict"] == "incomplete_quota"
+    assert summary["stop_reason"] == "Gemini reported a daily quota limit"
     assert "What is the VC's salary?" not in calls                         # stopped instead of burning items
 
 
@@ -314,3 +323,123 @@ def test_quota_stop_reports_confirmed_state_only(monkeypatch, remaining, daily, 
     monkeypatch.setattr(llm_loop._runtime, "cooldown_remaining", lambda: (remaining, daily))
     reason = ev.provider_stop_reason({"error": "busy_reply: synthetic-sensitive-value"})
     assert expected in reason and "sensitive-value" not in reason
+
+
+def _prior_attempt(monkeypatch, tmp_path, answers=GOOD, *, quota_on="salary"):
+    monkeypatch.setenv("GOLDEN_RESTORE_DIR", str(tmp_path))
+    monkeypatch.setenv("GITHUB_RUN_ID", "42")
+    monkeypatch.setenv("GITHUB_SHA", "abc123")
+    monkeypatch.setenv("GITHUB_RUN_ATTEMPT", "1")
+    directory = tmp_path / "live-eval-results-1"
+    code, summary, _ = _main(monkeypatch, directory, answers, quota_on=quota_on)
+    assert code == (2 if quota_on else 0)
+    monkeypatch.setenv("GITHUB_RUN_ATTEMPT", "2")
+    return next(directory.glob("*.jsonl"))
+
+
+def test_golden_retry_runs_only_the_unfinished_items(monkeypatch, tmp_path, capsys):
+    _prior_attempt(monkeypatch, tmp_path)
+    capsys.readouterr()
+    code, summary, calls = _main(monkeypatch, tmp_path / "second", GOOD)
+    assert "[3/3] syn-unknown: PASS" in capsys.readouterr().out
+    assert code == 0 and calls == ["What is the VC's salary?"]
+    assert summary["items_scored"] == summary["items_planned"] == len(ITEMS)
+
+
+def test_golden_retry_keeps_quality_failures_and_handles_multiple_stops(monkeypatch, tmp_path):
+    wrong = {**GOOD, "What is on campus?": ("No idea.", [])}
+    _prior_attempt(monkeypatch, tmp_path, wrong)
+    code, partial, calls = _main(monkeypatch, tmp_path / "live-eval-results-2", GOOD, quota_on="salary")
+    assert code == 2 and len(calls) == 1 and partial["items_scored"] == 2
+    monkeypatch.setenv("GITHUB_RUN_ATTEMPT", "3")
+    code, summary, calls = _main(monkeypatch, tmp_path / "third", GOOD)
+    assert code == 1 and len(calls) == 1 and summary["pass_rate_all"] < 70
+
+
+@pytest.mark.parametrize("change", ["actions_run", "actions_sha", "attempt", "subset", "planned",
+                                     "model", "prompt_version", "duplicate", "question", "score"])
+def test_golden_retry_rejects_stale_or_inconsistent_artifacts(monkeypatch, tmp_path, change):
+    path = _prior_attempt(monkeypatch, tmp_path)
+    rows = [json.loads(line) for line in path.read_text().splitlines()]
+    if change == "duplicate":
+        rows[2] = rows[1]
+    elif change == "question":
+        rows[1]["user_turns"] = ["different question"]
+    elif change == "score":
+        rows[1]["score"]["passed"] = False
+    else:
+        rows[0][change] = "different"
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    with pytest.raises(ValueError, match="Golden evaluation|Invalid golden"):
+        _main(monkeypatch, tmp_path / "second", GOOD)
+
+
+def test_golden_retry_cannot_reuse_a_completed_attempt(monkeypatch, tmp_path):
+    _prior_attempt(monkeypatch, tmp_path, quota_on=None)
+    code, _, calls = _main(monkeypatch, tmp_path / "second", GOOD)
+    assert code == 0 and len(calls) == len(ITEMS)
+
+
+def test_actions_runs_the_extended_review_only_as_a_separate_manual_suite():
+    import yaml
+
+    workflow = yaml.load((ROOT / ".github/workflows/live-eval.yml").read_text(), Loader=yaml.BaseLoader)
+    choice = workflow["on"]["workflow_dispatch"]["inputs"]["subset"]
+    assert choice["default"] == "pr" and choice["options"] == ["pr", "all", "extended"]
+    jobs = workflow["jobs"]
+    golden, extended = jobs["live-eval"], jobs["extended"]
+    assert golden["name"] == "Live model eval (golden subset)"
+    assert golden["needs"] == extended["needs"] == "key-check"
+    assert golden["if"] == ("needs.key-check.outputs.has_key == 'true' && "
+                            "(github.event_name == 'pull_request' || inputs.subset != 'extended')")
+    assert extended["if"] == ("github.event_name == 'workflow_dispatch' && inputs.subset == 'extended' "
+                              "&& needs.key-check.outputs.has_key == 'true'")
+    assert golden["concurrency"]["group"] == extended["concurrency"]["group"]
+    golden_step = next(s for s in golden["steps"] if s.get("id") == "eval")
+    assert "[strict QA]" in golden_step["env"]["STRICT"] and "EVAL_MIN_PASS=100" in golden_step["run"]
+    assert "extended_chat.py" not in str(golden["steps"])
+    assert "run_eval.py" not in str(extended["steps"])
+    assert "extended_chat.py --target 150" in str(extended["steps"])
+
+
+@pytest.mark.parametrize("field", ["actions_run", "actions_sha", "attempt", "score"])
+def test_flat_artifact_still_checks_its_origin_and_scores(monkeypatch, tmp_path, field):
+    flat = _prior_attempt(monkeypatch, tmp_path)
+    monkeypatch.setenv("GOLDEN_RESTORE_DIR", str(flat.parent))
+    rows = [json.loads(line) for line in flat.read_text().splitlines()]
+    if field == "score":
+        rows[1]["score"]["passed"] = False
+    else:
+        rows[0][field] = 2 if field == "attempt" else "unrelated"
+    flat.write_text("".join(json.dumps(row) + "\n" for row in rows))
+    with pytest.raises(ValueError, match="Golden evaluation|Invalid golden"):
+        _main(monkeypatch, tmp_path / "next", GOOD)
+
+
+def test_single_download_restores_verified_prefix_including_wrong_answers(monkeypatch, tmp_path):
+    bad = {**GOOD, "What is on campus?": ("No idea.", [])}
+    path = _prior_attempt(monkeypatch, tmp_path, bad)
+    monkeypatch.setenv("GOLDEN_RESTORE_DIR", str(path.parent))
+    code, summary, calls = _main(monkeypatch, tmp_path / "next", GOOD)
+    assert calls == ["What is the VC's salary?"]
+    assert code == 1 and summary["items_scored"] == 3 and summary["pass_rate_all"] < 70
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("case_id,detail", [
+    ("unk-scholarship-cgpa", "minimum CGPA"),
+    ("unk-vc-salary", "salary"),
+    ("unk-fail-rate", "exam results"),
+])
+async def test_unconfirmed_golden_replies_are_useful_without_the_widget(monkeypatch, case_id, detail):
+    from app.services import app_settings
+    from app.sru_agent import agent
+
+    app_settings.set_for_tests(ai_answers=False)
+    monkeypatch.setattr(agent, "get_client", lambda *a, **kw: None)
+    item = next(row for row in ev.load_golden("pr", None, None) if row["id"] == case_id)
+    result = await ev.run_item(item, "offline", ev.ToolRecorder())
+    assert ev.score(item, result)["passed"]
+    assert detail in result["answer"] and "counsellor can check" in result["answer"]
+    assert "SR University" in result["answer"] and ",." not in result["answer"]
+    assert not result["tool_calls"] and not result["turns"][0]["llm_calls"]

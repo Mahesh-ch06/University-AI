@@ -605,6 +605,11 @@ def _eligibility_step(key: str, message: str, state: dict, profile: dict, first_
 
     marks = _read_marks(message, state)
     if not marks and first_time and profile.get("percent") is not None and not is_pg:
+        # A saved score and its academic stage belong together, including after
+        # browsing another course or returning through a suggestion chip.
+        for k in ("academic_stage", "stage_label", "is_projected"):
+            if profile.get(k) is not None:
+                state[k] = profile[k]
         marks = {"percent": float(profile["percent"])}
         if profile.get("raw_marks") and profile.get("max_marks"):
             marks.update(raw=float(profile["raw_marks"]), max=float(profile["max_marks"]))

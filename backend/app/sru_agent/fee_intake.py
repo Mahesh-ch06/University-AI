@@ -461,11 +461,22 @@ def without_award_rates(message: str) -> str:
 
 
 _DRIVE_CONTEXT = re.compile(
-    r"\b(?:plac(?:e)?ments?|placed|campus interviews?|drives?|recruiters?|recruitment|backlogs?|"
+    r"\b(?:plac(?:e)?ments?|placed|campus interviews?|drives?|recruit\w*|hiring|hired|jobs?|backlogs?|"
     r"arrears?|crt|cjac|placement training|attendance)\b", re.I)
-_SCHOOL_OR_ADMISSION = re.compile(
+_SCHOOL_RESULT = re.compile(
     r"\b(?:10\s*\+\s*2|12th|class\s*(?:12|xii)|inter(?:mediate)?|board|cbse|icse|tsbie|bieap|"
-    r"admissions?|scholarships?|tuition|fees?)\b", re.I)
+    r"isc|puc|degree marks|graduation marks|admission marks)\b", re.I)
+
+
+def _admission_marks_text(text: str) -> str:
+    """In mixed questions only read a score attached to the student's education."""
+    if not _DRIVE_CONTEXT.search(text):
+        return text
+    # A fee question elsewhere in the turn does not make a recruiter cutoff
+    # or attendance figure an admission result. Keep decimals and B.Tech intact.
+    clauses = re.split(r"[;?!\n]|\.(?=\s|$)|,(?!\d)|\b(?:and|but|while|whereas)\b", text)
+    return " ".join(c for c in clauses if _SCHOOL_RESULT.search(c)
+                    and not re.search(r"\b(?:attendance|cut[ -]?off|minimum|requires?|required)\b", c))
 
 
 def parse_details(message: str) -> dict:
@@ -601,6 +612,7 @@ def parse_details(message: str) -> dict:
         if lbl:
             marks_low = marks_low.replace(lbl, " ")
     marks_low = re.sub(r"\bmore\s+than\s+\d+(?:\.\d+)?%\s+disab\w*\b", " ", marks_low)
+    marks_low = _admission_marks_text(marks_low)
 
     # CGPA parsing (e.g. "9.2 CGPA", "CGPA 8.8")
     cgpa_m = re.search(r"\b(?:cgpa\s*[:=]?\s*(\d{1,2}(?:\.\d+)?)|(\d{1,2}(?:\.\d+)?)\s*cgpa)\b", marks_low)
@@ -711,11 +723,6 @@ def parse_details(message: str) -> dict:
         has_concrete_score = bool(out.get("eapcet_rank") or out.get("jee_percentile"))
         if not is_broad and not has_concrete_score:
             out["counsellor_triggered"] = True
-    # Filter before any caller (marks sync, applicant memory or fee intake)
-    # can persist a drive cutoff, training attendance or converted college CGPA.
-    if _DRIVE_CONTEXT.search(low) and not _SCHOOL_OR_ADMISSION.search(low):
-        for field in ("percent", "raw_marks", "max_marks", "degree_percent", "cgpa"):
-            out.pop(field, None)
     if re.search(r"\b(?:diploma|polytechnic)\b", low) and not re.search(r"\b(?:intermediate|inter|12th|10\+2)\b", low):
         # A diploma result cannot be used as Intermediate marks for a scholarship.
         for field in ("percent", "raw_marks", "max_marks"):

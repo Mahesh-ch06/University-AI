@@ -69,9 +69,12 @@ async def test_followup_names_the_single_club_then_switches(chat, name):
 
 async def test_do_not_invent_a_club_or_shift_to_a_different_club(chat):
     first = await chat("Do we have any architecture club?")
-    assert "can’t verify" in first["answer"] and "Architecture Club" in first["answer"]
+    assert "We’re awaiting confirmation from SR University" in first["answer"] and "Architecture Club" in first["answer"]
+    assert "active this semester" in first["answer"] and "published list" not in first["answer"]
+    assert any(c["type"] == "counsellor_update" for c in first["cards"])
     join = await chat("How do I join it?")
-    assert "can’t verify" in join["answer"] and "Student Affairs" in join["answer"]
+    assert "We’re awaiting confirmation from SR University" in join["answer"] and "Student Affairs" in join["answer"]
+    assert any(c["type"] == "counsellor_update" for c in join["cards"])
     assert "Designing" not in join["answer"]
     assert focused_answers.read("How can I join it?", [], source="typed") is None
 

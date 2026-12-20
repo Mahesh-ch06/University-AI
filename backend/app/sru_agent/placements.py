@@ -391,10 +391,13 @@ def single_stat(message: str, active_topic: str | None, *, structured: bool) -> 
     if words & {"university", "sru"}:
         subjects -= {"students", "student", "by", "an", "from", "across", "wide"}
     subjects.discard("overall")
+    years = {word for word in subjects if re.fullmatch(r"20\d\d", word)}
     if "highest" in subjects and "package" in subjects:
         subjects.discard("offered")
-        if subjects == {"which", "company", "highest", "package"}:
-            subjects = {"highest", "package"}
+        # Keep an explicit year. A named programme, employer or cohort must
+        # still go through the scoped path instead of inheriting SRU's high.
+        if subjects - years - {"salary"} == {"which", "company", "highest", "package"}:
+            subjects = {"highest", "package"} | years
             structured = True
     if "recruiter" in subjects:
         subjects = (subjects - {"recruiter"}) | {"recruiters"}
@@ -403,14 +406,13 @@ def single_stat(message: str, active_topic: str | None, *, structured: bool) -> 
         metric = "offers"
     elif subjects in ({"paid", "internships"}, {"internships"}) and words & {"many", "total", "count", "number"}:
         metric = "internships"
-    elif subjects <= {"recruiters", "companies", "visited", "visit", "came", "come", "recruit", "placements"} and (
+    elif subjects <= {"recruiters", "companies", "visited", "visit", "came", "come", "recruit", "recruited", "placements"} and (
             subjects & {"recruiters", "companies"} and words & {"many", "total", "count", "number"}):
         metric = "recruiters"
     if metric:
         value = published_stats().get(COUNTS[metric])
         if value:
             return f"SR University reports **{value} {COUNTS[metric].lower()}** across the university."
-    years = {word for word in subjects if re.fullmatch(r"20\d\d", word)}
     if len(years) == 1 and subjects - years <= {"highest", "top", "maximum", "placement", "package", "ctc", "offer"} and (
             subjects & {"highest", "top", "maximum"} or active_topic == "placements" and subjects == years):
         data = highlights("years")

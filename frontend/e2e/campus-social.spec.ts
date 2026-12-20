@@ -124,3 +124,38 @@ test("Campus media switch saves only the automatic suggestion preference", async
   await expect(toggle).not.toBeChecked();
   expect(updates).toEqual([{ campus_social_suggestions: false }]);
 });
+
+for (const width of [320, 1280]) {
+  test(`Sparkrill keeps its full description and drops unavailable photos at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 860 });
+    const summary = "SRU’s annual cultural festival brings student performances, live music and the fashion ramp walk together on campus. Choose the video below to see previous celebrations.";
+    await page.route("https://images.example.test/**", route => route.request().url().endsWith("ok.jpg")
+      ? route.fulfill({ path: "public/campus-architecture-bg.jpg", contentType: "image/jpeg" })
+      : route.abort());
+    const chat = await openChat(page, "/?mode=widget", [[{
+      type: "event_highlights", items: [
+        { id: "fest", title: "Sparkrill – Annual Cultural Fest", when: "Sparkrill ’27", summary,
+          image_url: "https://images.example.test/ok.jpg", video_url: "https://www.youtube.com/watch?v=kFkaSToBX-A" },
+        { id: "other", title: "Campus activities", summary, image_url: "https://images.example.test/offline.jpg" },
+      ],
+    }]]);
+    const reply = await chat.ask("Tell me about Sparkrill");
+    const cards = reply.locator(".sru-event");
+    const first = cards.first();
+    const image = first.locator("img");
+    await expect(image).toBeVisible();
+    await expect.poll(() => image.evaluate(el => el.naturalWidth)).toBeGreaterThan(0);
+    const caption = first.locator(".sru-event-summary");
+    await expect(caption).toHaveText(summary);
+    expect(await caption.evaluate(el => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+    expect(await first.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await expect(first.getByRole("link", { name: "Watch video" })).toBeVisible();
+    if (process.env.EVENT_SHOTS) {
+      await first.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `${process.env.EVENT_SHOTS}/event-${width}.png` });
+    }
+    await cards.last().scrollIntoViewIfNeeded();
+    await expect(cards.last().locator(".sru-event-img")).toHaveCount(0);
+    await expect(cards.last().getByText("Campus activities")).toBeVisible();
+  });
+}

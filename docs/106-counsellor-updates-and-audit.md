@@ -10,6 +10,7 @@ For example, a question about this week's menu can still receive the verified me
 
 - With no contact details, the form asks for a name and mobile number.
 - With one field already saved, only the missing field appears.
+- When a mobile prompt interrupts a scholarship question, submitting the form or typing the number resumes that question. Any follow-up keeps the question as its subject. If the student changes topics, the new question takes priority. Sharing a number alone never requests a call.
 - With both on file, the form shows the last four digits and asks for permission to call. The student can change the saved number in Settings.
 - **Request a call** sends the question to Admissions. Buddy confirms only after the queue returns a saved reference. **Not now** dismisses the offer without submitting anything.
 - If saving fails, Buddy offers a retry. A lost acknowledgement can be retried with the same offer. A newer question supersedes an unanswered offer.

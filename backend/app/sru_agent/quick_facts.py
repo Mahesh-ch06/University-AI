@@ -62,10 +62,8 @@ def _fee_value(message: str) -> QuickAnswer:
 
 def _scholarship_renewal(message: str) -> QuickAnswer:
     return QuickAnswer(
-        "We cannot confirm SR University’s scholarship renewal conditions, including any minimum CGPA, yet. "
-        f"The {config.ADMISSION_YEAR} merit scholarship depends on your Intermediate marks, EAPCET rank or JEE "
-        "Main percentile. Tuition rises every year *irrespective of the scholarship awarded*. "
-        "All scholarships are subject to university policies.",
+        "We’re awaiting confirmation from SR University on whether you need a minimum CGPA to renew "
+        "your scholarship. A counsellor can check the renewal rules for your programme and admission year.",
         ["Scholarship slabs", "Calculate my scholarship", "Talk to a counsellor"])
 
 

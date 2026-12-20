@@ -39,6 +39,33 @@ def get_card(done):
     return next(c for c in done["cards"] if c["type"] == updates.CARD)
 
 
+@pytest.mark.parametrize("via_form", [True, False])
+async def test_renewal_resumes_after_mobile_capture(requests, via_form):
+    sid = uuid.uuid4().hex
+    question = "What minimum CGPA do I need to keep my scholarship in the second year?"
+    gate = await turn(sid, question)
+    assert [c["type"] for c in gate["cards"]] == ["contact_details_form"]
+    if via_form:
+        await memory.update_profile(sid, phone=PHONE)
+    done = await turn(sid, question if via_form else PHONE)
+    assert "minimum CGPA" in done["answer"] and "counsellor can check" in done["answer"]
+    assert get_card(done)["missing"] == ["name"]
+    assert PHONE not in str((done["answer"], done["cards"], done["suggestions"]))
+    assert (await memory.get_conversation_state(sid, "chat"))["update_offer"]["question"] == question
+    assert not requests
+
+
+async def test_new_question_after_mobile_capture_replaces_pending_topic(requests):
+    sid = uuid.uuid4().hex
+    await turn(sid, "What minimum CGPA do I need to keep my scholarship in the second year?")
+    await memory.update_profile(sid, phone=PHONE)
+    result = await turn(sid, QUESTION)
+    assert get_card(result)["missing"] == ["name"]
+    state = await memory.get_conversation_state(sid, "chat")
+    assert not state.get("gate_pending") and state["update_offer"]["question"] == QUESTION
+    assert not requests
+
+
 @pytest.mark.parametrize("name,phone,missing", [
     (None, None, ["name", "phone"]), ("Asha", None, ["phone"]), (None, PHONE, ["name"]),
     ("Asha", PHONE, []),
@@ -283,7 +310,8 @@ def test_keep_supported_detail_and_remove_inline_contact_requests():
     assert updates.polish(detail[:-1] + ", but the provided documents don't mention weekend timings.") == (
         detail + " " + updates.MISSING)
     gap = "I can't confirm Sunday hours."
-    assert updates.polish(gap + " Please provide your email, name and mobile number.") == gap
+    assert updates.polish(gap + " Please provide your email, name and mobile number.") == (
+        "We’re awaiting confirmation from SR University about Sunday hours.")
     assert updates.needs_update(gap)
 
 
@@ -404,3 +432,45 @@ async def test_process_questions_are_never_consent(requests, message, offer):
         state = await memory.get_conversation_state(sid, "chat")
         assert state["update_offer"]["question"] == message
         assert not get_card(result).get("requested")
+
+
+@pytest.mark.parametrize("text,subject", [
+    ("I can't verify the part-time Ph.D. fee.", "the part-time Ph.D. fee"),
+    ("I can’t confirm whether visitors can sample a hostel meal.", "whether visitors can sample a hostel meal"),
+    ("We cannot confirm how many **CSE students were placed**.", "how many **CSE students were placed**"),
+    ("I couldn't verify that amount.", "that amount"),
+])
+def test_named_gaps_keep_the_subject_without_claiming_a_saved_request(text, subject):
+    reply = updates.polish(text + " Keep the receipt.")
+    connector = "on" if subject.startswith(("whether", "how")) else "about"
+    assert reply == f"We’re awaiting confirmation from SR University {connector} {subject}. Keep the receipt."
+    assert updates.needs_update(reply) and updates.polish(reply) == reply
+
+
+def test_process_or_payment_failure_does_not_become_a_university_enquiry():
+    for line in ("We couldn't confirm your request.", "I can't verify your payment.", "I cannot confirm your OTP."):
+        assert updates.polish(line) == line
+
+
+def test_polished_gap_avoids_repeated_university_and_dangling_yet():
+    assert updates.polish("We can’t confirm whether SR University offers MBBS for 2027-28 yet.") == (
+        "We’re awaiting confirmation from SR University on whether it offers MBBS for 2027-28.")
+
+
+@pytest.mark.parametrize("question", [
+    "What minimum CGPA do I need to keep my scholarship in the second year?",
+    "What is the salary of the Vice-Chancellor?",
+    "How many students failed the semester exams last year?",
+])
+async def test_pending_detail_offers_one_optional_request_without_contact_or_source_excuses(requests, question):
+    sid = uuid.uuid4().hex
+    await memory.update_profile(sid, name="Asha", phone=PHONE)
+    result = await turn(sid, question)
+    answer = result["answer"]
+    assert answer.count("SR University") == 1 and "counsellor can check" in answer
+    assert all(phrase not in answer.lower() for phrase in ("official source", "will call", "email", "escalated", ",."))
+    assert [card["type"] for card in result["cards"]] == [updates.CARD]
+    assert get_card(result)["missing"] == []
+    state = await memory.get_conversation_state(sid, "chat")
+    assert state["update_offer"]["question"] == question
+    assert not requests and not result["tools_used"]

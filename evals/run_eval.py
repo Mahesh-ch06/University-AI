@@ -612,6 +612,8 @@ def gate(summary: dict | None, status: str, subset: str, min_pass: float | None 
     rate = summary.get("pass_rate_all")
     if not summary.get("items_scored"):
         reasons.append("no item was scored")
+    if summary.get("items_planned") is not None and summary.get("items_scored") != summary["items_planned"]:
+        reasons.append(f"scored {summary.get('items_scored', 0)} of {summary['items_planned']} planned items")
     if rate is None or rate < threshold:
         reasons.append(f"pass rate {rate}% is below the {threshold}% minimum")
     if summary.get("wrong_fee_amount_items"):
@@ -629,6 +631,49 @@ def _print_gate(result: dict) -> None:
     print(f"GATE: {result['verdict'].upper()} (minimum {result['threshold']}%, baseline {result['baseline']})")
     for r in result["reasons"]:
         print(f"  - {r}")
+
+
+def _golden_prefix(items: list[dict], scope: dict) -> list[dict]:
+    """Resume only consecutive finished items from an interrupted attempt of this Actions run."""
+    folder = os.getenv("GOLDEN_RESTORE_DIR")
+    if not folder or not scope["actions_run"] or not scope["actions_sha"]:
+        return []
+    attempt = int(os.getenv("GITHUB_RUN_ATTEMPT", "1"))
+    # download-artifact extracts a single match directly into the destination.
+    # With multiple matches, each attempt gets its own named directory.
+    destination = Path(folder)
+    flat = any(destination.glob("*-pr.jsonl"))
+    if flat and any(destination.glob("live-eval-results-*")):
+        raise ValueError("Ambiguous golden evaluation layout")
+    for previous in ([None] if flat else range(attempt - 1, 0, -1)):
+        root = destination if previous is None else destination / f"live-eval-results-{previous}"
+        files = list(root.glob("*-pr.jsonl"))
+        if not files:
+            continue  # A runner may have stopped before creating a report.
+        if len(files) != 1:
+            raise ValueError("Ambiguous golden evaluation artifact")
+        records = [json.loads(line) for line in files[0].read_text(encoding="utf-8").splitlines()]
+        if not records:
+            return []
+        meta, end = records[0], records[-1]
+        saved_attempt = meta.get("attempt")
+        if (meta.get("kind") != "meta" or any(meta.get(k) != v for k, v in scope.items())
+                or type(saved_attempt) is not int or not 1 <= saved_attempt < attempt
+                or (previous is not None and saved_attempt != previous)):
+            raise ValueError("Golden evaluation artifact does not match this workflow attempt")
+        if end.get("kind") != "meta" or end.get("status") not in ("incomplete_quota", "incomplete_time"):
+            return []  # A completed run is never a shortcut for a new review.
+        rows = records[1:-1]
+        if len(rows) >= len(items):
+            raise ValueError("Interrupted evaluation has no remaining items")
+        for row, item in zip(rows, items):
+            if (row.get("kind") != "result" or row.get("id") != item["id"]
+                    or row.get("category") != item["category"] or row.get("quota_stop")
+                    or row.get("user_turns") != (item.get("turns") or [item["question"]])
+                    or not row.get("turns") or row.get("score") != score(item, row)):
+                raise ValueError("Invalid golden evaluation prefix")
+        return rows  # Keep failed answers too. Never cherry-pick successful scores.
+    return []
 
 
 async def main() -> int:
@@ -697,6 +742,19 @@ async def main() -> int:
                 else:
                     done_ids.add(rec["id"])
     items = load_golden(args.subset, args.ids, args.category)
+    scope = {"planned": len(items), "subset": args.subset,
+             "model": agent_config.AGENT_MODEL, "lite_model": agent_config.AGENT_LITE_MODEL,
+             "prompt_version": getattr(agent_prompt, "PROMPT_VERSION", None),
+             "actions_run": os.getenv("GITHUB_RUN_ID"), "actions_sha": os.getenv("GITHUB_SHA")}
+    prior = []
+    if (os.getenv("GOLDEN_RESTORE_DIR") and args.subset == "pr"
+            and not (args.resume or args.ids or args.category or args.judge or args.retry_errors)):
+        if path.exists():
+            raise ValueError("Golden evaluation needs a clean output directory")
+        prior = _golden_prefix(items, scope)
+        done_ids.update(row["id"] for row in prior)
+        if prior:
+            print(f"Restored {len(prior)} scored items from this run, including failed answers.", flush=True)
     todo = [i for i in items if i["id"] not in done_ids]
     rec, emb = ToolRecorder(), EmbedCounter()
     rec.install()
@@ -707,11 +765,14 @@ async def main() -> int:
         from app.config import require_gemini_key
         judge_client = genai.Client(api_key=require_gemini_key(app_main.settings.GEMINI_API_KEY))
     status = "complete"
+    stop_reason = None
     with path.open("a", encoding="utf-8") as out:
-        out.write(json.dumps({"kind": "meta", "run_id": run_id, "planned": len(items), "subset": args.subset,
-                              "model": agent_config.AGENT_MODEL, "lite_model": agent_config.AGENT_LITE_MODEL,
-                              "prompt_version": getattr(agent_prompt, "PROMPT_VERSION", None),
+        out.write(json.dumps({"kind": "meta", "run_id": run_id, **scope,
+                              "attempt": int(os.getenv("GITHUB_RUN_ATTEMPT", "1")),
                               "git_commit": _git_commit(), "started": datetime.now(timezone.utc).isoformat()}) + "\n")
+        for row in prior:
+            out.write(json.dumps(row, ensure_ascii=False) + "\n")
+        out.flush()
         busy_streak = 0
         started = time.monotonic()
         deadline = started + args.max_minutes * 60 if args.max_minutes else None
@@ -719,13 +780,13 @@ async def main() -> int:
         print(f"Run {run_id}: {len(todo)} of {len(items)} items to run{limit_note}", flush=True)
         stop_dumping = dump_stacks_on_terminate()
         async with app_main.lifespan(app_main.app):
-            for n, item in enumerate(todo, 1):
+            for n, item in enumerate(todo, len(items) - len(todo) + 1):
                 item_started = time.monotonic()
                 result = await within_time_limit(run_with_outage_retry(item, run_id, rec), deadline)
                 if result is None:
                     status = "incomplete_time"
-                    print(f"[{n}/{len(todo)}] {item['id']}: TIME LIMIT ({args.max_minutes:g} min) reached after "
-                          f"{(time.monotonic() - started) / 60:.1f} min; {len(todo) - n + 1} item(s) not run. "
+                    print(f"[{n}/{len(items)}] {item['id']}: TIME LIMIT ({args.max_minutes:g} min) reached after "
+                          f"{(time.monotonic() - started) / 60:.1f} min; {len(items) - n + 1} item(s) not run. "
                           f"Resume later with --resume {run_id}", flush=True)
                     break
                 busy_streak = busy_streak + 1 if (result.get("error") or "").startswith("busy_reply") else 0
@@ -735,7 +796,8 @@ async def main() -> int:
                     result["error"] = (result.get("error") or "") + " (3 busy replies in a row: quota likely used up)"
                 if result["quota_stop"]:
                     status = "incomplete_quota"
-                    print(f"[{n}/{len(todo)}] {item['id']}: QUOTA STOP ({provider_stop_reason(result)}). Resume later with "
+                    stop_reason = provider_stop_reason(result)
+                    print(f"[{n}/{len(items)}] {item['id']}: QUOTA STOP ({stop_reason}). Resume later with "
                           f"--resume {run_id}", flush=True)
                     break
                 result["score"] = score(item, result)
@@ -752,13 +814,15 @@ async def main() -> int:
                 out.write(json.dumps({"kind": "result", **result}, ensure_ascii=False, default=str) + "\n")
                 out.flush()
                 mark = "PASS" if result["score"]["passed"] else "FAIL"
-                print(f"[{n}/{len(todo)}] {item['id']}: {mark} ({time.monotonic() - item_started:.1f}s) "
+                print(f"[{n}/{len(items)}] {item['id']}: {mark} ({time.monotonic() - item_started:.1f}s) "
                       f"{result['score']['checks']}", flush=True)
                 await asyncio.sleep(item_pause(result, args.pause, args.model_pause))
         stop_dumping()
         out.write(json.dumps({"kind": "meta", "status": status, "embedding_calls": emb.count,
                               "finished": datetime.now(timezone.utc).isoformat()}) + "\n")
     summary = write_report(run_id)
+    if stop_reason:
+        summary["stop_reason"] = stop_reason
     result = gate(summary, status, args.subset, args.min_pass)
     summary["gate"] = result
     (RESULTS / f"{run_id}.summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False),
