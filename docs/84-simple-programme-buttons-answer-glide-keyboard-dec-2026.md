@@ -31,13 +31,16 @@ Card shape (the only change is the two new fields per programme):
 {"key": "btech_cse", "name": "B.Tech CSE (AIML, Data Science, ...)", "label": "B.Tech CSE", "message": "B.Tech CSE"}
 ```
 
-## The answer glide (`ChatPage.tsx`)
-- When the answer starts arriving (its first words or a card) and again when it is complete, the chat glides slowly
-  (about 0.5 to 0.9 s, ease in-out) until the student's own message is 12px from the top. The sent message works as
-  the pointer: the answer is right under what they asked.
-- It never scrolls up, and it stops for that answer as soon as the student scrolls themselves (wheel, touch or
-  scroll keys). With `prefers-reduced-motion: reduce` it jumps instead of gliding.
-- Message wrappers carry `data-role` ("user" / "assistant") so the glide finds the latest sent message.
+## Reading a new answer (`ChatPage.tsx` and `useChatScroll.ts`)
+- Sending a question starts one short glide (240–440 ms) inside the chat. The student's own message stops
+  at the top inset, with the answer immediately below it. This also works for a suggestion or an edit.
+- Only the newest sent turn has a minimum height of one chat viewport. A short reply uses the space below
+  the question. A longer reply grows naturally without moving the reader to the end. Saving the message ID,
+  streaming words, expanding cards and loading images do not restart the glide.
+- Scrolling by hand stops the glide. Choosing Latest or scrolling to the end follows later growth there.
+  Reduced motion skips the animation. Restored history has no extra space under the final answer.
+- The embedded widget and the portal use the same message list. The Playwright cases in
+  `frontend/e2e/audit-regressions.spec.ts` measure the question position before and after replies on both surfaces.
 
 ## The phone keyboard
 - Inside the chat: when the input gains focus on a touch screen, the footer gets `is-typing`. The ad strip and the

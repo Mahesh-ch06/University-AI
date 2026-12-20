@@ -516,7 +516,6 @@ export function AgentFeeCard({ card }: CardProps) {
           )}
           {d.scholarship_basis_text && <span className="afc-chip">{d.scholarship_basis_text}</span>}
           {hasHostel && d.hostel?.type && <span className="afc-chip">Hostel: {d.hostel.type}</span>}
-          {d.transport_per_year && <span className="afc-chip">University bus</span>}
         </div>
       </div>
 
@@ -556,7 +555,7 @@ export function AgentFeeCard({ card }: CardProps) {
             {d.yearly_increase} a year.
           </li>
         )}
-        {!hasHostel && <li>Hostel and bus are optional and not included.</li>}
+        {!hasHostel && <li>Hostel is optional and not included.</li>}
         {hasHostel && d.hostel?.status && <li>{d.hostel.status}</li>}
       </ul>
 
@@ -1045,10 +1044,6 @@ export function DetailedFeeStructureCard({ card, onSelect }: { card: any; onSele
 
       {activeTab === "other" && (
         <div className="fee-tab-pane">
-          <div className="fee-breakdown-row">
-            <span className="fee-row-label">University bus (optional, per year)</span>
-            <span className="fee-row-value">{card.formatted_transport || "—"}</span>
-          </div>
           {(card.hostel_deposits || []).map((d: any, i: number) => (
             <div key={i} className="fee-breakdown-row">
               <span className="fee-row-label">{d.label}</span>

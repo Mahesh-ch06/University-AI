@@ -18,12 +18,12 @@ const card = { type: "fee_tuition", data: {
   semester_tuition: { standard: "₹1,70,000", confirmed: ["₹1,19,000", "₹1,19,000"] },
 } };
 
-test("compact scenario card states savings and semester amount separately", async ({ page }) => {
+test("compact scenario card shows only the semester amount", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await ask(page, sseAnswer("An alternative estimate.", { cards: [card] }));
   const tuition = page.locator(".fp-stage--tuition");
   await expect(tuition).toContainText("What-if estimate");
-  await expect(tuition).toContainText("30% merit scholarship · ₹1,02,000 off first-year tuition");
+  await expect(tuition).toContainText("Merit scholarship included");
   await expect(tuition.locator(".fp-stage-amount")).toHaveText("₹1,19,000");
   expect(await tuition.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
 });

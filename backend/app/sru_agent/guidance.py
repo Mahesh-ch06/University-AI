@@ -23,6 +23,10 @@ class Concern:
                 "These are questions to investigate, never SRU promises or proof.")
 
     def gap(self) -> str:
+        if self.kind == "exam_results":
+            return ("We’re awaiting confirmation from SR University about those exam results. "
+                    "A counsellor can check the figures for your programme, semester and year with the "
+                    "examination office. One student can fail more than one paper.")
         return f"I can't confirm {self.subject}. Check {self.check}."
 
 

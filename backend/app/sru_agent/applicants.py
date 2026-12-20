@@ -24,6 +24,7 @@ COMMON_STATE = frozenset("""
 abuse_count welcome_actions_shown videos_shown video_topics name_asked campus_links_status
 language preferred_language preferred_script last_detected_language language_turn language_override
 active_response_script active_conversation_language language_detection_confidence
+suggestion_trail suggestion_visited chips_shown
 """.split())
 # Suspended academic steps can resume. Consent to act on an older request cannot.
 PENDING = frozenset("""
@@ -279,7 +280,16 @@ def start(message, session, conversation, profile, state, *, source=None, form=F
     if transfer and not form and re.search(r"\?|\b(?:if|can|could|would|what|how|will|agar|jar)\b", text, re.I):
         scenario = True
     compare = bool(_COMPARISON.search(text) or (named and comparisons.extract_targets(text)))
-    explore = bool(_SIDE.search(text) and not _PREFERENCE.search(text))
+    # A concession picker may contain a campus topic (e.g. sports achievers).
+    # It is a decision on the current applicant, not a read-only campus detour.
+    from . import fee_plan
+    concession_pick = bool(re.search(r"\b(?:apply|select|choose|add|use)\b", text, re.I)
+                           and re.search(r"\bconcessions?\b", text, re.I)
+                           and fee_plan.find_concessions(text))
+    transport_answer = bool((base.get("fee_eval") or {}).get("awaiting") == "transport"
+                            and re.match(r"^\s*(?:yes|yeah|yep|no|nope|sure|not needed)\b", text, re.I)
+                            and not re.search(r"[?]|\b(?:route|timings?|where|how|what)\b", text, re.I))
+    explore = bool(_SIDE.search(text) and not _PREFERENCE.search(text) and not concession_pick and not transport_answer)
     committed = bool(base.get("selected_program") or base.get("fee_eval") or base.get("last_fee_args")
                      or base.get("fee_intake") or base.get("applicant_details") or person != "self")
     choice = bool(switch or _CHOICE.search(text) or (named and source == "button" and not explore))

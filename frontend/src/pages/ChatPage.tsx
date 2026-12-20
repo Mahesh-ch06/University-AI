@@ -1,4 +1,5 @@
 import React, { lazy, Suspense, useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useChatScroll } from "../hooks/useChatScroll";
 import { ChatAdStrip } from "../components/CampusCards";
 import { CAMPUS_ACCOUNTS } from "../config/university";
 import MessageBubble from "../components/MessageBubble";
@@ -82,6 +83,9 @@ function ReplyBar({ preview, onJump, onCancel }: { preview: ReplyPreview; onJump
 
 const EDIT_BLOCKED_AFTER_ACTION =
   "This message sent a request to the admissions team, so it can't be edited. Please send a new message instead.";
+
+// A saved ID can arrive while the question is moving. Keep its DOM node and animation intact.
+type ChatMessage = MessageData & { renderKey?: string };
 
 type MessageAction = {
   /** the saved message this one replies to */
@@ -204,7 +208,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   }, [widgetInput]);
 
   // Chat message state
-  const [messages, setMessages] = useState<MessageData[]>(() => [getInitialWelcomeMessage(sessionId)]);
+  const [messages, setMessages] = useState<ChatMessage[]>(() => [getInitialWelcomeMessage(sessionId)]);
   const [showInlineLeadForm, setShowInlineLeadForm] = useState<boolean>(false);
   const [leadFormReason, setLeadFormReason] = useState<string | null>(null);
   // Only an explicit contact request can pause a question. The greeting is optional.
@@ -362,7 +366,8 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   // Modals
   const [isCalculatorOpen, setIsCalculatorOpen] = useState(false);
 
-  const messagesAreaRef = useRef<HTMLDivElement>(null);
+  const { messagesAreaRef, handleBodyScroll, showJumpToLatest, scrollToLatest, beginTurn,
+    hasSentTurn, resetScroll, stopMotion } = useChatScroll(isWidget || (isWidgetOpen && !isMinimized));
   const cancelStreamRef = useRef<(() => void) | null>(null);
 
   // Conversation memory: the "continue or start new" offer for a returning student (see docs/32)
@@ -390,7 +395,6 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   const restoringRef = useRef(false);
   // Where a restored conversation continues: a quiet divider after its last saved message.
   const [resumeDivider, setResumeDivider] = useState<{ afterId: string; text: string } | null>(null);
-  const [showJumpToLatest, setShowJumpToLatest] = useState(false);
   useEffect(() => { recoveryRef.current = recovery; }, [recovery]);
 
   const isLoadingRef = useRef(isLoading);
@@ -434,74 +438,6 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     } catch {}
   };
 
-  // "Latest" appears only when the student scrolls UP, away from the newest messages (not while they read a
-  // new answer from its top, which is where a new answer is shown), and goes away near the bottom.
-  const lastScrollTopRef = useRef(0);
-  const autoFollowRef = useRef(false);
-  const scrollRafRef = useRef<number | null>(null);
-
-  const handleBodyScroll = (e: React.UIEvent<HTMLDivElement>) => {
-    const el = e.currentTarget;
-    const fromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-    const scrolledUp = el.scrollTop < lastScrollTopRef.current - 4;
-    lastScrollTopRef.current = el.scrollTop;
-    autoFollowRef.current = fromBottom <= 40;
-    setShowJumpToLatest((prev) => {
-      if (fromBottom < 120) return false;
-      if (scrolledUp && fromBottom > 360) return true;
-      return prev;
-    });
-  };
-
-  const scrollToLatest = (behavior: ScrollBehavior = "auto") => {
-    autoFollowRef.current = true;
-    if (scrollRafRef.current !== null) {
-      cancelAnimationFrame(scrollRafRef.current);
-      scrollRafRef.current = null;
-    }
-    scrollRafRef.current = requestAnimationFrame(() => {
-      scrollRafRef.current = requestAnimationFrame(() => {
-        scrollRafRef.current = null;
-        const el = messagesAreaRef.current;
-        if (el) {
-          el.scrollTo({ top: el.scrollHeight, behavior });
-          lastScrollTopRef.current = el.scrollTop;
-        }
-      });
-    });
-  };
-
-  useEffect(() => {
-    const container = messagesAreaRef.current;
-    if (!container || typeof ResizeObserver === "undefined") return;
-    const syncBottom = () => {
-      if (!autoFollowRef.current) return;
-      container.scrollTo({ top: container.scrollHeight, behavior: "auto" });
-      lastScrollTopRef.current = container.scrollTop;
-    };
-    const ro = new ResizeObserver(syncBottom);
-    ro.observe(container);
-    for (const child of container.children) ro.observe(child);
-    // Descendant resizes are covered by observing their top-level row. Never
-    // re-observe the full chat history on every streamed Markdown mutation.
-    const mo = new MutationObserver((changes) => {
-      for (const change of changes) {
-        for (const el of change.removedNodes) if (el instanceof Element) ro.unobserve(el);
-        for (const el of change.addedNodes) if (el instanceof Element) ro.observe(el);
-      }
-      syncBottom();
-    });
-    mo.observe(container, { childList: true });
-    return () => {
-      ro.disconnect();
-      mo.disconnect();
-      if (scrollRafRef.current !== null) {
-        cancelAnimationFrame(scrollRafRef.current);
-        scrollRafRef.current = null;
-      }
-    };
-  }, [isWidget, isWidgetOpen]);
-
   /**
    * Load a saved conversation into the chat. Used for "Continue conversation" and for the quiet restore
    * after a refresh or a short break. Returns false when it could not be loaded (the caller decides what
@@ -531,6 +467,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
           : null
       );
       if (!isWidget) setIsWidgetOpen(true);
+      resetScroll();
       scrollToLatest();
       return "ok";
     } catch (err) {
@@ -859,129 +796,6 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     return card ? { done: applyDone, onClick: () => setApplyPreview({ card, from: "button" }) } : null;
   };
 
-  const lastSentUserMsgIdRef = useRef<string | null>(null);
-
-  // When the answer arrives, the chat glides slowly (about 0.7 s) until the student's own message sits near the
-  // top, so the new answer comes into view right under it. The sent message is the pointer: the student sees
-  // that the answer is for what they just asked. Nothing moves if they scrolled themselves since sending.
-  const revealPendingRef = useRef(false);
-  const userScrolledSinceSendRef = useRef(false);
-  const glideFrameRef = useRef<number | null>(null);
-
-  const stopGlide = () => {
-    if (glideFrameRef.current !== null) {
-      window.cancelAnimationFrame(glideFrameRef.current);
-      glideFrameRef.current = null;
-    }
-  };
-
-  const revealAnswer = () => {
-    const container = messagesAreaRef.current;
-    if (!container || userScrolledSinceSendRef.current || glideFrameRef.current !== null) return;
-    const users = container.querySelectorAll<HTMLElement>('[data-role="user"]');
-    const anchor = users[users.length - 1];
-    if (!anchor) return;
-    const anchorTop =
-      anchor.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop - 12;
-    const target = Math.min(anchorTop, container.scrollHeight - container.clientHeight);
-    const start = container.scrollTop;
-    const distance = target - start;
-    if (distance < 24) return; // already in view (and never scroll back up)
-    let reduceMotion = false;
-    try {
-      reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    } catch {}
-    if (reduceMotion) {
-      container.scrollTop = target;
-      return;
-    }
-    const duration = Math.min(900, 520 + distance * 0.4);
-    const began = performance.now();
-    const step = (now: number) => {
-      const t = Math.min(1, (now - began) / duration);
-      const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-      container.scrollTop = start + distance * eased;
-      if (t < 1) {
-        glideFrameRef.current = window.requestAnimationFrame(step);
-        return;
-      }
-      glideFrameRef.current = null;
-      // The answer finished while gliding: one last glide covers what was added meanwhile.
-      if (!isLoadingRef.current && revealPendingRef.current) {
-        revealPendingRef.current = false;
-        revealAnswer();
-      }
-    };
-    glideFrameRef.current = window.requestAnimationFrame(step);
-  };
-
-  // The student's own scrolling wins: a wheel, touch or key scroll stops the glide for this answer (also the last
-  // glide that runs after the answer is complete).
-  useEffect(() => {
-    const container = messagesAreaRef.current;
-    if (!container) return;
-    const takeOver = () => {
-      autoFollowRef.current = false;
-      if (scrollRafRef.current !== null) {
-        cancelAnimationFrame(scrollRafRef.current);
-        scrollRafRef.current = null;
-      }
-      if (!revealPendingRef.current && glideFrameRef.current === null) return;
-      userScrolledSinceSendRef.current = true;
-      stopGlide();
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (["PageUp", "PageDown", "ArrowUp", "ArrowDown", "Home", "End", " "].includes(e.key)) takeOver();
-    };
-    container.addEventListener("wheel", takeOver, { passive: true });
-    container.addEventListener("touchstart", takeOver, { passive: true });
-    container.addEventListener("keydown", onKey);
-    // No stopGlide() here: this runs after every render, and while an answer streams in that is every few
-    // milliseconds, so the glide was cancelled and restarted with each word (15 Dec 2026: jerky, "laggy" scroll
-    // that fought the student's own scrolling). The glide is stopped on unmount below.
-    return () => {
-      container.removeEventListener("wheel", takeOver);
-      container.removeEventListener("touchstart", takeOver);
-      container.removeEventListener("keydown", onKey);
-    };
-  });
-  useEffect(() => () => stopGlide(), []);
-
-  // Reveal as the answer comes in (its first words or cards) and once more when it is complete.
-  useEffect(() => {
-    if (!revealPendingRef.current) return;
-    const last = messages[messages.length - 1];
-    const answered = last?.role === "assistant" && Boolean((last.content || "").trim() || last.cards?.length);
-    if (!answered) return;
-    const done = !isLoading;
-    const frame = window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(() => {
-        revealAnswer();
-        if (done && glideFrameRef.current === null) revealPendingRef.current = false;
-      });
-    });
-    return () => window.cancelAnimationFrame(frame);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [messages, isLoading]);
-
-  // Position newly sent user message at comfortable top reading view without jumping to bottom
-  useEffect(() => {
-    if (!messagesAreaRef.current) return;
-    const container = messagesAreaRef.current;
-
-    if (lastSentUserMsgIdRef.current) {
-      const msgId = lastSentUserMsgIdRef.current;
-      requestAnimationFrame(() => {
-        const userMsgEl = document.getElementById(`sru-msg-${msgId}`);
-        if (userMsgEl && container) {
-          const topOffset = userMsgEl.offsetTop - container.offsetTop - 12;
-          container.scrollTo({ top: Math.max(0, topOffset), behavior: "smooth" });
-          lastSentUserMsgIdRef.current = null;
-        }
-      });
-    }
-  }, [messages, showInlineLeadForm]);
-
   async function handleSendMessage(
     text: string,
     form?: AcademicFormPayload,
@@ -1029,7 +843,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
           ...prev.filter((m) => !m.id.startsWith("pending-recovery-")),
           { id: `pending-recovery-${userMsgId}`, role: "user", content: trimmed, created_at: new Date().toISOString() },
         ]);
-        scrollToLatest("smooth");
+        beginTurn(userMsgId);
         return;
       }
     }
@@ -1056,7 +870,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
           ...prev.filter((m) => !m.id.startsWith("pending-recovery-")),
           { id: `pending-recovery-${userMsgId}`, role: "user", content: trimmed, created_at: new Date().toISOString() },
         ]);
-        scrollToLatest("smooth");
+        beginTurn(userMsgId);
         return;
       }
       // Idle tab: typing simply continues the conversation on screen.
@@ -1140,9 +954,6 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
 
     setIsLoading(true);
     setError(null);
-    stopGlide();
-    revealPendingRef.current = true;
-    userScrolledSinceSendRef.current = false;
 
     const userMsgId = crypto.randomUUID();
     const assistantMsgId = crypto.randomUUID();
@@ -1157,7 +968,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
         reply_to: action.replyTo || null,
         edited: Boolean(action.editOf),
       };
-      lastSentUserMsgIdRef.current = userMsgId;
+      beginTurn(userMsgId);
       setMessages((prev) => [...prev, tempUserMsg]);
     }
     // the student's message on screen for this turn: given its saved id when the answer arrives
@@ -1330,6 +1141,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
               m.id === shownUserMsgId
                 ? {
                   ...m,
+                  renderKey: shownUserMsgId,
                   id: data.user_message_id as string,
                   source: meta.source || source,
                   edited: Boolean(meta.edited),
@@ -1419,12 +1231,14 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
         if (form && "counsellor_update" in form) {
           // Keep the offer usable if the server saved the request but its acknowledgement was lost.
           lastButtonTapRef.current = null;
+          resetScroll();
           setMessages(prev => prev.filter(m => m.id !== shownUserMsgId && m.id !== assistantMsgId));
           setError(t("followup.retry"));
           return;
         }
         const refused = (err as { code?: string }).code === "message_action";
         if (refused || (action.editOf && action.restoreOnRefusal)) {
+          resetScroll();
           // the server refused the reply / edit, or the edited answer failed before it was saved: either way the
           // server kept the original turn (Dec 2026 audit, finding 7), so the chat shows it again as it was
           if (action.restoreOnRefusal) {
@@ -1489,11 +1303,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     pendingActionRef.current = {};
     replayRef.current = [];
     setIsReplaying(false);
-    autoFollowRef.current = false;
-    if (scrollRafRef.current !== null) {
-      cancelAnimationFrame(scrollRafRef.current);
-      scrollRafRef.current = null;
-    }
+    resetScroll();
     clearFollowupCooldown(safeSession);
   }
 
@@ -1531,6 +1341,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   const jumpToMessage = (id: string) => {
     const index = messages.findIndex((m) => m.id === id);
     if (index < 0) return;
+    stopMotion();
     const needed = messages.length - index;
     if (needed > visibleMessageCount) setVisibleMessageCount(needed);
     requestAnimationFrame(() => {
@@ -1580,6 +1391,127 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     const target = messagesById.get(id);
     return target ? replyPreviewFor(target) : { label: "Earlier message", text: "That message is no longer shown." };
   };
+
+  // Keep the answer, prompts and waiting indicator in the same turn as the question.
+  // Only the last sent turn needs reading space. Old turns collapse to their natural height.
+  const turns: ChatMessage[][] = [[]];
+  for (const msg of visibleMessages) {
+    if (msg.id === streamingMsgId && !(msg.content || "").trim()) continue;
+    if (msg.role === "user" && turns[turns.length - 1].length) turns.push([]);
+    turns[turns.length - 1].push(msg);
+  }
+
+  const turnFooter = (
+    <>
+      {recovery && (
+        <WelcomeBackPanel
+          context={recovery.ctx}
+          mode={recovery.mode}
+          status={recovery.status}
+          errorText={recovery.error}
+          canContinue={recovery.canContinue !== false}
+          pendingMessage={pendingRecoveryQuery}
+          onContinue={() => void handleContinueConversation()}
+          onStartNew={() => void handleStartNewConversation()}
+          onNotMe={() => void handleStartNewConversation({ forgetIdentity: true })}
+        />
+      )}
+
+      {contactPrompt}
+
+      {isLoading && !messages.some((m) => m.id === streamingMsgId && m.content && m.content.trim().length > 0) && (
+        <div className="message-bubble-row assistant sru-thinking-bubble-row">
+          <div className="message-avatar-col">
+            <div className="assistant-avatar-badge" title="SRU Buddy">
+              <img src="/sru-logo.png" alt="SRU" className="assistant-avatar-img" />
+            </div>
+          </div>
+          <div className="message-content-col">
+            <div className="message-text-bubble assistant sru-typing-bubble">
+              <div className="sru-typing-dots" aria-hidden="true">
+                <span></span>
+                <span></span>
+                <span></span>
+              </div>
+              <span className="sru-typing-tool-label">{activeToolStatus || t("chat.thinking")}</span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {error && (
+        <div style={{ color: "#b91c1c", fontSize: "0.82rem", padding: "8px 12px", background: "#fef2f2", border: "1px solid #fecaca", borderRadius: "8px" }}>
+          {error}
+        </div>
+      )}
+    </>
+  );
+
+  const chatBody = (
+    <div className="sru-widget-body" ref={messagesAreaRef} onScroll={handleBodyScroll}>
+      {shownMessages.length > visibleMessages.length && (
+        <button
+          type="button"
+          onClick={() => setVisibleMessageCount((count) => Math.min(messages.length, count + MESSAGE_RENDER_WINDOW))}
+          style={{ alignSelf: "center", margin: "8px auto", color: "#0055a4", background: "#f1f5f9", border: "1px solid #cbd5e1", borderRadius: "999px", padding: "5px 12px", cursor: "pointer", fontSize: "0.75rem", fontWeight: 600 }}
+        >
+          {t("chat.load_older")}
+        </button>
+      )}
+      {turns.map((turn, i) => {
+        const last = i === turns.length - 1;
+        const current = last && hasSentTurn && turn[0]?.role === "user";
+        return (
+          <div key={turn[0]?.renderKey || turn[0]?.id || i} className={current ? "sru-turn sru-turn-current" : "sru-turn"}>
+            {turn.map((msg, index) => (
+              <div
+                key={msg.renderKey || msg.id || index}
+                id={msg.id ? `sru-msg-${msg.id}` : undefined}
+                data-role={msg.role}
+                className={highlightMsgId === msg.id ? "msg-jump-highlight" : undefined}
+                style={{ width: "100%" }}
+              >
+                <MessageBubble
+                  role={msg.role}
+                  content={msg.id === WELCOME_MESSAGE_ID ? t("welcome.text") : msg.content}
+                  cards={msg === visibleMessages.at(-1) ? msg.cards : msg.cards?.filter(c => c.type !== "counsellor_update")}
+                  sources={msg.sources}
+                  suggestions={msg.suggestions}
+                  suggestionLabels={msg.suggestion_labels}
+                  flow={msg.flow}
+                  messageId={msg.id}
+                  feeOutdated={outdatedForApplicant(msg, latestFees)}
+                  applyCta={applyCtaFor(msg)}
+                  conversationId={activeConvId}
+                  sessionId={sessionId}
+                  isStreaming={msg.id === streamingMsgId}
+                  isBusy={isLoading || isReplaying}
+                  onSuggestionClick={(prompt, form) => handleSendMessage(prompt, form, "button")}
+                  onReply={msg.role === "assistant" && isSavedMessage(msg, streamingMsgId) ? onReplyStable : undefined}
+                  replyQuote={msg.role === "user" ? replyQuoteFor(msg.reply_to) : null}
+                  onJumpToReply={msg.reply_to ? () => jumpToMessage(msg.reply_to as string) : undefined}
+                  canEdit={msg.id === editableId && !isLoading && !isReplaying && !detailsFormOpen && !recovery}
+                  editBlockedReason={msg.id === editableId && editable?.blocked ? EDIT_BLOCKED_AFTER_ACTION : null}
+                  onEditSubmit={onEditStable}
+                  edited={msg.edited}
+                />
+                {resumeDivider && msg.id === resumeDivider.afterId && (
+                  <div className="wb-resume-divider" role="note">{resumeDivider.text}</div>
+                )}
+              </div>
+            ))}
+            {last && turnFooter}
+          </div>
+        );
+      })}
+      {showJumpToLatest && (
+        <button type="button" className="sru-jump-latest" onClick={() => scrollToLatest("smooth")} aria-label="Scroll to the latest message">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19" /><polyline points="19 12 12 19 5 12" /></svg>
+          {t("chat.latest")}
+        </button>
+      )}
+    </div>
+  );
 
   // Render Widget View directly if variant === "widget" (used inside public/widget.js iframe)
   if (isWidget) {
@@ -1682,105 +1614,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
           )}
 
           {/* Body */}
-          <div className="sru-widget-body" ref={messagesAreaRef} onScroll={handleBodyScroll}>
-            {shownMessages.length > visibleMessages.length && (
-              <button
-                type="button"
-                onClick={() => setVisibleMessageCount((count) => Math.min(messages.length, count + MESSAGE_RENDER_WINDOW))}
-                style={{ alignSelf: "center", margin: "8px auto", color: "#0055a4", background: "#f1f5f9", border: "1px solid #cbd5e1", borderRadius: "999px", padding: "5px 12px", cursor: "pointer", fontSize: "0.75rem", fontWeight: 600 }}
-              >
-                {t("chat.load_older")}
-              </button>
-            )}
-            {visibleMessages.filter((m) => !(m.id === streamingMsgId && !(m.content || "").trim())).map((msg, index) => (
-              <div
-                key={msg.id || index}
-                id={msg.id ? `sru-msg-${msg.id}` : undefined}
-                data-role={msg.role}
-                className={highlightMsgId === msg.id ? "msg-jump-highlight" : undefined}
-                style={{ width: "100%" }}
-              >
-                <MessageBubble
-                  role={msg.role}
-                  content={msg.id === WELCOME_MESSAGE_ID ? t("welcome.text") : msg.content}
-                  cards={msg === visibleMessages.at(-1) ? msg.cards : msg.cards?.filter(c => c.type !== "counsellor_update")}
-                  sources={msg.sources}
-                  suggestions={msg.suggestions}
-                  suggestionLabels={msg.suggestion_labels}
-                  flow={msg.flow}
-                  messageId={msg.id}
-                  feeOutdated={outdatedForApplicant(msg, latestFees)}
-                  applyCta={applyCtaFor(msg)}
-                  conversationId={activeConvId}
-                  sessionId={sessionId}
-                  isStreaming={msg.id === streamingMsgId}
-                  isBusy={isLoading || isReplaying}
-                  onSuggestionClick={(prompt, form) => handleSendMessage(prompt, form, "button")}
-                  onReply={msg.role === "assistant" && isSavedMessage(msg, streamingMsgId) ? onReplyStable : undefined}
-                  replyQuote={msg.role === "user" ? replyQuoteFor(msg.reply_to) : null}
-                  onJumpToReply={msg.reply_to ? () => jumpToMessage(msg.reply_to as string) : undefined}
-                  canEdit={msg.id === editableId && !isLoading && !isReplaying && !detailsFormOpen && !recovery}
-                  editBlockedReason={msg.id === editableId && editable?.blocked ? EDIT_BLOCKED_AFTER_ACTION : null}
-                  onEditSubmit={onEditStable}
-                  edited={msg.edited}
-                />
-                {resumeDivider && msg.id === resumeDivider.afterId && (
-                  <div className="wb-resume-divider" role="note">{resumeDivider.text}</div>
-                )}
-              </div>
-            ))}
-
-
-            {recovery && (
-              <WelcomeBackPanel
-                context={recovery.ctx}
-                mode={recovery.mode}
-                status={recovery.status}
-                errorText={recovery.error}
-                canContinue={recovery.canContinue !== false}
-                pendingMessage={pendingRecoveryQuery}
-                onContinue={() => void handleContinueConversation()}
-                onStartNew={() => void handleStartNewConversation()}
-                onNotMe={() => void handleStartNewConversation({ forgetIdentity: true })}
-              />
-            )}
-
-            {contactPrompt}
-
-            {isLoading && !messages.some((m) => m.id === streamingMsgId && m.content && m.content.trim().length > 0) && (
-              <div className="message-bubble-row assistant sru-thinking-bubble-row">
-                <div className="message-avatar-col">
-                  <div className="assistant-avatar-badge" title="SRU Buddy">
-                    <img src="/sru-logo.png" alt="SRU" className="assistant-avatar-img" />
-                  </div>
-                </div>
-                <div className="message-content-col">
-                  <div className="message-text-bubble assistant sru-typing-bubble">
-                    <div className="sru-typing-dots" aria-hidden="true">
-                      <span></span>
-                      <span></span>
-                      <span></span>
-                    </div>
-                    <span className="sru-typing-tool-label">{activeToolStatus || t("chat.thinking")}</span>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {error && (
-              <div style={{ color: "#b91c1c", fontSize: "0.82rem", padding: "8px 12px", background: "#fef2f2", border: "1px solid #fecaca", borderRadius: "8px" }}>
-                {error}
-              </div>
-            )}
-
-            {showJumpToLatest && (
-              <button type="button" className="sru-jump-latest" onClick={() => scrollToLatest("smooth")} aria-label="Scroll to the latest message">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19" /><polyline points="19 12 12 19 5 12" /></svg>
-                {t("chat.latest")}
-              </button>
-            )}
-
-          </div>
+          {chatBody}
 
           {/* Footer / Input Bar. While a phone keyboard is open the ad and the credits step aside, so the
               conversation keeps as much of the small screen as possible. */}
@@ -2206,105 +2040,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
           {/* Body */}
           {!isMinimized && (
             <>
-              <div className="sru-widget-body" ref={messagesAreaRef} onScroll={handleBodyScroll}>
-                {shownMessages.length > visibleMessages.length && (
-                  <button
-                    type="button"
-                    onClick={() => setVisibleMessageCount((count) => Math.min(messages.length, count + MESSAGE_RENDER_WINDOW))}
-                    style={{ alignSelf: "center", margin: "8px auto", color: "#0055a4", background: "#f1f5f9", border: "1px solid #cbd5e1", borderRadius: "999px", padding: "5px 12px", cursor: "pointer", fontSize: "0.75rem", fontWeight: 600 }}
-                  >
-                    {t("chat.load_older")}
-                  </button>
-                )}
-                {visibleMessages.filter((m) => !(m.id === streamingMsgId && !(m.content || "").trim())).map((msg, index) => (
-                  <div
-                    key={msg.id || index}
-                    id={msg.id ? `sru-msg-${msg.id}` : undefined}
-                    data-role={msg.role}
-                    className={highlightMsgId === msg.id ? "msg-jump-highlight" : undefined}
-                    style={{ width: "100%" }}
-                  >
-                    <MessageBubble
-                      role={msg.role}
-                      content={msg.id === WELCOME_MESSAGE_ID ? t("welcome.text") : msg.content}
-                      cards={msg === visibleMessages.at(-1) ? msg.cards : msg.cards?.filter(c => c.type !== "counsellor_update")}
-                      sources={msg.sources}
-                      suggestions={msg.suggestions}
-                      suggestionLabels={msg.suggestion_labels}
-                      flow={msg.flow}
-                      messageId={msg.id}
-                      feeOutdated={outdatedForApplicant(msg, latestFees)}
-                  applyCta={applyCtaFor(msg)}
-                      conversationId={activeConvId}
-                      sessionId={sessionId}
-                      isStreaming={msg.id === streamingMsgId}
-                      isBusy={isLoading || isReplaying}
-                      onSuggestionClick={(prompt, form) => handleSendMessage(prompt, form, "button")}
-                      onReply={msg.role === "assistant" && isSavedMessage(msg, streamingMsgId) ? onReplyStable : undefined}
-                      replyQuote={msg.role === "user" ? replyQuoteFor(msg.reply_to) : null}
-                      onJumpToReply={msg.reply_to ? () => jumpToMessage(msg.reply_to as string) : undefined}
-                      canEdit={msg.id === editableId && !isLoading && !isReplaying && !detailsFormOpen && !recovery}
-                      editBlockedReason={msg.id === editableId && editable?.blocked ? EDIT_BLOCKED_AFTER_ACTION : null}
-                      onEditSubmit={onEditStable}
-                      edited={msg.edited}
-                    />
-                    {resumeDivider && msg.id === resumeDivider.afterId && (
-                      <div className="wb-resume-divider" role="note">{resumeDivider.text}</div>
-                    )}
-                  </div>
-                ))}
-
-
-                {recovery && (
-                  <WelcomeBackPanel
-                    context={recovery.ctx}
-                    mode={recovery.mode}
-                    status={recovery.status}
-                    errorText={recovery.error}
-                    canContinue={recovery.canContinue !== false}
-                    pendingMessage={pendingRecoveryQuery}
-                    onContinue={() => void handleContinueConversation()}
-                    onStartNew={() => void handleStartNewConversation()}
-                    onNotMe={() => void handleStartNewConversation({ forgetIdentity: true })}
-                  />
-                )}
-
-                {contactPrompt}
-
-                {isLoading && !messages.some((m) => m.id === streamingMsgId && m.content && m.content.trim().length > 0) && (
-                  <div className="message-bubble-row assistant sru-thinking-bubble-row">
-                    <div className="message-avatar-col">
-                      <div className="assistant-avatar-badge" title="SRU Buddy">
-                        <img src="/sru-logo.png" alt="SRU" className="assistant-avatar-img" />
-                      </div>
-                    </div>
-                    <div className="message-content-col">
-                      <div className="message-text-bubble assistant sru-typing-bubble">
-                        <div className="sru-typing-dots" aria-hidden="true">
-                          <span></span>
-                          <span></span>
-                          <span></span>
-                        </div>
-                        <span className="sru-typing-tool-label">{activeToolStatus || t("chat.thinking")}</span>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {error && (
-                  <div style={{ color: "#b91c1c", fontSize: "0.82rem", padding: "8px 12px", background: "#fef2f2", border: "1px solid #fecaca", borderRadius: "8px" }}>
-                    {error}
-                  </div>
-                )}
-
-                {showJumpToLatest && (
-                  <button type="button" className="sru-jump-latest" onClick={() => scrollToLatest("smooth")} aria-label="Scroll to the latest message">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19" /><polyline points="19 12 12 19 5 12" /></svg>
-                    {t("chat.latest")}
-                  </button>
-                )}
-
-              </div>
+              {chatBody}
 
               {/* Footer / Input Bar */}
               <div className="sru-widget-footer">

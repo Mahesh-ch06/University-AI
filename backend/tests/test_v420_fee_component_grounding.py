@@ -30,7 +30,7 @@ def test_hostel_question_with_an_assumed_programme_gives_hostel_charges_only():
     res = run(tools.run_tool("calculate_fee", {"program": "B.Tech CSE", "hostel": "ac_4"}, ctx))
     assert res["status"] == "component_only"
     assert set(res["hostel_per_year_with_meals"].values()) == _room_prices()
-    assert res["bus_per_year"] == fees.inr(fees.charge_amount("bus"))
+    assert res["bus_per_year"] is None
     assert "tuition" not in str({k: v for k, v in res.items() if k != "note"}).lower()
     # nothing about CSE was saved for this student
     assert not run(memory.get_profile(ctx["session_id"])).get("program_interest")
@@ -39,7 +39,7 @@ def test_hostel_question_with_an_assumed_programme_gives_hostel_charges_only():
 
 def test_bus_question_with_an_assumed_programme_gives_the_bus_charge_only():
     res = run(tools.run_tool("calculate_fee", {"program": "B.Tech CSE", "transport": True}, _ctx("bus fee per year?")))
-    assert res["status"] == "component_only" and res["bus_per_year"] == "₹30,000"
+    assert res["status"] == "component_only" and res["bus_per_year"] is None and "confirmed" in res["bus_fee_note"]
 
 
 def test_programme_the_student_named_is_used():

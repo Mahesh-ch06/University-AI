@@ -73,8 +73,8 @@ async def test_tuition_components_use_policy_and_ask_for_phone_first(chat, monke
     assert any(c.get("missing") == ["phone"] for c in locked["cards"])
     reply = await chat(CHARGES)
     text = reply["answer"]
-    for key in ("exam_fee", "bus"):
-        assert fees.inr(fees.charge_amount(key)) in text
+    assert fees.inr(fees.charge_amount("exam_fee")) in text
+    assert fees.transport_fee_notice() in text and "₹30,000" not in text and "₹0" not in text
     assert "No separate library charge is itemised" in text
     assert not any(c["type"] == "fee_breakdown" for c in reply["cards"])
 

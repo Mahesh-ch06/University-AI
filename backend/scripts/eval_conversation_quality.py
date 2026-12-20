@@ -52,7 +52,7 @@ CASES = [
         ("Wait—what if I'm asking for my daughter who wants BBA with 82% in CBSE?", ("BBA", "82%")),
         ("I want to visit the campus this Saturday.", ("Saturday", "confirm")),
         ("How many students are in the CSE department?", ("CSE", "intake", "enrolment")),
-        ("No, I don't want a hostel, tell me the day scholar bus fee.", ("₹30,000",)),
+        ("No, I don't want a hostel, tell me the day scholar bus fee.", ("confirmed",)),
     ], [
         ("Is there a gym inside the girls' hostel?", ("trainers", "can't confirm")),
         ("No, inside the building itself?", ("warden", "building")),

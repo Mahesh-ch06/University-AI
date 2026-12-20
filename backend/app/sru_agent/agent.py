@@ -2140,6 +2140,7 @@ def _answers_open_step(message: str, conv_state: dict) -> str | None:
     if aw:
         ok = {"program": bool(program),
               "concession": bool(fee_plan.find_concession(text)) or yes_no or _names_a_concession(text),
+              "proof": yes_no or bool(fee_journey._PROOF_READY.match(text)),
               "hostel": bool(fee_journey._read_hostel(text)) or yes_no,
               "entrance": bool(fee_journey._read_entrance(text, aw)) or entrance or yes_no,
               "eapcet_value": number, "jee_value": number,
@@ -2494,7 +2495,7 @@ def _understander(client=None):
         return None
 
     async def call(instructions: str, payload: str) -> str | None:
-        link = {"fixed": None, "models": [config.AGENT_UNDERSTAND_MODEL],
+        link = {"fixed": None, "models": [config.AGENT_UNDERSTAND_MODEL], "planning": True,
                 "model_idx": 0, "error_kind": None, "thinking": True, "thinking_level": "MINIMAL",
                 "deadline": time.monotonic() + config.AGENT_UNDERSTAND_TIMEOUT}
         if not config.GEMINI_API_KEY:
@@ -2654,6 +2655,9 @@ async def _checked_chips(done: dict, message: str, session_id: str, conversation
             final, trail = suggestion_policy.vary_browsing(
                 list(final), message=message, state=state, options=options, cards=done.get("cards") or [],
                 answer=done.get("answer") or "")
+            visited = suggestion_policy.record_browse_visit(message, state)
+            if visited != (state.get("suggestion_visited") or []):
+                changes["suggestion_visited"] = visited
             if trail or state.get("suggestion_trail"):
                 changes["suggestion_trail"] = trail
         done["suggestions"] = list(final)
@@ -3370,7 +3374,8 @@ async def _run_turn(
             or (view and view.scenario) or conv_state.get("pending_action") or conv_state.get("confirm_lead")
             or conv_state.get("offer") or conv_state.get("fee_intake") or conv_state.get("fee_eval"))
             and re.fullmatch(r"(?:(?:can|could) you )?(?:please )?(?:calculate|estimate|check|work out) "
-                             r"my (?:merit )?scholarship(?: please)?[.?! ]*", message.strip(), re.I)
+                             r"my (?:merit )?scholarship(?: for [\w .&()+-]+)?(?: please)?[.?! ]*", message.strip(), re.I)
+            and (" for " not in message.casefold() or fees.find_program(message))
             and _starts_fee_evaluation(message, conv_state)):
         structured = "calculator_request"
     # An information chip should get the same contextual answer as typed text.

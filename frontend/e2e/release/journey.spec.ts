@@ -360,3 +360,73 @@ test("a student can leave placement training using only suggested replies", asyn
   await expect(page.getByText(/26 programmes/).last()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
+
+// The owner's exact failed concession path, using only the mobile widget controls
+// after starting the fee estimate. Both selected categories must survive the turn.
+test.describe("touchscreen fee estimates", () => {
+  test.use({isMobile: true, hasTouch: true});
+  for (const width of [320, 390]) {
+    test(`mobile ${width}px: sports plus employee concession -> hostel choice -> bus -> all three fee cards`, async ({page}) => {
+      await page.setViewportSize({width, height: 800});
+      await page.goto("/?mode=widget");
+      await say(page, "Calculate my scholarship for B.Tech CSE");
+      const gate = page.getByRole("region", {name: "Student details"});
+      await gate.getByRole("textbox", {name: "Mobile Number"}).fill("9000098765");
+      await gate.getByRole("button", {name: /Continue/}).click();
+      // A typed request containing the programme starts at the board after the gate.
+      const board = page.getByRole("button", {name: /Telangana Intermediate \(TSBIE\)/}).last();
+      await expect(board).toBeVisible();
+      await board.click();
+      await tap(page, /Completed Intermediate/);
+      await say(page, "960 out of 1000");
+      await tap(page, /^MPC/);
+      const picker = page.locator(".fp-concessions").last();
+      await expect(picker).toBeVisible();
+      await picker.getByRole("button", {name: /Sports or NCC/}).click();
+      await picker.getByRole("checkbox", {name: /International-level sports achievers/}).click();
+      await picker.getByRole("button", {name: /Family link to SRU/}).click();
+      await picker.getByRole("checkbox", {name: /Children of regular SR University employees/}).click();
+      await picker.getByRole("button", {name: /Check my fee with 2 selected/}).click();
+      await expect(page.getByText(/supporting documents for both/).last()).toBeVisible();
+      await tap(page, "Yes, I have it");
+      await expect(page.getByRole("button", {name: /No hostel, I'm a day scholar/}).last()).toBeVisible();
+      await expect(page.locator(".message-bubble-row.assistant").last().getByRole("button", {name: /Continue my fee estimate/})).toHaveCount(0);
+      if (width === 390) {
+        // Interrupt after proof, then use the actual resume control a student sees.
+        await say(page, "What is the hostel curfew?");
+        const latest = page.locator(".message-bubble-row.assistant").last();
+        await latest.getByRole("button", {name: /Continue my fee estimate/}).tap();
+        await expect(latest.getByRole("button", {name: /No hostel, I'm a day scholar/})).toBeVisible();
+        await expect(latest.locator(".fp-concessions")).toHaveCount(0);
+        await expect(latest.getByRole("button", {name: /Continue my fee estimate/})).toHaveCount(0);
+      }
+      await page.getByRole("button", {name: /No hostel, I'm a day scholar/}).last().tap();
+      await expect(page.getByText(/fee will be confirmed at the time of admission/).last()).toBeVisible();
+      await page.getByRole("button", {name: "Yes, I'll use the bus"}).last().tap();
+      const tuition = page.locator(".fp-stage--tuition").last();
+      await expect(tuition.locator(".fp-stage-amount")).toHaveText(SEM_TUITION);
+      await expect(tuition).toContainText("Merit scholarship included");
+      await expect(tuition).toContainText("pending verification");
+      await expect(tuition).not.toContainText(/bus|₹30,000|₹1,02,000/i);
+      await tap(page, "View payment schedule");
+      const schedule = page.locator(".fp-stage--schedule").last();
+      await expect(schedule).toContainText(DAY);
+      await expect(schedule).not.toContainText(/bus/i);
+      await tap(page, "View complete fee breakdown");
+      const share = page.getByRole("button", {name:"Share this fee card as an image"}).last();
+      await expect(share).toBeVisible();
+      const card = page.locator(".fp-card").last();
+      await expect(card).toContainText(/Examination fee/i);
+      await expect(card.locator(".fp-table tbody tr").filter({hasText:/Examination fee/i}).locator(".fp-note")).toHaveText(["Semester 1", "Semester 2"]);
+      await expect(card).not.toContainText(/university bus|transportation fee/i);
+      await expect(page.getByText(/Outdated estimate/)).toHaveCount(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
+        Array.from(document.querySelectorAll(".fp-card")).every(card => card.scrollWidth <= card.clientWidth + 1))).toBe(true);
+      if (process.env.FEE_STAGE_SHOTS) {
+        await tuition.screenshot({path: `${process.env.FEE_STAGE_SHOTS}/actual-tuition-${width}.png`});
+        await schedule.screenshot({path: `${process.env.FEE_STAGE_SHOTS}/actual-schedule-${width}.png`});
+        await card.screenshot({path: `${process.env.FEE_STAGE_SHOTS}/actual-breakdown-${width}.png`});
+      }
+    });
+  }
+});

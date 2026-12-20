@@ -504,8 +504,8 @@ def _policy_detail(text: str, previous: str) -> Reply | None:
     if (re.search(r"\b(?:salary|remuneration|pay|earn\w*|paid)\b", text)
             and re.search(r"\b(?:vice[- ]?chancellor|chancellor|registrar|dean|vc)\b", text)
             and not re.search(r"\b(?:placements?|fees?|tuition|scholarship|job|internship|and|or)\b", text)):
-        return Reply("I cannot verify the salary for that office. For an official figure, check whether "
-                     "the university’s annual report or a public pay disclosure lists that position separately.")
+        return Reply("We’re awaiting confirmation from SR University on whether the salary for that role "
+                     "is public. A counsellor can check which details the university can share.")
     if (re.search(r"\b(?:registration|application) fees?\b", text)
             and re.search(r"discount|waiver|debit card|off\b", text)
             and not re.search(r"hostel|tuition|scholarship|exam", text)):
@@ -871,10 +871,9 @@ def _conversation_detail(text: str, previous: str) -> Reply | None:
         if (policy.get("verified") and not any("library" in k for k in charges)
                 and charges.get("exam_fee", {}).get("kind") == "per_semester"
                 and charges.get("bus", {}).get("kind") == "yearly" and charges["bus"].get("optional")):
-            return Reply(f"The **{policy['academic_year']}** fee card lists exams and transport separately from tuition.\n\n"
+            return Reply(f"For **{policy['academic_year']}**, exam fees and optional transport are separate from tuition.\n\n"
                          f"- **Exams:** {fees.inr(fees.charge_amount('exam_fee'))} per semester.\n"
-                         f"- **University bus:** {fees.inr(fees.charge_amount('bus'))} per year if you opt in. "
-                         "The amount can vary by distance.\n"
+                         f"- **University bus:** {fees.transport_fee_notice()}\n"
                          "- **Library:** No separate library charge is itemised on this card.",
                          (_source(policy["policy_id"], policy["source"]),))
     return None
