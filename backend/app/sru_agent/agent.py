@@ -2140,6 +2140,7 @@ def _answers_open_step(message: str, conv_state: dict) -> str | None:
     if aw:
         ok = {"program": bool(program),
               "concession": bool(fee_plan.find_concession(text)) or yes_no or _names_a_concession(text),
+              "proof": yes_no or bool(fee_journey._PROOF_READY.match(text)),
               "hostel": bool(fee_journey._read_hostel(text)) or yes_no,
               "entrance": bool(fee_journey._read_entrance(text, aw)) or entrance or yes_no,
               "eapcet_value": number, "jee_value": number,
@@ -2654,6 +2655,9 @@ async def _checked_chips(done: dict, message: str, session_id: str, conversation
             final, trail = suggestion_policy.vary_browsing(
                 list(final), message=message, state=state, options=options, cards=done.get("cards") or [],
                 answer=done.get("answer") or "")
+            visited = suggestion_policy.record_browse_visit(message, state)
+            if visited != (state.get("suggestion_visited") or []):
+                changes["suggestion_visited"] = visited
             if trail or state.get("suggestion_trail"):
                 changes["suggestion_trail"] = trail
         done["suggestions"] = list(final)
@@ -3058,6 +3062,20 @@ async def _run_turn(
                 yield ev
             return
 
+    # An explicit media choice can be fulfilled by the curated catalogue. A
+    # successful video response needs neither generated prose nor a callback.
+    if (source == "button" and message.strip().casefold() == "show hostel videos"
+            and not (form or reply_context or conv_state.get("pending_action") or conv_state.get("confirm_lead"))):
+        text = "Explore SRU’s hostel videos. Would you like to compare rooms or check the hostel rules?"
+        videos = await _with_topic_videos(message, text, [], session_id, conversation_id)
+        if videos:
+            await memory.update_conversation_state(session_id, conversation_id, active_topic="hostel")
+            async for ev in _say(text, message, session_id, conversation_id, cards=videos, profile=profile,
+                                 plain=True, resume=False, suggestions=("Hostel facilities", "Hostel rules"),
+                                 exact_chips=True):
+                yield ev
+            return
+
     if study and message == topic:
         # Let follow-ups reference a browsed course without changing an application in progress.
         changes = {"study_focus": study.area, "active_topic": "programs", "placement_program": None}
@@ -3356,7 +3374,8 @@ async def _run_turn(
             or (view and view.scenario) or conv_state.get("pending_action") or conv_state.get("confirm_lead")
             or conv_state.get("offer") or conv_state.get("fee_intake") or conv_state.get("fee_eval"))
             and re.fullmatch(r"(?:(?:can|could) you )?(?:please )?(?:calculate|estimate|check|work out) "
-                             r"my (?:merit )?scholarship(?: please)?[.?! ]*", message.strip(), re.I)
+                             r"my (?:merit )?scholarship(?: for [\w .&()+-]+)?(?: please)?[.?! ]*", message.strip(), re.I)
+            and (" for " not in message.casefold() or fees.find_program(message))
             and _starts_fee_evaluation(message, conv_state)):
         structured = "calculator_request"
     # An information chip should get the same contextual answer as typed text.
@@ -3642,6 +3661,11 @@ async def _run_turn(
             asked_prog = fees.find_program(message or "") or (
                 conv_state.get("active_program") if not fees.find_program(message or "") else None)
             blocked = fee_journey.not_eligible({"program": asked_prog}, profile) if asked_prog else None
+            if blocked and blocked.get("provisional"):
+                async for ev in _say(blocked["text"], message, session_id, conversation_id, profile=profile,
+                                     suggestions=blocked["chips"], exact_chips=True, plain=True, resume=False):
+                    yield ev
+                return
             if blocked:
                 async for ev in _reply(blocked["text"], message, session_id, conversation_id, suggestions=blocked["chips"],
                                        exact_chips=True, client=client, history=history, profile=profile,

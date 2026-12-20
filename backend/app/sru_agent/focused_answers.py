@@ -115,16 +115,17 @@ def _evening_departure() -> Reply:
                  "Please check your return time with the transport office.")
 
 
-def _routes() -> Reply:
+def _routes(*, overview: bool = False) -> Reply:
     line = " ".join(quick_facts._lines(_CAMPUS, "**Routes**")[:1])
     routes = re.search(r"Operates (.+?) covering .*?tri-cities \(([^)]+)\) and neighboring towns: ([^.]+)\.", line)
     if not routes:
         return Reply("I can't confirm the current bus routes. Ask the transport office for the nearest pickup "
                      "point and return time for your locality.")
     days, cities, towns = routes.groups()
-    return Reply(f"SRU buses run **{days}**. The listed routes cover {cities}, {towns}. "
+    next_step = ("Ask the transport office for the closest boarding point and return time." if overview else
                  "For any other town, service is unconfirmed. Ask the transport office for the closest "
-                 "boarding point and return time before planning your commute.",
+                 "boarding point and return time before planning your commute.")
+    return Reply(f"SRU buses run **{days}**. The listed routes cover {cities}, {towns}. " + next_step,
                  (_source(_CAMPUS, "Campus transport routes"),))
 
 
@@ -754,7 +755,9 @@ def _club_reply(text: str, previous: str, last_answer: str) -> Reply | None:
         names = [club for club in campus_life.CLUBS if f"**{club[1]}**" in context]
         if not names and re.search(r"\bclubs?\b", context, re.I):
             names = campus_life.find_clubs(context)
-        if len(names) == 1 and "can’t verify" not in context:
+        from .counsellor_updates import needs_update
+        pending_club = needs_update(context)
+        if len(names) == 1 and not pending_club:
             club = names[0]
             if joining:
                 return Reply(f"For the **{club[1]}**, ask Student Affairs for the coordinator’s contact. "
@@ -765,7 +768,7 @@ def _club_reply(text: str, previous: str, last_answer: str) -> Reply | None:
         if joining and re.search(r"\bclubs?\b", text):
             return Reply("Ask Student Affairs for the club coordinator’s contact. Check when the next meeting is "
                          "and whether you need to register. I don’t have a confirmed sign-up date.", _CLUB_SOURCE)
-        if "Architecture Club" in context and "can’t verify" in context:
+        if "Architecture Club" in context and pending_club:
             if joining:
                 return Reply("I can’t verify an Architecture Club sign-up. Ask Student Affairs whether a group is "
                              "active this semester and who coordinates it.", _CLUB_SOURCE)
@@ -868,10 +871,9 @@ def _conversation_detail(text: str, previous: str) -> Reply | None:
         if (policy.get("verified") and not any("library" in k for k in charges)
                 and charges.get("exam_fee", {}).get("kind") == "per_semester"
                 and charges.get("bus", {}).get("kind") == "yearly" and charges["bus"].get("optional")):
-            return Reply(f"The **{policy['academic_year']}** fee card lists exams and transport separately from tuition.\n\n"
+            return Reply(f"For **{policy['academic_year']}**, exam fees and optional transport are separate from tuition.\n\n"
                          f"- **Exams:** {fees.inr(fees.charge_amount('exam_fee'))} per semester.\n"
-                         f"- **University bus:** {fees.inr(fees.charge_amount('bus'))} per year if you opt in. "
-                         "The amount can vary by distance.\n"
+                         f"- **University bus:** {fees.transport_fee_notice()}\n"
                          "- **Library:** No separate library charge is itemised on this card.",
                          (_source(policy["policy_id"], policy["source"]),))
     return None
@@ -904,6 +906,24 @@ def read(message: str, history: list, *, source: str, roman: str = "") -> Reply 
             return Reply("SRU’s library lists these digital resources for your coursework and research.\n\n"
                          + "\n".join("- **" + name + "**" for name in resources),
                          (_source(library._FILE.name, library.SOURCE),), chips=("Library timings", "Campus tour"))
+    if source in {"typed", "button"} and re.fullmatch(
+            r"(?:how much |what (?:is the |percentage of )?|minimum )?(?:crt |placement training )?attendance"
+            r"(?: is (?:required|needed))? (?:in|for|during) (?:campus recruitment training|placement training|crt)"
+            r"|(?:what is the )?(?:minimum )?(?:placement training|crt) attendance(?: requirement| required)?",
+            text.strip(" ?.!")):
+        return Reply("SRU requires at least **90% attendance** in Campus Recruitment Training (CRT), "
+                     "including mock interviews, coding assessments and soft skills workshops. "
+                     "Would you like to check the other placement requirements?",
+                     (_source("05_career_and_placement_policy.md", "CRT attendance"),),
+                     chips=("Placement eligibility criteria", "Minimum CGPA requirements"))
+    if source in {"typed", "button"} and re.fullmatch(
+            r"(?:what (?:happens|should i do) if i (?:miss|missed)|i missed) (?:a |my )?mock interview"
+            r"(?: due to illness| because i was (?:ill|sick))?", text.strip(" ?.!")):
+        return Reply("Contact **CSSP** promptly with the interview date and reason for missing it. "
+                     "Ask whether another slot is possible and how the absence affects your CRT attendance. "
+                     "A replacement slot depends on CSSP’s approval.",
+                     (_source("05_career_and_placement_policy.md", "CRT attendance"),),
+                     chips=("CRT attendance", "Placement eligibility criteria"))
     if source == "button" and text == fee_journey.LOAN_CHIP.casefold():
         bank = education_loans._fact(education_loans.BANK_FACT)
         if bank and bank.verification_status == "verified" and fact_service._is_active(bank):

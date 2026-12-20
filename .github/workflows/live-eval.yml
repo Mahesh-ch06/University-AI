@@ -3,7 +3,9 @@ name: Live model eval
 # Runs the 50-question golden subset (evals/golden/golden_v1.jsonl, "pr": true) against the REAL Gemini model.
 # Separate from the deterministic "CI" workflow, which never calls a model.
 #
-# Secret: GEMINI_EVAL_API_KEY - a dedicated TESTING key (not the production key), with its own quota limits.
+# GEMINI_EVAL_API_KEY uses the Gemini API quota of its Google project. Keep it separate from production.
+# Only workflow_dispatch with subset=extended runs the 150-answer review, without repeating golden questions.
+# The [strict QA] title marker raises the golden threshold to 100% without starting another suite.
 # Pull requests from forks never receive secrets: this job does not run for them.
 # No key means skipped. A quota stop or a timeout is incomplete and fails the check.
 #
@@ -38,20 +40,16 @@ on:
   workflow_dispatch:
     inputs:
       subset:
-        description: "pr (50 questions) or all"
+        description: "Run one suite: pr (50 golden), all (full golden) or extended (150 generated answers)"
         type: choice
-        options: [pr, all]
+        options: [pr, all, extended]
         default: "pr"
-      extended:
-        description: "Also require 150 metered visible student answers"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: live-eval-${{ github.event.pull_request.number || github.ref }}
+  group: live-eval-${{ github.event.pull_request.number || github.ref }}-${{ inputs.subset || 'pr' }}
   cancel-in-progress: true
 
 jobs:
@@ -61,7 +59,6 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       has_key: ${{ steps.k.outputs.has_key }}
-      extended: ${{ (github.event_name == 'pull_request' && contains(github.event.pull_request.title, '[extended QA]')) || inputs.extended == true }}
     steps:
       - id: k
         env:
@@ -72,13 +69,11 @@ jobs:
             echo "::notice::GEMINI_EVAL_API_KEY is not configured: the live model eval is SKIPPED (not run, not passed)."
           fi
 
-  golden:
-    name: Golden questions
-    outputs:
-      code: ${{ steps.eval.outputs.code }}
+  live-eval:
+    name: Live model eval (golden subset)
     needs: key-check
     # Without the dedicated testing key the eval is skipped (shown grey, never green). A quota stop still FAILS.
-    if: needs.key-check.outputs.has_key == 'true'
+    if: needs.key-check.outputs.has_key == 'true' && (github.event_name == 'pull_request' || inputs.subset != 'extended')
     runs-on: ubuntu-latest
     timeout-minutes: 40
     concurrency: &testing-key
@@ -113,6 +108,7 @@ jobs:
       REDIS_URL: redis://localhost:6379/0
       ADMIN_API_KEY: ci-admin-key-not-for-production
       AUTO_CREATE_SCHEMA: "true"
+      APP_DEBUG: "false"  # suppress SQL parameters in CI
       EVAL_MIN_PASS: ${{ vars.EVAL_MIN_PASS }}
       # The eval stops itself here (INCOMPLETE, exit 2, results kept), well before timeout-minutes cancels the job.
       EVAL_MAX_MINUTES: "25"
@@ -154,15 +150,24 @@ jobs:
         working-directory: backend
         run: python -m alembic upgrade head
 
+      - name: Restore previous golden attempts from this workflow run only
+        if: ${{ fromJSON(github.run_attempt) > 1 }}
+        uses: actions/download-artifact@v8
+        with:
+          pattern: live-eval-results-*
+          path: ${{ runner.temp }}/previous-golden
+          merge-multiple: false
+
       - name: Run the golden subset on the real model
         id: eval
         env:
           SUBSET: ${{ inputs.subset || 'pr' }}
-          EXTENDED: ${{ needs.key-check.outputs.extended }}
+          STRICT: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.title, '[strict QA]') }}
+          GOLDEN_RESTORE_DIR: ${{ runner.temp }}/previous-golden
         run: |
           set +e
           extra=()
-          if [ "$EXTENDED" = true ] && [ "$SUBSET" = pr ]; then EVAL_MIN_PASS=100; fi
+          if [ "$STRICT" = true ] && [ "$SUBSET" = pr ]; then EVAL_MIN_PASS=100; fi
           if [ -n "$EVAL_MIN_PASS" ]; then extra=(--min-pass "$EVAL_MIN_PASS"); fi
           # -u and --line-buffered: each "[n/50] id: PASS (3.1s)" line shows in the log as soon as the item finishes.
           # timeout: 3 minutes after the eval's own limit, for a run whose event loop is blocked (exit 124, stack
@@ -184,6 +189,15 @@ jobs:
           s = json.load(open(sys.argv[1]))
           g = s.get("gate") or {}
           print(f"### Live model eval: {g.get('verdict', s['status'])} ({s['items_scored']}/{s['items_planned']} scored)")
+          if s.get("stop_reason"):
+              print(f"- Stopped because {s['stop_reason']}.")
+          if s.get("status") in ("incomplete_quota", "incomplete_time"):
+              print("- The golden check is incomplete. No extended review ran.")
+              if s["status"] == "incomplete_quota":
+                  print("- Check the [test project's Gemini limits](https://aistudio.google.com/rate-limit). "
+                        "A second key for that project shares its quota.")
+              print("- When capacity is available, choose **Re-run failed jobs** on this run. "
+                    "The PR suite can reuse verified results for this commit.")
           print(f"- minimum pass rate: {g.get('threshold')}% (baseline {g.get('baseline')})")
           for line in (g.get("flags") or []) + (g.get("reasons") or []):
               print(f"- {line}")
@@ -212,11 +226,10 @@ jobs:
           path: evals/results/
           retention-days: 14
 
-  # Re-running only failed jobs must not spend the successful golden job's daily quota again.
   extended:
     name: Extended review (150 generated answers)
-    needs: [key-check, golden]
-    if: ${{ !cancelled() && needs.key-check.outputs.extended == 'true' && (needs.golden.outputs.code == '0' || needs.golden.outputs.code == '1') }}
+    needs: key-check
+    if: github.event_name == 'workflow_dispatch' && inputs.subset == 'extended' && needs.key-check.outputs.has_key == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 70
     concurrency: *testing-key
@@ -241,7 +254,7 @@ jobs:
         timeout-minutes: 55
         run: |
           set +e
-          python -u evals/extended_chat.py --pause 4 --model-pause 8 --max-minutes 50 --previous "$RUNNER_TEMP/previous"
+          python -u evals/extended_chat.py --target 150 --pause 4 --model-pause 8 --max-minutes 50 --previous "$RUNNER_TEMP/previous"
           code=$?
           echo "code=$code" >> "$GITHUB_OUTPUT"
           exit $code
@@ -267,19 +280,3 @@ jobs:
           name: extended-review-${{ github.run_attempt }}
           path: evals/results/
           retention-days: 14
-
-  live-eval:
-    name: Live model eval (golden subset)
-    needs: [key-check, golden, extended]
-    if: ${{ !cancelled() && needs.key-check.outputs.has_key == 'true' }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Require every requested stage
-        env:
-          GOLDEN: ${{ needs.golden.result }}
-          REQUIRED: ${{ needs.key-check.outputs.extended }}
-          EXTENDED: ${{ needs.extended.result }}
-        run: |
-          echo "Golden $GOLDEN. Extended $EXTENDED (requested $REQUIRED)." | tee -a "$GITHUB_STEP_SUMMARY"
-          test "$GOLDEN" = success
-          if [ "$REQUIRED" = true ]; then test "$EXTENDED" = success; fi

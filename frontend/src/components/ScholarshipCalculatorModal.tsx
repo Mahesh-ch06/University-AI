@@ -36,7 +36,7 @@ import { safeLocal, safeSession } from "../utils/safeStorage";
  *
  * This component holds NO fee amounts and does NO fee arithmetic. Every rupee comes from the ONE fee
  * engine (backend/app/sru_agent/fees.py, reading fee_policy_2027_28.json): the day-scholar estimate for
- * each slab is in the fee table (GET /api/v1/agent/fee-config), and the exact schedule for the student's score, hostel and bus comes
+ * each slab is in the fee table (GET /api/v1/agent/fee-config), and the exact schedule for the student's score and hostel choice comes
  * from POST /api/v1/agent/calculate.
  *
  * To change a fee: edit fee_policy_2027_28.json, run `python scripts/export_fee_config.py` in backend/.
@@ -54,7 +54,6 @@ interface Quote {
   key: string;
   status: "loading" | "ok" | "error";
   hostelChoice: string;
-  includeBus: boolean;
   display: string;
   estimate?: Estimate;
   eligibility?: string;
@@ -64,7 +63,6 @@ interface Quote {
 interface Shown {
   estimate: Estimate;
   hostelChoice: string;
-  includeBus: boolean;
   display: string;
 }
 const HOSTEL_ORDER = ["non_ac_4", "non_ac_3", "ac_4", "ac_3", "ac_2"];
@@ -182,7 +180,6 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
   const [showSlabsPreview, setShowSlabsPreview] = useState<boolean>(false);
   const [includeHostel, setIncludeHostel] = useState<boolean>(false);
   const [hostelKey, setHostelKey] = useState<string>("non_ac_4");
-  const [includeBus, setIncludeBus] = useState<boolean>(false);
 
   // Optional callback request
   const [studentName, setStudentName] = useState<string>(savedLead?.name || "");
@@ -207,7 +204,7 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
   const hasScore = parsed.status === "ok" && parsed.value !== undefined;
   const hostelChoice = includeHostel ? hostelKey : "none";
   const localPercent = hasScore ? matchSlab(program, examKey, parsed.value as number) : 0;
-  // Day-scholar figures straight from the engine's slab row; hostel / bus need the backend schedule.
+  // Day-scholar figures straight from the engine's slab row; hostel choices need the backend schedule.
   const localEstimate = useMemo(
     () => estimateFromConfig(config, program, localPercent, examKey),
     [config, program, localPercent, examKey]
@@ -216,12 +213,12 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
     ? (program.name.match(/\(([^()]*,[^()]*)\)/)?.[1] || "").split(",").map((s) => s.trim()).filter(Boolean)
     : [];
   const specSelected = specialisations.includes(specialisation);
-  const needsBackend = includeHostel || includeBus || (specSelected && program.specialization_fee_applies);
+  const needsBackend = includeHostel || (specSelected && program.specialization_fee_applies);
 
   // Confirm with the backend (the same engine the chat agent uses). Each answer is stored with the exact
   // inputs it was asked for (and the attempt number, for Retry); an answer for anything else - an older
   // score, the room picked before the current one - is never shown or shared.
-  const inputsKey = specialisation + "|" + `${program.id}|${examKey}|${hasScore ? parsed.value : ""}|${hostelChoice}|${includeBus}`;
+  const inputsKey = specialisation + "|" + `${program.id}|${examKey}|${hasScore ? parsed.value : ""}|${hostelChoice}`;
   const [attempt, setAttempt] = useState(0);
   const quoteKey = `${inputsKey}#${attempt}`;
   const [quote, setQuote] = useState<Quote | null>(null);
@@ -230,10 +227,10 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
     let stale = false;
     const controller = new AbortController();
     const asked: Quote = {
-      key: quoteKey, status: "loading", hostelChoice, includeBus, display: parsed.display,
+      key: quoteKey, status: "loading", hostelChoice, display: parsed.display,
     };
     const timer = window.setTimeout(() => {
-      calculateAgentFee({ ...calculateParams(program.id, parsed, hostelChoice, includeBus), specialization: specSelected }, controller.signal)
+      calculateAgentFee({ ...calculateParams(program.id, parsed, hostelChoice), specialization: specSelected }, controller.signal)
         .then((res) => {
           if (stale) return;
           setQuote(res?.status === "ok"
@@ -256,14 +253,14 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
   const current = quote && quote.key === quoteKey ? quote : null;
   const isConfirmed = current?.status === "ok";
   // What is on screen and what is shared are ONE snapshot. Day scholar: the engine's slab row from the fee
-  // table until the backend confirms it. Hostel or bus: only the engine's answer for exactly these options;
+  // table until the backend confirms it. With a hostel, only the engine's answer for exactly these options;
   // until it arrives (or if it fails) there is no total to show or share.
   const shown: Shown | null = isConfirmed && current?.estimate
-    ? { estimate: current.estimate, hostelChoice: current.hostelChoice, includeBus: current.includeBus,
+    ? { estimate: current.estimate, hostelChoice: current.hostelChoice,
         display: current.display }
     : needsBackend
       ? null
-      : { estimate: localEstimate, hostelChoice: "none", includeBus: false, display: parsed.display };
+      : { estimate: localEstimate, hostelChoice: "none", display: parsed.display };
   const estimate: Estimate = shown?.estimate || localEstimate;
   const optionsPending = needsBackend && !isConfirmed;
   const optionsFailed = needsBackend && current?.status === "error";
@@ -403,7 +400,7 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
   };
 
   const handleWhatsAppShare = () => {
-    if (!hasScore || !shown) return; // hostel / bus total not confirmed yet: nothing to share
+    if (!hasScore || !shown) return; // hostel total not confirmed yet: nothing to share
     const e = shown.estimate;
     const lines = [
       `Hello SR University Admissions! I calculated my fee estimate for ${selectedName} (Admissions ${year}).`,
@@ -412,7 +409,6 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
       `• Net tuition: ${inr(e.netSem)}/sem (${inr(e.netYear)}/year)`,
     ];
     lines.push(shownHostelLabel ? `• Hostel: ${shownHostelLabel}` : "• Hostel: none (day scholar)");
-    if (shown.includeBus) lines.push("• University bus: yes");
     lines.push(
       ...e.semesters.map((s) => `• Semester ${s.semester}: ${inr(s.total)}`),
       `• Total 1st year: ${inr(e.firstYearTotal)}`,
@@ -719,17 +715,6 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
                     className="hostel-checkbox"
                   />
                   <span className="hostel-toggle-text"><strong>Add hostel</strong> (optional)</span>
-                </label>
-                <label className="hostel-toggle-label">
-                  <input
-                    type="checkbox"
-                    checked={includeBus}
-                    onChange={(e) => setIncludeBus(e.target.checked)}
-                    className="hostel-checkbox"
-                  />
-                  <span className="hostel-toggle-text">
-                    <strong>Add university bus</strong> ({inr(charge("bus"))}/yr, optional)
-                  </span>
                 </label>
               </div>
               {includeHostel && (

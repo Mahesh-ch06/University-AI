@@ -32,11 +32,11 @@
     },
     "bus": {
       "label": "Transportation fee (university bus)",
-      "amount": 30000,
+      "amount": null,
       "kind": "yearly",
       "semester": 1,
       "optional": true,
-      "note": "Varies depending on distance; applicable only if you take the bus."
+      "note": "Optional; amount will be confirmed at admission based on your route."
     },
     "hostel_registration_fee": {
       "label": "Hostel registration fee",

@@ -680,11 +680,11 @@
     },
     "bus": {
       "label": "Transportation fee (university bus)",
-      "amount": 30000,
+      "amount": null,
       "kind": "yearly",
       "semester": 1,
       "optional": true,
-      "note": "Varies depending on distance; applicable only if you take the bus."
+      "note": "Optional; amount will be confirmed at admission based on your route."
     },
     "hostel_registration_fee": {
       "label": "Hostel registration fee",
@@ -854,7 +854,7 @@
     "The fee card lists no application form fee and no Ph.D. fee; the Admissions Office confirms them."
   ],
   "jee_gap_note": "The fee card lists 90–94.5 percentile for 30% and 95+ for 40%; a JEE percentile between 94.5 and 95 is not covered, so no scholarship is applied for it and the Admissions Office confirms.",
-  "transport_note": "Transportation fee ₹30,000 a year as printed on the fee card (varies depending on distance); it is optional and added only when you choose the university bus.",
+  "transport_note": "The university bus fee will be confirmed at the time of admission based on your route.",
   "rankings_source": "Rankings and accreditations as printed on the official 2027-28 fee card.",
   "rankings": [
     {

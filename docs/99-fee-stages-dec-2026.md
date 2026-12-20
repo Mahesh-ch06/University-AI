@@ -5,8 +5,8 @@ now shown in three short steps. Each step is one card; the chips under it open t
 
 | Stage | Card `type` | Shows | Chips |
 |---|---|---|---|
-| 1 | `fee_tuition` | The programme (and specialisation), the academic year, the **tuition per semester** as the large figure (38px; 36px in a very narrow chat), the standard tuition struck through only when a scholarship is applied, "✓ Scholarships and concessions included", "Other mandatory charges are additional.", "Subject to university verification." No totals, breakdowns, percentages, savings or banners. | View payment schedule · My scholarship details · Check additional eligibility (only while special concessions are not explored) |
-| 2 | `fee_schedule` | Semester 1 and Semester 2 tiles (side by side; stacked in a narrow chat) and the first-year total, "Includes applicable mandatory university charges" (and the hostel and bus when chosen). | View complete fee breakdown · Education loan assistance |
+| 1 | `fee_tuition` | The programme (and specialisation), the academic year, the **tuition per semester** as the large figure (38px; 36px in a very narrow chat), the standard tuition struck through only when a scholarship is applied, "✓ Merit scholarship included" (only when applied), "Other mandatory charges are additional.", "Subject to university verification." No totals, breakdowns, percentages, savings or banners. | View payment schedule · My scholarship details · Check additional eligibility (only while special concessions are not explored) |
+| 2 | `fee_schedule` | Semester 1 and Semester 2 tiles (side by side; stacked in a narrow chat) and the first-year total, "Includes applicable mandatory university charges" (and the hostel when chosen). | View complete fee breakdown · Education loan assistance |
 | 3 | `fee_summary` | The existing complete fee card (v4.11.0). Since 15 Dec 2026 its headline is **Semester 1** and **Semester 2** side by side, with the first-year total (Semester 1 + Semester 2) under them: the owner asked that the two semesters are never shown added up as one amount "payable now". The answer and the share text follow the same order. | Unchanged |
 
 ## One calculator snapshot
@@ -24,12 +24,12 @@ numbers (not of the stage), so:
 
 | The student | Stage |
 |---|---|
-| finishes the fee evaluation (marks, concessions, hostel) or taps "Show my final fee" | 1 |
+| finishes the fee evaluation (marks, concessions, proof, hostel, optional day-scholar transport preference) or taps "Show my final fee" | 1 |
 | asks for the payment schedule, instalments, a semester-wise split, or the **total** ("what is my total fee?", "how much in total?") | 2 |
 | asks for the complete breakdown, a fee chart or "all the charges" | 3 |
 | asked for a fee chart before the details were known (the chart is shown once they are) | 3 |
 | asked for the lowest fee (the lowest-fee agent compares rooms, which only the breakdown shows) | 3 |
-| changes a detail after the fee (marks, hostel, bus, programme) | the stage last shown, with the new numbers |
+| changes a pricing detail after the fee (marks, hostel, programme) | the stage last shown, with the new numbers |
 
 The reply text names the stage's main figure, taken from the same snapshot: stage 1 "Here's your personalised tuition
 fee: **₹1,27,500** per semester, after your 25% scholarship."; stage 2 "Here's your payment schedule for the first
@@ -71,3 +71,5 @@ awarded." A pending special consideration is mentioned as pending.
   stage card, as all carry the same numbers), `frontend/e2e/fee-stages.spec.ts` (320, 390 and 1280 px, light and
   dark; `FEE_STAGE_SHOTS=<dir>` saves screenshots), `frontend/e2e/release/journey.spec.ts` (the real backend:
   stage 1, then the schedule, then the full breakdown, the hostel, sharing and reopening).
+
+**20 Dec 2026:** Bus preference is collected only for day scholars after their hostel choice. The bus fee is unconfirmed and is never included in the tuition, schedule, breakdown or share total. See [the conversation and mobile fee regression plan](110-conversation-no-loops-mobile-fees-dec-2026.md).

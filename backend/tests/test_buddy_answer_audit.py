@@ -73,8 +73,8 @@ async def test_tuition_components_use_policy_and_ask_for_phone_first(chat, monke
     assert any(c.get("missing") == ["phone"] for c in locked["cards"])
     reply = await chat(CHARGES)
     text = reply["answer"]
-    for key in ("exam_fee", "bus"):
-        assert fees.inr(fees.charge_amount(key)) in text
+    assert fees.inr(fees.charge_amount("exam_fee")) in text
+    assert fees.transport_fee_notice() in text and "₹30,000" not in text and "₹0" not in text
     assert "No separate library charge is itemised" in text
     assert not any(c["type"] == "fee_breakdown" for c in reply["cards"])
 
@@ -93,7 +93,7 @@ async def test_hostel_followups_avoid_unverified_permissions_and_gallery(chat):
     assert "gallery" in photos["answer"] and "http" not in photos["answer"]
     assert "Show hostel videos" in photos["suggestions"]
     tasting = await chat("Can I taste the hostel food?")
-    assert "can’t confirm" in tasting["answer"]
+    assert "We’re awaiting confirmation from SR University on whether visitors can sample" in tasting["answer"]
     assert not any(c["type"] == "campus_guide" for c in tasting["cards"])
 
 
@@ -144,7 +144,7 @@ async def test_incubation_count_and_founders_are_distinct(chat, question):
     answer = (await chat(question))["answer"]
     assert "171+" in answer and "incubated" in answer
     founders = (await chat("Which startups were founded by SR University?"))["answer"]
-    assert "can’t verify" in founders and "171+" in founders
+    assert "We’re awaiting confirmation from SR University on which startups" in founders and "171+" in founders
     assert focused_answers.read("How many startups received funding last year?", [], source="typed") is None
 
 

@@ -687,7 +687,7 @@ export function FeeSummaryCard({ card }: { card: any }) {
           </tbody>
           <tfoot>
             <tr>
-              <th scope="row">Approved concessions</th>
+              <th scope="row">Applied discounts</th>
               <td className="fp-num">{d.total_approved_concessions}</td>
             </tr>
             <tr className="is-total">
@@ -743,13 +743,6 @@ export function FeeSummaryCard({ card }: { card: any }) {
 
 /* ---------- fee stages (docs/99, 14 Dec 2026) ---------- */
 
-/** A semester's line items include the bus when the student chose it. */
-function hasBus(d: any): boolean {
-  return (semestersOf(d) || []).some((sem: any) =>
-    (sem?.items || []).some((i: any) => i?.key === "bus" || i?.key === "transport")
-  );
-}
-
 /** Notes shared by stages 1 and 2: what is still pending is never shown as deducted. */
 function pendingNotes(d: any): string[] {
   const notes: string[] = [];
@@ -781,7 +774,7 @@ function StageFooter({ d }: { d: any }) {
   );
 }
 
-/** Stage 1 uses the confirmed semester amount and annual merit saving from a single snapshot. */
+/** Stage 1 uses only the confirmed semester tuition from the shared snapshot. */
 export function FeeTuitionCard({ card }: { card: any }) {
   const d = card.data || {};
   const tuition = d.semester_tuition || {};
@@ -790,9 +783,7 @@ export function FeeTuitionCard({ card }: { card: any }) {
   const struck = status === "applied" && tuition.standard && tuition.standard !== hero ? tuition.standard : null;
   const included =
     status === "applied"
-      ? d.merit_percent && d.scholarship?.amount
-        ? `${d.merit_percent}% merit scholarship · ${d.scholarship.amount} off first-year tuition`
-        : "Scholarships and concessions included"
+      ? "Merit scholarship included"
       : status === "not_evaluated"
         ? "Scholarship not checked yet: share your marks to check it"
         : null;
@@ -838,7 +829,7 @@ export function FeeTuitionCard({ card }: { card: any }) {
 export function FeeScheduleCard({ card }: { card: any }) {
   const d = card.data || {};
   const sems: any[] = semestersOf(d) || [];
-  const extras = [d.hostel_label ? `your hostel (${d.hostel_label})` : "", hasBus(d) ? "the university bus" : ""]
+  const extras = [d.hostel_label ? `your hostel (${d.hostel_label})` : ""]
     .filter(Boolean)
     .join(" and ");
   return (

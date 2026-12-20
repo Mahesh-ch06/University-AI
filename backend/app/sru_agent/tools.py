@@ -501,10 +501,11 @@ def _component_only_result(args: dict, ctx: dict) -> dict | None:
         "hostel_one_time": {label: fees.inr(amount) for _k, label, amount in fees.hostel_one_time_charges("non_ac_4")},
         "hostel_electricity_deposit_one_time": {"Non-AC": fees.inr(elec["non_ac"]), "AC": fees.inr(elec["ac"])},
         "hostel_yearly_increase_note": fees.hostel_increase_note().replace("; later years here use the Year 1 hostel rate", ""),
-        "bus_per_year": fees.inr(fees.charge_amount("bus")),
+        "bus_per_year": None,
+        "bus_fee_note": fees.transport_fee_notice(),
         "note": "The student has not chosen a programme. Answer ONLY the charge they asked about (hostel or bus), "
                 "quoting these figures exactly; do not state any tuition or programme fee and do not assume a "
-                "programme. Offer to add it to a programme's fee if they tell you which programme.",
+                "programme. Transport fees are confirmed at admission and never included in an estimate.",
     }
 
 

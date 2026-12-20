@@ -168,7 +168,7 @@ def _inr(amount) -> str:
 
 def _build_transport_fee_card() -> dict:
     data = _fee_data()
-    bus = data["charges"]["bus"]["amount"]
+    from app.sru_agent import fees
     return {
         "type": "fee_breakdown",
         "title": f"SR University Transport & Bus Fee ({data['academic_year']})",
@@ -176,9 +176,9 @@ def _build_transport_fee_card() -> dict:
         "items": [
             {
                 "category": "University Bus: Tri-Cities (Warangal, Hanamkonda, Kazipet) and outstation routes",
-                "amount": _inr(bus),
-                "frequency": "Per Year",
-                "note": "Optional; added to your fee only if you choose the bus. GPS-tracked fleet with pickup stops across the tri-cities",
+                "amount": "To be confirmed",
+                "frequency": "At admission",
+                "note": fees.transport_fee_notice(),
             },
         ],
         "scholarship_note": "Transport in-charge: Mr. A. Keerthi Reddy (9640606408, transport@sru.edu.in).",
@@ -259,8 +259,6 @@ def _build_other_fees_card() -> dict:
              "frequency": "Per Year", "note": "Every year"},
             {"category": "Specialisation Fee", "amount": _inr(ch["specialization_fee"]["amount"]),
              "frequency": "Per Year, from Year 2", "note": "For those who take a specialisation; never in Year 1"},
-            {"category": "Transportation Fee", "amount": _inr(ch["bus"]["amount"]),
-             "frequency": "Per Year", "note": "Only if you take the bus; varies with distance"},
         ],
         "scholarship_note": (
             f"Hostel (optional): registration {_inr(ch['hostel_registration_fee']['amount'])}, electricity deposit "

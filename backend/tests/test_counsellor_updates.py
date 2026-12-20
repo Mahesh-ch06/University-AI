@@ -283,7 +283,8 @@ def test_keep_supported_detail_and_remove_inline_contact_requests():
     assert updates.polish(detail[:-1] + ", but the provided documents don't mention weekend timings.") == (
         detail + " " + updates.MISSING)
     gap = "I can't confirm Sunday hours."
-    assert updates.polish(gap + " Please provide your email, name and mobile number.") == gap
+    assert updates.polish(gap + " Please provide your email, name and mobile number.") == (
+        "We’re awaiting confirmation from SR University about Sunday hours.")
     assert updates.needs_update(gap)
 
 
@@ -404,3 +405,26 @@ async def test_process_questions_are_never_consent(requests, message, offer):
         state = await memory.get_conversation_state(sid, "chat")
         assert state["update_offer"]["question"] == message
         assert not get_card(result).get("requested")
+
+
+@pytest.mark.parametrize("text,subject", [
+    ("I can't verify the part-time Ph.D. fee.", "the part-time Ph.D. fee"),
+    ("I can’t confirm whether visitors can sample a hostel meal.", "whether visitors can sample a hostel meal"),
+    ("We cannot confirm how many **CSE students were placed**.", "how many **CSE students were placed**"),
+    ("I couldn't verify that amount.", "that amount"),
+])
+def test_named_gaps_keep_the_subject_without_claiming_a_saved_request(text, subject):
+    reply = updates.polish(text + " Keep the receipt.")
+    connector = "on" if subject.startswith(("whether", "how")) else "about"
+    assert reply == f"We’re awaiting confirmation from SR University {connector} {subject}. Keep the receipt."
+    assert updates.needs_update(reply) and updates.polish(reply) == reply
+
+
+def test_process_or_payment_failure_does_not_become_a_university_enquiry():
+    for line in ("We couldn't confirm your request.", "I can't verify your payment.", "I cannot confirm your OTP."):
+        assert updates.polish(line) == line
+
+
+def test_polished_gap_avoids_repeated_university_and_dangling_yet():
+    assert updates.polish("We can’t confirm whether SR University offers MBBS for 2027-28 yet.") == (
+        "We’re awaiting confirmation from SR University on whether it offers MBBS for 2027-28.")

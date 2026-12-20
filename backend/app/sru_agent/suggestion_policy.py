@@ -328,7 +328,7 @@ _BROWSE_CHIP = re.compile(
     r"full placement|branch recruiters|student profile by marks|highest package by year|"
     r"(?:technical|corporate|soft) skills|srix .+|women entrepreneurs at srix|"
     r".*\bclubs(?: at sru)?|events(?: at sru)?|sports|hostel life|hostel facilities|"
-    r"hostel room options|mess timings|hostel in-time rules|library (?:e-resources|timings)|wi-fi|campus tour)", re.I)
+    r"hostel room options|mess timings|hostel in-time rules|library (?:e-resources|timings)|wi-fi|campus tour|explore ug & pg programmes|tell me about placements at sru|placements at sru|sports facilities)", re.I)
 _PUBLIC = {"placements", "hostel", "research", "academics", "campus", "faculty", "transport", "about",
            "international", "programs"}
 
@@ -344,7 +344,7 @@ def _browse_topic(message: str, active: str | None) -> str | None:
         return "life"
     if re.search(r"\b(?:mess|breakfast|lunch|dinner|snacks|laundry)\b", message, re.I):
         return "hostel"
-    if re.search(r"\b(?:cssp|technical skills|corporate skills|soft skills|branch recruiters|"
+    if re.search(r"\b(?:cssp|cspp|technical skills|corporate skills|soft skills|branch recruiters|"
                  r"student profile by marks|explore by branch|companies|job offers)\b", message, re.I):
         return "placements"
     topic = followups.topic_of(message)
@@ -355,6 +355,40 @@ def _browse_topic(message: str, active: str | None) -> str | None:
             r"(?:what about (?:the )?)?(?:average|highest|offers|recruiters|internships))", _norm(message)):
         return "placements"
     return None
+
+
+_SCOPED_BROWSE = {"branch recruiters", "student profile by marks", "full placement", "internships"}
+
+
+def browse_key(chip: str, scope: str | None = None) -> str:
+    """Keep equivalent public destinations from bouncing back under a different label."""
+    key = _norm(chip)
+    if key in {"placements", "placements at sru", "tell me about placements at sru"}:
+        key = "placement overview"
+    if key in {"cssp", "cspp", "cssp training", "cspp training", "placement preparation"}:
+        key = "placement training"
+    if key in _SCOPED_BROWSE and scope:
+        return f"{scope}:{key}"
+    return key
+
+
+_PUBLIC_ENTRY_KEYS = {browse_key(label) for _, label in _OTHER_TOPICS} | {
+    "placement training", "soft skills", "technical skills", "corporate skills",
+}
+
+
+def record_browse_visit(message: str, state: dict) -> list[str]:
+    """Remember only listed destinations and fixed menu names, never arbitrary student text."""
+    visited = list(state.get("suggestion_visited") or [])
+    current = _norm(message)
+    trail = state.get("suggestion_trail") or []
+    shown = next((turn for turn in reversed(trail) if current in turn["shown"]), None)
+    # The welcome tiles and the CSSP shortcut can be followed without a prior chip row.
+    key = browse_key(current, shown["scope"] if shown else None)
+    if shown or key in _PUBLIC_ENTRY_KEYS:
+        if key not in visited:
+            visited.append(key)
+    return visited[-80:]
 
 
 def vary_browsing(chips: list[str], *, message: str, state: dict, options: bool, cards: list,
@@ -377,26 +411,26 @@ def vary_browsing(chips: list[str], *, message: str, state: dict, options: bool,
     topic = "placements" if menu else _browse_topic(message, state.get("active_topic"))
     if not topic:
         return chips, []
-    trail = state.get("suggestion_trail") or []
-    if trail and trail[-1]["topic"] != topic:
-        trail = []
+    all_trail = state.get("suggestion_trail") or []
+    trail = all_trail if not all_trail or all_trail[-1]["topic"] == topic else []
+    visited = set(record_browse_visit(message, state))
     # An ECE recruiter list is a different destination from a CSE recruiter list.
     scope = state.get("placement_program") if topic == "placements" else None
     recent = {item for turn in trail if turn["scope"] == scope for item in turn["shown"]}
     last_seen = {item: i for i, turn in enumerate(trail) for item in turn["shown"]}
-    scoped = {"branch recruiters", "student profile by marks", "full placement", "internships"}
-    used = {turn["tap"] for turn in trail if turn["scope"] == scope or turn["tap"] not in scoped} | {current}
-    eligible = [c for c in chips if _norm(c) not in used]
+    used = {turn["tap"] for turn in trail if turn["scope"] == scope or turn["tap"] not in _SCOPED_BROWSE} | {current}
+    eligible = [c for c in chips if _norm(c) not in used and browse_key(c, scope) not in visited]
     result = [c for c in eligible if _norm(c) not in recent][:MAX_CHIPS]
     if menu:
         result = chips
-    elif trail and (len(trail) >= 2 or (chips and not result)):
+    elif len(trail) >= 2 or (chips and not result):
         # Keep a route within the subject. Prefer a new question, then the
         # least recently offered choice they haven't already selected.
         if (not result and not (scope and eligible) and topic == "placements"
                 and state.get("active_topic") == "placements"):
             for prompt in ("Highest package by year", "Placement training", "How many recruiters?"):
-                if _norm(prompt) not in recent | used and not subject_words(prompt) <= subject_words(message):
+                if (_norm(prompt) not in recent | used and browse_key(prompt, scope) not in visited
+                        and not subject_words(prompt) <= subject_words(message)):
                     result = [prompt]
                     break
         if not result and eligible:
@@ -406,7 +440,7 @@ def vary_browsing(chips: list[str], *, message: str, state: dict, options: bool,
         # informational detour into an admissions action.
         alternatives = sorted(_OTHER_TOPICS, key=lambda pair: last_seen.get(_norm(pair[1]), -1))
         for other, prompt in alternatives:
-            if other == topic or _norm(prompt) in used or prompt in result:
+            if other == topic or _norm(prompt) in used or prompt in result or browse_key(prompt) in visited:
                 continue
             result.append(prompt)
             if len(result) >= 3 or (len(result) == 2 and not eligible):
@@ -414,4 +448,4 @@ def vary_browsing(chips: list[str], *, message: str, state: dict, options: bool,
     known = current in last_seen or any(current == _norm(prompt) for _, prompt in _OTHER_TOPICS)
     turn = {"topic": topic, "scope": scope, "shown": [_norm(c) for c in result],
             "tap": current if known or menu else None}
-    return result, [*trail[-3:], turn]
+    return result, [*all_trail[-3:], turn]

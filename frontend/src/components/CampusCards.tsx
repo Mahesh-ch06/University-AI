@@ -42,6 +42,17 @@ const safeUrl = (url?: string) => mediaUrl(typeof url === "string" ? url : "");
 
 type EventItem = { id: string; title: string; when?: string; summary?: string; image_url?: string; video_url?: string };
 
+function EventPhoto({ src }: { src: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return null;
+  return (
+    <div className="sru-event-img">
+      <img src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
+           onError={() => setFailed(true)} />
+    </div>
+  );
+}
+
 export function EventHighlightsCard({ card }: { card: any }) {
   const items: EventItem[] = Array.isArray(card?.items) ? card.items : [];
   if (!items.length) return null;
@@ -55,12 +66,7 @@ export function EventHighlightsCard({ card }: { card: any }) {
           const video = safeUrl(e.video_url);
           return (
             <article className="sru-event" role="listitem" key={e.id}>
-              <div className="sru-event-img">
-                {img ? (
-                  <img src={img} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
-                       onError={(ev) => { (ev.currentTarget as HTMLImageElement).style.visibility = "hidden"; }} />
-                ) : null}
-              </div>
+              {img && <EventPhoto key={img} src={img} />}
               <div className="sru-event-body">
                 <h4 className="sru-event-title">{e.title}</h4>
                 {e.when && <div className="sru-event-when">{e.when}</div>}

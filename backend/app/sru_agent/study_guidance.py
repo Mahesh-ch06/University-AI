@@ -405,6 +405,41 @@ def read(message: str, state: dict, history: list, *, source: str) -> Guide | No
         return None
     area = state.get("study_focus") or ""
     q = _normalise(message)
+    # Resolve public choices emitted by this guide without invoking a model. Fee
+    # data still passes through the same contact check as typed estimates.
+    if source == "button":
+        if q in {"ac hostel fees", "non ac hostel fees", "hostel fees"}:
+            from .admission_answers import _room_lines
+            return Guide("hostel", Reply(_room_lines(q) + " Would you like to compare room facilities?",
+                         (_policy(),), chips=("Hostel facilities", "Hostel rules")))
+        if q == "mtech tuition":
+            fee = fees.calculate_fee("mtech")
+            if fee.get("status") == "ok":
+                return Guide("mtech", Reply(f"**M.Tech** tuition for the first year is **{fee['tuition_first_year']}** "
+                             f"({fee['academic_year']}) before scholarships. Mandatory charges and accommodation "
+                             "are separate.", (_policy(),), chips=("Eligibility criteria", "M.Tech placements")))
+        if q == "hostel rules":
+            from .campus_guide import residence_hours
+            hours = residence_hours("hostel curfew")
+            if hours:
+                return Guide("hostel", Reply(hours, (_HOSTEL,), chips=("Hostel facilities", "Mess timings")))
+        if q == "university bus routes":
+            from .focused_answers import _routes
+            return Guide("campus", _routes(overview=True))
+        if q == "campus directions":
+            from .focused_answers import _conversation_detail
+            if directions := _conversation_detail(q, ""):
+                return Guide("campus", directions)
+        if q == "explore other programmes":
+            return Guide("branches", Reply("Which level would you like to explore?",
+                         chips=("View UG programmes", "View PG programmes")))
+    if q == "bba branches":
+        return Guide("bba", Reply("SRU’s three-year **BBA** includes Finance, Operations, HR, Business Analytics "
+                     "and Marketing. Which area interests you?", (_CURRICULUM,), chips=_ELIGIBILITY))
+    if q == "ba courses":
+        return Guide("arts", Reply("We’re awaiting confirmation from SR University about the BA intake for "
+                     f"{fees.load_data()['academic_year']}. Would you like to explore other undergraduate courses?",
+                     (_policy(),), chips=("View UG programmes",)))
     if re.fullmatch(r"notfor[a-z]{2,30}givemefor(?:the)?cse", q.replace(" ", "")):
         return Guide("clarify", Reply("Which CSE programme do you mean?",
                      chips=("B.Tech CSE courses", "M.Tech CSE", "Part-time PhD")))
