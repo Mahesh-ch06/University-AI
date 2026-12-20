@@ -236,7 +236,7 @@ def classify_backlog_status(text: str) -> str:
 def _placement_detail(text: str, roman: str) -> Reply | None:
     """Distinguish campus placement/internship eligibility (CGPA, backlogs, arrears) from admission eligibility."""
     has_placement_ctx = bool(re.search(
-        r"\b(?:placements?|placments?|placed|campus\s+interviews?|interviews?|drives?|recruiters?|recruitment)\b",
+        r"\b(?:placements?|placments?|placed|campus\s+hiring|interviews?|drives?|recruiters?|recruitment)\b",
         text, re.I,
     ))
     has_internship_ctx = bool(re.search(r"\binternships?\b", text, re.I))

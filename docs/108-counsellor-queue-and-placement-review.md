@@ -67,3 +67,7 @@ A standalone typed request to book or schedule a campus visit shows the verified
 Use a disposable PostgreSQL and Redis instance, apply migrations, and run the backend test suite. The browser release suite uses a scripted model, loopback origins and an ephemeral admin key. It verifies the mobile placement journey and a consented callback through resolution. The production build lazy-loads the fee-plan renderer. Run the frontend lint, tests, build, browser suite and release suite after changes.
 
 After an authorised deployment, verify one consented callback and one declined offer using an approved test identity. Verify live wording in Hindi and Telugu with a native speaker. Admissions should review recurring university questions with the relevant departments before supplying dates, policy details or service commitments.
+
+### Mixed student questions
+
+Read school marks separately when the same message also mentions a recruiter cutoff, campus hiring or attendance. Asking about fees alongside a drive does not turn a recruitment score into a school result. A public highest-package employer question can include a year. Use the employer and package recorded for that year. A programme or unknown year must never inherit the overall high.

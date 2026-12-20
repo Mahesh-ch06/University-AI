@@ -5,7 +5,7 @@ name: Live model eval
 #
 # Secret: GEMINI_EVAL_API_KEY - a dedicated TESTING key (not the production key), with its own quota limits.
 # Pull requests from forks never receive secrets: this job does not run for them.
-# A run that is missing the key, or that stops on quota or the time limit, FAILS. It is never reported as passed.
+# No key means skipped. A quota stop or a timeout is incomplete and fails the check.
 #
 # Gate (evals/run_eval.py, Dec 2026 audit finding 12): a complete run passes only at or above the accepted baseline's
 # minimum pass rate in evals/baseline.json (PR subset: 86% = baseline 96% from run 20261130-0951-pr minus a 10-point
@@ -39,7 +39,13 @@ on:
     inputs:
       subset:
         description: "pr (50 questions) or all"
+        type: choice
+        options: [pr, all]
         default: "pr"
+      extended:
+        description: "Also require 150 metered visible student answers"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -55,6 +61,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       has_key: ${{ steps.k.outputs.has_key }}
+      extended: ${{ (github.event_name == 'pull_request' && contains(github.event.pull_request.title, '[extended QA]')) || inputs.extended == true }}
     steps:
       - id: k
         env:
@@ -65,18 +72,20 @@ jobs:
             echo "::notice::GEMINI_EVAL_API_KEY is not configured: the live model eval is SKIPPED (not run, not passed)."
           fi
 
-  live-eval:
-    name: Live model eval (golden subset)
+  golden:
+    name: Golden questions
+    outputs:
+      code: ${{ steps.eval.outputs.code }}
     needs: key-check
     # Without the dedicated testing key the eval is skipped (shown grey, never green). A quota stop still FAILS.
     if: needs.key-check.outputs.has_key == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 65
-    concurrency:
+    timeout-minutes: 40
+    concurrency: &testing-key
       group: live-eval-testing-key
       cancel-in-progress: false
 
-    services:
+    services: &eval-services
       postgres:
         image: postgres:16-alpine
         env:
@@ -100,7 +109,7 @@ jobs:
           --health-timeout 3s
           --health-retries 5
 
-    env:
+    env: &eval-env
       REDIS_URL: redis://localhost:6379/0
       ADMIN_API_KEY: ci-admin-key-not-for-production
       AUTO_CREATE_SCHEMA: "true"
@@ -111,7 +120,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Point the app at the throwaway CI database
+      - &database
+        name: Point the app at the throwaway CI database
         # Built at run time from the service container's settings, so no connection string with a password is
         # written in this file. The database exists only for this job.
         env:
@@ -121,51 +131,46 @@ jobs:
           echo "::add-mask::$pw"
           echo "DATABASE_URL=postgresql+asyncpg://${PGUSER}:${pw}@localhost:5433/university_ai" >> "$GITHUB_ENV"
 
-      - uses: actions/setup-python@v6
+      - &python
+        uses: actions/setup-python@v6
         with:
           python-version-file: ".python-version"
           cache: pip
           cache-dependency-path: backend/requirements.txt
 
-      - name: Install backend dependencies
+      - &dependencies
+        name: Install backend dependencies
         working-directory: backend
         run: pip install -r requirements.txt
 
-      - name: Bind one test credential
+      - &credential
+        name: Bind one test credential
         env:
           GEMINI_EVAL_API_KEY: ${{ secrets.GEMINI_EVAL_API_KEY }}
         run: python evals/prepare_live_key.py
 
-      - name: Initialize database schema
+      - &migrate
+        name: Initialize database schema
         working-directory: backend
         run: python -m alembic upgrade head
 
       - name: Run the golden subset on the real model
         id: eval
+        env:
+          SUBSET: ${{ inputs.subset || 'pr' }}
+          EXTENDED: ${{ needs.key-check.outputs.extended }}
         run: |
           set +e
-          extra=""
-          if [ -n "$EVAL_MIN_PASS" ]; then extra="--min-pass $EVAL_MIN_PASS"; fi
+          extra=()
+          if [ "$EXTENDED" = true ] && [ "$SUBSET" = pr ]; then EVAL_MIN_PASS=100; fi
+          if [ -n "$EVAL_MIN_PASS" ]; then extra=(--min-pass "$EVAL_MIN_PASS"); fi
           # -u and --line-buffered: each "[n/50] id: PASS (3.1s)" line shows in the log as soon as the item finishes.
           # timeout: 3 minutes after the eval's own limit, for a run whose event loop is blocked (exit 124, stack
           # printed); --kill-after in case it does not stop on SIGTERM.
           timeout --kill-after=30 $(( EVAL_MAX_MINUTES * 60 + 180 )) \
-            python -u evals/run_eval.py --subset "${{ github.event.inputs.subset || 'pr' }}" --pause 4 --model-pause 8 $extra 2>&1 \
+            python -u evals/run_eval.py --subset "$SUBSET" --pause 4 --model-pause 8 "${extra[@]}" 2>&1 \
             | grep --line-buffered -v -E "^(INFO|DEBUG)| INFO | DEBUG "
           code=${PIPESTATUS[0]}
-          echo "code=$code" >> "$GITHUB_OUTPUT"
-          exit $code
-
-      # Extended run is opt-in on internal PRs. Only metered visible Gemini answers count.
-      - name: Review at least 150 generated student answers
-        id: extended
-        if: ${{ !cancelled() && github.event_name == 'pull_request' && contains(github.event.pull_request.title, '[extended QA]') && (steps.eval.outputs.code == '0' || steps.eval.outputs.code == '1') }}
-        # The opt-in run can span several one-minute quota windows.
-        timeout-minutes: 55
-        run: |
-          set +e
-          python -u evals/extended_chat.py --pause 4 --model-pause 8 --max-minutes 50
-          code=$?
           echo "code=$code" >> "$GITHUB_OUTPUT"
           exit $code
 
@@ -192,24 +197,89 @@ jobs:
           PY
           fi
           case "${{ steps.eval.outputs.code }}" in
-            0) echo "Result: PASSED." >> "$GITHUB_STEP_SUMMARY" ;;
+            0) echo "Golden questions: PASSED." >> "$GITHUB_STEP_SUMMARY" ;;
             1) echo "Result: FAILED (below the baseline minimum, a wrong fee amount, or an unconsented action)." >> "$GITHUB_STEP_SUMMARY" ;;
             2) echo "Result: INCOMPLETE: the run stopped early (quota or the ${EVAL_MAX_MINUTES}-minute limit; the reason is above). Not passed." >> "$GITHUB_STEP_SUMMARY" ;;
             3) echo "Result: SKIPPED: no model key. Not passed." >> "$GITHUB_STEP_SUMMARY" ;;
             124|137) echo "Result: STUCK: the agent stopped responding (event loop blocked) and the run was stopped; the thread stacks at the end of the eval step's log show where. Not passed." >> "$GITHUB_STEP_SUMMARY" ;;
-          esac
-          case "${{ steps.extended.outputs.code }}" in
-            0) echo "Extended QA (150+ generated answers): PASSED." >> "$GITHUB_STEP_SUMMARY" ;;
-            1) echo "Extended QA (150+ generated answers): FAILED (answer quality check failed)." >> "$GITHUB_STEP_SUMMARY" ;;
-            2) echo "Extended QA (150+ generated answers): INCOMPLETE (provider quota, consecutive outage, unauthorized action, or time limit). Not passed." >> "$GITHUB_STEP_SUMMARY" ;;
-            "") ;;
-            *) echo "Extended QA (150+ generated answers): FAILED (exit ${{ steps.extended.outputs.code }})." >> "$GITHUB_STEP_SUMMARY" ;;
           esac
 
       - name: Keep the results
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: live-eval-results
+          name: live-eval-results-${{ github.run_attempt }}
           path: evals/results/
           retention-days: 14
+
+  # Re-running only failed jobs must not spend the successful golden job's daily quota again.
+  extended:
+    name: Extended review (150 generated answers)
+    needs: [key-check, golden]
+    if: ${{ !cancelled() && needs.key-check.outputs.extended == 'true' && (needs.golden.outputs.code == '0' || needs.golden.outputs.code == '1') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    concurrency: *testing-key
+    services: *eval-services
+    env: *eval-env
+    steps:
+      - uses: actions/checkout@v5
+      - *database
+      - *python
+      - *dependencies
+      - *credential
+      - *migrate
+      - name: Restore completed journeys from this run only
+        if: ${{ fromJSON(github.run_attempt) > 1 }}
+        uses: actions/download-artifact@v8
+        with:
+          pattern: extended-review-*
+          path: ${{ runner.temp }}/previous
+      - name: Review at least 150 generated student answers
+        id: extended
+        # The opt-in run can span several one-minute quota windows.
+        timeout-minutes: 55
+        run: |
+          set +e
+          python -u evals/extended_chat.py --pause 4 --model-pause 8 --max-minutes 50 --previous "$RUNNER_TEMP/previous"
+          code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          exit $code
+
+      - name: Extended summary
+        if: always()
+        run: |
+          if [ -f evals/results/progress.txt ]; then
+            cat evals/results/progress.txt >> "$GITHUB_STEP_SUMMARY"
+          fi
+          case "${{ steps.extended.outputs.code }}" in
+            0) echo "Extended QA (150+ generated answers): PASSED." >> "$GITHUB_STEP_SUMMARY" ;;
+            1) echo "Extended QA (150+ generated answers): FAILED (answer quality check failed)." >> "$GITHUB_STEP_SUMMARY" ;;
+            2) echo "Extended QA (150+ generated answers): INCOMPLETE (provider quota, consecutive outage, unauthorized action, or time limit). Not passed." >> "$GITHUB_STEP_SUMMARY" ;;
+            "") echo "Extended QA: INCOMPLETE (setup, timeout or missing result)." >> "$GITHUB_STEP_SUMMARY" ;;
+            *) echo "Extended QA (150+ generated answers): FAILED (exit ${{ steps.extended.outputs.code }})." >> "$GITHUB_STEP_SUMMARY" ;;
+          esac
+
+      - name: Keep this attempt's evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: extended-review-${{ github.run_attempt }}
+          path: evals/results/
+          retention-days: 14
+
+  live-eval:
+    name: Live model eval (golden subset)
+    needs: [key-check, golden, extended]
+    if: ${{ !cancelled() && needs.key-check.outputs.has_key == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every requested stage
+        env:
+          GOLDEN: ${{ needs.golden.result }}
+          REQUIRED: ${{ needs.key-check.outputs.extended }}
+          EXTENDED: ${{ needs.extended.result }}
+        run: |
+          echo "Golden $GOLDEN. Extended $EXTENDED (requested $REQUIRED)." | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$GOLDEN" = success
+          if [ "$REQUIRED" = true ]; then test "$EXTENDED" = success; fi

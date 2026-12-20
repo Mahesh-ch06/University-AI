@@ -74,6 +74,7 @@ async def test_catalogue_count_is_per_branch_and_excludes_iep(chat):
     "Is 65% enough for placements?",
     "Can I get placed with 65%?",
     "Can I apply for campus drives with 65%?",
+    "I have 65% in B.Tech. Can I apply for campus hiring?",
     "I have 65% in B.Tech CSE Quantum AI. Am I eligible for campus drives?",
 ])
 async def test_placement_percentage_does_not_seed_future_admission(chat, question):
@@ -89,16 +90,31 @@ async def test_placement_percentage_does_not_seed_future_admission(chat, questio
     "My CGPA is 7.5. What is the placement registration process?",
     "I got 650/1000. Which recruiters consider this?",
     "My CRT attendance is 67%. How do I register for the campus drive?",
+    "A recruiter has a 65% cutoff. What are the fees?",
+    "My CRT attendance is 65%. What are the scholarship options?",
+    "I got 650 marks in the recruitment test",
+    "I got 680 marks in my campus drive. Can I apply for a scholarship?",
+    "I have 65% in B.Tech. Can I get a job at SRU?",
 ])
 async def test_even_fallback_cannot_overwrite_prior_school_result(chat, question):
     from app.sru_agent import agent, memory, fee_intake
     saved = dict(percent=84, raw_marks=840, max_marks=1000, degree_percent=73)
     await memory.update_profile(chat.sid, **saved)
-    assert not saved.keys() & fee_intake.parse_details(question).keys()
+    assert not (saved.keys() | {"needs_marks_confirmation", "cgpa"}) & fee_intake.parse_details(question).keys()
     after = await agent._sync_marks(question, chat.sid, "chat", saved.copy(), {"active_program": "mca"})
     assert after == saved
     stored = await memory.get_profile(chat.sid)
     assert {k: stored.get(k) for k in saved} == saved
+
+
+@pytest.mark.parametrize("question", [
+    "The recruiter requires 70% but I scored 85.5% in Class 12 CBSE.",
+    "I scored 85.5% in 12th CBSE, but my CRT attendance is 65%.",
+    "My CRT attendance is 75% and I got 855/1000 in Intermediate.",
+])
+def test_mixed_scores_belong_to_their_own_question(question):
+    from app.sru_agent import fee_intake
+    assert fee_intake.parse_details(question)["percent"] == 85.5
 
 
 async def test_crt_and_classroom_attendance_are_different(chat):
@@ -127,6 +143,9 @@ async def test_highest_company_answer_without_prior_topic(chat, suffix):
     ("How many total job offers have been received by SR University students?", "1,300+"),
     ("How many companies recruit students from SR University?", "150+"),
     ("Which company offered the highest package at SRU?", "Microsoft"),
+    ("Which company offered the highest salary package at SR University?", "Microsoft"),
+    ("Which company offered the highest package at SRU in 2025?", "Amazon"),
+    ("How many companies recruited from SRU?", "150+"),
     ("Which company offered the highest package?", "Microsoft"),
     ("Total job offers", "1,300+"),
     ("What is the highest package at SRU?", "₹51 LPA"),
@@ -136,6 +155,12 @@ async def test_sru_stat_drops_previous_mba_prompt(chat, question, value):
     response = await chat(question, phone=False)
     assert value in response["answer"] and "MBA" not in response["answer"]
     assert not response["cards"]
+
+
+@pytest.mark.parametrize("scope", ["for Civil", "in 2030", "in 2024 and 2025", "for MBA in 2025"])
+def test_qualified_employer_question_cannot_receive_overall_high(scope):
+    text = f"Which company offered the highest salary package at SRU {scope}?"
+    assert placements.single_stat(text, "placements", structured=True) is None
 
 
 async def test_bca_question_with_preface_and_careers_button(chat):

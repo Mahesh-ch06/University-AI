@@ -2494,7 +2494,7 @@ def _understander(client=None):
         return None
 
     async def call(instructions: str, payload: str) -> str | None:
-        link = {"fixed": None, "models": [config.AGENT_UNDERSTAND_MODEL],
+        link = {"fixed": None, "models": [config.AGENT_UNDERSTAND_MODEL], "planning": True,
                 "model_idx": 0, "error_kind": None, "thinking": True, "thinking_level": "MINIMAL",
                 "deadline": time.monotonic() + config.AGENT_UNDERSTAND_TIMEOUT}
         if not config.GEMINI_API_KEY:

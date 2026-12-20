@@ -18,3 +18,14 @@ See `app/config.py`, `app/providers/factory.py`, `app/sru_agent/llm_loop.py`, `t
 The extended live evaluation waits for a temporary provider cooldown before sending the next synthetic turn. Daily quota exhaustion ends the run as incomplete. Busy notices, deterministic replies and planning calls cannot satisfy the 150 generated-answer minimum. The runner records the original turn, including its flags, without replaying that student's action.
 
 The golden CI run waits at least four seconds between questions and eight seconds per reported generation call, whichever is longer. This includes tool rounds and excludes waits from measured response latency. A quota stop reports a provider-declared daily limit, a local rate-limit cooldown or an unconfirmed busy reply. All three leave the run incomplete. No failed item is turned into a pass.
+
+## Recovering an interrupted live evaluation
+
+The workflow uses one dedicated testing credential. A pull request with `[extended QA]` in its title requires all 50 PR questions to pass, zero wrong fee amounts, zero unconsented actions and at least 150 qualifying extended answers. On a manual run, choose the PR subset and enable the extended review to run both stages. A manual golden-only run cannot establish extended coverage.
+
+1. Check the failed job summary. A daily quota stop returns exit code 2. Check remaining project capacity for generation and embeddings in Google AI Studio. Wait for the quota reset or arrange capacity with the project owner. Changing a production key on Render cannot restore the CI budget.
+2. Choose **Re-run failed jobs** on the same workflow run. A successful golden job remains complete. Both stages share a concurrency group so only one job uses the testing credential at a time.
+3. The extended job can restore completed synthetic conversations after a daily quota or time stop. It reads only that run's latest extended artifact and verifies the run ID, commit, target and exact question order. A partial conversation restarts in a new session. Its previous turns receive no credit. Missing evidence starts a new evaluation. Mismatched evidence fails closed. An unauthorized action, empty answer or failed content check cannot create a clean checkpoint.
+4. Inspect the current attempt's results and final check. Planning calls contribute to pacing but cannot qualify as answers. A busy reply, a scripted response or a planner result never earns credit. A new commit must run its own checks. The artifacts expire after 14 days.
+
+The old combined workflow on PR #181 predates recovery. Re-running that historical workflow uses its original definition.
