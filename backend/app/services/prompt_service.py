@@ -80,8 +80,8 @@ def fee_policy_block() -> str:
     lines.append(f"- Charges: enrolment {i(ch['enrollment_fee']['amount'])} (one time, Sem 1 of Year 1); other academic / "
                  f"university charges {i(ch['other_fee']['amount'])} (every year, Sem 1); examination fee "
                  f"{i(ch['exam_fee']['amount'])} every semester; specialisation fee {i(ch['specialization_fee']['amount'])}/yr "
-                 f"from Year 2 for those who take a specialisation; transportation (bus) {i(ch['bus']['amount'])}/yr "
-                 f"(optional, varies with distance). The fee card lists no application form fee and no Ph.D. fee: say the "
+                 f"from Year 2 for those who take a specialisation. {fees.transport_fee_notice()} "
+                 f"Never quote an amount for the bus or include it in fee totals or cards. The fee card lists no application form fee and no Ph.D. fee: say the "
                  f"Admissions Office confirms them.")
     h = fees.hostel_per_year()
     hostel = data.get("hostel", {})

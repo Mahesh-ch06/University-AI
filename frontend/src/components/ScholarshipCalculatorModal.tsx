@@ -412,7 +412,6 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
       `• Net tuition: ${inr(e.netSem)}/sem (${inr(e.netYear)}/year)`,
     ];
     lines.push(shownHostelLabel ? `• Hostel: ${shownHostelLabel}` : "• Hostel: none (day scholar)");
-    if (shown.includeBus) lines.push("• University bus: yes");
     lines.push(
       ...e.semesters.map((s) => `• Semester ${s.semester}: ${inr(s.total)}`),
       `• Total 1st year: ${inr(e.firstYearTotal)}`,
@@ -728,7 +727,7 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
                     className="hostel-checkbox"
                   />
                   <span className="hostel-toggle-text">
-                    <strong>Add university bus</strong> ({inr(charge("bus"))}/yr, optional)
+                    <strong>Interested in university bus</strong> (fee confirmed at admission)
                   </span>
                 </label>
               </div>

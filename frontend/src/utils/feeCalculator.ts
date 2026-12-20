@@ -48,7 +48,7 @@ export interface FeeProgram {
 
 export interface FeeCharge {
   label: string;
-  amount?: number;
+  amount?: number | null;
   non_ac?: number;
   ac?: number;
   kind: string;

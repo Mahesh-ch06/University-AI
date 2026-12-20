@@ -94,7 +94,7 @@ PG scholarships depend only on the percentage in the qualifying degree. The stan
 | Examination fee | ₹2,500 | Every semester |
 | Other academic / university charges | ₹15,000 | Every year, whole in Semester 1 (not split) |
 | Specialisation fee | ₹30,000 | Every year from Year 2, for those who take a specialisation; never in Year 1 |
-| Transportation fee (university bus) | ₹30,000 | Optional, per year; varies with distance; only if the student takes the bus |
+| Transportation fee (university bus) | To be confirmed | Optional; route-dependent, confirmed at admission; not included in fee estimates |
 
 Merit scholarships reduce tuition only; they never apply to these charges. There is no separate "admission fee".
 The 2027-28 fee card lists no application form fee and no Ph.D. fee; the Admissions Office confirms those.

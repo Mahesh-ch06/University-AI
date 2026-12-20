@@ -730,7 +730,12 @@ def special_concessions(category: str = "") -> dict:
 def charge_amount(key: str, variant: str | None = None) -> int:
     """One fee head from the fee card, e.g. charge_amount('other_fee') -> 15000."""
     c = load_data()["charges"][key]
-    return int(c[variant] if variant else c.get("amount", 0))
+    return int(c[variant] if variant else (c.get("amount") or 0))
+
+
+def transport_fee_notice() -> str:
+    """Transport is an optional service with a route-dependent fee, not a fee estimate item."""
+    return load_data()["transport_note"]
 
 
 def hostel_per_year() -> dict:
@@ -919,8 +924,7 @@ def fee_schedule(program_key: str, scholarship_percent: float = 0, *, hostel: st
         if spec_on and y >= charges["specialization_fee"].get("from_year", 2):
             put("specialization_fee", charges["specialization_fee"]["label"], charges["specialization_fee"]["amount"],
                 charges["specialization_fee"].get("semester", 1))
-        if transport:
-            put("bus", charges["bus"]["label"], charges["bus"]["amount"], rules.get("bus_semester", 1), "optional")
+        # Transport preference may be collected, but no unconfirmed bus amount is payable here.
         if hostel_fee:
             put("hostel", f"Hostel ({HOSTEL_LABELS.get(hostel, hostel)})", hostel_fee, rules.get("hostel_semester", 1),
                 "optional")
@@ -992,7 +996,7 @@ def calculate_fee(program: str, percent=None, board="state_board", eapcet_rank=N
     s1, s2 = y1["semesters"][0], y1["semesters"][1]
     has_hostel = any(i["key"] == "hostel" for i in s1["items"] + s2["items"])
     hostel_fee = hostel_per_year().get(hostel, 0) if has_hostel else 0
-    transport_fee = charge_amount("bus") if transport else 0
+    transport_fee = 0
     spec_applies = bool(specialization) and key in data.get("schedule", {}).get("specialization_fee_programs", [])
 
     def money_rows(sem):
@@ -1046,7 +1050,7 @@ def calculate_fee(program: str, percent=None, board="state_board", eapcet_rank=N
                                     for s in y["semesters"]],
                       "total": inr(y["total"])} for y in plan["years"]],
         "not_included": ["books and personal expenses"]
-        + ([] if transport_fee else ["bus (optional)"]) + ([] if has_hostel else ["hostel (optional)"]),
+        + ([] if has_hostel else ["hostel (optional)"]),
         "notes": [],
         "flags": verification_flags(key, percent, jee_percentile, ib_score, eapcet_rank)
         + list(plan.get("concession_flags") or [])

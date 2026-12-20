@@ -217,7 +217,7 @@ def _course_total(message: str, program: str | None = None) -> QuickAnswer | Non
         f"day scholar):\n\n{rows}\n\n**Course total: {r['full_course_total']}.** Tuition rises by "
         f"{r['yearly_increase']} a year; the other charges are paid each year, the examination fee every semester and "
         f"the enrolment fee once. "
-        f"Hostel and bus are optional extras, and a merit scholarship (up to 40%) lowers the tuition.",
+        f"Hostel is optional, and a merit scholarship (up to 40%) lowers the tuition.",
         ["Calculate my fee", "Scholarships", "Hostel fees"])
 
 
@@ -229,7 +229,7 @@ def _extra_charges(message: str) -> QuickAnswer:
         f"• **Every semester:** examination fee {fees.inr(ch['exam_fee']['amount'])}\n"
         f"• **Every year:** other academic / university charges {fees.inr(ch['other_fee']['amount'])}\n"
         f"• **From Year 2, if you take a specialisation:** specialisation fee {fees.inr(ch['specialization_fee']['amount'])} a year\n"
-        f"• **Optional:** university bus {fees.inr(ch['bus']['amount'])} a year (varies with distance); hostel by room "
+        "• **Optional:** hostel by room "
         f"type ({_hostel_rooms()} a year), plus hostel {_hostel_one_time()}, paid once\n\n"
         "Merit scholarships reduce tuition only, never these charges.",
         ["Calculate my fee", "Hostel fees", "Scholarships"])
@@ -243,15 +243,13 @@ def _deposit(message: str) -> QuickAnswer:
 
 
 def _transport(message: str) -> QuickAnswer:
-    """The bus fee as printed on the fee card, and only the transport details asked about (Dec 2026 beta audit:
+    """The unconfirmed bus charge, and only the transport details asked about (Dec 2026 beta audit:
     a bus question is a transport question, never a tuition card; the transport office, not the admissions line,
     confirms routes)."""
     from . import fact_service
-    d = _data()
     fact = fact_service.get_fact("fact.campus.transport")
     mail = ((fact.metadata or {}).get("contact_email") if fact else None) or "transport@sru.edu.in"
-    text = (f"The university bus is **{fees.inr(d['charges']['bus']['amount'])} a year** on the {config.ADMISSION_YEAR} fee "
-            "card. It’s optional. The transport office can confirm route-wise charges, "
+    text = (fees.transport_fee_notice() + " It’s optional. The transport office can confirm "
             f"routes and pickup points ({mail}).")
     return QuickAnswer(text, ["Bus routes and timings", "Calculate my fee"])
 
@@ -1076,13 +1074,12 @@ def _day_scholar(message: str) -> QuickAnswer | None:
     routes = " ".join(_lines("01_campus_life_and_facilities.md", "**Routes**")[:1])
     towns = _num(r"tri-cities \(([^)]+)\)", routes)
     more = _num(r"neighboring towns:\s*([^.]+)\.", routes)
-    bus = fees.charge_amount("bus")
-    if not (towns and bus):
+    if not towns:
         return None
     return QuickAnswer(
         "Yes, you can be a **day scholar**; the hostel is your choice. University buses run Monday to Friday across "
         f"the tri-cities ({towns})" + (f" and nearby towns like {more}" if more else "") +
-        f", for **{fees.inr(int(bus))} a year** on the {config.ADMISSION_YEAR} fee card (optional).",
+        ". " + fees.transport_fee_notice(),
         ["Transport", "Hostel life", "Hostel fees"])
 
 

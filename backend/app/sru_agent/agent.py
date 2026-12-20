@@ -2654,6 +2654,9 @@ async def _checked_chips(done: dict, message: str, session_id: str, conversation
             final, trail = suggestion_policy.vary_browsing(
                 list(final), message=message, state=state, options=options, cards=done.get("cards") or [],
                 answer=done.get("answer") or "")
+            visited = suggestion_policy.record_browse_visit(message, state)
+            if visited != (state.get("suggestion_visited") or []):
+                changes["suggestion_visited"] = visited
             if trail or state.get("suggestion_trail"):
                 changes["suggestion_trail"] = trail
         done["suggestions"] = list(final)
@@ -3356,7 +3359,8 @@ async def _run_turn(
             or (view and view.scenario) or conv_state.get("pending_action") or conv_state.get("confirm_lead")
             or conv_state.get("offer") or conv_state.get("fee_intake") or conv_state.get("fee_eval"))
             and re.fullmatch(r"(?:(?:can|could) you )?(?:please )?(?:calculate|estimate|check|work out) "
-                             r"my (?:merit )?scholarship(?: please)?[.?! ]*", message.strip(), re.I)
+                             r"my (?:merit )?scholarship(?: for [\w .&()+-]+)?(?: please)?[.?! ]*", message.strip(), re.I)
+            and (" for " not in message.casefold() or fees.find_program(message))
             and _starts_fee_evaluation(message, conv_state)):
         structured = "calculator_request"
     # An information chip should get the same contextual answer as typed text.
