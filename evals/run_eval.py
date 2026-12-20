@@ -631,6 +631,41 @@ def _print_gate(result: dict) -> None:
         print(f"  - {r}")
 
 
+def _golden_prefix(items: list[dict], scope: dict) -> list[dict]:
+    """Resume only consecutive finished items from an interrupted attempt of this Actions run."""
+    folder = os.getenv("GOLDEN_RESTORE_DIR")
+    if not folder or not scope["actions_run"] or not scope["actions_sha"]:
+        return []
+    attempt = int(os.getenv("GITHUB_RUN_ATTEMPT", "1"))
+    for previous in range(attempt - 1, 0, -1):
+        root = Path(folder) / f"live-eval-results-{previous}"
+        files = list(root.glob("*-pr.jsonl"))
+        if not files:
+            continue  # A runner may have stopped before creating a report.
+        if len(files) != 1:
+            raise ValueError("Ambiguous golden evaluation artifact")
+        records = [json.loads(line) for line in files[0].read_text(encoding="utf-8").splitlines()]
+        if not records:
+            return []
+        meta, end = records[0], records[-1]
+        if (meta.get("kind") != "meta" or any(meta.get(k) != v for k, v in scope.items())
+                or meta.get("attempt") != previous):
+            raise ValueError("Golden evaluation artifact does not match this workflow attempt")
+        if end.get("kind") != "meta" or end.get("status") not in ("incomplete_quota", "incomplete_time"):
+            return []  # A completed run is never a shortcut for a new review.
+        rows = records[1:-1]
+        if len(rows) >= len(items):
+            raise ValueError("Interrupted evaluation has no remaining items")
+        for row, item in zip(rows, items):
+            if (row.get("kind") != "result" or row.get("id") != item["id"]
+                    or row.get("category") != item["category"] or row.get("quota_stop")
+                    or row.get("user_turns") != (item.get("turns") or [item["question"]])
+                    or not row.get("turns") or row.get("score") != score(item, row)):
+                raise ValueError("Invalid golden evaluation prefix")
+        return rows  # Keep failed answers too. Never cherry-pick successful scores.
+    return []
+
+
 async def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--subset", choices=["pr", "all"], default="pr")
@@ -697,6 +732,19 @@ async def main() -> int:
                 else:
                     done_ids.add(rec["id"])
     items = load_golden(args.subset, args.ids, args.category)
+    scope = {"planned": len(items), "subset": args.subset,
+             "model": agent_config.AGENT_MODEL, "lite_model": agent_config.AGENT_LITE_MODEL,
+             "prompt_version": getattr(agent_prompt, "PROMPT_VERSION", None),
+             "actions_run": os.getenv("GITHUB_RUN_ID"), "actions_sha": os.getenv("GITHUB_SHA")}
+    prior = []
+    if (os.getenv("GOLDEN_RESTORE_DIR") and args.subset == "pr"
+            and not (args.resume or args.ids or args.category or args.judge or args.retry_errors)):
+        if path.exists():
+            raise ValueError("Golden evaluation needs a clean output directory")
+        prior = _golden_prefix(items, scope)
+        done_ids.update(row["id"] for row in prior)
+        if prior:
+            print(f"Restored {len(prior)} scored items from this run, including failed answers.", flush=True)
     todo = [i for i in items if i["id"] not in done_ids]
     rec, emb = ToolRecorder(), EmbedCounter()
     rec.install()
@@ -708,10 +756,12 @@ async def main() -> int:
         judge_client = genai.Client(api_key=require_gemini_key(app_main.settings.GEMINI_API_KEY))
     status = "complete"
     with path.open("a", encoding="utf-8") as out:
-        out.write(json.dumps({"kind": "meta", "run_id": run_id, "planned": len(items), "subset": args.subset,
-                              "model": agent_config.AGENT_MODEL, "lite_model": agent_config.AGENT_LITE_MODEL,
-                              "prompt_version": getattr(agent_prompt, "PROMPT_VERSION", None),
+        out.write(json.dumps({"kind": "meta", "run_id": run_id, **scope,
+                              "attempt": int(os.getenv("GITHUB_RUN_ATTEMPT", "1")),
                               "git_commit": _git_commit(), "started": datetime.now(timezone.utc).isoformat()}) + "\n")
+        for row in prior:
+            out.write(json.dumps(row, ensure_ascii=False) + "\n")
+        out.flush()
         busy_streak = 0
         started = time.monotonic()
         deadline = started + args.max_minutes * 60 if args.max_minutes else None

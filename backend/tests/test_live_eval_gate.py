@@ -314,3 +314,56 @@ def test_quota_stop_reports_confirmed_state_only(monkeypatch, remaining, daily, 
     monkeypatch.setattr(llm_loop._runtime, "cooldown_remaining", lambda: (remaining, daily))
     reason = ev.provider_stop_reason({"error": "busy_reply: synthetic-sensitive-value"})
     assert expected in reason and "sensitive-value" not in reason
+
+
+def _prior_attempt(monkeypatch, tmp_path, answers=GOOD, *, quota_on="salary"):
+    monkeypatch.setenv("GOLDEN_RESTORE_DIR", str(tmp_path))
+    monkeypatch.setenv("GITHUB_RUN_ID", "42")
+    monkeypatch.setenv("GITHUB_SHA", "abc123")
+    monkeypatch.setenv("GITHUB_RUN_ATTEMPT", "1")
+    directory = tmp_path / "live-eval-results-1"
+    code, summary, _ = _main(monkeypatch, directory, answers, quota_on=quota_on)
+    assert code == (2 if quota_on else 0)
+    monkeypatch.setenv("GITHUB_RUN_ATTEMPT", "2")
+    return next(directory.glob("*.jsonl"))
+
+
+def test_golden_retry_runs_only_the_unfinished_items(monkeypatch, tmp_path):
+    _prior_attempt(monkeypatch, tmp_path)
+    code, summary, calls = _main(monkeypatch, tmp_path / "second", GOOD)
+    assert code == 0 and calls == ["What is the VC's salary?"]
+    assert summary["items_scored"] == summary["items_planned"] == len(ITEMS)
+
+
+def test_golden_retry_keeps_quality_failures_and_handles_multiple_stops(monkeypatch, tmp_path):
+    wrong = {**GOOD, "What is on campus?": ("No idea.", [])}
+    _prior_attempt(monkeypatch, tmp_path, wrong)
+    code, partial, calls = _main(monkeypatch, tmp_path / "live-eval-results-2", GOOD, quota_on="salary")
+    assert code == 2 and len(calls) == 1 and partial["items_scored"] == 2
+    monkeypatch.setenv("GITHUB_RUN_ATTEMPT", "3")
+    code, summary, calls = _main(monkeypatch, tmp_path / "third", GOOD)
+    assert code == 1 and len(calls) == 1 and summary["pass_rate_all"] < 70
+
+
+@pytest.mark.parametrize("change", ["actions_run", "actions_sha", "attempt", "subset", "planned",
+                                     "model", "prompt_version", "duplicate", "question", "score"])
+def test_golden_retry_rejects_stale_or_inconsistent_artifacts(monkeypatch, tmp_path, change):
+    path = _prior_attempt(monkeypatch, tmp_path)
+    rows = [json.loads(line) for line in path.read_text().splitlines()]
+    if change == "duplicate":
+        rows[2] = rows[1]
+    elif change == "question":
+        rows[1]["user_turns"] = ["different question"]
+    elif change == "score":
+        rows[1]["score"]["passed"] = False
+    else:
+        rows[0][change] = "different"
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    with pytest.raises(ValueError, match="Golden evaluation|Invalid golden"):
+        _main(monkeypatch, tmp_path / "second", GOOD)
+
+
+def test_golden_retry_cannot_reuse_a_completed_attempt(monkeypatch, tmp_path):
+    _prior_attempt(monkeypatch, tmp_path, quota_on=None)
+    code, _, calls = _main(monkeypatch, tmp_path / "second", GOOD)
+    assert code == 0 and len(calls) == len(ITEMS)

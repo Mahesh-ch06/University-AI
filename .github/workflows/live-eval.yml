@@ -104,6 +104,7 @@ jobs:
       REDIS_URL: redis://localhost:6379/0
       ADMIN_API_KEY: ci-admin-key-not-for-production
       AUTO_CREATE_SCHEMA: "true"
+      APP_DEBUG: "false"  # suppress SQL parameters in CI
       EVAL_MIN_PASS: ${{ vars.EVAL_MIN_PASS }}
       # The eval stops itself here (INCOMPLETE, exit 2, results kept), well before timeout-minutes cancels the job.
       EVAL_MAX_MINUTES: "25"
@@ -119,6 +120,7 @@ jobs:
         run: |
           pw="$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' ${{ job.services.postgres.id }} | sed -n 's/^POSTGRES_PASSWORD=//p')"
           echo "::add-mask::$pw"
+          echo "GOLDEN_RESTORE_DIR=$RUNNER_TEMP/previous-golden" >> "$GITHUB_ENV"
           echo "DATABASE_URL=postgresql+asyncpg://${PGUSER}:${pw}@localhost:5433/university_ai" >> "$GITHUB_ENV"
 
       - uses: actions/setup-python@v6
@@ -139,6 +141,14 @@ jobs:
       - name: Initialize database schema
         working-directory: backend
         run: python -m alembic upgrade head
+
+      - name: Restore previous golden attempts from this workflow run only
+        if: ${{ fromJSON(github.run_attempt) > 1 }}
+        uses: actions/download-artifact@v8
+        with:
+          pattern: live-eval-results-*
+          path: ${{ runner.temp }}/previous-golden
+          merge-multiple: false
 
       - name: Run the golden subset on the real model
         id: eval
@@ -210,6 +220,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: live-eval-results
+          name: live-eval-results-${{ github.run_attempt }}
           path: evals/results/
           retention-days: 14
