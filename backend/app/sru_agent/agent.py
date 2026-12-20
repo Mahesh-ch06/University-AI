@@ -19,6 +19,7 @@ file if the model cannot be reached at all.
 import asyncio
 import json
 import contextvars
+import dataclasses
 import logging
 import re
 import time
@@ -2321,10 +2322,11 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                 # switching courses. Never act on a simulation or a pending confirmation.
                 blocked = view and (view.scenario or view.clarify or (view.aside and (
                     view.original_state.get("pending_action") or view.original_state.get("confirm_lead"))))
+                question = fee_lock.get("resumed_question") or message
                 if not direct and kwargs.get("require_contact_details") and not blocked:
                     update = await counsellor_updates.offer_for(
-                        ev, message, session_id, conv, unresolved=_TURN_GAP.get())
-                ev = await _checked_chips(ev, message, session_id, conv)
+                        ev, question, session_id, conv, unresolved=_TURN_GAP.get())
+                ev = await _checked_chips(ev, question, session_id, conv)
                 if update:
                     if not direct:
                         ev["_gap_topic"] = update.pop("gap_topic", None)
@@ -3038,6 +3040,11 @@ async def _run_turn(
             conv_state["gate_pending"] = None
             await memory.update_conversation_state(session_id, conversation_id, gate_pending=None, gate_asked=False)
 
+        # Both form replay and a typed number can resume the unanswered question.
+        # A different question after the form must keep its own subject.
+        if lock is not None and not locked and gate_pending and message == gate_pending:
+            lock["resumed_question"] = gate_pending
+
     # A question about the process is never consent, even with a complete profile.
     if source == "typed" and not form and details_forms.asks_about_callback(message):
         line = ("A callback is optional. You can ask for a counsellor update, check your contact "
@@ -3383,6 +3390,9 @@ async def _run_turn(
         structured = None
     model_first = structured is None
     turn = conversation.read(message, history)
+    if turn.repeat and not turn.refine and (_FEE_LOCK.get() or {}).get("resumed_question") == message:
+        # The previous reply only asked for a mobile number. Answer this first attempt normally.
+        turn = dataclasses.replace(turn, repeat=False)
     multiple = turn.multi or bool(compound.model_note(message))
     scoped_query = turn.search(lingo_normalize.understood(message))
     issue = guidance.concern(scoped_query)
