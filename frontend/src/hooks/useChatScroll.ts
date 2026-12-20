@@ -2,6 +2,10 @@ import { useLayoutEffect, useRef, useState, type UIEvent } from "react";
 
 type Position = "question" | "reading" | "latest";
 
+function sentQuestion(body: HTMLElement) {
+  return body.querySelector<HTMLElement>(".sru-turn-current > [data-role='user']");
+}
+
 function reduceMotion() {
   return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 }
@@ -49,9 +53,13 @@ export function useChatScroll(visible: boolean) {
   function handleBodyScroll(event: UIEvent<HTMLDivElement>) {
     const el = event.currentTarget;
     const top = el.scrollTop;
-    // Our own scroll events can be at the bottom while the answer is short. They must never opt into
-    // bottom-following. A scrollbar drag or keyboard navigation can still move away from this position.
-    if (position.current === "question" && (frame.current !== null || Math.abs(top - lastTop.current) < 2)) return;
+    // WebKit can adjust scrollTop as content reflows. While the question is visible, these events
+    // do not mean the reader chose Latest. Wheel, touch, pointer and key input release it explicitly.
+    if (position.current === "question") {
+      if (frame.current !== null || Math.abs(top - lastTop.current) < 2) return;
+      const question = sentQuestion(el);
+      if (question && question.getBoundingClientRect().bottom > el.getBoundingClientRect().top) return;
+    }
     const up = top < lastTop.current - 4;
     lastTop.current = top;
     const remaining = el.scrollHeight - el.clientHeight - top;
@@ -71,7 +79,7 @@ export function useChatScroll(visible: boolean) {
     if (!visible || !el) return;
 
     function questionTop(body: HTMLElement) {
-      const question = body.querySelector<HTMLElement>(".sru-turn-current > [data-role='user']");
+      const question = sentQuestion(body);
       if (!question) return body.scrollTop;
       return Math.max(0, body.scrollTop + question.getBoundingClientRect().top
         - body.getBoundingClientRect().top - parseFloat(getComputedStyle(body).paddingTop));
@@ -110,13 +118,13 @@ export function useChatScroll(visible: boolean) {
       }
     };
     // Each turn includes its cards and prompts. Observe rows, not every streamed Markdown change.
-    const sizes = new ResizeObserver(sync);
-    sizes.observe(el);
-    for (const child of el.children) sizes.observe(child);
+    const sizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(sync);
+    sizes?.observe(el);
+    for (const child of el.children) sizes?.observe(child);
     const rows = new MutationObserver((changes) => {
       for (const change of changes) {
-        for (const node of change.removedNodes) if (node instanceof Element) sizes.unobserve(node);
-        for (const node of change.addedNodes) if (node instanceof Element) sizes.observe(node);
+        for (const node of change.removedNodes) if (node instanceof Element) sizes?.unobserve(node);
+        for (const node of change.addedNodes) if (node instanceof Element) sizes?.observe(node);
       }
       sync();
     });
@@ -130,7 +138,7 @@ export function useChatScroll(visible: boolean) {
     el.addEventListener("pointerdown", stopMotion);
     el.addEventListener("keydown", onKey);
     return () => {
-      sizes.disconnect();
+      sizes?.disconnect();
       rows.disconnect();
       el.removeEventListener("wheel", stopMotion);
       el.removeEventListener("touchstart", stopMotion);

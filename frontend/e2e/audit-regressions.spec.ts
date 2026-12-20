@@ -253,6 +253,7 @@ test.describe("SRU Buddy Dec 2026 Audit Regressions", () => {
       await input.press("Enter");
       try {
         await expect(body.locator(".sru-thinking-bubble-row")).toBeVisible();
+        await question.evaluate(row => { row.dataset.waitingQuestion = "true"; });
         // Enough scroll range to align the question even before the first token.
         await expect.poll(offset).toBeLessThan(2);
       } finally {
@@ -260,6 +261,8 @@ test.describe("SRU Buddy Dec 2026 Audit Regressions", () => {
       }
       const chip = page.getByRole("button", { name: "Explore interview preparation" });
       await expect(chip).toBeInViewport();
+      // The server replaced the local ID. The same question should still be on screen.
+      await expect(question).toHaveAttribute("data-waiting-question", "true");
       await expect.poll(offset).toBeLessThan(2);
 
       // A late-loading poster makes the formerly short turn taller than the whole widget.
@@ -268,6 +271,9 @@ test.describe("SRU Buddy Dec 2026 Audit Regressions", () => {
         await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
       });
       expect(await offset()).toBeLessThan(2);
+      // A delayed change above the question should also preserve the reading position.
+      await body.locator('[data-role="assistant"]').first().evaluate(row => { row.style.paddingBottom = "68px"; });
+      await expect.poll(offset).toBeLessThan(2);
       await chip.click();
       await expect(question).toContainText("Explore interview preparation");
       await expect(body.getByText(/Interview preparation step 1 for this test/).first()).toBeVisible();

@@ -84,6 +84,9 @@ function ReplyBar({ preview, onJump, onCancel }: { preview: ReplyPreview; onJump
 const EDIT_BLOCKED_AFTER_ACTION =
   "This message sent a request to the admissions team, so it can't be edited. Please send a new message instead.";
 
+// A saved ID can arrive while the question is moving. Keep its DOM node and animation intact.
+type ChatMessage = MessageData & { renderKey?: string };
+
 type MessageAction = {
   /** the saved message this one replies to */
   replyTo?: string;
@@ -205,7 +208,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   }, [widgetInput]);
 
   // Chat message state
-  const [messages, setMessages] = useState<MessageData[]>(() => [getInitialWelcomeMessage(sessionId)]);
+  const [messages, setMessages] = useState<ChatMessage[]>(() => [getInitialWelcomeMessage(sessionId)]);
   const [showInlineLeadForm, setShowInlineLeadForm] = useState<boolean>(false);
   const [leadFormReason, setLeadFormReason] = useState<string | null>(null);
   // Only an explicit contact request can pause a question. The greeting is optional.
@@ -1138,6 +1141,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
               m.id === shownUserMsgId
                 ? {
                   ...m,
+                  renderKey: shownUserMsgId,
                   id: data.user_message_id as string,
                   source: meta.source || source,
                   edited: Boolean(meta.edited),
@@ -1390,7 +1394,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
 
   // Keep the answer, prompts and waiting indicator in the same turn as the question.
   // Only the last sent turn needs reading space. Old turns collapse to their natural height.
-  const turns: MessageData[][] = [[]];
+  const turns: ChatMessage[][] = [[]];
   for (const msg of visibleMessages) {
     if (msg.id === streamingMsgId && !(msg.content || "").trim()) continue;
     if (msg.role === "user" && turns[turns.length - 1].length) turns.push([]);
@@ -1458,10 +1462,10 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
         const last = i === turns.length - 1;
         const current = last && hasSentTurn && turn[0]?.role === "user";
         return (
-          <div key={turn[0]?.id || i} className={current ? "sru-turn sru-turn-current" : "sru-turn"}>
+          <div key={turn[0]?.renderKey || turn[0]?.id || i} className={current ? "sru-turn sru-turn-current" : "sru-turn"}>
             {turn.map((msg, index) => (
               <div
-                key={msg.id || index}
+                key={msg.renderKey || msg.id || index}
                 id={msg.id ? `sru-msg-${msg.id}` : undefined}
                 data-role={msg.role}
                 className={highlightMsgId === msg.id ? "msg-jump-highlight" : undefined}
