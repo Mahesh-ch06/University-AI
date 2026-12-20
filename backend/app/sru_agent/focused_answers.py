@@ -755,7 +755,9 @@ def _club_reply(text: str, previous: str, last_answer: str) -> Reply | None:
         names = [club for club in campus_life.CLUBS if f"**{club[1]}**" in context]
         if not names and re.search(r"\bclubs?\b", context, re.I):
             names = campus_life.find_clubs(context)
-        if len(names) == 1 and "can’t verify" not in context:
+        from .counsellor_updates import needs_update
+        pending_club = needs_update(context)
+        if len(names) == 1 and not pending_club:
             club = names[0]
             if joining:
                 return Reply(f"For the **{club[1]}**, ask Student Affairs for the coordinator’s contact. "
@@ -766,7 +768,7 @@ def _club_reply(text: str, previous: str, last_answer: str) -> Reply | None:
         if joining and re.search(r"\bclubs?\b", text):
             return Reply("Ask Student Affairs for the club coordinator’s contact. Check when the next meeting is "
                          "and whether you need to register. I don’t have a confirmed sign-up date.", _CLUB_SOURCE)
-        if "Architecture Club" in context and "can’t verify" in context:
+        if "Architecture Club" in context and pending_club:
             if joining:
                 return Reply("I can’t verify an Architecture Club sign-up. Ask Student Affairs whether a group is "
                              "active this semester and who coordinates it.", _CLUB_SOURCE)

@@ -98,7 +98,7 @@ def test_narrow_answer_limits_the_claim_and_does_not_repeat_the_overview(monkeyp
     passages = handbook_context._passage_block("Hostels", "04_hostels_example.md", "Gymnasium with fitness trainers")
     turns, fake = _chat(monkeypatch, [BARE, BARE], [GYM, "No, inside the building itself?"], passages)
     first, second = [t[-1]["answer"] for t in turns]
-    assert "trainers" in first and "can't confirm" in first
+    assert "trainers" in first and "We’re awaiting confirmation from SR University on whether" in first
     assert "girls" in second and "warden" in second and "trainers" not in second
     assert len(fake.asked) == 2
     assert "trainers" not in guidance.helpful_gap(GYM, "04_hostels_\n\n[other]\nGymnasium with fitness trainers")

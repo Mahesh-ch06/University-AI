@@ -81,7 +81,34 @@ _SOURCE_GAP = re.compile(
     r"(?:mein|me|lo) (?:nahi|ledu|levu)|(?:nahi|ledu|levu) (?:hai|andi))\b", re.I)
 
 
+# Preserve the actual question. A pending answer is not a submitted callback.
+_CONFIRMATION = re.compile(
+    r"(^|(?<=[.?!]) |\n|, but )(?:I|we) (?:still )?(?:can['’]t|cannot|couldn['’]t) (?:confirm|verify) "
+    r"(?!your (?:identity|password|OTP|request|booking|payment)\b)(?=\S)", re.I)
+
+
 def polish(text: str) -> str:
+    """Remove source excuses first so a polished gap never exposes a missing source."""
+    text = _clean_sources(text)
+
+    def pending(match: re.Match) -> str:
+        rest = text[match.end():match.end() + 48]
+        if re.match(r"that (?:the|this|you|we|it|your|a)\b", rest, re.I):
+            connector = ""
+        elif re.match(r"(?:whether|who|when|where|how|which|if|what)\b", rest, re.I):
+            connector = " on"
+        else:
+            connector = " about"
+        subject = "we’re" if match[1] == ", but " else "We’re"
+        return match[1] + subject + " awaiting confirmation from SR University" + connector + " "
+
+    text = _CONFIRMATION.sub(pending, text)
+    text = re.sub(r"(confirmation from SR University on (?:whether|which startups)) SR University ",
+                  r"\1 it ", text)
+    return re.sub(r"(awaiting confirmation from SR University[^!?\n]{0,180}?) yet(?=[.,])", r"\1", text)
+
+
+def _clean_sources(text: str) -> str:
     """Only replace the missing-source sentence. Keep grounded details, links and tables."""
     text = _GENERIC.sub(MISSING, text or "")
     if not (_SOURCE.search(text) or _FALSE_PROMISE.search(text) or _CONTACT_ASK.search(text)):
