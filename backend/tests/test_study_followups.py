@@ -170,7 +170,7 @@ def test_final_score_and_postgraduate_marks_still_have_distinct_thresholds():
 @pytest.mark.parametrize("button,expected", [
     ("Explore other programmes", "level"), ("Hostel rules", "roll call"), ("Campus directions", "Google Maps"),
     ("University bus routes", "Warangal"), ("M.Tech tuition", "₹1,00,000"), ("BBA branches", "Finance"),
-    ("BA courses", "confirmation"), ("Non-AC hostel fees", "Non-AC"), ("AC hostel fees", "AC"),
+    ("BA courses", "hasn’t confirmed"), ("Non-AC hostel fees", "Non-AC"), ("AC hostel fees", "AC"),
 ])
 async def test_direct_menu_options_resolve_without_model(chat, button, expected):
     result = await chat(button, source="button")

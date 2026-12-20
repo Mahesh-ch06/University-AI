@@ -13,7 +13,7 @@ Open **Follow-ups** in the staff dashboard. The queue shows the oldest open ques
 
 The dashboard records staff actions. It does not send email, initiate calls, forward a message to a department or promise a response time. Use the existing lead cancellation process if the student withdraws. Withdrawn requests disappear from all staff queue views on refresh. Reload before dialling if the page has been open for a while. Automatic refresh runs every minute.
 
-Each student sees a voluntary callback offer for a university detail awaiting confirmation. A new offer requests only missing name and mobile fields, uses a masked number and requires explicit submission. English, Hindi and Telugu have local form labels, errors and dismissal controls. Hindi and Telugu also support Latin script. Only a saved request receives confirmation.
+Each student sees a voluntary callback offer for a university detail that SR University hasn’t confirmed. The reply says so plainly (“SR University hasn’t confirmed …”) and never says “awaiting confirmation”: nothing reaches the university until staff forward the question (decision D1, 20 December 2026). A new offer requests only missing name and mobile fields, uses a masked number and requires explicit submission. English, Hindi and Telugu have local form labels, errors and dismissal controls. Hindi and Telugu also support Latin script. Only a saved request receives confirmation.
 
 ## API and storage
 

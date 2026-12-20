@@ -62,7 +62,7 @@ def _fee_value(message: str) -> QuickAnswer:
 
 def _scholarship_renewal(message: str) -> QuickAnswer:
     return QuickAnswer(
-        "We’re awaiting confirmation from SR University on whether you need a minimum CGPA to renew "
+        "SR University hasn’t confirmed whether you need a minimum CGPA to renew "
         "your scholarship. A counsellor can check the renewal rules for your programme and admission year.",
         ["Scholarship slabs", "Calculate my scholarship", "Talk to a counsellor"])
 

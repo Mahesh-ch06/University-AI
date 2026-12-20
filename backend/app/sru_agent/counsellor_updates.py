@@ -91,21 +91,10 @@ def polish(text: str) -> str:
     """Remove source excuses first so a polished gap never exposes a missing source."""
     text = _clean_sources(text)
 
-    def pending(match: re.Match) -> str:
-        rest = text[match.end():match.end() + 48]
-        if re.match(r"that (?:the|this|you|we|it|your|a)\b", rest, re.I):
-            connector = ""
-        elif re.match(r"(?:whether|who|when|where|how|which|if|what)\b", rest, re.I):
-            connector = " on"
-        else:
-            connector = " about"
-        subject = "we’re" if match[1] == ", but " else "We’re"
-        return match[1] + subject + " awaiting confirmation from SR University" + connector + " "
-
-    text = _CONFIRMATION.sub(pending, text)
-    text = re.sub(r"(confirmation from SR University on (?:whether|which startups)) SR University ",
-                  r"\1 it ", text)
-    return re.sub(r"(awaiting confirmation from SR University[^!?\n]{0,180}?) yet(?=[.,])", r"\1", text)
+    # Honest wording (decision D1): say plainly that the university has not confirmed the detail.
+    # "Awaiting confirmation" would imply a question was sent to the university, which it was not.
+    text = _CONFIRMATION.sub(lambda match: match[1] + "SR University hasn’t confirmed ", text)
+    return re.sub(r"(SR University hasn’t confirmed (?:whether|if|which startups)) SR University ", r"\1 it ", text)
 
 
 def _clean_sources(text: str) -> str:

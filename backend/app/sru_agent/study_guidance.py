@@ -29,6 +29,16 @@ class Guide:
     reply: Reply
 
 
+
+def _bba_branches() -> str:
+    """BBA options from the fee-policy programme list, so the reply cannot drift from the data."""
+    programs = fees.load_data()["programs"]
+    general, specialised = programs["bba"], programs["bba_specialised"]
+    areas = re.search(r"\(([^)]+)\)", specialised["name"])[1].split(", ")
+    listed = ", ".join(areas[:-1]) + " and " + areas[-1] if len(areas) > 1 else areas[0]
+    return (f"SRU offers the {general['duration_years']}-year **BBA** and a {specialised['duration_years']}-year "
+            f"**BBA with specialisations** in {listed}. Which area interests you?")
+
 def _policy() -> dict:
     policy = fees.load_data()
     return _source(policy["policy_id"], policy["source"])
@@ -434,11 +444,10 @@ def read(message: str, state: dict, history: list, *, source: str) -> Guide | No
             return Guide("branches", Reply("Which level would you like to explore?",
                          chips=("View UG programmes", "View PG programmes")))
     if q == "bba branches":
-        return Guide("bba", Reply("SRU’s three-year **BBA** includes Finance, Operations, HR, Business Analytics "
-                     "and Marketing. Which area interests you?", (_CURRICULUM,), chips=_ELIGIBILITY))
+        return Guide("bba", Reply(_bba_branches(), (_CURRICULUM,), chips=_ELIGIBILITY))
     if q == "ba courses":
-        return Guide("arts", Reply("We’re awaiting confirmation from SR University about the BA intake for "
-                     f"{fees.load_data()['academic_year']}. Would you like to explore other undergraduate courses?",
+        return Guide("arts", Reply("SR University hasn’t confirmed a BA intake for "
+                     f"{fees.load_data()['academic_year']} yet. Would you like to explore other undergraduate courses?",
                      (_policy(),), chips=("View UG programmes",)))
     if re.fullmatch(r"notfor[a-z]{2,30}givemefor(?:the)?cse", q.replace(" ", "")):
         return Guide("clarify", Reply("Which CSE programme do you mean?",
