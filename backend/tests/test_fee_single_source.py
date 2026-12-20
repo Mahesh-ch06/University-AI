@@ -40,7 +40,7 @@ def test_fee_file_matches_the_official_circular():
     ch = data["charges"]
     assert {k: ch[k]["amount"] for k in ("enrollment_fee", "other_fee", "exam_fee", "bus", "specialization_fee",
                                           "hostel_registration_fee", "caution_deposit")} == {
-        "enrollment_fee": 5000, "other_fee": 15000, "exam_fee": 2500, "bus": 30000, "specialization_fee": 30000,
+        "enrollment_fee": 5000, "other_fee": 15000, "exam_fee": 2500, "bus": None, "specialization_fee": 30000,
         "hostel_registration_fee": 5000, "caution_deposit": 5000}
     assert "application_fee" not in ch and "phd_fee" not in ch                       # not on the fee card
     assert (ch["electricity_deposit"]["non_ac"], ch["electricity_deposit"]["ac"]) == (5000, 10000)
@@ -126,7 +126,7 @@ def test_fee_cards_are_built_from_the_fee_file():
     data = fees.load_data()
     assert [i["amount"] for i in HOSTEL_FEE_CARD["items"][:5]] == [
         fees.inr(fees.hostel_per_year()[k]) for k in ("non_ac_4", "non_ac_3", "ac_4", "ac_3", "ac_2")]
-    assert TRANSPORT_FEE_CARD["items"][0]["amount"] == "₹30,000"
+    assert TRANSPORT_FEE_CARD["items"][0]["amount"] == "To be confirmed"
     amounts = [i["amount"] for i in ADMISSION_FEE_CARD["items"]]
     assert amounts == ["₹5,000"]                    # enrolment only: the fee card lists no application fee
     # figures that were in old hand-typed cards or on the earlier circular, but not on the current fee card

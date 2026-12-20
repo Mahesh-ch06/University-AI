@@ -46,6 +46,10 @@ _YES = re.compile(r"^\s*(?:yes|yeah|yep|yup|sure|ok(?:ay)?|please|go\s+ahead|of\
 _NO = re.compile(r"^\s*(?:no|nope|nah|none|not\s+(?:now|yet|interested|needed|required)|skip|later|n|ledu|vaddu|nahi|"
                  r"nahin)\b",
                  re.IGNORECASE)
+_PROOF_READY = re.compile(
+    r"^\s*i(?:\s+have|[’']ve(?: got)?)\s+(?:it|them|both(?: documents| certificates)?|"
+    r"(?:the |my )?(?:proof|documents?|certificates?))(?: ready)?[.! ]*$", re.I)
+
 # The "Special Consideration" tile (and the student asking for it). "What special category concessions are
 # there?" is an information question, answered with the concessions table, not an evaluation.
 _SPECIAL = re.compile(r"\bspecial\s+considerations?\b", re.IGNORECASE)
@@ -203,7 +207,7 @@ def plan_card(state: dict, profile: dict) -> dict:
     hostel = state.get("hostel")
     add("Hostel or day scholar", hostel is not None and (hostel != "none" or state.get("transport") is not None),
         (fees.HOSTEL_LABELS.get(hostel, "") if hostel not in (None, "none") else
-         ("day scholar" + (" + bus" if state.get("transport") else "")) if hostel == "none" else None),
+         "day scholar" if hostel == "none" else None),
         now=aw in ("hostel", "transport"))
     add("Your lowest fee", bool(state.get("final_shown")))
     if state.get("final_shown"):   # the student asked for the result early: open steps were skipped, not pending
@@ -384,12 +388,14 @@ def evaluate(state: dict, profile: dict) -> dict | None:
     if concs:
         rows.append({"item": f"Special consideration: {cons['category']}", "amount": "− " + cons["amount"],
                      "kind": "pending", "status": "pending"})
-    notes = {"enrollment_fee": "one time", "other_fee": "per year", "exam_fee": "every semester",
+    notes = {"enrollment_fee": "one time", "other_fee": "per year",
              "hostel_registration_fee": "one time", "electricity_deposit": "one time",
-             "caution_deposit": "one time, refundable", "bus": "optional"}
-    for item in base["semester_1"]["items"] + base["semester_2"]["items"]:
-        if item["kind"] != "tuition":
-            rows.append({"item": item["item"], "amount": item["amount"], "kind": "fee", "note": notes.get(item["key"])})
+             "caution_deposit": "one time, refundable"}
+    for semester in (1, 2):
+        for item in base[f"semester_{semester}"]["items"]:
+            if item["kind"] != "tuition":
+                note = f"Semester {semester}" if item["key"] == "exam_fee" else notes.get(item["key"])
+                rows.append({"item": item["item"], "amount": item["amount"], "kind": "fee", "note": note})
 
     pending = []
     if sch["status"] == "estimated":
@@ -546,10 +552,15 @@ def next_step(state: dict, profile: dict, lead: str = "", seed: str = "") -> dic
         return _ask(state, "program", lead + "Which programme should I work out the fee for?", PROGRAM_CHIPS)
     conc = state.get("concession")
     if conc and state.get("proof") is None:
-        return _ask(state, "proof",
-                    lead + f"Do you have the supporting document for **{conc['label']}** (a certificate or ID that "
-                           "proves it)? The Admissions Office checks it before the concession is approved.",
-                    ["Yes, I have it", "Not yet"])
+        selected = _selected_concessions(state)
+        if len(selected) > 1:
+            labels = " and ".join(f"**{c['label']}**" for c in selected)
+            question = (f"Do you have the supporting documents for both {labels}? "
+                        "The Admissions Office must verify each document before approval.")
+        else:
+            question = (f"Do you have the supporting document for **{conc['label']}** (a certificate or ID that "
+                        "proves it)? The Admissions Office checks it before the concession is approved.")
+        return _ask(state, "proof", lead + question, ["Yes, I have it", "Not yet"])
     if state.get("scholarship") is None:
         if has_marks(profile, program=program):
             state["scholarship"] = "yes"          # already evaluated from the marks given: reuse, never re-ask
@@ -565,10 +576,9 @@ def next_step(state: dict, profile: dict, lead: str = "", seed: str = "") -> dic
     if state.get("hostel") is None:
         return hostel_step(state, lead, seed)
     if state.get("hostel") == "none" and state.get("transport") is None:
-        bus = fees.inr(fees.charge_amount("bus"))
         return _ask(state, "transport",
-                    lead + f"Will you use the university bus? It's **{bus} a year** on the fee card.",
-                    ["Yes, add the bus", "No, I'll manage"])
+                    lead + "Will you use the university bus? " + fees.transport_fee_notice(),
+                    ["Yes, I'll use the bus", "No, I'll manage"])
     return final(state, profile, lead)
 
 
@@ -785,7 +795,9 @@ def scholarship_details(state: dict, profile: dict) -> dict:
 def _answering(state: dict, history_last: str | None) -> bool:
     """Is the student answering the question we asked last (not a question asked by something else since)?"""
     asked = state.get("asked_text")
-    return bool(asked) and bool(history_last) and asked in re.sub(r"\s+", " ", history_last)
+    def normal(value: str) -> str:
+        return re.sub(r"\s+", " ", re.sub(r"[*_`]", "", value or "")).strip().casefold()
+    return bool(asked) and bool(history_last) and normal(asked) in normal(history_last)
 
 
 def resolve_program(*candidates) -> str | None:
@@ -885,7 +897,9 @@ def _decide(message: str, state: dict | None, profile: dict, ctx: dict) -> dict 
 
         if len(picked_list) > 1:
             new_list = picked_list[:max_allowed]
-            st.update(concession=new_list[-1], concessions=new_list, concession_decided=True, proof=None)
+            same_selection = {c["key"] for c in existing} == {c["key"] for c in new_list}
+            st.update(concession=new_list[-1], concessions=new_list, concession_decided=True,
+                      proof=st.get("proof") if same_selection else None)
             names = " and ".join(f"**{c['label']}** ({fees.inr(c['amount'])}/yr)" for c in new_list)
             extra = ("" if len(picked_list) <= max_allowed else
                      f" ({one_only[0].upper() + one_only[1:]}.)" if max_allowed == 1
@@ -1073,7 +1087,7 @@ def _decide(message: str, state: dict | None, profile: dict, ctx: dict) -> dict 
             st.update(concession_decided=True)
             return final(st, profile)
     elif aw == "proof" and answering:
-        if _YES.match(msg):
+        if _YES.match(msg) or _PROOF_READY.match(msg):
             st["proof"] = "ready"
             return next_step(st, profile, "Great — keep it ready for the Admissions Office.", seed)
         if _NO.match(msg):
@@ -1087,10 +1101,20 @@ def _decide(message: str, state: dict | None, profile: dict, ctx: dict) -> dict 
         if _NO.match(msg):
             st["scholarship"] = "no"
             return next_step(st, profile, "Okay, I'll leave the scholarship out.", seed)
+    elif aw == "hostel" and answering:
+        # Only a short answer decides this step. "Please call me" and other
+        # side requests must reach their own handler, even after a room prompt.
+        reply = re.sub(r"[, ]+(?:please|thanks|thank you)$", "", msg.strip(" .,!"), flags=re.I)
+        if _NO.fullmatch(reply):
+            st["hostel"] = "none"
+            return next_step(st, profile, "Okay, no hostel.", seed)
+        if _YES.fullmatch(reply):
+            return _ask(st, "hostel", "Which room would you prefer? These annual fees include meals.",
+                        _hostel_chips() + [NO_HOSTEL])
     elif aw == "transport" and answering:
         if _YES.match(msg):
             st["transport"] = True
-            return next_step(st, profile, "Added the university bus.", seed)
+            return next_step(st, profile, "", seed)
         if _NO.match(msg):
             st["transport"] = False
             return next_step(st, profile, "", seed)

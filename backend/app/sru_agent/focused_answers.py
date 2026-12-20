@@ -868,10 +868,9 @@ def _conversation_detail(text: str, previous: str) -> Reply | None:
         if (policy.get("verified") and not any("library" in k for k in charges)
                 and charges.get("exam_fee", {}).get("kind") == "per_semester"
                 and charges.get("bus", {}).get("kind") == "yearly" and charges["bus"].get("optional")):
-            return Reply(f"The **{policy['academic_year']}** fee card lists exams and transport separately from tuition.\n\n"
+            return Reply(f"For **{policy['academic_year']}**, exam fees and optional transport are separate from tuition.\n\n"
                          f"- **Exams:** {fees.inr(fees.charge_amount('exam_fee'))} per semester.\n"
-                         f"- **University bus:** {fees.inr(fees.charge_amount('bus'))} per year if you opt in. "
-                         "The amount can vary by distance.\n"
+                         f"- **University bus:** {fees.transport_fee_notice()}\n"
                          "- **Library:** No separate library charge is itemised on this card.",
                          (_source(policy["policy_id"], policy["source"]),))
     return None

@@ -86,7 +86,7 @@ for (const vp of [
     await expect(tuition.getByText("Academic year 2027-28")).toBeVisible();
     await expect(tuition.locator(".fp-stage-amount")).toHaveText("₹1,27,500");
     await expect(tuition.locator("s")).toHaveText("₹1,70,000");                 // the standard tuition, struck
-    await expect(tuition.getByText("Scholarships and concessions included")).toBeVisible();
+    await expect(tuition.getByText("Merit scholarship included")).toBeVisible();
     await expect(tuition.getByText("Other mandatory charges are additional.")).toBeVisible();
     await expect(tuition.getByText("Subject to university verification.")).toBeVisible();
     await expect(tuition.getByText(/total|%|save/i)).toHaveCount(0);           // no totals, percentages or savings
@@ -157,7 +157,7 @@ test("an estimated scholarship and a pending concession are noted, never deducte
   const tuition = page.locator(".fp-stage--tuition");
   await expect(tuition.locator(".fp-stage-amount")).toHaveText("₹1,70,000");
   await expect(tuition.locator("s")).toHaveCount(0);                            // nothing struck: nothing deducted
-  await expect(tuition.getByText("Scholarships and concessions included")).toHaveCount(0);
+  await expect(tuition.getByText("Merit scholarship included")).toHaveCount(0);
   await expect(tuition.getByText(/scholarship is an estimate until your final marksheet/)).toBeVisible();
   await expect(tuition.getByText(/special concession is pending verification/)).toBeVisible();
   if (SHOTS) await tuition.screenshot({ path: `${SHOTS}/fee-stage1-pending.png` });

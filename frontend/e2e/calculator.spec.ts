@@ -92,7 +92,9 @@ test("hostel: the total and the WhatsApp message are the engine's answer for tha
   await openCalculator(page);
   await scoreInput(page).fill("12th 92%");
   await expect(total(page)).toHaveText(DAY);
+  await expect(page.locator(".calc-breakdown-card")).not.toContainText(/\bbus\b|transportation/i);
   let text = await shareText(page);
+  expect(text).not.toMatch(/\bbus\b|transportation/i);
   expect(text).toContain("Merit scholarship: 30%");
   expect(text).toContain("Hostel: none (day scholar)");
   expect(text).toContain(`Total 1st year: ${DAY}`);
@@ -102,6 +104,7 @@ test("hostel: the total and the WhatsApp message are the engine's answer for tha
   await expect(total(page)).toHaveText(NON_AC_4);
   text = await shareText(page);
   expect(text).toContain("Hostel: Non-AC, 4-sharing");
+  expect(text).not.toMatch(/\bbus\b|transportation/i);
   expect(text).toContain(`Total 1st year: ${NON_AC_4}`);
   expect(text).not.toContain(DAY);
 });
@@ -154,6 +157,7 @@ test("failed answer: says so, nothing is shared, Retry gets the engine's total",
   expect(calls.filter((h) => h === "non_ac_4")).toHaveLength(2);
   const text = await shareText(page);
   expect(text).toContain("Hostel: Non-AC, 4-sharing");
+  expect(text).not.toMatch(/\bbus\b|transportation/i);
   expect(text).toContain(`Total 1st year: ${NON_AC_4}`);
 });
 

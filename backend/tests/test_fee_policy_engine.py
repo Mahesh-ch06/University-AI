@@ -173,14 +173,14 @@ def test_optional_charges_only_when_chosen_and_no_scholarship_on_them():
     assert not any(i["kind"] == "optional" for y in base["schedule"] for s in y["semesters"] for i in s["items"])
     both = fees.calculate_fee("btech_cse", percent=98, hostel="non_ac_4", transport=True)
     s1 = {i["key"]: i["amount"] for i in both["semester_1"]["items"]}
-    assert s1["hostel"] == "₹1,20,000" and s1["bus"] == "₹30,000" and s1["electricity_deposit"] == "₹5,000"
+    assert s1["hostel"] == "₹1,20,000" and "bus" not in s1 and s1["electricity_deposit"] == "₹5,000"
     assert s1["hostel_registration_fee"] == "₹5,000" and s1["caution_deposit"] == "₹5,000"
     assert _num(both["first_year_total_payable"]) - _num(base["first_year_total_payable"]) == \
-        120000 + 30000 + 5000 + 5000 + 5000
-    # deposits and registration are one-time; hostel and bus recur each year (no scholarship on charges)
+        120000 + 5000 + 5000 + 5000
+    # deposits and registration are one-time; hostel recurs each year; transport is not in the estimate (no scholarship on charges)
     y2 = {i["key"]: i["amount"] for i in both["schedule"][1]["semesters"][0]["items"]}
     assert "electricity_deposit" not in y2 and "caution_deposit" not in y2 and "hostel_registration_fee" not in y2
-    assert y2["hostel"] == "₹1,20,000" and y2["bus"] == "₹30,000"
+    assert y2["hostel"] == "₹1,20,000" and "bus" not in y2
     ac = fees.calculate_fee("btech_cse", hostel="ac_3")
     assert {i["key"]: i["amount"] for i in ac["semester_1"]["items"]}["electricity_deposit"] == "₹10,000"
 

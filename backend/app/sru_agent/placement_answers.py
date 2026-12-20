@@ -305,6 +305,7 @@ def read(message: str, state: dict) -> Answer | None:
             return Answer(Reply(policy[0] + "\n\n" + placements.PREP_QUESTION,
                                 (_source(placements._POLICY, "Placement coordination at SRU"),),
                                 chips=(TRAINING, "Internships", STREAMS)))
+    text = re.sub(r"\bcspp\b", "cssp", text)  # Common transposition of the placement centre acronym.
     text = re.sub(r"^(?:center|centre) for student services and placements(?: cssp)?$", "cssp", text)
     if answer := _incubator(text, topic == "srix") or _training(text, topic in {"cssp", "placements"}):
         return answer

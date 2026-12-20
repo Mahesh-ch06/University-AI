@@ -4,12 +4,11 @@ Validates:
 1. "Any exact fee other than sem fee" does NOT trigger scholarship board intake or hostel keywords.
 2. _contextual_query cleanly separates "exact" from hostel "ac" via word boundaries.
 3. fee_intake.decide returns None for queries asking about fees other than tuition/semester fee.
-4. OTHER_FEES_CARD contains the 5 components of the 12 Dec 2026 fee card and their exact amounts:
+4. OTHER_FEES_CARD contains the 4 components of the 12 Dec 2026 fee card and their exact amounts:
    - Enrolment Fee: ₹5,000 (one-time)
    - Examination Fee: ₹2,500 (every semester)
    - Other Academic / University Charges: ₹15,000 (a year)
    - Specialisation Fee: ₹30,000 (a year, from Year 2)
-   - Transportation Fee: ₹30,000 (a year, optional)
    The card lists no application fee and no Ph.D. fee.
 5. card_service.generate_cards returns OTHER_FEES_CARD for other-fee queries.
 6. classify_agent_intent correctly maps other fee questions to OTHER_FEES_QUERY while preserving standard queries.
@@ -22,14 +21,14 @@ from app.sru_agent import agent, fee_intake, intents, responses
 
 
 def test_other_fees_card_contents_and_amounts():
-    """Verify OTHER_FEES_CARD has the fee card's five heads and exact amounts."""
+    """Verify OTHER_FEES_CARD has the fee card's four heads and exact amounts."""
     items = OTHER_FEES_CARD["items"]
-    assert len(items) == 5
+    assert len(items) == 4
 
     heads_and_amounts = {item["category"]: item["amount"] for item in items}
     assert heads_and_amounts == {
         "Enrolment Fee": "₹5,000", "Examination Fee": "₹2,500", "Other Academic / University Charges": "₹15,000",
-        "Specialisation Fee": "₹30,000", "Transportation Fee": "₹30,000"}
+        "Specialisation Fee": "₹30,000"}
     assert not any(k in str(OTHER_FEES_CARD) for k in ("Application", "PhD", "₹1,100", "₹70,000"))
     assert "caution deposit ₹5,000" in OTHER_FEES_CARD["scholarship_note"]
 

@@ -587,7 +587,6 @@ def build_detailed_fee_card(prog: dict, school: dict, year: str, spec: str | Non
         "course_total": plan["course_total"],
         "formatted_course_total": fees.inr(plan["course_total"]) if plan["course_total"] else None,
         "specialization_fee": fees.inr(ch["specialization_fee"]["amount"]) if key in data.get("schedule", {}).get("specialization_fee_programs", []) else None,
-        "formatted_transport": fees.inr(ch["bus"]["amount"]),
         "hostel_options": [
             {"type": fees.HOSTEL_LABELS[k], "fee": v, "formatted": fees.inr(v)} for k, v in hostel.items()
         ],
@@ -623,7 +622,7 @@ def fee_summary_text(fee_card: dict, lead: str, closing: str) -> str:
              f"• **First year:** {fee_card['formatted_first_year_total']}"]
     if fee_card.get("formatted_course_total"):
         lines.append(f"• **Full course ({fee_card['duration_years']} years):** {fee_card['formatted_course_total']}")
-    lines += [f"• **Optional:** bus {fee_card['formatted_transport']} a year; hostel by room type", "",
+    lines += ["• **Optional:** hostel by room type", "",
               "This is the standard fee before any merit scholarship. " + closing]
     return "\n".join(lines)
 

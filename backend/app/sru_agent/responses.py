@@ -66,7 +66,7 @@ def _programme_fee_text(key: str, heading: str, intro: str) -> str:
             f"Annual tuition **{_fees.inr(p['tuition_per_year'])}** (standard fee, minimum {p['min_percent']:g}% in "
             f"Intermediate), rising by {_fees.inr(p['yearly_increase'])} each year.\n\n"
             f"{_sem_table(key)}\n\n#### 🎓 Merit scholarships (tuition only)\n{_slab_lines(key)}\n\n"
-            "Scholarships never reduce the other charges. Hostel and bus are optional and added only if you choose them.")
+            "Scholarships never reduce the other charges. Hostel charges are included only if you choose a room.")
 
 
 def _group_fee_text(heading: str, intro: str, rows: list[tuple[str, str]], extra: str = "") -> str:
@@ -157,7 +157,7 @@ def _other_fees_text() -> str:
             f"| **Examination Fee** | **{i(ch['exam_fee']['amount'])}** | Every semester |\n"
             f"| **Other Academic / University Charges** | **{i(ch['other_fee']['amount'])}** | Every year |\n"
             f"| **Specialisation Fee** | **{i(ch['specialization_fee']['amount'])}** | Every year from Year 2, for those who take a specialisation |\n"
-            f"| **Transportation Fee** | **{i(ch['bus']['amount'])}** | Every year, only if you take the bus (varies with distance) |\n\n"
+            "\n"
             f"• **Hostel (optional):** by room type, plus {_hostel_one_time_text()}, paid once.\n\n"
             "Merit scholarships reduce tuition only, never these charges.")
 
