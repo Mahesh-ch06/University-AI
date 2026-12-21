@@ -1,6 +1,6 @@
 # SRU Buddy evidence for the 2026–27 placement brochure
 
-Buddy uses the supplied text extract of `SRU_PLACEMENTS 2026-2027.pdf`. Page numbers refer to the extract. The original PDF was unavailable for a visual check. The accompanying conversation identified student questions. The knowledge base excludes the conversation, student details and personal contact information.
+Buddy uses the supplied text extract of `SRU_PLACEMENTS 2026-2027.pdf`. Page numbers refer to the extract. The original PDF was unavailable for a visual check. The accompanying conversation identified student questions. The knowledge base excludes private conversations and personal contact information. Named examples come from publicly featured placements.
 
 ## How the sources are used
 
@@ -12,7 +12,17 @@ Buddy uses the supplied text extract of `SRU_PLACEMENTS 2026-2027.pdf`. Page num
 | Page 4 | CSSP technical, corporate and soft skills, plus the Microsoft AI and ML collaboration | Keep general preparation separate from a degree curriculum or a guaranteed opportunity. |
 | Pages 5–8 | Seven recruiter lists, ten academic tables | Use the shared MBA/BBA list as written. CSE examples cannot establish MCA or M.Tech recruiters. No separate count was given for Agriculture or the combined business list. |
 
-The page 2 extract reverses the Microsoft and Amazon student associations in the current career policy, differs on the ServiceNow example and contains inconsistent or ambiguous secondary offer entries. The verified placement record and `05_career_and_placement_policy.md` retain precedence. The malformed placement email, personal mobile number and unclear scheme names are excluded. Check the original artwork with CSSP before changing any of those details.
+The earlier extract mixed student and company labels. The 21 December update agrees with the Amazon example and clarifies several recruiter names. Where the material differs, the dated package series and career policy remain authoritative. SRU’s [CSE page](https://sru.edu.in/programs/cse-btech-computer-science/) also shows ₹49.3 LPA for Md. Akramuddin. The shared success stories alone cannot establish a branch maximum. Use the [placement office email](https://sru.edu.in/placements/) on request. The personal mobile number stays out of chat.
+
+## Branch replies from 21 December 2026
+
+- A typed question such as “CSE placements”, the branch picker and the Placements action on a programme use the same summary. Repeating it adds another example where available and keeps the package figures visible. Accepting the recruiter invitation shows all employers named for that branch.
+- Show the 2026 CSE batch's Amazon example independently from the total job offers, university high and latest annual high. Read the last two from the active placement fact. The December range applies across engineering. The 2026 CS & AI internship count covers the school. Keep internship stipends in monthly units.
+- Preserve the scope and date of the October school averages. The ECE example and career policy show a higher Flipkart offer than the October presentation. The MBA and BBA recruiter list and package figures cover the school. A programme without its own list cannot inherit CSE recruiters.
+- The updated brochure includes Kencha Bhavana, Suraram Hari Charan and Mandala Harshini. Branch attribution for Hari Charan comes from the career policy. The updated ECE example agrees with the [SRU student highlights](https://sru.edu.in/programs/ece-bachelor-of-artificial-intelligence-and-machine-learning/). Leave conflicting names, offers and batch assignments out of the branch examples.
+- Ask for “Full placement” or “Student profile by marks” to see the matching academic profile. A request for the average of CSE alone still needs separate confirmation. The public overview requires no phone number.
+
+Run the placement, companion, widget follow-up, student continuation and suggestion rotation tests from the backend directory.
 
 The score tables retain the printed labels, including the different MBA and BBA sequences. The source gives no key to the stages of the three-part percentages. Groups overlap. They cannot be summed, treated as hires, or used to infer drive eligibility, admission rules or placement rates. The repeated ECE table appears once. CSE and ECE each have their own AI and ML row. Only CSE has a published total row.
 
