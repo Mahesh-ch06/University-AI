@@ -17,8 +17,12 @@ export const WIDGET_TEXT_ONLY = new Set([
   "programs_offered", // renders nothing on any surface
 ]);
 
+/** True only inside the embeddable widget. The full-page chat (srubuddy.in, docs/112) borrows the widget's look
+ * (data-surface="widget") but, like the full website before it, keeps every card: data-layout="page". */
 export function isWidgetSurface(): boolean {
-  return typeof document !== "undefined" && document.documentElement?.dataset?.surface === "widget";
+  if (typeof document === "undefined") return false;
+  const ds = document.documentElement?.dataset;
+  return ds?.surface === "widget" && ds?.layout !== "page";
 }
 
 const cell = (v: unknown) =>

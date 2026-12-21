@@ -1,7 +1,7 @@
 import React, { lazy, Suspense, useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useChatScroll } from "../hooks/useChatScroll";
 import { ChatAdStrip } from "../components/CampusCards";
-import { CAMPUS_ACCOUNTS } from "../config/university";
+import { UNIVERSITY_CONFIG } from "../config/university";
 import MessageBubble from "../components/MessageBubble";
 import ChatLeadForm from "../components/ChatLeadForm";
 import WelcomeBackPanel, { type WelcomeBackStatus } from "../components/WelcomeBackPanel";
@@ -18,7 +18,7 @@ import {
   type ReplyPreview,
   WELCOME_MESSAGE_ID,
 } from "../utils/messageActions";
-import { CalculatorIcon } from "../components/Icons";
+import { CalculatorIcon, CheckIcon, CloseIcon, FileTextIcon, MessageSquareIcon, PhoneIcon, SettingsIcon, ShareIcon } from "../components/Icons";
 import { getSessionId, startFreshSession } from "../hooks/useSession";
 import { applicationPreviewEnabled, loadPreviewApplication, offerDismissed, resetApplicationPreview } from "../config/applicationPreview";
 import { applyServerProfile, cleanPhone, forgetStudentDetails, keepContactOnly, readStudentDetails, saveStudentDetails, syncStudentDetails } from "../utils/studentProfile";
@@ -132,6 +132,28 @@ function getInitialWelcomeMessage(seed: string = ""): MessageData {
   };
 }
 
+/** Icons used only by the full-page layout. */
+const NewChatIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 20h9" />
+    <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+  </svg>
+);
+const MenuIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+    <line x1="4" y1="7" x2="20" y2="7" />
+    <line x1="4" y1="12" x2="20" y2="12" />
+    <line x1="4" y1="17" x2="14" y2="17" />
+  </svg>
+);
+const ExternalLinkIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+    <polyline points="15 3 21 3 21 9" />
+    <line x1="10" y1="14" x2="21" y2="3" />
+  </svg>
+);
+
 const MESSAGE_RENDER_WINDOW = 60;
 // Minutes without a message after which a returning student is asked "continue or start new". The server
 // sends the value with /recovery-context (RECOVERY_RESUME_AFTER_MINUTES); this is only the fallback.
@@ -184,12 +206,26 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   // Read by callbacks created before a re-render (e.g. a question sent right after "Start a new chat").
   const sessionIdRef = useRef(sessionId);
 
-  // Widget visibility state: closed by default so floating bubble is visible, clicks open it
-  const [isWidgetOpen, setIsWidgetOpen] = useState(false);
-  const [isMinimized, setIsMinimized] = useState(false);
+  // Full page (srubuddy.in): the side menu, opened from the top bar on phones and small tablets
+  const [isNavOpen, setIsNavOpen] = useState(false);
+  const navCloseRef = useRef<HTMLButtonElement | null>(null);
+  const navMenuBtnRef = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (!isNavOpen) return;
+    navCloseRef.current?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") dismissNav();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isNavOpen]);
+  // Closing the drawer without choosing anything (Escape, the close button, the scrim) returns focus to the menu button.
+  function dismissNav() {
+    setIsNavOpen(false);
+    navMenuBtnRef.current?.focus({ preventScroll: true });
+  }
 
   // Queries
-  const [dockQuery, setDockQuery] = useState("");
   const [widgetInput, setWidgetInput] = useState("");
   const widgetTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const portalTextareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -275,7 +311,6 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
               setMessages(conv.messages);
               setActiveConvId(urlConvId);
               activeConvIdRef.current = urlConvId;
-              setIsWidgetOpen(true);
             }
           })
           .catch((err) => {
@@ -367,7 +402,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   const [isCalculatorOpen, setIsCalculatorOpen] = useState(false);
 
   const { messagesAreaRef, handleBodyScroll, showJumpToLatest, scrollToLatest, beginTurn,
-    hasSentTurn, resetScroll, stopMotion } = useChatScroll(isWidget || (isWidgetOpen && !isMinimized));
+    hasSentTurn, resetScroll, stopMotion } = useChatScroll(true);
   const cancelStreamRef = useRef<(() => void) | null>(null);
 
   // Conversation memory: the "continue or start new" offer for a returning student (see docs/32)
@@ -404,12 +439,10 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   const sendOwnerRef = useRef<object | null>(null);
   const lastButtonTapRef = useRef<{ text: string; at: number } | null>(null);
   const isReplayingRef = useRef(false);
-  const dockQueryRef = useRef(dockQuery);
   const widgetInputRef = useRef(widgetInput);
 
   useEffect(() => { isLoadingRef.current = isLoading; }, [isLoading]);
   useEffect(() => { isReplayingRef.current = isReplaying; }, [isReplaying]);
-  useEffect(() => { dockQueryRef.current = dockQuery; }, [dockQuery]);
   useEffect(() => { widgetInputRef.current = widgetInput; }, [widgetInput]);
 
   // Voice typing (Dec 2026, src/utils/voiceTyping.ts): adds what the student says after the text already in the
@@ -466,7 +499,6 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
           ? { afterId: lastId, text: `Continued · last message ${opts.lastActiveText}` }
           : null
       );
-      if (!isWidget) setIsWidgetOpen(true);
       resetScroll();
       scrollToLatest();
       return "ok";
@@ -527,7 +559,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     const checkInactivity = () => {
       if (!IDLE_PROMPT_ENABLED) return;
       if (document.visibilityState !== "visible") return;
-      if (isLoadingRef.current || widgetInputRef.current || dockQueryRef.current) return;
+      if (isLoadingRef.current || widgetInputRef.current) return;
       if (recoveryRef.current || !activeConvIdRef.current) return;
       const lastActiveStr = safeLocal.getItem("sru_last_active_time");
       const lastActive = lastActiveStr ? parseInt(lastActiveStr, 10) : 0;
@@ -1307,18 +1339,6 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     clearFollowupCooldown(safeSession);
   }
 
-  // Handle bottom floating dock input submit
-  const handleDockSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const query = dockQuery.trim();
-    if (!query) return;
-    setIsWidgetOpen(true);
-    setIsMinimized(false);
-    if (inFlightSendRef.current || isLoadingRef.current || detailsFormOpen) return;
-    handleSendMessage(query);
-    setDockQuery("");
-  };
-
   // Handle widget input submit
   const handleWidgetSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -1722,399 +1742,249 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     );
   }
 
-  function openBuddy() {
-    setIsWidgetOpen(true);
-    setIsMinimized(false);
-    requestAnimationFrame(() => portalTextareaRef.current?.focus({ preventScroll: true }));
-  }
+  // ---- Full-page chat (srubuddy.in, 21 Dec 2026, docs/112) -------------------------------------------------
+  // Opened directly, the chat fills the page, like ChatGPT or Claude: a side menu (a drawer on phones), the
+  // conversation in one centred column and a large message box at the bottom. Answers, cards, forms and every
+  // action are the same as in the widget (chatBody, the same send, reply, edit, voice and calculator).
+  const isEmptyChat =
+    messages.length === 1 && messages[0]?.id === WELCOME_MESSAGE_ID && !isLoading && !recovery && !contactPrompt;
+  const admissionsPhoneDigits = UNIVERSITY_CONFIG.admissionsPhone.replace(/\D/g, "");
+  const runAndCloseNav = (action: () => void) => {
+    setIsNavOpen(false);
+    action();
+  };
 
-  // Full Portal Landing Page + Floating Minimal Assistant Widget
   return (
-    <div className="sru-portal-root">
-      {/* 1. Top Announcement Ribbon */}
-      <div className="sru-top-ribbon">
-        <div className="sru-ribbon-left">
-          <span className="sru-ribbon-tag">Admissions 2027-28</span>
-          <BetaBadge className="sru-ribbon-version-pill" />
-          <span className="sru-ribbon-text">
-            Applications Open for Academic Session 2027-28
-          </span>
+    <div className={`sru-page${isEmptyChat ? " is-empty" : ""}${isNavOpen ? " is-nav-open" : ""}`}>
+      <aside id="sru-page-nav" className="sru-page-nav" aria-label="SRU Buddy menu">
+        <div className="sru-page-nav-head">
+          <div className="sru-page-brand">
+            <img src="/sru-logo.png" alt="" className="sru-page-brand-logo" />
+            <span className="sru-page-brand-name">SRU Buddy</span>
+            <BetaBadge className="sru-version-pill" />
+          </div>
           <button
-            className="sru-btn-register"
-            style={{ padding: "2px 8px", fontSize: "0.68rem" }}
-            onClick={openBuddy}
+            ref={navCloseRef}
+            type="button"
+            className="sru-page-icon-btn sru-page-nav-close"
+            onClick={dismissNav}
+            aria-label="Close menu"
           >
-            Ask SRU Buddy
+            <CloseIcon size={18} />
           </button>
         </div>
 
-        <div className="sru-ribbon-right">
-          <button
-            className="sru-btn-embed"
-            onClick={() => {
-              const code = `<script src="${window.location.origin}/widget.js" defer></script>`;
-              navigator.clipboard?.writeText(code);
-              alert("Copied embed script to clipboard!\n\nAdd this tag before </body> on your university website to add this chat bubble:\n\n" + code);
-            }}
-            title="Copy script tag to add this chat bubble to your official university website"
-          >
-            📋 Add Bubble to Website
+        <button type="button" className="sru-page-new-chat" onClick={() => runAndCloseNav(handleNewChatClick)}>
+          <NewChatIcon />
+          <span>New chat</span>
+        </button>
+
+        <nav className="sru-page-nav-group" aria-label="Tools">
+          <button type="button" className="sru-page-nav-item" onClick={() => runAndCloseNav(() => setIsCalculatorOpen(true))}>
+            <CalculatorIcon size={18} />
+            <span>Fee &amp; scholarship calculator</span>
           </button>
-
-          <a
-            href="https://wa.me/919640606408"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="sru-ribbon-link"
+          <button
+            type="button"
+            className="sru-page-nav-item"
+            onClick={() => runAndCloseNav(() => lang.setShowSettings(true))}
+            aria-label={`${t("lang.settings.button")}${langLongLabel ? `: ${langLongLabel}` : ""}`}
           >
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
-            </svg>
-            WhatsApp
-          </a>
-
-          <a href="tel:8331003030" className="sru-ribbon-link">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
-            </svg>
-            833 100 3030
-          </a>
-
-          <div className="sru-ribbon-socials">
-            <span className="sru-social-icon" title="Facebook">f</span>
-            <span className="sru-social-icon" title="X / Twitter">𝕏</span>
-            <span className="sru-social-icon" title="LinkedIn">in</span>
-            {Object.values(CAMPUS_ACCOUNTS).map(({ href, name }) => (
-              <a key={name} className="sru-social-icon" title={name} aria-label={`SR University · ${name}`}
-                 href={href} target="_blank" rel="noopener noreferrer">{name === "Instagram" ? "ig" : "yt"}</a>
-            ))}
-          </div>
-
-          {onOpenAdmin && (
-            <button className="sru-admin-badge" onClick={onOpenAdmin}>
-              Admin Console
+            <GlobeIcon size={18} />
+            <span>{t("lang.settings.button")}</span>
+            <span className="sru-page-nav-meta">{langLongLabel || langLabel}</span>
+          </button>
+          {activeConvId && (
+            <button type="button" className="sru-page-nav-item" onClick={handleCopyShareLink}>
+              {copiedChatLink ? <CheckIcon size={18} /> : <ShareIcon size={18} />}
+              <span aria-live="polite">{copiedChatLink ? "Link copied" : "Share this chat"}</span>
             </button>
           )}
-        </div>
-      </div>
-
-      {/* 2. Main University Navigation Bar */}
-      <header className="sru-main-nav">
-        <div className="sru-nav-brand">
-          <div className="sru-brand-logo-badge" title="SR University">
-            <img src="/sru-logo-white.png" alt="SR University" className="sru-brand-logo-img" />
-          </div>
-          <div className="sru-brand-meta">
-            <span className="sru-brand-title">SR UNIVERSITY</span>
-            <span className="sru-brand-sub">WARANGAL, TELANGANA</span>
-          </div>
-        </div>
-
-        <nav>
-          <ul className="sru-nav-menu">
-            <li className="sru-nav-item"><span className="sru-nav-link">ABOUT US ▾</span></li>
-            <li className="sru-nav-item"><span className="sru-nav-link sru-ai-nav-pill">AI FEATURES</span></li>
-            <li className="sru-nav-item"><span className="sru-nav-link">ACADEMICS ▾</span></li>
-            <li className="sru-nav-item"><span className="sru-nav-link">PROGRAMS ▾</span></li>
-            <li className="sru-nav-item"><span className="sru-nav-link">ADMISSIONS ▾</span></li>
-            <li className="sru-nav-item"><span className="sru-nav-link">CAMPUS LIFE ▾</span></li>
-            <li className="sru-nav-item"><span className="sru-nav-link">RESEARCH</span></li>
-            <li className="sru-nav-item"><span className="sru-nav-link">PLACEMENTS</span></li>
-            <li className="sru-nav-item"><span className="sru-nav-link">CONTACT US</span></li>
-          </ul>
         </nav>
 
-        <div className="sru-nav-cta-group">
-          <button
-            className="sru-btn-calc"
-            onClick={() => setIsCalculatorOpen(true)}
-            title="Open Fee & Scholarship Calculator"
+        <div className="sru-page-nav-foot">
+          <p className="sru-page-nav-label">Talk to admissions</p>
+          <a className="sru-page-nav-item" href={`tel:${admissionsPhoneDigits}`}>
+            <PhoneIcon size={18} />
+            <span>Call {UNIVERSITY_CONFIG.admissionsPhone}</span>
+          </a>
+          <a
+            className="sru-page-nav-item"
+            href={`https://wa.me/${UNIVERSITY_CONFIG.admissionsWhatsapp}`}
+            target="_blank"
+            rel="noopener noreferrer"
           >
-            <CalculatorIcon size={16} />
-            <span>Fee Calculator</span>
-          </button>
-          <button
-            className="sru-btn-register"
-            onClick={openBuddy}
-          >
-            Ask SRU Buddy
-          </button>
-        </div>
-      </header>
+            <MessageSquareIcon size={18} />
+            <span>WhatsApp</span>
+          </a>
+          <a className="sru-page-nav-item" href={UNIVERSITY_CONFIG.websiteUrl} target="_blank" rel="noopener noreferrer">
+            <ExternalLinkIcon />
+            <span>sru.edu.in</span>
+          </a>
 
-      {/* 3. Hero Section (Center Stage matching reference image) */}
-      <main className="sru-hero-section">
-        <div className="sru-hero-badge">
-          ✨ Admissions Open • Academic Session 2027-28
-        </div>
-        <h1 className="sru-hero-title">
-          India's First AI-Augmented Multidisciplinary University
-        </h1>
-        <p className="sru-hero-desc">
-          In an era propelled by the advent of artificial intelligence, SR University, Telangana,
-          has embraced customised learning pathways, data-driven insights, virtual reality experiences,
-          and real-world simulations to transform every classroom into a future-ready launchpad,
-          empowering students to learn smarter, think sharper, and graduate career-ready.
-        </p>
-
-        <div className="sru-hero-stats">
-          <div className="sru-stat-card">
-            <span className="sru-stat-value">₹51 LPA</span>
-            <span className="sru-stat-label">Highest Package @ Microsoft</span>
-          </div>
-          <div className="sru-stat-card">
-            <span className="sru-stat-value">91st</span>
-            <span className="sru-stat-label">NIRF Rank in Engineering</span>
-          </div>
-          <div className="sru-stat-card">
-            <span className="sru-stat-value">170 Acres</span>
-            <span className="sru-stat-label">Green Tech Campus & Labs</span>
-          </div>
-          <div className="sru-stat-card">
-            <span className="sru-stat-value">NBA Tier-I</span>
-            <span className="sru-stat-label">B.Tech Programme Accreditation</span>
-          </div>
-        </div>
-      </main>
-
-      {/* 4. Floating Bottom Launcher Dock (Matches Reference Image 2) */}
-      {(!isWidgetOpen || isMinimized) && (
-        <div className="sru-floating-dock">
-          <form className="sru-dock-input-pill" onSubmit={handleDockSubmit}>
-            <input
-              type="text"
-              className="sru-dock-field"
-              placeholder={showInlineLeadForm ? "Add your number above, or tap Not now" : "Ask anything about us...."}
-              value={dockQuery}
-              onChange={(e) => setDockQuery(e.target.value)}
-            />
-            <button type="submit" className="sru-dock-btn">
-              Just Ask
-            </button>
-          </form>
-
-          <div className="sru-launcher-cluster">
-            <button
-              className="sru-dock-register-btn"
-              aria-label="Ask SRU Buddy"
-              onClick={openBuddy}
-            >
-              <span>Ask SRU Buddy</span>
-            </button>
-
-            <button
-              className="sru-launcher-avatar-btn"
-              onClick={openBuddy}
-              title="Open SRU Buddy AI Assistant"
-              aria-label="Open SRU Buddy AI Assistant"
-            >
-              <div className="sru-launcher-pulse" />
-              <img src="/sru-logo-white.png" alt="SRU" className="sru-launcher-img" />
-              <div className="sru-launcher-tooltip">Open chat</div>
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* 5. Floating AI Assistant Widget Modal (Matches Reference Image 1) */}
-      {isWidgetOpen && (
-        <div className={`sru-widget-container ${isMinimized ? "sru-widget-minimized" : ""}`}>
-          {/* Header */}
-          <div className="sru-widget-header">
-            <div className="sru-widget-header-left">
-              <div className="sru-widget-avatar-wrap">
-                <img src="/sru-logo.png" alt="SRU" className="sru-widget-avatar-img" />
-              </div>
-              <div className="sru-widget-title-col">
-                <div className="sru-widget-title-row">
-                  <span className="sru-widget-title">SRU Buddy</span>
-                  <BetaBadge className="sru-version-pill" />
-                </div>
-                <span className="sru-widget-status">
-                  <span className={`sru-widget-status-dot ${currentStatus.type}`} />
-                  {currentStatus.text}
-                </span>
-              </div>
-            </div>
-
-            <div className="sru-widget-header-actions">
+          {onOpenAdmin && (
+            <>
               <button
-                className="sru-widget-hdr-btn lf-hdr-btn"
-                onClick={() => lang.setShowSettings((v) => !v)}
-                title={t("lang.settings.button")}
-                aria-label={`${t("lang.settings.button")}${langLongLabel ? `: ${langLongLabel}` : ""}`}
-                aria-expanded={lang.showSettings}
+                type="button"
+                className="sru-page-nav-item"
+                onClick={() => {
+                  const code = `<script src="${window.location.origin}/widget.js" defer></script>`;
+                  navigator.clipboard?.writeText(code);
+                  alert(
+                    "Copied embed script to clipboard!\n\nAdd this tag before </body> on your university website to add this chat bubble:\n\n" +
+                      code
+                  );
+                }}
+                title="Copy the script tag that adds the chat bubble to a website"
               >
-                <GlobeIcon size={16} />
-                <span className="lf-hdr-code">{langLabel}</span>
+                <FileTextIcon size={18} />
+                <span>Copy widget code</span>
               </button>
-              <button
-                className="sru-widget-hdr-btn"
-                onClick={() => setIsCalculatorOpen(true)}
-                title="Fee Calculator"
-                aria-label="Fee Calculator"
-              >
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="4" y="2" width="16" height="20" rx="2" />
-                  <line x1="8" y1="6" x2="16" y2="6" />
-                  <line x1="16" y1="14" x2="16" y2="18" />
-                  <path d="M16 10h.01M12 10h.01M8 10h.01M12 14h.01M8 14h.01M12 18h.01M8 18h.01" />
-                </svg>
+              <button type="button" className="sru-page-nav-item" onClick={onOpenAdmin}>
+                <SettingsIcon size={18} />
+                <span>Admin console</span>
               </button>
-              <button
-                className="sru-widget-hdr-btn"
-                onClick={handleNewChatClick}
-                title="Reset / New Chat"
-                aria-label="Reset Chat"
-              >
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
-                  <path d="M21 3v5h-5" />
-                  <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
-                  <path d="M8 16H3v5" />
-                </svg>
-              </button>
-              {activeConvId && (
-                <button
-                  className="sru-widget-hdr-btn"
-                  onClick={handleCopyShareLink}
-                  title={copiedChatLink ? "Link Copied!" : "Share / Copy Chat Link"}
-                  aria-label="Share Chat Link"
-                >
-                  {copiedChatLink ? (
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                      <polyline points="20 6 9 17 4 12" />
-                    </svg>
-                  ) : (
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <circle cx="18" cy="5" r="3" />
-                      <circle cx="6" cy="12" r="3" />
-                      <circle cx="18" cy="19" r="3" />
-                      <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
-                      <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
-                    </svg>
-                  )}
-                </button>
-              )}
-              <button
-                className="sru-widget-hdr-btn"
-                onClick={() => setIsMinimized((prev) => !prev)}
-                title={isMinimized ? "Expand" : "Minimize"}
-                aria-label="Minimize"
-              >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-                  <line x1="5" y1="12" x2="19" y2="12" />
-                </svg>
-              </button>
-              <button
-                className="sru-widget-hdr-btn"
-                onClick={() => setIsWidgetOpen(false)}
-                title="Close"
-                aria-label="Close"
-              >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <line x1="18" y1="6" x2="6" y2="18" />
-                  <line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-              </button>
-            </div>
-          </div>
-
-          {lang.showSettings && (
-
-            <LanguageSettingsPanel
-
-              initial={lang.choice}
-
-
-              currentLabel={langLongLabel}
-
-              onSave={(choice) => lang.save(choice, "settings")}
-
-              onClose={() => lang.setShowSettings(false)}
-
-            />
-
+            </>
           )}
 
-          {/* Body */}
-          {!isMinimized && (
-            <>
-              {chatBody}
+          <div className="sru-page-credit">
+            <span>Powered by</span>
+            <img src="/student-ambassadors.png" alt="SR University Student Ambassadors" className="sru-page-credit-logo" />
+          </div>
+        </div>
+      </aside>
 
-              {/* Footer / Input Bar */}
-              <div className="sru-widget-footer">
-                {!detailsFormOpen && !showingCampusLinks && <ChatAdStrip />}
-                {replyTarget && !showInlineLeadForm && (
-                  <ReplyBar
-                    preview={replyTarget.preview}
-                    onJump={() => jumpToMessage(replyTarget.id)}
-                    onCancel={() => setReplyTarget(null)}
-                  />
-                )}
-                {!showInlineLeadForm && <VoiceTypingStatus listening={listening} error={voice.error} />}
-                <form className="sru-widget-input-row" onSubmit={handleWidgetSubmit}>
-                  <textarea
-                    ref={portalTextareaRef}
-                    className="sru-widget-textarea"
-                    placeholder={
-                      showInlineLeadForm
-                        ? "Add your number above, or tap Not now"
-                        : listening
+      {isNavOpen && <div className="sru-page-scrim" onClick={dismissNav} aria-hidden="true" />}
+
+      <main className="sru-page-main">
+        <header className="sru-page-topbar">
+          <button
+            ref={navMenuBtnRef}
+            type="button"
+            className="sru-page-icon-btn sru-page-menu-btn"
+            onClick={() => setIsNavOpen(true)}
+            aria-label="Open menu"
+            aria-controls="sru-page-nav"
+            aria-expanded={isNavOpen}
+          >
+            <MenuIcon />
+          </button>
+          <div className="sru-page-title">
+            <span className="sru-page-title-name">SRU Buddy</span>
+            <span className={`sru-page-status is-${currentStatus.type}`} aria-live="polite">
+              {currentStatus.type === "connected" ? (
+                <>
+                  Your AI University Companion<span className="sru-visually-hidden">, online</span>
+                </>
+              ) : (
+                currentStatus.text
+              )}
+            </span>
+          </div>
+          <div className="sru-page-topbar-actions">
+            <button
+              type="button"
+              className="sru-page-lang-btn"
+              onClick={() => lang.setShowSettings((v) => !v)}
+              title={t("lang.settings.button")}
+              aria-label={`${t("lang.settings.button")}${langLongLabel ? `: ${langLongLabel}` : ""}`}
+              aria-expanded={lang.showSettings}
+            >
+              <GlobeIcon size={16} />
+              <span>{langLabel}</span>
+            </button>
+            <button
+              type="button"
+              className="sru-page-icon-btn sru-page-topbar-new"
+              onClick={handleNewChatClick}
+              title="New chat"
+              aria-label="New chat"
+            >
+              <NewChatIcon />
+            </button>
+          </div>
+        </header>
+
+        {lang.showSettings && (
+          <div className="sru-page-lang-panel">
+            <LanguageSettingsPanel
+              initial={lang.choice}
+              currentLabel={langLongLabel}
+              onSave={(choice) => lang.save(choice, "settings")}
+              onClose={() => lang.setShowSettings(false)}
+            />
+          </div>
+        )}
+
+        {chatBody}
+
+        {/* While a phone keyboard is open the ad steps aside, so the conversation keeps the small screen. */}
+        <div className={`sru-page-composer-wrap${isTypingOnPhone ? " is-typing" : ""}`}>
+          <div className="sru-page-composer-col">
+            {!detailsFormOpen && !isTypingOnPhone && !showingCampusLinks && <ChatAdStrip />}
+            {replyTarget && !showInlineLeadForm && (
+              <ReplyBar
+                preview={replyTarget.preview}
+                onJump={() => jumpToMessage(replyTarget.id)}
+                onCancel={() => setReplyTarget(null)}
+              />
+            )}
+            {!showInlineLeadForm && <VoiceTypingStatus listening={listening} error={voice.error} />}
+            <form className="sru-page-composer" onSubmit={handleWidgetSubmit}>
+              <textarea
+                ref={portalTextareaRef}
+                className="sru-page-textarea"
+                placeholder={
+                  showInlineLeadForm
+                    ? "Add your number above, or tap Not now"
+                    : listening
                       ? t("voice.speak_now")
                       : replyTarget
                         ? t("chat.reply_placeholder")
                         : t("chat.placeholder")
-                    }
-                    rows={1}
-                    value={widgetInput}
-                    disabled={detailsFormOpen || isLoading}
-                    aria-label="Ask SRU Buddy"
-                    onChange={(e) => {
-                      voice.cancel(); // typing takes over from voice typing
-                      setWidgetInput(e.target.value);
-                      adjustTextareaHeight(e.target);
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                        e.preventDefault();
-                        handleWidgetSubmit(e);
-                      }
-                    }}
-                  />
-
-                  {voice.supported && (
-                    <VoiceTypingButton listening={listening} disabled={detailsFormOpen || isLoading} onToggle={voice.toggle} />
-                  )}
-
-                  <button
-                    type="submit"
-                    className="sru-widget-send-btn"
-                    disabled={detailsFormOpen || !widgetInput.trim() || isLoading}
-                    title="Send Message"
-                    aria-label="Send message"
-                  >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                      <line x1="22" y1="2" x2="11" y2="13" />
-                      <polygon points="22 2 15 22 11 13 2 9 22 2" fill="currentColor" />
-                    </svg>
-                  </button>
-                </form>
-
-                <div className="sru-response-disclaimer" role="note">
-              SRU Buddy is AI and can make mistakes.
-            </div>
-            <div className="sru-widget-watermark">
-                  <span className="sru-watermark-text">powered by</span>
-                  <span className="sru-watermark-badge" title="SR University Student Ambassadors">
-                    <img src="/student-ambassadors.png" alt="Student Ambassadors" className="sru-watermark-logo" />
-                  </span>
-                </div>
+                }
+                rows={1}
+                value={widgetInput}
+                disabled={detailsFormOpen || isLoading}
+                aria-label="Ask SRU Buddy"
+                onFocus={handleInputFocus}
+                onBlur={handleInputBlur}
+                onChange={(e) => {
+                  voice.cancel(); // typing takes over from voice typing
+                  setWidgetInput(e.target.value);
+                  adjustTextareaHeight(e.target);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    handleWidgetSubmit(e);
+                  }
+                }}
+              />
+              <div className="sru-page-composer-actions">
+                {voice.supported && (
+                  <VoiceTypingButton listening={listening} disabled={detailsFormOpen || isLoading} onToggle={voice.toggle} />
+                )}
+                <button
+                  type="submit"
+                  className="sru-page-send-btn"
+                  disabled={detailsFormOpen || !widgetInput.trim() || isLoading}
+                  title="Send message"
+                  aria-label="Send message"
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <line x1="12" y1="19" x2="12" y2="5" />
+                    <polyline points="5 12 12 5 19 12" />
+                  </svg>
+                </button>
               </div>
-            </>
-          )}
+            </form>
+            <p className="sru-page-disclaimer" role="note">
+              SRU Buddy is AI and can make mistakes.
+            </p>
+          </div>
         </div>
-      )}
+      </main>
 
       <Suspense fallback={null}>
         {applyPreview && (

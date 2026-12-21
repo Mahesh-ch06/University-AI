@@ -14,7 +14,6 @@ async function openGuide(page: Page, path: string, card: unknown, answer: string
   });
   await page.goto(path);
   const input = page.getByRole("textbox", {name:/Ask anything|Ask SRU Buddy/}).filter({visible:true}).first();
-  if (path === "/") await page.getByRole("button", {name: "Open SRU Buddy AI Assistant"}).click();
   await input.fill("Tell me more");
   await input.press("Enter");
   const guide = page.locator(".buddy-guide").last();
@@ -74,7 +73,9 @@ test("all programme and exam selections are reachable and AIML resets with the p
     return route.fulfill({json:engineAnswer({...body, program:"btech_cse"})});
   }});
   await page.goto("/");
-  await page.getByRole("button",{name:/Fee .*Calculator/}).first().click();
+  // On a phone the full-page chat keeps its tools in the menu (docs/112).
+  await page.getByRole("button",{name:"Open menu"}).click();
+  await page.getByRole("button",{name:/Fee .*calculator/i}).first().click();
   const course = page.locator("#calc-prog-select");
   const exam = page.locator("#calc-exam-select");
   const spec = page.getByLabel("Specialisation", {exact:true});

@@ -19,7 +19,6 @@ async function open(page: Page, path: string, missing: string[], failOnce = fals
     },
   });
   await page.goto(path);
-  if (path === "/") await page.getByRole("button", { name: "Open SRU Buddy AI Assistant" }).click();
   const input = page.getByRole("textbox", { name: /Ask anything|Ask SRU Buddy/ }).filter({ visible: true }).first();
   await input.fill("When are hostel visiting hours?");
   await input.press("Enter");

@@ -17,9 +17,6 @@ async function openChat(page: Page, path: string, replies: unknown[][]) {
     },
   });
   await page.goto(path);
-  if (path === "/" && page.viewportSize()!.width < 600) {
-    await page.getByRole("button", { name: "Open SRU Buddy AI Assistant" }).click();
-  }
   const box = page.getByRole("textbox", { name: /Ask anything|Ask SRU Buddy/ }).filter({ visible: true }).first();
   await expect(box).toBeVisible();
   await expect(page.locator(".campus-links")).toHaveCount(0);

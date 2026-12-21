@@ -1,0 +1,638 @@
+/* ==========================================================================
+   SRU Buddy full-page chat (srubuddy.in, 21 Dec 2026, docs/112)
+
+   Opened directly, the chat fills the page, like ChatGPT or Claude: a side menu (a drawer on phones), the
+   conversation in one centred column and a large message box at the bottom.
+
+   Applies only to html[data-layout="page"] (utils/surface.ts). The embeddable widget never has it, so nothing
+   here can change the widget on sru.edu.in. The page shares the widget's answer look (html[data-surface="widget"],
+   styles/official-widget.css: the official colours, type and tables); this file adds the layout and makes the
+   answers read like a chat app (assistant text without a bubble, a light bubble for the student).
+   ========================================================================== */
+
+html[data-layout="page"] {
+  --page-col: 768px;
+  --page-nav-w: 272px;
+  --page-nav-bg: #f7f9fc;
+  --page-line: var(--o-line, #e4e6eb);
+  --page-hover: #ebf1f8;
+}
+
+html[data-layout="page"],
+html[data-layout="page"] body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #ffffff;
+}
+
+.sru-page {
+  position: fixed;
+  inset: 0;
+  height: var(--visual-viewport-height, 100dvh);
+  display: flex;
+  background: #ffffff;
+  color: var(--o-text, #0f0f11);
+  font-family: var(--o-font, "Inter", system-ui, sans-serif);
+}
+
+.sru-page :focus-visible {
+  outline: 2px solid var(--o-action, #297de5);
+  outline-offset: 2px;
+}
+
+/* --------------------------------------------------------------------------
+   Side menu
+   -------------------------------------------------------------------------- */
+.sru-page-nav {
+  width: var(--page-nav-w);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+  background: var(--page-nav-bg);
+  border-right: 1px solid var(--page-line);
+  overflow-y: auto;
+}
+
+.sru-page-nav-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 2px 4px 6px;
+}
+
+.sru-page-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.sru-page-brand-logo {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  padding: 3px;
+  border-radius: 50%;
+  border: 1px solid var(--o-tint-border, #c1e3fc);
+  background: #ffffff;
+  object-fit: contain;
+}
+
+.sru-page-brand .sru-version-pill {
+  background: var(--o-tint, #eff8ff);
+  border-color: var(--o-tint-border, #c1e3fc);
+  color: var(--o-brand, #194f90);
+}
+
+.sru-page-brand-name {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--o-brand, #194f90);
+  white-space: nowrap;
+}
+
+.sru-page-new-chat {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin: 4px 0 10px;
+  padding: 0 14px;
+  border: 1px solid var(--o-line-strong, #cfd3da);
+  border-radius: 10px;
+  background: #ffffff;
+  color: var(--o-text, #0f0f11);
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.sru-page-new-chat:hover {
+  border-color: var(--o-action, #297de5);
+  color: var(--o-brand, #194f90);
+}
+
+.sru-page-nav-group,
+.sru-page-nav-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sru-page-nav-foot {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--page-line);
+}
+
+.sru-page-nav-label {
+  margin: 2px 10px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--o-muted, #5d5e6c);
+}
+
+.sru-page-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--o-text-2, #3a3b45);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.sru-page-nav-item:hover {
+  background: var(--page-hover);
+  color: var(--o-text, #0f0f11);
+}
+
+.sru-page-nav-item svg {
+  flex: none;
+  color: var(--o-muted, #5d5e6c);
+}
+
+.sru-page-nav-meta {
+  margin-left: auto;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--o-muted, #5d5e6c);
+}
+
+.sru-page-credit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 10px 0;
+  font-size: 11.5px;
+  color: var(--o-faint, #8b8c97);
+}
+
+.sru-page-credit-logo {
+  height: 22px;
+  width: auto;
+}
+
+.sru-page-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--o-text-2, #3a3b45);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.sru-page-icon-btn:hover {
+  background: var(--page-hover);
+}
+
+.sru-page-nav-close,
+.sru-page-menu-btn,
+.sru-page-topbar-new,
+.sru-page-title-name {
+  display: none;
+}
+
+/* --------------------------------------------------------------------------
+   Conversation area
+   -------------------------------------------------------------------------- */
+.sru-page-main {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+}
+
+.sru-page-topbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 56px;
+  padding: 0 16px 0 24px;
+}
+
+.sru-page-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sru-page-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--o-muted, #5d5e6c);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sru-page-status::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: #f59e0b;
+}
+
+.sru-page-status.is-connected::before {
+  background: #16a34a;
+}
+
+.sru-page-status.is-thinking::before {
+  background: var(--o-action, #297de5);
+}
+
+.sru-page-topbar-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sru-page-lang-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--o-line-strong, #cfd3da);
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--o-text-2, #3a3b45);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sru-page-lang-btn:hover {
+  border-color: var(--o-action, #297de5);
+  color: var(--o-brand, #194f90);
+}
+
+.sru-page-lang-panel {
+  position: absolute;
+  top: 56px;
+  right: 16px;
+  z-index: 25;
+  width: min(400px, calc(100% - 32px));
+}
+
+/* The messages scroll across the full width (scrollbar at the page edge); the text sits in one centred column. */
+html[data-layout="page"] .sru-page .sru-widget-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: 8px;
+  padding: 8px max(16px, calc((100% - var(--page-col)) / 2)) 24px;
+  background: #ffffff;
+}
+
+/* The widget's chat rules (ChatPage.css, official-widget.css) use !important, so the page's own rules do too; the
+   html[data-layout="page"] prefix keeps every one of them off the widget. */
+html[data-layout="page"] .sru-page .sru-widget-body .message-bubble-row {
+  padding: 10px 0 !important;
+}
+
+html[data-layout="page"] .sru-page .sru-widget-body .message-bubble-row.user .message-content-col {
+  max-width: 80% !important;
+}
+
+/* Answers read like a chat app: no bubble around the assistant's text, a light bubble for the student. */
+html[data-layout="page"][data-surface="widget"] .sru-widget-body .message-bubble-row.assistant .message-text-bubble.assistant {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 3px 0 0 !important;
+  font-size: 16px !important;
+  line-height: 1.65 !important;
+}
+
+html[data-layout="page"][data-surface="widget"] .sru-widget-body .message-bubble-row.user .message-text-bubble.user {
+  background: #eaf1fb !important;
+  color: var(--o-text, #0f0f11) !important;
+  border-radius: 20px !important;
+  padding: 10px 16px !important;
+  font-size: 16px !important;
+  line-height: 1.55 !important;
+}
+
+html[data-layout="page"][data-surface="widget"] .sru-widget-body .message-bubble-row.user .message-text-bubble.user * {
+  color: inherit !important;
+}
+
+/* --------------------------------------------------------------------------
+   Message box
+   -------------------------------------------------------------------------- */
+.sru-page-composer-wrap {
+  flex: none;
+  padding: 4px max(16px, calc((100% - var(--page-col)) / 2)) calc(10px + env(safe-area-inset-bottom));
+  background: #ffffff;
+}
+
+.sru-page-composer-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sru-page-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 7px 7px 7px 20px;
+  border: 1px solid var(--o-line-strong, #cfd3da);
+  border-radius: 26px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(15, 15, 17, 0.04), 0 6px 20px rgba(15, 15, 17, 0.06);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.sru-page-composer:focus-within {
+  border-color: var(--o-action-light, #8dbbf0);
+  box-shadow: 0 0 0 3px rgba(41, 125, 229, 0.12), 0 6px 20px rgba(15, 15, 17, 0.06);
+}
+
+.sru-page .sru-page-textarea {
+  flex: 1;
+  min-width: 0;
+  max-height: 200px;
+  padding: 8px 0;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: var(--o-text, #0f0f11);
+  font: inherit;
+  font-size: 16px; /* 16px or more: phones do not zoom into the box */
+  line-height: 24px;
+}
+
+.sru-page .sru-page-textarea:focus-visible {
+  outline: none; /* the whole box shows focus */
+}
+
+.sru-page-textarea::placeholder {
+  color: var(--o-faint, #8b8c97);
+}
+
+.sru-page-textarea:disabled {
+  cursor: not-allowed;
+}
+
+.sru-page-composer-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+html[data-layout="page"] .sru-page-composer .sru-widget-voice-btn {
+  width: 40px !important;
+  height: 40px !important;
+  border-radius: 50% !important;
+}
+
+.sru-page-send-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border: 0;
+  border-radius: 50%;
+  background: var(--o-brand, #194f90);
+  color: #ffffff;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.sru-page-send-btn:hover:not(:disabled) {
+  background: var(--o-brand-dark, #123c6e);
+}
+
+.sru-page-send-btn:disabled {
+  background: #d5dae1;
+  cursor: not-allowed;
+}
+
+.sru-page-disclaimer {
+  margin: 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--o-muted, #5d5e6c);
+}
+
+/* --------------------------------------------------------------------------
+   New chat: the greeting, the Quick Start tiles and the message box in the middle of the page
+   -------------------------------------------------------------------------- */
+html[data-layout="page"] .sru-page.is-empty .sru-widget-body {
+  flex: 0 1 auto;
+  margin-top: auto;
+  padding-top: 24px;
+}
+
+html[data-layout="page"] .sru-page.is-empty .sru-page-composer-wrap {
+  margin-bottom: auto;
+  padding-bottom: 40px;
+}
+
+html[data-layout="page"] .sru-page.is-empty .sru-widget-body .message-bubble-row.assistant {
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 14px !important;
+}
+
+html[data-layout="page"] .sru-page.is-empty .sru-widget-body .message-bubble-row.assistant .message-content-col {
+  width: 100% !important;
+  max-width: 100% !important;
+  align-items: stretch !important;
+}
+
+html[data-layout="page"] .sru-page.is-empty .sru-widget-body .message-bubble-row.assistant .assistant-avatar-badge {
+  width: 56px !important;
+  height: 56px !important;
+  padding: 8px !important;
+}
+
+html[data-layout="page"] .sru-page.is-empty .sru-widget-body .message-bubble-row.assistant .assistant-avatar-img {
+  max-height: 34px !important;
+}
+
+html[data-layout="page"][data-surface="widget"] .sru-page.is-empty .sru-widget-body .message-bubble-row.assistant .message-text-bubble.assistant {
+  width: 100% !important;
+  text-align: center !important;
+  font-size: 17px !important;
+}
+
+/* The answer text keeps a readable max width; centre that box too, or the
+   greeting drifts left of the logo and tiles. */
+html[data-layout="page"][data-surface="widget"] .sru-page.is-empty .sru-widget-body .message-bubble-row.assistant .message-text-bubble.assistant .markdown-content {
+  margin-inline: auto !important;
+}
+
+html[data-layout="page"][data-surface="widget"] .sru-page.is-empty .sru-widget-body .message-bubble-row.assistant .message-text-bubble.assistant p {
+  color: var(--o-muted, #5d5e6c) !important;
+}
+
+html[data-layout="page"][data-surface="widget"] .sru-page.is-empty .sru-widget-body .message-bubble-row.assistant .message-text-bubble.assistant p:first-child {
+  margin-bottom: 4px;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--o-text, #0f0f11) !important;
+}
+
+html[data-layout="page"] .sru-page.is-empty .welcome-actions-card-wrapper {
+  margin-top: 14px;
+}
+
+@media (min-width: 900px) {
+  html[data-layout="page"] .sru-page .welcome-actions-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  html[data-layout="page"] .sru-page .welcome-actions-grid.is-odd > .welcome-action-tile:last-child {
+    grid-column: auto;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Phones and small tablets: the menu becomes a drawer, the message box stays at the bottom
+   -------------------------------------------------------------------------- */
+@media (max-width: 899px) {
+  .sru-page-nav {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 40;
+    width: min(300px, 86vw);
+    visibility: hidden;
+    transform: translateX(-100%);
+    transition: transform 0.22s ease, visibility 0s linear 0.22s;
+  }
+
+  .sru-page.is-nav-open .sru-page-nav {
+    visibility: visible;
+    transform: none;
+    box-shadow: 0 10px 40px rgba(15, 15, 17, 0.18);
+    transition: transform 0.22s ease, visibility 0s;
+  }
+
+  .sru-page-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    background: rgba(15, 15, 17, 0.36);
+  }
+
+  .sru-page-nav-close,
+  .sru-page-menu-btn,
+  .sru-page-topbar-new {
+    display: inline-flex;
+  }
+
+  .sru-page-topbar {
+    padding: 0 8px;
+    border-bottom: 1px solid var(--page-line);
+  }
+
+  .sru-page-title {
+    flex: 1;
+    align-items: center;
+    text-align: center;
+  }
+
+  .sru-page-title-name {
+    display: block;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--o-brand, #194f90);
+  }
+
+  .sru-page-status {
+    font-size: 11.5px;
+    gap: 6px;
+  }
+
+  .sru-page-status::before {
+    width: 6px;
+    height: 6px;
+  }
+
+  .sru-page-topbar-actions {
+    margin-left: 0;
+    gap: 2px;
+  }
+
+  .sru-page-lang-btn {
+    height: 34px;
+    padding: 0 9px;
+  }
+
+  .sru-page-lang-panel {
+    right: 8px;
+    width: calc(100% - 16px);
+  }
+
+  html[data-layout="page"] .sru-page.is-empty .sru-widget-body {
+    flex: 1 1 auto;
+    margin-top: 0;
+  }
+
+  html[data-layout="page"] .sru-page.is-empty .sru-page-composer-wrap {
+    margin-bottom: 0;
+    padding-bottom: calc(10px + env(safe-area-inset-bottom));
+  }
+
+  html[data-layout="page"][data-surface="widget"] .sru-page.is-empty .sru-widget-body .message-bubble-row.assistant .message-text-bubble.assistant p:first-child {
+    font-size: 24px;
+  }
+
+  .sru-page-composer-wrap.is-typing .sru-page-disclaimer {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sru-page-nav,
+  .sru-page.is-nav-open .sru-page-nav,
+  .sru-page-composer,
+  .sru-page-send-btn,
+  .sru-page-nav-item,
+  .sru-page-new-chat {
+    transition: none;
+  }
+}

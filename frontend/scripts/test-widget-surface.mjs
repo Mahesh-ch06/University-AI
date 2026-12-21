@@ -82,6 +82,9 @@ const all = [...kept, ...dropped, comparison, library, placement];
 // --- 1. which cards each surface shows ----------------------------------------------------------------------------
 setSurface(null);
 ok(surfaceCards(all).length === all.length, "the full website keeps every card");
+// The full-page chat (docs/112) borrows the widget's look but keeps every card, like the full website before it.
+globalThis.document = { documentElement: { dataset: { surface: "widget", layout: "page" } } };
+ok(surfaceCards(all).length === all.length, "the full-page chat keeps every card");
 setSurface("widget");
 const shown = surfaceCards(all, "SRU reports an average engineering package of ₹8–8.5 LPA.");
 for (const c of kept) ok(shown.includes(c), `the widget keeps ${c.type}`);

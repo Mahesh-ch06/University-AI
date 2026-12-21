@@ -20,7 +20,7 @@ test.beforeAll(() => {
 
 async function openCalculator(page: Page) {
   await page.goto("/");
-  await page.getByRole("button", { name: /Fee Calculator/ }).first().click();
+  await page.getByRole("button", { name: "Fee & scholarship calculator" }).click();
   await expect(page.getByRole("heading", { name: "Fee & Scholarship Calculator" })).toBeVisible();
 }
 
