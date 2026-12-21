@@ -1,5 +1,5 @@
 /*
- * docs/113 (Dec 2026): a number added on the contact form is an admissions lead. The form shows the consent line, the
+ * docs/114 (Dec 2026): a number added on the contact form is an admissions lead. The form shows the consent line, the
  * number goes to the server in ONE request with the lead and the page the student is on (in the widget: the website
  * page around it, without personal query values), and the form waits for the server to confirm it.
  */
@@ -50,7 +50,7 @@ test("the number is saved as a lead with the consent line and the website page",
   const run = await setUp(page);
   await expect(run.form.getByText(CONSENT)).toBeVisible();
   await run.form.getByLabel("Mobile Number").fill("9876543210");
-  await run.form.getByRole("button", { name: /Continue/ }).click();
+  await run.form.getByRole("button", { name: "View Fee Details" }).click();
   await expect(page.getByText(ANSWER).first()).toBeVisible();
 
   const withLead = run.puts.filter((b) => b?.lead);
@@ -71,7 +71,7 @@ test("the number is saved as a lead with the consent line and the website page",
 test("a number the server did not confirm is not reported as saved", async ({ page }) => {
   const run = await setUp(page, 503);
   await run.form.getByLabel("Mobile Number").fill("9876543210");
-  await run.form.getByRole("button", { name: /Continue/ }).click();
+  await run.form.getByRole("button", { name: "View Fee Details" }).click();
   await expect(run.form.getByRole("alert")).toHaveText("Couldn’t save your number. Please try again.");
   await expect(run.form).toBeVisible();                               // the student can try again
   await expect(page.getByText(ANSWER)).toHaveCount(0);

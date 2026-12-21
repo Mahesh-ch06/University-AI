@@ -147,7 +147,8 @@ export async function saveStudentDetails(
     if (res.ok) applyServerProfile((await res.json()).profile);
   } catch (err) {
     if (err instanceof Error && err.message.startsWith("Please enter")) throw err;
-    if (options.requireConfirmation) throw new Error("Couldn’t save your number. Please try again.");
+    if (options.requireConfirmation) throw new Error(phone
+      ? "Couldn’t save your number. Please try again." : "Couldn’t save your name. Please try again.");
     saveLocal(); // offline, retry on the next sync
   }
   return readStudentDetails() || { name, phone: phone || "" };

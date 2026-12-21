@@ -64,6 +64,18 @@ def counsellor_verdict(fee_res: dict, details: dict) -> dict:
     return eligibility.assess(prog_key, pct, details.get("stream"))
 
 
+def semester_tuition_line(quote: dict, *, projected: bool = False) -> str:
+    """Quote only the calculator's Semester 1 tuition, before any other fee heads."""
+    amount = quote["per_semester_after_scholarship"]
+    if quote.get("scholarship_percent"):
+        standard = fees.calculate_fee(quote["program_key"])["per_semester_after_scholarship"]
+        if projected:
+            amount = standard
+        elif standard != amount:
+            return f"Semester 1 tuition · ~~{standard}~~ **{amount}**"
+    return f"Semester 1 tuition · **{amount}**"
+
+
 def format_counsellor_assessment(fee_res: dict, details: dict) -> str:
     """Format structured scholarship assessment and fee details following admission counsellor standards."""
     is_pg = details.get("level") == "pg"
@@ -90,9 +102,6 @@ def format_counsellor_assessment(fee_res: dict, details: dict) -> str:
     )
 
     pct_waiver = fee_res.get("scholarship_percent", 0)
-    orig_tuition = fee_res.get("tuition_first_year")
-    savings = fee_res.get("saving_first_year", "₹0")
-    net_tuition = fee_res.get("tuition_first_year_after_scholarship", orig_tuition)
 
     verdict = counsellor_verdict(fee_res, details)
     if verdict.get("status") == eligibility.BELOW or verdict.get("stream_ok") is False:
@@ -110,13 +119,12 @@ def format_counsellor_assessment(fee_res: dict, details: dict) -> str:
             f"Your {shown_score} puts you in the **{pct_waiver}% scholarship** band for {prog_name}.",
             f"For {prog_name}, your {shown_score} gives an estimated **{pct_waiver}% scholarship**.",
         ]
-        tuition = f"That brings first-year tuition from {orig_tuition} to **{net_tuition}/year**, a saving of {savings}."
     else:
         heads = [
             f"With {shown_score}, {prog_name} is at the standard fee (no merit slab applies).",
             f"{shown_score} doesn't reach a merit slab for {prog_name}, so the standard fee applies.",
         ]
-        tuition = f"Tuition is **{orig_tuition}/year**."
+    tuition = semester_tuition_line(fee_res, projected=bool(details.get("is_projected")))
     lines = [_select_variation(heads, seed), tuition]
 
     if verdict.get("status") == eligibility.CONFIRM:
@@ -133,8 +141,6 @@ def format_counsellor_assessment(fee_res: dict, details: dict) -> str:
             f"This is an estimate from your {stage_lbl or 'current'} marks; the final scholarship is "
             f"confirmed with your final marksheet."
         )
-    if details.get("uses_entrance") and not details.get("has_entrance_score") and not is_pg:
-        tail.append("Have an EAPCET rank or JEE Main percentile? Share it and I'll check if it gives more.")
     if tail:
         lines.append(" ".join(tail))
     return "\n\n".join(lines)

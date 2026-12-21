@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AwardIcon, CheckIcon, RupeeIcon, ShareIcon, ShieldCheckIcon } from "./Icons";
 import "./FeePlanCards.css";
+import { useI18n } from "../i18n";
 import { SemesterFeeTable } from "./SemesterFeeTable";
 import {
   canCopyImage,
@@ -72,6 +73,7 @@ export function GroupedConcessionsCard({ card, onSelect }: { card: any; onSelect
   const scholarshipAmt = Number(data.scholarship_amount || 0);
   const { maxAllowed, band, hint } = selectionPolicy(data);
 
+  const { t } = useI18n();
   const [open, setOpen] = useState<string | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [done, setDone] = useState<"" | "picked" | "none">("");
@@ -116,7 +118,7 @@ export function GroupedConcessionsCard({ card, onSelect }: { card: any; onSelect
         <span className="card-badge">
           <AwardIcon size={14} /> Special concessions
         </span>
-        <h4 className="card-title">Do any of these apply to you?</h4>
+        <h4 className="card-title">{t("admissions.categories")}</h4>
       </div>
       <p className="fp-hint">
         Open a group to see its categories ({data.academic_year || "2027-28"}, per year). Each one is approved only
@@ -142,8 +144,8 @@ export function GroupedConcessionsCard({ card, onSelect }: { card: any; onSelect
                 disabled={locked && !g.items.some((i) => picked.includes(i.category))}
               >
                 <span className="fp-group-title">
-                  {g.title}
-                  <span className="fp-group-hint">{g.hint}</span>
+                  {data.labels?.[g.title] || g.title}
+                  <span className="fp-group-hint">{data.labels?.[g.hint] || g.hint}</span>
                 </span>
                 <span className="fp-group-meta">
                   {range}
@@ -153,7 +155,7 @@ export function GroupedConcessionsCard({ card, onSelect }: { card: any; onSelect
                 </span>
               </button>
               {isOpen && (
-                <div className="fp-group-body" role="group" aria-label={g.title}>
+                <div className="fp-group-body" role="group" aria-label={data.labels?.[g.title] || g.title}>
                   {g.private && (
                     <p className="fp-private-note">Private: pick only if it applies. You won't be asked about it.</p>
                   )}
@@ -174,7 +176,7 @@ export function GroupedConcessionsCard({ card, onSelect }: { card: any; onSelect
                           <span className="fp-radio" aria-hidden="true">
                             {on && <CheckIcon size={11} strokeWidth={3} />}
                           </span>
-                          <span className="fp-cat">{it.category}</span>
+                          <span className="fp-cat">{data.labels?.[it.category] || it.category}</span>
                         </span>
                         <span className="fp-num">{it.per_year}</span>
                       </button>
@@ -188,7 +190,7 @@ export function GroupedConcessionsCard({ card, onSelect }: { card: any; onSelect
       </div>
       {picked.length > 0 && (
         <p className="fp-hint" style={{ marginTop: "8px" }}>
-          Selected ({picked.length}/{maxAllowed}): {picked.join(", ")}
+          {t("admissions.selected")} ({picked.length}/{maxAllowed}): {picked.map((c) => data.labels?.[c] || c).join(", ")}
           {overCap ? " — only the larger concession can apply." : ""}
         </p>
       )}
@@ -197,7 +199,7 @@ export function GroupedConcessionsCard({ card, onSelect }: { card: any; onSelect
           Also on the circular, by recommendation only:{" "}
           {(data.all_categories || [])
             .filter((r: any) => r.selectable === false)
-            .map((r: any) => `${r.category} (${r.per_year})`)
+            .map((r: any) => `${data.labels?.[r.category] || r.category} (${r.per_year})`)
             .join("; ")}
           .
         </p>
@@ -207,10 +209,10 @@ export function GroupedConcessionsCard({ card, onSelect }: { card: any; onSelect
           <button type="button" className="agent-card-map-btn fp-apply" onClick={apply} disabled={locked || !onSelect}>
             {done === "picked" ? (
               <>
-                <CheckIcon size={14} /> Selected
+                <CheckIcon size={14} /> {t("admissions.selected")}
               </>
             ) : (
-              `Check my fee with ${picked.length === 1 ? "this" : `${picked.length} selected`}`
+              t(picked.length === 1 ? "admissions.applyOne" : "admissions.applyMany", { n: String(picked.length) })
             )}
           </button>
         )}
@@ -221,7 +223,7 @@ export function GroupedConcessionsCard({ card, onSelect }: { card: any; onSelect
                 <CheckIcon size={14} /> None apply
               </>
             ) : (
-              "None of these apply"
+              t("contact.none")
             )}
           </button>
         )}
@@ -232,6 +234,7 @@ export function GroupedConcessionsCard({ card, onSelect }: { card: any; onSelect
 
 export function ConcessionsTableCard({ card, onSelect }: { card: any; onSelect?: Select }) {
   const data = card.data || card;
+  const { t } = useI18n();
   // Categories granted only on a recommendation (not claimable by a student) are listed under the table.
   const rows: { category: string; per_year: string }[] = useMemo(
     () =>
@@ -310,7 +313,7 @@ export function ConcessionsTableCard({ card, onSelect }: { card: any; onSelect?:
                       <span className="fp-radio" aria-hidden="true">
                         {on && <CheckIcon size={11} strokeWidth={3} />}
                       </span>
-                      <span className="fp-cat">{r.category}</span>
+                      <span className="fp-cat">{data.labels?.[r.category] || r.category}</span>
                     </span>
                   </td>
                   <td className="fp-num">{r.per_year}</td>
@@ -323,7 +326,7 @@ export function ConcessionsTableCard({ card, onSelect }: { card: any; onSelect?:
       {byRecommendation.length > 0 && (
         <p className="fp-hint fp-hint-muted">
           Also on the circular, by recommendation only:{" "}
-          {byRecommendation.map((r) => `${r.category} (${r.per_year})`).join("; ")}.
+          {byRecommendation.map((r) => `${data.labels?.[r.category] || r.category} (${r.per_year})`).join("; ")}.
         </p>
       )}
       <div className="agent-card-footer fp-footer">
@@ -335,10 +338,10 @@ export function ConcessionsTableCard({ card, onSelect }: { card: any; onSelect?:
         >
           {applied ? (
             <>
-              <CheckIcon size={14} /> Selected
+              <CheckIcon size={14} /> {t("admissions.selected")}
             </>
           ) : picked.length > 0 ? (
-            `Check my fee with ${picked.length === 1 ? "this" : `${picked.length} selected`}`
+            t(picked.length === 1 ? "admissions.applyOne" : "admissions.applyMany", { n: String(picked.length) })
           ) : (
             "Select a category"
           )}
@@ -593,6 +596,7 @@ const STATUS_TEXT: Record<string, string> = {
 };
 
 export function FeeSummaryCard({ card }: { card: any }) {
+  const { t } = useI18n();
   const d = useMemo(() => card.data || {}, [card.data]);
   const rows: any[] = useMemo(() => d.rows || [], [d.rows]);
   const sems: any[] = semestersOf(d) || [];
@@ -643,16 +647,21 @@ export function FeeSummaryCard({ card }: { card: any }) {
         </div>
       ) : null}
       <div className="fp-year-total">
-        <span>{sems.length > 1 ? `First-year total (Semester 1 + Semester 2)` : "First-year total"}</span>
+        <span>{t(sems.length > 1 ? "admissions.totalSem" : "admissions.total")}</span>
         <strong>{d.payable_confirmed}</strong>
       </div>
       {d.payable_after_approval && (
         <p className="fp-stage-muted">
-          If the pending items are approved: <strong>{d.payable_after_approval}</strong> for the first year (estimate,
-          not yet approved)
+          {t("admissions.afterApproval")} <strong>{d.payable_after_approval}</strong>
         </p>
       )}
 
+      {d.semesters_after_approval?.length > 0 && (
+        <details className="fp-sem-block">
+          <summary>{t("admissions.estimate")}</summary>
+          <SemesterFeeTable semesters={d.semesters_after_approval} caption="Subject to university approval" compact />
+        </details>
+      )}
       {sems.length > 0 && (
         <div className="fp-sem-block">
           <SemesterFeeTable semesters={sems} caption="What each semester includes" compact />
@@ -699,6 +708,13 @@ export function FeeSummaryCard({ card }: { card: any }) {
       </div>
 
       <dl className="fp-status-list">
+        {d.tuition_after_merit && (
+          <div>
+            <dt>{sch.status === "applied" ? "Tuition after merit scholarship" : "Tuition before pending approvals"}</dt>
+            <dd>{d.tuition_after_merit}</dd>
+          </div>
+        )}
+        {d.transport_notice && <div><dt>University bus</dt><dd>{d.transport_notice} Excluded from totals.</dd></div>}
         <div>
           <dt>Academic scholarship</dt>
           <dd>{sch.label}</dd>
@@ -806,7 +822,7 @@ export function FeeTuitionCard({ card }: { card: any }) {
         )}
         {struck && <span className="sr-only">Your tuition: </span>}
         <span className="fp-stage-amount">{hero}</span>
-        <span className="fp-stage-unit">per semester</span>
+        <span className="fp-stage-unit">Semester 1 · Tuition only</span>
       </div>
 
       {included && (

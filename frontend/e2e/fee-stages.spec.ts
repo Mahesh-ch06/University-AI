@@ -40,11 +40,11 @@ const CHANGED = {
 
 async function openChat(page: Page, opts: { dark?: boolean } = {}) {
   const replies = [
-    sseAnswer("Here's your personalised tuition fee: **₹1,27,500** per semester, after your 25% scholarship.", {
+    sseAnswer("Your Semester 1 tuition is **₹1,27,500** after your 25% scholarship.", {
       cards: [STAGE_1], suggestions: ["View payment schedule", "My scholarship details"] }),
     sseAnswer("Here's your payment schedule for the first year: **₹4,15,000** in total.", {
       cards: [STAGE_2], suggestions: ["View complete fee breakdown", "Education loan assistance"] }),
-    sseAnswer("Here's your updated tuition fee: **₹1,19,000** per semester, after your 30% scholarship.", {
+    sseAnswer("Your updated tuition fee for Semester 1 is **₹1,19,000** after your 30% scholarship.", {
       cards: [CHANGED] }),
   ];
   let turn = 0;
@@ -83,6 +83,7 @@ for (const vp of [
     const tuition = page.locator(".fp-stage--tuition");
     await expect(tuition).toBeVisible();
     await expect(tuition.getByText("Your tuition fee")).toBeVisible();
+    await expect(tuition.getByText("Semester 1 · Tuition only")).toBeVisible();
     await expect(tuition.getByText("Academic year 2027-28")).toBeVisible();
     await expect(tuition.locator(".fp-stage-amount")).toHaveText("₹1,27,500");
     await expect(tuition.locator("s")).toHaveText("₹1,70,000");                 // the standard tuition, struck
@@ -122,6 +123,9 @@ for (const vp of [
 test("a changed estimate marks the earlier stage cards outdated", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openChat(page);
+  // wait for the first answer to settle, as the tests above do: a chip clicked while a reply is still
+  // finishing is ignored (ChatPage handleSendMessage), which made this test flaky in WebKit
+  await expect(page.locator(".fp-stage--tuition .fp-stage-amount")).toHaveText("₹1,27,500");
   await page.getByRole("button", { name: "View payment schedule" }).click();
   await expect(page.locator(".fp-stage--schedule")).toBeVisible();
   const box = page.getByRole("textbox", { name: "Ask SRU Buddy" });

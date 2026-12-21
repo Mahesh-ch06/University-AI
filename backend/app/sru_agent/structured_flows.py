@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
-from . import compound, config, fee_coordinator, fee_flow, fee_intake, fees, memory, tools
+from . import companion, compound, config, details_forms, fee_coordinator, fee_flow, fee_intake, fees, memory, tools
 
 
 async def resolve_compound_plan(
@@ -69,6 +69,7 @@ async def run_fee_or_explore_turn(
     set_state: Callable,
     is_mock_client: Callable[[Any], bool],
     format_counsellor_assessment: Callable[[dict, dict], str],
+    guided: bool = False,
 ) -> dict:
     """Coordinate fee_intake and fee_flow steps cleanly outside agent.py.
 
@@ -88,6 +89,8 @@ async def run_fee_or_explore_turn(
         )
         if candidate_p:
             intake_state["program"] = candidate_p
+    if guided:
+        intake_state["counsellor_mode"] = True
     flags = fee_coordinator.classify_fee_turn(message, intent, is_multi_q)
     is_other_fee = flags["is_other_fee_inquiry"]
     is_schol_calc = flags["is_scholarship_calc_q"]
@@ -138,9 +141,13 @@ async def run_fee_or_explore_turn(
                 profile = await memory.remove_profile_keys(session_id, *dec["profile_clear"])
                 ctx["profile"] = profile
             profile = await fee_coordinator.sync_intake_updates(dec["state"], session_id, profile, ctx, set_state)
+            text = dec["text"]
+            if guided and not intake_in_progress and dec.get("chips") == [fee_intake.LEVEL_UG_LABEL, fee_intake.LEVEL_PG_LABEL]:
+                welcome = companion.address("Let’s check which scholarships might apply.", natural_name)
+                text = f"{welcome}\n\n{text}"
             return {
                 "outcome": "say",
-                "text": dec["text"],
+                "text": text,
                 "cards": dec.get("cards", []),
                 "suggestions": dec["chips"],
                 "exact_chips": True,
@@ -148,9 +155,21 @@ async def run_fee_or_explore_turn(
                 "is_other_fee_inquiry": is_other_fee,
                 "profile": profile,
             }
-        if action == "calculate" and dec.get("counsellor") and not is_mock_client(client):
+        if action == "calculate" and dec.get("counsellor") and (guided or ctx.get("fee_needs_phone") or not is_mock_client(client)):
             profile = await fee_coordinator.sync_intake_updates(dec["state"], session_id, profile, ctx, set_state)
             fee_args = dict(dec["args"])
+            if tools.phone_needed_for_fees(ctx):
+                if not tools.estimate_ready(fee_args, ctx):
+                    return None
+                # Hold validated inputs, never fee amounts. Resume this same decision once the profile is saved.
+                await set_state(pending_estimate={"args": fee_args, "details": dec["counsellor_details"]},
+                                gate_pending="View my scholarship", gate_asked=True)
+                from . import names
+                first = (names.usable(profile.get("name")) or "").split() if profile.get("address_by_name") is not False else []
+                return {"outcome": "say", "text": details_forms.estimate_prompt(first[0] if first else ""),
+                        "cards": [details_forms.contact_form_card(profile, reason="scholarship")],
+                        "suggestions": [], "exact_chips": True, "intake_decision": dec,
+                        "is_other_fee_inquiry": False, "profile": profile}
             fee_result = await tools.run_tool("calculate_fee", fee_args, ctx)
             if fee_result.get("status") == "ok":
                 c_det = dec.get("counsellor_details", {})
@@ -171,8 +190,17 @@ async def run_fee_or_explore_turn(
                 }
         return None
 
+    pending = conv_state.get("pending_estimate")
+    if pending and ctx.get("resume_estimate"):
+        intake_decision = {"action": "calculate", "counsellor": True, "state": intake_state,
+                           "args": pending["args"], "counsellor_details": pending["details"]}
+        result = await _handle_intake_decision(intake_decision)
+        if result and result["outcome"] == "counsellor":
+            await set_state(pending_estimate=None, gate_pending=None, gate_asked=False, deferred_fee=None)
+            return result
+
     # 1. Active or explicit scholarship/fee intake
-    if guard_ok and (intake_in_progress or is_schol_calc or (is_bare_score and client is None)):
+    if guided or (guard_ok and (intake_in_progress or is_schol_calc or (is_bare_score and client is None))):
         intake_decision = fee_intake.decide(message, profile, intake_state, first_name=natural_name)
         if intake_decision:
             res = await _handle_intake_decision(intake_decision)

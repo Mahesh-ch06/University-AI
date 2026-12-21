@@ -3,11 +3,13 @@ import { getSessionId } from "../hooks/useSession";
 import { readStudentDetails, saveStudentDetails, cleanPhone, CONSENT_LINE } from "../utils/studentProfile";
 import { UserIcon, PhoneIcon } from "./Icons";
 import "./ChatLeadForm.css";
+import { useI18n } from "../i18n";
 import { safeSession } from "../utils/safeStorage";
 
 interface Props {
   onComplete: () => void;
   pendingQuestion?: string | null;
+  prompt?: string | null;
   /** The optional introduction never advances to a phone field. */
   mode?: "name" | "contact";
   /** Why the server asked ("fee": a fee question waits for the number). */
@@ -93,20 +95,21 @@ function detectProgramInterest(text?: string | null): string | undefined {
   return undefined;
 }
 
-export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "contact", reason, onSkip }: Props) {
+export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "contact", reason, prompt, onSkip }: Props) {
+  const { t } = useI18n();
+  const saving = useRef(false);
   const existing = readStudentDetails();
   const initialName = existing?.name?.trim() || "";
   const initialHasName = Boolean(initialName.length >= 2);
 
   const profilePhone = reason === "profile_phone";
-  const phoneOnly = profilePhone || reason === "fee";
+  const phoneOnly = profilePhone || reason === "fee" || reason === "scholarship";
   const [step, setStep] = useState<1 | 2>(phoneOnly || (mode === "contact" && initialHasName) ? 2 : 1);
   const [name, setName] = useState(initialName);
   const [phone, setPhone] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const firstName = name.trim().split(/\s+/)[0] || "";
   const nameInputRef = useRef<HTMLInputElement>(null);
   const phoneInputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -130,13 +133,16 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
     }
     setError(null);
     // The name is saved straight away (docs/85): it is kept even if the number is skipped with "Not now".
+    if (saving.current) return;
+    saving.current = true;
     setIsSubmitting(true);
     try {
-      await saveStudentDetails(getSessionId(), { name: clean });
+      await saveStudentDetails(getSessionId(), { name: clean }, true, { requireConfirmation: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Please enter your name.");
       return;
     } finally {
+      saving.current = false;
       setIsSubmitting(false);
     }
     if (mode === "name") {
@@ -164,6 +170,8 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
     }
 
     setError(null);
+    if (saving.current) return;
+    saving.current = true;
     setIsSubmitting(true);
 
     try {
@@ -174,7 +182,7 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
       await saveStudentDetails(getSessionId(), {
         ...(phoneOnly ? {} : { name: cleanN }),
         phone: validPhone,
-        program_interest: detectedProgram,
+        program_interest: phoneOnly ? undefined : detectedProgram,
       }, true, {
         requireConfirmation: true,
         lead: {
@@ -190,27 +198,27 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
       if (!phoneOnly && /\bname\b/i.test(text)) setStep(1);   // the server refused the name (docs/80): back to that field
       setError(text);
     } finally {
+      saving.current = false;
       setIsSubmitting(false);
     }
   };
 
   return (
-    <section className="chat-lead-form card-animate" aria-label={mode === "name" ? "Your name" : "Student details"}>
+    <section className={mode === "name" ? "chat-lead-form chat-lead-name" : "chat-lead-form card-animate"}
+             aria-label={mode === "name" ? "Your name" : "Student details"}>
       {step === 1 ? (
         <form onSubmit={handleStep1Submit} className="chat-lead-step">
-          <div className="chat-lead-form-heading">
+          <div className="chat-lead-form-heading" aria-live="polite">
             <span className="chat-lead-form-icon" aria-hidden="true">
               <UserIcon size={20} color="#0055a4" />
             </span>
             <div>
-              <h2>{mode === "name" ? "Hey there! What can I call you?" : "What can I call you?"}</h2>
-              <p>{mode === "name" ? "Share your name if you’d like, or just keep chatting."
-                : "Please share your name, so I can help you better."}</p>
+              <h2>{prompt || (mode === "name" ? t("followup.name") : t("contact.address"))}</h2>
             </div>
           </div>
 
           <label>
-            Your Name
+            <span className={mode === "name" ? "sr-only" : undefined}>{t("followup.name")}</span>
             <input
               ref={nameInputRef}
               type="text"
@@ -220,7 +228,7 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
                 setError(null);
               }}
               maxLength={80}
-              placeholder="Enter your name"
+              placeholder={t("followup.fullName")}
               autoComplete="name"
               required
             />
@@ -230,11 +238,11 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
 
           <div className="chat-lead-form-actions">
             <button type="submit" className="chat-lead-submit-btn" disabled={isSubmitting}>
-              {isSubmitting ? "Saving..." : mode === "name" ? "Save name" : "Continue →"}
+              {isSubmitting ? "Saving..." : mode === "name" ? t("contact.saveName") : t("home_state_form.continue")}
             </button>
             {mode === "name" && onSkip && (
               <button type="button" className="chat-lead-back-btn" onClick={onSkip} disabled={isSubmitting}>
-                Not now
+                {t("followup.dismiss")}
               </button>
             )}
           </div>
@@ -246,15 +254,15 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
               <PhoneIcon size={20} color="#0055a4" />
             </span>
             <div>
-              <h2>{firstName ? `Thanks, ${firstName}! ` : ""}Your mobile number</h2>
+              <h2>{t("followup.mobile")}</h2>
               <p className="chat-lead-tagline">
-                {reason === "fee" ? `I’ll show your fee details after you add your number. ${CONSENT_LINE}` : CONSENT_LINE}
+                {CONSENT_LINE}
               </p>
             </div>
           </div>
 
           <label>
-            Mobile Number
+            {t("followup.mobile")}
             <input
               ref={phoneInputRef}
               type="tel"
@@ -264,7 +272,7 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
                 setPhone(digits);
                 setError(null);
               }}
-              placeholder="10-digit mobile number"
+              placeholder={t("followup.digits")}
               inputMode="numeric"
               autoComplete="tel"
               maxLength={10}
@@ -276,11 +284,12 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
 
           <div className="chat-lead-form-actions">
             <button type="submit" className="chat-lead-submit-btn" disabled={isSubmitting}>
-              {profilePhone ? (isSubmitting ? "Saving..." : "Save number") : (isSubmitting ? "Connecting..." : "Continue →")}
+              {isSubmitting ? "Saving..." : profilePhone ? "Save number" : reason === "scholarship"
+                ? t("contact.viewScholarship") : reason === "fee" ? t("contact.viewFees") : t("home_state_form.continue")}
             </button>
             {onSkip && (
               <button type="button" className="chat-lead-back-btn" onClick={onSkip} disabled={isSubmitting}>
-                Not now
+                {t("followup.dismiss")}
               </button>
             )}
             {!phoneOnly && !initialHasName && (

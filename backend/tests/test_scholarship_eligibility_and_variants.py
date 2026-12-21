@@ -91,15 +91,15 @@ def test_scholarship_below_50_first_year_marks_rejected():
 
 
 def test_outstanding_marks_acknowledgment_variants():
-    """Scores >= 90% receive outstanding acknowledgment variants praising performance and top-tier scholarship."""
+    """Scores >= 90% receive outstanding acknowledgment variants praising the score without assuming eligibility."""
     v0 = fee_intake.get_marks_acknowledgment("**94.5%**", 94.5, variant_idx=0)
     v1 = fee_intake.get_marks_acknowledgment("**94.5%**", 94.5, variant_idx=1)
     v2 = fee_intake.get_marks_acknowledgment("**94.5%**", 94.5, variant_idx=2)
 
-    assert "Outstanding" in v0 or "Sensational" in v0 or "Brilliant" in v0 or "Exceptional" in v0
+    assert "Excellent" in v0 and "94.5%" in v0
     # The compliment is about the marks; admission eligibility is stated separately per programme
     assert "eligible" not in v0.lower()
-    assert "merit scholarship" in v0.lower() or "fee waiver" in v0.lower()
+    assert all("scholarship" not in v.lower() and "waiver" not in v.lower() for v in (v0, v1, v2))
     assert v0 != v1 or v1 != v2
 
 
@@ -107,14 +107,14 @@ def test_excellent_marks_acknowledgment_variants():
     """Scores 80-89% receive great/excellent acknowledgment variants."""
     v = fee_intake.get_marks_acknowledgment("85%", 85.0, variant_idx=0)
     assert "eligible" not in v.lower()
-    assert "merit scholarship" in v.lower() or "scholarship reduction" in v.lower()
+    assert "85%" in v and "scholarship" not in v.lower()
 
 
 def test_good_marks_acknowledgment_variants():
     """Scores 70-79% receive good marks acknowledgment variants."""
     v = fee_intake.get_marks_acknowledgment("74%", 74.0, variant_idx=0)
     assert "eligible" not in v.lower()
-    assert "scholarship" in v.lower()
+    assert "74%" in v and "scholarship" not in v.lower()
 
 
 def test_qualifying_marks_acknowledgment_variants():

@@ -46,7 +46,7 @@ async function setUp(page: import("@playwright/test").Page, gateEveryTime: boole
 test("details held in this browser are saved again and the question is answered, with no form", async ({ page }) => {
   const run = await setUp(page, false);
   await expect(page.getByText(ANSWER).first()).toBeVisible();
-  expect(run.asked).toEqual([QUESTION, QUESTION]);                 // the question was sent again, once
+  expect(run.asked).toEqual([QUESTION, "View fee details"]);                 // resume action sent once
   expect(run.puts()).toBeGreaterThanOrEqual(2);                    // ...after the details were saved again
   await expect(page.getByText(GATE)).toHaveCount(0);               // the gate message is not left in the chat
   await expect(page.getByRole("region", { name: "Student details" })).toHaveCount(0);
@@ -56,5 +56,5 @@ test("details held in this browser are saved again and the question is answered,
 test("if the server still asks after the re-save, the contact form opens instead of looping", async ({ page }) => {
   const run = await setUp(page, true);
   await expect(page.getByRole("region", { name: "Student details" })).toBeVisible();
-  expect(run.asked).toEqual([QUESTION, QUESTION]);                 // never a third time
+  expect(run.asked).toEqual([QUESTION, "View fee details"]);                 // never a third time
 });

@@ -88,6 +88,7 @@ const EDIT_BLOCKED_AFTER_ACTION =
 type ChatMessage = MessageData & { renderKey?: string };
 
 type MessageAction = {
+  contactAction?: "name_saved" | "name_skipped" | "phone_saved" | "phone_skipped";
   /** the saved message this one replies to */
   replyTo?: string;
   /** the latest typed message this one replaces (Edit) */
@@ -248,10 +249,9 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   const [showInlineLeadForm, setShowInlineLeadForm] = useState<boolean>(false);
   const [leadFormReason, setLeadFormReason] = useState<string | null>(null);
   // Only an explicit contact request can pause a question. The greeting is optional.
-  const [showNamePrompt, setShowNamePrompt] = useState(false);
-  const [showPublicChoices, setShowPublicChoices] = useState(false);
+  const [namePrompt, setNamePrompt] = useState<string | null>(null);
   const [phoneSaved, setPhoneSaved] = useState(false);
-  const detailsFormOpen = showInlineLeadForm;
+  const detailsFormOpen = showInlineLeadForm && leadFormReason !== "introduction";
   const [pendingQuestion, setPendingQuestion] = useState<string | null>(null);
   const pendingQuestionRef = useRef<string | null>(null);
   const [visibleMessageCount, setVisibleMessageCount] = useState(MESSAGE_RENDER_WINDOW);
@@ -284,6 +284,8 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     }
   }, [activeConvId]);
 
+  const restoreLastForm = React.useEffectEvent(restoreContact);
+
   // Deep linking: Load conversation if ?chat=<id> or ?cid=<id> is in URL on mount
   useEffect(() => {
     try {
@@ -311,6 +313,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
               setMessages(conv.messages);
               setActiveConvId(urlConvId);
               activeConvIdRef.current = urlConvId;
+              if (!adminKeyParam) restoreLastForm(conv.messages);
             }
           })
           .catch((err) => {
@@ -335,16 +338,20 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     } catch {}
   };
 
-  // "Not now" on the fee contact step: the form closes, the held (fee) question is dropped (docs/85),
-  // and only obsolete form-related sentences on the last assistant bubble are removed.
+  // The server holds the next academic step or the original fee question. Never replay a tile as a new turn.
+  const submitContact = (reason: string | null, saved: boolean) => {
+    const intro = reason === "introduction";
+    const contactAction = intro ? (saved ? "name_saved" : "name_skipped") : (saved ? "phone_saved" : "phone_skipped");
+    const label = intro ? "Name saved" : reason === "scholarship" ? "View my scholarship" : "View fee details";
+    void executeSendMessage(saved ? label : "Not now", true, undefined, "button", { contactAction });
+  };
   const handleLeadFormSkip = () => {
-    setShowPublicChoices(leadFormReason === "fee");
     setShowInlineLeadForm(false);
     setLeadFormReason(null);
     pendingQuestionRef.current = null;
     setPendingQuestion(null);
     pendingActionRef.current = {};
-    startFollowupCooldown(undefined, safeSession);
+    if (leadFormReason !== "introduction") startFollowupCooldown(undefined, safeSession);
     const fallback = t("chat.form_dismissed");
     setMessages((prev) => {
       if (!prev.length) return prev;
@@ -354,6 +361,9 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
       if (cleaned === last.content) return prev;
       return [...prev.slice(0, -1), { ...last, content: cleaned }];
     });
+    if (leadFormReason === "fee" || leadFormReason === "scholarship" || leadFormReason === "introduction") {
+      submitContact(leadFormReason, false);
+    }
   };
 
   const handleLeadFormComplete = () => {
@@ -368,6 +378,10 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     // Clear immediately so that it can never be submitted more than once
     pendingQuestionRef.current = null;
     setPendingQuestion(null);
+    if (leadFormReason === "fee" || leadFormReason === "scholarship" || leadFormReason === "introduction") {
+      submitContact(leadFormReason, true);
+      return;
+    }
     if (q) {
       const action = pendingActionRef.current;
       pendingActionRef.current = {};
@@ -375,23 +389,12 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     }
   };
 
-  const dismissNamePrompt = () => setShowNamePrompt(false);
   const contactPrompt = showInlineLeadForm ? (
-    <ChatLeadForm key="contact" onComplete={handleLeadFormComplete} pendingQuestion={pendingQuestion}
+    <ChatLeadForm key={leadFormReason || "contact"} onComplete={handleLeadFormComplete} pendingQuestion={pendingQuestion}
+      mode={leadFormReason === "introduction" ? "name" : "contact"} prompt={namePrompt}
       reason={leadFormReason} onSkip={handleLeadFormSkip} />
-  ) : showNamePrompt ? (
-    <ChatLeadForm key="intro" mode="name" onComplete={dismissNamePrompt} onSkip={dismissNamePrompt} />
   ) : phoneSaved ? (
     <div className="chat-lead-form" role="status">Mobile number saved.</div>
-  ) : showPublicChoices ? (
-    <div className="suggestion-chips-list public-explore" role="group" aria-label={t("welcome.quick_start")}>
-      {WELCOME_QUICK_ACTIONS.filter(({ id }) => id === "explore_programs" || id === "placements").map(tile => (
-        <button key={tile.id} type="button" className="suggestion-chip"
-          onClick={() => handleSendMessage(tile.prompt, undefined, "button")}>
-          {tile.title}
-        </button>
-      ))}
-    </div>
   ) : null;
 
   const [isLoading, setIsLoading] = useState(false);
@@ -493,6 +496,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
       setVisibleMessageCount(MESSAGE_RENDER_WINDOW);
       setActiveConvId(conversationId);
       activeConvIdRef.current = conversationId;
+      restoreContact(conv.messages);
       const lastId = conv.messages[conv.messages.length - 1]?.id;
       setResumeDivider(
         !opts.silent && lastId && opts.lastActiveText
@@ -924,11 +928,13 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
    * earlier save failed), they are saved again and the question is sent again once, with no form at all.
    */
   function handleContactFormRequest(question: string, source: "typed" | "button", gateMsgId: string,
-                                    reason: string | null = null) {
+                                    reason: string | null = null, prompt?: string) {
+    const intro = reason === "introduction";
+    const fee = reason === "fee" || reason === "scholarship";
     const local = readStudentDetails();
     const showForm = () => {
-      setShowPublicChoices(false);
       contactResentRef.current = null;
+      setNamePrompt(prompt || null);
       setLeadFormReason(reason);
       // A voluntary profile save completes here. Only held questions need replay.
       const held = reason === "profile_phone" ? null : question;
@@ -938,22 +944,34 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
       pendingActionRef.current = {};
       setShowInlineLeadForm(true);
     };
-    if (reason === "profile_phone" || !cleanPhone(local?.phone || "") || (reason !== "fee" && !local?.name?.trim())
-        || contactResentRef.current === question) {
+    if (reason === "profile_phone" || (!intro && !cleanPhone(local?.phone || "")) || (!fee && !local?.name?.trim())
+        || contactResentRef.current !== null) {
       showForm();
       return;
     }
     contactResentRef.current = question;
     const generation = chatGenRef.current;
-    saveStudentDetails(sessionIdRef.current, { name: reason === "fee" ? undefined : local?.name, phone: local?.phone || "" })
+    saveStudentDetails(sessionIdRef.current, { name: fee ? undefined : local?.name, phone: intro ? undefined : local?.phone },
+      true, { requireConfirmation: true })
       .then(() => {
         if (generation !== chatGenRef.current) return;
-        setMessages((prev) => prev.filter((m) => m.id !== gateMsgId));
+        // A general invitation accompanies a real answer. Keep that answer when restoring a saved name.
+        if (!intro || !prompt) setMessages((prev) => prev.filter((m) => m.id !== gateMsgId));
         window.setTimeout(() => {
-          if (generation === chatGenRef.current) void executeSendMessage(question, true, undefined, source);
+          if (generation !== chatGenRef.current) return;
+          if (fee || intro) submitContact(reason, true);
+          else void executeSendMessage(question, true, undefined, source);
         }, 0);
       })
       .catch(() => { if (generation === chatGenRef.current) showForm(); });
+  }
+
+  function restoreContact(messages: MessageData[]) {
+    const last = messages.at(-1);
+    const card = last?.role === "assistant" && last.cards?.find(c => c.type === "contact_details_form");
+    if (!card || !last || !["fee", "scholarship", "introduction"].includes(card.reason)) return;
+    const question = messages.at(-2)?.content || "";
+    handleContactFormRequest(question, "button", last.id, card.reason, card.prompt);
   }
 
   async function executeSendMessage(
@@ -965,8 +983,8 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   ) {
     if (inFlightSendRef.current) return;
     setPhoneSaved(false);
-    setShowPublicChoices(false);
-    setShowNamePrompt(false);
+    setShowInlineLeadForm(false);
+    setNamePrompt(null);
     inFlightSendRef.current = true;
     isLoadingRef.current = true;
     const sendToken = {};
@@ -1060,7 +1078,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     // A new session ("Start afresh") gets its contact details from this browser first, so the first question
     // is not met by the contact gate. Usually already done: the promise is shared and settled.
     try {
-      await syncStudentDetails(sessionIdRef.current);
+      if (!action.contactAction) await syncStudentDetails(sessionIdRef.current);
     } catch {}
     if (stale() || abortedBeforeStart) {
       if (ownsLock()) {
@@ -1129,19 +1147,12 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
         if (form && "counsellor_update" in form && rawCards.some(c => c.type === "counsellor_update")) {
           lastButtonTapRef.current = null; // The server returned a form to correct or retry.
         }
-        // Leave the student's next step clear when the browser is about to ask for a name.
-        const introKey = "sru_intro:" + sessionIdRef.current;
-        const introProgress = safeSession.getItem(introKey);
-        const countAnswer = !(form && "counsellor_update" in form) && !skipAppendUserMsg && !action.editOf && !isReplayingRef.current &&
-          Boolean((data.answer || accumulatedContent).trim()) && !readStudentDetails()?.name && !data.profile?.name;
-        const askingName = countAnswer && introProgress === "one";
-        const finalCards = deduplicateCards(rawCards).flatMap((card) => {
-          if (card.type === "counsellor_update" && isFollowupSuppressed(
+        const finalCards = deduplicateCards(rawCards).filter(card =>
+          !(data.name_invitation && card.type === "campus_links" && !card.campus_links?.requested) &&
+          (card.type !== "counsellor_update" || !isFollowupSuppressed(
             card.offer_id, card.callback_only || card.requested, safeSession
-          )) return [];
-          if (!askingName || !card?.campus_links || card.campus_links.requested) return [card];
-          return card.type === "campus_links" ? [] : [{ ...card, campus_links: undefined }];
-        });
+          ))
+        );
 
         // Filter first, then count one finished turn. A failed send, reset,
         // edit, resumed form or replayed tap does not consume the cooldown.
@@ -1231,22 +1242,11 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
         }
 
         // docs/85: name and number are asked with the contact form (or re-saved from this browser), never typed
-        const contactCard = finalCards.find((c: { type?: string }) => c?.type === "contact_details_form") as
-          { reason?: string } | undefined;
+        const contactCard = finalCards.find(c => c.type === "contact_details_form") || data.name_invitation;
         if (contactCard) {
-          handleContactFormRequest(text, source, data.message_id || assistantMsgId, contactCard.reason || null);
+          handleContactFormRequest(text, source, data.message_id || assistantMsgId, contactCard.reason, contactCard.prompt);
         } else {
           contactResentRef.current = null;
-          // Count finished replies, never the welcome, a restored transcript, an edit,
-          // or the automatic replay after a contact form. Ask once per tab/session.
-          if (countAnswer) {
-            const busy = finalCards.some(c => /^(?:counsellor_|fee_|calculate_fee|.*_form$)/.test(c.type || ""));
-            if (!introProgress) safeSession.setItem(introKey, "one");
-            else if (askingName && !busy && !feeCard) {
-              safeSession.setItem(introKey, "offered");
-              setShowNamePrompt(true);
-            }
-          }
         }
       },
       onError: (err) => {
@@ -1286,7 +1286,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
           prev.filter((m) => m.id !== assistantMsgId || accumulatedContent.length > 0)
         );
       },
-    }, source, { replyTo: action.replyTo, editOf: action.editOf });
+    }, source, { replyTo: action.replyTo, editOf: action.editOf, contactAction: action.contactAction });
 
     if (stale()) {
       cancelFn(); // the chat was replaced before the request even started
@@ -1326,8 +1326,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     setError(null);
     setShowInlineLeadForm(false);
     setPhoneSaved(false);
-    setShowPublicChoices(false);
-    setShowNamePrompt(false);
+    setNamePrompt(null);
     pendingQuestionRef.current = null;
     setPendingQuestion(null);
     setResumeDivider(null);
@@ -1437,7 +1436,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
         />
       )}
 
-      {contactPrompt}
+      {leadFormReason !== "introduction" && contactPrompt}
 
       {isLoading && !messages.some((m) => m.id === streamingMsgId && m.content && m.content.trim().length > 0) && (
         <div className="message-bubble-row assistant sru-thinking-bubble-row">
@@ -1639,7 +1638,8 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
           {/* Footer / Input Bar. While a phone keyboard is open the ad and the credits step aside, so the
               conversation keeps as much of the small screen as possible. */}
           <div className={`sru-widget-footer${isTypingOnPhone ? " is-typing" : ""}`}>
-            {!detailsFormOpen && !isTypingOnPhone && !showingCampusLinks && <ChatAdStrip />}
+            {leadFormReason === "introduction" && contactPrompt}
+            {!showInlineLeadForm && !isTypingOnPhone && !showingCampusLinks && <ChatAdStrip />}
             {replyTarget && !showInlineLeadForm && (
               <ReplyBar
                 preview={replyTarget.preview}
@@ -1653,7 +1653,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
                 ref={widgetTextareaRef}
                 className="sru-widget-textarea"
                 placeholder={
-                  showInlineLeadForm
+                  detailsFormOpen
                     ? "Add your number above, or tap Not now"
                     : listening
                       ? t("voice.speak_now")
@@ -1921,7 +1921,8 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
         {/* While a phone keyboard is open the ad steps aside, so the conversation keeps the small screen. */}
         <div className={`sru-page-composer-wrap${isTypingOnPhone ? " is-typing" : ""}`}>
           <div className="sru-page-composer-col">
-            {!detailsFormOpen && !isTypingOnPhone && !showingCampusLinks && <ChatAdStrip />}
+            {leadFormReason === "introduction" && contactPrompt}
+            {!showInlineLeadForm && !isTypingOnPhone && !showingCampusLinks && <ChatAdStrip />}
             {replyTarget && !showInlineLeadForm && (
               <ReplyBar
                 preview={replyTarget.preview}
@@ -1935,7 +1936,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
                 ref={portalTextareaRef}
                 className="sru-page-textarea"
                 placeholder={
-                  showInlineLeadForm
+                  detailsFormOpen
                     ? "Add your number above, or tap Not now"
                     : listening
                       ? t("voice.speak_now")

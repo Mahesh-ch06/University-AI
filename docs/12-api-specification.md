@@ -281,7 +281,7 @@ computes a fee. Removed: `one_time`, `yearly_other`, `transport_per_year`, `host
 
 `POST /api/v1/leads` is limited to 30 requests per minute per address (HTTP 429 above that). Since Dec 2026 it
 accepts an optional `attribution` (where the lead came from) and normalises phone numbers; see
-`docs/113-lead-capture-and-source-dec-2026.md`.
+`docs/114-lead-capture-and-source-dec-2026.md`.
 Admin routes return HTTP 503 while `ADMIN_API_KEY` is the placeholder and `APP_DEBUG=false`.
 See `docs/24-agent-audit-nov-2026.md`.
 
@@ -302,7 +302,7 @@ corrects it on a callback / visit request already saved from that browser. The `
 `lead` (Dec 2026, optional): `{reason, consent: true, pending_question?, conversation_id?, attribution?}`. The student
 added the number on a form that shows "SR University’s admissions team may contact you on this number about
 admissions.", so the server saves it as an admissions lead in the same request and the response adds `lead_saved`.
-`POST /api/v1/agent/stream` takes the same optional `attribution`. See `docs/113-lead-capture-and-source-dec-2026.md`.
+`POST /api/v1/agent/stream` takes the same optional `attribution`. See `docs/114-lead-capture-and-source-dec-2026.md`.
 
 `fresh_start` (v4.10.0, optional boolean): `true` when the browser copies its saved name and number into a session
 started with "Start a new chat". The details are kept for the contact form and callbacks, but the conversation

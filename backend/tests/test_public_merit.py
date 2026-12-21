@@ -11,6 +11,10 @@ async def test_inter_marks_then_board(chat, source, phone, monkeypatch):
     if not phone:
         monkeypatch.setattr(config, "FEE_CONTACT_POLICY", "optional")
     first = await chat("My son scored 650 marks in inter. Can he get a scholarship?", phone=phone)
+    if not phone:
+        assert first["cards"][0]["missing"] == ["phone"] and "15%" not in first["answer"]
+        await memory.update_profile(chat.sid, phone="9000012345")
+        first = await chat("View fee details", phone=False, source="button", contact_action="phone_saved")
     assert "board" in first["answer"] and "contact_details_form" not in str(first["cards"])
     done = await chat("Telangana Intermediate (TSBIE)", source=source, phone=phone)
     assert "650/1000 (65%)" in done["answer"] and "15% tuition scholarship" in done["answer"]

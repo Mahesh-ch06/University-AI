@@ -25,7 +25,8 @@ log = logging.getLogger(__name__)
 # exactly as the forms show it (ChatLeadForm, the fee calculator)
 CONSENT_TEXT = "SR University’s admissions team may contact you on this number about admissions."
 # Why the number was shared -> the lead's request type (lead_service.CONTACT_TYPES)
-REQUEST_TYPES = {"fee": "fee_enquiry", "fee_calculator": "fee_enquiry", "profile_phone": "mobile_shared"}
+REQUEST_TYPES = {"fee": "fee_enquiry", "fee_calculator": "fee_enquiry", "scholarship": "fee_enquiry",
+                 "profile_phone": "mobile_shared"}
 DEFAULT_REQUEST_TYPE = "conversational_lead"
 PROFILE_KEYS = ("contact_consent_at", "contact_lead_id", "contact_lead_phone")
 

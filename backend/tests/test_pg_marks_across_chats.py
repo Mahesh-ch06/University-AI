@@ -27,7 +27,9 @@ MCA_78 = fees.calculate_fee("mca", percent=78)          # the engine's own figur
 
 
 async def _chat_a(s: Student):
-    ask = await s.say("What is the MCA fee?")
+    quote = await s.say("What is the MCA fee?")
+    assert quote["cards"][0]["type"] == "fee_tuition"
+    ask = await s.say("Calculate my scholarship for MCA")
     assert "percentage in the qualifying degree" in ask["answer"]
     done = await s.say("78%")
     assert f"**{MCA_78['scholarship_percent']}% scholarship**" in done["answer"]
@@ -42,7 +44,9 @@ async def test_degree_marks_from_chat_a_are_reused_in_chat_b_for_the_fee_estimat
     await _chat_a(s)
 
     s.new_conversation()
-    ask = await s.say("What is the MCA fee?")
+    quote = await s.say("What is the MCA fee?")
+    assert quote["cards"][0]["type"] == "fee_tuition"
+    ask = await s.say("Calculate my scholarship for MCA")
     reuse = "Use my saved details (78% in your degree)"
     assert reuse in ask["suggestions"]                                       # offered with one tap ...
     assert (await s.profile()).get("degree_percent") is None                # ... never applied by itself
@@ -52,8 +56,10 @@ async def test_degree_marks_from_chat_a_are_reused_in_chat_b_for_the_fee_estimat
     p = await s.profile()
     assert p.get("degree_percent") == 78.0 and p.get("percent") is None and p.get("raw_marks") is None
 
-    final = await s.say("Show my final fee")
-    assert any(c.get("type") == "fee_tuition" for c in final.get("cards") or [])   # stage 1 (docs/99)
+    await s.say("None of these apply")
+    await s.say("No hostel, I'm a day scholar")
+    final = await s.say("No, I'll manage")
+    assert any(c.get("type") == "fee_tuition" for c in final["cards"])
     schedule = await s.say("View payment schedule")
     assert MCA_78["first_year_total_payable"] in schedule["answer"]          # ₹1,45,000 from the engine
     assert any(c.get("type") == "fee_schedule" for c in schedule.get("cards") or [])
@@ -81,7 +87,9 @@ async def test_saved_12th_marks_are_not_offered_or_used_as_degree_marks():
     await s.say("671 out of 1000")
     await s.say("MPC")
     s.new_conversation()
-    ask = await s.say("What is the MCA fee?")
+    quote = await s.say("What is the MCA fee?")
+    assert quote["cards"][0]["type"] == "fee_tuition"
+    ask = await s.say("Calculate my scholarship for MCA")
     assert not any(c.startswith("Use my saved details") for c in ask["suggestions"])
     assert (await s.profile()).get("degree_percent") is None
 
@@ -90,8 +98,10 @@ async def test_saved_12th_marks_are_not_offered_or_used_as_degree_marks():
 async def test_same_chat_flow_is_unchanged():
     s = await Student().setup()
     done = await _chat_a(s)
-    assert done["suggestions"] == ["Show my final fee"]
-    final = await s.say("Show my final fee")
+    assert done["cards"][0]["type"] == "get_special_concessions" and not done["suggestions"]
+    await s.say("None of these apply")
+    await s.say("No hostel, I'm a day scholar")
+    final = await s.say("No, I'll manage")
     assert fee_card(final)["data"]["payable_confirmed"] == MCA_78["first_year_total_payable"]
     assert not any(c.startswith("Use my saved details") for c in final.get("suggestions") or [])
 

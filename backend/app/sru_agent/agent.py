@@ -297,6 +297,21 @@ async def _with_resume_chip(session_id, conversation_id, chips, text: str = "") 
     return (chips[:3] + [chip]) if len(chips) >= 4 else chips + [chip]
 
 
+async def _send_intake(flow, message, session_id, conversation_id, conv_state, ctx, set_state):
+    if flow["outcome"] == "say":
+        async for ev in _say(flow["text"], message, session_id, conversation_id, cards=flow.get("cards") or [],
+                             suggestions=flow.get("suggestions", []), eligible=flow.get("eligible"),
+                             exact_chips=flow.get("exact_chips", False), profile=flow["profile"],
+                             resume=False, auto_videos=False):
+            yield ev
+        return
+    for ev in _tool_events("calculate_fee", flow["fee_result"], show_card=False):
+        yield ev
+    async for ev in _counsellor_result(flow["fee_result"], flow["c_det"], flow["c_text"], flow["chips"],
+                                       message, session_id, conversation_id, conv_state, ctx, set_state):
+        yield ev
+
+
 async def _counsellor_result(fee_result, details, c_text, chips, message, session_id, conversation_id,
                              conv_state, ctx, set_state):
     """The step-by-step scholarship flow has its result.
@@ -323,6 +338,10 @@ async def _counsellor_result(fee_result, details, c_text, chips, message, sessio
                                        verdict.get("eligible"), seed=f"{session_id}{message}",
                                        specialization=details.get("specialization"),
                                        program=target_prog)
+    if "fee_needs_phone" in ctx:
+        fj["state"]["guided_summary"] = True
+        if fj["state"].get("awaiting") == "concession":
+            fj["chips"] = [c for c in fj.get("chips", []) if c != fee_journey.SHOW_FEE]
     fields = {fee_journey.KEY: fj["state"], "offer": None}
     if fj["state"].get("program"):
         fields["active_program"] = fj["state"]["program"]
@@ -332,8 +351,20 @@ async def _counsellor_result(fee_result, details, c_text, chips, message, sessio
     await set_state(**fields)
     async for ev in _say(fj["text"], message, session_id, conversation_id, used=used, cards=fj.get("cards") or [],
                          suggestions=fj.get("chips") or [], exact_chips=True, eligible=verdict.get("eligible"),
-                         resume=False):
+                         resume=False, auto_videos=False):
         yield ev
+
+
+def _journey_controls(fj: dict, state: dict) -> tuple[list, list]:
+    """Keep resumed steps and newly reached steps interactive in exactly the same way."""
+    cards, chips = fj.get("cards") or [], fj.get("chips") or []
+    step = state.get("awaiting")
+    labels = {"proof": "Supporting documents", "hostel": "Accommodation", "transport": "Transportation"}
+    if state.get("guided_summary") and step in labels and chips:
+        cards = [*cards, {"type": "counsellor_choice", "step_label": labels[step], "title": labels[step],
+                          "options": [{"key": str(i), "label": label} for i, label in enumerate(chips)]}]
+        chips = []
+    return cards, chips
 
 
 async def _run_fee_journey(fj: dict, message, session_id, conversation_id, profile, set_state):
@@ -370,8 +401,9 @@ async def _run_fee_journey(fj: dict, message, session_id, conversation_id, profi
         state = fj["state"]
         fields[fee_journey.KEY] = state
     await set_state(**fields)
-    async for ev in _say(fj["text"], message, session_id, conversation_id, cards=fj.get("cards") or [],
-                         suggestions=fj.get("chips") or [], exact_chips=True, resume=False):
+    cards, chips = _journey_controls(fj, state)
+    async for ev in _say(fj["text"], message, session_id, conversation_id, cards=cards,
+                         suggestions=chips, exact_chips=True, resume=False, auto_videos=False):
         yield ev
 
 
@@ -455,6 +487,32 @@ async def _say(text, message, session_id, conversation_id, used=(), cards=(), su
     programme...) and the chips are the answers to it."""
     from app.services.guardrail_service import normalize_positive_brand_advocacy
     text = normalize_positive_brand_advocacy(text)
+    lock = _FEE_LOCK.get() or {}
+    if (lock.get("intro_due") and not (profile or {}).get("name")
+            and any(c.get("type", "").startswith("counsellor_") for c in cards or [])):
+        current = await memory.get_conversation_state(session_id, conversation_id)
+        intake = current.get("fee_intake") or {}
+        waiting = intake.get("waiting_for")
+        evaluation = current.get(fee_journey.KEY) or {}
+        intake_due = waiting not in (None, "done") and (waiting != "program" or lock["count"] >= 3)
+        evaluation_due = (evaluation.get("guided_summary") and evaluation.get("awaiting") in
+                          {"proof", "hostel", "transport"} and any(c.get("type") == "counsellor_choice" for c in cards))
+        if (intake_due or evaluation_due) and not (await memory.get_profile(session_id)).get("name"):
+            # The selection is committed. Resume the next open step, never rerun the preceding selection.
+            prompt = details_forms.introduction(intake.get("program") if intake_due else None, session_id + message)
+            lead = text.rpartition("\n\n")[0] if evaluation_due else ""
+            text = f"{lead}\n\n{prompt}" if lead else prompt
+            cards = [details_forms.contact_form_card(reason="introduction")]
+            suggestions, plain, resume = [], True, False
+            lock["intro_shown"] = True
+            await memory.update_conversation_state(session_id, conversation_id, name_asked=True,
+                                                   intro_pending="intake" if intake_due else "evaluation")
+    if lock.get("active") and any(c.get("type", "").startswith("counsellor_") for c in cards or []):
+        text = fee_intake.conversation_text(text)
+        if any(c.get("type") == "counsellor_marks_input" for c in cards):
+            suggestions = [s for s in suggestions if not re.fullmatch(r"\d+(?:\.\d+)?%", s)]
+        if any(c.get("type") in {"counsellor_choice", "counsellor_program_selection"} for c in cards):
+            suggestions = [s for s in suggestions if s.startswith("Use my saved")]
     if not any(t.get("is_action") for t in used or ()):
         text = counsellor_updates.polish(text)
     cards = _with_marks_form(text, list(cards or []), session_id, profile=profile)
@@ -540,6 +598,13 @@ async def _say(text, message, session_id, conversation_id, used=(), cards=(), su
             log.exception("fixed reply not localised")
     text = ai_guard.guard_reply(text)
     cards = card_budget.relevant(cards, message)
+    if turn_lang and not turn_lang.is_english and _TURN_TRANSLATOR.get():
+        cards = await _localized_cards(cards, turn_lang, _TURN_TRANSLATOR.get())
+        if any(c.get("type") == "counsellor_choice" for c in cards):
+            state = (await memory.get_conversation_state(session_id, conversation_id)).get(fee_journey.KEY)
+            if state and state.get("guided_summary") and state.get("awaiting") in {"proof", "hostel", "transport"}:
+                await memory.update_conversation_state(session_id, conversation_id,
+                                                       **{fee_journey.KEY: {**state, "asked_text": text}})
     for c in cards:
         yield {"type": "card", "card": c}
     t_started = _TURN_STARTED.get()
@@ -2134,7 +2199,7 @@ def _answers_open_step(message: str, conv_state: dict) -> str | None:
         "marks": marks, "percent": marks, "marks_max": marks, "degree_percent": marks, "total": marks,
         "stream": bool(d.get("stream") or eligibility.parse_stream(text)),
         "rank": entrance or number or yes_no, "ib": d.get("ib_score") is not None or number,
-        "program": bool(program), "branch": bool(program), "confirm_details": yes_no or bool(d),
+        "program": bool(program or fee_intake.said_level(text)), "branch": bool(program), "confirm_details": yes_no or bool(d),
     }
     intake = conv_state.get("fee_intake") or {}
     waiting = intake.get("waiting_for")
@@ -2147,7 +2212,9 @@ def _answers_open_step(message: str, conv_state: dict) -> str | None:
         ok = {"program": bool(program),
               "concession": bool(fee_plan.find_concession(text)) or yes_no or _names_a_concession(text),
               "proof": yes_no or bool(fee_journey._PROOF_READY.match(text)),
-              "hostel": bool(fee_journey._read_hostel(text)) or yes_no,
+              "hostel": bool(fee_journey._read_hostel(text)) or yes_no or bool(re.fullmatch(
+                  r"(?:i (?:need|want) )?(?:a )?(?:campus )?hostel(?: accommodation)?|i(?:['’]ll| will) manage", text, re.I)),
+              "transport": fee_journey.transport_choice(text) is not None,
               "entrance": bool(fee_journey._read_entrance(text, aw)) or entrance or yes_no,
               "eapcet_value": number, "jee_value": number,
               "scholarship_steps": bool(d) or bool(program)}.get(aw, yes_no)
@@ -2202,6 +2269,12 @@ def _structured_turn(source, rewritten: bool, conv_state: dict, message: str, st
         return "form"
     if tools.find_phone(message or ""):
         return "phone_number"
+    # Typing the exact control on a completed estimate should behave like tapping it.
+    if (conv_state.get(fee_journey.KEY) or {}).get("final_shown") and message.strip().casefold() in {
+        fee_journey.SCHEDULE_CHIP.casefold(), fee_journey.BREAKDOWN_CHIP.casefold(),
+        fee_journey.SCHOLARSHIP_CHIP.casefold(), fee_journey.ELIGIBILITY_CHIP.casefold(),
+    }:
+        return "fee_control"
     answered = _answers_open_step(message, conv_state)
     if answered:
         return f"answer:{answered}"
@@ -2296,14 +2369,21 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                 for out in welcome.feed(ev):
                     yield out
             return
-        fee_lock = {"on": False}
+        fee_lock = {"on": bool(kwargs.get("require_contact_details")), "active": bool(kwargs.get("require_contact_details"))}
         _FEE_LOCK.set(fee_lock)
         visible_prefix = ""
         holding_numbers = False
         async for ev in _run_turn(message, session_id, conversation_id, **kwargs):
             if fee_lock["on"] and isinstance(ev, dict):
+                if ev.get("type") == "tool":
+                    ev = details_forms.safe_payload(dict(ev, result=None))
+                    if details_forms.priced_payload(ev):
+                        continue
                 if ev.get("type") == "card":
-                    card = ev.get("card") or {}
+                    card = details_forms.safe_payload(ev.get("card") or {})
+                    if details_forms.priced_payload(card):
+                        continue
+                    ev = dict(ev, card=card)
                     if details_forms.is_fee_card(card) or (_fee_prompt(card) and _academic_without_price(message)):
                         continue
                 if ev.get("type") == "token":
@@ -2328,7 +2408,9 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                 blocked = view and (view.scenario or view.clarify or (view.aside and (
                     view.original_state.get("pending_action") or view.original_state.get("confirm_lead"))))
                 question = fee_lock.get("resumed_question") or message
-                if not direct and kwargs.get("require_contact_details") and not blocked:
+                guided_card = any((c.get("type") or "").startswith(("contact_details_form", "counsellor_", "get_special_concessions", "fee_"))
+                                  for c in ev.get("cards") or [])
+                if not direct and not guided_card and kwargs.get("require_contact_details") and not blocked:
                     update = await counsellor_updates.offer_for(
                         ev, question, session_id, conv, unresolved=_TURN_GAP.get())
                 ev = await _checked_chips(ev, question, session_id, conv)
@@ -2340,8 +2422,25 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                     # The form itself is the next step. Do not compete with the name or state prompt.
                     ev["suggestions"] = [c for c in ev.get("suggestions", [])
                                          if not re.search(r"counsell?or|callback|call me", c, re.I)]
+                # When a direct lookup and the introduction coincide, the phone always comes first.
+                contact_busy = any(c.get("type") == details_forms.CONTACT_CARD for c in ev.get("cards") or [])
+                choosing_program = any(c.get("type") == "counsellor_program_selection" for c in ev.get("cards") or [])
+                choosing_concessions = any(c.get("type") == "get_special_concessions" for c in ev.get("cards") or [])
+                if fee_lock.get("intro_due") and not (update or contact_busy or blocked or fee_lock.get("intro_shown")
+                        or (choosing_concessions and fee_lock.get("count", 0) < 3)
+                        or (choosing_program and fee_lock.get("count", 0) < 3)
+                        or kwargs.get("form") or (ev.get("profile") or {}).get("name")
+                        or any(t.get("is_action") for t in ev.get("tools_used") or [])):
+                    contact = await memory.get_profile(session_id)
+                    if not contact.get("name"):
+                        card = details_forms.contact_form_card(reason="introduction")
+                        card["prompt"] = details_forms.introduction(None, session_id + message)
+                        await memory.update_conversation_state(session_id, conv, name_asked=True, intro_pending="general")
+                        # A non-blocking invitation stays separate from the answer's own interactive content.
+                        ev["name_invitation"] = card
+                        guided_card = True
                 try:
-                    extra = [] if update or (view and view.temporary) else await hostel.after_turn(
+                    extra = [] if update or guided_card or (view and view.temporary) else await hostel.after_turn(
                         ev, message, session_id, conv, writer=writer)
                 except Exception:
                     log.exception("hostel personalization skipped")
@@ -2376,7 +2475,7 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                         snapshot["owner"] = view.person if view else "self"
                         await memory.update_conversation_state(session_id, conv, shareable_fee=snapshot, preview_last=False)
                         break
-                if (not update and not (view and view.temporary) and not kwargs.get("form")
+                if (not update and not guided_card and not (view and view.temporary) and not kwargs.get("form")
                         and not kwargs.get("reply_context") and kwargs.get("source") != "button"
                         and not _TONE_NOTE.get() and ev.get("suggestions") != list(_BUSY_CHIPS)):
                     try:
@@ -2417,9 +2516,14 @@ def _fee_prompt(card) -> bool:
 async def _fee_locked(ev: dict, message: str, session_id: str, conversation_id) -> tuple[dict, dict | None]:
     """Withhold prices without a mobile. Only hold a question when it needs a fee lookup."""
     cards = [c for c in ev.get("cards") or [] if isinstance(c, dict)]
-    kept = [c for c in cards if not details_forms.is_fee_card(c)]
+    kept = [details_forms.safe_payload(c) for c in cards if not details_forms.is_fee_card(c)]
+    kept = [c for c in kept if not details_forms.priced_payload(c)]
+    ev["cards"] = kept
+    for field in ("suggestions", "_chips_raw", "sources", "tools_used"):
+        if ev.get(field):
+            ev[field] = [v for v in details_forms.safe_payload(ev[field]) if not details_forms.priced_payload(v)]
     answer = ev.get("answer") or ""
-    has_amount = details_forms.contains_fee_amount(answer)
+    has_amount = details_forms.priced_payload(answer)
     fee_form = any(_fee_prompt(c) for c in kept)
     has_price = has_amount or len(kept) != len(cards)
     if not (has_price or fee_form):
@@ -2542,10 +2646,33 @@ def _language_meta(res) -> dict | None:
 
 
 async def _localized_cards(cards: list, res, translate) -> list:
-    """The Home Away From Home card's words in the student's language (the labels are localised by the app)."""
+    """Translate presentation fields, retaining canonical action values and identifiers."""
     if res is None or res.is_english or translate is None:
         return cards
-    for card in cards:
+    fields = []
+    cards = list(cards)
+    for index, card in enumerate(cards):
+        if card.get("type", "").startswith("counsellor_") and card.get("type") != counsellor_updates.CARD:
+            card = cards[index] = dict(card)
+            fields.extend((card, k) for k in ("title", "step_label", "subtitle") if card.get(k))
+            if card.get("options"):
+                card["options"] = [dict(opt) for opt in card["options"]]
+                for opt in card["options"]:
+                    if opt.get("label"):
+                        opt.setdefault("value", opt["label"])
+                        fields.extend((opt, k) for k in ("label", "desc") if opt.get(k))
+        if card.get("type") in {"get_special_concessions", "special_concessions"}:
+            # Category names are also the selection IDs used by the calculator.
+            # Keep translations in a separate display map so submit and edit use the same IDs.
+            card = cards[index] = dict(card)
+            data = card["data"] = dict(card.get("data") or {})
+            names = [row.get("category") for row in data.get("all_categories", [])]
+            for group in data.get("groups", []):
+                names.extend((group.get("title"), group.get("hint")))
+                names.extend(row.get("category") for row in group.get("items", []))
+            if names:
+                labels = data["labels"] = {name: name for name in names if name}
+                fields.extend((labels, k) for k in labels)
         if isinstance(card, dict) and card.get("type") == "home_away_card":
             from .lingo.detect import detect as _detect_lang
             # the model already wrote the welcome in the student's language; only an English fallback is localised
@@ -2555,6 +2682,10 @@ async def _localized_cards(cards: list, res, translate) -> list:
                 card[k] = t
             card["language"] = res.language
             card["script"] = res.script
+    if fields:
+        labels = await lingo_localize.localize([item[k] for item, k in fields], res.language, res.script, translate)
+        for (item, k), label in zip(fields, labels):
+            item[k] = label or item[k]
     return cards
 
 
@@ -2603,9 +2734,14 @@ async def _localized_done(ev: dict, res, translate) -> dict:
     if res is None:
         return ev
     ev["language"] = _language_meta(res)
+    invitation = ev.get("name_invitation")
+    if invitation and not res.is_english and translate:
+        invitation["prompt"], = await lingo_localize.localize(
+            [invitation["prompt"]], res.language, res.script, translate)
     chips = [c for c in (ev.get("suggestions") or []) if isinstance(c, str)]
     if chips and not res.is_english and translate is not None:
-        labels = await lingo_localize.localize(chips, res.language, res.script, translate)
+        shown = [(ev.get("suggestion_labels") or {}).get(c, c) for c in chips]
+        labels = await lingo_localize.localize(shown, res.language, res.script, translate)
         ev["suggestion_labels"] = {c: lbl for c, lbl in zip(chips, labels) if lbl and lbl != c}
     return ev
 
@@ -2669,6 +2805,13 @@ async def _checked_chips(done: dict, message: str, session_id: str, conversation
                 changes["suggestion_visited"] = visited
             if trail or state.get("suggestion_trail"):
                 changes["suggestion_trail"] = trail
+        if (state.get("dialogue") or {}).get("catalogue_pick") and "Admission process" in raw:
+            # A programme menu keeps its canonical actions across languages and chip preferences.
+            final = list(raw)
+            key = state["dialogue"].get("program")
+            if key and "Placements" in raw:
+                done["suggestion_labels"] = {"Placements": f"{fees.short_name(key)} placements",
+                                             "Fees": "Fees & Scholarships"}
         done["suggestions"] = list(final)
         shown = [c for c in final if c != fee_journey.RESUME and not re.match(r"^\W*(?:yes|no)\b", c, re.I)]
         if shown and not options:
@@ -2690,6 +2833,7 @@ async def _run_turn(
     source: str | None = None,
     reply_context: dict | None = None,
     turn_id: str | None = None,
+    contact_action: str | None = None,
 ):
     """Async generator of events for one student message.
     form: a submitted academic details form (structured; see _read_academic_form).
@@ -2760,6 +2904,74 @@ async def _run_turn(
                                         "response_mode": "deterministic"}):
             yield ev
         return
+    lock = _FEE_LOCK.get()
+    if require_contact_details:
+        lock["on"] = details_forms.contact_required(profile)
+        intro = conv_state.get("intro_pending")
+        name_reply = None
+        if intro and source != "button" and not form and not reply_context and not contact_action:
+            if (not _answers_open_step(message, conv_state) and not details_forms.needs_phone(message)
+                    and not re.search(r"(?i)^(?:what|where|when|which|how|why|tellme|state$|other$|details$)"
+                                      r"|\b(?:placement|training|internship|curriculum|rank|hostel|marks|board)s?\b", message)):
+                name_reply = intents.extract_name(message, bare_ok=intro in {"intake", "evaluation"} or len(message.split()) == 1)
+                if name_reply and not _only_contact_details(message, name_reply, None):
+                    name_reply = None
+        if intro and (name_reply or contact_action in ("name_saved", "name_skipped")
+                      or re.fullmatch(r"not now|skip|later", message, re.I)):
+            if name_reply and not profile.get("name"):
+                profile = await memory.update_profile(session_id, name=name_reply)
+            if contact_action == "name_saved" and not profile.get("name"):
+                async for ev in _say("Please check your name and try again.", message, session_id, conversation_id,
+                                     cards=[details_forms.contact_form_card(reason="introduction")], plain=True):
+                    yield ev
+                return
+            await memory.update_conversation_state(session_id, conversation_id, intro_pending=None)
+            first = _first_name(profile.get("name"))
+            greeting = f"Nice to meet you, {first}!" if first else "Let’s continue."
+            pending = fee_coordinator.open_step(profile, conv_state) if intro in {"intake", "evaluation"} else None
+            cards, chips = [], []
+            if pending:
+                greeting += "\n\n" + pending["text"]
+                state = pending.get("fee_state") or {}
+                if state:
+                    await memory.update_conversation_state(session_id, conversation_id, **{fee_journey.KEY: state})
+                cards, chips = _journey_controls(pending, state)
+            async for ev in _say(greeting, message, session_id, conversation_id, profile=profile, plain=True,
+                                 cards=cards, suggestions=chips,
+                                 exact_chips=True, resume=False):
+                yield ev
+            return
+        if intro:
+            # A new question or the next academic answer dismisses the one-time invitation.
+            await memory.update_conversation_state(session_id, conversation_id, intro_pending=None)
+            conv_state["intro_pending"] = None
+
+        if contact_action:
+            if not conv_state.get("gate_asked") or not contact_action.startswith("phone_"):
+                async for ev in _say("That form is no longer active. You can continue here.", message, session_id, conversation_id,
+                                     profile=profile, plain=True):
+                    yield ev
+                return
+            if contact_action == "phone_saved":
+                source = conv_state.get("gate_source") or "typed"
+            message = ("Not now" if contact_action == "phone_skipped" else
+                       conv_state.get("gate_pending") or "View fee details")
+        # Count the student's action, not the question it restores.
+        original_input = message
+        resuming = bool(fee_journey._CONTINUE.search(message))
+        if resuming and conv_state.get("deferred_fee"):
+            message = conv_state["deferred_fee"]
+            conv_state["gate_pending"] = message
+        progress = details_forms.interaction(original_input, conv_state, source, submission=bool(
+            form or contact_action or (not resuming and conv_state.get("gate_pending") == message and not lock["on"])))
+        if progress:
+            conv_state.update(progress)
+            await memory.update_conversation_state(session_id, conversation_id, **progress)
+        lock["intro_due"] = (not profile.get("name") and not conv_state.get("name_asked")
+                             and conv_state.get("meaningful_count", 0) >= 2
+                             and bool(progress or contact_action or conv_state.get("gate_asked")))
+        lock["count"] = conv_state.get("meaningful_count", 0)
+
     # Opening the profile form is a UI action. No lead, fee lookup or replay.
     if not form and details_forms.offers_phone(message):
         saved = tools.clean_phone(profile.get("phone") or "")
@@ -2951,6 +3163,7 @@ async def _run_turn(
             bool(intents.extract_name(name_text, bare_ok=True)) and len(name_text.split()) <= 4
         if extracted_name and not profile.get("name"):
             profile = await memory.update_profile(session_id, name=extracted_name)
+            ctx["profile"] = profile
         elif extracted_name and profile.get("address_by_name") is False:
             # A fresh start, and the student introduced themselves: use the name they gave from now on.
             profile = await memory.update_profile(session_id, name=extracted_name, address_by_name=True)
@@ -2975,40 +3188,25 @@ async def _run_turn(
                         not re.search(r"\?|\b(?:fee|fees|call|counsell?or|scholarship|hostel|admission)\b", message, re.I)
                         ) or bare_name_only
         # Entry and general questions stay anonymous. Only fee-related requests use this policy.
-        fee_ask = details_forms.needs_phone(message) or bool(
+        guided = (not (form or reply_context or (view and view.temporary) or intents.is_callback_request(message))
+                  and fee_coordinator.scholarship_request(message, phone_saved=bool(existing_phone)))
+        ctx["guided"] = guided
+        resuming_academics = (fee_journey._CONTINUE.search(message) and
+                              (conv_state.get("fee_intake") or {}).get("waiting_for") not in (None, "done"))
+        fee_ask = (details_forms.needs_phone(message) and not (guided or resuming_academics)) or bool(
             view and view.scenario and conv_state.get("active_program") and re.search(r"%|rank|marks?", message, re.I)
             and not re.search(r"eligib|qualify", message, re.I))
-        public_key = details_forms.public_program(message) if fee_ask and not (form or reply_context) else None
         locked = details_forms.contact_required(profile)
         if not form and (details_forms.declines_number(message) or (
                 gate_pending and not conv_state.get("pending_action") and not conv_state.get("confirm_lead")
                 and re.fullmatch(r"(?:no(?:,? thanks)?|not now|skip|later|i (?:won['’]t|will not|don['’]t want to) "
                                  r"(?:give|share) my number)[.! ]*", message.strip(), re.I))):
-            await memory.update_conversation_state(session_id, conversation_id, gate_pending=None, gate_asked=False)
+            await memory.update_conversation_state(session_id, conversation_id, gate_pending=None, gate_asked=False,
+                                                   deferred_fee=gate_pending or conv_state.get("deferred_fee"))
             text = "That's fine. You can ask about programmes, eligibility or campus life without adding a number."
-            async for ev in _say(text, message, session_id, conversation_id, plain=True, resume=False):
-                yield ev
-            return
-        if conv_state.get("public_tuition_pending"):
-            await memory.update_conversation_state(session_id, conversation_id, public_tuition_pending=None)
-            if not (form or reply_context or fee_ask) and fees.find_program(message) and not re.search(
-                    r"[?%]|\b(?:placements?|eligib\w*|hostel|duration|syllabus|apply|courses?)\b", message, re.I):
-                public_key = details_forms.public_program(message + " tuition")
-        if (locked and not details_forms.contact_required(profile, standard=True)
-                and not (form or reply_context) and details_forms.standard_query(message) and not public_key):
-            await memory.update_conversation_state(session_id, conversation_id, public_tuition_pending=True)
-            async for ev in _say("Which programme’s standard tuition would you like to see?", message,
-                                 session_id, conversation_id, plain=True, resume=False):
-                yield ev
-            return
-        if public_key and locked and not details_forms.contact_required(profile, standard=True):
-            result = details_forms.public_fee(public_key)
-            await memory.update_conversation_state(session_id, conversation_id, gate_pending=None, gate_asked=False)
-            text = (f"Standard tuition for **{result['program']}** is **{result['tuition_first_year']}** "
-                    f"for the first year ({result['academic_year']}). Mandatory charges are additional. "
-                    "Would you like a personalised estimate?")
             async for ev in _say(text, message, session_id, conversation_id, plain=True, resume=False,
-                                 suggestions=["Calculate my fee"], exact_chips=True):
+                                 suggestions=([fee_journey.RESUME] if gate_pending else []) +
+                                 ["Explore programmes", "Tell me about placements at SRU"], exact_chips=True):
                 yield ev
             return
         ctx["fee_needs_phone"] = locked
@@ -3034,9 +3232,11 @@ async def _run_turn(
         elif locked and (fee_ask or (gate_pending and (only_details or bad_phone))):
             # Short fee buttons ("Special consideration") can look like a name.
             # Preserve the request so either a mobile or a refusal answers this form.
-            if fee_ask and (not only_details or source == "button"):
+            if fee_ask and not bad_phone:
                 conv_state["gate_pending"] = message
                 await memory.update_conversation_state(session_id, conversation_id, gate_pending=message)
+            if not contact_action and not bad_phone:
+                await memory.update_conversation_state(session_id, conversation_id, gate_source=source)
             # Remembered so the number given next is read as the answer to THIS question, not as a callback
             # request (docs/80, P0-9), and so a bare name sent next counts as the name.
             await memory.update_conversation_state(session_id, conversation_id, gate_asked=True)
@@ -3044,22 +3244,77 @@ async def _run_turn(
             # by itself and repeats the question once (docs/85).
             bad_digits = len(re.sub(r"\D", "", bad_phone or "")) if bad_phone else 0
             # Public information in a mixed question stays available even if the visitor declines the fee form.
-            form_cards = [details_forms.contact_form_card(profile, reason="fee")]
+            ready = bool(conv_state.get("pending_estimate") and gate_pending == "View my scholarship")
+            form_cards = [details_forms.contact_form_card(profile, reason="scholarship" if ready else "fee")]
             if guide and not bad_digits:
                 form_cards.insert(0, guide.card)
-            async for ev in _say(details_forms.fee_phone_text(profile, bad_digits=bad_digits), message, session_id,
+            prompt = details_forms.fee_phone_text(profile, bad_digits=bad_digits)
+            if ready and not bad_digits:
+                prompt = details_forms.estimate_prompt(natural_name)
+            elif not bad_digits and fee_coordinator.direct_tuition(message) and (key := fees.find_program(message)):
+                prompt = f"I can show you the **{fees.short_name(key)}** fee structure for {config.ADMISSION_YEAR}.\n\n" + prompt
+            async for ev in _say(prompt, message, session_id,
                                  conversation_id, plain=True, cards=form_cards):
                 yield ev
             return
         elif gate_pending:
-            # The student moved on without adding the number ("Not now"): the held fee question is dropped.
             conv_state["gate_pending"] = None
-            await memory.update_conversation_state(session_id, conversation_id, gate_pending=None, gate_asked=False)
+            await memory.update_conversation_state(session_id, conversation_id, gate_pending=None, gate_asked=False,
+                                                   deferred_fee=gate_pending)
 
         # Both form replay and a typed number can resume the unanswered question.
         # A different question after the form must keep its own subject.
         if lock is not None and not locked and gate_pending and message == gate_pending:
             lock["resumed_question"] = gate_pending
+            await memory.update_conversation_state(session_id, conversation_id, deferred_fee=None)
+        ctx["profile"] = profile
+        ctx["resume_estimate"] = bool(not locked and conv_state.get("pending_estimate")
+                                      and message == "View my scholarship")
+        if ctx["resume_estimate"]:
+            ctx["message"] = message = "Calculate my scholarship"
+        direct_menu = ((conv_state.get("dialogue") or {}).get("catalogue_pick")
+                       and re.fullmatch(r"fees?\s*(?:&|and)\s*scholarships?", message, re.I))
+        if direct_menu:
+            message = ctx["message"] = "What is the tuition fee?"
+        if (not locked and not (form or reply_context or guide or focused or (view and view.temporary))
+                and not (profile.get("is_projected") and not gate_pending)
+                and not (fee_coordinator.is_active_fee_step(conv_state) and _FEE_STANDARD_ONLY.search(message))
+                and (gate_pending or conv_state.get("direct_fee_program") or not fee_coordinator.is_active_fee_step(conv_state))
+                and (gate_pending or conv_state.get("direct_fee_program") or _ASKS_SOMETHING.search(message)
+                     or fees.find_program(message))
+                and (fee_coordinator.direct_tuition(message) or
+                     (conv_state.get("direct_fee_program") and fees.find_program(message) and not _ASKS_SOMETHING.search(message)))
+                and not _fee_overview_question(message)):
+            key = fees.find_program(message) or conv_state.get("active_program") or profile.get("program_interest")
+            details = fee_coordinator.wants_fee_structure(message) or (
+                conv_state.get("direct_fee_program") == "details" and not fee_coordinator.direct_tuition(message))
+            if key in fees.load_data()["programs"]:
+                quote = fees.calculate_fee(key)
+                await memory.update_conversation_state(session_id, conversation_id, direct_fee_program=None,
+                                                       active_program=key, active_level=fees.program_level(key))
+                choices = [f"Calculate my scholarship for {fees.short_name(key)}"]
+                if details:
+                    text = (f"**{fees.short_name(key)} · {quote['academic_year']}**\n\n"
+                            f"Annual tuition is **{quote['tuition_first_year']}** before scholarships. "
+                            f"The first-year total with mandatory charges is **{quote['first_year_total_payable']}**.")
+                    price_card = {"type": "calculate_fee", "data": quote}
+                else:
+                    text, price_card = fee_coordinator.standard_tuition(quote)
+                    choices.append(f"{fees.short_name(key)} fee structure")
+                async for ev in _say(text, message, session_id, conversation_id, plain=True, resume=False,
+                                     cards=[price_card], suggestions=choices,
+                                     exact_chips=True, profile=profile):
+                    yield ev
+                return
+            if re.search(r"annual tuition|fee structure|standard fees?|tuition fee|^fees?[?!. ]*$", message, re.I):
+                from app.services.card_service import build_counsellor_program_card
+                await memory.update_conversation_state(session_id, conversation_id,
+                                                       direct_fee_program="details" if details else "tuition")
+                async for ev in _say("Which programme’s fee would you like to see?", message, session_id,
+                                     conversation_id, cards=[build_counsellor_program_card(step_label="Programme")],
+                                     plain=True, resume=False):
+                    yield ev
+                return
 
     # A question about the process is never consent, even with a complete profile.
     if source == "typed" and not form and details_forms.asks_about_callback(message):
@@ -3128,13 +3383,21 @@ async def _run_turn(
                                            "title": "Arranging a campus visit"}]):
                 yield ev
             return
-        if re.fullmatch(r"explore ug\s*(?:&|and|/)\s*pg program(?:me)?s[.!? ]*", message.strip(), re.I):
+        if re.fullmatch(r"explore (?:ug\s*(?:&|and|/)\s*pg )?program(?:me)?s(?: offered (?:at|by) (?:sr university|sru))?[.!? ]*", message.strip(), re.I):
             menu = dialogue._ask_explore_level({})
             await memory.update_conversation_state(session_id, conversation_id, dialogue=menu["state"],
                                                    active_topic="programs", placement_program=None)
             async for ev in _say(menu["text"], message, session_id, conversation_id, cards=menu["cards"],
                                  plain=True, resume=False, sources=[{"document_id": "fee_policy_2027_28.json",
                                                                    "title": "SRU programmes for 2027–28"}]):
+                yield ev
+            return
+        catalogue = conv_state.get("dialogue") or {}
+        if catalogue.get("step") == "explore_level" and (level := fee_intake.said_level(message)):
+            menu = dialogue._explore_level_reply(level, catalogue)
+            await memory.update_conversation_state(session_id, conversation_id, dialogue=menu["state"], active_topic="programs")
+            async for ev in _say(menu["text"], message, session_id, conversation_id, cards=menu["cards"],
+                                 plain=True, resume=False):
                 yield ev
             return
         evaluation = conv_state.get(fee_journey.KEY) or {}
@@ -3156,15 +3419,41 @@ async def _run_turn(
                                  sources=report.reply.sources, suggestions=report.reply.chips, exact_chips=True):
                 yield ev
             return
-        pick = dialogue.catalogue_pick(message, conv_state.get("dialogue") or {},
-                                       include_prices=not ctx.get("fee_needs_phone"))
+        pick = dialogue.catalogue_pick(message, conv_state.get("dialogue") or {}, include_prices=False)
         if pick:
             key = pick["state"]["program"]
             await memory.update_conversation_state(session_id, conversation_id, dialogue=pick["state"],
                                                    active_topic="programs", active_program=key,
                                                    active_level=fees.program_level(key))
             async for ev in _say(pick["text"], message, session_id, conversation_id, profile=profile,
-                                 suggestions=pick["chips"], exact_chips=True):
+                                 suggestions=pick["chips"], exact_chips=True, auto_videos=False):
+                yield ev
+            return
+
+    # Route explicit calculations and their answers through the existing intake, before topic shortcuts.
+    intake = conv_state.get("fee_intake") or {}
+    open_intake = intake.get("counsellor_mode") and intake.get("waiting_for") not in (None, "done")
+    resume_intake = bool(open_intake and fee_journey._CONTINUE.search(message))
+    if (require_contact_details and not (form or reply_context or (view and view.temporary)
+            or conv_state.get("pending_action") or conv_state.get("confirm_lead"))
+            and (ctx.get("guided") or ctx.get("resume_estimate") or resume_intake
+                 or (open_intake and not _FEE_STANDARD_ONLY.search(message) and not _side_question(message, conv_state)
+                     and (_answers_open_step(message, conv_state) or fee_intake.parse_details(message))))):
+        async def save_intake(**fields):
+            conv_state.update(fields)
+            await memory.update_conversation_state(session_id, conversation_id, **fields)
+        if resume_intake:
+            message = "Calculate my scholarship"
+        if ctx.get("guided") and not open_intake and not ctx.get("resume_estimate"):
+            await save_intake(pending_estimate=None, deferred_fee=None)
+            if not fee_intake.is_fee_enquiry(message):
+                message = "Calculate my scholarship. " + message
+        flow = await structured_flows.run_fee_or_explore_turn(
+            message=message, intent="SCHOLARSHIP", is_multi_q=False, side_q=False, natural_name=natural_name,
+            session_id=session_id, conv_state=conv_state, profile=profile, ctx=ctx, client=client, set_state=save_intake,
+            is_mock_client=_is_mock_or_test_client, format_counsellor_assessment=format_counsellor_assessment, guided=True)
+        if flow["outcome"] != "none":
+            async for ev in _send_intake(flow, message, session_id, conversation_id, conv_state, ctx, save_intake):
                 yield ev
             return
 
@@ -3346,8 +3635,11 @@ async def _run_turn(
     if _FEE_STANDARD_ONLY.search(message or "") and fees.find_program(message or "") \
             and (intake_now.get("waiting_for") not in (None, "done") or (conv_state.get("dialogue") or {}).get("step")):
         # "Just show the B.Tech CSE fee": the standard fee now, the evaluation steps closed.
+        closed = {k: v for k, v in (conv_state.get("dialogue") or {}).items() if k != "step"}
+        if intake_now.get("program") == fees.find_program(message) and intake_now.get("board_key"):
+            closed.update({k: intake_now[k] for k in ("program", "board_key", "board", "board_label") if k in intake_now})
         conv_state["fee_intake"], intake_now = None, {}
-        conv_state["dialogue"] = {k: v for k, v in (conv_state.get("dialogue") or {}).items() if k != "step"}
+        conv_state["dialogue"] = closed
         await memory.update_conversation_state(session_id, conversation_id, fee_intake=None,
                                                dialogue=conv_state["dialogue"])
     # A fee preview closes the guided check. An explicit stage choice from the previous
@@ -3367,6 +3659,12 @@ async def _run_turn(
     # v4.15.0: this message answers the open fee step ("AI and Robotics" to "which programme?"): no topic answer
     # (labs, programmes...) may take it; the steps continue.
     step_answer = bool(dlg_busy and not side_q and intake_now.get("waiting_for") not in (None, "done"))
+    if (conv_state.get(fee_journey.KEY) or {}).get("guided_summary") and not (reply_context or form):
+        # An accommodation or bus choice is data for the pending fee question, even when a
+        # campus-information card would normally be offered for the same words.
+        if (_answers_open_step(message, conv_state) or "").startswith("fee_evaluation:"):
+            step_answer = True
+            guide = None
     # v4.15.1: specific questions answered exactly from the fee card's terms / verified facts (quick_facts.py)
     used, cards = [], []
     spec_chips: list[str] = []      # v4.19.2: a programme with several specialisations -> pick one (see model-first)
@@ -3401,6 +3699,8 @@ async def _run_turn(
             and (" for " not in message.casefold() or fees.find_program(message))
             and _starts_fee_evaluation(message, conv_state)):
         structured = "calculator_request"
+    if fee_journey._CONTINUE.search(message) and fee_coordinator.is_active_fee_step(conv_state):
+        structured = "resume"
     # An information chip should get the same contextual answer as typed text.
     if guide and (guide.focused or guide.card.get("campus_visit")) and source == "button" and not step_answer:
         structured = None
@@ -5260,34 +5560,8 @@ async def _run_turn(
             profile = flow_res["profile"]
             intake_decision = flow_res["intake_decision"]
             is_other_fee_inquiry = flow_res["is_other_fee_inquiry"]
-            if flow_res["outcome"] == "say":
-                async for ev in _say(
-                    flow_res["text"],
-                    message,
-                    session_id,
-                    conversation_id,
-                    cards=flow_res.get("cards", []),
-                    suggestions=flow_res.get("suggestions", []),
-                    eligible=flow_res.get("eligible"),
-                    exact_chips=flow_res.get("exact_chips", False),
-                ):
-                    yield ev
-                return
-            if flow_res["outcome"] == "counsellor":
-                for ev in _tool_events("calculate_fee", flow_res["fee_result"]):
-                    yield ev
-                async for ev in _counsellor_result(
-                    flow_res["fee_result"],
-                    flow_res["c_det"],
-                    flow_res["c_text"],
-                    flow_res["chips"],
-                    message,
-                    session_id,
-                    conversation_id,
-                    conv_state,
-                    ctx,
-                    set_state,
-                ):
+            if flow_res["outcome"] != "none":
+                async for ev in _send_intake(flow_res, message, session_id, conversation_id, conv_state, ctx, set_state):
                     yield ev
                 return
 
@@ -5420,15 +5694,13 @@ async def _run_turn(
         key = fee_intake.standard_choice(message)
         if key:
             result = await tools.run_tool("calculate_fee", {"program": key, "standard_fee": True}, ctx)
-            if result.get("status") == "ok" and result.get("first_year_total_payable"):
-                for ev in _tool_events("calculate_fee", result):
+            if result.get("status") == "ok" and result.get("per_semester_after_scholarship"):
+                for ev in _tool_events("calculate_fee", result, show_card=False):
                     yield ev
-                text = (f"**{result['program']}** costs **{result['first_year_total_payable']}** for the first "
-                        f"year ({result['academic_year']}) before scholarships, excluding hostel and transport. "
-                        "Would you like to check your scholarship?")
+                text, price_card = fee_coordinator.standard_tuition(result)
                 async for ev in _say(text, message, session_id, conversation_id,
                                      [{"name": "calculate_fee", "status": "ok", "is_action": False}],
-                                     [{"type": "calculate_fee", "data": result}], plain=True, resume=False,
+                                     [price_card], plain=True, resume=False,
                                      sources=[{"document_id": fees.load_data()["policy_id"],
                                                "title": fees.load_data()["source"]}],
                                      suggestions=["Calculate my scholarship"], exact_chips=True):

@@ -1,8 +1,7 @@
 /*
  * Release journey (Dec 2026 audit): production-default chat settings, the real backend and fee engine, a fake model.
- *   "Calculate my scholarship for B.Tech CSE" -> "12th 92%" -> board, group -> 30% scholarship -> final fee in stages
- *   (day scholar: tuition per semester, payment schedule, full breakdown) -> add a non-AC 4-sharing hostel -> share
- *   the fee card -> reopen the chat.
+ *   Choose CSE, save the name, enter board and marks, then save a mobile number. Verify the scholarship,
+ *   concessions, day scholar summary, semester schedule and hostel update. Share locally and reopen the chat.
  * The exact rupee amounts are checked wherever the estimate appears: the answer, the fee card, the shared image and
  * the reopened chat. Expected amounts are the fee engine's own (e2e/fixtures/engine-btech-cse-92.json).
  */
@@ -24,8 +23,7 @@ test.beforeEach(async ({ context, baseURL }) => {
 
 const DAY = engine.by_hostel.none.first_year_total_payable as string;          // ₹2,63,000
 const HOSTEL = engine.by_hostel.non_ac_4.first_year_total_payable as string;   // ₹3,98,000 (incl. one-time hostel charges)
-// fee stages (docs/99): stage 1 is the tuition per semester, stage 2 the two semesters and the first-year total
-const SEM_TUITION = engine.by_hostel.none.per_semester_after_scholarship as string;  // ₹1,19,000
+// The summary and payment schedule use the same semester totals.
 const SEM1 = engine.by_hostel.none.sem1_total_payable as string;                     // ₹1,41,500
 const SEM2 = engine.by_hostel.none.sem2_total_payable as string;                     // ₹1,21,500
 
@@ -38,6 +36,61 @@ async function say(page: Page, text: string) {
 
 async function tap(page: Page, label: string | RegExp) {
   await page.getByRole("button", { name: label }).filter({ visible: true }).last().click();
+}
+
+async function scholarshipSteps(page: Page, number: string, formOnly: boolean, marks = "960") {
+  await tap(page, /Calculate My Scholarship/i);
+  await tap(page, "Undergraduate (UG)");
+  const programmes = page.locator(".counsellor-program-card").last();
+  await expect(programmes).not.toContainText("₹");
+  await programmes.getByRole("button", {name: /Computer Science.*CSE/}).first().click();
+  const intro = page.getByRole("region", {name: "Your name"});
+  const gate = page.getByRole("region", {name: "Student details"});
+  await expect(intro.getByLabel("Your name")).toBeInViewport();
+  await expect(gate).toHaveCount(0);
+  await intro.getByLabel("Your name").fill("Asha");
+  await intro.getByRole("button", {name: "Save name"}).click();
+  await tap(page, /Telangana Intermediate \(TSBIE\)/);
+  await tap(page, /Completed Intermediate/);
+  if (formOnly) {
+    await page.locator(".cm-marks-fixed-input").last().fill(marks);
+    await page.locator(".cm-marks-submit").last().click();
+  } else {
+    await say(page, "12th 92%");
+  }
+  await expect(gate).toHaveCount(0);
+  await tap(page, /^MPC/);
+  await expect(gate).toBeVisible();
+  await expect(intro).toHaveCount(0);
+  await expect(page.locator("body")).not.toContainText("₹3,40,000");
+  await gate.getByLabel("Mobile number").fill(number);
+  await gate.getByRole("button", {name: /View My Scholarship/}).click();
+  await expect(page.locator(".fp-concessions").last()).toBeVisible();
+  const assessment = page.locator(".message-bubble-row.assistant").last();
+  await expect(assessment).toContainText("Semester 1 tuition");
+  await expect(assessment).not.toContainText(/Annual tuition|₹3,40,000|₹2,38,000|₹2,55,000/);
+  if (marks === "580") {
+    await expect(assessment).toContainText("₹1,70,000");
+    await expect(assessment.locator("del")).toHaveCount(0);
+  } else {
+    await expect(assessment).toContainText(marks === "850" ? "25%" : "30%");
+    await expect(assessment.locator("del")).toHaveText("₹1,70,000");
+    await expect(assessment).toContainText(marks === "850" ? "₹1,27,500" : engine.by_hostel.none.per_semester_after_scholarship);
+  }
+}
+
+async function expectTuitionOnly(page: Page, amount: string) {
+  const tuition = page.locator(".fp-stage--tuition").last();
+  await expect(tuition.locator(".fp-stage-amount")).toHaveText(amount);
+  await expect(tuition).toContainText("Semester 1 · Tuition only");
+  const strike = tuition.locator("s");
+  if (amount === "₹1,70,000") await expect(strike).toHaveCount(0);
+  else await expect(strike).toHaveText("₹1,70,000");
+  const answer = page.locator(".message-bubble-row.assistant").last();
+  await expect(answer).not.toContainText(/first.year|Semester 2|Examination fee|Enrolment fee|₹50,000|₹2,\d\d,000/i);
+  await expect(page.locator(".fp-stage--schedule, .fp-table")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Share this fee card as an image" })).toHaveCount(0);
+  return tuition;
 }
 
 test("12th 92% -> scholarship -> hostel -> share -> reopen: the engine's amounts everywhere", async ({ page }) => {
@@ -62,31 +115,12 @@ test("12th 92% -> scholarship -> hostel -> share -> reopen: the engine's amounts
     });
   });
 
-  await page.goto("/");                                                   // the full-page chat is open from the start (docs/112)
-  await tap(page, /Calculate My Scholarship/);                             // the Quick Start tile
-  const gate = page.getByRole("region", { name: "Student details" });
-  await expect(gate.getByRole("textbox", { name: "Your Name" })).toHaveCount(0);
-  await gate.getByRole("textbox", { name: "Mobile Number" }).fill("9000012345");
-  await gate.getByRole("button", { name: /Continue/ }).click();
-
-  await tap(page, "Undergraduate (UG)");
-  await tap(page, "B.Tech");
-  await tap(page, "CSE");
-  await tap(page, /Continue my fee estimate/);
-  await expect(page.getByText(/which board did you study under/i).last()).toBeVisible();
-  await tap(page, /Telangana Intermediate \(TSBIE\)/);
-  await tap(page, /Completed Intermediate/);
-  await expect(page.getByText(/what are your final marks/i).last()).toBeVisible();
-  await say(page, "12th 92%");                                            // typed, as the student would
-  await expect(page.getByText(/which group did you take/i).last()).toBeVisible();
-  await tap(page, /^MPC/);
-  await expect(page.getByText(/30% scholarship/).last()).toBeVisible();
-
-  await tap(page, "Show my final fee");
-  // stage 1: the tuition per semester with the 30% scholarship included
-  await expect(page.getByText(/personalised tuition fee/).last()).toBeVisible();
-  await expect(page.getByText(SEM_TUITION).last()).toBeVisible();
-  await expect(page.getByText(/isn't deducted/)).toHaveCount(0);       // applied, not an estimate
+  await page.goto("/");
+  await scholarshipSteps(page, "9000012345", false);
+  await tap(page, /None of these apply/);
+  await tap(page, /day scholar/i);
+  await tap(page, /manage|arrange my own/i);
+  await expectTuitionOnly(page, engine.by_hostel.none.per_semester_after_scholarship);
   await tap(page, "View payment schedule");
   // stage 2 (same estimate): Semester 1 + Semester 2 = the day scholar's first-year total, answer and card
   await expect(page.getByText(SEM1).last()).toBeVisible();
@@ -95,6 +129,11 @@ test("12th 92% -> scholarship -> hostel -> share -> reopen: the engine's amounts
   await expect(page.getByText(/Outdated estimate/)).toHaveCount(0);      // stage 1 of the same estimate is not outdated
   await tap(page, "View complete fee breakdown");
   // stage 3: the complete breakdown card
+  const breakdown = page.locator(".fp-card").last();
+  await expect(breakdown).toContainText(DAY);
+  await expect(breakdown).toContainText(SEM1);
+  await expect(breakdown).toContainText(SEM2);
+  await expect(breakdown).not.toContainText(/After pending approvals/);
   await expect(page.getByRole("button", { name: "Share this fee card as an image" }).last()).toBeVisible();
 
   await tap(page, "Add hostel to my fee");
@@ -120,6 +159,58 @@ test("12th 92% -> scholarship -> hostel -> share -> reopen: the engine's amounts
   await expect(page.getByText(HOSTEL).first()).toBeVisible();
   await expect(page.getByText(/Added the Non-AC, 4-sharing hostel room/).first()).toBeVisible();
 });
+
+for (const [marks, amount] of [["850", "₹1,27,500"], ["580", "₹1,70,000"]]) {
+  test(`CSE with ${marks}/1000 opens at Semester 1 tuition only`, async ({page}) => {
+    await page.setViewportSize({width: 360, height: 680});
+    await page.goto("/?mode=widget");
+    await scholarshipSteps(page, "9000012360", true, marks);
+    if (marks === "850") {
+      const picker = page.locator(".fp-concessions").last();
+      await picker.getByRole("button", {name: /Family link to SRU/}).click();
+      await picker.getByRole("checkbox", {name: /Children of regular SR University employees/}).click();
+      await picker.getByRole("button", {name: /Sports or NCC/}).click();
+      await picker.getByRole("checkbox", {name: /International-level sports achievers/}).click();
+      await tap(page, /Check my fee with 2 selected/);
+      await tap(page, /Yes, I have/);
+    } else {
+      await tap(page, /None of these apply/);
+    }
+    await tap(page, /day scholar/i);
+    await tap(page, /manage|arrange my own/i);
+    await expectTuitionOnly(page, amount);
+  });
+}
+
+for (const mode of ["/?mode=widget", "/"]) {
+  test(`the second reply keeps the name request on screen for ${mode}`, async ({ page }) => {
+    await page.setViewportSize({width: 360, height: 630});
+    await page.goto(mode);
+    const intro = page.getByRole("region", {name: "Your name"});
+    await say(page, "Hi");
+    await expect(page.getByRole("button", {name: "Placements at SRU"}).last()).toBeVisible();
+    await expect(intro).toHaveCount(0);
+    if (mode === "/") await tap(page, "Placements at SRU");
+    else await say(page, "CSE placements");
+    await expect(page.locator(".message-bubble-row.assistant").last()).toContainText("₹51 LPA");
+    await expect(intro.getByLabel("Your name")).toBeInViewport({ratio: 0.95});
+    await expect(intro.getByRole("button", { name: "Not now" })).toBeInViewport();
+    await expect(page.getByRole("region", {name: "Student details"})).toHaveCount(0);
+    if (mode === "/") {
+      await intro.getByRole("button", {name: "Not now"}).click();
+      await expect(page.getByText(/Let’s continue/).last()).toBeVisible();
+    } else {
+      await page.reload();
+      await expect(intro.getByLabel("Your name")).toBeInViewport();
+      await intro.getByLabel("Your name").fill("Asha");
+      await intro.getByRole("button", {name: "Save name"}).click();
+      await expect(page.getByText(/Nice to meet you, Asha/)).toBeVisible();
+    }
+    await say(page, "Placement training");
+    await expect(page.locator(".message-bubble-row.assistant").last()).toContainText("CSSP");
+    await expect(intro).toHaveCount(0);
+  });
+}
 
 test("a placement overview and a focused answer survive reopening the chat", async ({page}) => {
   await page.setViewportSize({width: 360, height: 800});
@@ -154,7 +245,7 @@ test("a voluntary mobile save goes to the profile once and is recognised on the 
   await say(page, "take my number");
   const form = page.getByRole("region", {name: "Student details"});
   await expect(form.getByLabel("Your Name")).toHaveCount(0);
-  await form.getByLabel("Mobile Number").fill("9000012345");
+  await form.getByLabel("Mobile number").fill("9000012345");
   await form.getByRole("button", {name: "Save number"}).click();
   await expect(page.getByText("Mobile number saved.")).toBeVisible();
   await say(page, "can I share my mobile number?");
@@ -172,6 +263,8 @@ test("missing information to confirmed counsellor request, without a fee or name
   await expect(form).toBeVisible();
   await expect(page.getByText(/official sources/i)).toHaveCount(0);
   await form.getByLabel("Your name").fill("Asha Verma");
+  await expect(form.getByLabel("Mobile number")).toHaveCount(0);
+  await form.getByRole("button", {name: /Continue/}).click();
   await form.getByLabel("Mobile number").fill("9000012356");
   await form.getByRole("button", { name: "Request a call" }).click();
   await expect(page.getByText(/A counsellor will call you/)).toBeVisible();
@@ -196,8 +289,10 @@ test("a direct call request needs consent, only missing fields and no duplicate 
   await say(page, "Call me back");
   const form = page.getByRole("form", { name: "Counsellor follow-up" });
   await expect(form).toContainText("Request a counsellor call");
-  await expect(form.getByRole("textbox")).toHaveCount(2);
+  await expect(form.getByRole("textbox")).toHaveCount(1);
   await form.getByLabel("Your name").fill("Asha Verma");
+  await expect(form.getByLabel("Mobile number")).toHaveCount(0);
+  await form.getByRole("button", {name: /Continue/}).click();
   await form.getByLabel("Mobile number").fill("9000012367");
   await form.getByRole("button", { name: "Request a call" }).click();
   await expect(page.getByText(/A counsellor will call you/)).toBeVisible();
@@ -216,7 +311,7 @@ test("anonymous programme overview stays public and the next placement tap remem
   await tap(page, /B\.Tech ECE/);
   await expect(page.getByText(/Electronics & Communication Engineering \(ECE\)/).last()).toBeVisible();
   await expect(page.getByRole("region", { name: "Student details" })).toHaveCount(0);
-  await tap(page, /^Placements$/);
+  await tap(page, /^B\.Tech ECE placements$/);
   await expect(page.getByText(/October 2026 presentation/).last()).toBeVisible();
   await tap(page, /^Internships$/);
   await expect(page.getByText(/115 internships/).last()).toBeVisible();
@@ -229,7 +324,7 @@ test("New Chat rotates the session and drops M.Tech placement context while reta
   await page.goto("/?mode=widget");
   await say(page, "take my number");
   const form = page.getByRole("region", { name: "Student details" });
-  await form.getByLabel("Mobile Number").fill("9000012389");
+  await form.getByLabel("Mobile number").fill("9000012389");
   await form.getByRole("button", { name: "Save number" }).click();
   await expect(page.getByText("Mobile number saved.")).toBeVisible();
 
@@ -259,8 +354,8 @@ test("scholarship renewal resumes after mobile capture and a call remains option
   await say(page, "What minimum CGPA do I need to keep my scholarship in the second year?");
   const gate = page.getByRole("region", { name: "Student details" });
   await expect(gate.getByRole("textbox")).toHaveCount(1);
-  await gate.getByLabel("Mobile Number").fill("9000012164");
-  await gate.getByRole("button", { name: /Continue/ }).click();
+  await gate.getByLabel("Mobile number").fill("9000012164");
+  await gate.getByRole("button", { name: /View Fee Details/ }).click();
   await expect(page.getByText(/A counsellor can check the renewal rules/)).toBeVisible();
   const form = page.getByRole("form", { name: "Counsellor follow-up" });
   await expect(form.getByLabel("Your name")).toBeVisible();
@@ -280,7 +375,7 @@ test("typing the update action reopens the specific question after a decline", a
   await expect(form).toHaveCount(0);
   await say(page, "Get a counsellor update");
   await expect(form).toContainText("Get a counsellor update");
-  await expect(form.getByRole("textbox")).toHaveCount(2);
+  await expect(form.getByRole("textbox")).toHaveCount(1);
   await expect(page.getByText(/A counsellor will call you/)).toHaveCount(0);
 });
 
@@ -289,6 +384,8 @@ test("consented university question reaches the staff queue and is resolved", as
   await say(page, "What documents should I bring for a campus visit?");
   const form = page.getByRole("form", { name: "Counsellor follow-up" });
   await form.getByLabel("Your name").fill("Asha Verma");
+  await expect(form.getByLabel("Mobile number")).toHaveCount(0);
+  await form.getByRole("button", {name: /Continue/}).click();
   await form.getByLabel("Mobile number").fill("9000012378");
   const submission = page.waitForRequest(req => req.method() === "POST" && req.url().endsWith("/agent/stream")
     && req.postDataJSON().counsellor_update?.consent === true);
@@ -400,17 +497,7 @@ test.describe("touchscreen fee estimates", () => {
     test(`mobile ${width}px: sports plus employee concession -> hostel choice -> bus -> all three fee cards`, async ({page}) => {
       await page.setViewportSize({width, height: 800});
       await page.goto("/?mode=widget");
-      await say(page, "Calculate my scholarship for B.Tech CSE");
-      const gate = page.getByRole("region", {name: "Student details"});
-      await gate.getByRole("textbox", {name: "Mobile Number"}).fill("9000098765");
-      await gate.getByRole("button", {name: /Continue/}).click();
-      // A typed request containing the programme starts at the board after the gate.
-      const board = page.getByRole("button", {name: /Telangana Intermediate \(TSBIE\)/}).last();
-      await expect(board).toBeVisible();
-      await board.click();
-      await tap(page, /Completed Intermediate/);
-      await say(page, "960 out of 1000");
-      await tap(page, /^MPC/);
+      await scholarshipSteps(page, "9000098765", true);
       const picker = page.locator(".fp-concessions").last();
       await expect(picker).toBeVisible();
       await picker.getByRole("button", {name: /Sports or NCC/}).click();
@@ -418,8 +505,8 @@ test.describe("touchscreen fee estimates", () => {
       await picker.getByRole("button", {name: /Family link to SRU/}).click();
       await picker.getByRole("checkbox", {name: /Children of regular SR University employees/}).click();
       await picker.getByRole("button", {name: /Check my fee with 2 selected/}).click();
-      await expect(page.getByText(/supporting documents for both/).last()).toBeVisible();
-      await tap(page, "Yes, I have it");
+      await expect(page.getByText(/supporting documents/).last()).toBeVisible();
+      await tap(page, /Yes, I have/);
       await expect(page.getByRole("button", {name: /No hostel, I'm a day scholar/}).last()).toBeVisible();
       await expect(page.locator(".message-bubble-row.assistant").last().getByRole("button", {name: /Continue my fee estimate/})).toHaveCount(0);
       if (width === 390) {
@@ -434,11 +521,8 @@ test.describe("touchscreen fee estimates", () => {
       await page.getByRole("button", {name: /No hostel, I'm a day scholar/}).last().tap();
       await expect(page.getByText(/fee will be confirmed at the time of admission/).last()).toBeVisible();
       await page.getByRole("button", {name: "Yes, I'll use the bus"}).last().tap();
-      const tuition = page.locator(".fp-stage--tuition").last();
-      await expect(tuition.locator(".fp-stage-amount")).toHaveText(SEM_TUITION);
-      await expect(tuition).toContainText("Merit scholarship included");
-      await expect(tuition).toContainText("pending verification");
-      await expect(tuition).not.toContainText(/bus|₹30,000|₹1,02,000/i);
+      const tuition = await expectTuitionOnly(page, engine.by_hostel.none.per_semester_after_scholarship);
+      await expect(tuition).toContainText(/pending/i);
       await tap(page, "View payment schedule");
       const schedule = page.locator(".fp-stage--schedule").last();
       await expect(schedule).toContainText(DAY);
@@ -447,9 +531,12 @@ test.describe("touchscreen fee estimates", () => {
       const share = page.getByRole("button", {name:"Share this fee card as an image"}).last();
       await expect(share).toBeVisible();
       const card = page.locator(".fp-card").last();
+      await expect(card).toContainText(DAY);
+      await expect(card).toContainText("₹2,13,000");
+      await expect(card).toContainText(/pending/i);
       await expect(card).toContainText(/Examination fee/i);
       await expect(card.locator(".fp-table tbody tr").filter({hasText:/Examination fee/i}).locator(".fp-note")).toHaveText(["Semester 1", "Semester 2"]);
-      await expect(card).not.toContainText(/university bus|transportation fee/i);
+      await expect(card).toContainText(/route/i);
       await expect(page.getByText(/Outdated estimate/)).toHaveCount(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
         Array.from(document.querySelectorAll(".fp-card")).every(card => card.scrollWidth <= card.clientWidth + 1))).toBe(true);
@@ -460,4 +547,55 @@ test.describe("touchscreen fee estimates", () => {
       }
     });
   }
+});
+
+test("a first-turn price waits for a phone, resumes after declining, then requests the name once", async ({ page }) => {
+  await page.goto("/?mode=widget");
+  const phone = page.getByRole("region", {name: "Student details"});
+  const intro = page.getByRole("region", {name: "Your name"});
+  await say(page, "What is the B.Tech CSE fee?");
+  await expect(phone.getByRole("textbox")).toHaveCount(1);
+  await expect(intro).toHaveCount(0);
+  await phone.getByRole("button", {name: "Not now"}).click();
+  await tap(page, /Continue my fee estimate/);
+  await expect(phone).toBeVisible();
+  await expect(intro).toHaveCount(0);
+  await expect(page.locator("body")).not.toContainText("₹3,40,000");
+  await phone.getByLabel("Mobile number").fill("9000012357");
+  await phone.getByRole("button", {name: "View Fee Details"}).click();
+  await expectTuitionOnly(page, "₹1,70,000");
+  await expect(page.locator("body")).not.toContainText("₹3,40,000");
+  await expect(phone).toHaveCount(0);
+  await expect(intro).toBeVisible();
+  await intro.getByLabel("Your name").fill("Asha");
+  await intro.getByRole("button", {name: "Save name"}).click();
+  await expect(page.getByText(/Nice to meet you, Asha/)).toBeVisible();
+  await say(page, "How much does MBA cost?");
+  await expect(page.locator(".message-bubble-row.assistant").last()).toContainText("Semester 1 tuition");
+  await say(page, "What is the annual MBA tuition fee?");
+  await expect(page.locator(".message-bubble-row.assistant").last()).toContainText("Annual tuition");
+  await expect(phone).toHaveCount(0);
+  await expect(intro).toHaveCount(0);
+});
+
+test("a held estimate survives a reload, a skipped mobile form and a topic change", async ({page}) => {
+  await page.goto("/?mode=widget");
+  await say(page, "Calculate my B.Tech CSE scholarship. I completed Telangana Intermediate (TSBIE) with 960/1000 in MPC.");
+  const gate = page.getByRole("region", {name: "Student details"});
+  await expect(gate.getByRole("button", {name: "View My Scholarship"})).toBeVisible();
+  await page.reload();
+  await gate.getByRole("button", {name: "Not now"}).click();
+  const resume = page.getByRole("button", {name: /Continue my fee estimate/});
+  await expect(resume.first()).toBeVisible();
+  await say(page, "Tell me about placements at SRU");
+  await expect(page.getByRole("region", {name: "Your name"})).toBeVisible();
+  await page.getByRole("region", {name: "Your name"}).getByRole("button", {name: "Not now"}).click();
+  await resume.first().click();
+  await expect(page.locator("body")).not.toContainText("₹2,38,000");
+  await gate.getByLabel("Mobile number").fill("9000012358");
+  await gate.getByRole("button", {name: "View My Scholarship"}).click();
+  await expect(page.locator(".fp-concessions")).toBeVisible();
+  await expect(page.getByText("₹1,19,000", {exact: false}).first()).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("₹2,38,000");
+  await expect(gate).toHaveCount(0);
 });

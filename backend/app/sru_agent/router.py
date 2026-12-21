@@ -46,8 +46,12 @@ async def _log_turn(session_id, conv_id, message, event, started_at, channel=Non
                 extra[k] = event[k]
         if event.get("telemetry"):
             extra["telemetry"] = event["telemetry"]
+        # The live invitation is separate from the answer. History restores forms from the last turn's cards.
+        cards = event.get("cards") or []
+        if invitation := event.get("name_invitation"):
+            cards = [*cards, invitation]
         await _on_turn_complete(session_id, conv_id, message, event["answer"], event["tools_used"],
-                                cards=event.get("cards") or [], suggestions=event.get("suggestions") or [],
+                                cards=cards, suggestions=event.get("suggestions") or [],
                                 started_at=started_at, sources=event.get("sources") or [], **extra)
     except TypeError:
         await _on_turn_complete(session_id, conv_id, message, event["answer"], event["tools_used"])
@@ -172,6 +176,8 @@ class AgentRequest(BaseModel):
     # Present only when the student uses the home state form (Continue / Maybe later / Change state).
     home_state: Optional[HomeStateSubmit] = None
     counsellor_update: Optional[CounsellorUpdate] = None
+    # Acknowledgement only. Values come from the validated session profile, never from this flag.
+    contact_action: Optional[Literal["name_saved", "name_skipped", "phone_saved", "phone_skipped"]] = None
     # "typed": the student typed the message (the model understands it). "button": the text of a chip, card
     # option or tile the bot offered (its fixed flow runs). Default "typed".
     source: Literal["typed", "button"] = "typed"
@@ -270,6 +276,10 @@ async def agent_stream(req: AgentRequest, request: Request = None):
             yield _sse({"type": "error", "detail": refusal})
             return
 
+        if req.contact_action and (req.source != "button" or not req.conversation_id or req.form or
+                                   req.counsellor_update or req.home_state or req.edit_of or req.reply_to):
+            yield _sse({"type": "error", "detail": "Please use the current contact form."})
+            return
         if req.counsellor_update is not None and (
                 req.source != "button" or not req.conversation_id or not req.counsellor_update.consent
                 or req.form or req.home_state or req.edit_of or req.reply_to):
@@ -333,6 +343,7 @@ async def agent_stream(req: AgentRequest, request: Request = None):
                     form=req.form.model_dump() if req.form else None,
                     home_state=req.home_state.model_dump() if req.home_state else None,
                     **({"counsellor_update": req.counsellor_update.model_dump()} if req.counsellor_update else {}),
+                    **({"contact_action": req.contact_action} if req.contact_action else {}),
                     source=req.source,
                     reply_context=reply_ctx,
                     turn_id=user_message_id,
@@ -423,9 +434,6 @@ async def calculate(req: FeeRequest, profile: dict = Depends(fee_profile)):
     """Same calculation the agent uses. Point the Fee & Scholarship Calculator here
     so the chat and the calculator can never disagree."""
     if details_forms.contact_required(profile):
-        key = fees.find_program(req.program)
-        if key and not details_forms.contact_required(profile, standard=True) and set(req.model_dump(exclude_defaults=True)) == {"program"}:
-            return details_forms.public_fee(key)
         raise HTTPException(status_code=403, detail="needs_mobile_number")
     return fees.calculate_fee(**req.model_dump())
 
@@ -433,7 +441,7 @@ async def calculate(req: FeeRequest, profile: dict = Depends(fee_profile)):
 @router.get("/programs")
 async def programs(profile: dict = Depends(fee_profile)):
     items = fees.list_programs()
-    if details_forms.contact_required(profile, standard=True):
+    if details_forms.contact_required(profile):
         for row in items["programs"]:
             row.pop("tuition_per_year", None)
     return items

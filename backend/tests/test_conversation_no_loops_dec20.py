@@ -28,14 +28,15 @@ async def test_reported_fee_journey(chat, proof, source, room, bus):
     reply = await chat(proof, source=source)
     st = (await chat.state())["fee_eval"]
     assert st["awaiting"] == "hostel" and st["proof"] == ("needed" if proof == "Not yet" else "ready")
-    assert fee_journey.NO_HOSTEL in reply["suggestions"] and fee_journey.RESUME not in reply["suggestions"]
+    assert fee_journey.NO_HOSTEL in [o["label"] for o in reply["cards"][0]["options"]]
+    assert not reply["suggestions"]
     # Resuming is idempotent: it returns the actual open step, not concessions.
     resume = await chat(fee_journey.RESUME, source="button")
-    assert fee_journey.NO_HOSTEL in resume["suggestions"]
+    assert fee_journey.NO_HOSTEL in [o["label"] for o in resume["cards"][0]["options"]]
     assert not any(c["type"] == "get_special_concessions" for c in resume["cards"])
     if not bus:
         rooms = await chat("Yes", source="typed")
-        assert "Which room" in rooms["answer"] and room in rooms["suggestions"]
+        assert "Which room" in rooms["answer"] and room in [o["label"] for o in rooms["cards"][0]["options"]]
     final = await chat(room, source="button")
     if bus:
         assert "confirmed at the time of admission" in final["answer"]
@@ -56,7 +57,8 @@ async def test_reported_fee_journey(chat, proof, source, room, bus):
     for result, kind in ((schedule, "fee_schedule"), (full, "fee_summary")):
         other = next(c["data"] for c in result["cards"] if c["type"] == kind)
         assert other["snapshot_id"] == data["snapshot_id"]
-        assert "bus" not in str(other).lower()
+        assert bool(other.get("transport_notice")) == bool(bus and bus.startswith("Yes"))
+        assert "₹30,000" not in str(other)
         assert all(any(i["key"] == "exam_fee" for i in sem["items"]) for sem in other["semesters"])
 
 

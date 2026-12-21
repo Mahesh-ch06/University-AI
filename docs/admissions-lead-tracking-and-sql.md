@@ -21,7 +21,7 @@ Table created via Alembic migration `c3a1f8901234_add_prospective_leads_table.py
 | `conversation_id` | `UUID REFERENCES conversations(id)` | Linked chat session (if originating from AI chat) |
 | `status` | `VARCHAR(50)` | Conversion pipeline status: `'new'`, `'contacted'`, `'counselled'`, `'applied'`, `'enrolled'`, `'lost'` |
 | `created_at` | `TIMESTAMPTZ` | Timestamp when lead authenticated/calculated |
-| `metadata_` | `JSONB` | Additional JSON attributes (e.g. scholarship %, payable fee). Since Dec 2026: `request_type`, `request_types`, `consent`, `consent_text`, `contact_form` and `attribution` (`page_url`, `landing_url`, `referrer`, `utm_*`, `channel`; see `docs/113-lead-capture-and-source-dec-2026.md`) |
+| `metadata_` | `JSONB` | Additional JSON attributes (e.g. scholarship %, payable fee). Since Dec 2026: `request_type`, `request_types`, `consent`, `consent_text`, `contact_form` and `attribution` (`page_url`, `landing_url`, `referrer`, `utm_*`, `channel`; see `docs/114-lead-capture-and-source-dec-2026.md`) |
 
 Since Dec 2026 `name` can be an empty string: a student who shares only a mobile number (fee step, fee calculator) is
 still a lead. Phone numbers are stored as 10 digits for Indian numbers.

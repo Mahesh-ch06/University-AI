@@ -168,7 +168,7 @@ async def test_callback_and_visit_stay_two_requests():
 # ---- the contact form (PUT /api/v1/agent/profile) ------------------------------------------------------------------
 @pytest.mark.asyncio
 @pytest.mark.parametrize("reason,request_type", [("fee", "fee_enquiry"), ("profile_phone", "mobile_shared"),
-                                                 ("fee_calculator", "fee_enquiry"),
+                                                 ("fee_calculator", "fee_enquiry"), ("scholarship", "fee_enquiry"),
                                                  ("question", "conversational_lead")])
 async def test_contact_form_saves_the_number_as_a_lead(monkeypatch, reason, request_type):
     await _fresh_pool()

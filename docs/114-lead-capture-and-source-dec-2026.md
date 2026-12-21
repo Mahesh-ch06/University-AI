@@ -23,6 +23,10 @@ adds "I’ll show your fee details after you add your number." The server stores
 `metadata.consent_text`, with `metadata.consent = true`. A number saved before this line existed is never turned into a
 lead. Those students were told saving a number would not request a call.
 
+PR #191 (merged 21 Dec) had added "Saving your number does not request a callback." under the fee, scholarship
+and profile-phone forms. Those forms now show the consent line instead, because each number they save becomes a
+lead. The fee and scholarship forms still save no course of interest (#191).
+
 Cancelling ("don't call me") withdraws the shared-number lead too.
 
 ## One open lead per student
@@ -32,15 +36,15 @@ Requests from the same mobile number in the last 7 days that are still `new` joi
 | `metadata.request_type` | Admin label | Rank |
 | --- | --- | --- |
 | `mobile_shared` | Number saved | 1 |
-| `fee_enquiry` | Fee details (or Fee calculator) | 2 |
+| `fee_enquiry` | Fee details (or Fee calculator); also the scholarship form | 2 |
 | `conversational_lead` | Chat contact | 3 |
 | `callback` | Callback request | 4 |
 | `campus_visit` | Campus visit | 4 |
 
 A callback and a campus visit stay two leads. `metadata.request_types` lists every request in order.
-`metadata.contact_form` says which form or step captured the number (`fee`, `fee_calculator`, `profile_phone`, `chat`,
-...). Public `POST /api/v1/leads` callers cannot set `request_types`, `contact_form`, `consent_text` or `attribution`
-in `metadata`.
+`metadata.contact_form` says which form or step captured the number (`fee`, `fee_calculator`, `scholarship`,
+`profile_phone`, `chat`, ...). Public `POST /api/v1/leads` callers cannot set `request_types`, `contact_form`,
+`consent_text` or `attribution` in `metadata`.
 
 ## Where the lead came from
 

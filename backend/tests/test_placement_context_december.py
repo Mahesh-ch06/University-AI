@@ -177,7 +177,7 @@ async def test_explain_diploma_to_school_route_transition(chat):
     await chat("what will be the 4 year fee for lateral entry")
     question = await chat("Scholarships", source="button")
     assert "10+2" in question["answer"] and "diploma lateral entry" in question["answer"]
-    assert "which board" in question["answer"]
+    assert question["cards"][0]["type"] == "counsellor_board_selection"
     stage = await chat("Other State Board", source="button")
     assert "Intermediate" in stage["answer"]
 

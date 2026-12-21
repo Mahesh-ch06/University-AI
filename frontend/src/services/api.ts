@@ -38,6 +38,7 @@ export interface SourceReference {
 }
 
 export interface ChatResponse {
+  name_invitation?: { reason: "introduction"; prompt: string };
   conversation_id: string;
   /** The saved id of this answer (v4.17.1: also sent by the agent, so Reply / Edit can refer to it). */
   message_id?: string;
@@ -255,7 +256,7 @@ export function sendMessageStream(
   // offered (its fixed flow runs on the server).
   source: "typed" | "button" = "typed",
   // v4.17.1: the saved message this one replies to, or the latest typed message it replaces (Edit)
-  action: { replyTo?: string; editOf?: string } = {}
+  action: { replyTo?: string; editOf?: string; contactAction?: "name_saved" | "name_skipped" | "phone_saved" | "phone_skipped" } = {}
 ): () => void {
   const controller = new AbortController();
 
@@ -277,6 +278,7 @@ export function sendMessageStream(
               "counsellor_update" in form ? { counsellor_update: form.counsellor_update } :
               "home_state" in form ? { home_state: form.home_state } : { form }
             ) : {}),
+            ...(action.contactAction && url.includes("/agent/") ? { contact_action: action.contactAction } : {}),
             ...(action.replyTo && url.includes("/agent/") ? { reply_to: action.replyTo } : {}),
             ...(action.editOf && url.includes("/agent/") ? { edit_of: action.editOf } : {}),
             // where the student is, for a lead saved in this turn (utils/attribution.ts)

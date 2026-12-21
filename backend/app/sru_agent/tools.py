@@ -552,22 +552,11 @@ def _component_only_result(args: dict, ctx: dict) -> dict | None:
     }
 
 
-async def tool_calculate_fee(args, ctx):
+def _tuition_quote(args, ctx, prog_arg, prog_key, scores):
+    """Use the same calculator for preparation and release, without saving or exposing a quote."""
     p = ctx.get("profile") or {}
-    st = ctx.get("conv_state") or {}
-    prog_arg, prog_key = _resolve_context_program(args, ctx)
-    ctx.pop("program_not_chosen", None)
-    if not prog_key and not prog_arg:
-        component = _component_only_result(args, ctx)
-        if component:
-            return component
-        scoped = _level_unknown_program_result(ctx)
-        if scoped:
-            return scoped
-    # "standard fee of CSE": the fee before any scholarship, even when the student's marks are on file
-    scores = dict.fromkeys(_SCORE_KEYS) if args.get("standard_fee") else _student_scores(args, ctx, program_key=prog_key)
     is_pg = fees.is_pg_program(prog_key)
-    result = fees.calculate_fee(
+    return fees.calculate_fee(
         program=prog_arg,
         percent=scores["percent"],
         board=args.get("board") or ("state_board" if is_pg else (p.get("board") or "state_board")),
@@ -580,6 +569,32 @@ async def tool_calculate_fee(args, ctx):
         transport=bool(args.get("transport", False)),
         jee_rank=None if is_pg else scores["jee_rank"],
     )
+
+
+def estimate_ready(args: dict, ctx: dict) -> bool:
+    """Check the pending intake privately. Only the validated inputs are held across the contact step."""
+    local = dict(ctx)
+    program, key = _resolve_context_program(args, local)
+    if not key:
+        return False
+    scores = _student_scores(args, local, program_key=key)
+    return _tuition_quote(args, local, program, key, scores).get("status") == "ok"
+
+
+async def tool_calculate_fee(args, ctx):
+    st = ctx.get("conv_state") or {}
+    prog_arg, prog_key = _resolve_context_program(args, ctx)
+    ctx.pop("program_not_chosen", None)
+    if not prog_key and not prog_arg:
+        component = _component_only_result(args, ctx)
+        if component:
+            return component
+        scoped = _level_unknown_program_result(ctx)
+        if scoped:
+            return scoped
+    # "standard fee of CSE": the fee before any scholarship, even when the student's marks are on file
+    scores = dict.fromkeys(_SCORE_KEYS) if args.get("standard_fee") else _student_scores(args, ctx, program_key=prog_key)
+    result = _tuition_quote(args, ctx, prog_arg, prog_key, scores)
     if result.get("status") == "ok":
         res_prog = result.get("program_key") or prog_key
         res_is_pg = fees.is_pg_program(res_prog)
@@ -1669,11 +1684,6 @@ async def run_tool(name: str, args: dict, ctx: dict) -> dict:
                                                      "start_guided_check", "share_fee_estimate"}:
         return {"status": "preview_only", "note": "This is a temporary enquiry. No action was taken."}
     if name in _PHONE_FIRST_TOOLS and phone_needed_for_fees(ctx):
-        from . import details_forms
-        if name == "calculate_fee" and not details_forms.contact_required(ctx.get("profile"), standard=True):
-            key = details_forms.public_program(ctx.get("message") or "")
-            if key and fees.find_program(str(args.get("program", ""))) == key:
-                return details_forms.public_fee(key)
         ctx["fee_phone_asked"] = True
         return dict(NEEDS_MOBILE)
     try:

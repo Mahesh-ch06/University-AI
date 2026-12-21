@@ -321,7 +321,7 @@ def _pick(message: str, options: list[tuple], own_topic: str | None = None) -> t
 
 
 def _ask(text: str, chips: list[str], state: dict, cards: list | None = None) -> dict:
-    out = {"kind": "reply", "text": text, "chips": chips[:4], "state": state}
+    out = {"kind": "reply", "text": text, "chips": chips if state.get("catalogue_pick") else chips[:4], "state": state}
     if cards is not None:
         out["cards"] = cards
     return out
@@ -448,6 +448,9 @@ def _ask_aspect(key: str, state: dict, lead: str = "Sure! ", overview: bool = Fa
     p = _named(key)
     summary = program_overview(key, include_prices=include_prices) if overview or _ABOUT_Q.search(_MESSAGE.get() or "") else ""
     if summary:
+        if state.get("catalogue_pick"):
+            text = summary + f"\n\nWhat would you like to explore about {p} next?"
+            return _ask(text, ["Eligibility", "Fees", "Placements", "Curriculum", "Career opportunities", "Admission process"], state)
         text = (summary + f"\n\nWhat would you like to explore about {p} next: eligibility, fees, "
                                          f"curriculum, placements, or how to join?")
         return _ask(text, ["Eligibility", "Fees", "Placements", "I'm interested in joining"], state)
@@ -934,7 +937,6 @@ def _ask_explore_level(state: dict, name: str | None = None, branches: bool = Fa
     from app.services.card_service import build_explore_level_card, programme_counts
     next_state = {k: v for k, v in state.items() if k not in ("program", "topic", "goal")}
     next_state["step"] = "explore_level"
-    name_bit = f", {name}" if name else ""
     # 14 Dec 2026: the number first (from the fee card, the same list the buttons open), then the choice; kept
     # under 220 characters so tapping Explore again never turns it into an "As I shared just above" recap
     counts = programme_counts()
@@ -945,9 +947,8 @@ def _ask_explore_level(state: dict, name: str | None = None, branches: bool = Fa
     else:
         split = f"**{ug} undergraduate (UG)** and **{pg} postgraduate (PG)**"
     return _ask(
-        f"Sure{name_bit}! SR University's {counts.get('academic_year') or ''} fee card lists **{counts['total']} "
-        f"programmes**: {split}.\n\n"
-        "Would you like the **UG** or **PG** list, or details about one programme?",
+        f"SR University offers **{counts['total']} programmes** for {counts.get('academic_year') or ''}, "
+        f"including {split}.\n\nWhich level would you like to explore?",
         [],
         next_state,
         cards=[build_explore_level_card()],
