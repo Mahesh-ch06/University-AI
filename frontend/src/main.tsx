@@ -4,25 +4,21 @@ import './index.css'
 import App from './App.tsx'
 import './styles/polish.css'
 import './styles/official-widget.css'
+import './styles/full-page.css'
 import { API_BASE } from './services/api'
 import { startFreshSession } from './hooks/useSession'
 import { safeSession } from './utils/safeStorage'
+import { applySurface, initialSurface } from './utils/surface'
 import { installRevokedSessionGuard, recoverFromRevokedSession } from './utils/revokedSession'
 
 // A session ID the API has revoked (HTTP 410, utils/revokedSession.ts) starts a new session and reloads once.
 installRevokedSessionGuard(API_BASE, window, () =>
   recoverFromRevokedSession({ startFresh: startFreshSession, storage: safeSession }))
 
-// The embeddable widget (public/widget.js opens /?mode=widget) uses the official sru.edu.in look
-// (styles/official-widget.css). Set before the first render so there is no flash of the other look.
-try {
-  const params = new URLSearchParams(window.location.search)
-  if (params.get('mode') === 'widget' || /^\/widget\/?$/.test(window.location.pathname)) {
-    document.documentElement.dataset.surface = 'widget'
-  }
-} catch {
-  /* no URL API: keep the default look */
-}
+// The embeddable widget (public/widget.js opens /?mode=widget) and the full-page chat (srubuddy.in) both show answers
+// in the official sru.edu.in look (styles/official-widget.css); the full page adds its own layout (styles/full-page.css).
+// Set before the first render so there is no flash of another look (utils/surface.ts).
+applySurface(initialSurface())
 
 // Production Anti-Inspection & Console Protection
 if (import.meta.env.PROD) {

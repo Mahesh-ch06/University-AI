@@ -14,9 +14,9 @@ for (const path of ["/?mode=widget", "/"]) {
     await mockApi(page);
     await page.goto(path);
     if (path === "/") {
+      // The site itself is the full-page chat (docs/112): no landing page or launcher to open first.
       await expect(page.getByRole("button", { name: /register now|get guidance/i })).toHaveCount(0);
-      await expect(page.locator(".sru-dock-register-btn")).toHaveAccessibleName("Ask SRU Buddy");
-      await page.locator(".sru-dock-register-btn").click();
+      await expect(page.locator(".sru-page")).toBeVisible();
       await expect(page.getByRole("dialog")).toHaveCount(0);
       await expect(page.getByRole("textbox", { name: "Ask SRU Buddy" })).toBeEnabled();
     }

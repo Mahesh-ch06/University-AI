@@ -59,6 +59,7 @@
   gap: 6px;
   font-size: 0.78rem;
   color: var(--text-muted);
+  min-width: 0;
 }
 
 .hi-date input {
@@ -271,4 +272,11 @@
   .hi-panel {
     padding: 12px;
   }
+}
+
+/* phones: the two dates share one row and shrink with the card instead of running past it */
+@media (max-width: 560px) {
+  .hi-range { width: 100%; }
+  .hi-date { flex: 1 1 140px; }
+  .hi-date input { flex: 1 1 auto; width: 100%; min-width: 0; }
 }

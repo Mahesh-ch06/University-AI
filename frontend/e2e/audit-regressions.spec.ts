@@ -241,7 +241,7 @@ test.describe("SRU Buddy Dec 2026 Audit Regressions", () => {
         },
       });
       await page.goto(portal ? "/" : "/?mode=widget");
-      const input = page.locator(portal ? ".sru-dock-field" : ".sru-widget-textarea").first();
+      const input = page.locator(portal ? ".sru-page-textarea" : ".sru-widget-textarea").first();
       const body = page.locator(".sru-widget-body");
       const question = body.locator('[data-role="user"]').last();
       const offset = () => question.evaluate((row) => {
