@@ -121,7 +121,7 @@ def _log_buddy_settings() -> None:
     known = set(GEMINI_FALLBACK_MODELS)
     policy = buddy.FEE_CONTACT_POLICY
     logger.info(
-        "SRU Buddy runtime tiering=%s model=%s lite=%s fee_policy=%s local_cache=%s",
+        "SRU Buddy runtime tiering=%s model=%s lite=%s fee_policy=%s local_cache=%s gemini_route=direct-google",
         buddy.AGENT_MODEL_TIERING,
         buddy.AGENT_MODEL if buddy.AGENT_MODEL in known else "custom",
         buddy.AGENT_LITE_MODEL if buddy.AGENT_LITE_MODEL in known else "custom",

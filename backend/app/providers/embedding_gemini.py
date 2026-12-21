@@ -6,6 +6,7 @@ import hashlib
 import httpx
 
 from app.providers.embedding_base import EmbeddingProvider
+from app.providers.direct import GEMINI_REST, direct_ai_http
 from app.config import require_gemini_key
 
 
@@ -33,10 +34,10 @@ class GeminiEmbeddingProvider(EmbeddingProvider):
     ):
         self.api_key = require_gemini_key(api_key)
         self.model = model.replace("models/", "")
-        from app.config import normalize_gemini_base_url
-        root_url = normalize_gemini_base_url(base_url) or "https://generativelanguage.googleapis.com"
-        self.base_url = f"{root_url}/v1beta"
-        self._client = httpx.AsyncClient(
+        # Older callers can still pass base_url, but it cannot change the destination.
+        self.base_url = GEMINI_REST
+        self._client = direct_ai_http(
+            base_url=GEMINI_REST,
             timeout=httpx.Timeout(30.0, connect=10.0),
         )
         # In-process LRU cache for query embeddings (saves 300-500ms on repeat/similar queries)

@@ -24,34 +24,6 @@ GEMINI_MODEL_ALIASES = {
 GEMINI_FALLBACK_MODELS = (DEFAULT_LLM_MODEL, DEFAULT_AGENT_MODEL, "gemini-3.8-flash")
 
 
-def gemini_base_url_problem(raw_url: str | None) -> str | None:
-    """Why an optional Gemini proxy URL cannot be used, or None (also None when no proxy is set).
-
-    Every Gemini call carries the API key and the student's messages, so they only go over HTTPS (plain HTTP only to
-    this machine, for local testing)."""
-    url = (raw_url or "").strip()
-    if not url:
-        return None
-    if re.match(r"^https://[^/\s]+", url, re.I):
-        return None
-    if re.match(r"^http://(localhost|127\.0\.0\.1)(:\d+)?(/|$)", url, re.I):
-        return None
-    return "is not an https:// URL"
-
-
-def normalize_gemini_base_url(raw_url: str | None) -> str:
-    """Normalize an optional Gemini proxy base URL (strip trailing slashes and /v1beta).
-
-    A URL that is not https:// is ignored (empty result: calls go to Google directly); start-up logs why
-    (app/security.py startup_warnings)."""
-    if gemini_base_url_problem(raw_url):
-        return ""
-    url = (raw_url or "").strip().rstrip("/")
-    if url.endswith("/v1beta"):
-        url = url[: -len("/v1beta")].rstrip("/")
-    return url
-
-
 class Settings(BaseSettings):
     """All settings are loaded from env vars or a .env file."""
 
@@ -65,7 +37,8 @@ class Settings(BaseSettings):
     FEE_CONTACT_POLICY: str = "strict"
     LLM_API_KEY: str = ""
     GEMINI_API_KEY: str = Field(default="", repr=False)
-    GEMINI_BASE_URL: str = ""  # Optional proxy base URL (e.g. https://gemini-proxy.workers.dev)
+    # Legacy setting retained only for a value-free start-up warning.
+    GEMINI_BASE_URL: str = Field(default="", repr=False)
     OPENROUTER_API_KEY: str = ""
 
     # ---- Embedding ----

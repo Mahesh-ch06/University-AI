@@ -534,10 +534,9 @@ def write_report(run_id: str) -> dict:
 async def rejudge(run_id: str, model: str, pause: float) -> int:
     """Grade stored answers again with one judge model, so a run resumed with another judge stays consistent."""
     sys.path.insert(0, str(BACKEND))
-    from google import genai
     from app.config import settings
-    from app.config import require_gemini_key
-    client = genai.Client(api_key=require_gemini_key(settings.GEMINI_API_KEY))
+    from app.providers.direct import create_gemini_client
+    client = create_gemini_client(settings.GEMINI_API_KEY)
     golden = {i["id"]: i for i in load_golden("all", None, None)}
     path = RESULTS / f"{run_id}.jsonl"
     lines, code = [], 0
@@ -761,9 +760,8 @@ async def main() -> int:
     emb.install()
     judge_client = None
     if args.judge:
-        from google import genai
-        from app.config import require_gemini_key
-        judge_client = genai.Client(api_key=require_gemini_key(app_main.settings.GEMINI_API_KEY))
+        from app.providers.direct import create_gemini_client
+        judge_client = create_gemini_client(app_main.settings.GEMINI_API_KEY)
     status = "complete"
     stop_reason = None
     with path.open("a", encoding="utf-8") as out:

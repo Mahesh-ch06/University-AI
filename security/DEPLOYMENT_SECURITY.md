@@ -11,12 +11,12 @@ item is **BLOCKED** until someone with dashboard access does it and records the 
 | `APP_DEBUG` | `false` | Same, and the start-up warning goes away |
 | `ADMIN_API_KEY` | 32+ random characters (`python -c "import secrets; print(secrets.token_urlsafe(32))"`) | The only admin credential. **Rotate it now** if it was ever placed in a URL ("Open live chat" / "Copy chat link" in older versions put it in links, history and logs) |
 | `CORS_ORIGINS` / `CORS_ORIGIN_REGEX` | Leave `CORS_ORIGIN_REGEX` unset (the built-in pattern covers this project's Vercel site and previews, sru.edu.in and its subdomains); list any other site in `CORS_ORIGINS` | Since Dec 2026 a pattern that also allows unrelated sites (any `*.vercel.app`, `*.onrender.com`, `*.netlify.app`, any other site, or look-alikes of sru.edu.in) is ignored: the built-in pattern is used and start-up logs a warning |
-| `GEMINI_BASE_URL` | Unset, or an `https://` proxy | Every Gemini call carries the API key and the student's messages; a plain `http://` value (other than localhost) is ignored and start-up logs a warning |
+| `GEMINI_BASE_URL`, `GOOGLE_GEMINI_BASE_URL` | Unset | Gemini clients ignore endpoint overrides and use only the direct Google HTTPS endpoint. Remove stale values. |
 | `TRUSTED_PROXY_HOPS` | `1` (verify; see below) | Correct client IP for rate limits |
 | `CLIENT_IP_HEADER` | Set only if Render documents a trusted client-IP header | |
 | `REDIS_URL` | A Redis with a password, TLS (`rediss://`), not publicly reachable | Rate-limit counters shared across instances |
 | `DATABASE_URL` | Neon URL with `sslmode=require`; a role with only the privileges the app needs (no superuser) | Least privilege |
-| `GEMINI_API_KEYS` | Keys restricted to the Generative Language API, with a quota / budget alert | Denial of wallet |
+| `GEMINI_API_KEY` | One key restricted to the Generative Language API, with a quota / budget alert | Denial of wallet |
 | AI limits | Defaults are fine to start; tune `AI_IP_RATE_LIMIT_PER_MIN` / `AI_IP_DAILY_LIMIT` (chat turns), `AI_DAILY_TURN_BUDGET` (whole server), `LEAD_IP_RATE_LIMIT_PER_MIN` (lead form per minute, default 30) and `LEAD_IP_DAILY_LIMIT` (lead form per day, default 60) if colleges share one IP. For a campus event with many students on one Wi-Fi, raise them for the day and lower them afterwards | |
 
 **Verify the client IP setting once deployed (no secrets involved):**

@@ -6,6 +6,17 @@ The GitHub Actions workflow uses a dedicated testing secret named `GEMINI_EVAL_A
 
 Keep the existing model settings. The client enforces a timeout, bounds concurrency, retries transient errors with jitter and backs off after daily quota exhaustion. An unavailable provider can return a deterministic answer. Such answers do not count towards the live generation minimum. A partial stream must never replay from the beginning.
 
+## Direct Google connections
+
+The agent, cached prompts, chat completions, streaming, embeddings, evaluation clients and catalogue generator use `https://generativelanguage.googleapis.com` over HTTPS. The application ignores custom Gemini endpoints, disables redirects and does not inherit environment proxy settings for AI requests. An old `GEMINI_BASE_URL` is read solely to log a warning without its value. Optional Ollama and OpenRouter clients reject `workers.dev` endpoints. No model or billing settings change.
+
+### Migrating an existing Render service
+
+1. Test from the deployment region with an approved key. Verify chat, a follow-up, a retrieval query and batch indexing before switching production. If Google rejects a direct request, investigate the status and region with the project owner. There is no proxy fallback.
+2. In the backend service's Environment settings, remove `GEMINI_BASE_URL` and `GOOGLE_GEMINI_BASE_URL` if present, including any linked environment group. Keep `LLM_PROVIDER=gemini`, `EMBEDDING_PROVIDER=gemini`, `AGENT_MODEL_TIERING=true`, `AGENT_MODEL=gemini-3.6-flash` and `AGENT_LITE_MODEL=gemini-3.5-flash-lite`. Keep the existing embedding model and index. Save and deploy the reviewed revision.
+3. Verify the runtime model log and successful chat and embedding calls. Check that no Worker requests appear. SDK warnings include numeric error status when supplied. Do not log prompts, raw errors or headers.
+4. If a previous intermediary was outside your control, issue a replacement restricted key in the approved Google project after confirming direct routing. Deploy it as the backend secret, verify traffic, then revoke the old key. Do not route a new key through the earlier intermediary. Keep endpoint overrides absent on rollback.
+
 ## Rollout
 
 1. Provision the canonical secret before deploying. Validate the staging service and check model usage without printing credentials.
