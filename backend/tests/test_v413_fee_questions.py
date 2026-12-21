@@ -47,7 +47,7 @@ async def test_fee_question_runs_the_whole_evaluation_to_the_final_fee():
     assert "Step 1 of 4: which board" in first["answer"] and "counsellor_board_selection" in _types(first)
     assert "Just show the B.Tech CSE fee" in first["suggestions"]
     assert "calculate_fee" not in _types(first)                         # no fee card before the evaluation
-    assert "25% scholarship" in out[4]["answer"] and "Before we finalise your fee" in out[4]["answer"]
+    assert "25% scholarship" in out[4]["answer"] and "Special Consideration" in out[4]["answer"]
     assert "fee_tuition" in _types(out[-2])                             # stage 1 first (docs/99)
     final = out[-1]
     assert "fee_schedule" in _types(final) and "₹2,80,000" in final["answer"]
@@ -61,7 +61,7 @@ async def test_just_show_the_fee_gives_the_standard_fee_at_once():
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("message, question", [("fees?", "**Undergraduate (UG)** or a **Postgraduate (PG)**"),   # level first
+@pytest.mark.parametrize("message, question", [("fees?", "**Undergraduate (UG)** or **Postgraduate (PG)**"),   # level first
                                                ("B.Tech fee", "Which B.Tech branch are you interested in?")])
 async def test_no_programme_yet_asks_it_first(message, question):
     [done] = await _chat([message])

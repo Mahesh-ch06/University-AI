@@ -6,15 +6,16 @@ form goes with a reply, for replies the code writes and for the model's replies 
 reply that still asks in text gets the form under it).
 
 Cards:
-- ``contact_details_form``: name and/or 10-digit mobile. The chat shows its contact form; a browser that
-  already holds the details sends them again by itself and repeats the question once (docs/85).
+- ``contact_details_form`` collects a name or a 10-digit mobile number in separate turns.
+  The browser acknowledges a successful profile save and resumes the pending question (docs/113).
 
-General chat never requires registration. In strict mode, fee, scholarship and concession requests
-need a mobile on file. A student can dismiss this request and continue with other questions.
+General chat and academic intake never require registration. Fee figures and scholarship
+results need a mobile on file. A student can dismiss this request and continue with other questions.
 - ``counsellor_board_selection`` / ``counsellor_marks_input``: the existing academic step cards.
 """
 from __future__ import annotations
 
+import hashlib
 import re
 
 CONTACT_CARD = "contact_details_form"
@@ -54,11 +55,9 @@ _NOT_MONEY = re.compile(
     r"funds? raised|funding|disbursed|startups?|srix|mandi|people|members?|clubs?|faculty|teachers?|labs?|buses|floors?|blocks?)\b", re.I)
 
 
-def contact_required(profile: dict | None, *, standard=False) -> bool:
-    """Server policy. Only a public, non-personalised lookup qualifies for value-first access."""
-    from . import config, tools
-    if config.FEE_CONTACT_POLICY == "optional" or (standard and config.FEE_CONTACT_POLICY == "value_first"):
-        return False
+def contact_required(profile: dict | None) -> bool:
+    """No price may leave the server until a valid mobile has been saved for this session."""
+    from . import tools
     return not tools.clean_phone((profile or {}).get("phone") or "")
 
 
@@ -82,14 +81,6 @@ def public_program(message: str) -> str | None:
     return fees.find_program(message) if standard_query(message) else None
 
 
-def public_fee(key: str) -> dict:
-    """Quote only public tuition, even when academic details are already saved."""
-    from . import fees
-    fee = fees.calculate_fee(key)
-    return {k: fee[k] for k in ("status", "program", "program_key", "academic_year", "tuition_first_year")
-            if k in fee}
-
-
 def requested_topic(message: str) -> str:
     """Ignore a rejected topic in a correction, retaining the positive request."""
     topic = re.sub(r"\b(?:not|instead of|rather than|forget|skip)\s+(?:the\s+)?"
@@ -111,7 +102,9 @@ def contains_fee_amount(text: str) -> bool:
     # Markdown may split the figure from its label. Match the visible words.
     clean = re.sub(r"[*_~]+", "", text or "").strip()
     return any(strip_unasked_fee_mentions(line.strip()) != line.strip() for line in clean.splitlines()) or bool(re.search(
-        r"(?:\d+(?:\.\d+)?\s*%\s*(?:(?:merit|academic|tuition|fee)\s+){0,3}"
+        r"(?:\d+(?:\.\d+)?\s*%\s*(?:छात्रवृत्ति|स्कॉलरशिप|స్కాలర్‌?షిప్|உதவித்தொகை)|"
+        r"(?:छात्रवृत्ति|स्कॉलरशिप|స్కాలర్‌?షిప్|உதவித்தொகை)\s*[:–-]?\s*\d+(?:\.\d+)?\s*%|"
+        r"\d+(?:\.\d+)?\s*%\s*(?:(?:merit|academic|tuition|fee)\s+){0,3}"
         r"(?:scholarship|waiver|discount|concession)|"
         r"(?:scholarship|waiver|discount|concession)\s*(?:of|is|:|up to)?\s*\d+(?:\.\d+)?\s*%|"
         r"\b(?:tuition|fees?|scholarship|waiver|discount|concession|charges?)\b"
@@ -131,14 +124,71 @@ def fee_phone_text(profile: dict | None, bad_digits: int = 0) -> str:
     if bad_digits:
         return (f"That number has {bad_digits} digits. Please enter your 10-digit mobile number "
                 "in the form below to continue with the fee details.")
-    return ("To see fee or scholarship details, add your 10-digit mobile number in the form below. "
-            "You can choose **Not now** and keep chatting about eligibility or campus life.")
+    return ("Please enter your 10-digit mobile number in the form below to view the fee details. "
+            "You can also choose **Not now**.")
+
+
+def estimate_prompt(first: str = "") -> str:
+    greeting = f"{first}, your" if first else "Your"
+    return (f"{greeting} scholarship estimate is ready! 🎓\n\n"
+            "Enter your mobile number to view the scholarship and fee breakdown.")
+
+
+def introduction(program: str | None, seed: str) -> str:
+    from . import fees
+    options = (["Great choice! Before we continue, how can I address you?",
+                f"Let’s explore **{fees.short_name(program)}** together. What can I call you?",
+                "Before we check your academic details, how should I address you?"]
+               if program else ["By the way, how should I address you?",
+                                "I’d be happy to guide you. What can I call you?",
+                                "May I know your name as we explore your options?"])
+    return options[hashlib.sha256(seed.encode()).digest()[0] % len(options)]
+
+
+def interaction(message: str, state: dict, source: str | None, *, submission: bool) -> dict:
+    """Count real student turns, including tile presses. Never store another copy of their input."""
+    from . import tools
+    text = " ".join(message.casefold().split())
+    if (submission or not text or not re.search(r"\w", text)
+            or tools.clean_phone(text) or tools.find_bad_phone(text, min_digits=7) and text.isdigit()
+            or re.fullmatch(r"(?:not now|skip|later|no thanks|continue|resume)[.! ]*", text)
+            or (source == "button" and re.fullmatch(r"[\d., ]+(?:%|(?:out of|/)\s*\d+| percent)?", text))):
+        return {}
+    digest = hashlib.sha256(text.encode()).hexdigest()
+    if digest == state.get("last_interaction"):
+        return {}
+    return {"last_interaction": digest, "meaningful_count": int(state.get("meaningful_count", 0)) + 1}
+
+
+def safe_payload(value):
+    """Strip price fields even inside otherwise public catalogue and course cards, without mutating shared data."""
+    if isinstance(value, list):
+        return [safe_payload(v) for v in value]
+    if isinstance(value, dict):
+        return {k: safe_payload(v) for k, v in value.items()
+                if not re.search(r"tuition|yearly_increase|scholarship_percent|scholarship_amount|"
+                                 r"concession_amount|payable|saving_first_year|concession_first_year|"
+                                 r"(?:^|_)(?:slabs|fees?|fee_amount|fee_structure|price)$", k, re.I)}
+    return value
+
+
+def priced_payload(value) -> bool:
+    if isinstance(value, list):
+        return any(priced_payload(v) for v in value)
+    if isinstance(value, dict):
+        return any(priced_payload(v) for v in value.values())
+    if not isinstance(value, str):
+        return False
+    # Salary ranges, stipends and incubator funding are public. Classify individual figures, not whole cards.
+    rest = re.sub(r"(?:₹|inr|rs\.?)\s*[\d,.]+(?:\s*[-–]\s*[\d,.]+)?\s*(?:lpa|lpm|l(?:akh)?\s*(?:/|per)\s*month|\+?\s*cr(?:ore)?s?)\b", "", value, flags=re.I)
+    return contains_fee_amount(value) or bool(re.search(
+        r"(?:₹|\b(?:inr|rs\.?)\s*)\s*\d|\d[\d,]*\s*(?:INR|rupees|रुपये|రూపాయలు|ரூபாய்)\b", rest, re.I))
 
 
 def is_fee_card(card) -> bool:
     """A card that shows fee amounts (not a form that asks for details)."""
     kind = str(card.get("type") or "") if isinstance(card, dict) else ""
-    return ("fee" in kind and "form" not in kind) or kind == "special_concessions"
+    return ("fee" in kind and "form" not in kind) or kind in {"get_special_concessions", "special_concessions"}
 
 
 # An explicit offer to add one's own number is a profile edit, never callback consent.
@@ -160,7 +210,9 @@ def offers_phone(message: str) -> bool:
 
 def contact_form_card(profile: dict | None = None, *, reason: str = "question") -> dict:
     """Fee access only needs a mobile. Actions such as callbacks have separate requirements."""
-    if reason in ("fee", "profile_phone"):
+    if reason == "introduction":
+        return {"type": CONTACT_CARD, "missing": ["name"], "reason": reason}
+    if reason in ("fee", "scholarship", "profile_phone"):
         return {"type": CONTACT_CARD, "missing": ["phone"], "reason": reason}
     profile = profile or {}
     digits = re.sub(r"\D", "", str(profile.get("phone") or ""))
@@ -177,10 +229,7 @@ def contact_gate_text(profile: dict | None, bad_digits: int = 0, pending: bool =
     after = " I'll answer your question right after." if pending else ""
     if bad_digits and not has_phone:
         return (f"That number has {bad_digits} digits, so it doesn't look like a mobile number. Please enter your "
-                f"10-digit mobile number{'' if has_name else ' and your full name'} in the form below." + after)
-    if not has_name and not has_phone:
-        return ("Before I can help, please fill in your full name and 10-digit mobile number in the form below, and "
-                "I'll take it from there.")
+                "10-digit mobile number in the form below." + after)
     if not has_name:
         return "Please add your full name in the form below, and I'll take care of that right away."
     return "Please add your 10-digit mobile number in the form below, and I'll take care of that right away."

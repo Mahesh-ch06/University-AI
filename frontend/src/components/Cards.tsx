@@ -1529,7 +1529,7 @@ export function CounsellorBoardCard({ card, onSelect }: { card: any; onSelect?: 
   const handleSelect = (opt: any) => {
     setSelected(opt.key);
     if (onSelect) {
-      onSelect(opt.label);
+      onSelect(opt.value || opt.label);
     }
   };
 
@@ -1569,7 +1569,7 @@ export function CounsellorStageCard({ card, onSelect }: { card: any; onSelect?: 
   const handleSelect = (opt: any) => {
     setSelected(opt.key);
     if (onSelect) {
-      onSelect(opt.label);
+      onSelect(opt.value || opt.label);
     }
   };
 
@@ -1610,6 +1610,7 @@ export function CounsellorStageCard({ card, onSelect }: { card: any; onSelect?: 
  * The value sent is the one shown, and it replaces any earlier marks on the server (agent._sync_marks).
  */
 export function CounsellorMarksCard({ card, onSelect }: { card: any; onSelect?: (text: string) => void }) {
+  const { t } = useI18n();
   const fixedMax: number | null = card.max_marks ? Number(card.max_marks) : null;
   const isIb = card.board_key === "ib" || fixedMax === 45;
   const hasFixedTotal = fixedMax !== null && fixedMax > 0;
@@ -1750,14 +1751,14 @@ export function CounsellorMarksCard({ card, onSelect }: { card: any; onSelect?: 
           {flexible && (
             <div className="cm-marks-mode" role="radiogroup" aria-label="How do you want to enter your marks?">
               <button type="button" role="radio" aria-checked={mode === "marks"} className={mode === "marks" ? "on" : ""}
-                      onClick={() => { setMode("marks"); setGot(""); setError(null); }}>Marks</button>
+                      onClick={() => { setMode("marks"); setGot(""); setError(null); }}>{t("admissions.marks")}</button>
               <button type="button" role="radio" aria-checked={mode === "percent"} className={mode === "percent" ? "on" : ""}
-                      onClick={() => { setMode("percent"); setGot(""); setError(null); }}>Percentage</button>
+                      onClick={() => { setMode("percent"); setGot(""); setError(null); }}>{t("admissions.percentage")}</button>
             </div>
           )}
           {mode === "percent" || isFixedPercent ? (
             <label className="cm-marks-field" htmlFor={`pct-${uid}`}>
-              <span className="cm-marks-label">Your percentage</span>
+              <span className="cm-marks-label">{t("admissions.yourPercentage")}</span>
               <span className="counsellor-input-wrapper">
                 <input id={`pct-${uid}`} type="number" inputMode="decimal" min={1} max={100} step="0.01"
                        className={`counsellor-marks-input-field ${error ? "error" : ""}`} placeholder="e.g. 87.5"
@@ -1768,7 +1769,7 @@ export function CounsellorMarksCard({ card, onSelect }: { card: any; onSelect?: 
             </label>
           ) : hasFixedTotal ? (
             <label className="cm-marks-field" htmlFor={`got-${uid}`}>
-              <span className="cm-marks-label">{isIb ? "IB Diploma points" : "Marks obtained"}</span>
+              <span className="cm-marks-label">{isIb ? "IB Diploma points" : t("admissions.obtained")}</span>
               <span className="counsellor-input-wrapper">
                 <input id={`got-${uid}`} type="number" inputMode="numeric" min={1} max={fixedMax!} step="any"
                        className={`counsellor-marks-input-field cm-marks-fixed-input ${error ? "error" : ""}`}
@@ -1781,7 +1782,7 @@ export function CounsellorMarksCard({ card, onSelect }: { card: any; onSelect?: 
           ) : (
             <div className="cm-marks-pair">
               <label className="cm-marks-field" htmlFor={`got-${uid}`}>
-                <span className="cm-marks-label">Marks obtained</span>
+                <span className="cm-marks-label">{t("admissions.obtained")}</span>
                 <input id={`got-${uid}`} type="number" inputMode="numeric" min={1} max={activeCap}
                        className={`counsellor-marks-input-field ${error ? "error" : ""}`}
                        placeholder="e.g. 870"
@@ -1790,7 +1791,7 @@ export function CounsellorMarksCard({ card, onSelect }: { card: any; onSelect?: 
               </label>
               <span className="cm-marks-slash" aria-hidden="true">/</span>
               <label className="cm-marks-field" htmlFor={`max-${uid}`}>
-                <span className="cm-marks-label">Maximum marks</span>
+                <span className="cm-marks-label">{t("admissions.maximum")}</span>
                 <input id={`max-${uid}`} type="number" inputMode="numeric" min={100} max={2000}
                        className="counsellor-marks-input-field" placeholder="e.g. 1000" value={total}
                        onChange={(e) => handleTotalChange(e.target.value)} onKeyDown={onKey} />
@@ -1799,7 +1800,7 @@ export function CounsellorMarksCard({ card, onSelect }: { card: any; onSelect?: 
           )}
           {error && <div className="counsellor-inline-error" role="alert">{error}</div>}
           <button type="button" className="counsellor-submit-btn cm-marks-submit" onClick={submit} disabled={!isValidToSubmit}>
-            Continue
+            {t("home_state_form.continue")}
           </button>
           {card.hint && <p className="cm-marks-hint">{card.hint}</p>}
         </div>
@@ -1815,7 +1816,7 @@ export function CounsellorRouteCard({ card, onSelect }: { card: any; onSelect?: 
   const handleSelect = (opt: any) => {
     setSelected(opt.key);
     if (onSelect) {
-      onSelect(opt.label);
+      onSelect(opt.value || opt.label);
     }
   };
 
@@ -1855,7 +1856,7 @@ export function CounsellorProgramCard({ card, onSelect }: { card: any; onSelect?
   const handleSelect = (prog: any) => {
     setSelected(prog.key);
     if (onSelect) {
-      onSelect(prog.name);
+      onSelect(prog.value || prog.name);
     }
   };
 
@@ -1878,7 +1879,7 @@ export function CounsellorProgramCard({ card, onSelect }: { card: any; onSelect?
           >
             <div className="counsellor-prog-main">
               <span className="counsellor-prog-name">{prog.name}</span>
-              <span className="counsellor-prog-fee">{prog.annual_tuition}/year</span>
+              {prog.annual_tuition && <span className="counsellor-prog-fee">{prog.annual_tuition}/year</span>}
             </div>
             {selected === prog.key ? <span className="counsellor-check">✓</span> : <span className="counsellor-arrow">→</span>}
           </button>

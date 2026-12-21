@@ -97,6 +97,9 @@ test.describe("SRU Buddy Dec 2026 Audit Regressions", () => {
     await mockApi(page, {
       "/api/v1/agent/profile": (route) => route.fulfill({ json: { profile: {} } }),
       "/api/v1/agent/stream": (route, body) => {
+        if (body?.contact_action === "phone_skipped") {
+          return route.fulfill({headers: {"Content-Type": "text/event-stream"}, body: sseAnswer("You can keep exploring.")});
+        }
         turn += 1;
         const msg = String(body?.message || "").toLowerCase();
         if (turn === 1) {
@@ -104,7 +107,7 @@ test.describe("SRU Buddy Dec 2026 Audit Regressions", () => {
             status: 200,
             headers: { "Content-Type": "text/event-stream" },
             body: sseAnswer(
-              "B.Tech CSE tuition is ₹1,75,000 per semester. Please add your 10-digit mobile number in the form below to unlock your fee estimate.",
+              "B.Tech CSE is a four-year programme. Please add your 10-digit mobile number in the form below to unlock your fee estimate.",
               {
                 cards: [{ type: "contact_details_form", missing: ["phone"], reason: "fee" }],
               },
@@ -152,10 +155,10 @@ test.describe("SRU Buddy Dec 2026 Audit Regressions", () => {
     // Turn 1: contact_details_form dismissal preserves university info, strips "in the form below", and starts 5-turn cooldown
     await input.fill("B.Tech CSE fees");
     await input.press("Enter");
-    await expect(page.getByText(/B\.Tech CSE tuition is/)).toBeVisible();
+    await expect(page.getByText(/B\.Tech CSE is a four-year programme/)).toBeVisible();
     await page.getByRole("button", { name: /not now/i }).first().click();
 
-    await expect(page.getByText(/B\.Tech CSE tuition is/)).toBeVisible();
+    await expect(page.getByText(/B\.Tech CSE is a four-year programme/)).toBeVisible();
     await expect(page.getByText(/in the form below/i)).toHaveCount(0);
 
     // Turn 2 (cooldown active: 5 -> 4): unsolicited counsellor_update is suppressed

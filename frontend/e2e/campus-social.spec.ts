@@ -4,7 +4,7 @@ import { mockApi, sseAnswer } from "./mockApi";
 const suggestion = { requested: false, platforms: ["instagram", "youtube"] };
 const row = { type: "campus_links", campus_links: suggestion };
 
-async function openChat(page: Page, path: string, replies: unknown[][]) {
+async function openChat(page: Page, path: string, replies: unknown[][], invite = false) {
   const sent: string[] = [];
   await mockApi(page, {
     "/api/v1/agent/profile": (route) => route.fulfill({ json: { profile: {} } }),
@@ -12,7 +12,8 @@ async function openChat(page: Page, path: string, replies: unknown[][]) {
       sent.push(body.message);
       return route.fulfill({
         headers: { "Content-Type": "text/event-stream" },
-        body: sseAnswer("Here are the campus highlights.", { cards: replies.shift() }),
+        body: sseAnswer("Here are the campus highlights.", { cards: replies.shift(),
+          ...(invite && sent.length === 2 && {name_invitation: {reason: "introduction", prompt: "What can I call you?"}}) }),
       });
     },
   });
@@ -89,7 +90,7 @@ test("a text-only campus tour in the widget retains the links without a card", a
 });
 
 test("the second-answer name form takes priority", async ({ page }) => {
-  const chat = await openChat(page, "/?mode=widget", [[], [row]]);
+  const chat = await openChat(page, "/?mode=widget", [[], [row]], true);
   await chat.ask("Hello");
   await chat.ask("How is campus life?");
   await expect(page.getByRole("region", { name: "Your name" })).toBeVisible();

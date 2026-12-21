@@ -217,7 +217,7 @@ for (const publicPrice of [false, true]) {
     const phone = page.locator("#fee-phone");
     await expect(phone).toBeVisible();
     await expect(scoreInput(page)).toHaveCount(0);
-    await expect(page.getByText("₹3,40,000")).toHaveCount(publicPrice ? 1 : 0);
+    await expect(page.getByText("₹3,40,000")).toHaveCount(0);
     await phone.fill("123");
     await page.getByRole("button", { name: "View calculator" }).click();
     await expect(page.getByRole("alert")).toContainText("10-digit");

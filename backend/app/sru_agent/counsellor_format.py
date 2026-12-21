@@ -110,7 +110,8 @@ def format_counsellor_assessment(fee_res: dict, details: dict) -> str:
             f"Your {shown_score} puts you in the **{pct_waiver}% scholarship** band for {prog_name}.",
             f"For {prog_name}, your {shown_score} gives an estimated **{pct_waiver}% scholarship**.",
         ]
-        tuition = f"That brings first-year tuition from {orig_tuition} to **{net_tuition}/year**, a saving of {savings}."
+        tuition = (f"• Annual tuition: {orig_tuition}\n• Merit scholarship savings: {savings}\n"
+                   f"• Tuition after scholarship: **{net_tuition}/year**")
     else:
         heads = [
             f"With {shown_score}, {prog_name} is at the standard fee (no merit slab applies).",
@@ -133,8 +134,6 @@ def format_counsellor_assessment(fee_res: dict, details: dict) -> str:
             f"This is an estimate from your {stage_lbl or 'current'} marks; the final scholarship is "
             f"confirmed with your final marksheet."
         )
-    if details.get("uses_entrance") and not details.get("has_entrance_score") and not is_pg:
-        tail.append("Have an EAPCET rank or JEE Main percentile? Share it and I'll check if it gives more.")
     if tail:
         lines.append(" ".join(tail))
     return "\n\n".join(lines)

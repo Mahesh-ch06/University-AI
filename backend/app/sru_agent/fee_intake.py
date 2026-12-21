@@ -236,39 +236,18 @@ def get_marks_acknowledgment(
     stage_label: str = "",
     variant_idx: int = 0,
 ) -> str:
-    """Dynamic, diverse positive acknowledgment messages for scores >= 50%."""
-    proj_note = f" (projected from your {stage_label or '1st year'} performance)" if is_projected else ""
-
-    # Compliments on the marks only. Admission eligibility depends on the programme and is stated
-    # separately by eligibility.py once the programme is known; these lines never claim it.
-    if percent >= 90.0:
-        variants = [
-            f"🌟 **Outstanding academic performance!** **{score_str}**{proj_note} is a stellar score, and it puts you in line for a **strong merit scholarship** at SR University.",
-            f"🏆 **Sensational achievement!** Scoring **{score_str}**{proj_note} places you among the top achievers, with a **valuable merit scholarship** in reach.",
-            f"✨ **Brilliant academic record!** With **{score_str}**{proj_note}, you can expect a **generous tuition fee waiver**.",
-            f"🥇 **Exceptional marks!** **{score_str}**{proj_note} reflects real academic excellence and earns **excellent merit scholarship benefits**.",
-        ]
-    elif percent >= 80.0:
-        variants = [
-            f"🎉 **Great performance!** **{score_str}**{proj_note} is a strong academic foundation, and it earns a **merit scholarship** at SR University.",
-            f"🌟 **Impressive score!** **{score_str}**{proj_note} qualifies for a **substantial scholarship reduction** on tuition.",
-            f"👏 **Fantastic achievement!** With **{score_str}**{proj_note}, you qualify for an **attractive merit scholarship**.",
-            f"🚀 **Commendable marks!** **{score_str}**{proj_note} puts you in an excellent position for a **valuable merit scholarship**.",
-        ]
-    elif percent >= 60.0:
-        variants = [
-            f"👍 **Good marks!** **{score_str}**{proj_note} falls within our **merit scholarship slabs**.",
-            f"🎯 **Solid score!** **{score_str}**{proj_note} puts you in line for **merit scholarship opportunities**.",
-            f"✨ **Well done!** **{score_str}**{proj_note} is a competitive score for merit scholarship consideration.",
-            f"👏 **Strong effort!** **{score_str}**{proj_note} qualifies you to explore **merit-based scholarships**.",
-        ]
-    else:  # below the 60% where merit scholarships start
-        variants = [
-            f"✅ Thanks! I've noted **{score_str}**{proj_note}.",
-            f"📝 Got it: **{score_str}**{proj_note}.",
-            f"👍 Noted, **{score_str}**{proj_note}.",
-        ]
-
+    """Acknowledge the score once, without predicting eligibility or a scholarship."""
+    score = f"**{score_str.strip('*')}**"
+    if is_projected:
+        variants = [f"I’ll use {score} for a provisional estimate.",
+                    f"Thanks for sharing your current score of {score}. Your final marks may change the estimate."]
+    elif percent >= 90:
+        variants = [f"Excellent work on your {score} result!", f"Well done! You scored {score}.",
+                    f"That’s a strong result at {score}."]
+    elif percent >= 80:
+        variants = [f"Nice work! You scored {score}.", f"That’s a good result at {score}."]
+    else:
+        variants = [f"Thanks for sharing your marks. I’ll use {score}.", f"I’ve recorded your score of {score}."]
     return variants[abs(int(variant_idx)) % len(variants)]
 
 
@@ -869,8 +848,7 @@ def _counsellor_pg(prog_key: str, known: dict, said: dict, state: dict, intake: 
     if degree_pct is None and not wants_standard:
         state["waiting_for"] = "degree_percent"
         text = (
-            f"Got it. For **{prog_name}**, the merit scholarship is based on your percentage in the "
-            "qualifying degree (for example B.Tech, B.Sc, B.Com or BBA), not your 12th marks.\n\n"
+            f"For **{prog_name}**, we use your percentage in the qualifying degree.\n\n"
             "What percentage did you score (or expect to score) in your degree?"
         )
         card = build_counsellor_marks_card(
@@ -932,6 +910,21 @@ def resume_stage(message: str, previous: str, state: dict) -> dict | None:
         return {**{k: dialogue[k] for k in ("board", "board_key", "board_label") if k in dialogue},
                 "step": "stage", "program": key, "goal": "eligibility", "intent": "join"}
     return None
+
+
+def _choice_intro(message: str) -> str:
+    question = ("Which programme level are you considering" if "estimate" in message.casefold()
+                else "Which programme level interests you")
+    return f"{question}, **Undergraduate (UG)** or **Postgraduate (PG)**?"
+
+
+def conversation_text(text: str) -> str:
+    """Keep the step counter on the card. Only the open question belongs in the chat bubble."""
+    text = re.sub(r"Step \d+ of \d+:\s*([a-z])", lambda m: m[1].upper(), text)
+    text = text.replace("Which board did you study under?", "Which education board did you study under?")
+    text = text.replace("Which group did you take?", "Which subject group did you study?")
+    return re.sub(r"Are you still studying or do you have your final (Intermediate|Class 12) result\?",
+                  r"What is your current \1 status?", text)
 
 
 def decide(message: str, profile: dict, intake: dict | None, first_name: str | None = None) -> dict | None:
@@ -1334,7 +1327,7 @@ def _decide(message: str, profile: dict, intake: dict | None, first_name: str | 
                 known["stage_label"] = "Completed Intermediate (Passed out)"
                 known["is_projected"] = False
 
-        if known.get("jee_percentile") is not None:
+        if known.get("jee_percentile") is not None or known.get("jee_rank") is not None:
             if not known.get("admission_route"):
                 known["admission_route"] = "jee_main"
                 known["route_label"] = "JEE Main"
@@ -1401,17 +1394,14 @@ def _decide(message: str, profile: dict, intake: dict | None, first_name: str | 
         # The scholarship journey reuses everything already known in this conversation (from the eligibility
         # check, the form or the chat) and asks only for what is missing:
         #   programme first (scholarship rules and entrance options differ by programme), then
-        #   2+ of board / status / marks missing -> ONE consolidated form, pre-filled with what is known;
-        #   exactly 1 missing                    -> only that field;
-        #   nothing missing                      -> calculate. An entrance score is optional (form field, or
-        #   "Add my EAPCET rank" afterwards); it is never a mandatory step.
+        #   ask for one missing academic detail at a time. Use a supplied entrance result
+        #   or ask for the score of the selected route, preserving the existing skip option.
         name_bit = f", {first_name}" if first_name else ""
         if not has_prog:
             state["waiting_for"] = "program"
             if said.get("generic_btech") or known.get("generic_btech"):
-                text = (f"Sure{name_bit}! Which B.Tech branch would you like the scholarship details for? For example, "
-                        f"Computer Science, AI & Robotics, Electronics or Mechanical Engineering.")
-                chips = ["B.Tech CSE", "B.Tech AI & Robotics", "B.Tech ECE", "B.Tech Mechanical"]
+                text = "Which B.Tech branch interests you?"
+                chips = []
                 card = build_counsellor_program_card(selected_program=known.get("program"),
                                                      step_label="Preferred Programme", level="ug")
             else:
@@ -1419,14 +1409,15 @@ def _decide(message: str, profile: dict, intake: dict | None, first_name: str | 
                 level = said_level(message) or known.get("level_choice") or intake.get("level_choice")
                 if level:
                     state["level_choice"] = level
-                    text = (f"Sure{name_bit}! Which **{'undergraduate' if level == 'ug' else 'postgraduate'}** "
-                            f"programme would you like the scholarship details for?")
-                    chips = list(_LEVEL_CHIPS[level])
+                    text = (f"Which **{'undergraduate' if level == 'ug' else 'postgraduate'}** "
+                            "programme would you like to pursue?")
+                    chips = []
                     card = build_counsellor_program_card(selected_program=known.get("program"),
                                                          step_label="Preferred Programme", level=level)
                 else:
-                    text = (f"Sure{name_bit}! Are you looking for an **Undergraduate (UG)** or a **Postgraduate (PG)** "
-                            f"programme?")
+                    text = "Which programme level interests you, **Undergraduate (UG)** or **Postgraduate (PG)**?"
+                    if not intake.get("waiting_for") and re.search("scholar", message, re.I):
+                        text = _choice_intro(message)
                     chips = [LEVEL_UG_LABEL, LEVEL_PG_LABEL]
                     card = build_counsellor_level_card(step_label="Preferred Programme")
             return {"action": "ask", "text": text, "chips": chips, "cards": [card], "state": state}
@@ -1434,7 +1425,6 @@ def _decide(message: str, profile: dict, intake: dict | None, first_name: str | 
         short = fees.short_name(prog_key)
         req = eligibility.stream_requirement(prog_key)
         needs_stream = bool(req.get("any_of")) and not known.get("stream")
-        has_entrance = bool(known.get("eapcet_rank") or known.get("jee_percentile") or known.get("no_entrance"))
         missing = [f for f, ok in (("board", has_board), ("stage", has_stage), ("marks", has_marks)) if not ok]
         first_turn = not intake.get("waiting_for")
         lead = (f"Absolutely{name_bit}! I can help you understand the scholarship details for **{short}**. "
@@ -1451,7 +1441,7 @@ def _decide(message: str, profile: dict, intake: dict | None, first_name: str | 
         reuse = f"I'll use the details you've already shared ({', '.join(have)}). " if have and first_turn else ""
 
         # One small question at a time (v4.9.0): board -> current status -> marks -> 10+2 group (when the
-        # programme names one). Each step shows "Step n of N" and only the field still missing.
+        # programme names one). Progress belongs on the card, not in the conversation.
         sequence = ["board", "stage", "marks"] + (["stream"] if req.get("any_of") else [])
         todo = missing + (["stream"] if needs_stream else [])
         if todo:
@@ -1474,8 +1464,6 @@ def _decide(message: str, profile: dict, intake: dict | None, first_name: str | 
                 card = build_counsellor_board_card(selected_board=known.get("board_key"))
                 card.update(title="Which board did you study under?", subtitle=None, step_label=step_label,
                             program=prog_key)
-                if not opener and intake.get("waiting_for") != "board":
-                    opener = f"For **{short}**, your board determines which merit bands apply. "
                 return {"action": "ask", "text": f"{opener}{step_label}: which board did you study under?",
                         "chips": chips_saved, "cards": [card], "state": state}
             if step == "stage":
@@ -1510,7 +1498,7 @@ def _decide(message: str, profile: dict, intake: dict | None, first_name: str | 
                         "options": [{"key": o["key"], "label": o["label"], "desc": ""} for o in _FORM_STREAM_OPTIONS],
                         "selected_stage": known.get("stream")}
                 if not opener and has_marks and intake.get("waiting_for") != "stream":
-                    opener = f"I’ll use **{_score_plain()}**. The subjects you studied also matter for **{short}**. "
+                    opener = _ack()
                 return {"action": "ask", "text": f"{opener}{step_label}: which group did you take?",
                         "chips": [], "cards": [card], "state": state}
 
@@ -1530,7 +1518,7 @@ def _decide(message: str, profile: dict, intake: dict | None, first_name: str | 
             and known.get("admission_route") in ("tg_eapcet", "ap_eapcet", "jee_main")
             and not known.get("no_entrance")
             and not known.get("eapcet_rank")
-            and not known.get("jee_percentile")
+            and not known.get("jee_percentile") and not known.get("jee_rank")
             and "rank" not in asked
         ):
             state["waiting_for"] = "rank"
@@ -1613,7 +1601,7 @@ def _decide(message: str, profile: dict, intake: dict | None, first_name: str | 
                 "admission_route": known.get("admission_route"),
                 "route_label": known.get("route_label") or ("Not provided (marks-based estimate)" if needs_route
                                                              else "Direct Merit / 10+2 Marks"),
-                "has_entrance_score": bool(known.get("eapcet_rank") or known.get("jee_percentile")),
+                "has_entrance_score": bool(known.get("eapcet_rank") or known.get("jee_percentile") or known.get("jee_rank")),
                 "eapcet_rank": known.get("eapcet_rank"),
                 "jee_percentile": known.get("jee_percentile"),
                 "ib_score": known.get("ib_score"),

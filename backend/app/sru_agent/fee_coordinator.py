@@ -85,9 +85,9 @@ async def sync_intake_updates(
     for k in (
         "program", "board", "board_label", "board_key", "academic_stage", "stage_label",
         "raw_marks", "max_marks", "percent", "degree_percent", "admission_route", "route_label",
-        "eapcet_rank", "jee_percentile", "stream", "ib_score",
+        "eapcet_rank", "jee_percentile", "jee_rank", "stream", "ib_score", "is_projected",
     ):
-        if is_pg and k in ("percent", "raw_marks", "max_marks", "board", "board_label", "board_key"):
+        if is_pg and k in ("percent", "raw_marks", "max_marks", "board", "board_label", "board_key", "is_projected"):
             continue
         val = state_dict.get(k)
         if val is not None:
@@ -159,3 +159,39 @@ def open_step(profile: dict, conv_state: dict) -> dict | None:
                 "fee_state": r.get("state"),
             }
     return None
+
+
+def scholarship_request(message: str, *, phone_saved: bool = False) -> bool:
+    """Start collection only for a calculation. Standard tuition and policy enquiries stay direct."""
+    text = message.strip()
+    if re.search(r"\b(?:renew|continu\w*|documents?|eligibility criteria|special|concession|"
+                 r"schedule|breakdown|hostel|loan|deadline|apply|scholarship details|slabs?|"
+                 r"how (?:is|are) .{0,30}calculated)\b", text, re.I):
+        return False
+    if re.search(r"स्कॉलरशिप|छात्रवृत्ति|స్కాలర్|உதவித்தொகை", text):
+        return bool(re.search(r"गणना|निकाल|बताइ|లెక్క|ఎంత|கணக்கி|%", text))
+    if not re.search(r"\bscholar\s*ships?\b", text, re.I):
+        return False
+    if re.search(r"\b(?:calculate|estimate|work out|calculator|check my|find my|kitn[ia]|entha|evlo)\b", text, re.I):
+        return True
+    if re.search(r"\b(?:i (?:want|need)|looking for) (?:a |my )?(?:merit )?scholarship\b", text, re.I):
+        return True
+    # An existing student's general slab lookup can use a partial result without starting an intake.
+    if phone_saved and not fee_intake.parse_details(text).get("stream"):
+        return False
+    # A price or policy follow-up to an existing award belongs to the current fee journey.
+    if re.search(r"\b(?:after|without|eligible for|minimum|cutoff|criteria|require[ds]?)\b", text, re.I):
+        return False
+    return bool(fees.find_program(text) and re.search(
+        r"\d\s*%|\d\s*(?:/|out of)\s*\d|\d+\s*(?:marks|percentile|rank)\b", text, re.I))
+
+
+def direct_tuition(message: str) -> bool:
+    """A direct course price should never restart a student's saved scholarship journey."""
+    return (bool(re.search(r"\b(?:fees?|feez|fess|tuition|costs?|price)\b|फीस|शुल्क|ఫీజు|கட்டண", message, re.I))
+            and not re.search(r"%|\d{2,}|[?].+\?|"
+                              r"\b(?:my|his|her|their|estimate|calculate|personal\w*|scholar\w*|waiver|concession\w*|"
+                              r"final|marks?|rank|hostel|exam\w*|application|bus|transport\w*|admission|"
+                              r"all|payment|pay|refund|loan|discount|placements?|compare|vs|"
+                              r"deadline|install?ments?|when|where|reimburse\w*|pdf|schedule|"
+                              r"breakdown|total|other|yearly increase|increase|management quota)\b", message, re.I))

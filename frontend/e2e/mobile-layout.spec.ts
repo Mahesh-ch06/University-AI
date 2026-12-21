@@ -69,7 +69,7 @@ for (const width of [320, 360, 375, 390, 430]) {
       // a fee question before the mobile number: the contact form and the waiting input must fit as well
       await page.getByRole("textbox", { name: "Ask SRU Buddy" }).fill("What is the B.Tech fee?");
       await page.getByRole("textbox", { name: "Ask SRU Buddy" }).press("Enter");
-      await expect(page.getByRole("heading", { name: "Your mobile number" }).first()).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Mobile number" }).first()).toBeVisible();
       await expect(page.getByRole("textbox", { name: "Ask SRU Buddy" })).toHaveAttribute("placeholder", "Add your number above, or tap Not now");
       expect(await layoutProblems(page)).toEqual([]);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/lead-form-${name}.png` });

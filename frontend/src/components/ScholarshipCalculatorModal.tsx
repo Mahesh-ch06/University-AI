@@ -26,10 +26,10 @@ import {
 } from "../utils/feeCalculator";
 import type { Estimate, FeeConfig } from "../utils/feeCalculator";
 import { getSessionId } from "../hooks/useSession";
-import { cleanPhone, saveStudentDetails } from "../utils/studentProfile";
+import { cleanPhone, saveStudentDetails, readStudentDetails } from "../utils/studentProfile";
 import "./ScholarshipCalculatorModal.css";
 import { SemesterFeeTable } from "./SemesterFeeTable";
-import { safeLocal, safeSession } from "../utils/safeStorage";
+import { safeSession } from "../utils/safeStorage";
 
 /*
  * Fee & Scholarship Calculator.
@@ -75,7 +75,6 @@ type LockedTable = {
 export default function ScholarshipCalculatorModal(props: Props) {
   const [table, setTable] = useState<FeeConfig | LockedTable | null>(null);
   const [phone, setPhone] = useState("");
-  const [program, setProgram] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
@@ -96,9 +95,7 @@ export default function ScholarshipCalculatorModal(props: Props) {
     return () => controller.abort();
   }, [attempt]);
 
-  if (table?.status === "ok") return <Calculator {...props} initialProgram={program} config={table} />;
-  const choices = table?.status === "needs_mobile_number" ? table.programs : [];
-  const selected = choices.find((p) => p.key === program) || choices[0];
+  if (table?.status === "ok") return <Calculator {...props} initialProgram="" config={table} />;
   const retry = () => {
     setError("");
     setLoading(true);
@@ -112,7 +109,7 @@ export default function ScholarshipCalculatorModal(props: Props) {
     }
     setLoading(true);
     try {
-      await saveStudentDetails(getSessionId(), { phone });
+      await saveStudentDetails(getSessionId(), { phone }, true, { requireConfirmation: true });
       retry();
     } catch {
       setError("Please check your number and try again.");
@@ -128,13 +125,6 @@ export default function ScholarshipCalculatorModal(props: Props) {
         </div>
         <form className="calc-input-section" onSubmit={unlock}>
           <div className="calc-input-box">
-            {selected?.tuition_per_year && <>
-              <label className="calc-input-label" htmlFor="public-course">Standard first-year tuition</label>
-              <select id="public-course" value={selected.key} onChange={(e) => setProgram(e.target.value)}>
-                {choices.map((item) => <option key={item.key} value={item.key}>{item.name}</option>)}
-              </select>
-              <p><strong>{selected.tuition_per_year}</strong> before scholarships. Other charges are additional.</p>
-            </>}
             {loading ? <p role="status">Checking fee access…</p> : table ? <>
               <label className="calc-input-label" htmlFor="fee-phone">Mobile number for a personalised estimate</label>
               <p>Adding your number does not request a call.</p>
@@ -155,20 +145,9 @@ export default function ScholarshipCalculatorModal(props: Props) {
 
 function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { config: FeeConfig; initialProgram: string }) {
   // Details saved earlier by the "verify" step, if any
-  const savedLead = useMemo(() => {
-    try {
-      const raw = safeLocal.getItem("sru_student_lead");
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      const digits = (parsed?.phone || "").replace(/\D/g, "");
-      if (digits.length >= 10 && Boolean(parsed?.name)) {
-        return { name: parsed.name.trim(), phone: parsed.phone.trim() };
-      }
-      return null;
-    } catch {
-      return null;
-    }
-  }, []);
+  const storedContact = useMemo(() => readStudentDetails(), []);
+  const savedPhone = cleanPhone(storedContact?.phone || "");
+  const savedLead = storedContact?.name && savedPhone ? storedContact : null;
 
   const [isVerified, setIsVerified] = useState<boolean>(Boolean(savedLead?.name && savedLead?.phone));
 
@@ -182,8 +161,9 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
   const [hostelKey, setHostelKey] = useState<string>("non_ac_4");
 
   // Optional callback request
-  const [studentName, setStudentName] = useState<string>(savedLead?.name || "");
-  const [studentPhone, setStudentPhone] = useState<string>(savedLead?.phone || "");
+  const [callbackNameEntered, setCallbackNameEntered] = useState(false);
+  const [studentName, setStudentName] = useState<string>(storedContact?.name || "");
+  const [studentPhone, setStudentPhone] = useState<string>(savedPhone || "");
   const [consentAgreed, setConsentAgreed] = useState<boolean>(false);
   const [leadSuccessMsg, setLeadSuccessMsg] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null); // about the score
@@ -868,7 +848,7 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
               ) : (
                 <div className="calc-callback-form-wrap">
                   <div className="calc-auth-grid">
-                    <div className="calc-field">
+                    {!storedContact?.name && !callbackNameEntered && <div className="calc-field">
                       <label htmlFor="calc-student-name">Student Full Name</label>
                       <input
                         id="calc-student-name"
@@ -881,8 +861,11 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
                           if (callbackError) setCallbackError(null);
                         }}
                       />
-                    </div>
-                    <div className="calc-field">
+                    </div>}
+                    {savedPhone ? <p>Call the number ending in {savedPhone.slice(-4)}</p> : (!storedContact?.name && !callbackNameEntered)
+                      ? <button type="button" disabled={studentName.trim().length < 2}
+                          onClick={() => setCallbackNameEntered(true)}>Continue</button>
+                      : <div className="calc-field">
                       <label htmlFor="calc-student-phone">10-Digit Mobile Number</label>
                       <input
                         id="calc-student-phone"
@@ -899,7 +882,7 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
                         }}
                         maxLength={10}
                       />
-                    </div>
+                    </div>}
                   </div>
                   <label className="calc-consent-label">
                     <input
@@ -914,7 +897,8 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
                       <span>{callbackError}</span>
                     </div>
                   )}
-                  <button type="button" onClick={handleRequestCallback} className="calc-callback-btn">
+                  <button type="button" onClick={handleRequestCallback}
+                    disabled={!savedPhone && !storedContact?.name && !callbackNameEntered} className="calc-callback-btn">
                     Request Admissions Callback
                   </button>
                 </div>

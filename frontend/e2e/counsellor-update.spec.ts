@@ -34,8 +34,9 @@ for (const missing of [["name", "phone"], ["name"], ["phone"], []]) {
     await page.setViewportSize({ width: widget ? 320 : 1150, height: 840 });
     const { form, sent } = await open(page, widget ? "/?mode=widget" : "/", missing);
     expect(await form.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-    await expect(form.getByRole("textbox")).toHaveCount(missing.length);
+    await expect(form.getByRole("textbox")).toHaveCount(Math.min(1, missing.length));
     if (missing.includes("name")) await form.getByLabel("Your name").fill("Test Student");
+    if (missing.length === 2) await form.getByRole("button", {name: /Continue/}).click();
     if (missing.includes("phone")) {
       await form.getByLabel("Mobile number").fill("123");
       await form.getByRole("button", { name: "Request a call" }).click();
@@ -100,9 +101,10 @@ for (const [language, script, submit, dismiss, invalid] of [
     const chat = page.getByRole("textbox").first();
     await chat.fill("Campus visit");
     await chat.press("Enter");
-    const form = page.getByRole("form").filter({ has: page.getByRole("button", { name: submit }) });
+    const form = page.locator("form.buddy-update").last();
     await expect(form.getByText(dismiss)).toBeVisible();
     await form.locator('[name="name"]').fill("Asha");
+    await form.locator('button[type="submit"]').click();
     await form.locator('[name="phone"]').fill("123");
     await form.getByText(submit).click();
     await expect(form.getByRole("alert")).toHaveText(invalid);
