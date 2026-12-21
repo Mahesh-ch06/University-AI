@@ -26,7 +26,7 @@ redis==8.2.0
 httpx==0.29.0
 
 # File uploads
-python-multipart==0.0.34
+python-multipart==0.0.36
 
 # Environment
 python-dotenv==1.2.4
