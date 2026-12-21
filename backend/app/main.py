@@ -125,7 +125,7 @@ def _log_buddy_settings() -> None:
         buddy.AGENT_MODEL_TIERING,
         buddy.AGENT_MODEL if buddy.AGENT_MODEL in known else "custom",
         buddy.AGENT_LITE_MODEL if buddy.AGENT_LITE_MODEL in known else "custom",
-        policy if policy in {"strict", "value_first", "optional"} else "strict (fallback)",
+        policy if policy == "strict" else "strict (fallback)",
         buddy.AGENT_LOCAL_CACHE,
     )
 

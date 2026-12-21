@@ -146,7 +146,7 @@ def test_counsellor_pg_programme_asks_degree_percent_not_intermediate():
     r1 = fee_intake.decide("Calculate my scholarship for MBA", profile={}, intake={})
     assert r1["action"] == "ask"
     assert r1["state"]["waiting_for"] == "degree_percent"
-    assert "qualifying degree" in r1["text"] and "not your 12th marks" in r1["text"]
+    assert "qualifying degree" in r1["text"] and "12th" not in r1["text"] and r1["text"].count("?") == 1
     assert r1["cards"][0]["type"] == "counsellor_marks_input"
     assert r1["cards"][0]["max_marks"] == 100
 

@@ -74,7 +74,7 @@ async def _through_eligibility(s: Student):
     await s.say("B.Tech")
     await s.say("CSE")
     ask = await s.say("Check my eligibility")
-    assert "which board did you study under?" in ask["answer"] and not _card(ask, "academic_details_form")
+    assert "Which education board did you study under?" in ask["answer"] and not _card(ask, "academic_details_form")
     await s.say("671")
     await s.say("671 out of 1000")
     return await s.say("MPC")
@@ -108,7 +108,7 @@ async def test_03_specific_course_fee_is_that_course_only_with_year():
     data = done["cards"][0]["data"]
     assert data["academic_year"] == "2027-28" and data["tuition_first_year"] == "₹3,40,000"
     assert not _card(done, "fee_breakdown")                       # no all-branch table
-    assert "CURRENT FOCUS: the student is asking about B.Tech Computer Science & Engineering (CSE)" in s.model.prompts[-1]
+    assert s.model.calls == 0 and data["program_key"] == "btech_cse"
 
 
 @pytest.mark.asyncio
@@ -201,7 +201,7 @@ async def test_12_and_25_new_conversation_starts_clean_and_offers_saved_details(
     await s.say("B.Tech")
     await s.say("CSE")
     form = await s.say("Check my eligibility")
-    assert "which board did you study under?" in form["answer"]                # starts Board -> Stage -> Marks afresh
+    assert "Which education board did you study under?" in form["answer"]                # starts Board -> Stage -> Marks afresh
     assert [c["type"] for c in form.get("cards") or []] == ["counsellor_board_selection"]
     assert any(c.startswith("Use my saved details (671/1000, MPC") for c in form["suggestions"])   # opt-in reuse
     assert (await s.profile()).get("raw_marks") is None    # earlier marks are not assumed in this chat
@@ -231,11 +231,11 @@ async def test_13_to_16_join_programme_branch_eligibility_marks_confirmation_gro
     assert "Which B.Tech branch" in (await s.say("B.Tech."))["answer"]
     assert "check your B.Tech CSE eligibility" in (await s.say("CSE."))["answer"]
     ask = await s.say("Check my eligibility")
-    assert "which board did you study under?" in ask["answer"]                 # asks Board -> Stage -> Marks dynamically
+    assert "Which education board did you study under?" in ask["answer"]                 # asks Board -> Stage -> Marks dynamically
     stage = await s.say("Telangana Intermediate (TSBIE)")
-    assert "where are you in Intermediate" in stage["answer"]
+    assert "Where are you in Intermediate" in stage["answer"]
     marks_ask = await s.say("Completed Intermediate (Passed out)")
-    assert "Step 3 of 4" in marks_ask["answer"] and _card(marks_ask, "counsellor_marks_input")["max_marks"] == 1000
+    assert "Step 3 of 4" in _card(marks_ask, "counsellor_marks_input")["step_label"] and _card(marks_ask, "counsellor_marks_input")["max_marks"] == 1000
     group = await s.say("671 out of 1000")
     assert "MPC" in group["answer"]
     verdict = await s.say("MPC")

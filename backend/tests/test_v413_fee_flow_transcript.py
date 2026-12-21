@@ -44,7 +44,7 @@ async def test_the_reported_conversation_runs_the_whole_agentic_flow_with_the_ne
     assert "Noted: **867** marks" in marks["answer"]                    # kept, not dropped or read as a %
     result = out[8]["answer"]
     assert "**86.7%** (867/1000)" in result and "25% scholarship" in result
-    assert "Before we finalise your fee" in result                      # the agentic flow continues by itself
+    assert "Special Consideration" in result                      # the agentic flow continues by itself
     assert "fee_tuition" in _types(out[-2])                             # stage 1 first (docs/99)
     final = out[-1]
     assert "fee_summary" in _types(final)

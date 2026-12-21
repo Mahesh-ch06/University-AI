@@ -62,7 +62,7 @@ AP = 'Apply the "Students from states other than Telangana" concession to my fee
 async def test_eligibility_confirms_and_offers_concessions_before_any_fee_card():
     done = (await _chat(STEPS))[-1]
     assert "minimum" in done["answer"] and "qualify for this programme" not in done["answer"]
-    assert "Before we finalise your fee" in done["answer"]
+    assert "Special Consideration" in done["answer"]
     assert _card(done, "get_special_concessions") and not _card(done, "calculate_fee") \
         and not _card(done, "fee_summary")                         # no premature fee card
     # v4.12.0: in the default grouped picker "None of these apply" is a button inside the card

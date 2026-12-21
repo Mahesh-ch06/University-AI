@@ -7,7 +7,7 @@ from uuid import uuid4
 from . import case_summary, followup_topics, memory, names, tools
 
 CARD = "counsellor_update"
-MISSING = "We don’t have a confirmed update from SR University yet."
+MISSING = "This information needs confirmation from SR University."
 # Only a standalone request. Questions about callbacks, visits, cancellations and
 # messages with further instructions still go through the conversation manager.
 _DIRECT = re.compile(
@@ -26,7 +26,7 @@ HOLD = re.compile(r"\b(?:official|sources?|records|handbook|documents?|materials
                   r"please share|please provide|your email|your mobile|i have|i will|i['’](?:ve|ll|m)|"
                   r"unable|cannot|can['’]t|couldn['’]t|don['’]t|escalat\w*|forwarded|"
                   r"we['’](?:ve|ll|re)|we will|we are|our team|admissions|email|e-mail|we do|we don|"
-                  r"you will|you['’]ll|counsell?or)\b", re.I)
+                  r"callback|scheduled|you will|you['’]ll|counsell?or)\b", re.I)
 _SOURCE = re.compile(r"\b(?:sources?|records?|materials?|documents?|documentation|handbook|database|"
                      r"knowledge base|references?|evidence|provided context|available information|provided information|"
                      r"passages?|retrieved (?:data|information)|official (?:data|information|pages?|website|site))\b", re.I)
@@ -59,6 +59,8 @@ _FALSE_PROMISE = re.compile(
     r"|(?:we|i)(?:['’]ll| will) send you (?:an? )?(?:e-?mail|update)|"
     r"(?:your (?:question|query|request|enquiry) (?:is|was) (?:being )?(?:escalated|forwarded|submitted))"
     r"|(?:has|have|was) (?:already )?been (?:escalated|forwarded)|"
+    r"(?:call[ -]?back|call) (?:is |was |has been )?(?:already )?(?:scheduled|booked|arranged|confirmed)|"
+    r"(?:scheduled|arranged|booked) (?:a |your )?call[ -]?back|"
     r"(?:you['’]ll|you will) (?:soon )?(?:get|receive) (?:an? )?(?:update|e-?mail|call|callback)"
     r"(?! (?:with (?:a )?(?:link|code|verification)|containing|to verify|(?:after|once) (?:you |your |registration|payment)))|"
     r"(?:our |a |an |the )?(?:admissions? )?(?:team|counsell?ors?) will (?:call|reach out|email|contact|update|notify))\b", re.I)

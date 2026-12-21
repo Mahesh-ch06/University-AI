@@ -87,10 +87,10 @@ async def test_list_programs_carries_the_exact_count():
 def test_explore_button_reply_leads_with_the_count():
     counts = card_service.programme_counts()
     out = dialogue._ask_explore_level({}, "Kiran")
-    assert out["text"].startswith("Sure, Kiran!")
+    assert out["text"].startswith("SR University offers")
     assert f"**{counts['total']} programmes**" in out["text"]
     assert f"**{counts['levels']['ug']['count']} undergraduate (UG)**" in out["text"]
-    assert "details about one programme" in out["text"] and len(out["text"]) <= 220
+    assert "Which level" in out["text"] and len(out["text"]) <= 220
     assert out["cards"][0]["type"] == "counsellor_choice"
 
 
@@ -159,8 +159,7 @@ def test_branches_question_also_gives_the_btech_count_without_replacing_the_tota
     counts = card_service.programme_counts()
     btech = next(a["count"] for a in counts["levels"]["ug"]["areas"] if a["label"] == "Engineering (B.Tech)")
     out = dialogue.decide("clg lo enni branches unay", {}, {}, name="Kiran")
-    assert out["text"].startswith(f"Sure, Kiran! SR University's {counts['academic_year']} fee card lists "
-                                  f"**{counts['total']} programmes**")
+    assert out["text"].startswith(f"SR University offers **{counts['total']} programmes** for {counts['academic_year']}")
     assert f"({btech} of them B.Tech branches)" in out["text"]
     assert len(out["text"]) <= 220
 

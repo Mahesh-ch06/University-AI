@@ -119,8 +119,8 @@ async def test_a_programme_overview_offers_joining(model):
                        sources={0: "button", 1: "button", 2: "typed"})
     done = out[-1]
     assert "What would you like to explore about B.Tech CSE next" in done["answer"]
-    assert "how to join" in done["answer"]
-    assert "I'm interested in joining" in (done.get("suggestions") or [])
+    assert "Admission process" in done["suggestions"]
+    assert "Career opportunities" in done["suggestions"]
 
 
 async def test_interested_in_joining_after_an_overview_keeps_that_programme(model):

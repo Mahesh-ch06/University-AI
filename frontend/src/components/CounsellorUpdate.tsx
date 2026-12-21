@@ -31,6 +31,7 @@ export function CounsellorUpdate({ card, onSelect }: {
   const { t } = useI18n();
   const [dismissed, setDismissed] = useState(() => isFollowupSuppressed(card.offer_id, card.callback_only || card.requested, safeSession));
   const [error, setError] = useState("");
+  const [enteredName, setEnteredName] = useState("");
   if (dismissed || !card.offer_id || !Array.isArray(card.missing)) return null;
   const needName = card.missing.includes("name");
   const needPhone = card.missing.includes("phone");
@@ -39,10 +40,15 @@ export function CounsellorUpdate({ card, onSelect }: {
     event.preventDefault();
     if (!onSelect) return;
     const fields = new FormData(event.currentTarget);
-    const name = String(fields.get("name") || "").trim();
+    const name = enteredName || String(fields.get("name") || "").trim();
     const phone = cleanPhone(String(fields.get("phone") || ""));
     if (needName && (name.length < 2 || /[0-9<>@]/.test(name))) {
       setError("followup.invalidName");
+      return;
+    }
+    if (needName && needPhone && !enteredName) {
+      setEnteredName(name);
+      setError("");
       return;
     }
     if (needPhone && !phone) {
@@ -64,16 +70,18 @@ export function CounsellorUpdate({ card, onSelect }: {
       <p>{card.phone_last4
         ? t(card.callback_only ? "followup.directSaved" : "followup.offerSaved", { last4: card.phone_last4 })
         : t(card.callback_only ? "followup.direct" : "followup.offer")}</p>
-      {needName && <label>{t("followup.name")}
+      {needName && !enteredName && <label>{t("followup.name")}
         <input name="name" autoComplete="name" required maxLength={80} placeholder={t("followup.fullName")} />
       </label>}
-      {needPhone && <label>{t("followup.mobile")}
+      {needPhone && (!needName || enteredName) && <label>{t("followup.mobile")}
         <input name="phone" type="tel" inputMode="numeric" autoComplete="tel" required maxLength={18}
           placeholder={t("followup.digits")} />
       </label>}
       {error && <div role="alert">{t(error)}</div>}
       <div className="buddy-update-actions">
-        <button type="submit" disabled={!onSelect}>{t("followup.request")}</button>
+        <button type="submit" disabled={!onSelect}>
+          {t(needName && needPhone && !enteredName ? "home_state_form.continue" : "followup.request")}
+        </button>
         <button type="button" onClick={() => {
           safeSession.setItem(FOLLOWUP_DISMISSED_KEY, card.offer_id);
           startFollowupCooldown(undefined, safeSession);

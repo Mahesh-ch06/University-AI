@@ -39,11 +39,19 @@ async function open(page: Page, opts: { name?: string; phone?: string; full?: bo
             });
         return settle(route, { headers: { "Content-Type": "text/event-stream" }, body: reply });
       }
+      if (body?.contact_action) {
+        const answer = body.contact_action === "phone_saved" ? FEE_ANSWER : body.contact_action === "name_saved"
+          ? "Nice to meet you, Kiran!" : "You can continue exploring.";
+        return settle(route, { headers: { "Content-Type": "text/event-stream" }, body: sseAnswer(answer,
+          body.contact_action === "phone_skipped" ? {suggestions: ["Continue my fee estimate",
+            "Explore programmes", "Tell me about placements at SRU"]} : {}) });
+      }
       const fee = /fee/i.test(msg);
       const reply = fee && !phoneOnFile
         ? sseAnswer(GATE, { cards: [{ type: "contact_details_form", missing: opts.name ? ["phone"] : ["name", "phone"],
           reason: "fee" }] })
-        : sseAnswer(fee ? FEE_ANSWER : `Here is what I found about ${msg.toLowerCase()}.`);
+        : sseAnswer(fee ? FEE_ANSWER : `Here is what I found about ${msg.toLowerCase()}.`, sent.length === 2 && !opts.name && !fee
+          ? {name_invitation: {reason: "introduction", prompt: "What can I call you?"}} : {});
       return settle(route, { headers: { "Content-Type": "text/event-stream" }, body: reply });
     },
   });
@@ -92,7 +100,7 @@ test("a fee-first visitor can decline the phone step and continue anonymously", 
   await chat.ask("What about eligibility?");
   await expect(page.getByText(/here is what I found about what about eligibility/i)).toBeVisible();
   await expect(page.getByText(FEE_ANSWER)).toHaveCount(0);
-  expect(chat.sent).toEqual([FEE_Q, "What about eligibility?"]);
+  expect(chat.sent).toEqual([FEE_Q, "Not now", "What about eligibility?"]);
   expect(chat.puts).toEqual([]);
 });
 
@@ -101,13 +109,13 @@ test("a fee question asks the mobile number first; Not now closes the form and n
   await chat.ask(FEE_Q);
   await expect(page.getByText(GATE)).toBeVisible();
   const form = page.getByRole("region", { name: "Student details" });
-  await expect(form.getByRole("heading", { name: "Thanks, Kiran! Your mobile number" })).toBeVisible();
+  await expect(form.getByRole("heading", { name: "Mobile number" })).toBeVisible();
   await expect(chat.box).toBeDisabled();
   await form.getByRole("button", { name: "Not now" }).click();
   await expect(form).toHaveCount(0);
   await expect(chat.box).toBeEnabled();
   await expect(page.getByText(FEE_ANSWER)).toHaveCount(0);
-  expect(chat.sent).toEqual([FEE_Q]);                                            // the fee question is not re-sent
+  expect(chat.sent).toEqual([FEE_Q, "Not now"]);                                            // the fee question is not re-sent
   expect(chat.puts.filter((p) => p?.phone)).toEqual([]);
 });
 
@@ -117,9 +125,9 @@ for (const full of [false, true]) {
     const chat = await open(page, { full });
     await chat.ask(FEE_Q);
     await page.getByRole("button", { name: "Not now" }).click();
-    const options = page.locator(".public-explore");
-    await expect(options.getByRole("button")).toHaveCount(2);
-    const action = options.getByRole("button", { name: "Placements & Careers" });
+    const options = page.locator(".suggestion-chips-list").last();
+    await expect(options.getByRole("button")).toHaveCount(3);
+    const action = options.getByRole("button", { name: "Tell me about placements at SRU" });
     await expect(action).toBeVisible();
     if (!full) {
       const rect = await action.boundingBox();
@@ -128,22 +136,22 @@ for (const full of [false, true]) {
     }
     await action.focus();
     await page.keyboard.press("Enter");
-    await expect(options).toHaveCount(0);
+    await expect(page.locator(".message-bubble-row.assistant").last().locator(".suggestion-chips-list")).toHaveCount(0);
     await expect(page.getByText("Here is what I found about tell me about placements at sru.")).toBeVisible();
-    expect(chat.sent).toEqual([FEE_Q, "Tell me about placements at SRU"]);
+    expect(chat.sent).toEqual([FEE_Q, "Not now", "Tell me about placements at SRU"]);
     expect(chat.puts).toEqual([]);
     expect(chat.leads).toEqual([]);
   });
 }
 
-test("with the mobile number the held fee question is sent again and answered", async ({ page }) => {
+test("a confirmed phone action resumes the held fee question", async ({ page }) => {
   const chat = await open(page, { name: "Kiran Rao" });
   await chat.ask(FEE_Q);
   const form = page.getByRole("region", { name: "Student details" });
   await form.getByLabel("Mobile Number").fill("9876511111");
-  await form.getByRole("button", { name: "Continue →" }).click();
+  await form.getByRole("button", { name: "View Fee Details" }).click();
   await expect(page.getByText(FEE_ANSWER)).toBeVisible();
-  expect(chat.sent).toEqual([FEE_Q, FEE_Q]);
+  expect(chat.sent).toEqual([FEE_Q, "View fee details"]);
   expect(chat.puts.some((p) => p?.phone === "9876511111")).toBe(true);
 });
 
@@ -155,14 +163,15 @@ for (const full of [false, true]) {
     await expect(page.getByText("Here is what I found about hostels.")).toBeVisible();
     await chat.ask("Top recruiters");
     const intro = page.getByRole("region", {name: "Your name"});
-    await expect(intro.getByRole("heading")).toHaveText("Hey there! What can I call you?");
+    await expect(intro.getByRole("heading")).toHaveText("What can I call you?");
     await expect(chat.box).toBeEnabled();
     await expect(intro.getByLabel("Your Name")).not.toBeFocused();
     await expect(page.getByLabel("Mobile Number")).toHaveCount(0);
     await intro.getByLabel("Your Name").fill("Kiran Rao");
     await intro.getByRole("button", {name: "Save name"}).click();
     await expect(intro).toHaveCount(0);
-    expect(chat.sent).toEqual(["Hostels", "Top recruiters"]);
+    await expect(page.getByText("Nice to meet you, Kiran!")).toBeVisible();
+    expect(chat.sent).toEqual(["Hostels", "Top recruiters", "Name saved"]);
     expect(chat.puts).toHaveLength(1);
     expect(chat.puts[0]).toMatchObject({name: "Kiran Rao", phone: null});
     await expect(page.getByLabel("Mobile Number")).toHaveCount(0);
@@ -170,9 +179,9 @@ for (const full of [false, true]) {
     await expect(page.getByLabel("Mobile Number")).toBeVisible();
     await expect(page.getByLabel("Your Name")).toHaveCount(0);
     await page.getByLabel("Mobile Number").fill("9876511111");
-    await page.getByRole("region", {name: "Student details"}).getByRole("button", {name: /Continue/}).click();
+    await page.getByRole("region", {name: "Student details"}).getByRole("button", {name: /View Fee Details/}).click();
     await expect(page.getByText(FEE_ANSWER)).toBeVisible();
-    expect(chat.sent.slice(2)).toEqual([FEE_Q, FEE_Q]);
+    expect(chat.sent.slice(3)).toEqual([FEE_Q, "View fee details"]);
     expect(chat.puts.filter(p => p.phone)[0].name).toBeNull();
   });
 }
@@ -183,13 +192,13 @@ test("a first-turn fee request accepts a mobile alone, including on a legacy fee
   const form = page.getByRole("region", {name: "Student details"});
   await expect(form.getByLabel("Your Name")).toHaveCount(0);
   await form.getByLabel("Mobile Number").fill("123");
-  await form.getByRole("button", {name: /Continue/}).click();
+  await form.getByRole("button", {name: /View Fee Details/}).click();
   await expect(form.getByRole("alert")).toBeVisible();
   expect(chat.puts).toHaveLength(0);
   await form.getByLabel("Mobile Number").fill("9876511111");
-  await form.getByRole("button", {name: /Continue/}).click();
+  await form.getByRole("button", {name: /View Fee Details/}).click();
   await expect(page.getByText(FEE_ANSWER)).toBeVisible();
-  expect(chat.sent).toEqual([FEE_Q, FEE_Q]);
+  expect(chat.sent).toEqual([FEE_Q, "View fee details"]);
   await expect(page.getByText(FEE_Q, {exact:true})).toHaveCount(1);
   expect(chat.puts.every(p => !p.name)).toBe(true);
   await expect(page.getByLabel("Your Name")).toHaveCount(0);
