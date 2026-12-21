@@ -698,6 +698,144 @@ def _visit_information(text: str) -> Reply | None:
                  (_source(_VISITS, "Campus visits"),))
 
 
+def _residence_detail(q: str, text: str) -> Reply | None:
+    """Leave bare hostel selections and 'what about hostel?' with the guide or open fee step."""
+    asking = text.startswith(("tell me", "how ", "what is ", "what are ", "can you tell me"))
+    residence = re.fullmatch(r"(?:(?:how|what) (?:is|are) )?(?:the )?hostels?(?: life)?(?: like)?", q)
+    if q == "hostel life" or (asking and residence):
+        living = fact_service.get_fact("fact.campus.everyday")
+        if living and fact_service._is_active(living) and quick_facts._lines(_ACTIVITIES, "Rooms: AC and non-AC"):
+            return Reply("SRU has separate hostels for boys and girls. AC and non-AC rooms come with study desks "
+                         "and Wi-Fi. Residents get four meals a day.",
+                         (_source(living.fact_id, living.source), _source(_ACTIVITIES, "Hostel life")),
+                         chips=("Hostel fees", "Mess timings", "Hostel rules"))
+    if re.fullmatch(r"(?:how is |what is )?(?:the )?(?:hostel|mess) food(?: like| quality)?", q):
+        if (quick_facts._lines(_ACTIVITIES, "4 meals a day: healthy, hygienic and nutritious, vegetarian and non-vegetarian")
+                and quick_facts._lines(_HOSTEL, "South & North Indian breakfast items")):
+            return Reply("The hostel dining hall serves **four meals a day** with vegetarian and non-vegetarian "
+                         "options. Breakfast includes North and South Indian dishes.",
+                         (_source(_ACTIVITIES, "Hostel dining"), _source(_HOSTEL, "Breakfast options")))
+    if re.fullmatch(r"hostel (?:safety|security)|is (?:the )?hostel safe(?: for (?:girls|women))?", q):
+        if quick_facts._lines(_HOSTEL, "with biometric access checkpoints"):
+            return Reply("Hostels have **24-hour security**, biometric access checks and CCTV in corridors, "
+                         "staircases and entrance lobbies.", (_source(_HOSTEL, "Hostel security"),),
+                         chips=("Hostel in-time rules",))
+    if re.fullmatch(r"where (?:is|are) (?:the )?(?:boys[’']? |girls[’']? )?hostels?(?: located)?", q):
+        if quick_facts._lines(_HOSTEL, "campus hostels for Boys & Girls"):
+            return Reply("The boys’ and girls’ hostels are on campus. For directions to your assigned block, "
+                         "check with your hostel warden.", (_source(_HOSTEL, "Hostel accommodation"),),
+                         chips=("Campus map", "Hostel life"))
+    return None
+
+
+def _campus_basics(text: str, previous: str, *, typed: bool = True) -> Reply | None:
+    """Single campus details. Full matches leave prices, visits and multi-topic requests alone."""
+    q = " ".join(text.strip(" .?!").split())
+    q = re.sub(r"^(?:please |tell me (?:about )?|what about |can you tell me (?:about )?)", "", q)
+    q = re.sub(r" (?:at (?:sru|sr university)|on (?:the )?campus|in sru)$", "", q)
+    q = re.sub(r"^(?:sru|sr university) ", "", q)
+    campus = (_source(_CAMPUS, "Campus facilities and timings"),)
+    activities = (_source(_ACTIVITIES, "Student activities and dining"),)
+    if re.fullmatch(r"(?:how many (?:student )?clubs (?:are there|does sru have)|(?:student )?club count)", q):
+        return Reply(f"SRU lists **{campus_life.CLUBS_TOTAL} student clubs** across technology, culture, "
+                     "sports and business.", activities, chips=("Student clubs", "Tech clubs"))
+    # Keep directory buttons with the existing interactive cards and filters.
+    if typed and re.fullmatch(r"(?:(?:what|which) (?:student )?clubs (?:are there|are available|"
+                              r"can (?:i|we) join|does sru have)|(?:student )?clubs)", q):
+        picks = campus_life.featured_clubs()
+        if picks:
+            examples = ", ".join(f"**{c[1]}**" for c in picks)
+            return Reply(f"SRU has **{campus_life.CLUBS_TOTAL} student clubs**. Examples include {examples}.",
+                         _CLUB_SOURCE, chips=tuple(c[1] for c in picks[:3]) + ("All clubs",))
+    if typed and re.fullmatch(r"(?:(?:what|which) )?(?:campus )?(?:events|fests|festivals)"
+                              r"(?: happen| are there| are held| do you have| does sru have)?", q):
+        highlights = [e["title"] for e in campus_life.events()[:4]]
+        if highlights and quick_facts._lines(_ACTIVITIES, "50+ events every year"):
+            return Reply("SRU hosts **50+ events a year**, including " + ", ".join(highlights) + ".",
+                         (_source(_ACTIVITIES, "Campus events"),), chips=tuple(highlights[:3]))
+    if reply := _residence_detail(q, text):
+        return reply
+    if q not in {"sports", "games"} and re.fullmatch(
+            r"(?:(?:which|what) )?(?:sports|games)(?: facilities)?(?: are (?:available|there)| can i play)?", q):
+        lines = quick_facts._lines(_CAMPUS, "**Indoor Facilities**", "**Outdoor Facilities**")
+        if len(lines) == 2 and all(any(word in line for line in lines) for word in
+                                   ("Cricket", "football", "basketball", "badminton", "volleyball",
+                                    "Table tennis", "chess", "carrom", "gymnasium")):
+            return Reply("**Outdoors** you can play cricket, football, basketball, volleyball and badminton. "
+                         "**Indoors** you’ll find table tennis, chess, carrom and a gym.", campus,
+                         chips=("Where is the gym?", "Where is the badminton court?"))
+    if re.fullmatch(r"(?:what (?:are|is) (?:the )?)?(?:hostel )?(?:mess|meal|dining) (?:timings?|hours)", q):
+        meals = quick_facts._lines(_ACTIVITIES, "Mess timings:")
+        if len(meals) == 1:
+            return Reply(meals[0].partition(": ")[2].replace(" · ", "\n"), activities, chips=("Hostel life",))
+
+    if re.fullmatch(r"(?:what (?:are|is) (?:the )?)?(?:(?:ug|pg|college|academic|regular|daily) )?"
+                    r"(?:class(?:es)?|college|university) (?:timings?|hours|schedule)(?: for (?:ug|pg) (?:classes|courses))?"
+                    r"|(?:what time|when) do (?:the )?classes (?:start|end|finish|begin|start and end)", q):
+        lines = quick_facts._lines(_CAMPUS, "For all UG and PG courses:")
+        if len(lines) == 1 and (hours := re.search(r"\*\*([^*]+)\*\* \(([^)]+)\)", lines[0])):
+            return Reply(f"Regular UG and PG classes run from **{hours[1]}**, {hours[2]}. "
+                         "Your timetable gives the slots for your course.", campus)
+    if re.fullmatch(r"(?:where (?:can|do) (?:i|we|students) (?:eat|get (?:lunch|food|snacks))"
+                    r"|(?:what (?:are|is) (?:the )?)?(?:central )?(?:cafeteria|canteen|food kiosks?)"
+                    r"(?: (?:hours|timings?|opening hours))?"
+                    r"|(?:when|what time) (?:is|does) (?:the )?(?:central )?(?:cafeteria|canteen) (?:open|close))", q):
+        lines = quick_facts._lines(_CAMPUS, "Central Cafeteria:")
+        if len(lines) == 1 and (hours := re.search(r"Central Cafeteria: (.+?); Food Kiosks .+?: (.+?)\.$", lines[0])):
+            return Reply(f"The **Central Cafeteria** is open from {hours[1]}. "
+                         f"Food kiosks are open from {hours[2]}.", campus, chips=("Mess timings", "Hostel life"))
+    if re.fullmatch(r"(?:what (?:is|are) (?:the )?)?campus (?:safety|security)(?: measures)?"
+                    r"|is (?:the campus|sru|sr university|the sru campus) safe(?: for (?:girls|women|students))?"
+                    r"(?:[?,.]? (?:and )?is there cctv)?|(?:is there|does sru have) cctv", q):
+        if quick_facts._lines(_CAMPUS, "24x7 security personnel and CCTV surveillance across blocks, hostels, and gates"):
+            return Reply("SRU has **24-hour security staff and CCTV** across academic blocks, hostels and gates.",
+                         campus, chips=("Hostel security", "Anti-ragging policy"))
+    if re.fullmatch(r"(?:does sru have |is there |do you have )?(?:an? )?ncc(?: unit)?", q):
+        lines = quick_facts._lines(_CAMPUS, "**NCC**: Established")
+        if len(lines) == 1 and (size := re.search(r"authorized strength of (\d+) cadets", lines[0])):
+            return Reply(f"Yes. SRU’s **NCC unit** is part of the Warangal Group and has an authorised "
+                         f"strength of **{size[1]} cadets**.", campus)
+    if re.fullmatch(r"(?:(?:till what time|when|where|what time) (?:is|does) (?:the )?)?"
+                    r"(?:student |student central )?help ?desk(?: (?:close|open|work|hours|timings?|location))?", q):
+        lines = quick_facts._lines(_CAMPUS, "Located at the Main Administrative Office, functions till")
+        if len(lines) == 1 and (closing := re.search(r"till (.+?)\.$", lines[0])):
+            return Reply(f"The **Student Help Desk** at the Main Administrative Office is open until {closing[1]}.",
+                         campus)
+    if re.fullmatch(r"(?:is there |do you have |does sru have )?(?:a )?(?:swimming pool|pool for swimming)"
+                    r"|can i (?:go )?swimming", q):
+        return Reply("I can’t confirm a swimming pool on campus. The sports office can check current availability.",
+                     campus, chips=("Sports facilities",))
+    if re.fullmatch(r"(?:when|what time) (?:does|is) (?:the )?gym (?:open|close)"
+                    r"|(?:what are (?:the )?)?gym (?:opening )?(?:hours|timings?)", q):
+        return Reply("I can’t confirm gym hours. Check the current schedule with the sports office.", campus)
+    if q in {"where is it", "where exactly", "where is that"}:
+        # Only inherit an unambiguous facility from the immediately preceding question.
+        named = re.findall(r"\b(?:gym|badminton|library|cafeteria|hostel|lab)\b", previous.casefold())
+        if named in (["gym"], ["badminton"]):
+            q = "where is the " + named[0]
+    sport = re.fullmatch(
+        r"(?:(?:is there|do you have|does sru have|where is|where can i (?:play|find)|can (?:i|we|students) play) )?"
+        r"(?:a |an |the )?(?:campus )?(gym|gymnasium|badminton|cricket|football|basketball|volleyball|kabaddi|"
+        r"table tennis|chess|carrom|tennis)(?: (?:court|ground|facilities))?(?: available)?", q)
+    if sport:
+        name = sport[1].replace("gymnasium", "gym")
+        lines = quick_facts._lines(_CAMPUS, "**Indoor Facilities**", "**Outdoor Facilities**")
+        if name == "badminton" and any("badminton court beside SRiX Block" in line for line in lines):
+            return Reply("The **badminton court** is beside the **SRiX Block**.", campus)
+        if name == "gym" and any("gymnasium located in sheds behind Block-1" in line for line in lines):
+            return Reply("The campus **gym** is behind **Block-1**.", campus)
+        if q.startswith("where"):
+            return None
+        for line in lines:
+            if re.search(rf"\b{re.escape(name)}s?\b", line, re.I) and name != "tennis":
+                kind = "indoor" if "**Indoor Facilities**" in line else "outdoor"
+                return Reply(f"Yes, SRU has {kind} facilities for **{name}**.", campus)
+        if name == "tennis" and quick_facts._lines(_ACTIVITIES, "badminton, tennis"):
+            return Reply("Yes, **tennis** is available at SRU’s sports complex.",
+                         (_source(_ACTIVITIES, "Sports and fitness"),))
+    return None
+
+
 def _campus_followup(text: str, previous: str) -> Reply | None:
     if re.fullmatch(r"(?:which|what) (?:campus )?(?:blocks|buildings) (?:have wheelchair access|"
                     r"are wheelchair[- ]accessible)[?!. ]*", text):
@@ -965,6 +1103,8 @@ def read(message: str, history: list, *, source: str, roman: str = "") -> Reply 
         last = history[-1] if history else {}
         last_answer = last.get("text", "") if last.get("role") in ("model", "assistant") else ""
         prior = next((h.get("text") or "" for h in reversed(history) if h.get("role") == "user"), "")
+        if basic := _campus_basics(text, prior, typed=source == "typed"):
+            return basic
         if "architectural projects or a creative design club" in last_answer and text in (
                 "design", "visual design", "creative design", "design club"):
             return _club_reply("design club", prior, last_answer)

@@ -986,9 +986,8 @@ def _campus_size(message: str) -> QuickAnswer | None:
     acres = _num(r"(\d+\+?)\s*acres", " ".join(_lines("01_campus_life_and_facilities.md", "acres")[:1]))
     if not acres:
         return None
-    return QuickAnswer(f"It's big! SRU's green campus is spread over **{acres} acres** in Warangal, one of the largest "
-                       "in Telangana. Honestly, the best way to get a feel for it is a campus visit.",
-                       ["Plan a campus visit", "Hostel life", "Campus facilities"])
+    return QuickAnswer(f"SR University’s campus in Warangal spans **{acres} acres**.",
+                       ["Campus facilities", "Student clubs", "Hostel life"])
 
 
 _RULES += [
