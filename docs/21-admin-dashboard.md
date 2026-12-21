@@ -65,6 +65,11 @@ Frontend only: no API, database or chat-answer change, and nothing was removed.
 - Status pills are sentence case with darker text for contrast in light and dark themes.
 - The "wants to talk to a counsellor now" alert is a full-width bar under the header, announced politely to screen
   readers, with its countdown hidden from them.
-- The phone tab strip fades at the edge that has more tabs, so it is clear it scrolls.
+- The phone tab strip fades at the edge that has more tabs, so it is clear it scrolls. When the section changes, the
+  open tab is centred in the strip, clear of the fade (before, it stopped at the edge with its end under the fade), and
+  the strip no longer jumps back while the admin scrolls it.
+- Student chats on phones (560px and narrower): the search box takes the full width, the feedback filters wrap under
+  it and "Export all chats" sits on its own row. The search hint is "Search topic, mobile or session ID"; its label
+  for screen readers still lists everything it searches.
 - Overview: six KPI cards, a four-step guide ("How to improve SRU Buddy's answers") and the "Add an approved answer"
   form with labelled fields.

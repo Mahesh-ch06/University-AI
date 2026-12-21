@@ -55,6 +55,11 @@
   .adm-topbar.admin-header { padding: 10px 16px; }
 }
 @media (max-width: 560px) {
+  /* Student chats toolbar: the search gets the full width, filter chips wrap under it, export sits on its own row */
+  .chats-pane .admin-toolbar-card .toolbar-filters { flex: 1 1 100%; }
+  .chats-pane .admin-toolbar-card .admin-search-wrap { flex: 1 1 100%; max-width: none; }
+  .chats-pane .admin-toolbar-card .toolbar-actions { flex: 1 1 100%; }
+  .chats-pane .admin-toolbar-card .toolbar-actions .admin-btn-primary { width: 100%; }
   .adm-top-btn span { display: none; }
   .adm-live--top { display: none; }
   .adm-top-title { font-size: 1rem; }

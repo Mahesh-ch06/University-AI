@@ -171,6 +171,20 @@ export default function AdminPage({ onBackToChat }: Props) {
     () => safeSession.getItem("university_ai_admin_key") || ""
   );
   const [activeTab, setActiveTab] = useState<"leads" | "follow-ups" | "chats" | "overview" | "documents" | "feedback" | "agent" | "media">("leads");
+  // Phones and tablets: centre the open section in the tab strip once, when it changes. Scrolling it only to the
+  // nearest edge left its end under the strip's edge fade, and doing it on every render undid the admin's own scrolling.
+  const mobileTabsRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const nav = mobileTabsRef.current;
+    if (!nav) return;
+    const active = nav.querySelector<HTMLElement>(".admin-tab-btn.active");
+    if (active && nav.scrollWidth > nav.clientWidth) {
+      const n = nav.getBoundingClientRect();
+      const a = active.getBoundingClientRect();
+      nav.scrollLeft += a.left + a.width / 2 - (n.left + n.width / 2);
+    }
+    markTabEdges(nav);
+  }, [activeTab, adminKey]);
 
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
@@ -763,11 +777,7 @@ export default function AdminPage({ onBackToChat }: Props) {
       </header>
 
       {/* Phones and tablets: one scrollable row of sections (the sidebar is hidden there) */}
-      <nav className="admin-nav-bar adm-mobile-tabs" aria-label="Dashboard sections" onScroll={(e) => markTabEdges(e.currentTarget)} ref={(nav) => {
-        const active = nav?.querySelector<HTMLElement>(".admin-tab-btn.active");
-        if (active && nav && nav.scrollWidth > nav.clientWidth) active.scrollIntoView({ block: "nearest", inline: "nearest" });
-        if (nav) markTabEdges(nav);
-      }}>
+      <nav className="admin-nav-bar adm-mobile-tabs" aria-label="Dashboard sections" onScroll={(e) => markTabEdges(e.currentTarget)} ref={mobileTabsRef}>
         <div className="admin-tabs-list">
           {NAV.map((n) => (
             <button key={n.key} type="button" className={`admin-tab-btn ${activeTab === n.key ? "active" : ""}`}
@@ -862,7 +872,7 @@ export default function AdminPage({ onBackToChat }: Props) {
                         type="text"
                         className="admin-input-search"
                         aria-label="Search chats by question, answer, topic, mobile number or session ID"
-                        placeholder="Search chats, topics, mobile or session ID"
+                        placeholder="Search topic, mobile or session ID"
                         value={chatSearch}
                         onChange={(e) => {
                           setChatSearch(e.target.value);
@@ -1357,7 +1367,7 @@ export default function AdminPage({ onBackToChat }: Props) {
                     ) : (
                       <div className="admin-empty-state transcript-placeholder">
                         <div className="empty-icon"></div>
-                        <h3>Select a Conversation to Inspect</h3>
+                        <h3>Select a conversation to inspect</h3>
                         <p>
                           Click any conversation on the left to review student questions, AI responses, grounded citations, and feedback ratings.
                         </p>
