@@ -5,7 +5,7 @@ now shown in three short steps. Each step is one card; the chips under it open t
 
 | Stage | Card `type` | Shows | Chips |
 |---|---|---|---|
-| 1 | `fee_tuition` | The programme (and specialisation), the academic year, the **tuition per semester** as the large figure (38px; 36px in a very narrow chat), the standard tuition struck through only when a scholarship is applied, "✓ Merit scholarship included" (only when applied), "Other mandatory charges are additional.", "Subject to university verification." No totals, breakdowns, percentages, savings or banners. | View payment schedule · My scholarship details · Check additional eligibility (only while special concessions are not explored) |
+| 1 | `fee_tuition` | The programme (and specialisation), the academic year, the **Semester 1 tuition** as the large figure (38px; 36px in a very narrow chat), the standard tuition struck through only when a scholarship is applied, "✓ Merit scholarship included" (only when applied), "Other mandatory charges are additional.", "Subject to university verification." No totals, breakdowns, percentages, savings or banners. | View payment schedule · My scholarship details · Check additional eligibility (only while special concessions are not explored) |
 | 2 | `fee_schedule` | Semester 1 and Semester 2 tiles (side by side; stacked in a narrow chat) and the first-year total, "Includes applicable mandatory university charges" (and the hostel when chosen). | View complete fee breakdown · Education loan assistance |
 | 3 | `fee_summary` | The existing complete fee card (v4.11.0). Since 15 Dec 2026 its headline is **Semester 1** and **Semester 2** side by side, with the first-year total (Semester 1 + Semester 2) under them: the owner asked that the two semesters are never shown added up as one amount "payable now". The answer and the share text follow the same order. | Unchanged |
 
@@ -31,9 +31,13 @@ numbers (not of the stage), so:
 | asked for the lowest fee (the lowest-fee agent compares rooms, which only the breakdown shows) | 3 |
 | changes a pricing detail after the fee (marks, hostel, programme) | the stage last shown, with the new numbers |
 
-The reply text names the stage's main figure, taken from the same snapshot: stage 1 "Here's your personalised tuition
-fee: **₹1,27,500** per semester, after your 25% scholarship."; stage 2 "Here's your payment schedule for the first
-year: **₹4,15,000** in total.".
+In the guided CSE example, a final score of 850/1000 in Telangana Intermediate MPC earns a 25% merit scholarship.
+The assessment and first card show ~~₹1,70,000~~ **₹1,27,500** for Semester 1. A score of 580/1000 gives
+**₹1,70,000** with no strike. Enrolment, university, examination, hostel and transport charges are excluded
+from the first figure. An unapproved concession leaves that figure unchanged.
+
+Plain course prices use the same tuition card with a standalone standard quote. The saved scholarship journey
+remains available. Explicit annual tuition and fee structure requests keep their full figures.
 
 ## "My scholarship details"
 

@@ -106,9 +106,8 @@ export function feeCardSummary(card: any): string {
         ? `${d.scholarship_percent}% scholarship`
         : "";
   if (card?.type === "fee_tuition") {
-    // stage 1 (docs/99): the tuition per semester, as the card shows it
-    const perSemester = money(d.semester_tuition?.confirmed?.[0] || d.semester_tuition?.standard);
-    return [program, perSemester ? `${perSemester} tuition per semester` : ""].filter(Boolean).join(" · ");
+    const tuition = money(d.semester_tuition?.confirmed?.[0] || d.semester_tuition?.standard);
+    return [program, tuition ? `Semester 1 tuition ${tuition}` : ""].filter(Boolean).join(" · ");
   }
   const total = money(d.payable_confirmed || d.first_year_total || d.first_year_total_payable);
   return [program, scholarship, total ? `${total} first year` : ""].filter(Boolean).join(" · ");

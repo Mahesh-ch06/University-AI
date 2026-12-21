@@ -45,8 +45,12 @@ async def _log_turn(session_id, conv_id, message, event, started_at, channel=Non
                 extra[k] = event[k]
         if event.get("telemetry"):
             extra["telemetry"] = event["telemetry"]
+        # The live invitation is separate from the answer. History restores forms from the last turn's cards.
+        cards = event.get("cards") or []
+        if invitation := event.get("name_invitation"):
+            cards = [*cards, invitation]
         await _on_turn_complete(session_id, conv_id, message, event["answer"], event["tools_used"],
-                                cards=event.get("cards") or [], suggestions=event.get("suggestions") or [],
+                                cards=cards, suggestions=event.get("suggestions") or [],
                                 started_at=started_at, sources=event.get("sources") or [], **extra)
     except TypeError:
         await _on_turn_complete(session_id, conv_id, message, event["answer"], event["tools_used"])

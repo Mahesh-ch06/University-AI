@@ -955,7 +955,8 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
       true, { requireConfirmation: true })
       .then(() => {
         if (generation !== chatGenRef.current) return;
-        setMessages((prev) => prev.filter((m) => m.id !== gateMsgId));
+        // A general invitation accompanies a real answer. Keep that answer when restoring a saved name.
+        if (!intro || !prompt) setMessages((prev) => prev.filter((m) => m.id !== gateMsgId));
         window.setTimeout(() => {
           if (generation !== chatGenRef.current) return;
           if (fee || intro) submitContact(reason, true);
@@ -1435,7 +1436,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
         />
       )}
 
-      {contactPrompt}
+      {leadFormReason !== "introduction" && contactPrompt}
 
       {isLoading && !messages.some((m) => m.id === streamingMsgId && m.content && m.content.trim().length > 0) && (
         <div className="message-bubble-row assistant sru-thinking-bubble-row">
@@ -1637,7 +1638,8 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
           {/* Footer / Input Bar. While a phone keyboard is open the ad and the credits step aside, so the
               conversation keeps as much of the small screen as possible. */}
           <div className={`sru-widget-footer${isTypingOnPhone ? " is-typing" : ""}`}>
-            {!detailsFormOpen && !isTypingOnPhone && !showingCampusLinks && <ChatAdStrip />}
+            {leadFormReason === "introduction" && contactPrompt}
+            {!showInlineLeadForm && !isTypingOnPhone && !showingCampusLinks && <ChatAdStrip />}
             {replyTarget && !showInlineLeadForm && (
               <ReplyBar
                 preview={replyTarget.preview}
@@ -1919,7 +1921,8 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
         {/* While a phone keyboard is open the ad steps aside, so the conversation keeps the small screen. */}
         <div className={`sru-page-composer-wrap${isTypingOnPhone ? " is-typing" : ""}`}>
           <div className="sru-page-composer-col">
-            {!detailsFormOpen && !isTypingOnPhone && !showingCampusLinks && <ChatAdStrip />}
+            {leadFormReason === "introduction" && contactPrompt}
+            {!showInlineLeadForm && !isTypingOnPhone && !showingCampusLinks && <ChatAdStrip />}
             {replyTarget && !showInlineLeadForm && (
               <ReplyBar
                 preview={replyTarget.preview}

@@ -238,7 +238,9 @@ async def test_rose_typed_degree_percent_after_stale_mtech_never_reverts_to_mtec
         ev async for ev in agent.run_agent("78%", sid, conv_id, client=client, source="typed")
     ][-1]
     assert "MCA" in d2["answer"]
-    assert "₹1,50,000" in d2["answer"] and "₹1,20,000" in d2["answer"]
+    assert "Semester 1 tuition" in d2["answer"] and "20% scholarship" in d2["answer"]
+    assert "~~₹75,000~~ **₹60,000**" in d2["answer"]
+    assert "₹1,50,000" not in d2["answer"] and "₹1,20,000" not in d2["answer"]
     assert "M.Tech" not in d2["answer"]
     assert "₹1,00,000" not in d2["answer"]
     assert "Only girl child" not in d2["answer"]

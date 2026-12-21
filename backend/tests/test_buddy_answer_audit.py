@@ -20,8 +20,11 @@ async def test_long_fee_option_exits_the_running_check(chat):
     result = await chat("Just show the B.Tech Biotechnology fee", source="button")
     assert not ((await chat.state()).get("fee_intake") or {}).get("waiting_for")
     assert "Step 2" not in result["answer"]
-    card = next(c for c in result["cards"] if c["type"] == "calculate_fee")
+    card = next(c for c in result["cards"] if c["type"] == "fee_tuition")
     assert card["data"]["program_key"] == "btech_biotech"
+    standard = fees.calculate_fee("btech_biotech")["per_semester_after_scholarship"]
+    assert card["data"]["semester_tuition"]["confirmed"][0] == standard
+    assert standard in result["answer"] and result["answer"].count("₹") == 1
 
 
 @pytest.mark.parametrize("start", [

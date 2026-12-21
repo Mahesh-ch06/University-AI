@@ -182,3 +182,57 @@
     padding: 14px;
   }
 }
+
+/* Keep the optional name prompt in view, even when the answer spans several screens. */
+.chat-lead-form.chat-lead-name {
+  box-sizing: border-box;
+  width: min(100%, 620px);
+  margin: 0 auto 4px;
+  padding: 8px 10px;
+  max-height: 43dvh;
+  overflow-y: auto;
+}
+
+.chat-lead-name form {
+  grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.chat-lead-name .chat-lead-form-heading {
+  margin: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.chat-lead-name h2 {
+  font-size: 0.85rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.chat-lead-name .chat-lead-form-actions {
+  display: contents;
+}
+
+.chat-lead-name .chat-lead-back-btn {
+  grid-area: 1 / 2;
+}
+
+.chat-lead-name .chat-lead-submit-btn {
+  grid-area: 2 / 2;
+  padding-inline: 10px !important;
+  min-height: 40px;
+  max-width: 36vw;
+  overflow-wrap: anywhere;
+}
+
+.chat-lead-name input {
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.chat-lead-name .chat-lead-form-error {
+  grid-column: 1 / -1;
+}

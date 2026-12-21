@@ -104,9 +104,10 @@ async def test_02_programme_without_branch_asks_branch_then_only_that_fee():
 async def test_03_specific_course_fee_is_that_course_only_with_year():
     s = await Student().setup()
     done = await s.say("CSE fees")
-    assert [c["type"] for c in done["cards"]] == ["calculate_fee"]
+    assert [c["type"] for c in done["cards"]] == ["fee_tuition"]
     data = done["cards"][0]["data"]
-    assert data["academic_year"] == "2027-28" and data["tuition_first_year"] == "₹3,40,000"
+    assert data["academic_year"] == "2027-28" and data["semester_tuition"]["standard"] == "₹1,70,000"
+    assert "₹1,70,000" in done["answer"] and "₹3,40,000" not in done["answer"]
     assert not _card(done, "fee_breakdown")                       # no all-branch table
     assert s.model.calls == 0 and data["program_key"] == "btech_cse"
 

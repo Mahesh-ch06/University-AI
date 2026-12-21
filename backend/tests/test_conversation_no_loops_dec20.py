@@ -44,7 +44,7 @@ async def test_reported_fee_journey(chat, proof, source, room, bus):
         final = await chat(bus, source="button")
         assert "bus" not in final["answer"].lower()
         assert (await chat.state())["fee_eval"]["transport"] == bus.startswith("Yes")
-    card = next(c for c in final["cards"] if c["type"] == "fee_summary")
+    card = next(c for c in final["cards"] if c["type"] == "fee_tuition")
     data = card["data"]
     assert data["semester_tuition"]["confirmed"] == ["₹1,19,000"] * 2
     assert data["special_consideration"]["status"] == "pending"
