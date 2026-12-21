@@ -37,6 +37,14 @@
 .admin-nav-bar.adm-mobile-tabs { display: none; }
 .adm-tab-icon { display: inline-flex; vertical-align: -3px; margin-right: 2px; }
 
+/* phone/tablet tab strip: a soft fade marks the edge where more tabs are hidden (set by markTabEdges) */
+.adm-mobile-tabs[data-more-right="true"] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
+.adm-mobile-tabs[data-more-left="true"] { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent); }
+.adm-mobile-tabs[data-more-left="true"][data-more-right="true"] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+}
+
 @media (max-width: 1024px) {
   .admin-container.adm-shell { grid-template-columns: minmax(0, 1fr); }
   .adm-sidebar { display: none; }
@@ -55,10 +63,14 @@
 /* tables scroll inside their card when the sidebar leaves less room; cards keep the page's rhythm */
 .adm-body .admin-table-card { overflow: hidden; }
 .adm-body .admin-table-wrapper { overflow-x: auto; }
-.adm-body .admin-clean-table th, .adm-body .admin-clean-table td { white-space: nowrap; }
-.adm-body .admin-clean-table td.col-name { white-space: normal; min-width: 140px; }
+/* Headers stay on one line; cells wrap (a forced one-line cell made long feedback text run over its neighbours).
+   Short values that must not break (phone, date, status, actions) keep nowrap through their column class. */
+.adm-body .admin-clean-table th { white-space: nowrap; }
+.adm-body .admin-clean-table td { white-space: normal; overflow-wrap: break-word; }
+.adm-body .admin-clean-table td.col-name { min-width: 170px; }
+.adm-body .admin-clean-table td:is(.col-phone, .col-source, .col-date, .col-status, .col-actions, .fb-col-rating) { white-space: nowrap; }
 @media (max-width: 720px) {
-  .adm-body .admin-clean-table th, .adm-body .admin-clean-table td { white-space: normal; }
+  .adm-body .admin-clean-table th { white-space: normal; }
 }
 @media (min-width: 721px) and (max-width: 1024px) {
   .adm-body .admin-metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }

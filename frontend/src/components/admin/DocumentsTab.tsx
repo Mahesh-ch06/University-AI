@@ -1,5 +1,13 @@
 import type { FormEvent } from "react";
 import type { DocumentItem } from "../../services/api";
+import { formatAdminDate } from "./adminFormat";
+
+const STATUS_LABEL: Record<string, string> = {
+  active: "Active",
+  inactive: "Inactive",
+  processing: "Processing",
+  error: "Error",
+};
 
 interface DocumentsTabProps {
   documents: DocumentItem[];
@@ -33,17 +41,19 @@ export function DocumentsTab({
   return (
     <div className="tab-pane-container">
       <div className="admin-card-panel">
-        <h3 className="panel-headline">Upload & Ingest Document</h3>
+        <h3 className="panel-headline">Add a document</h3>
+        <p className="panel-subtext">Upload an approved university document. Its text is indexed so SRU Buddy can quote it as a source.</p>
         {uploadSuccess && (
-          <div className="admin-toast toast-success" style={{ marginBottom: "16px" }}>
+          <div className="admin-toast toast-success doc-upload-toast" role="status">
             <span>{uploadSuccess}</span>
           </div>
         )}
         <form onSubmit={onUpload}>
           <div className="form-responsive-grid">
             <div className="form-field-group">
-              <label>Document Title *</label>
+              <label htmlFor="doc-title">Document title *</label>
               <input
+                id="doc-title"
                 type="text"
                 className="admin-input"
                 placeholder="e.g. Examination Regulations 2026"
@@ -53,8 +63,9 @@ export function DocumentsTab({
               />
             </div>
             <div className="form-field-group">
-              <label>Document Type *</label>
+              <label htmlFor="doc-type">Document type *</label>
               <select
+                id="doc-type"
                 className="admin-select"
                 value={uploadType}
                 onChange={(e) => setUploadType(e.target.value)}
@@ -67,8 +78,9 @@ export function DocumentsTab({
               </select>
             </div>
             <div className="form-field-group">
-              <label>Department</label>
+              <label htmlFor="doc-dept">Department</label>
               <input
+                id="doc-dept"
                 type="text"
                 className="admin-input"
                 placeholder="e.g. Office of Academic Affairs"
@@ -77,8 +89,9 @@ export function DocumentsTab({
               />
             </div>
             <div className="form-field-group">
-              <label>File (PDF, DOCX, TXT, MD) *</label>
+              <label htmlFor="doc-file">File (PDF, DOCX, TXT or MD) *</label>
               <input
+                id="doc-file"
                 type="file"
                 className="admin-input-file"
                 accept=".pdf,.docx,.txt,.md"
@@ -92,17 +105,21 @@ export function DocumentsTab({
             className="admin-btn-primary"
             disabled={isUploading}
             style={{ marginTop: "16px" }}
+            aria-busy={isUploading}
           >
-            {isUploading ? "Extracting & Embedding..." : "Ingest Document"}
+            {isUploading ? "Uploading and indexing…" : "Upload and index"}
           </button>
         </form>
       </div>
 
       <div className="admin-table-card">
-        <h3 className="card-headline">Knowledge Base Documents</h3>
+        <div className="card-headline-row">
+          <h3 className="card-headline">Documents</h3>
+          <span className="card-headline-meta">{documents.length} {documents.length === 1 ? "document" : "documents"}</span>
+        </div>
         {documents.length === 0 ? (
           <div className="admin-empty-state">
-            <p>No documents indexed yet.</p>
+            <p>No documents yet. Uploaded documents appear here once they are indexed.</p>
           </div>
         ) : (
           <div className="admin-table-wrapper">
@@ -120,19 +137,21 @@ export function DocumentsTab({
               <tbody>
                 {documents.map((doc) => (
                   <tr key={doc.id}>
-                    <td data-label="Title" style={{ fontWeight: 600 }}>{doc.title}</td>
+                    <td data-label="Title" className="doc-title-cell">{doc.title}</td>
                     <td data-label="Type">{doc.document_type}</td>
                     <td data-label="Department">{doc.department || "—"}</td>
                     <td data-label="Status">
                       <span className={`status-pill pill-${doc.status}`}>
-                        {doc.status}
+                        {STATUS_LABEL[doc.status] ?? doc.status}
                       </span>
                     </td>
-                    <td data-label="Date" className="cell-date">{new Date(doc.created_at).toLocaleDateString()}</td>
+                    <td data-label="Date" className="col-date"><time dateTime={doc.created_at}>{formatAdminDate(doc.created_at)}</time></td>
                     <td data-label="Action">
                       {doc.status === "active" && (
                         <button
+                          type="button"
                           className="admin-btn-danger"
+                          aria-label={`Deactivate ${doc.title}`}
                           onClick={() => onDeactivate(doc.id)}
                         >
                           Deactivate

@@ -64,10 +64,8 @@ export default function CampusMediaTab({ adminKey }: { adminKey: string }) {
   return (
     <div className="tab-pane-container cm-tab">
       <div className="cm-head">
-        <div>
-          <h2 className="cm-title">Campus media</h2>
-          <p className="cm-muted">Event photo cards, official YouTube videos and small ads in the student chat.</p>
-        </div>
+        {/* the top bar already names the page, so no second "Campus media" heading here */}
+        <p className="cm-muted cm-intro">Event photo cards, official YouTube videos and small ads in the student chat.</p>
         <div className="cm-seg" role="tablist" aria-label="Campus media sections">
           {(["events", "videos", "ads"] as Section[]).map((s) => (
             <button key={s} type="button" role="tab" aria-selected={section === s}

@@ -1,52 +1,89 @@
+import { useState } from "react";
 import type { FeedbackItem } from "../../services/api";
+import { formatAdminDate, formatAdminTime } from "./adminFormat";
 
 interface FeedbackTabProps {
   feedback: FeedbackItem[];
+}
+
+const ANSWER_PREVIEW = 220;
+
+function Thumb({ down }: { down?: boolean }) {
+  return (
+    <svg className="fb-thumb" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {down ? (
+        <path d="M17 14V2M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z" />
+      ) : (
+        <path d="M7 10v12M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z" />
+      )}
+    </svg>
+  );
+}
+
+/** Long answers show their start; the full text is one tap away instead of being cut off for good. */
+function AnswerCell({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > ANSWER_PREVIEW;
+  return (
+    <div className="fb-answer">
+      <p>{open || !long ? text : `${text.slice(0, ANSWER_PREVIEW).trimEnd()}…`}</p>
+      {long && (
+        <button type="button" className="fb-more" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+          {open ? "Show less" : "Show full answer"}
+        </button>
+      )}
+    </div>
+  );
 }
 
 export function FeedbackTab({ feedback }: FeedbackTabProps) {
   return (
     <div className="tab-pane-container">
       <div className="admin-table-card">
-        <h3 className="card-headline">Student & User Feedback</h3>
+        <div className="card-headline-row">
+          <h3 className="card-headline">Student feedback</h3>
+          <span className="card-headline-meta">{feedback.length} {feedback.length === 1 ? "rating" : "ratings"}</span>
+        </div>
         {feedback.length === 0 ? (
           <div className="admin-empty-state">
-            <p>No feedback submitted yet.</p>
+            <p>No feedback yet. Ratings students give to answers appear here.</p>
           </div>
         ) : (
           <div className="admin-table-wrapper">
-            <table className="admin-clean-table">
+            <table className="admin-clean-table fb-table">
               <thead>
                 <tr>
-                  <th>Rating</th>
-                  <th>User Question</th>
-                  <th>AI Response</th>
-                  <th>Comment</th>
-                  <th>Date</th>
+                  <th className="fb-col-rating">Rating</th>
+                  <th className="fb-col-q">Question</th>
+                  <th className="fb-col-a">Answer</th>
+                  <th className="fb-col-comment">Comment</th>
+                  <th className="col-date">Date</th>
                 </tr>
               </thead>
               <tbody>
                 {feedback.map((f) => (
                   <tr key={f.id}>
-                    <td data-label="Rating">
+                    <td data-label="Rating" className="fb-col-rating">
                       {f.rating === 1 ? (
-                        <span className="rating-tag rating-pos">👍 Helpful</span>
+                        <span className="rating-tag rating-pos"><Thumb /> Helpful</span>
                       ) : (
-                        <span className="rating-tag rating-neg">👎 Inaccurate</span>
+                        <span className="rating-tag rating-neg"><Thumb down /> Not helpful</span>
                       )}
                     </td>
-                    <td data-label="Question" style={{ maxWidth: "260px", wordBreak: "break-word" }}>
+                    <td data-label="Question" className="fb-col-q">
                       {f.question || <span className="cell-muted">—</span>}
                     </td>
-                    <td data-label="AI answer" style={{ maxWidth: "340px", wordBreak: "break-word", fontSize: "0.85rem" }}>
-                      {f.answer ? (
-                        <span>{f.answer.length > 160 ? `${f.answer.slice(0, 160)}...` : f.answer}</span>
-                      ) : (
-                        <span className="cell-muted">—</span>
-                      )}
+                    <td data-label="Answer" className="fb-col-a">
+                      {f.answer ? <AnswerCell text={f.answer} /> : <span className="cell-muted">—</span>}
                     </td>
-                    <td data-label="Comment">{f.comment || <span className="cell-muted">—</span>}</td>
-                    <td data-label="Date" className="cell-date">{new Date(f.created_at).toLocaleString()}</td>
+                    <td data-label="Comment" className="fb-col-comment">{f.comment || <span className="cell-muted">—</span>}</td>
+                    <td data-label="Date" className="col-date">
+                      <time dateTime={f.created_at} className="lead-captured">
+                        <span>{formatAdminDate(f.created_at)}</span>
+                        <span className="lead-sub-date">{formatAdminTime(f.created_at)}</span>
+                      </time>
+                    </td>
                   </tr>
                 ))}
               </tbody>
