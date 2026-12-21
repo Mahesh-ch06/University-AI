@@ -437,7 +437,7 @@ function CopilotPanel({ adminKey }: { adminKey: string }) {
             <li key={l.lead_id} className={`agc-lead agc-lead--${l.tier}`}>
               <div className="agc-lead-head">
                 <span className={`agc-tier agc-tier--${l.tier}`}>{l.tier}</span>
-                <strong>{l.name}</strong>
+                <strong>{l.name || "Name not given"}</strong>
                 <span className="agc-muted">{l.program || ""}</span>
                 <a className="agc-phone" href={`tel:+91${l.phone.replace(/\D/g, "").slice(-10)}`}>{l.phone}</a>
               </div>

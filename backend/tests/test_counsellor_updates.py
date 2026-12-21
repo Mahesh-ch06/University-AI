@@ -52,7 +52,17 @@ async def test_renewal_resumes_after_mobile_capture(requests, via_form):
     assert get_card(done)["missing"] == ["name"]
     assert PHONE not in str((done["answer"], done["cards"], done["suggestions"]))
     assert (await memory.get_conversation_state(sid, "chat"))["update_offer"]["question"] == question
-    assert not requests
+    if via_form:
+        assert not requests       # a number put on the profile without the contact form's consent line
+    else:
+        # Dec 2026: a number typed in reply to the contact form is a lead (contact share, not a callback)
+        assert len(requests) == 1
+        lead = requests[0]
+        assert lead["phone"] == PHONE and lead["name"] is None
+        assert lead["metadata"]["consent"] is True
+        assert lead["metadata"]["request_type"] in ("fee_enquiry", "conversational_lead")
+        assert PHONE not in str(lead["metadata"].get("pending_question"))
+        assert not lead["metadata"].get("update_questions")    # no follow-up task without the confirmed form
 
 
 async def test_new_question_after_mobile_capture_replaces_pending_topic(requests):

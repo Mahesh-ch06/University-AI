@@ -26,7 +26,7 @@ import {
 } from "../utils/feeCalculator";
 import type { Estimate, FeeConfig } from "../utils/feeCalculator";
 import { getSessionId } from "../hooks/useSession";
-import { cleanPhone, saveStudentDetails } from "../utils/studentProfile";
+import { cleanPhone, saveStudentDetails, CONSENT_LINE } from "../utils/studentProfile";
 import "./ScholarshipCalculatorModal.css";
 import { SemesterFeeTable } from "./SemesterFeeTable";
 import { safeLocal, safeSession } from "../utils/safeStorage";
@@ -112,10 +112,15 @@ export default function ScholarshipCalculatorModal(props: Props) {
     }
     setLoading(true);
     try {
-      await saveStudentDetails(getSessionId(), { phone });
+      // Dec 2026: the number is saved as an admissions lead (fee enquiry) under the consent line shown here.
+      const activeConv = safeSession.getItem("sru_active_conv_id");
+      await saveStudentDetails(getSessionId(), { phone }, true, {
+        requireConfirmation: true,
+        lead: { reason: "fee_calculator", consent: true, conversation_id: activeConv || undefined },
+      });
       retry();
-    } catch {
-      setError("Please check your number and try again.");
+    } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : "Please check your number and try again.");
       setLoading(false);
     }
   };
@@ -137,7 +142,7 @@ export default function ScholarshipCalculatorModal(props: Props) {
             </>}
             {loading ? <p role="status">Checking fee access…</p> : table ? <>
               <label className="calc-input-label" htmlFor="fee-phone">Mobile number for a personalised estimate</label>
-              <p>Adding your number does not request a call.</p>
+              <p>{CONSENT_LINE}</p>
               <div className="calc-input-action-row">
                 <input type="tel" className="calc-main-input" id="fee-phone" value={phone} autoComplete="tel" inputMode="numeric" placeholder="10-digit mobile number"
                   onChange={(e) => setPhone(e.target.value)} />

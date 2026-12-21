@@ -540,6 +540,9 @@
   border-radius: 999px;
   font-size: 0.78rem;
   font-weight: 600;
+  background: rgba(100, 116, 139, 0.12);
+  color: #475569;
+  border: 1px solid rgba(100, 116, 139, 0.25);
 }
 
 .source-chat_inquiry {
@@ -548,7 +551,9 @@
   border: 1px solid rgba(16, 185, 129, 0.25);
 }
 
-.source-calculator {
+.source-calculator,
+.source-scholarship_calculator,
+.source-scholarship_calculator_callback {
   background: rgba(245, 158, 11, 0.12);
   color: #d97706;
   border: 1px solid rgba(245, 158, 11, 0.25);

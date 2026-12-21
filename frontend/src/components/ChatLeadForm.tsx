@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from "react";
-import { createLead } from "../services/api";
 import { getSessionId } from "../hooks/useSession";
-import { readStudentDetails, saveStudentDetails, cleanPhone } from "../utils/studentProfile";
+import { readStudentDetails, saveStudentDetails, cleanPhone, CONSENT_LINE } from "../utils/studentProfile";
 import { UserIcon, PhoneIcon } from "./Icons";
 import "./ChatLeadForm.css";
 import { safeSession } from "../utils/safeStorage";
@@ -169,33 +168,22 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
 
     try {
       const detectedProgram = detectProgramInterest(pendingQuestion);
+      const activeConv = safeSession.getItem("sru_active_conv_id");
+      // Dec 2026: the number is saved as an admissions lead in the same request, under the consent line shown on
+      // this form (CONSENT_LINE). The server must confirm the save: a number that never reached it is not a lead.
       await saveStudentDetails(getSessionId(), {
         ...(phoneOnly ? {} : { name: cleanN }),
         phone: validPhone,
         program_interest: detectedProgram,
-      }, true, { requireConfirmation: profilePhone });
-      // Neither a fee lookup nor saving a number requests a callback.
-      if (phoneOnly) {
-        onComplete();
-        return;
-      }
-      const activeConv = safeSession.getItem("sru_active_conv_id");
-      try {
-        await createLead({
-          name: cleanN,
-          phone: validPhone,
-          program_interest: detectedProgram,
-          source: "chat_inquiry",
+      }, true, {
+        requireConfirmation: true,
+        lead: {
+          reason: reason || "question",
+          consent: true,
+          pending_question: pendingQuestion || undefined,
           conversation_id: activeConv || undefined,
-          metadata: {
-            consent_given: true,
-            request_type: "conversational_lead",
-            pending_question: pendingQuestion || undefined,
-          },
-        });
-      } catch (leadErr) {
-        console.warn("Could not sync lead to CRM database (non-blocking):", leadErr);
-      }
+        },
+      });
       onComplete();
     } catch (err) {
       const text = err instanceof Error ? err.message : "Could not save details. Please try again.";
@@ -260,11 +248,7 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
             <div>
               <h2>{firstName ? `Thanks, ${firstName}! ` : ""}Your mobile number</h2>
               <p className="chat-lead-tagline">
-                {profilePhone
-                  ? "Saving your number won’t request a callback."
-                  : reason === "fee"
-                  ? "I’ll show your fee details after you add your number. This won’t request a call."
-                  : "If chat is disconnected, we will connect you again."}
+                {reason === "fee" ? `I’ll show your fee details after you add your number. ${CONSENT_LINE}` : CONSENT_LINE}
               </p>
             </div>
           </div>

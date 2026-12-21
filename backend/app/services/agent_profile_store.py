@@ -41,7 +41,9 @@ DURABLE_KEYS = ("name", "phone", "program_interest", "percent", "board", "board_
                 "state_form_declined",
                 # adaptive language intelligence (docs/75): explicit preferences, and apart the detected language
                 "preferred_language", "preferred_script", "auto_language_switch", "language_preference_updated_at",
-                "last_detected_language", "language_onboarding", "preferred_language_other")
+                "last_detected_language", "language_onboarding", "preferred_language_other",
+                # every shared mobile number is a lead (sru_agent/contact_leads.py, Dec 2026)
+                "contact_consent_at", "contact_lead_id", "contact_lead_phone")
 _last_saved: dict[str, dict] = {}
 
 

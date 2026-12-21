@@ -146,6 +146,12 @@ class _Model:
             role="model", parts=[types.Part.from_text(text="Here is what I found about the campus.")]))])
 
 
+def callbacks(saved):
+    """The callback / visit requests among the saved leads. Since Dec 2026 a number typed at the contact form is a
+    contact lead too (sru_agent/contact_leads.py); it is never a callback."""
+    return [lead for lead in saved if (lead.get("metadata") or {}).get("request_type") in ("callback", "campus_visit")]
+
+
 def _turns(monkeypatch, messages):
     app_settings.set_for_tests(ai_answers=True)
     fake = _Model()
@@ -203,7 +209,10 @@ def test_the_number_given_at_the_gate_is_not_a_callback_and_the_fee_question_is_
     assert profile.get("name") == "Asha Verma" and profile.get("phone") == PHONE
     last = done[-1]["answer"]
     assert "call" not in last.lower() and "Reply **Yes**" not in last  # no callback offer
-    assert saved == [] and not state.get("pending_action")
+    assert callbacks(saved) == [] and not state.get("pending_action")
+    # the number itself is a lead for the admissions team (one, for the fee question), with the student's name
+    assert [(lead["metadata"]["request_type"], lead["name"], lead["phone"]) for lead in saved] == [
+        ("fee_enquiry", "Asha Verma", PHONE)]
     assert not state.get("gate_asked") and not state.get("gate_pending")
     assert not any(c.get("type") == "contact_details_form" for c in done[-1].get("cards") or [])
 
@@ -212,7 +221,9 @@ def test_a_request_made_before_the_gate_is_carried_out_after_it(monkeypatch):
     # The request typed before the details is the one handled next (unchanged behaviour, v4.15.0).
     _done, profile, state, saved, prompts = _turns(monkeypatch, ["please call me back", "Asha Verma " + PHONE])
     assert profile.get("name") == "Asha Verma" and profile.get("phone") == PHONE
-    assert any("please call me back" in p for p in prompts) and saved == []   # no lead without the student's yes
+    # no callback without the student's yes; the number they typed is a contact lead only
+    assert any("please call me back" in p for p in prompts) and callbacks(saved) == []
+    assert [lead["metadata"]["request_type"] for lead in saved] == ["conversational_lead"]
     assert not state.get("gate_pending") and not state.get("gate_asked")
 
 

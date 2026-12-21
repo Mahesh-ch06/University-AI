@@ -86,6 +86,38 @@
     } catch (_e) { void _e; }
     return base + "/?mode=widget";
   })();
+  // Where the student is (Dec 2026, Admin > Leads > Captured): the chat runs in an iframe that cannot read this page,
+  // so the page address goes along in the iframe link. Only the origin, path and campaign (utm_*) tags are sent; other
+  // query values can hold personal data.
+  var UTM_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"];
+  function cleanLink(raw) {
+    try {
+      var u = new URL(String(raw || ""));
+      if (u.protocol !== "http:" && u.protocol !== "https:") return "";
+      var keep = [];
+      for (var i = 0; i < UTM_KEYS.length; i++) {
+        var v = u.searchParams.get(UTM_KEYS[i]);
+        if (v) keep.push(UTM_KEYS[i] + "=" + encodeURIComponent(v.slice(0, 150)));
+      }
+      return (u.origin + u.pathname + (keep.length ? "?" + keep.join("&") : "")).slice(0, 1000);
+    } catch (_e) {
+      void _e;
+      return "";
+    }
+  }
+  function frameUrl() {
+    try {
+      var u = new URL(appUrl, base);
+      var page = cleanLink(location.href);
+      var ref = cleanLink(document.referrer);
+      if (page) u.searchParams.set("host_page", page);
+      if (ref) u.searchParams.set("host_ref", ref);
+      return u.href;
+    } catch (_e) {
+      void _e;
+      return appUrl;
+    }
+  }
   var targetOrigin = (function () {
     try {
       return new URL(appUrl, base).origin;
@@ -237,7 +269,7 @@
     frameReady = false;
     frame = document.createElement("iframe");
     frame.title = "SRU Buddy, your AI University Companion at SR University";
-    frame.src = appUrl;
+    frame.src = frameUrl();
     // web-share: "Share fee card" can open the phone's share sheet from inside the widget; allow-downloads: the
     // "Download fee card" fallback works too (v4.17.1)
     frame.allow = "microphone; clipboard-write; web-share";

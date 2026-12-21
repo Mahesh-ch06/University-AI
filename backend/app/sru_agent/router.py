@@ -14,10 +14,11 @@ from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Path, Request, Response
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.schemas.chat import ConversationRecoveryContext, ResetSessionRequest, ResetSessionResponse
-from . import config, details_forms, fees, memory
+from app.schemas.lead import LeadAttribution
+from . import config, contact_leads, details_forms, fees, memory
 from .agent import run_agent
 from app import security
 from app.security import SESSION_ID_PATTERN
@@ -178,6 +179,9 @@ class AgentRequest(BaseModel):
     # message (its id; the message text is the corrected text).
     reply_to: Optional[str] = Field(default=None, pattern=r"^[0-9a-fA-F-]{36}$")
     edit_of: Optional[str] = Field(default=None, pattern=r"^[0-9a-fA-F-]{36}$")
+    # Dec 2026: the page the student is on (the website page around the widget), the landing page, the referring
+    # site and campaign tags. Kept only on a lead saved in this turn (callback, visit, shared number).
+    attribution: Optional[LeadAttribution] = None
 
 
 class FeeRequest(BaseModel):
@@ -311,6 +315,11 @@ async def agent_stream(req: AgentRequest, request: Request = None):
                 yield _sse({"type": "error", "detail": str(err), "code": "message_action"})
                 return
 
+            # Dec 2026: where the student is (for a lead saved this turn), and a number shared with consent that is
+            # not on a lead yet (the database was briefly unavailable, a rate limit) is saved now.
+            contact_leads.set_turn_attribution(req.attribution.stored() if req.attribution else None)
+            await contact_leads.ensure(req.session_id, conv_id)
+
             started_at = datetime.now(timezone.utc)
             started_perf = time.perf_counter()
             first_token_perf = None
@@ -433,6 +442,29 @@ async def programs(profile: dict = Depends(fee_profile)):
 INVALID_NAME_MESSAGE = "Please enter your own name (letters only), as the admissions team should address you."
 
 
+class ContactLeadRequest(BaseModel):
+    """Sent with the chat's contact form (Dec 2026): the student added their number under the line "SR University's
+    admissions team may contact you on this number about admissions.", so the number is saved as a lead."""
+    reason: str = Field(default="question", max_length=24, pattern=r"^[a-z_]+$")
+    consent: Literal[True]
+    pending_question: Optional[str] = None
+    conversation_id: Optional[str] = None
+    attribution: Optional[LeadAttribution] = None
+
+    @field_validator("pending_question", mode="before")
+    @classmethod
+    def _short_question(cls, v):
+        return str(v)[:500] if v else None      # a long question never stops the number from being saved
+
+    @field_validator("conversation_id", mode="before")
+    @classmethod
+    def _conversation(cls, v):
+        try:
+            return str(uuid.UUID(str(v))) if v else None
+        except (TypeError, ValueError):
+            return None
+
+
 class ProfileUpdate(BaseModel):
     session_id: str = Field(..., min_length=16, max_length=64, pattern=SESSION_ID_PATTERN)
     name: Optional[str] = Field(default=None, max_length=80)
@@ -441,6 +473,22 @@ class ProfileUpdate(BaseModel):
     # True when the browser copies its saved contact details into a session started with "Start afresh":
     # the details are kept for the contact form and callbacks, but the new conversation does not use the name.
     fresh_start: Optional[bool] = None
+    # Present only when the student submits the contact form (not when the browser re-copies saved details)
+    lead: Optional[ContactLeadRequest] = None
+
+
+async def _contact_lead_allowed(request: Request | None) -> bool:
+    """The public lead form's per-network limits (api/v1/lead.py) apply to numbers saved from the contact form too.
+    A number held back here keeps its consent on the profile and is saved with the student's next message."""
+    if request is None:
+        return True
+    from app.config import settings
+    bucket = security.ip_bucket(request)
+    per_min = int(getattr(settings, "LEAD_IP_RATE_LIMIT_PER_MIN", 0) or 0) or 30
+    if not await memory.allow_request(f"lead:{bucket}", limit=per_min):
+        return False
+    per_day = int(getattr(settings, "LEAD_IP_DAILY_LIMIT", 0) or 0)
+    return not (per_day and not await memory.allow_in_window(f"leadday:{bucket}", per_day, 86400))
 
 
 @router.get("/profile")
@@ -451,9 +499,10 @@ async def get_profile(session_id: str = Depends(get_session_id)):
 
 
 @router.put("/profile")
-async def update_profile(body: ProfileUpdate):
+async def update_profile(body: ProfileUpdate, request: Request = None):
     """Save details edited in Settings > My details. The mobile number is also corrected on any
-    callback / visit request already saved from this browser."""
+    callback / visit request already saved from this browser. With `lead` (the chat's contact form) the number is
+    saved as an admissions lead too; the answer says whether it was (lead_saved)."""
     from . import tools
 
     ctx = {"session_id": body.session_id, "profile": await memory.get_profile(body.session_id)}
@@ -472,7 +521,23 @@ async def update_profile(body: ProfileUpdate):
         # v4.15.0: "Start fresh" resets the conversation, not the student's identity: the name stays usable (a
         # shared computer uses "Not {name}?", which forgets the details instead).
         await memory.update_profile(body.session_id, address_by_name=True)
-    return {"status": "ok", "profile": memory.public_profile(await memory.get_profile(body.session_id))}
+    out = {"status": "ok"}
+    if body.lead is not None and tools.clean_phone(str((await memory.get_profile(body.session_id)).get("phone") or "")):
+        await contact_leads.record_consent(body.session_id)
+        lead_id = None
+        if await _contact_lead_allowed(request):
+            lead_id = await contact_leads.capture(
+                body.session_id, conversation_id=body.lead.conversation_id, reason=body.lead.reason,
+                question=body.lead.pending_question,
+                attribution=body.lead.attribution.stored() if body.lead.attribution else None)
+        else:
+            log.warning("contact lead held back by the per-network limit; saved with the next message")
+        if lead_id is None:
+            # The number and the consent are on the profile, so the student's next message saves the lead
+            # (contact_leads.ensure). The student is not stopped from seeing their answer.
+            log.error("contact lead not saved from the contact form yet (reason=%s)", body.lead.reason)
+        out["lead_saved"] = lead_id is not None
+    return {**out, "profile": memory.public_profile(await memory.get_profile(body.session_id))}
 
 
 @router.delete("/profile")

@@ -6,6 +6,7 @@ import { LANGUAGES, SCRIPTS, languageByCode } from "../../i18n";
 import { useState } from "react";
 import "./LeadsTab.css";
 import { formatAdminDate, formatAdminShortDateTime, formatAdminTime } from "./adminFormat";
+import { capturedFrom, requestLabel, shortLink } from "./leadSource";
 
 type LeadsView = "list" | "hostel" | "language";
 const STATUS_OPTIONS: [string, string][] = [
@@ -385,7 +386,9 @@ export function LeadsTab({
                   return (
                     <tr key={lead.id} className="lead-row">
                       <td className="col-name" data-label="Student">
-                        <div className="student-name-text">{lead.name}</div>
+                        <div className="student-name-text">
+                          {lead.name || <span className="cell-muted">Name not given</span>}
+                        </div>
                         <a href={`tel:${lead.phone}`} className="student-phone-link">
                           {lead.phone}
                         </a>
@@ -410,9 +413,7 @@ export function LeadsTab({
                         )}
                       </td>
                       <td className="col-source" data-label="Source">
-                        <span className={`source-pill source-${lead.source}`}>
-                          {lead.source === "calculator" ? "Fee calculator" : "Chat"}
-                        </span>
+                        <span className={`source-pill source-${lead.source}`}>{requestLabel(lead)}</span>
                       </td>
                       <td className="col-state" data-label="Home state / hostel">
                         <div className="lead-state-cell">
@@ -459,11 +460,12 @@ export function LeadsTab({
                           <span>{formatAdminDate(lead.created_at)}</span>
                           <span className="lead-sub-date">{formatAdminTime(lead.created_at)}</span>
                         </time>
+                        <CapturedFromCell lead={lead} />
                       </td>
                       <td className="col-status" data-label="Status">
                         <select
                           className={`status-select status-${lead.status}`}
-                          aria-label={`Admission status for ${lead.name}`}
+                          aria-label={`Admission status for ${lead.name || lead.phone}`}
                           value={lead.status}
                           disabled={updatingLeadId === lead.id}
                           onChange={(e) => onUpdateLeadStatus(lead.id, e.target.value)}
@@ -537,6 +539,27 @@ export function LeadsTab({
       </div>
       </div>
       )}
+    </div>
+  );
+}
+
+/** Where the lead came from (Dec 2026): the page (a link staff can open) and what sent the student there. */
+function CapturedFromCell({ lead }: { lead: ProspectiveLeadItem }) {
+  const { page, landing, via } = capturedFrom(lead);
+  if (!page && !via) return <span className="lead-sub-date lead-origin-unknown">Source page not recorded</span>;
+  return (
+    <div className="lead-origin">
+      {page && (
+        <a href={page.href} target="_blank" rel="noopener noreferrer" className="lead-origin-link" title={page.href}>
+          {shortLink(page)}
+        </a>
+      )}
+      {landing && (
+        <span className="lead-sub-date" title={landing.href}>
+          Landed on {shortLink(landing, 32)}
+        </span>
+      )}
+      {via && <span className="lead-sub-date lead-origin-via">{via}</span>}
     </div>
   );
 }

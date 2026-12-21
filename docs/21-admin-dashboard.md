@@ -59,6 +59,10 @@ Frontend only: no API, database or chat-answer change, and nothing was removed.
 - The leads table has eight columns (Student with phone, e-mail and follow-up; Programme with score; Source; Home state
   / hostel; Language; Captured; Status; Actions) and fits a 1280px laptop without sideways scrolling: Inspect and
   Live sit one above the other. On phones each lead is a card.
+- Source shows what the student asked for (Callback request, Campus visit, Fee details, Fee calculator, Number saved,
+  Chat contact). Captured shows the page the lead came from as a link, the first page of the visit when different, and
+  what sent the student (campaign, referring site, website widget). Leads with no name show "Name not given". See
+  `docs/113-lead-capture-and-source-dec-2026.md`.
 - Dates use the Indian order (20 Dec 2026); times keep "am"/"pm" on the same line.
 - Ratings read "Helpful" / "Not helpful" with an icon, never emoji alone. Feedback shows a 220-character answer preview
   with "Show full answer".

@@ -51,10 +51,11 @@ def resolve_clean_program(
     raw_program: str | None,
     metadata: dict | None = None,
     conversation_text: str | None = None,
-) -> str:
+) -> str | None:
     """Normalize program names to clean, readable titles (e.g. 'B.Tech CSE').
 
-    Never returns 'Not specified' or raw database slugs.
+    Never returns 'Not specified' or raw database slugs. None when nothing names a programme (Dec 2026: it used to
+    say "B.Tech CSE", so staff saw a course the student never chose).
     """
     raw = (raw_program or "").strip()
     lower = raw.lower()
@@ -140,22 +141,63 @@ def resolve_clean_program(
             or "data science" in text
             or "aiml" in text
             or "cyber" in text
-            or "engineering" in text
-            or "btech" in text
-            or "b.tech" in text
         ):
             return "B.Tech CSE"
+        if "engineering" in text or "btech" in text or "b.tech" in text:
+            return "B.Tech"     # a B.Tech without a branch: not CSE unless the student said so
 
-    return "B.Tech CSE"
+    return None
 
 
 # Written by the server on a merged repeat request; a request can never set these itself.
-_REPEAT_KEYS = ("followup_topic", "repeat_requests", "last_requested_at", "repeat_name", "repeat_conversation_id", "repeat_updates")
+_REPEAT_KEYS = ("followup_topic", "repeat_requests", "last_requested_at", "repeat_name", "repeat_conversation_id",
+                "repeat_updates", "request_types", "conversation_lookup")
 
 
 def _incoming_metadata(data: LeadCreate) -> dict:
-    """The request's metadata without empty values or the server's own repeat bookkeeping keys."""
-    return {k: v for k, v in (data.metadata or {}).items() if v is not None and k not in _REPEAT_KEYS}
+    """The request's metadata without empty values or the server's own repeat bookkeeping keys, with the cleaned
+    attribution (where the student was) under "attribution"."""
+    meta = {k: v for k, v in (data.metadata or {}).items()
+            if v is not None and k not in _REPEAT_KEYS and k != "attribution"}
+    where = data.attribution.stored() if data.attribution is not None else None
+    if where:
+        meta["attribution"] = where
+    return meta
+
+
+# ---- Request types (Dec 2026) -------------------------------------------------------------------------------------
+# Every mobile number a student shares is a lead. A number shared for the fee step, "save my number" or the contact
+# form is a contact lead; a callback or campus visit is an action the admissions team must act on. One student gets
+# one open lead: a contact share joins the open lead for that number, and a callback / visit upgrades an open contact
+# lead instead of adding a second row. The type never goes down (a later fee step does not hide a callback).
+CONTACT_TYPES = ("mobile_shared", "fee_enquiry", "conversational_lead")
+ACTION_TYPES = ("callback", "campus_visit")
+_TYPE_RANK = {"mobile_shared": 1, "fee_enquiry": 2, "conversational_lead": 3, "callback": 4, "campus_visit": 4}
+
+
+def _stronger_type(current: str | None, new: str | None) -> str | None:
+    if not current:
+        return new
+    if not new or new == current:
+        return current
+    return new if _TYPE_RANK.get(new, 0) > _TYPE_RANK.get(current, 0) else current
+
+
+def _open_lead_for(existing: list[ProspectiveLead], request_type: str) -> ProspectiveLead | None:
+    """The open lead (newest first) a new request from the same mobile number joins, or None for a new lead."""
+    def kind(lead):
+        return (lead.metadata_ or {}).get("request_type")
+
+    same = next((x for x in existing if kind(x) == request_type), None)
+    if same is not None:
+        return same
+    if request_type in CONTACT_TYPES:
+        # a contact share joins whatever is open: another contact share, a callback or a visit
+        return next((x for x in existing if kind(x) in CONTACT_TYPES + ACTION_TYPES), None)
+    if request_type in ACTION_TYPES:
+        # a callback / visit upgrades an open contact lead (a callback and a visit stay two requests)
+        return next((x for x in existing if kind(x) in CONTACT_TYPES), None)
+    return None
 
 
 def _fill_or_note(current, new, key: str, noted: dict):
@@ -214,8 +256,8 @@ _PROGRAM_HINT_KEYS = ("program_interest", "program", "program_name", "pending_qu
 
 
 def _named_program(data: LeadCreate, clean_prog: str | None) -> str | None:
-    """clean_prog only when the request itself named a programme: resolve_clean_program falls back to B.Tech CSE
-    when it is given nothing, and that fallback must not replace (or be noted against) the programme on a lead."""
+    """clean_prog only when the request itself named a programme: a programme guessed from other text must not
+    replace (or be noted against) the programme on a lead."""
     raw = (data.program_interest or "").strip().lower()
     if raw and raw not in UNSPECIFIED_VALUES:
         return clean_prog
@@ -235,6 +277,19 @@ def _merge_repeat(same: ProspectiveLead, data: LeadCreate, clean_prog: str | Non
     same_chat = data.conversation_id is not None and data.conversation_id == same.conversation_id
     meta = dict(same.metadata_ or {})
     incoming = _incoming_metadata(data)
+    # where the student first came from is kept; a later page never replaces it
+    where = incoming.pop("attribution", None)
+    if where and not meta.get("attribution"):
+        meta["attribution"] = where
+    # the request type only moves up (contact share -> callback), and every type asked for is listed for staff
+    new_type = incoming.pop("request_type", None)
+    old_type = meta.get("request_type")
+    meta["request_type"] = _stronger_type(old_type, new_type)
+    seen = meta.get("request_types") if isinstance(meta.get("request_types"), list) else ([old_type] if old_type else [])
+    if new_type and new_type not in seen:
+        seen = seen + [new_type]
+    if seen:
+        meta["request_types"] = seen
     # Preserve each unresolved question when a second callback joins an open lead.
     questions = incoming.pop("update_questions", None)
     if isinstance(questions, list):
@@ -243,18 +298,22 @@ def _merge_repeat(same: ProspectiveLead, data: LeadCreate, clean_prog: str | Non
         meta["update_questions"] = list(dict.fromkeys(q[:500] for q in items if isinstance(q, str) and q.strip()))
     noted: dict = {}
     clean_prog = _named_program(data, clean_prog)
+    new_name = (data.name or "").strip()
     if same_chat:
         meta.update(incoming)
         same.program_interest = clean_prog or same.program_interest
         same.score = (data.score.strip() if data.score else None) or same.score
         _apply_hostel_fields(same, data)
+        if new_name and not same.name:
+            same.name = new_name            # a number shared first, the name given later in the same chat
+        if data.conversation_id is not None and same.conversation_id is None:
+            same.conversation_id = data.conversation_id
     else:
         for key, value in incoming.items():
             meta[key] = _fill_or_note(meta.get(key), value, key, noted)
         same.program_interest = _fill_or_note(same.program_interest, clean_prog, "program_interest", noted)
         same.score = _fill_or_note(same.score, data.score.strip() if data.score else None, "score", noted)
         _apply_hostel_fields(same, data, noted)
-        new_name = data.name.strip()
         if new_name and new_name != same.name:
             if not same.name:
                 same.name = new_name
@@ -273,10 +332,12 @@ def _merge_repeat(same: ProspectiveLead, data: LeadCreate, clean_prog: str | Non
 
 
 def public_submission(data: LeadCreate) -> LeadCreate:
-    """Only the verified chat offer can supply staff tasks."""
+    """Only the verified chat offer can supply staff tasks, and the source page only through the checked
+    `attribution` field (never raw metadata)."""
     if not data.metadata:
         return data
-    reserved = {"update_questions", "followup_topic", "cancelled_at"}
+    reserved = {"update_questions", "followup_topic", "cancelled_at", "attribution", "request_types", "contact_form",
+                "consent_text"}
     return data.model_copy(update={"metadata": {k: v for k, v in data.metadata.items() if k not in reserved}})
 
 
@@ -289,16 +350,19 @@ async def create_lead(db: AsyncSession, data: LeadCreate) -> ProspectiveLead:
     # v4.15.0: the same student asking again (another browser, after "Start fresh", a day later) must not give
     # the admissions team a second lead: a callback / visit request from the same mobile number that is still
     # "new" (not yet handled) and less than 7 days old is updated instead, and the repeat is counted.
+    # Dec 2026: the same student is matched by the last 10 digits of the number ("+91 98765 43210" and "9876543210"
+    # are one student), and a contact share and a callback join one open lead (see _open_lead_for).
     request_type = (data.metadata or {}).get("request_type")
-    if data.source == "chat_inquiry" and request_type:
+    key = phone_key(data.phone)
+    if data.source == "chat_inquiry" and request_type and key:
         since = datetime.now(timezone.utc) - timedelta(days=7)
         existing = (await db.execute(
-            select(ProspectiveLead).where(ProspectiveLead.phone == data.phone.strip(),
+            select(ProspectiveLead).where(_phone_matches(key),
                                           ProspectiveLead.status == "new",
                                           ProspectiveLead.source == "chat_inquiry",
                                           ProspectiveLead.created_at >= since)
             .order_by(ProspectiveLead.created_at.desc()).with_for_update())).scalars().all()
-        same = next((x for x in existing if (x.metadata_ or {}).get("request_type") == request_type), None)
+        same = _open_lead_for(existing, request_type)
         if same is not None:
             _merge_repeat(same, data, clean_prog)
             await enqueue(db, same, data)
@@ -306,8 +370,11 @@ async def create_lead(db: AsyncSession, data: LeadCreate) -> ProspectiveLead:
             await db.refresh(same)
             logger.info("Repeat request merged into lead %s (mobile ending %s)", same.id, (same.phone or "")[-4:])
             return same
+    incoming = _incoming_metadata(data)
+    if request_type:
+        incoming["request_types"] = [request_type]
     lead = ProspectiveLead(
-        name=data.name.strip(),
+        name=(data.name or "").strip(),      # "" when the student only shared their number
         phone=data.phone.strip(),
         email=data.email.strip() if data.email else None,
         program_interest=clean_prog,
@@ -315,7 +382,7 @@ async def create_lead(db: AsyncSession, data: LeadCreate) -> ProspectiveLead:
         exam_type=data.exam_type.strip() if data.exam_type else None,
         source=data.source,
         conversation_id=data.conversation_id,
-        metadata_=_incoming_metadata(data) if data.metadata is not None else None,
+        metadata_=incoming or None,
         status="new",
     )
     _apply_hostel_fields(lead, data)
@@ -324,8 +391,8 @@ async def create_lead(db: AsyncSession, data: LeadCreate) -> ProspectiveLead:
     await db.commit()
     await db.refresh(lead)
     # No name or full mobile number in application logs (personal data); the lead id is enough to find it.
-    logger.info("Captured prospective lead %s (mobile ending %s) for %s from %s", lead.id,
-                (lead.phone or "")[-4:], lead.program_interest, lead.source)
+    logger.info("Captured prospective lead %s (mobile ending %s) for %s from %s (%s)", lead.id,
+                (lead.phone or "")[-4:], lead.program_interest, lead.source, request_type or "form")
     return lead
 
 
@@ -400,23 +467,28 @@ async def list_leads(
     # Auto-resolve conversation_id and program_interest for leads
     modified_leads = False
     for lead in leads:
-        if not lead.conversation_id and lead.phone:
-            clean_digits = "".join(filter(str.isdigit, lead.phone))
-            if len(clean_digits) >= 10:
-                last10 = clean_digits[-10:]
+        meta_now = lead.metadata_ if isinstance(lead.metadata_, dict) else {}
+        if not lead.conversation_id and lead.phone and not meta_now.get("conversation_lookup"):
+            # A lead saved without its chat: the chat where the STUDENT typed this number around the time the lead
+            # was saved (never a bot message, and never a chat weeks away). Looked up once per lead.
+            last10 = phone_key(lead.phone)
+            if last10 and lead.created_at is not None:
                 try:
                     from app.models.message import Message
                     conv_q = (
                         select(Message.conversation_id)
-                        .where(Message.content.contains(last10))
+                        .where(Message.role == "user", Message.content.contains(last10),
+                               Message.created_at >= lead.created_at - timedelta(days=1),
+                               Message.created_at <= lead.created_at + timedelta(hours=2))
                         .order_by(Message.created_at.desc())
                         .limit(1)
                     )
-                    res = await db.execute(conv_q)
-                    conv_id = res.scalar_one_or_none()
+                    conv_id = (await db.execute(conv_q)).scalar_one_or_none()
                     if conv_id:
                         lead.conversation_id = conv_id
-                        modified_leads = True
+                    else:
+                        lead.metadata_ = {**meta_now, "conversation_lookup": "none"}
+                    modified_leads = True
                 except Exception:
                     pass
 
@@ -546,6 +618,11 @@ def phone_key(phone: str | None) -> str:
     return digits[-10:] if len(digits) >= 10 else ""
 
 
+def _phone_matches(key: str):
+    """SQL: the lead's mobile number has these last 10 digits, however it was typed when saved."""
+    return func.right(func.regexp_replace(ProspectiveLead.phone, r"\D", "", "g"), 10) == key
+
+
 async def sync_hostel_fields(
     db: AsyncSession,
     *,
@@ -570,8 +647,7 @@ async def sync_hostel_fields(
             leads[one.id] = one
     key = phone_key(phone)
     if key:
-        rows = (await db.execute(select(ProspectiveLead).where(
-            func.right(func.regexp_replace(ProspectiveLead.phone, r"\D", "", "g"), 10) == key))).scalars().all()
+        rows = (await db.execute(select(ProspectiveLead).where(_phone_matches(key)))).scalars().all()
         for row in rows:
             leads[row.id] = row
     now = datetime.now(timezone.utc)

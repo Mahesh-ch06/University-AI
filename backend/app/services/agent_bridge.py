@@ -11,12 +11,16 @@ _creating_conversations: dict = {}  # conversation_id -> task creating its datab
 
 
 async def agent_lead_saver(lead_data: dict) -> dict:
-    """Persist a lead from the agent tool call, waiting for any in-flight conversation creation."""
+    """Persist a lead from the agent (callback, visit, or a mobile number the student shared), waiting for any
+    in-flight conversation creation."""
+    from sqlalchemy import select
+
     from app.db.session import async_session_factory
     from app.schemas.lead import LeadCreate
     from app.services import lead_service
 
-    lead_obj = LeadCreate(**lead_data)
+    lead_data = dict(lead_data)
+    owner_session = lead_data.pop("session_id_check", None)
     conv_id = lead_data.get("conversation_id")
     creating = _creating_conversations.get(str(conv_id)) if conv_id else None
     if creating is not None:
@@ -25,6 +29,18 @@ async def agent_lead_saver(lead_data: dict) -> dict:
         except Exception:
             pass
     async with async_session_factory() as session:
+        if conv_id and owner_session:
+            # A conversation id sent by the browser (contact form) is linked only when it is this student's own
+            # chat and already saved: never another student's chat, and never a missing row (foreign key).
+            from app.models.conversation import Conversation
+            try:
+                owner = (await session.execute(select(Conversation.session_id).where(
+                    Conversation.id == uuid.UUID(str(conv_id))))).scalar()
+            except (TypeError, ValueError):
+                owner = None
+            if owner != owner_session:
+                lead_data["conversation_id"] = None
+        lead_obj = LeadCreate(**lead_data)
         created = await lead_service.create_lead(session, lead_obj)
         return {"id": str(created.id), "status": created.status}
 
