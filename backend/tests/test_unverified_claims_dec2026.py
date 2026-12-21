@@ -27,9 +27,13 @@ def test_recruiter_count_matches_the_handbook():
 
 
 def test_home_page_claims_no_naac_grade():
+    """The full-page chat (docs/112) replaced the landing page and its stats strip. The page still claims no NAAC
+    grade, and if "NBA Tier-I" is shown again it must be called a programme accreditation, never a university tier
+    (AGENTS.md rule 22)."""
     page = (ROOT / "frontend/src/pages/ChatPage.tsx").read_text()
     assert not NAAC_GRADE.search(page)
-    assert "NBA Tier-I" in page
+    if "NBA Tier-I" in page:
+        assert "programme accreditation" in page
 
 
 def test_handbook_still_says_the_naac_grade_is_unconfirmed():
