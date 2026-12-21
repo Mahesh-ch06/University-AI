@@ -3494,6 +3494,14 @@ async def _run_turn(
 
     if focused and message == topic:
         text = focused.text
+        # A campus answer may return before the normal programme menu cleanup.
+        # Retain the level and any fee intake step that is still in progress.
+        menu = conv_state.get("dialogue") or {}
+        if menu.get("catalogue") and any(s.get("document_id") in {
+                focused_answers._ACTIVITIES, focused_answers._CAMPUS, focused_answers._HOSTEL,
+                "fact.campus.everyday"} for s in focused.sources):
+            await memory.update_conversation_state(session_id, conversation_id, dialogue={
+                k: v for k, v in menu.items() if k not in ("catalogue", "step")})
         if conv_state.get("active_topic") == "placements" and any(
                 s.get("document_id") in (focused_answers._ACTIVITIES, library._FILE.name) for s in focused.sources):
             await memory.update_conversation_state(session_id, conversation_id, active_topic=None)

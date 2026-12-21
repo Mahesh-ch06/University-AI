@@ -698,6 +698,37 @@ def _visit_information(text: str) -> Reply | None:
                  (_source(_VISITS, "Campus visits"),))
 
 
+def _residence_detail(q: str, text: str) -> Reply | None:
+    """Leave bare hostel selections and 'what about hostel?' with the guide or open fee step."""
+    asking = text.startswith(("tell me", "how ", "what is ", "what are ", "can you tell me"))
+    residence = re.fullmatch(r"(?:(?:how|what) (?:is|are) )?(?:the )?hostels?(?: life)?(?: like)?", q)
+    if q == "hostel life" or (asking and residence):
+        living = fact_service.get_fact("fact.campus.everyday")
+        if living and fact_service._is_active(living) and quick_facts._lines(_ACTIVITIES, "Rooms: AC and non-AC"):
+            return Reply("SRU has separate hostels for boys and girls. AC and non-AC rooms come with study desks "
+                         "and Wi-Fi. Residents get four meals a day.",
+                         (_source(living.fact_id, living.source), _source(_ACTIVITIES, "Hostel life")),
+                         chips=("Hostel fees", "Mess timings", "Hostel rules"))
+    if re.fullmatch(r"(?:how is |what is )?(?:the )?(?:hostel|mess) food(?: like| quality)?", q):
+        if (quick_facts._lines(_ACTIVITIES, "4 meals a day: healthy, hygienic and nutritious, vegetarian and non-vegetarian")
+                and quick_facts._lines(_HOSTEL, "South & North Indian breakfast items")):
+            return Reply("The hostel dining hall serves **four meals a day** with vegetarian and non-vegetarian "
+                         "options. Breakfast includes North and South Indian dishes.",
+                         (_source(_ACTIVITIES, "Hostel dining"), _source(_HOSTEL, "Breakfast options")),
+                         chips=("Mess timings", "Cafeteria hours"))
+    if re.fullmatch(r"hostel (?:safety|security)|is (?:the )?hostel safe(?: for (?:girls|women))?", q):
+        if quick_facts._lines(_HOSTEL, "with biometric access checkpoints"):
+            return Reply("Hostels have **24-hour security**, biometric access checks and CCTV in corridors, "
+                         "staircases and entrance lobbies.", (_source(_HOSTEL, "Hostel security"),),
+                         chips=("Hostel in-time rules",))
+    if re.fullmatch(r"where (?:is|are) (?:the )?(?:boys[’']? |girls[’']? )?hostels?(?: located)?", q):
+        if quick_facts._lines(_HOSTEL, "campus hostels for Boys & Girls"):
+            return Reply("The boys’ and girls’ hostels are on campus. For directions to your assigned block, "
+                         "check with your hostel warden.", (_source(_HOSTEL, "Hostel accommodation"),),
+                         chips=("Campus map", "Hostel life"))
+    return None
+
+
 def _campus_basics(text: str, previous: str, *, typed: bool = True) -> Reply | None:
     """Single campus details. Full matches leave prices, visits and multi-topic requests alone."""
     q = " ".join(text.strip(" .?!").split())
@@ -723,14 +754,8 @@ def _campus_basics(text: str, previous: str, *, typed: bool = True) -> Reply | N
         if highlights and quick_facts._lines(_ACTIVITIES, "50+ events every year"):
             return Reply("SRU hosts **50+ events a year**, including " + ", ".join(highlights) + ".",
                          (_source(_ACTIVITIES, "Campus events"),), chips=tuple(highlights[:3]))
-    if typed and text.startswith(("tell me", "how ", "what is ", "what are ", "can you tell me")) and re.fullmatch(
-            r"(?:(?:how (?:is|are)|what (?:is|are)) )?(?:the )?hostels?(?: life)?(?: like)?", q):
-        living = fact_service.get_fact("fact.campus.everyday")
-        if living and fact_service._is_active(living) and quick_facts._lines(_ACTIVITIES, "Rooms: AC and non-AC"):
-            return Reply("SRU has separate hostels for boys and girls. AC and non-AC rooms come with study desks "
-                         "and Wi-Fi. Residents get four meals a day.",
-                         (_source(living.fact_id, living.source), _source(_ACTIVITIES, "Hostel life")),
-                         chips=("Hostel fees", "Mess timings", "Hostel rules"))
+    if reply := _residence_detail(q, text):
+        return reply
     if q not in {"sports", "games"} and re.fullmatch(
             r"(?:(?:which|what) )?(?:sports|games)(?: facilities)?(?: are (?:available|there)| can i play)?", q):
         lines = quick_facts._lines(_CAMPUS, "**Indoor Facilities**", "**Outdoor Facilities**")
@@ -746,7 +771,7 @@ def _campus_basics(text: str, previous: str, *, typed: bool = True) -> Reply | N
             return Reply(meals[0].partition(": ")[2].replace(" · ", "\n"), activities, chips=("Hostel life",))
 
     if re.fullmatch(r"(?:what (?:are|is) (?:the )?)?(?:(?:ug|pg|college|academic|regular|daily) )?"
-                    r"(?:class(?:es)?|college|university) (?:timings?|hours|schedule)"
+                    r"(?:class(?:es)?|college|university) (?:timings?|hours|schedule)(?: for (?:ug|pg) (?:classes|courses))?"
                     r"|(?:what time|when) do (?:the )?classes (?:start|end|finish|begin|start and end)", q):
         lines = quick_facts._lines(_CAMPUS, "For all UG and PG courses:")
         if len(lines) == 1 and (hours := re.search(r"\*\*([^*]+)\*\* \(([^)]+)\)", lines[0])):
@@ -761,10 +786,22 @@ def _campus_basics(text: str, previous: str, *, typed: bool = True) -> Reply | N
             return Reply(f"The **Central Cafeteria** is open from {hours[1]}. "
                          f"Food kiosks are open from {hours[2]}.", campus, chips=("Mess timings", "Hostel life"))
     if re.fullmatch(r"(?:what (?:is|are) (?:the )?)?campus (?:safety|security)(?: measures)?"
-                    r"|is (?:the campus|sru|sr university|the sru campus) safe(?: for (?:girls|women|students))?", q):
+                    r"|is (?:the campus|sru|sr university|the sru campus) safe(?: for (?:girls|women|students))?"
+                    r"(?:[?,.]? (?:and )?is there cctv)?|(?:is there|does sru have) cctv", q):
         if quick_facts._lines(_CAMPUS, "24x7 security personnel and CCTV surveillance across blocks, hostels, and gates"):
             return Reply("SRU has **24-hour security staff and CCTV** across academic blocks, hostels and gates.",
                          campus, chips=("Hostel security", "Anti-ragging policy"))
+    if re.fullmatch(r"(?:does sru have |is there |do you have )?(?:an? )?ncc(?: unit)?", q):
+        lines = quick_facts._lines(_CAMPUS, "**NCC**: Established")
+        if len(lines) == 1 and (size := re.search(r"authorized strength of (\d+) cadets", lines[0])):
+            return Reply(f"Yes. SRU’s **NCC unit** is part of the Warangal Group and has an authorised "
+                         f"strength of **{size[1]} cadets**.", campus)
+    if re.fullmatch(r"(?:(?:till what time|when|where|what time) (?:is|does) (?:the )?)?"
+                    r"(?:student |student central )?help ?desk(?: (?:close|open|work|hours|timings?|location))?", q):
+        lines = quick_facts._lines(_CAMPUS, "Located at the Main Administrative Office, functions till")
+        if len(lines) == 1 and (closing := re.search(r"till (.+?)\.$", lines[0])):
+            return Reply(f"The **Student Help Desk** at the Main Administrative Office is open until {closing[1]}.",
+                         campus)
     if re.fullmatch(r"(?:is there |do you have |does sru have )?(?:a )?(?:swimming pool|pool for swimming)"
                     r"|can i (?:go )?swimming", q):
         return Reply("I can’t confirm a swimming pool on campus. The sports office can check current availability.",

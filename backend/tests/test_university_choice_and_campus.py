@@ -59,6 +59,14 @@ def test_specific_scopes_never_get_a_broad_overview(question):
 
 @pytest.mark.parametrize("question,expected", [
     ("How many clubs are there?", "39 student clubs"),
+    ("What are the college timings for UG classes?", "9:00 AM"),
+    ("Does SRU have NCC?", "160 cadets"),
+    ("Is the campus safe? Is there CCTV?", "CCTV"),
+    ("What time does the help desk close?", "5:30 PM"),
+    ("Till what time does the student help desk work?", "5:30 PM"),
+    ("Where is the hostel?", "on campus"),
+    ("Hostel security", "biometric"),
+    ("How is hostel food?", "vegetarian"),
     ("What are the mess timings?", "Breakfast 7:30"),
     ("Where can I eat on campus?", "8:30 AM to 6:00 PM"),
     ("What are the class timings at SRU?", "Monday to Friday"),
@@ -177,3 +185,10 @@ def test_count_and_headline_checks_preserve_valid_outlines():
     assert overview.needs_recovery("SRU has 8,900+ research papers.", research)
     for plan in (campus, research, overview.prepare("Why SRU for placements?", {}, [])):
         assert not overview.needs_recovery(plan.recovery()[0], plan)
+
+
+@pytest.mark.parametrize("source", ["typed", "button"])
+async def test_hostel_life_follow_up_survives_unhelpful_model(source):
+    done = await turn("Hostel life", Recorder([_text(REFERRAL)]), source=source)
+    assert "four meals" in done["answer"] and "Wi-Fi" in done["answer"]
+    assert "Mess timings" in done["suggestions"]
