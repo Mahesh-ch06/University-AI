@@ -38,7 +38,7 @@ async def test_the_final_fee_opens_at_stage_1_the_tuition_per_semester():
     assert tuition["standard"] == _tuition(standard["semester_1"])                     # ₹1,70,000 struck through
     assert tuition["with_scholarship"] == _tuition(engine["semester_1"])               # ₹1,27,500, the hero
     assert tuition["confirmed"] == [_tuition(engine["semester_1"]), _tuition(engine["semester_2"])]
-    assert f"**{tuition['with_scholarship']}** per semester" in final["answer"]
+    assert f"**{tuition['with_scholarship']}**" in final["answer"] and "Semester 1 tuition" in final["answer"]
     assert "after your 25% scholarship" in final["answer"]
     assert final["suggestions"][:2] == [fee_journey.SCHEDULE_CHIP, fee_journey.SCHOLARSHIP_CHIP]
     assert fee_journey.ELIGIBILITY_CHIP not in final["suggestions"]          # concessions already decided

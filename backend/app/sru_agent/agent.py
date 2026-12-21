@@ -2265,6 +2265,12 @@ def _structured_turn(source, rewritten: bool, conv_state: dict, message: str, st
         return "form"
     if tools.find_phone(message or ""):
         return "phone_number"
+    # Typing the exact control on a completed estimate should behave like tapping it.
+    if (conv_state.get(fee_journey.KEY) or {}).get("final_shown") and message.strip().casefold() in {
+        fee_journey.SCHEDULE_CHIP.casefold(), fee_journey.BREAKDOWN_CHIP.casefold(),
+        fee_journey.SCHOLARSHIP_CHIP.casefold(), fee_journey.ELIGIBILITY_CHIP.casefold(),
+    }:
+        return "fee_control"
     answered = _answers_open_step(message, conv_state)
     if answered:
         return f"answer:{answered}"
@@ -3256,7 +3262,7 @@ async def _run_turn(
         direct_menu = ((conv_state.get("dialogue") or {}).get("catalogue_pick")
                        and re.fullmatch(r"fees?\s*(?:&|and)\s*scholarships?", message, re.I))
         if direct_menu:
-            message = ctx["message"] = "What is the annual tuition fee?"
+            message = ctx["message"] = "What is the tuition fee?"
         if (not locked and not (form or reply_context or guide or focused or (view and view.temporary))
                 and not (profile.get("is_projected") and not gate_pending)
                 and not (fee_coordinator.is_active_fee_step(conv_state) and _FEE_STANDARD_ONLY.search(message))
@@ -3267,23 +3273,31 @@ async def _run_turn(
                      (conv_state.get("direct_fee_program") and fees.find_program(message) and not _ASKS_SOMETHING.search(message)))
                 and not _fee_overview_question(message)):
             key = fees.find_program(message) or conv_state.get("active_program") or profile.get("program_interest")
+            details = fee_coordinator.wants_fee_structure(message) or (
+                conv_state.get("direct_fee_program") == "details" and not fee_coordinator.direct_tuition(message))
             if key in fees.load_data()["programs"]:
                 quote = fees.calculate_fee(key)
                 await memory.update_conversation_state(session_id, conversation_id, direct_fee_program=None,
                                                        active_program=key, active_level=fees.program_level(key))
-                text = (f"**{fees.short_name(key)} · {quote['academic_year']}**\n\n"
-                        f"Annual tuition is **{quote['tuition_first_year']}** before scholarships. "
-                        f"The first-year total with mandatory charges is **{quote['first_year_total_payable']}**.")
+                choices = [f"Calculate my scholarship for {fees.short_name(key)}"]
+                if details:
+                    text = (f"**{fees.short_name(key)} · {quote['academic_year']}**\n\n"
+                            f"Annual tuition is **{quote['tuition_first_year']}** before scholarships. "
+                            f"The first-year total with mandatory charges is **{quote['first_year_total_payable']}**.")
+                    price_card = {"type": "calculate_fee", "data": quote}
+                else:
+                    text, price_card = fee_coordinator.standard_tuition(quote)
+                    choices.append(f"{fees.short_name(key)} fee structure")
                 async for ev in _say(text, message, session_id, conversation_id, plain=True, resume=False,
-                                     cards=[{"type": "calculate_fee", "data": quote}],
-                                     suggestions=[f"Calculate my scholarship for {fees.short_name(key)}"],
+                                     cards=[price_card], suggestions=choices,
                                      exact_chips=True, profile=profile):
                     yield ev
                 return
             if re.search(r"annual tuition|fee structure|standard fees?|tuition fee|^fees?[?!. ]*$", message, re.I):
                 from app.services.card_service import build_counsellor_program_card
-                await memory.update_conversation_state(session_id, conversation_id, direct_fee_program=True)
-                async for ev in _say("Which programme’s fee structure would you like to see?", message, session_id,
+                await memory.update_conversation_state(session_id, conversation_id,
+                                                       direct_fee_program="details" if details else "tuition")
+                async for ev in _say("Which programme’s fee would you like to see?", message, session_id,
                                      conversation_id, cards=[build_counsellor_program_card(step_label="Programme")],
                                      plain=True, resume=False):
                     yield ev
@@ -5667,15 +5681,13 @@ async def _run_turn(
         key = fee_intake.standard_choice(message)
         if key:
             result = await tools.run_tool("calculate_fee", {"program": key, "standard_fee": True}, ctx)
-            if result.get("status") == "ok" and result.get("first_year_total_payable"):
-                for ev in _tool_events("calculate_fee", result):
+            if result.get("status") == "ok" and result.get("per_semester_after_scholarship"):
+                for ev in _tool_events("calculate_fee", result, show_card=False):
                     yield ev
-                text = (f"**{result['program']}** costs **{result['first_year_total_payable']}** for the first "
-                        f"year ({result['academic_year']}) before scholarships, excluding hostel and transport. "
-                        "Would you like to check your scholarship?")
+                text, price_card = fee_coordinator.standard_tuition(result)
                 async for ev in _say(text, message, session_id, conversation_id,
                                      [{"name": "calculate_fee", "status": "ok", "is_action": False}],
-                                     [{"type": "calculate_fee", "data": result}], plain=True, resume=False,
+                                     [price_card], plain=True, resume=False,
                                      sources=[{"document_id": fees.load_data()["policy_id"],
                                                "title": fees.load_data()["source"]}],
                                      suggestions=["Calculate my scholarship"], exact_chips=True):

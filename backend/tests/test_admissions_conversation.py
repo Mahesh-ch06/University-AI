@@ -59,7 +59,9 @@ async def test_exported_scholarship_journey(chat, style):
     result = await send(PHONE) if style == "typed" else await submit(chat, "phone", PHONE)
     assert (await chat.state())["meaningful_count"] == count
     quote = fees.calculate_fee("btech_cse", percent=96, board="state_board")
-    assert all(quote[k] in result["answer"] for k in
+    assert "Semester 1 tuition" in result["answer"] and "~~₹1,70,000~~" in result["answer"]
+    assert quote["per_semester_after_scholarship"] in result["answer"]
+    assert all(quote[k] not in result["answer"] for k in
                ("tuition_first_year", "saving_first_year", "tuition_first_year_after_scholarship"))
     assert "30%" in result["answer"] and "96%" in result["answer"]
     assert result["cards"][0]["type"] == "get_special_concessions"
@@ -75,12 +77,20 @@ async def test_exported_scholarship_journey(chat, style):
     summary = await send("No, I'll manage")
     card, = summary["cards"]
     data = card["data"]
-    assert card["type"] == "fee_summary" and data["special_consideration"]["status"] == "pending"
+    assert card["type"] == "fee_tuition" and data["special_consideration"]["status"] == "pending"
     assert data["tuition_after_merit"] == "₹2,38,000"
     assert data["payable_confirmed"] == quote["first_year_total_payable"] == "₹2,63,000"
     assert data["payable_after_approval"] == "₹2,13,000"
-    assert all(x in summary["answer"] for x in ("₹2,63,000", "₹50,000", "₹2,13,000", "pending"))
+    assert "Semester 1" in summary["answer"] and "₹1,19,000" in summary["answer"]
+    assert summary["answer"].count("₹") == 1
     assert len(data["semesters"]) == 2
+    schedule = await send(fee_journey.SCHEDULE_CHIP)
+    assert schedule["cards"][0]["type"] == "fee_schedule" and "₹2,63,000" in schedule["answer"]
+    full = await send(fee_journey.BREAKDOWN_CHIP)
+    assert full["cards"][0]["type"] == "fee_summary"
+    assert all(x in full["answer"] for x in ("₹2,63,000", "₹2,13,000", "pending"))
+    for turn in (schedule, full):
+        assert turn["cards"][0]["data"]["snapshot_id"] == data["snapshot_id"]
     explore = await send("Explore programs offered at SR University")
     assert explore["cards"][0]["type"] == "counsellor_choice"
     assert (await send(START[1]))["cards"][0]["type"] == "programme_catalogue"
@@ -98,14 +108,23 @@ async def test_direct_price_then_saved_phone(chat, question, key):
     expect_form(await chat(question, phone=False), "fee")
     result = await submit(chat, "phone", PHONE)
     assert (await chat.state())["meaningful_count"] == 1
+    details = not key
     if not key:
         assert result["cards"][0]["type"] == "counsellor_program_selection"
         result = await chat(CSE, phone=False, source="button")
         key = "btech_cse"
-    assert fees.calculate_fee(key)["tuition_first_year"] in result["answer"]
-    assert result["cards"][0]["type"] == "calculate_fee"
+    quote = fees.calculate_fee(key)
+    if details:
+        assert quote["tuition_first_year"] in result["answer"]
+        assert result["cards"][0]["type"] == "calculate_fee"
+    else:
+        assert quote["per_semester_after_scholarship"] in result["answer"] and result["answer"].count("₹") == 1
+        assert result["cards"][0]["type"] == "fee_tuition"
     again = await chat("What is the B.Tech CSE fee?", phone=False)
-    assert "₹3,40,000" in again["answer"] and all(c["type"] != details_forms.CONTACT_CARD for c in again["cards"])
+    assert "₹1,70,000" in again["answer"] and again["answer"].count("₹") == 1
+    assert all(c["type"] != details_forms.CONTACT_CARD for c in again["cards"])
+    explicit = await chat("B.Tech CSE fee structure", source="button", phone=False)
+    assert "₹3,40,000" in explicit["answer"] and explicit["cards"][0]["type"] == "calculate_fee"
 
 
 async def test_decline_and_resume_all_details_together(chat):
@@ -118,7 +137,7 @@ async def test_decline_and_resume_all_details_together(chat):
     assert (await chat.state())["pending_estimate"] == held
     expect_form(await chat(fee_journey.RESUME, phone=False, source="button"), "scholarship")
     result = await submit(chat, "phone", PHONE)
-    assert "₹2,38,000" in result["answer"] and not (await chat.state()).get("pending_estimate")
+    assert "₹1,19,000" in result["answer"] and not (await chat.state()).get("pending_estimate")
     duplicate = await chat("View my scholarship", phone=False, source="button", contact_action="phone_saved")
     assert not duplicate["cards"] and (await chat.state())["fee_eval"]["awaiting"] == "concession"
 
@@ -210,6 +229,26 @@ async def test_short_intake_name_resumes_proof_after_result(chat):
     assert state["proof"] == "ready" and state["awaiting"] == "hostel"
 
 
+@pytest.mark.parametrize("marks,expected,merit", [(850, "₹1,27,500", True), (580, "₹1,70,000", False)])
+async def test_ordinary_and_discounted_semester_one_tuition(chat, marks, expected, merit):
+    for msg in (*START, *ACADEMICS[:2], f"{marks} out of 1000", ACADEMICS[-1]):
+        result = await chat(msg, source="button")
+    answer = result["answer"]
+    assert expected in answer and "Semester 1 tuition" in answer
+    assert ("~~₹1,70,000~~" in answer) == merit
+    assert answer.count("₹") == (2 if merit else 1)
+    for msg in (BOTH, "Yes, I have them", "No hostel, I'm a day scholar", "No, I'll manage"):
+        done = await chat(msg, source="button")
+    card, = done["cards"]
+    assert card["type"] == "fee_tuition"
+    assert card["data"]["semester_tuition"]["confirmed"][0] == expected
+    assert (card["data"]["scholarship"]["status"] == "applied") == merit
+    assert "Semester 1" in done["answer"] and expected in done["answer"] and done["answer"].count("₹") == 1
+    if merit:
+        assert card["data"]["payable_confirmed"] == "₹2,80,000"
+        assert card["data"]["payable_after_approval"] == "₹2,30,000"
+
+
 async def test_interim_scholarship_never_reduces_confirmed_total(chat):
     for msg in (*START, ACADEMICS[0], "Intermediate 2nd Year (12th)", "450 out of 470", "MPC",
                 "None of these apply", "I already have accommodation", "I'll arrange my own transportation"):
@@ -217,7 +256,8 @@ async def test_interim_scholarship_never_reduces_confirmed_total(chat):
     data = done["cards"][0]["data"]
     assert data["scholarship"]["status"] == "estimated"
     assert data["payable_confirmed"] == fees.calculate_fee("btech_cse")["first_year_total_payable"]
-    assert data["payable_after_approval"] in done["answer"]
+    assert "₹1,70,000" in done["answer"] and done["answer"].count("₹") == 1
+    assert data["payable_after_approval"] not in done["answer"] and "~~" not in done["answer"]
 
 
 @pytest.mark.parametrize("input_text,step", [
@@ -239,7 +279,7 @@ async def test_provided_jee_rank_is_not_requested_twice(chat):
     assert (await chat.state())["pending_estimate"]["args"]["jee_rank"] == 2000
     result = await submit(chat, "phone", PHONE)
     quote = fees.calculate_fee("btech_cse", percent=96, board="state_board", jee_rank=2000)
-    assert quote["tuition_first_year_after_scholarship"] in result["answer"]
+    assert quote["per_semester_after_scholarship"] in result["answer"]
 
 
 @pytest.mark.parametrize("claim", ["Official source not available.", "Official data does not contain this information.",

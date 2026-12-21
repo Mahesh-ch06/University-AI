@@ -16,8 +16,9 @@ async def test_preview_then_earlier_stage_button_does_not_turn_into_final_marks(
         await chat(question, source="button")
     result = await chat("Just show the B.Tech Biotechnology fee", source="button")
     fee = fees.calculate_fee("btech_biotech")
-    assert fee["first_year_total_payable"] in result["answer"]
-    assert [c["type"] for c in result["cards"]] == ["calculate_fee"]
+    assert fee["per_semester_after_scholarship"] in result["answer"]
+    assert fee["first_year_total_payable"] not in result["answer"]
+    assert [c["type"] for c in result["cards"]] == ["fee_tuition"]
     assert not (await chat.state()).get("fee_intake")
     stage = await chat("Intermediate 1st Year (11th)", source="button")
     assert stage["cards"][0]["type"] == "counsellor_marks_input"

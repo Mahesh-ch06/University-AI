@@ -822,7 +822,7 @@ export function FeeTuitionCard({ card }: { card: any }) {
         )}
         {struck && <span className="sr-only">Your tuition: </span>}
         <span className="fp-stage-amount">{hero}</span>
-        <span className="fp-stage-unit">per semester</span>
+        <span className="fp-stage-unit">Semester 1 · Tuition only</span>
       </div>
 
       {included && (

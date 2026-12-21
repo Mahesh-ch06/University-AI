@@ -207,7 +207,8 @@ def test_counsellor_assessment_formatting_matches_conversation_fixes():
     text = agent.format_counsellor_assessment(fee_res, details)
     # v4.9.0: short. Headline (score -> slab), one tuition line, one eligibility line; figures in the fee card.
     assert "**85%** (850/1000)" in text and "1000.0" not in text
-    assert "**25% scholarship**" in text and "₹2,55,000/year" in text and "₹3,40,000" in text
+    assert "**25% scholarship**" in text and "~~₹1,70,000~~ **₹1,27,500**" in text
+    assert "₹2,55,000" not in text and "₹3,40,000" not in text
     assert "Great performance" not in text and "###" not in text and "Note" not in text
     assert len(text.split()) <= 60
 

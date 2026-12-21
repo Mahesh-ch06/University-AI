@@ -216,10 +216,11 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
   };
 
   return (
-    <section className="chat-lead-form card-animate" aria-label={mode === "name" ? "Your name" : "Student details"}>
+    <section className={mode === "name" ? "chat-lead-form chat-lead-name" : "chat-lead-form card-animate"}
+             aria-label={mode === "name" ? "Your name" : "Student details"}>
       {step === 1 ? (
         <form onSubmit={handleStep1Submit} className="chat-lead-step">
-          <div className="chat-lead-form-heading">
+          <div className="chat-lead-form-heading" aria-live="polite">
             <span className="chat-lead-form-icon" aria-hidden="true">
               <UserIcon size={20} color="#0055a4" />
             </span>
@@ -229,7 +230,7 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
           </div>
 
           <label>
-            {t("followup.name")}
+            <span className={mode === "name" ? "sr-only" : undefined}>{t("followup.name")}</span>
             <input
               ref={nameInputRef}
               type="text"

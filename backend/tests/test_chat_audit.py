@@ -60,9 +60,10 @@ async def test_raw_score_before_board_reaches_fee_card(chat, score, pct, merit, 
     for label in ("None of these apply", "No hostel, I'm a day scholar", "No, I'll manage"):
         result = await chat(label, source="button")
     summary, = result["cards"]
-    assert summary["type"] == "fee_summary"
+    assert summary["type"] == "fee_tuition"
     assert summary["data"]["semester_tuition"]["confirmed"] == [f"₹{tuition}"] * 2
-    assert summary["data"]["payable_confirmed"] in result["answer"]
+    assert f"₹{tuition}" in result["answer"] and "Semester 1" in result["answer"]
+    assert summary["data"]["payable_confirmed"] not in result["answer"]
     assert f"{merit}%" in summary["data"]["category"]
     saved = (await chat.state())["applicant_details"]
     assert saved["max_marks"] == 1000 and saved["percent"] == pct

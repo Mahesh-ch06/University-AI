@@ -186,6 +186,26 @@ def scholarship_request(message: str, *, phone_saved: bool = False) -> bool:
         r"\d\s*%|\d\s*(?:/|out of)\s*\d|\d+\s*(?:marks|percentile|rank)\b", text, re.I))
 
 
+def wants_fee_structure(message: str) -> bool:
+    """Keep a deliberate annual or full-structure lookup distinct from a plain course price."""
+    return bool(re.search(r"\b(?:annual(?:ly)?|year(?:ly)?|full|complete|detailed|structure|break[ -]?up)\b"
+                          r"|वार्षिक|सालाना|వార్షిక|సంవత్సర|ஆண்டு", message, re.I))
+
+
+def standard_tuition(quote: dict) -> tuple[str, dict]:
+    """A standalone standard price. Leave any personal scholarship calculation untouched."""
+    key = quote["program_key"]
+    amount = quote["per_semester_after_scholarship"]
+    data = {
+        "program_key": key, "program": fees.short_name(key), "academic_year": quote["academic_year"],
+        "semester_tuition": {"standard": amount, "confirmed": [amount]},
+        "scholarship": {"status": "not_evaluated"},
+    }
+    data["snapshot_id"] = fee_journey.snapshot_id(data)
+    text = f"**{data['program']} · {data['academic_year']}**\n\nSemester 1 tuition is **{amount}** before scholarships."
+    return text, fee_journey.stage_card(data, 1)
+
+
 def direct_tuition(message: str) -> bool:
     """A direct course price should never restart a student's saved scholarship journey."""
     return (bool(re.search(r"\b(?:fees?|feez|fess|tuition|costs?|price)\b|फीस|शुल्क|ఫీజు|கட்டண", message, re.I))

@@ -101,7 +101,7 @@ async def test_explicit_standard_lookup_and_correction(monkeypatch):
     recorder = Recorder([_text("Standard tuition is ₹3,40,000 per year.")])
     done = [e async for e in agent.run_agent("Standard CSE fees", sid, "c", source="typed",
                                              client=recorder, require_contact_details=True)][-1]
-    assert "₹3,40,000" in done["answer"]
+    assert "₹1,70,000" in done["answer"] and "₹3,40,000" not in done["answer"]
     assert all(c["type"] != details_forms.CONTACT_CARD for c in done["cards"])
     assert (await memory.get_profile(sid))["percent"] == 92
     assert not recorder.prompts and "₹2,38,000" not in done["answer"]

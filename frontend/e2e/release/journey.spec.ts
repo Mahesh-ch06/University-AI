@@ -38,7 +38,7 @@ async function tap(page: Page, label: string | RegExp) {
   await page.getByRole("button", { name: label }).filter({ visible: true }).last().click();
 }
 
-async function scholarshipSteps(page: Page, number: string, formOnly: boolean) {
+async function scholarshipSteps(page: Page, number: string, formOnly: boolean, marks = "960") {
   await tap(page, /Calculate My Scholarship/i);
   await tap(page, "Undergraduate (UG)");
   const programmes = page.locator(".counsellor-program-card").last();
@@ -46,14 +46,14 @@ async function scholarshipSteps(page: Page, number: string, formOnly: boolean) {
   await programmes.getByRole("button", {name: /Computer Science.*CSE/}).first().click();
   const intro = page.getByRole("region", {name: "Your name"});
   const gate = page.getByRole("region", {name: "Student details"});
-  await expect(intro).toBeVisible();
+  await expect(intro.getByLabel("Your name")).toBeInViewport();
   await expect(gate).toHaveCount(0);
   await intro.getByLabel("Your name").fill("Asha");
   await intro.getByRole("button", {name: "Save name"}).click();
   await tap(page, /Telangana Intermediate \(TSBIE\)/);
   await tap(page, /Completed Intermediate/);
   if (formOnly) {
-    await page.locator(".cm-marks-fixed-input").last().fill("960");
+    await page.locator(".cm-marks-fixed-input").last().fill(marks);
     await page.locator(".cm-marks-submit").last().click();
   } else {
     await say(page, "12th 92%");
@@ -65,8 +65,32 @@ async function scholarshipSteps(page: Page, number: string, formOnly: boolean) {
   await expect(page.locator("body")).not.toContainText("₹3,40,000");
   await gate.getByLabel("Mobile number").fill(number);
   await gate.getByRole("button", {name: /View My Scholarship/}).click();
-  await expect(page.getByText(/30% (merit )?scholarship/i).last()).toBeVisible();
   await expect(page.locator(".fp-concessions").last()).toBeVisible();
+  const assessment = page.locator(".message-bubble-row.assistant").last();
+  await expect(assessment).toContainText("Semester 1 tuition");
+  await expect(assessment).not.toContainText(/Annual tuition|₹3,40,000|₹2,38,000|₹2,55,000/);
+  if (marks === "580") {
+    await expect(assessment).toContainText("₹1,70,000");
+    await expect(assessment.locator("del")).toHaveCount(0);
+  } else {
+    await expect(assessment).toContainText(marks === "850" ? "25%" : "30%");
+    await expect(assessment.locator("del")).toHaveText("₹1,70,000");
+    await expect(assessment).toContainText(marks === "850" ? "₹1,27,500" : engine.by_hostel.none.per_semester_after_scholarship);
+  }
+}
+
+async function expectTuitionOnly(page: Page, amount: string) {
+  const tuition = page.locator(".fp-stage--tuition").last();
+  await expect(tuition.locator(".fp-stage-amount")).toHaveText(amount);
+  await expect(tuition).toContainText("Semester 1 · Tuition only");
+  const strike = tuition.locator("s");
+  if (amount === "₹1,70,000") await expect(strike).toHaveCount(0);
+  else await expect(strike).toHaveText("₹1,70,000");
+  const answer = page.locator(".message-bubble-row.assistant").last();
+  await expect(answer).not.toContainText(/first.year|Semester 2|Examination fee|Enrolment fee|₹50,000|₹2,\d\d,000/i);
+  await expect(page.locator(".fp-stage--schedule, .fp-table")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Share this fee card as an image" })).toHaveCount(0);
+  return tuition;
 }
 
 test("12th 92% -> scholarship -> hostel -> share -> reopen: the engine's amounts everywhere", async ({ page }) => {
@@ -96,11 +120,7 @@ test("12th 92% -> scholarship -> hostel -> share -> reopen: the engine's amounts
   await tap(page, /None of these apply/);
   await tap(page, /day scholar/i);
   await tap(page, /manage|arrange my own/i);
-  const breakdown = page.locator(".fp-card").last();
-  await expect(breakdown).toContainText(DAY);
-  await expect(breakdown).toContainText(SEM1);
-  await expect(breakdown).toContainText(SEM2);
-  await expect(breakdown).not.toContainText(/After pending approvals/);
+  await expectTuitionOnly(page, engine.by_hostel.none.per_semester_after_scholarship);
   await tap(page, "View payment schedule");
   // stage 2 (same estimate): Semester 1 + Semester 2 = the day scholar's first-year total, answer and card
   await expect(page.getByText(SEM1).last()).toBeVisible();
@@ -109,6 +129,11 @@ test("12th 92% -> scholarship -> hostel -> share -> reopen: the engine's amounts
   await expect(page.getByText(/Outdated estimate/)).toHaveCount(0);      // stage 1 of the same estimate is not outdated
   await tap(page, "View complete fee breakdown");
   // stage 3: the complete breakdown card
+  const breakdown = page.locator(".fp-card").last();
+  await expect(breakdown).toContainText(DAY);
+  await expect(breakdown).toContainText(SEM1);
+  await expect(breakdown).toContainText(SEM2);
+  await expect(breakdown).not.toContainText(/After pending approvals/);
   await expect(page.getByRole("button", { name: "Share this fee card as an image" }).last()).toBeVisible();
 
   await tap(page, "Add hostel to my fee");
@@ -134,6 +159,58 @@ test("12th 92% -> scholarship -> hostel -> share -> reopen: the engine's amounts
   await expect(page.getByText(HOSTEL).first()).toBeVisible();
   await expect(page.getByText(/Added the Non-AC, 4-sharing hostel room/).first()).toBeVisible();
 });
+
+for (const [marks, amount] of [["850", "₹1,27,500"], ["580", "₹1,70,000"]]) {
+  test(`CSE with ${marks}/1000 opens at Semester 1 tuition only`, async ({page}) => {
+    await page.setViewportSize({width: 360, height: 680});
+    await page.goto("/?mode=widget");
+    await scholarshipSteps(page, "9000012360", true, marks);
+    if (marks === "850") {
+      const picker = page.locator(".fp-concessions").last();
+      await picker.getByRole("button", {name: /Family link to SRU/}).click();
+      await picker.getByRole("checkbox", {name: /Children of regular SR University employees/}).click();
+      await picker.getByRole("button", {name: /Sports or NCC/}).click();
+      await picker.getByRole("checkbox", {name: /International-level sports achievers/}).click();
+      await tap(page, /Check my fee with 2 selected/);
+      await tap(page, /Yes, I have/);
+    } else {
+      await tap(page, /None of these apply/);
+    }
+    await tap(page, /day scholar/i);
+    await tap(page, /manage|arrange my own/i);
+    await expectTuitionOnly(page, amount);
+  });
+}
+
+for (const mode of ["/?mode=widget", "/"]) {
+  test(`the second reply keeps the name request on screen for ${mode}`, async ({ page }) => {
+    await page.setViewportSize({width: 360, height: 630});
+    await page.goto(mode);
+    const intro = page.getByRole("region", {name: "Your name"});
+    await say(page, "Hi");
+    await expect(page.getByRole("button", {name: "Placements at SRU"}).last()).toBeVisible();
+    await expect(intro).toHaveCount(0);
+    if (mode === "/") await tap(page, "Placements at SRU");
+    else await say(page, "CSE placements");
+    await expect(page.locator(".message-bubble-row.assistant").last()).toContainText("₹51 LPA");
+    await expect(intro.getByLabel("Your name")).toBeInViewport({ratio: 0.95});
+    await expect(intro.getByRole("button", { name: "Not now" })).toBeInViewport();
+    await expect(page.getByRole("region", {name: "Student details"})).toHaveCount(0);
+    if (mode === "/") {
+      await intro.getByRole("button", {name: "Not now"}).click();
+      await expect(page.getByText(/Let’s continue/).last()).toBeVisible();
+    } else {
+      await page.reload();
+      await expect(intro.getByLabel("Your name")).toBeInViewport();
+      await intro.getByLabel("Your name").fill("Asha");
+      await intro.getByRole("button", {name: "Save name"}).click();
+      await expect(page.getByText(/Nice to meet you, Asha/)).toBeVisible();
+    }
+    await say(page, "Placement training");
+    await expect(page.locator(".message-bubble-row.assistant").last()).toContainText("CSSP");
+    await expect(intro).toHaveCount(0);
+  });
+}
 
 test("a placement overview and a focused answer survive reopening the chat", async ({page}) => {
   await page.setViewportSize({width: 360, height: 800});
@@ -444,11 +521,8 @@ test.describe("touchscreen fee estimates", () => {
       await page.getByRole("button", {name: /No hostel, I'm a day scholar/}).last().tap();
       await expect(page.getByText(/fee will be confirmed at the time of admission/).last()).toBeVisible();
       await page.getByRole("button", {name: "Yes, I'll use the bus"}).last().tap();
-      const firstYear = page.locator(".fp-card").last();
-      await expect(firstYear).toContainText(DAY);
-      await expect(firstYear).toContainText("₹2,13,000");
-      await expect(firstYear).toContainText(/pending/i);
-      await expect(firstYear).toContainText(/route/i);
+      const tuition = await expectTuitionOnly(page, engine.by_hostel.none.per_semester_after_scholarship);
+      await expect(tuition).toContainText(/pending/i);
       await tap(page, "View payment schedule");
       const schedule = page.locator(".fp-stage--schedule").last();
       await expect(schedule).toContainText(DAY);
@@ -457,6 +531,9 @@ test.describe("touchscreen fee estimates", () => {
       const share = page.getByRole("button", {name:"Share this fee card as an image"}).last();
       await expect(share).toBeVisible();
       const card = page.locator(".fp-card").last();
+      await expect(card).toContainText(DAY);
+      await expect(card).toContainText("₹2,13,000");
+      await expect(card).toContainText(/pending/i);
       await expect(card).toContainText(/Examination fee/i);
       await expect(card.locator(".fp-table tbody tr").filter({hasText:/Examination fee/i}).locator(".fp-note")).toHaveText(["Semester 1", "Semester 2"]);
       await expect(card).toContainText(/route/i);
@@ -464,7 +541,7 @@ test.describe("touchscreen fee estimates", () => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
         Array.from(document.querySelectorAll(".fp-card")).every(card => card.scrollWidth <= card.clientWidth + 1))).toBe(true);
       if (process.env.FEE_STAGE_SHOTS) {
-        await firstYear.screenshot({path: `${process.env.FEE_STAGE_SHOTS}/actual-tuition-${width}.png`});
+        await tuition.screenshot({path: `${process.env.FEE_STAGE_SHOTS}/actual-tuition-${width}.png`});
         await schedule.screenshot({path: `${process.env.FEE_STAGE_SHOTS}/actual-schedule-${width}.png`});
         await card.screenshot({path: `${process.env.FEE_STAGE_SHOTS}/actual-breakdown-${width}.png`});
       }
@@ -486,13 +563,16 @@ test("a first-turn price waits for a phone, resumes after declining, then reques
   await expect(page.locator("body")).not.toContainText("₹3,40,000");
   await phone.getByLabel("Mobile number").fill("9000012357");
   await phone.getByRole("button", {name: "View Fee Details"}).click();
-  await expect(page.getByText("₹3,40,000", {exact: false}).first()).toBeVisible();
+  await expectTuitionOnly(page, "₹1,70,000");
+  await expect(page.locator("body")).not.toContainText("₹3,40,000");
   await expect(phone).toHaveCount(0);
   await expect(intro).toBeVisible();
   await intro.getByLabel("Your name").fill("Asha");
   await intro.getByRole("button", {name: "Save name"}).click();
   await expect(page.getByText(/Nice to meet you, Asha/)).toBeVisible();
   await say(page, "How much does MBA cost?");
+  await expect(page.locator(".message-bubble-row.assistant").last()).toContainText("Semester 1 tuition");
+  await say(page, "What is the annual MBA tuition fee?");
   await expect(page.locator(".message-bubble-row.assistant").last()).toContainText("Annual tuition");
   await expect(phone).toHaveCount(0);
   await expect(intro).toHaveCount(0);
@@ -515,6 +595,7 @@ test("a held estimate survives a reload, a skipped mobile form and a topic chang
   await gate.getByLabel("Mobile number").fill("9000012358");
   await gate.getByRole("button", {name: "View My Scholarship"}).click();
   await expect(page.locator(".fp-concessions")).toBeVisible();
-  await expect(page.getByText("₹2,38,000", {exact: false}).first()).toBeVisible();
+  await expect(page.getByText("₹1,19,000", {exact: false}).first()).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("₹2,38,000");
   await expect(gate).toHaveCount(0);
 });

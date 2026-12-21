@@ -27,6 +27,7 @@ import json
 import re
 
 from . import config, fee_intake, fee_plan, fees
+from .counsellor_format import semester_tuition_line
 
 KEY = "fee_eval"
 
@@ -301,18 +302,18 @@ def marks_update_text(state: dict, profile: dict, seed: str = "") -> str:
         return ""
     short = fees.short_name(key)
     pct = int(fee.get("scholarship_percent") or 0)
+    projected = bool(profile.get("is_projected"))
     if pct <= 0:
-        std = fee.get('tuition_first_year')
-        return _pick([f"With your marks there's no merit scholarship slab on **{short}**, so the standard tuition "
-                      f"of **{std}/year** applies.",
-                      f"These marks don't reach a merit scholarship slab on **{short}**: the tuition is the standard "
-                      f"**{std}/year**.",
-                      f"On **{short}**, your marks are below the scholarship slabs, so the standard tuition of "
-                      f"**{std}/year** applies."], seed + short)
-    after = fee.get('tuition_first_year_after_scholarship') or fee.get('tuition_first_year')
-    return _pick([f"With your marks, your scholarship on **{short}** is **{pct}%**: tuition comes to **{after}/year**.",
-                  f"That gives you a **{pct}%** scholarship on **{short}**, so tuition is **{after}/year**.",
-                  f"Your marks qualify for **{pct}%** off on **{short}**: **{after}/year** in tuition."], seed + short)
+        lead = f"The standard tuition applies for **{short}**."
+    elif projected:
+        lead = f"Your estimated scholarship for **{short}** is **{pct}%**, pending your final marksheet."
+    else:
+        lead = _pick([f"Your marks qualify for a **{pct}%** scholarship on **{short}**.",
+                      f"For **{short}**, your merit scholarship is **{pct}%**."], seed + short)
+    # A finished estimate already includes the recalculated tuition card.
+    if state.get("final_shown"):
+        return lead
+    return lead + "\n\n" + semester_tuition_line(fee, projected=projected)
 
 
 def _selected_concessions(state: dict | None) -> list[dict]:
@@ -607,7 +608,8 @@ def next_step(state: dict, profile: dict, lead: str = "", seed: str = "") -> dic
         return _ask(state, "transport",
                     lead + "Would you like to use the university bus? " + fees.transport_fee_notice(),
                     ["Yes, I'll use the bus", "No, I'll manage"])
-    return final(state, profile, lead, stage=3 if state.get("guided_summary") else None)
+    # Guided controls affect the intake, never the student's choice of fee details.
+    return final(state, profile, lead)
 
 
 def hostel_step(state: dict, lead: str = "", seed: str = "") -> dict:
@@ -715,13 +717,12 @@ def final(state: dict, profile: dict, lead: str = "", stage: int | None = None) 
         return {"kind": "final", "text": f"{lead_text}{head[:-1]}: {total}.", "chips": [BREAKDOWN_CHIP, LOAN_CHIP],
                 "cards": [stage_card(data, 2)], "state": state}
     state["fee_stage_shown"] = max(int(state.get("fee_stage_shown") or 0), 1)
-    head = "Here's your updated tuition fee" if updated else "Here's your personalised tuition fee"
-    per_sem = (data.get("semester_tuition") or {}).get("confirmed") or [None]
-    text = lead_text + (f"{head}: **{per_sem[0]}** per semester" if per_sem[0] else head)
+    head = "Your updated tuition fee for Semester 1" if updated else "Your Semester 1 tuition"
+    text = lead_text + f"{head} is **{data['semester_tuition']['confirmed'][0]}**"
     sch = data["scholarship"]
     pct_txt = (sch.get("label") or "").split(" ")[0]
     if sch["status"] == "applied":
-        text += f", after your {pct_txt} scholarship."
+        text += f" after your {pct_txt} scholarship."
     elif sch["status"] == "estimated":
         text += (f". Your {pct_txt} scholarship is an estimate until your final marksheet, so it isn't deducted "
                  "here yet.")
