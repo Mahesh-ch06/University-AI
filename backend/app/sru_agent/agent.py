@@ -3720,6 +3720,10 @@ async def _run_turn(
         )
     if overview:
         structured = guide = None
+        if overview.campus_only and source == "button" and not overview.repeat:
+            carousel = campus_life.event_cards([e["id"] for e in campus_life.events()[:6]])
+            if carousel:
+                cards.append(carousel)
     model_first = structured is None
     scoped_query = turn.search(lingo_normalize.understood(message))
     issue = guidance.concern(scoped_query)
@@ -3810,7 +3814,7 @@ async def _run_turn(
         intake_decision, is_other_fee_inquiry, early_details = None, False, {}
         active_topic = conv_state.get("active_topic")
         active_program = conv_state.get("active_program")
-        current_topic = "about" if overview else guide.topic if guide else followups.topic_of(message, None, active_topic=active_topic)
+        current_topic = overview.topic if overview else guide.topic if guide else followups.topic_of(message, None, active_topic=active_topic)
         if current_topic and current_topic != "default" and current_topic != active_topic:
             active_topic = current_topic
             await set_state(active_topic=active_topic)
@@ -5594,7 +5598,8 @@ async def _run_turn(
     from app.services.rag_service import determine_about_sru_angle, is_about_sru_query
     about_sru_angle = (
         determine_about_sru_angle("\n".join(f"{h.get('role')}: {h.get('text', '')}" for h in history), message)
-        if not overview and is_about_sru_query(message) else None)
+        if not overview and is_about_sru_query(message)
+        and not re.search(r"\b(?:campus|student life|clubs?|fests?|sports?|hostels?)\b", message, re.I) else None)
 
     pending = conv_state.get("pending_action")
     if pending and not action:
@@ -5640,11 +5645,11 @@ async def _run_turn(
 
     async def recover_overview(reason):
         text, sources = overview.recovery()
-        await set_state(facts_shown=overview.remember(conv_state, sources), active_topic="about")
+        await set_state(facts_shown=overview.remember(conv_state, sources), active_topic=overview.topic)
         turn_telemetry.fallback_decision = True
         turn_telemetry.fallback_reason = reason
         async for event in _say(text, message, session_id, conversation_id, profile=profile, plain=True,
-                                suggestions=overview.chips(text), sources=sources, telemetry=turn_telemetry):
+                                suggestions=overview.chips(text), cards=cards, sources=sources, telemetry=turn_telemetry):
             yield event
 
     if overview and client is None and get_client is _DEFAULT_GET_CLIENT and not _use_model():
@@ -6719,7 +6724,7 @@ async def _run_turn(
             "last_tools": [t.get("name") for t in used if t.get("name") and not t.get("is_action")][:3],
         }
         if overview and not cite.get("contradicted"):
-            updated_topic = "about"
+            updated_topic = overview.topic
             state_tail["facts_shown"] = overview.remember(conv_state, sources)
         if updated_topic and updated_topic != "default":
             state_tail["active_topic"] = updated_topic

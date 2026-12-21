@@ -441,7 +441,7 @@ _FOOD_TEXT = (
     "Would you like to know about hostel life or the hostel fees?")
 _HOSTEL_LIFE_TEXT = (
     "Hostel life at SR University:\n\n"
-    "• **Rooms:** AC and non-AC, 3- or 4-sharing, with modern furniture, study desks and high-speed internet; "
+    "• **Rooms:** AC and non-AC options with study desks and high-speed internet, with "
     "separate hostels for boys and girls\n"
     "• **Food:** 4 meals a day in the 4,000-seat dining hall\n"
     "• **Everyday comforts:** laundry and housekeeping, RO drinking water on every floor, hot water 7–9 AM and "
@@ -499,7 +499,7 @@ _EVALUATIVE = re.compile(r"\b(good|bad|nice|great|ok|okay|fine|quality|tasty|hyg
 _LEADS = {
     "food": "Students eat well at SRU: the food is healthy, hygienic and nutritious, with plenty of choice.\n\n",
     "hostel_life": "SRU's hostels are comfortable, safe and lively, a real home away from home.\n\n",
-    "campus_life": "Not boring at all! ",
+    "campus_life": "That depends on what you enjoy. ",
 }
 
 
@@ -647,15 +647,12 @@ def _answer(key: str, message: str = "", interest: str | None = None) -> Answer:
         return Answer(_WELLNESS_TEXT, ["Hostel life", "Campus life"], [], [], video_query="")
     # campus life
     ev_names = ", ".join(_short(e) for e in events()[:4]) or "cultural, technical and sports events"
-    text = ("Campus life at SR University is full and friendly:\n\n"
-            f"• **Events:** 50+ a year, like {ev_names}\n"
-            "• **Clubs:** 39, from Google Developers and AI & ML to Dance, Drama and music\n"
-            "• **Sports:** an indoor and outdoor sports complex and an Olympic-standard gym\n"
-            "• **Innovation:** the SRiX incubator, with 171+ startups and maker spaces\n"
-            "• **Living:** a 170+ acre green campus and hostels with a 4,000-seat dining hall\n"
-            "• **Support:** 24/7 medical help and counsellors\n\n"
-            "There's a lot to discover when you join. What would you like to explore: events, clubs, hostel life "
-            "or sports?")
+    text = (f"SRU’s green campus in Warangal spans **170+ acres**. Students can choose from "
+            f"**{CLUBS_TOTAL} clubs**, including Coding, Dance and Sangeetam.\n\n"
+            f"- SRU hosts **50+ events a year**, including {ev_names}.\n"
+            "- You can play cricket or badminton, try table tennis or use the gym.\n"
+            "- Hostels offer Wi-Fi, study desks and four meals a day.\n\n"
+            "What would you like to discover when you join?")
     return Answer(text, ["Events", "Clubs", "Hostel life", "Sports"], list(evs)[:6])
 
 

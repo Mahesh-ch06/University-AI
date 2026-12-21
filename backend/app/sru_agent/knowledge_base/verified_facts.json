@@ -1,7 +1,7 @@
 {
-  "version": "2027-28.9",
+  "version": "2027-28.10",
   "academic_year": "2027-28",
-  "last_updated": "2026-12-20T15:00:00Z",
+  "last_updated": "2026-12-21T15:00:00Z",
   "facts": [
     {
       "fact_id": "fact.rankings.the_2027_research",
@@ -12,7 +12,7 @@
       "verification_status": "verified",
       "valid_from": "2025-10-01",
       "valid_until": "2027-10-31",
-      "last_audited": "2026-11-23",
+      "last_audited": "2026-12-21",
       "metadata": {
         "the_rank_private_india": 7,
         "the_rank_research_quality": 6,
@@ -32,7 +32,7 @@
         "aspect": "rankings",
         "priority": 9,
         "legacy_id_note": "Research Quality edition: the presentation labels it 2026, handbook 14 labels it 2027; the year is therefore not stated in answers.",
-        "overview": "Times Higher Education places SRU sixth in India for Research Quality."
+        "overview": "In the Times Higher Education World University Rankings 2027, SRU placed in the 801–1000 band globally and 7th among private universities in India."
       }
     },
     {
@@ -115,7 +115,7 @@
       "verification_status": "verified",
       "valid_from": "2026-11-01",
       "valid_until": "2027-11-01",
-      "last_audited": "2026-12-15",
+      "last_audited": "2026-12-21",
       "metadata": {
         "qs_private_rank_india": 19,
         "qs_asia_band": "701-710",
@@ -141,7 +141,7 @@
         "reported_claims": [
           "ahead of nearly 60% of ranked Asian institutions (Chancellor, Telangana Today) - not used in answers"
         ],
-        "overview": "SRU entered the QS Asia University Rankings 2027 in the 701–710 band."
+        "overview": "SRU debuted in the **701–710 band** in QS Asia 2027, ranking 19th among State Private Universities in India."
       }
     },
     {
@@ -289,7 +289,7 @@
       "verification_status": "verified",
       "valid_from": "2026-04-01",
       "valid_until": "2027-03-31",
-      "last_audited": "2026-11-22",
+      "last_audited": "2026-12-21",
       "metadata": {
         "startups_count": 171,
         "funding_cr": 76,
@@ -308,7 +308,7 @@
         ],
         "aspect": "innovation",
         "priority": 8,
-        "overview": "SR Innovation Exchange (SRiX) gives student founders access to maker spaces and a 3D prototyping facility."
+        "overview": "At **SRiX**, an incubator with 171+ startups, you can use maker spaces and 3D prototyping facilities to test an idea."
       }
     },
     {
@@ -517,7 +517,7 @@
     {
       "fact_id": "fact.about.youngest_ranked",
       "category": "about",
-      "statement": "SR University describes itself as India's youngest university to achieve national and global rankings and accreditation, and the only private university in Telangana with such ranks.",
+      "statement": "SR Engineering College opened in 2002 and became SR University in May 2020. SRU describes itself as one of the youngest universities in India to earn national and global rankings.",
       "source": "SR University admissions presentation, 30 Oct 2026 (data/handbook/10_admissions_presentation_oct2026.md); handbook 01_campus_life_and_facilities.md",
       "verification_status": "university_reported",
       "valid_from": "2026-10-30",
@@ -536,10 +536,11 @@
           "national"
         ],
         "aspect": "about",
-        "priority": 6
+        "priority": 6,
+        "overview": "SRU became a university in **2020**, building on SR Engineering College, which opened in 2002."
       },
       "academic_year": "2027-28",
-      "last_audited": "2026-11-23"
+      "last_audited": "2026-12-21"
     },
     {
       "fact_id": "fact.research.publications_patents",
@@ -567,10 +568,10 @@
           "8,900+ publications (draft) -> 9,300+ (official handbook)",
           "2,900+ patents (one line) -> 2,700+ (news + handbook 12)"
         ],
-        "overview": "SRU faculty and students have published at least 9,300 research papers in international journals."
+        "overview": "SRU reports **9,300+ research papers** in international journals and **2,700+ patent applications** filed."
       },
       "academic_year": "2027-28",
-      "last_audited": "2026-11-23"
+      "last_audited": "2026-12-21"
     },
     {
       "fact_id": "fact.rankings.sustainability",
@@ -690,8 +691,8 @@
     {
       "fact_id": "fact.campus.life",
       "category": "campus_life",
-      "statement": "SR University has a 170+ acre green residential campus in Warangal with 39 student clubs (including the Google Developers Club and the Startup & Innovation Club), sports facilities, hostels, and 50+ events a year such as the Sparkrill cultural fest, Lumina (the hostellers' Hostel Night), Navadhara and the PRAGATHI project expo.",
-      "source": "sru.edu.in Clubs & Organisations, Events and Campus Life pages (Nov 2026); SR University admissions presentation, 30 Oct 2026; official SR University YouTube channel; approved by the admissions team 24 Nov 2026",
+      "statement": "SR University has a 170+ acre green residential campus in Warangal with 39 student clubs (including the Google Developers Club, the Coding Club, the Dance Club and the Startup & Innovation Club), sports facilities, hostels, and 50+ events a year such as the Sparkrill cultural fest, Lumina (the hostellers' Hostel Night), Navadhara and the PRAGATHI project expo.",
+      "source": "sru.edu.in Clubs & Organisations, Events and Campus Life pages (Nov 2026); SR University admissions presentation, 30 Oct 2026; official SR University YouTube channel; approved by the admissions team 24 Nov 2026 (handbooks 01 and 15)",
       "verification_status": "verified",
       "valid_from": "2026-06-01",
       "valid_until": "2027-10-31",
@@ -718,10 +719,93 @@
         ],
         "aspect": "campus",
         "priority": 6,
-        "overview": "SRU’s Warangal campus has 39 student clubs, including the Google Developers Club, and hosts events such as Sparkrill."
+        "overview": "SRU’s green campus in Warangal spans **170+ acres**. Choose from **39 student clubs**, including Coding and Dance, and **50+ events a year** such as Sparkrill."
       },
       "academic_year": "2027-28",
-      "last_audited": "2026-11-24"
+      "last_audited": "2026-12-21"
+    },
+    {
+      "fact_id": "fact.campus.schedule",
+      "category": "campus_life",
+      "statement": "The regular UG and PG class hours are 9:00 AM to 5:00 PM Monday to Friday. The central cafeteria opens at 8:30 AM and closes at 6:00 PM. Food kiosks open at 9:00 AM and close at 7:00 PM.",
+      "source": "SRU handbook 01_campus_life_and_facilities.md, section 2",
+      "verification_status": "verified",
+      "valid_from": "2026-12-21",
+      "valid_until": "2027-10-31",
+      "metadata": {
+        "aspect": "campus",
+        "priority": 2,
+        "tags": [
+          "class timings",
+          "typical day",
+          "class hours",
+          "kiosks",
+          "cafeteria"
+        ],
+        "short": "Regular UG and PG class hours are **9:00 AM to 5:00 PM**, Monday to Friday.",
+        "overview": "Regular UG and PG classes run between **9:00 AM and 5:00 PM** on weekdays."
+      },
+      "academic_year": "2027-28",
+      "last_audited": "2026-12-21"
+    },
+    {
+      "fact_id": "fact.campus.everyday",
+      "category": "campus_life",
+      "academic_year": "2027-28",
+      "statement": "SRU provides campus Wi-Fi in academic blocks, labs, the library and hostels. The central library has a reading hall. Hostels have study desks and separate accommodation for boys and girls. Residents get four meals a day in a 4,000-seat dining hall. The campus has a central cafeteria and food kiosks.",
+      "source": "SRU handbooks 01_campus_life_and_facilities.md and 15_events_clubs_and_student_life_nov2026.md",
+      "verification_status": "verified",
+      "valid_from": "2026-12-21",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-12-21",
+      "metadata": {
+        "short": "You can study in the library reading hall or use Wi-Fi in the labs and hostels. Hostel residents get four meals a day.",
+        "aspect": "campus",
+        "priority": 3,
+        "tags": [
+          "dining",
+          "living",
+          "wi-fi",
+          "wifi",
+          "cafeteria",
+          "meals",
+          "library",
+          "reading hall",
+          "amenities"
+        ],
+        "overview": "You can study in the library reading hall or use Wi-Fi in the labs and hostels. Hostel residents get four meals a day."
+      }
+    },
+    {
+      "fact_id": "fact.campus.sports",
+      "category": "campus_life",
+      "academic_year": "2027-28",
+      "statement": "Students can play cricket, football, basketball, volleyball, kabaddi, badminton and tennis at SRU. Indoor options include table tennis, chess, carrom and a gym. The badminton court is beside the SRiX Block. The gym is behind Block-1.",
+      "source": "SRU handbooks 01_campus_life_and_facilities.md and 15_events_clubs_and_student_life_nov2026.md",
+      "verification_status": "verified",
+      "valid_from": "2026-12-21",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-12-21",
+      "metadata": {
+        "short": "For sports, try the badminton court beside the SRiX Block, the gym behind Block-1 or indoor table tennis.",
+        "aspect": "campus",
+        "priority": 3,
+        "tags": [
+          "sports",
+          "fitness",
+          "badminton",
+          "tennis",
+          "cricket",
+          "gym",
+          "basketball",
+          "football",
+          "volleyball",
+          "kabaddi",
+          "indoor",
+          "outdoor"
+        ],
+        "overview": "For sports, try the badminton court beside the SRiX Block, the gym behind Block-1 or indoor table tennis."
+      }
     },
     {
       "fact_id": "fact.academics.industry_curriculum",
@@ -773,16 +857,32 @@
           "fee"
         ],
         "aspect": "scholarships",
-        "priority": 6
+        "priority": 6,
+        "overview": "Eligible students can apply for merit scholarships based on board marks or entrance exam results."
       },
       "academic_year": "2027-28",
-      "last_audited": "2026-12-12"
+      "last_audited": "2026-12-21"
+    },
+    {
+      "fact_id": "fact.placements.reported_campus_rate",
+      "category": "placements",
+      "academic_year": "2027-28",
+      "statement": "SRU reports 95% campus placements on its admissions page. The page gives no breakdown by batch or explanation of which students were counted. This is a university-wide headline, not a branch result, audited rate or guarantee.",
+      "source": "SR University admissions highlights (https://apply.sru.edu.in/) and Campus Placements (https://sru.edu.in/placements/), checked 21 December 2026",
+      "verification_status": "university_reported",
+      "valid_from": "2026-12-21",
+      "valid_until": "2027-06-30",
+      "last_audited": "2026-12-21",
+      "metadata": {
+        "aspect": "placements",
+        "overview": "SRU reports **95% campus placements** on its admissions page. The page gives no breakdown by batch or explanation of which students were counted."
+      }
     },
     {
       "fact_id": "fact.unverified.placement_rate_95",
       "category": "placements",
-      "statement": "A draft states a 95% placement rate. No official SR University source for this figure was found, so it is not used in answers.",
-      "source": "Internal draft (Nov 2026), not in official materials",
+      "statement": "An unqualified 95% placement outcome for all graduates or a specific branch or year is unverified. Use the separate, university-attributed campus placement headline only within its stated scope.",
+      "source": "November draft and conflicting historical figures in handbook 12. No cohort or denominator confirmed.",
       "verification_status": "unverified",
       "valid_from": "2026-11-23",
       "valid_until": "2026-11-23",

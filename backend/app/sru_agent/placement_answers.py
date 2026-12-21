@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from . import placement_brochure as brochure, placements, quick_facts
+from . import fact_service, placement_brochure as brochure, placements, quick_facts
 from .focused_answers import Reply, _source
 
 STREAMS = "All placement streams"
@@ -360,6 +360,13 @@ def read(message: str, state: dict) -> Answer | None:
     text = re.sub(r"\b(?:recurers|recruitors|recruters)\b", "recruiters", text)
     topic = state.get("active_topic")
     active = topic == "placements"
+    if (re.fullmatch(r"(?:what(?: s| is) |tell me )?(?:the )?(?:sru s |sru |overall |university wide )?"
+                     r"(?:campus )?placement (?:rate|percentage)(?: (?:at|of|for) (?:sru|sr university))?", text)
+            and (not (state.get("placement_program") or state.get("active_program"))
+                 or re.search(r"\b(?:sru|overall|university)\b", text))):
+        if rate := fact_service.reported_campus_rate():
+            return Answer(Reply(rate.metadata["overview"], (_source(rate.fact_id, rate.source),),
+                                chips=(TRAINING, COMPANIES)))
     if re.fullmatch(r"(?:sru )?(?:placements?(?: cell| office| team)?|cssp) (?:contact(?: details)?|email)|"
                     r"how (?:do|can) i contact (?:the )?(?:placement (?:team|cell|office)|cssp)", text):
         contact = brochure._tables()["contact"]
