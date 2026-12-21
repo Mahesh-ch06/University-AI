@@ -134,3 +134,18 @@
   .lead-table td .lead-state-cell { align-items: flex-end; text-align: right; }
   .lead-table .lead-captured { align-items: flex-end; }
 }
+
+/* Captured: where the lead came from (Dec 2026) */
+.lead-origin { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; max-width: 15rem; }
+.lead-origin-link {
+  color: var(--primary); font-size: 0.8rem; font-weight: 600; text-decoration: underline;
+  text-underline-offset: 2px; overflow-wrap: anywhere;
+}
+.lead-origin-link:hover { text-decoration-thickness: 2px; }
+.lead-origin-link:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 2px; }
+.lead-origin-via { overflow-wrap: anywhere; }
+.lead-origin-unknown { display: block; margin-top: 6px; }
+@media (max-width: 720px) {
+  .lead-table td.col-date { flex-wrap: wrap; }
+  .lead-table .lead-origin { align-items: flex-end; text-align: right; margin-left: auto; }
+}

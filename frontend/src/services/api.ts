@@ -1,6 +1,7 @@
 import { getSessionId } from "../hooks/useSession";
 import { safeSession } from "../utils/safeStorage";
 import { fetchWithin, readOrStall, ResponseWaitTimeout, RESPONSE_WAIT_MS, STREAM_IDLE_MS, STREAM_STALLED } from "../utils/streamWatchdog";
+import { currentAttribution, type LeadAttribution } from "../utils/attribution";
 export const API_BASE = (
   import.meta.env.VITE_API_BASE_URL ||
   (typeof window !== "undefined" && window.location.hostname !== "localhost" && window.location.hostname !== "127.0.0.1"
@@ -280,6 +281,8 @@ export function sendMessageStream(
             ...(action.contactAction && url.includes("/agent/") ? { contact_action: action.contactAction } : {}),
             ...(action.replyTo && url.includes("/agent/") ? { reply_to: action.replyTo } : {}),
             ...(action.editOf && url.includes("/agent/") ? { edit_of: action.editOf } : {}),
+            // where the student is, for a lead saved in this turn (utils/attribution.ts)
+            ...(url.includes("/agent/") && currentAttribution() ? { attribution: currentAttribution() } : {}),
           }),
           signal,
         });
@@ -1044,6 +1047,8 @@ export interface CreateLeadPayload {
   source?: string;
   conversation_id?: string;
   metadata?: any;
+  /** Where the student is (filled in by createLead when left out). */
+  attribution?: LeadAttribution;
 }
 
 /** The public lead form only learns that the request was saved, never the saved record (security review, Dec 2026). */
@@ -1056,7 +1061,7 @@ export async function createLead(payload: CreateLeadPayload): Promise<LeadCreate
   const res = await fetch(`${API_BASE}/api/v1/leads`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
+    body: JSON.stringify({ ...payload, attribution: payload.attribution ?? currentAttribution() }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));

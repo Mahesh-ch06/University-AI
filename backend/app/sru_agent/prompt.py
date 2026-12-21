@@ -18,7 +18,9 @@ _HIDDEN_PROFILE_KEYS = ("phone_saved", "last_lead_id", "last_lead_key", "last_le
                        # hostel personalization bookkeeping (docs/74); home_state itself stays visible
                        "hostel_interest_at", "state_captured_at", "state_form_declined",
                        # when the student last wrote (epoch seconds); the welcome back reads it, never the model
-                       "last_active_at")
+                       "last_active_at",
+                       # the lead a shared mobile number was saved to (contact_leads.py)
+                       "contact_consent_at", "contact_lead_id", "contact_lead_phone")
 
 # Tone only: the SHAPE of an answer follows its content (see FORMAT), never a fixed template.
 _STYLES = """  * 1 = DIRECT: straight to the point.

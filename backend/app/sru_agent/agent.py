@@ -1059,6 +1059,10 @@ def _first_name(name: str) -> str:
 def _cancel_text(result: dict) -> str:
     status, ref = result.get("status"), result.get("reference")
     label = "campus visit" if result.get("request_type") == "campus_visit" else "callback"
+    if status == "cancelled" and result.get("request_type") == "contact_details":
+        # only a shared mobile number was on file (contact_leads.py): no callback was ever booked
+        return ("Done. The admissions team will not contact you on the number you shared. "
+                "If you change your mind, just tell me.")
     if status == "cancelled":
         return (f"Done. I have cancelled your {label} request. The admissions team "
                 f"will not contact you about it. If you change your mind, just tell me.")
@@ -3167,6 +3171,15 @@ async def _run_turn(
             natural_name = _natural_first_name(profile, history)
         if extracted_phone and not existing_phone:
             profile = await memory.update_profile(session_id, phone=extracted_phone)
+            # Dec 2026: a number typed in reply to the contact form is a lead, like one entered in the form
+            from . import contact_leads
+            pending_q = conv_state.get("gate_pending") if isinstance(conv_state.get("gate_pending"), str) else None
+            await contact_leads.share(
+                session_id, conversation_id=conversation_id,
+                reason="fee" if details_forms.needs_phone(pending_q or message) else None,
+                question=pending_q or message)
+            profile = await memory.get_profile(session_id)
+            ctx["profile"] = profile
         existing_name = str(profile.get("name") or "").strip()
         existing_phone = tools.clean_phone(profile.get("phone") or "")
         gate_pending = conv_state.get("gate_pending")
@@ -6405,7 +6418,8 @@ async def _run_turn(
                 final = _cancel_text(result)
             elif _claims_cancelled(final):
                 final = _cancel_text({"status": ran["status"], "reference": str(profile.get("last_lead_id", ""))[:8],
-                                      "request_type": profile.get("last_lead_type")})
+                                      "request_type": profile.get("last_lead_type") or (
+                                          "contact_details" if profile.get("contact_lead_id") else None)})
     elif final and _claims_saved(final) and not saved_now and not (ctx.get("profile") or {}).get("last_lead_id"):
         # what the student asked for or agreed to: their message and the question they answered (not words the
         # model happened to use in its own reply)

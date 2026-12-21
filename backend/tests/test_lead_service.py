@@ -14,7 +14,10 @@ def test_lead_schema_validation():
     # Valid 10-digit number
     lead = LeadCreate(name="  Rahul Sharma  ", phone="+91 98765-43210", program_interest="B.Tech CSE")
     assert lead.name == "Rahul Sharma"
-    assert lead.phone == "+919876543210"
+    # Dec 2026: an Indian mobile is kept as its 10 digits, so "+91 ..." and "9876543210" are one student
+    assert lead.phone == "9876543210"
+    assert LeadCreate(name="Rahul Sharma", phone="09876543210").phone == "9876543210"
+    assert LeadCreate(name="Rahul Sharma", phone="+1 415 555 0100").phone == "+14155550100"
 
     # Valid simple number
     lead2 = LeadCreate(name="Ananya Rao", phone="9123456789")
@@ -146,10 +149,13 @@ def test_resolve_clean_program():
     # 4. Unspecified values resolved from conversation text
     assert resolve_clean_program(None, conversation_text="I am looking for mechanical engineering") == "B.Tech Mechanical"
 
-    # 5. Default fallback to flagship B.Tech CSE when nothing is specified
-    assert resolve_clean_program("Not specified", metadata={}) == "B.Tech CSE"
-    assert resolve_clean_program(None) == "B.Tech CSE"
-    assert resolve_clean_program("") == "B.Tech CSE"
+    # 5. Dec 2026: nothing names a programme -> None (staff saw "B.Tech CSE" for students who never chose it)
+    assert resolve_clean_program("Not specified", metadata={}) is None
+    assert resolve_clean_program(None) is None
+    assert resolve_clean_program("") is None
+    # a B.Tech without a branch is not CSE; a computer branch still is
+    assert resolve_clean_program(None, conversation_text="I want to join engineering") == "B.Tech"
+    assert resolve_clean_program(None, conversation_text="fee for computer science") == "B.Tech CSE"
 
 
 @pytest.mark.asyncio
@@ -195,7 +201,7 @@ async def test_list_leads_auto_repair():
     assert len(leads) == 3
     assert lead1.program_interest == "MBA"
     assert lead2.program_interest == "B.Tech CSE"
-    assert lead3.program_interest == "B.Tech CSE"
+    assert lead3.program_interest is None       # never guessed (Dec 2026)
     mock_db.commit.assert_awaited_once()
 
 

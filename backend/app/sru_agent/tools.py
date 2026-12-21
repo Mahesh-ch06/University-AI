@@ -11,7 +11,7 @@ THREE THINGS TO WIRE TO YOUR EXISTING CODE (done in app/main.py):
 import logging
 import re
 import urllib.parse
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 try:
     import httpx
@@ -128,6 +128,27 @@ def is_placeholder_name(name: str | None) -> bool:
     return not (name or "").strip() or bool(_PLACEHOLDER_NAMES.match(name or "")) or names.storable(name) is None
 
 
+def profile_lead_fields(profile: dict) -> dict:
+    """What the chat knows about the student that goes on any lead: home state and hostel plan (docs/74), the
+    explicit language choice and, apart, the detected language (docs/75)."""
+    fields: dict = {}
+    if profile.get("home_state"):
+        fields["home_state"] = profile["home_state"]
+        fields["state_captured_at"] = profile.get("state_captured_at")
+    if profile.get("hostel_interested") is True:
+        fields["hostel_interested"] = True
+        fields["hostel_interest_at"] = profile.get("hostel_interest_at")
+    from .lingo import registry as _lang_registry
+    if _lang_registry.get(profile.get("preferred_language")):
+        fields["preferred_language"] = profile["preferred_language"]
+        fields["preferred_script"] = profile.get("preferred_script") if _lang_registry.is_known_script(
+            profile.get("preferred_script")) else None
+        fields["language_preference_updated_at"] = profile.get("language_preference_updated_at")
+    if _lang_registry.get(profile.get("last_detected_language")):
+        fields["last_detected_language"] = profile["last_detected_language"]
+    return fields
+
+
 async def _save_lead(args: dict, ctx: dict, request_type: str, extra: dict) -> dict:
     if args.get("consent") is not True:
         return {"status": "needs_consent",
@@ -183,23 +204,11 @@ async def _save_lead(args: dict, ctx: dict, request_type: str, extra: dict) -> d
         "conversation_id": ctx.get("conversation_id"),
         "metadata": {"request_type": request_type, "consent": True,
                      "is_parent": profile.get("is_parent"), **extra},
+        **profile_lead_fields(profile),
     }
-    # docs/74: the home state and hostel plan the student gave in the chat go on the lead with it
-    if profile.get("home_state"):
-        lead["home_state"] = profile["home_state"]
-        lead["state_captured_at"] = profile.get("state_captured_at")
-    if profile.get("hostel_interested") is True:
-        lead["hostel_interested"] = True
-        lead["hostel_interest_at"] = profile.get("hostel_interest_at")
-    # docs/75: the explicit language choice (and, apart, the detected language) go on the lead for staff
-    from .lingo import registry as _lang_registry
-    if _lang_registry.get(profile.get("preferred_language")):
-        lead["preferred_language"] = profile["preferred_language"]
-        lead["preferred_script"] = profile.get("preferred_script") if _lang_registry.is_known_script(
-            profile.get("preferred_script")) else None
-        lead["language_preference_updated_at"] = profile.get("language_preference_updated_at")
-    if _lang_registry.get(profile.get("last_detected_language")):
-        lead["last_detected_language"] = profile["last_detected_language"]
+    from . import contact_leads
+    if where := contact_leads.turn_attribution():
+        lead["attribution"] = where          # the page the student was on (Dec 2026)
     # The counsellor's case summary (v4.12.0): what the student did in this chat, for the admin panel.
     try:
         from . import case_summary
@@ -223,12 +232,29 @@ async def _save_lead(args: dict, ctx: dict, request_type: str, extra: dict) -> d
     ctx["profile"] = await memory.update_profile(
         ctx["session_id"], name=name, phone=phone, phone_saved=True, last_lead_id=lead_id,
         last_lead_type=request_type, last_lead_key=lead_key,
-        open_request=f"{label} request saved")
+        open_request=f"{label} request saved",
+        # the number is on a lead now (a contact share joins this one: contact_leads.py)
+        contact_consent_at=profile.get("contact_consent_at") or datetime.now(timezone.utc).isoformat(),
+        contact_lead_id=profile.get("contact_lead_id") if _contact_lead_open(profile, phone) else lead_id,
+        contact_lead_phone=phone)
     return {"status": "saved", "reference": lead_id[:8], "name": name,
             "phone_last4": phone[-4:], **extra}
 
 
-_LEAD_PROFILE_KEYS = ("last_lead_id", "last_lead_type", "last_lead_key", "open_request", "phone_saved")
+_LEAD_PROFILE_KEYS = ("last_lead_id", "last_lead_type", "last_lead_key", "open_request", "phone_saved",
+                      # withdrawn: the shared number is not turned into a lead again (contact_leads.py)
+                      "contact_consent_at", "contact_lead_id", "contact_lead_phone")
+
+
+def _contact_lead_open(profile: dict, phone: str | None) -> bool:
+    """This student's shared number already has its own lead (saved by contact_leads.py) for this number."""
+    return bool(profile.get("contact_lead_id") and phone and profile.get("contact_lead_phone") == phone)
+
+
+def _saved_lead_ids(profile: dict) -> list[str]:
+    """Every lead saved from this chat: the callback / visit request and the lead for the shared number."""
+    ids = [str(v) for v in (profile.get("last_lead_id"), profile.get("contact_lead_id")) if v]
+    return list(dict.fromkeys(ids))
 
 
 async def tool_update_contact_details(args, ctx):
@@ -255,17 +281,27 @@ async def tool_update_contact_details(args, ctx):
         return {"status": "nothing_to_update", "ask_student": "Ask for the new 10-digit mobile number (or name)."}
     changed = {k: v for k, v in (("name", name), ("phone", phone)) if v and profile.get(k) != v}
     lead_updated = False
-    if changed and profile.get("last_lead_id") and _lead_updater is not None:
-        try:
-            lead_updated = bool(await _lead_updater(str(profile["last_lead_id"]), changed.get("name"),
-                                                    changed.get("phone")))
-        except Exception as exc:
-            return {"status": "failed", "note": "Could not update the saved request right now. Do NOT say it "
-                    f"was updated. Ask the student to call {config.ADMISSIONS_PHONE}.", "_error": str(exc)}
+    contact_updated = False
+    if changed and _lead_updater is not None:
+        for lead_id in _saved_lead_ids(profile):
+            try:
+                done = bool(await _lead_updater(lead_id, changed.get("name"), changed.get("phone")))
+            except Exception as exc:
+                if lead_id != str(profile.get("last_lead_id") or ""):
+                    log.warning("contact lead %s not updated: %s", lead_id[:8], type(exc).__name__)
+                    continue     # the next message saves the new number (contact_leads.ensure)
+                return {"status": "failed", "note": "Could not update the saved request right now. Do NOT say it "
+                        f"was updated. Ask the student to call {config.ADMISSIONS_PHONE}.", "_error": str(exc)}
+            if lead_id == str(profile.get("last_lead_id") or ""):
+                lead_updated = done
+            if lead_id == str(profile.get("contact_lead_id") or ""):
+                contact_updated = done
     extra = {}
     if phone and profile.get("last_lead_key"):
         kind, _old, rest = (str(profile["last_lead_key"]).split(":", 2) + ["", ""])[:3]
         extra["last_lead_key"] = f"{kind}:{phone[-4:]}:{rest}"
+    if phone and contact_updated:
+        extra["contact_lead_phone"] = phone     # the shared number's lead now has the new number
     ctx["profile"] = await memory.update_profile(ctx["session_id"], name=name, phone=phone, **extra)
     return {"status": "updated" if changed else "unchanged",
             "name": ctx["profile"].get("name"), "phone_last4": (ctx["profile"].get("phone") or "")[-4:],
@@ -277,14 +313,16 @@ async def tool_update_contact_details(args, ctx):
 async def tool_cancel_contact_request(args, ctx):
     """Withdraw the callback / visit request saved from this chat. Honest about what really happened."""
     profile = ctx.get("profile") or await memory.get_profile(ctx["session_id"])
-    lead_id = profile.get("last_lead_id")
+    lead_ids = _saved_lead_ids(profile)
+    lead_id = lead_ids[0] if lead_ids else None
     call_us = f"Ask the student to call {config.ADMISSIONS_PHONE} to have their number removed."
     if not lead_id:
         return {"status": "nothing_to_cancel",
                 "note": "No callback or visit request was saved from this chat, so nothing was cancelled. "
                         "Say exactly that. If they shared their number somewhere else: " + call_us}
     reference = str(lead_id)[:8]
-    request_type = profile.get("last_lead_type") or "callback"
+    # only a shared number (no callback / visit): the admissions team will not contact them on it
+    request_type = (profile.get("last_lead_type") or "callback") if profile.get("last_lead_id") else "contact_details"
     if _lead_canceller is None:
         return {"status": "not_available", "reference": reference, "request_type": request_type,
                 "note": "This chat cannot cancel requests. Do NOT say it was cancelled. " + call_us}
@@ -296,6 +334,11 @@ async def tool_cancel_contact_request(args, ctx):
     if not done:
         return {"status": "failed", "reference": reference, "request_type": request_type,
                 "note": "The request could not be found. Do NOT say it was cancelled. " + call_us}
+    for other in lead_ids[1:]:
+        try:
+            await _lead_canceller(other, (args.get("reason") or "Student asked not to be contacted")[:200])
+        except Exception:
+            log.warning("second saved lead %s not marked do-not-contact", other[:8])
     ctx["profile"] = await memory.remove_profile_keys(ctx["session_id"], *_LEAD_PROFILE_KEYS)
     return {"status": "cancelled", "reference": reference, "request_type": request_type}
 
@@ -938,13 +981,20 @@ async def tool_remember_student_details(args, ctx):
         ctx.setdefault("ignored_values", []).append("phone")
         phone = ""
     if phone:
+        before = clean_phone(str((ctx.get("profile") or {}).get("phone") or ""))
         await memory.update_profile(ctx["session_id"], phone=phone)
+        if phone != before or not (ctx.get("profile") or {}).get("contact_lead_id"):
+            # Dec 2026: a number the student typed in the chat is a lead (contact_leads.py)
+            from . import contact_leads
+            await contact_leads.share(ctx["session_id"], conversation_id=ctx.get("conversation_id"),
+                                      question=ctx.get("message"))
     updates = {k: args.get(k) for k in allowed}
     if fees.is_pg_program(target_prog) and updates.get("degree_percent") is None and updates.get("percent") is not None:
         updates["degree_percent"] = updates.pop("percent")
     profile = await memory.update_profile(ctx["session_id"], **updates)
     ctx["profile"] = profile
-    hidden = ("phone_saved", "last_lead_id", "last_lead_key", "last_lead_type", "last_fee", "last_active_at")
+    hidden = ("phone_saved", "last_lead_id", "last_lead_key", "last_lead_type", "last_fee", "last_active_at",
+              "contact_consent_at", "contact_lead_id", "contact_lead_phone")
     shown = {k: v for k, v in profile.items() if k not in hidden}
     if shown.get("phone"):
         shown["phone"] = f"on file (ending {str(shown['phone'])[-4:]})"  # never echo the full number

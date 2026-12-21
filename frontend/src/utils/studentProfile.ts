@@ -12,6 +12,7 @@
 import { API_BASE, sessionHeader } from "../services/api";
 import { isFreshSession } from "../hooks/useSession";
 import { safeLocal } from "./safeStorage";
+import { currentAttribution } from "./attribution";
 
 export interface StudentDetails {
   name: string;
@@ -85,11 +86,27 @@ export async function fetchServerProfile(sessionId: string): Promise<Record<stri
  * Save the student's details everywhere: this browser, the chat agent's memory, and any
  * callback / visit request already saved. Throws with a readable message when the number is not valid.
  */
+/**
+ * The student agreed, on the contact form, that the admissions team may contact them on this number (Dec 2026).
+ * The server saves the number as an admissions lead in the same request (PUT /agent/profile `lead`), with the page
+ * the student is on, so a closed tab or a lost second request can no longer drop the lead.
+ */
+/** Shown wherever a student adds a mobile number; the server records the same words with the lead
+ * (backend app/sru_agent/contact_leads.py CONSENT_TEXT). */
+export const CONSENT_LINE = "SR University’s admissions team may contact you on this number about admissions.";
+
+export interface ContactLeadConsent {
+  reason: string;
+  consent: true;
+  pending_question?: string;
+  conversation_id?: string;
+}
+
 export async function saveStudentDetails(
   sessionId: string,
   details: { name?: string; phone?: string; program_interest?: string; fresh_start?: boolean },
   invalidateSync = true,
-  options: { requireConfirmation?: boolean } = {},
+  options: { requireConfirmation?: boolean; lead?: ContactLeadConsent } = {},
 ): Promise<StudentDetails> {
   if (invalidateSync) profileSyncs.delete(sessionId);
   const name = (details.name || "").trim();
@@ -106,6 +123,15 @@ export async function saveStudentDetails(
         phone: phone || null,
         program_interest: details.program_interest || null,
         ...(details.fresh_start ? { fresh_start: true } : {}),
+        ...(options.lead && phone
+          ? {
+              lead: {
+                ...options.lead,
+                pending_question: (options.lead.pending_question || "").slice(0, 500) || undefined,
+                attribution: currentAttribution(),
+              },
+            }
+          : {}),
       }),
     });
     if (res.status === 422) {

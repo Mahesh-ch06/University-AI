@@ -14,7 +14,7 @@ import pytest
 
 from app.sru_agent import agent, details_forms, memory, tools
 
-from .test_names_and_contact_gate_dec2026 import PHONE, _turns
+from .test_names_and_contact_gate_dec2026 import PHONE, _turns, callbacks
 
 
 @pytest.mark.parametrize("message", [
@@ -205,7 +205,9 @@ def test_fee_first_accepts_only_phone_and_resumes_without_a_name(monkeypatch, me
     assert form["reason"] == "fee" and form["missing"] == ["phone"]
     assert "name" not in replies[0]["answer"].lower() and "₹" not in replies[0]["answer"]
     assert profile.get("phone") == PHONE and not profile.get("name")
-    assert not state.get("gate_pending") and not saved
+    assert not state.get("gate_pending") and not callbacks(saved)
+    # Dec 2026: the number is a lead (fee enquiry, no name), saved once
+    assert [(lead["metadata"]["request_type"], lead["name"]) for lead in saved] == [("fee_enquiry", None)]
     assert not any(c.get("type") == "contact_details_form" for c in replies[-1].get("cards", []))
 
 

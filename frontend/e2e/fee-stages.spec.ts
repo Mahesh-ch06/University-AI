@@ -123,6 +123,9 @@ for (const vp of [
 test("a changed estimate marks the earlier stage cards outdated", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openChat(page);
+  // wait for the first answer to settle, as the tests above do: a chip clicked while a reply is still
+  // finishing is ignored (ChatPage handleSendMessage), which made this test flaky in WebKit
+  await expect(page.locator(".fp-stage--tuition .fp-stage-amount")).toHaveText("₹1,27,500");
   await page.getByRole("button", { name: "View payment schedule" }).click();
   await expect(page.locator(".fp-stage--schedule")).toBeVisible();
   const box = page.getByRole("textbox", { name: "Ask SRU Buddy" });

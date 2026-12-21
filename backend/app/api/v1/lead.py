@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import security
 from app.config import settings
 from app.db.session import get_db
-from app.schemas.lead import LeadCreate, LeadCreatedResponse
+from app.schemas.lead import LeadCreatedResponse, PublicLeadCreate
 from app.services import lead_service
 from app.sru_agent import config as _agent_config
 
@@ -36,7 +36,7 @@ def _client_address(request: Request) -> str:
     summary="Register a prospective student lead",
 )
 async def register_lead(
-    data: LeadCreate,
+    data: PublicLeadCreate,
     request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> LeadCreatedResponse:

@@ -820,8 +820,21 @@ async def export_leads(
         "Preferred Script (chosen)",
         "Last Detected Language (automatic)",
         "Language Preference Updated At",
+        # where the lead came from (Dec 2026; empty for older leads): see app/schemas/lead.py LeadAttribution
+        "Request Type",
+        "Captured On Page",
+        "Landing Page",
+        "Referrer",
+        "UTM Source",
+        "UTM Medium",
+        "UTM Campaign",
+        "UTM Term",
+        "UTM Content",
+        "Channel",
     ])
     for l in leads:
+        meta = l.metadata_ if isinstance(l.metadata_, dict) else {}
+        where = meta.get("attribution") if isinstance(meta.get("attribution"), dict) else {}
         writer.writerow([_csv_cell(v) for v in (
             str(l.id),
             l.name,
@@ -841,6 +854,9 @@ async def export_leads(
             l.preferred_script or "",
             l.last_detected_language or "",
             l.language_preference_updated_at.isoformat() if l.language_preference_updated_at else "",
+            meta.get("request_type") or "",
+            *(where.get(k) or "" for k in ("page_url", "landing_url", "referrer", "utm_source", "utm_medium",
+                                            "utm_campaign", "utm_term", "utm_content", "channel")),
         )])
 
     return Response(

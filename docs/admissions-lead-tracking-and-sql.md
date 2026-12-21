@@ -21,7 +21,26 @@ Table created via Alembic migration `c3a1f8901234_add_prospective_leads_table.py
 | `conversation_id` | `UUID REFERENCES conversations(id)` | Linked chat session (if originating from AI chat) |
 | `status` | `VARCHAR(50)` | Conversion pipeline status: `'new'`, `'contacted'`, `'counselled'`, `'applied'`, `'enrolled'`, `'lost'` |
 | `created_at` | `TIMESTAMPTZ` | Timestamp when lead authenticated/calculated |
-| `metadata_` | `JSONB` | Additional JSON attributes (e.g. scholarship %, payable fee) |
+| `metadata_` | `JSONB` | Additional JSON attributes (e.g. scholarship %, payable fee). Since Dec 2026: `request_type`, `request_types`, `consent`, `consent_text`, `contact_form` and `attribution` (`page_url`, `landing_url`, `referrer`, `utm_*`, `channel`; see `docs/114-lead-capture-and-source-dec-2026.md`) |
+
+Since Dec 2026 `name` can be an empty string: a student who shares only a mobile number (fee step, fee calculator) is
+still a lead. Phone numbers are stored as 10 digits for Indian numbers.
+
+### Leads by source page and campaign (Dec 2026)
+
+```sql
+SELECT
+    coalesce(metadata->'attribution'->>'page_url', 'not recorded') AS page,
+    coalesce(metadata->'attribution'->>'utm_source', '')           AS utm_source,
+    coalesce(metadata->'attribution'->>'utm_campaign', '')         AS utm_campaign,
+    metadata->>'request_type'                                      AS request_type,
+    count(*)                                                       AS leads,
+    count(*) FILTER (WHERE status = 'enrolled')                    AS enrolled
+FROM prospective_leads
+WHERE created_at >= now() - interval '30 days'
+GROUP BY 1, 2, 3, 4
+ORDER BY leads DESC;
+```
 
 ---
 

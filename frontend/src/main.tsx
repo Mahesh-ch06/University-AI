@@ -9,6 +9,7 @@ import { API_BASE } from './services/api'
 import { startFreshSession } from './hooks/useSession'
 import { safeSession } from './utils/safeStorage'
 import { applySurface, initialSurface } from './utils/surface'
+import { captureAttribution } from './utils/attribution'
 import { installRevokedSessionGuard, recoverFromRevokedSession } from './utils/revokedSession'
 
 // A session ID the API has revoked (HTTP 410, utils/revokedSession.ts) starts a new session and reloads once.
@@ -19,6 +20,8 @@ installRevokedSessionGuard(API_BASE, window, () =>
 // in the official sru.edu.in look (styles/official-widget.css); the full page adds its own layout (styles/full-page.css).
 // Set before the first render so there is no flash of another look (utils/surface.ts).
 applySurface(initialSurface())
+// Where this visit came from (the page around the widget, campaign tags), read before the address bar changes.
+captureAttribution()
 
 // Production Anti-Inspection & Console Protection
 if (import.meta.env.PROD) {

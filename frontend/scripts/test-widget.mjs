@@ -232,6 +232,27 @@ const moved = mountWidget({}, { src: `${RENDER_HOST}/widget.js` });
 moved.win.SRUBuddy.open();
 const movedFrame = findIframe(moved.host);
 ok(movedFrame && movedFrame.src.startsWith(`${RENDER_HOST}/?mode=widget`), "Chat opens from the host that served widget.js");
+{
+  // Dec 2026 (Admin > Leads > Captured): the iframe link carries the page the widget sits on (origin, path and
+  // campaign tags only) so a lead records where the student was.
+  const src = new URL(movedFrame.src);
+  ok(src.searchParams.get("mode") === "widget", "The widget link keeps mode=widget");
+  ok(src.searchParams.get("host_page") === "https://sru.edu.in/admissions", "The widget link carries the host page");
+  ok(!src.searchParams.has("host_ref"), "No referrer is sent when the page has none");
+}
+{
+  const tagged = mountWidget({}, { src: `${RENDER_HOST}/widget.js` });
+  tagged.win.location.href = "https://sru.edu.in/admissions/btech?utm_source=google&utm_campaign=ug2027&phone=9876543210#apply";
+  tagged.win.document.referrer = "https://www.google.com/search?q=sru+admissions";
+  tagged.win.SRUBuddy.open();
+  const page = new URL(findIframe(tagged.host).src);
+  ok(
+    page.searchParams.get("host_page") === "https://sru.edu.in/admissions/btech?utm_source=google&utm_campaign=ug2027",
+    "Campaign tags are kept; other query values and the #fragment are dropped",
+  );
+  ok(page.searchParams.get("host_ref") === "https://www.google.com/search", "The referrer keeps only origin and path");
+  ok(!findIframe(tagged.host).src.includes("9876543210"), "Personal query values never reach the iframe link");
+}
 moved.win.SRUBuddy.close();
 moved.win.SRUBuddy.open();
 moved.emitWin("message", { origin: "https://evil.example.com", source: moved.frameWindow, data: { type: "sru-buddy:close" } });
