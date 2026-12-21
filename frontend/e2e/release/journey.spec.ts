@@ -62,8 +62,7 @@ test("12th 92% -> scholarship -> hostel -> share -> reopen: the engine's amounts
     });
   });
 
-  await page.goto("/");
-  await page.getByRole("button", { name: "Open SRU Buddy AI Assistant" }).click();
+  await page.goto("/");                                                   // the full-page chat is open from the start (docs/112)
   await tap(page, /Calculate My Scholarship/);                             // the Quick Start tile
   const gate = page.getByRole("region", { name: "Student details" });
   await expect(gate.getByRole("textbox", { name: "Your Name" })).toHaveCount(0);
@@ -151,8 +150,7 @@ test("a voluntary mobile save goes to the profile once and is recognised on the 
     if (req.method() === "POST" && req.url().includes("/api/v1/leads")) posts.push("lead");
     if (req.method() === "PUT" && req.url().includes("/api/v1/agent/profile")) posts.push("profile");
   });
-  await page.goto("/");
-  await page.getByRole("button", { name: "Open SRU Buddy AI Assistant" }).click();
+  await page.goto("/");                                                   // the full-page chat is open from the start (docs/112)
   await say(page, "take my number");
   const form = page.getByRole("region", {name: "Student details"});
   await expect(form.getByLabel("Your Name")).toHaveCount(0);
