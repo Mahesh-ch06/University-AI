@@ -201,7 +201,6 @@ def _check(reply: str, code: str, script: str, facts: str) -> dict:
 
 
 def live(model: str, pairs: list[str], repeat: int, max_calls: int) -> None:
-    from google import genai
     from google.genai import types
 
     from app.sru_agent.prompt import build_system_prompt
@@ -209,8 +208,8 @@ def live(model: str, pairs: list[str], repeat: int, max_calls: int) -> None:
     out_path = RESULTS / f"live_{model}.jsonl"
     RESULTS.mkdir(exist_ok=True)
     have = {(r["pair"], r["i"]) for r in _load(out_path)}
-    from app.config import require_gemini_key
-    client = genai.Client(api_key=require_gemini_key(os.environ.get("GEMINI_API_KEY", "")))
+    from app.providers.direct import create_gemini_client
+    client = create_gemini_client(os.environ.get("GEMINI_API_KEY", ""))
     facts = _facts()
     calls = 0
     for i in range(repeat):
@@ -264,7 +263,6 @@ def live(model: str, pairs: list[str], repeat: int, max_calls: int) -> None:
 
 def live_localize(model: str, pairs: list[str]) -> None:
     """Fixed (code-written) texts through lingo.localize with the real lite model: validity and latency."""
-    from google import genai
     from google.genai import types
 
     from app.sru_agent.lingo import localize
@@ -273,8 +271,8 @@ def live_localize(model: str, pairs: list[str]) -> None:
     texts = ["You're welcome. Ask me anything about SR University admissions.",
              "The application fee is ₹1,100 and the last date is 30 June 2027.",
              english["welcome.text"]]
-    from app.config import require_gemini_key
-    client = genai.Client(api_key=require_gemini_key(os.environ.get("GEMINI_API_KEY", "")))
+    from app.providers.direct import create_gemini_client
+    client = create_gemini_client(os.environ.get("GEMINI_API_KEY", ""))
     out_path = RESULTS / f"localize_{model}.jsonl"
     done = {r["pair"] for r in _load(out_path)}
 

@@ -7,6 +7,7 @@ from collections.abc import AsyncIterator
 import httpx
 
 from app.providers.base import LLMProvider
+from app.providers.direct import direct_ai_http
 
 import re
 
@@ -53,7 +54,7 @@ class OpenRouterProvider(LLMProvider):
         self.api_key = api_key
         self.model = model
         self.base_url = base_url.rstrip("/")
-        self._client = httpx.AsyncClient(
+        self._client = direct_ai_http(
             base_url=self.base_url,
             timeout=httpx.Timeout(60.0, connect=10.0),
             headers={

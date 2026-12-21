@@ -57,7 +57,7 @@ def test_gemini_client_has_a_bounded_http_timeout(monkeypatch):
             captured.update(kwargs)
             return object()
 
-    monkeypatch.setattr(llm_loop, "genai", FakeGenai())
+    monkeypatch.setattr("google.genai.Client", FakeGenai.Client)
     monkeypatch.setattr(config, "AGENT_CALL_TIMEOUT", 7.5)
 
     monkeypatch.setattr(config, "GEMINI_API_KEY", "test-key")

@@ -12,10 +12,8 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 try:
-    from google import genai
     from google.genai import types
 except ImportError:
-    genai = None
     types = None
 
 from app.providers.base import LLMProvider
@@ -45,13 +43,9 @@ class _GeminiRuntime:
 
     def client(self):
         if self._client is None:
-            from app.config import require_gemini_key
-            opts: dict[str, Any] = {"timeout": round(config.AGENT_CALL_TIMEOUT * 1000)}
-            if config.GEMINI_BASE_URL:
-                opts["base_url"] = config.GEMINI_BASE_URL
-            self._client = genai.Client(
-                api_key=require_gemini_key(config.GEMINI_API_KEY),
-                http_options=types.HttpOptions(**opts),
+            from app.providers.direct import create_gemini_client
+            self._client = create_gemini_client(
+                config.GEMINI_API_KEY, timeout_ms=round(config.AGENT_CALL_TIMEOUT * 1000),
             )
         return self._client
 
@@ -143,6 +137,14 @@ def _apply_rounds_telemetry(telemetry: observability.PolicyTurnTelemetry, link: 
     telemetry.generation_latency_ms = round(sum(telemetry.round_latencies_ms), 2)
 
 
+def _error_label(exc: Exception) -> str:
+    """Log status codes without response bodies, credential headers or request URLs."""
+    code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+    if isinstance(code, int) and 400 <= code <= 599:
+        return f"{type(exc).__name__} HTTP {int(code)}"
+    return type(exc).__name__
+
+
 def _error_kind(exc: Exception) -> str:
     """'model' (try another model), 'rate' (wait), 'busy' (wait), 'config', or 'fatal'."""
     code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
@@ -199,7 +201,7 @@ async def _handle_call_error(exc, link: dict, attempt: int, model: str, runtime=
     if "name resolution" in err_str or "clientconnectordnserror" in type(exc).__name__.lower():
         raise exc
     if kind in ("model", "busy") and link["model_idx"] + 1 < len(link["models"]):
-        log.warning("Agent model %s %s (%s), trying the next model", model, kind, type(exc).__name__)
+        log.warning("Agent model %s %s (%s), trying the next model", model, kind, _error_label(exc))
         link["model_idx"] += 1
         return None
     if kind == "config" and link.get("thinking"):
@@ -207,6 +209,7 @@ async def _handle_call_error(exc, link: dict, attempt: int, model: str, runtime=
         link["thinking"] = False
         return None
     if kind in ("fatal", "model", "config") or attempt >= len(config.AGENT_RETRY_DELAYS):
+        log.warning("Gemini call stopped (%s, %s)", kind, _error_label(exc))
         raise exc
     # v4.19 (P0-6): +-25% jitter, so students who hit a limit together do not all retry at the same instant.
     wait = config.AGENT_RETRY_DELAYS[attempt] * random.uniform(0.75, 1.25)
@@ -215,7 +218,7 @@ async def _handle_call_error(exc, link: dict, attempt: int, model: str, runtime=
         runtime.rate_limited(daily)
         if daily:
             raise ModelUnavailable("Daily Gemini quota reached") from exc
-    log.warning("Model call %s (%s); retry %d in %.1fs", kind, type(exc).__name__, attempt + 1, wait)
+    log.warning("Model call %s (%s); retry %d in %.1fs", kind, _error_label(exc), attempt + 1, wait)
     return wait
 
 
@@ -319,7 +322,7 @@ async def get_or_create_prompt_cache(
             _EXPLICIT_CACHES[key] = (time.monotonic() + _CACHE_TTL_SECONDS, name)
             return name
     except Exception as exc:
-        log.debug("explicit prompt cache skipped for %s: %s", model, exc)
+        log.debug("explicit prompt cache skipped for %s: %s", model, _error_label(exc))
     return None
 
 
@@ -547,6 +550,7 @@ async def _generate_stream(contents, cfg, link: dict, runtime=None):
                     errors.append(error_code)
                 raise
             if started:
+                log.warning("Gemini stream interrupted (%s)", _error_label(exc))
                 link["error_kind"] = _error_kind(exc)
                 errors = link.setdefault("errors", [])
                 if error_code not in errors:

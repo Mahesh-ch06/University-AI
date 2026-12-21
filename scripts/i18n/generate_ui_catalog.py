@@ -90,12 +90,11 @@ def check(english: dict, out: dict, script: str) -> list[str]:
 
 
 def generate(lang: dict, script: str, scripts: dict, english: dict, model: str) -> tuple[str, str]:
-    from google import genai
     from google.genai import types
 
     key = f"{lang['code']}-{script}"
-    from app.config import require_gemini_key
-    client = genai.Client(api_key=require_gemini_key(os.environ.get("GEMINI_API_KEY", "")))
+    from app.providers.direct import create_gemini_client
+    client = create_gemini_client(os.environ.get("GEMINI_API_KEY", ""))
     last = "no attempt"
     for _attempt in range(6):
         if (CATALOG / f"{key}.json").exists() and not FORCE:
