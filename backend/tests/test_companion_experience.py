@@ -109,8 +109,12 @@ async def test_course_menu_placement_button_answers_for_that_course(chat):
         await chat(question, source="button")
     calls = chat.model.calls
     result = await chat("Placements", source="button")
-    assert "CSE" in result["answer"] and "individual" in result["answer"]
-    assert result["suggestions"] == ["Internships", "Placement training"]
+    assert all(word in result["answer"] for word in (
+        "CSE", "Kencha Bhavana", "Amazon", "60+ recruiters", "₹51 LPA", "₹49.30 LPA", "Engineering average"))
+    assert {"Internships", "Branch recruiters"} <= set(result["suggestions"])
+    assert (await chat.state())["placement_program"] == "btech_cse"
+    recruiters = await chat("Branch recruiters", source="button")
+    assert "BNP Paribas" in recruiters["answer"] and "Placement training" in recruiters["suggestions"]
     assert chat.model.calls == calls
 
 

@@ -329,6 +329,21 @@ test("consented university question reaches the staff queue and is resolved", as
   await expect(closed).toContainText("Student reached");
 });
 
+test("CSE placements shows packages and offers before the recruiter follow-up", async ({ page }) => {
+  await page.setViewportSize({ width: 340, height: 800 });
+  await page.goto("/?mode=widget");
+  await say(page, "cse placements");
+  for (const text of ["Kencha Bhavana", "₹46.38 LPA", "60+ recruiters", "Across SRU", "1,300+ job offers",
+    "₹51 LPA", "₹49.30 LPA", "Engineering average", "₹8–8.5 LPA"]) {
+    await expect(page.getByText(text, { exact: false }).last()).toBeVisible();
+  }
+  await expect(page.getByRole("form", { name: "Counsellor follow-up" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Student details" })).toHaveCount(0);
+  await tap(page, /^Branch recruiters$/);
+  await expect(page.getByText(/BNP Paribas/).last()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
 test("branch details, academic counts and recruiter choices on a narrow widget", async ({ page }) => {
   await page.setViewportSize({ width: 340, height: 800 });
   await page.goto("/?mode=widget");

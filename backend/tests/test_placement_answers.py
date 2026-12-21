@@ -183,3 +183,107 @@ def test_even_brochure_changes_cannot_turn_a_class_size_into_an_outcome(monkeypa
     for query in ("How many CSE students got placed at Microsoft?", "How many CSE students were placed in 2023?",
                   "How many CSE students placed above 10 LPA?", "How many CSE students placed vs ECE?"):
         assert answers.read(query, {}) is None
+
+
+def assert_cse_summary(result):
+    text = result["answer"]
+    cse, sru = text.split("**Across SRU**")
+    assert all(label in cse for label in (
+        "CSE", "Kencha Bhavana", "2026 batch", "₹46.38 LPA", "Amazon",
+        "₹1.10 lakh/month", "60+ recruiters", "Microsoft", "ServiceNow", "PayPal", "1,506 internships", "CS & AI"))
+    assert all(label in sru for label in (
+        "1,300+ job offers", "Highest package", "₹51 LPA", "Microsoft", "2024", "Latest high",
+        "₹49.30 LPA", "ServiceNow", "2026", "include internships", "Engineering average", "₹8–8.5 LPA"))
+    assert all(label not in cse for label in ("₹51 LPA", "₹49.30 LPA", "₹8–8.5 LPA", "1,300+"))
+    assert all(label not in text for label in ("914", "1,456", "ECE", "Mechanical"))
+    assert not result["cards"]
+    assert {source["document_id"] for source in result["sources"]} == {
+        placement_brochure._tables()["source"], answers.placements.PACKAGES, answers.placements._PRESENTATION}
+
+
+@pytest.mark.parametrize("question", [
+    "cse placements", "How are placements in CSE?", "BTech CSE placements",
+    "CSE 2026 placements", "CSE placements 2026–27", "CSE placement details",
+    "CSE placements and recruiters", "CSE higest package, latest highest package with avg package and recurers",
+    "CSE highest package and latest highest package", "Latest highest package in CSE",
+])
+async def test_cse_summary_keeps_scope_on_the_first_answer_and_repeat(chat, question):
+    first = await chat(question, phone=False)
+    assert_cse_summary(first)
+    assert "Branch recruiters" in first["suggestions"]
+    second = await chat(question, phone=False)
+    assert_cse_summary(second)
+    assert "J.P. Morgan" in second["answer"] and "₹19.75 LPA" in second["answer"]
+    assert "₹1.25 lakh per month at Microsoft" in second["answer"]
+    assert chat.model.calls == 0
+
+
+@pytest.mark.parametrize("selection", ["CSE", "CSE branch"])
+async def test_branch_picker_yes_and_stream_switch(chat, selection):
+    await chat("Placements", phone=False)
+    await chat("Explore by branch", source="button", phone=False)
+    result = await chat(selection, source="button" if selection.endswith("branch") else "typed", phone=False)
+    assert_cse_summary(result)
+    detail = await chat("Yes please", phone=False)
+    assert all(name in detail["answer"] for name in ("RealPage", "Tech Mahindra", "TCS", "Deloitte", "BNP Paribas"))
+    assert "LPA" not in detail["answer"]
+    switched = await chat("What about ECE?", phone=False)
+    assert all(v in switched["answer"] for v in ("Mandala Harshini", "₹14.5 LPA", "₹5 LPA", "40+ recruiters"))
+    assert "CSE" not in switched["answer"] and "Amazon" not in switched["answer"]
+    second = await chat("Branch recruiters", source="button", phone=False)
+    assert "Tata Technologies" in second["answer"] and "Oasis Automation Technologies" in second["answer"]
+    assert "PayPal" not in second["answer"] and chat.model.calls == 0
+
+
+async def test_selected_placement_branch_summary_and_specific_statistics(chat):
+    await chat("CSE placements", phone=False)
+    assert_cse_summary(await chat("Placements", phone=False))
+    result = await chat("CSE highest package", phone=False)
+    assert "individual" in result["answer"] and "₹46.38 LPA" in result["answer"]
+    assert "₹51" not in result["answer"] and "₹49.30" not in result["answer"]
+    result = await chat("CSE average package", phone=False)
+    assert "CSE" in result["answer"] and "LPA" not in result["answer"]
+    assert result["cards"][0]["type"] == "counsellor_update"
+    assert chat.model.calls == 0
+
+
+@pytest.mark.parametrize("branch,expected", [
+    ("Mechanical", ["₹6 LPA", "₹4 LPA", "153 internships", "29+ recruiters", "Blue Star"]),
+    ("EEE", ["₹12 LPA", "₹4 LPA", "125 internships", "29+ recruiters", "Toshiba"]),
+    ("Civil", ["₹6 LPA", "101 internships", "29+ recruiters", "Sobha"]),
+    ("MBA", ["School of Business", "₹14 LPA", "₹5 LPA", "MBA and BBA together", "124 internships"]),
+    ("BBA", ["School of Business", "₹14 LPA", "₹5 LPA", "MBA and BBA together", "155 internships"]),
+    ("B.Sc. Agriculture", ["148 internships", "Coromandel", "VNR Seed"]),
+    ("MCA", ["no separate MCA package figures or recruiter list"]),
+    ("M.Tech CSE", ["no separate M.Tech package figures or recruiter list"]),
+])
+async def test_other_streams_do_not_inherit_cse_examples(chat, branch, expected):
+    result = await chat(branch + " placements", phone=False)
+    assert all(word in result["answer"] for word in expected)
+    assert all(word not in result["answer"] for word in ("Kencha", "60+ recruiters", "1,506", "₹8–8.5 LPA"))
+    assert result["sources"] and not result["cards"] and chat.model.calls == 0
+
+
+def test_record_and_latest_are_read_independently_and_missing_results_are_omitted(monkeypatch):
+    data = answers.placements.fact_service.get_fact(answers.placements.PACKAGES).metadata
+    monkeypatch.setitem(data, "superstars", [
+        {"year": "2027", "company": "Example Co", "package_lpa": 48},
+        *reversed(data["superstars"])])
+    monkeypatch.setitem(data, "average_lpa_max", 9.25)
+    reply = answers.read("CSE placements", {}).reply
+    assert "₹51 LPA" in reply.text and "₹48 LPA" in reply.text and "₹49.30 LPA" not in reply.text
+    assert "₹8–9.25 LPA" in reply.text
+    monkeypatch.setattr(answers.placements.fact_service, "retrieve", lambda *a, **k: [])
+    reply = answers.read("CSE placements", {}).reply
+    assert "60+ recruiters" in reply.text and "Across SRU" not in reply.text
+    assert all(s["document_id"] != answers.placements.PACKAGES for s in reply.sources)
+
+
+def test_placement_contacts_and_specific_questions():
+    contact = answers.read("How do I contact the placement cell?", {}).reply
+    assert "director.placements@sru.edu.in" in contact.text and "8520" not in contact.text
+    assert "Creative" in answers.read("Civil recruiters", {}).reply.text
+    assert "Zen Technologies" in answers.read("Mechanical recruiters", {}).reply.text
+    for q in ("CSE fees and placements", "CSE highest package at Amazon", "CSE placements for 2024",
+              "CSE vs MBA placements", "CSE highest and average packages in 2030"):
+        assert answers.read(q, {}) is None
