@@ -6,7 +6,7 @@ import pytest
 from app.services import app_settings
 from app.sru_agent import agent, fact_service, focused_answers, memory, placement_answers, tools
 from app.sru_agent import university_overview as overview
-from .test_v417_model_first import Recorder, _text
+from .test_v417_model_first import Recorder, _ApiError, _text
 
 REFERRAL = "I don't know. Please contact the Admissions Office."
 
@@ -98,7 +98,8 @@ def test_follow_up_and_missing_evidence(monkeypatch):
 def test_reported_headline_never_becomes_a_branch_or_batch_result(monkeypatch):
     direct = placement_answers.read("What is the placement percentage at SRU?", {}).reply
     assert "SRU reports" in direct.text and "95%" in direct.text and "counted" in direct.text
-    assert "apply.sru.edu.in" in direct.sources[0]["title"]
+    assert "https://sru.edu.in/placements/" in direct.sources[0]["title"]
+    assert "apply.sru.edu.in" not in direct.sources[0]["title"]
     for q in ["CSE placement rate?", "Placement percentage in 2025?", "Does SRU guarantee 95% placements?"]:
         answer = placement_answers.read(q, {})
         assert not answer or "95%" not in answer.reply.text
@@ -192,3 +193,68 @@ async def test_hostel_life_follow_up_survives_unhelpful_model(source):
     done = await turn("Hostel life", Recorder([_text(REFERRAL)]), source=source)
     assert "four meals" in done["answer"] and "Wi-Fi" in done["answer"]
     assert "Mess timings" in done["suggestions"]
+
+
+@pytest.mark.parametrize("source", ["typed", "button"])
+async def test_mess_food_follow_up_is_about_food_without_repeating_the_hostel_menu(source):
+    sid = uuid4().hex
+    hostel = await turn("Hostel life", None, source, sid)
+    assert "Mess timings" in hostel["suggestions"]
+    food = await turn("What about the mess food?", None, "typed", sid)
+    assert "vegetarian" in food["answer"] and "Breakfast" in food["answer"]
+    assert set(hostel["suggestions"]).isdisjoint(food["suggestions"])
+    assert "Cafeteria hours" not in food["suggestions"]
+    hours = await turn("Mess timings", None, "typed", sid)
+    assert "Breakfast 7:30" in hours["answer"] and "Dinner" in hours["answer"]
+
+
+@pytest.mark.parametrize("source", ["typed", "button"])
+async def test_choice_title_and_after_class_reach_the_model_with_different_evidence(source):
+    why = "At SRU, you can work on live projects with mentors and present your work at PRAGATHI."
+    after = "The AI & ML Club works on chatbots. At PRAGATHI, student teams demonstrate their projects."
+    client = Recorder([_text(why), _text(after)])
+    first = await turn("Why should you choose SR University?", client, source)
+    second = await turn("What is there to do after class at SRU?", client, source)
+    assert why in first["answer"] and after in second["answer"]
+    assert len(client.prompts) == 2
+    assert "QS Asia 2027" in client.prompts[0]
+    assert "campus life and facilities only" in client.prompts[1] and "chatbots" in client.prompts[1]
+    assert "95% campus placements" not in client.prompts[1]
+
+
+@pytest.mark.parametrize("question", ["What is daily life like at SRU?", "What is a day like at SRU?"])
+def test_daily_life_starts_with_classes(question):
+    plan = overview.prepare(question, {}, [])
+    assert plan.campus_only and "9:00 AM" in plan.recovery()[0].splitlines()[0]
+
+
+def test_campus_repeat_changes_examples_and_keeps_the_sources():
+    question = "Campus life"
+    plan = overview.prepare(question, {}, [])
+    text, refs = plan.recovery()
+    state = {"facts_shown": plan.remember({}, refs)}
+    repeat = overview.prepare(question, state, [{"role": "user", "text": question}])
+    second, sources = repeat.recovery()
+    assert "Sparkrill" in text and "PRAGATHI" in second and "chatbot" in second
+    assert {s["document_id"] for s in refs}.isdisjoint(s["document_id"] for s in sources)
+    assert not overview.needs_recovery(second, repeat)
+
+
+@pytest.mark.parametrize("draft", [
+    "SRU won a national award for its projects in 2012.",
+    "All B.Tech programmes hold NBA accreditation.",
+    "SRU has 2,700 patents granted for research projects.",
+    "QS placed SRU 19th among private universities in India.",
+])
+def test_misleading_draft_claims_trigger_sourced_recovery(draft):
+    assert overview.needs_recovery(draft, overview.prepare("Why choose SRU?", {}, []))
+
+
+@pytest.mark.parametrize("code", [429, 503])
+async def test_campus_reply_survives_provider_errors(monkeypatch, code):
+    from app.sru_agent import config
+    monkeypatch.setattr(config, "AGENT_RETRY_DELAYS", ())
+    model = Recorder([_ApiError(code, "Provider unavailable") for _ in range(8)])
+    done = await turn("What can I do after class at SRU?", model)
+    assert model.requests and "PRAGATHI" in done["answer"] and "badminton" in done["answer"]
+    assert any(s["document_id"] == "fact.campus.projects" for s in done["sources"])

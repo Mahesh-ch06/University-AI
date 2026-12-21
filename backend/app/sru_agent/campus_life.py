@@ -649,7 +649,7 @@ def _answer(key: str, message: str = "", interest: str | None = None) -> Answer:
     ev_names = ", ".join(_short(e) for e in events()[:4]) or "cultural, technical and sports events"
     text = (f"SRU’s green campus in Warangal spans **170+ acres**. Students can choose from "
             f"**{CLUBS_TOTAL} clubs**, including Coding, Dance and Sangeetam.\n\n"
-            f"- SRU hosts **50+ events a year**, including {ev_names}.\n"
+            f"- **Events** include {ev_names}. SRU hosts **50+ events a year**.\n"
             "- You can play cricket or badminton, try table tennis or use the gym.\n"
             "- Hostels offer Wi-Fi, study desks and four meals a day.\n\n"
             "What would you like to discover when you join?")

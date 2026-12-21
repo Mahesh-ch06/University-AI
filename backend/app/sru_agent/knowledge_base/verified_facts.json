@@ -32,7 +32,7 @@
         "aspect": "rankings",
         "priority": 9,
         "legacy_id_note": "Research Quality edition: the presentation labels it 2026, handbook 14 labels it 2027; the year is therefore not stated in answers.",
-        "overview": "In the Times Higher Education World University Rankings 2027, SRU placed in the 801–1000 band globally and 7th among private universities in India."
+        "overview": "Times Higher Education placed SRU in the **801–1000 band** worldwide in 2027. SRU reports 7th place among private universities in India in that edition."
       }
     },
     {
@@ -141,7 +141,7 @@
         "reported_claims": [
           "ahead of nearly 60% of ranked Asian institutions (Chancellor, Telangana Today) - not used in answers"
         ],
-        "overview": "SRU debuted in the **701–710 band** in QS Asia 2027, ranking 19th among State Private Universities in India."
+        "overview": "SRU debuted in the **701–710 band** in QS Asia 2027. SRU reports 19th among State Private Universities in India."
       }
     },
     {
@@ -691,8 +691,8 @@
     {
       "fact_id": "fact.campus.life",
       "category": "campus_life",
-      "statement": "SR University has a 170+ acre green residential campus in Warangal with 39 student clubs (including the Google Developers Club, the Coding Club, the Dance Club and the Startup & Innovation Club), sports facilities, hostels, and 50+ events a year such as the Sparkrill cultural fest, Lumina (the hostellers' Hostel Night), Navadhara and the PRAGATHI project expo.",
-      "source": "sru.edu.in Clubs & Organisations, Events and Campus Life pages (Nov 2026); SR University admissions presentation, 30 Oct 2026; official SR University YouTube channel; approved by the admissions team 24 Nov 2026 (handbooks 01 and 15)",
+      "statement": "SR University has a 170+ acre green residential campus in Warangal with 39 student clubs (including the Google Developers Club, the Coding Club, the Dance Club and the Startup & Innovation Club), sports facilities, hostels, and 50+ events a year such as the Sparkrill cultural fest, Lumina (the hostellers' Hostel Night), Navadhara and the PRAGATHI project expo. Sparkrill features live music and dance. Lumina is a hostel celebration with music and dancing.",
+      "source": "sru.edu.in Clubs & Organisations, Events and Campus Life pages (Nov 2026); SR University admissions presentation, 30 Oct 2026; official SR University YouTube channel; approved by the admissions team 24 Nov 2026 (handbooks 01, 15 and 19)",
       "verification_status": "verified",
       "valid_from": "2026-06-01",
       "valid_until": "2027-10-31",
@@ -719,10 +719,33 @@
         ],
         "aspect": "campus",
         "priority": 6,
-        "overview": "SRU’s green campus in Warangal spans **170+ acres**. Choose from **39 student clubs**, including Coding and Dance, and **50+ events a year** such as Sparkrill."
+        "overview": "SRU’s **170+ acres** in Warangal are home to **39 student clubs**. Try Coding or Dance, or catch live music at **Sparkrill**, one of **50+ events a year**."
       },
       "academic_year": "2027-28",
       "last_audited": "2026-12-21"
+    },
+    {
+      "fact_id": "fact.campus.projects",
+      "category": "campus_life",
+      "academic_year": "2027-28",
+      "statement": "The Coding Club holds weekly practice sessions for beginners and experienced programmers. In the AI & ML Club, students work on projects such as chatbots and image recognition. At the PRAGATHI project expo, teams present their work to judges and explain how they tested their ideas.",
+      "source": "SRU handbook 19_clubs_and_fests_details_dec2026.md and SR University, PRAGATHI Project Expo (https://blog.sru.edu.in/pragathi-project-expo-at-sr-university-turning-student-ideas-into-innovation)",
+      "verification_status": "verified",
+      "valid_from": "2026-12-21",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-12-21",
+      "metadata": {
+        "short": "The Coding Club runs weekly practice sessions. Student teams present their work at the PRAGATHI project expo.",
+        "aspect": "campus",
+        "priority": 2,
+        "tags": [
+          "pragathi",
+          "project expo",
+          "coding club",
+          "ai & ml club"
+        ],
+        "overview": "You could build a chatbot with the **AI & ML Club**. At **PRAGATHI**, student teams show judges what they built and how they tested it."
+      }
     },
     {
       "fact_id": "fact.campus.schedule",
@@ -773,7 +796,7 @@
           "reading hall",
           "amenities"
         ],
-        "overview": "You can study in the library reading hall or use Wi-Fi in the labs and hostels. Hostel residents get four meals a day."
+        "overview": "For a quieter afternoon, try the library reading hall. If you live on campus, the hostel dining hall serves four meals a day."
       }
     },
     {
@@ -804,14 +827,14 @@
           "indoor",
           "outdoor"
         ],
-        "overview": "For sports, try the badminton court beside the SRiX Block, the gym behind Block-1 or indoor table tennis."
+        "overview": "After class, meet friends for badminton beside the SRiX Block or play table tennis indoors."
       }
     },
     {
       "fact_id": "fact.academics.industry_curriculum",
       "category": "about",
-      "statement": "SR University's programmes are industry-oriented, with live projects, internships (2,500+ for Batch 2026), mentorship and the Career Guidance Cell's skill training.",
-      "source": "SR University admissions presentation, 30 Oct 2026 (data/handbook/10_admissions_presentation_oct2026.md) (internships); handbook 01_campus_life_and_facilities.md (Career Guidance Cell)",
+      "statement": "SR University's programmes are industry-oriented, with live projects, internships (2,500+ for Batch 2026), mentorship and the Career Guidance Cell's skill training. Student teams can present projects at the PRAGATHI expo and discuss their work with judges.",
+      "source": "SR University admissions presentation, 30 Oct 2026 (data/handbook/10_admissions_presentation_oct2026.md) (internships); handbook 01_campus_life_and_facilities.md (Career Guidance Cell). PRAGATHI project expo (SR University handbook 15 and https://blog.sru.edu.in/pragathi-project-expo-at-sr-university-turning-student-ideas-into-innovation)",
       "verification_status": "verified",
       "valid_from": "2026-04-01",
       "valid_until": "2027-10-31",
@@ -831,10 +854,10 @@
         ],
         "aspect": "academics",
         "priority": 6,
-        "overview": "At SRU, you can work on live projects with mentoring and gain experience through internships."
+        "overview": "At SRU, you can work on live projects with mentors and explore internships. At **PRAGATHI**, student teams present their work to judges."
       },
       "academic_year": "2027-28",
-      "last_audited": "2026-11-23"
+      "last_audited": "2026-12-21"
     },
     {
       "fact_id": "fact.scholarships.merit_summary",
@@ -867,15 +890,15 @@
       "fact_id": "fact.placements.reported_campus_rate",
       "category": "placements",
       "academic_year": "2027-28",
-      "statement": "SRU reports 95% campus placements on its admissions page. The page gives no breakdown by batch or explanation of which students were counted. This is a university-wide headline, not a branch result, audited rate or guarantee.",
-      "source": "SR University admissions highlights (https://apply.sru.edu.in/) and Campus Placements (https://sru.edu.in/placements/), checked 21 December 2026",
+      "statement": "SRU reports 95% campus placements on its placements page. The page gives no breakdown by batch or explanation of which students were counted. This is a university-wide headline, not a branch result, audited rate or guarantee.",
+      "source": "SR University Campus Placements (https://sru.edu.in/placements/), checked 21 December 2026",
       "verification_status": "university_reported",
       "valid_from": "2026-12-21",
       "valid_until": "2027-06-30",
       "last_audited": "2026-12-21",
       "metadata": {
         "aspect": "placements",
-        "overview": "SRU reports **95% campus placements** on its admissions page. The page gives no breakdown by batch or explanation of which students were counted."
+        "overview": "SRU reports **95% campus placements**. The page gives no breakdown by batch or explanation of which students were counted."
       }
     },
     {

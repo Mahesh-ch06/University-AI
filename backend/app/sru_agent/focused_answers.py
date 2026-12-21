@@ -714,8 +714,7 @@ def _residence_detail(q: str, text: str) -> Reply | None:
                 and quick_facts._lines(_HOSTEL, "South & North Indian breakfast items")):
             return Reply("The hostel dining hall serves **four meals a day** with vegetarian and non-vegetarian "
                          "options. Breakfast includes North and South Indian dishes.",
-                         (_source(_ACTIVITIES, "Hostel dining"), _source(_HOSTEL, "Breakfast options")),
-                         chips=("Mess timings", "Cafeteria hours"))
+                         (_source(_ACTIVITIES, "Hostel dining"), _source(_HOSTEL, "Breakfast options")))
     if re.fullmatch(r"hostel (?:safety|security)|is (?:the )?hostel safe(?: for (?:girls|women))?", q):
         if quick_facts._lines(_HOSTEL, "with biometric access checkpoints"):
             return Reply("Hostels have **24-hour security**, biometric access checks and CCTV in corridors, "

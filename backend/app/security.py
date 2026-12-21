@@ -129,11 +129,9 @@ def startup_warnings() -> list[str]:
         warnings.append(f"{cors_problem}: it is ignored and the built-in pattern is used (this project's Vercel site "
                         f"and previews, sru.edu.in, localhost). Delete the variable, or narrow it; list extra sites "
                         f"in CORS_ORIGINS.")
-    from app.config import gemini_base_url_problem
-    proxy_problem = gemini_base_url_problem(settings.GEMINI_BASE_URL)
-    if proxy_problem:
-        warnings.append(f"GEMINI_BASE_URL {proxy_problem}: it is ignored and Gemini is called directly. Every call "
-                        f"carries the API key and the student's messages, so a proxy must use https://.")
+    if settings.GEMINI_BASE_URL.strip() or os.getenv("GOOGLE_GEMINI_BASE_URL", "").strip():
+        warnings.append("Gemini endpoint overrides are ignored. Remove GEMINI_BASE_URL and "
+                        "GOOGLE_GEMINI_BASE_URL. Only direct Google connections are allowed.")
     return warnings
 
 

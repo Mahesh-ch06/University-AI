@@ -8,8 +8,8 @@ from collections.abc import AsyncIterator
 import httpx
 
 from app.providers.base import LLMProvider
-from app.config import require_gemini_key
-
+from app.providers.direct import GEMINI_REST, direct_ai_http
+from app.config import GEMINI_MODEL_ALIASES, require_gemini_key
 
 
 class GeminiProvider(LLMProvider):
@@ -22,13 +22,13 @@ class GeminiProvider(LLMProvider):
         base_url: str | None = None,
     ):
         self.api_key = require_gemini_key(api_key)
-        from app.config import GEMINI_MODEL_ALIASES, normalize_gemini_base_url
         self.model = model if model == "gemini-3.1-flash-lite" else GEMINI_MODEL_ALIASES.get(model, model)
-        root_url = normalize_gemini_base_url(base_url) or "https://generativelanguage.googleapis.com"
-        self.base_url = f"{root_url}/v1beta"
+        # Older callers can still pass base_url, but it cannot change the destination.
+        self.base_url = GEMINI_REST
         self.last_usage: dict[str, int] | None = None
         self.last_latency_ms: float | None = None
-        self._client = httpx.AsyncClient(
+        self._client = direct_ai_http(
+            base_url=GEMINI_REST,
             timeout=httpx.Timeout(15.0, connect=5.0),
             # Keep a small pool of persistent connections so successive Gemini calls
             # (reformulate → generate → guardrail) reuse the same TCP connection.

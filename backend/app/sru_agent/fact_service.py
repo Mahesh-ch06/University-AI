@@ -187,7 +187,7 @@ PLACEMENT_PACKAGES = "fact.placements.packages_and_averages"
 
 
 def reported_campus_rate() -> VerifiedFact | None:
-    """The admissions headline has no stated cohort. Never use it for a programme or batch."""
+    """The campus placement headline has no stated cohort. Never use it for a programme or batch."""
     fact = get_fact("fact.placements.reported_campus_rate")
     if fact and _is_active(fact) and fact.metadata.get("overview"):
         return fact

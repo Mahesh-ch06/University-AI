@@ -2,8 +2,7 @@
 
 Production's CORS_ORIGIN_REGEX allowed every *.vercel.app site (checked live: https://evil.vercel.app was accepted).
 A configured pattern that also allows unrelated sites is now replaced by the built-in one, and start-up says why.
-A GEMINI_BASE_URL that is not https:// is ignored, because every Gemini call carries the API key and the student's
-messages.
+A legacy GEMINI_BASE_URL is ignored and reported without printing its value.
 """
 from __future__ import annotations
 
@@ -13,7 +12,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from app import security
-from app.config import Settings, gemini_base_url_problem, normalize_gemini_base_url, settings
+from app.config import Settings, settings
 
 DEFAULT = Settings.model_fields["CORS_ORIGIN_REGEX"].default
 # What production used before (from the start-up warning in the Render logs, 5 Dec 2026).
@@ -82,33 +81,16 @@ async def test_the_app_does_not_allow_an_unrelated_vercel_site():
 
 # ---- GEMINI_BASE_URL ---------------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("url,usable", [
-    ("", True),
-    ("https://gemini-proxy.example.workers.dev", True),
-    ("https://gemini-proxy.example.workers.dev/v1beta/", True),
-    ("http://localhost:8787", True),
-    ("http://127.0.0.1:8787/v1beta", True),
-    ("http://gemini-proxy.example.com", False),
-    ("ftp://gemini-proxy.example.com", False),
-    ("gemini-proxy.example.com", False),
-    ("http://localhost.evil.com", False),
-])
-def test_only_https_proxies_are_used(url, usable):
-    assert (gemini_base_url_problem(url) is None) is usable
-    if not usable:
-        assert normalize_gemini_base_url(url) == ""
-
-
-def test_an_http_proxy_is_ignored_and_reported(monkeypatch):
-    from app.providers.embedding_gemini import GeminiEmbeddingProvider
-    from app.providers.gemini import GeminiProvider
-
-    plain = "http://gemini-proxy.example.com"
-    assert GeminiProvider(api_key="fake-key", base_url=plain).base_url == \
-        "https://generativelanguage.googleapis.com/v1beta"
-    assert GeminiEmbeddingProvider(api_key="fake-key", base_url=plain).base_url == \
-        "https://generativelanguage.googleapis.com/v1beta"
-    monkeypatch.setattr(settings, "GEMINI_BASE_URL", plain)
-    assert any("GEMINI_BASE_URL is not an https:// URL" in w for w in security.startup_warnings())
-    monkeypatch.setattr(settings, "GEMINI_BASE_URL", "https://gemini-proxy.example.workers.dev")
+@pytest.mark.parametrize("setting", ["GEMINI_BASE_URL", "GOOGLE_GEMINI_BASE_URL"])
+def test_endpoint_overrides_are_reported_without_values(monkeypatch, setting):
+    secret_url = "https://secret-proxy.example.workers.dev/private"
+    monkeypatch.setattr(settings, "GEMINI_BASE_URL", "")
+    monkeypatch.delenv("GOOGLE_GEMINI_BASE_URL", raising=False)
     assert not any("GEMINI_BASE_URL" in w for w in security.startup_warnings())
+    if setting == "GEMINI_BASE_URL":
+        monkeypatch.setattr(settings, setting, secret_url)
+    else:
+        monkeypatch.setenv(setting, secret_url)
+    warnings = " ".join(security.startup_warnings())
+    assert setting in warnings and "ignored" in warnings
+    assert "secret-proxy" not in warnings and "secret-proxy" not in repr(settings)

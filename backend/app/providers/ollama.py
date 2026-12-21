@@ -7,6 +7,7 @@ from collections.abc import AsyncIterator
 import httpx
 
 from app.providers.base import LLMProvider
+from app.providers.direct import direct_ai_http
 
 logger = logging.getLogger(__name__)
 
@@ -17,7 +18,7 @@ class OllamaProvider(LLMProvider):
     def __init__(self, base_url: str, model: str):
         self.base_url = base_url.rstrip("/")
         self.model = model
-        self._client = httpx.AsyncClient(
+        self._client = direct_ai_http(
             base_url=self.base_url,
             timeout=httpx.Timeout(300.0, connect=10.0),
         )

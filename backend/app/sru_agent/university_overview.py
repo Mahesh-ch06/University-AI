@@ -10,7 +10,7 @@ from .policy_models import VerifiedFact
 
 _SRU = r"(?:sru|sr university|this university|this college|your university)"
 _DECISION = re.compile(
-    rf"(?:why (?:(?:should|would|do) (?:i|we|my (?:son|daughter|child)) |(?:i|we) (?:should|would|have to) )?(?:(?:choose|join|consider|pick|prefer|select|opt for|go with|study at|study in) )?{_SRU}"
+    rf"(?:why (?:(?:should|would|do) (?:i|we|you|my (?:son|daughter|child)) |(?:i|we) (?:should|would|have to) )?(?:(?:choose|join|consider|pick|prefer|select|opt for|go with|study at|study in) )?{_SRU}"
     rf"|why is {_SRU} (?:a good choice|a good option|worth joining|good for research)"
     rf"|(?:what makes|how does) {_SRU} (?:different|special|unique|stand out)"
     rf"|what sets {_SRU} apart|what(?: is|[’']s) (?:special|unique|different) about {_SRU}"
@@ -55,13 +55,14 @@ _CAMPUS = re.compile(
     r"(?:the |your )?(?:(?:sru|sr university)(?:[’']s)? )?"
     r"(?:(?:campus|student|college|university|social) (?:life|lyf|experience|culture|vibes?|environment|atmosphere)"
     r"(?: (?:and|&) (?:campus )?(?:facilities|amenities|infrastructure))?"
-    r"|campus(?: facilities| infrastructure| amenities)?(?: and student life)?|(?:life|a typical day) (?:like )?"
+    r"|campus(?: facilities| infrastructure| amenities)?(?: and student life)?|(?:life|daily life|a typical day|a day) (?:like )?"
     r"(?:at sru|at sr university|on campus|in sru)"
     r"|facilities (?:on (?:the )?campus|at sru)|infrastructure at sru)"
     r"(?: like| available)?(?: (?:at|in|of) (?:sru|sr university))?(?: like| available)?(?: in (?:brief|detail))?")
 _AFTER_CLASS = re.compile(
-    r"(?:what (?:can|do) (?:students|i|we) (?:even )?do (?:for fun|after classes|outside class|beyond academics)"
-    r"|how do students spend their free time|(?:anything|things) to do outside class)"
+    r"(?:(?:what (?:can|do) (?:students|i|we|you) (?:even )?do|what is there to do|things to do) "
+    r"(?:for fun|after class(?:es)?|outside class|beyond academics)"
+    r"|how do students spend their free time|anything to do outside class)"
     r"(?: at sru| on campus| there| here)?")
 _EXPERIENCE = re.compile(rf"(?:tell me about |what is |what[’']s |describe )?(?:the )?(?:full |complete ){_SRU} experience")
 
@@ -394,11 +395,17 @@ def prepare(message: str, state: dict, history: list, *, parent: bool = False,
     ))
     if campus_only:
         facilities = bool(re.search(r"facilit|infrastructure|amenities", question))
-        order = ["fact.campus.life", "fact.campus.sports", "fact.campus.everyday"]
-        order.insert(0 if facilities else 3, "fact.infrastructure.laboratories_count")
-        if "typical day" in q:
+        order = ["fact.campus.life", "fact.campus.sports", "fact.campus.everyday",
+                 "fact.campus.projects", "fact.infrastructure.laboratories_count", "fact.campus.schedule"]
+        if facilities:
+            order.insert(0, "fact.infrastructure.laboratories_count")
+        elif _AFTER_CLASS.fullmatch(question):
+            order.insert(0, "fact.campus.projects")
+        elif re.search(r"\b(?:typical day|daily life|a day)\b", question):
             order.insert(0, "fact.campus.schedule")
-        eligible.sort(key=lambda f: (f.fact_id in recent if more else False,
+        # Rotate on a repeat, but keep a new, specific request (e.g. class hours) first.
+        rotate = more or _question(previous) == question
+        eligible.sort(key=lambda f: (f.fact_id in recent if rotate else False,
                                      order.index(f.fact_id) if f.fact_id in order else len(order)))
     if theme == "career" and not (key or parent or related) and primary == "placements":
         if (rate := fact_service.reported_campus_rate()) and rate.fact_id not in recent:
@@ -434,16 +441,21 @@ def needs_recovery(text: str, overview: Overview) -> bool:
         return True
     if re.search(r"\b(?:tuition|fees?|scholarship)\b", plain, re.I) and "₹" in plain:
         return True
-    if not re.search(r"\b(?:SRiX|CSSP|NIRF|QS|THE World|research quality|ICAR|NBA|UGC|Sparkrill|Lumina|Warangal|"
+    if not re.search(r"\b(?:SRiX|CSSP|NIRF|QS|THE World|research quality|ICAR|NBA|UGC|Sparkrill|Lumina|PRAGATHI|Warangal|"
                      r"mentor\w*|internships?|labs?|laborator\w*|interviews?|patents?|clubs?|coding|curriculum|"
                      r"prototyp\w*|maker spaces?|speciali[sz]ations?|accredit\w*|projects?|startups?|\d+)\b", plain, re.I):
+        return True
+    # Rankings, accreditation, awards and patent grants are different claims.
+    if re.search(r"\b(?:won|winner of|awards?|all (?:the )?b\.?tech (?:courses|programmes|programs|branches)"
+                 r"|2,?700\+? (?:patents? granted|granted patents?)|19th (?:among |in )?(?:all )?(?:india['’]s )?private universities)\b",
+                 plain, re.I):
         return True
     if overview.campus_only and re.search(r"\b(?:pool|swimming|guarantee\w*)\b", plain, re.I):
         return True
     if overview.choosing and not re.search(r"\b(?:compare|check|look for|weigh|consider|ask|shortlist|start with)\b", plain, re.I):
         return True
     if overview.campus_only and (not re.search(
-            r"\b(?:clubs?|sports?|events?|hostels?|gym|labs?|library|campus|festivals?|Sparkrill|Wi-Fi)\b", plain, re.I)
+            r"\b(?:clubs?|sports?|events?|hostels?|gym|labs?|library|campus|festivals?|Sparkrill|Lumina|PRAGATHI|Wi-Fi)\b", plain, re.I)
             or re.search(r"\b(?:placements?|NIRF|QS|rankings?|packages?|admissions?|fees?)\b", plain, re.I)):
         return True
     # Use the complete, attributed headline or fall back to the outline. A percentage
