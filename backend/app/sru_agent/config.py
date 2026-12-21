@@ -16,9 +16,8 @@ except ImportError:
     }
 
 try:
-    from app.config import settings, normalize_gemini_base_url
+    from app.config import settings
     _default_key = settings.GEMINI_API_KEY
-    _default_base_url = getattr(settings, "GEMINI_BASE_URL", "")
     _default_redis = settings.REDIS_URL or ""
     from app.config import DEFAULT_LLM_MODEL, DEFAULT_AGENT_MODEL
     _default_model = settings.AGENT_MODEL or (
@@ -26,22 +25,13 @@ try:
     _lite_model = settings.AGENT_LITE_MODEL
     FEE_CONTACT_POLICY = settings.FEE_CONTACT_POLICY.strip().lower()
 except ImportError:
-    def normalize_gemini_base_url(raw_url: str | None) -> str:
-        url = (raw_url or "").strip().rstrip("/")
-        if url and not url.lower().startswith("https://"):   # key and messages only over HTTPS (app/config.py)
-            return ""
-        if url.endswith("/v1beta"):
-            url = url[: -len("/v1beta")].rstrip("/")
-        return url
     _default_key = ""
-    _default_base_url = ""
     _default_redis = ""
     _default_model = "gemini-3.6-flash"
     _lite_model = "gemini-3.5-flash-lite"
     FEE_CONTACT_POLICY = "strict"
 
 GEMINI_API_KEY = _default_key
-GEMINI_BASE_URL = normalize_gemini_base_url(os.getenv("GEMINI_BASE_URL") or _default_base_url)
 
 # Map any legacy or deprecated model name to active production Gemini models
 _raw_model = os.getenv("AGENT_MODEL") or _default_model

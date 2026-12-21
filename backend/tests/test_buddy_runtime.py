@@ -13,6 +13,7 @@ def test_runtime_reports_effective_buddy_settings(monkeypatch, caplog):
     monkeypatch.setattr(config, "AGENT_LOCAL_CACHE", False)
     with caplog.at_level(logging.INFO, logger="app.main"):
         _log_buddy_settings()
+    assert "gemini_route=direct-google" in caplog.text
     assert "tiering=True model=gemini-3.6-flash lite=gemini-3.5-flash-lite fee_policy=strict local_cache=False" in caplog.text
 
 

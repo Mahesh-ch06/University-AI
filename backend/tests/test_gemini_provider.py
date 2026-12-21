@@ -237,62 +237,143 @@ async def test_partial_stream_timeout_never_duplicates_answer():
     await provider.close()
 
 
-def test_normalize_gemini_base_url():
-    from app.config import normalize_gemini_base_url
-
-    assert normalize_gemini_base_url("") == ""
-    assert normalize_gemini_base_url(None) == ""
-    assert normalize_gemini_base_url("https://proxy.example.com/") == "https://proxy.example.com"
-    assert normalize_gemini_base_url("https://proxy.example.com/v1beta") == "https://proxy.example.com"
-    assert normalize_gemini_base_url("https://proxy.example.com/v1beta/") == "https://proxy.example.com"
-
-
-def test_gemini_providers_custom_base_url():
+@pytest.mark.asyncio
+@pytest.mark.parametrize("override", [
+    None, "", "http://localhost:8787", "http://127.0.0.1:8787/v1beta",
+    "https://proxy.example.workers.dev/v1beta/", "https://other.example.com",
+])
+async def test_direct_clients_ignore_legacy_endpoint_arguments(override):
     from app.providers.embedding_gemini import GeminiEmbeddingProvider
+
+    for cls in (GeminiProvider, GeminiEmbeddingProvider):
+        provider = cls(api_key="test-key", base_url=override)
+        assert provider.base_url == "https://generativelanguage.googleapis.com/v1beta"
+        await provider.close()
+
+
+@pytest.fixture
+def proxy_environment(monkeypatch):
+    from app.config import settings
+
+    proxy = "https://proxy.example.workers.dev"
+    monkeypatch.setattr(settings, "GEMINI_BASE_URL", proxy)
+    for name in ("GEMINI_BASE_URL", "GOOGLE_GEMINI_BASE_URL", "GOOGLE_VERTEX_BASE_URL",
+                 "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "https_proxy"):
+        monkeypatch.setenv(name, proxy)
+    monkeypatch.setenv("GOOGLE_GENAI_USE_VERTEXAI", "true")
+    monkeypatch.delenv("GOOGLE_GENAI_API_VERSION", raising=False)
+    monkeypatch.setenv("GOOGLE_API_KEY", "not-the-configured-key")
+    for name in ("LLM_PROVIDER", "EMBEDDING_PROVIDER"):
+        monkeypatch.setattr(settings, name, "gemini")
+    monkeypatch.setattr(settings, "GEMINI_API_KEY", "synthetic-key")
+
+
+@pytest.mark.asyncio
+async def test_rest_destinations_and_redirects(proxy_environment, monkeypatch):
+    import httpx
     from app.providers.factory import create_embedding_provider
 
-    default_llm = GeminiProvider(api_key="fake-key")
-    assert default_llm.base_url == "https://generativelanguage.googleapis.com/v1beta"
+    seen = []
 
-    proxied_llm = GeminiProvider(api_key="fake-key", base_url="https://gemini-proxy.workers.dev/v1beta/")
-    assert proxied_llm.base_url == "https://gemini-proxy.workers.dev/v1beta"
+    async def reply(self, request):
+        assert request.url.host == "generativelanguage.googleapis.com"
+        assert request.url.scheme == "https" and request.url.path.startswith("/v1beta/models/")
+        assert request.headers["x-goog-api-key"] == "synthetic-key"
+        action = request.url.path.split(":")[-1]
+        seen.append(action)
+        if len(seen) == 5:
+            return httpx.Response(307, headers={"Location": "https://proxy.example.workers.dev/"})
+        if action == "streamGenerateContent":
+            return httpx.Response(200, text='data: {"candidates":[{"content":{"parts":[{"text":"ok"}]}}]}\n')
+        return httpx.Response(200, json={
+            "candidates": [{"content": {"parts": [{"text": "ok"}]}}],
+            "embeddings": [{"values": [1]}], "embedding": {"values": [2]},
+        })
 
-    default_emb = GeminiEmbeddingProvider(api_key="fake-key")
-    assert default_emb.base_url == "https://generativelanguage.googleapis.com/v1beta"
-
-    proxied_emb = GeminiEmbeddingProvider(api_key="fake-key", base_url="https://gemini-proxy.workers.dev/")
-    assert proxied_emb.base_url == "https://gemini-proxy.workers.dev/v1beta"
-
-    with patch("app.config.settings.LLM_PROVIDER", "gemini"), \
-         patch("app.config.settings.EMBEDDING_PROVIDER", "gemini"), \
-         patch("app.config.settings.GEMINI_API_KEY", "fake-key"), \
-         patch("app.config.settings.LLM_API_KEY", ""), \
-         patch("app.config.settings.GEMINI_BASE_URL", "https://gemini-proxy.workers.dev"):
-        llm = create_llm_provider()
-        emb = create_embedding_provider()
-        assert llm.base_url == "https://gemini-proxy.workers.dev/v1beta"
-        assert emb.base_url == "https://gemini-proxy.workers.dev/v1beta"
-
-
-def test_sru_agent_reuses_one_client_with_gemini_base_url(monkeypatch):
-    monkeypatch.setattr("app.sru_agent.llm_loop.config.GEMINI_API_KEY", "sample")
-    from app.sru_agent.llm_loop import _GeminiRuntime
-
-    ring = _GeminiRuntime()
-    with patch("app.sru_agent.llm_loop.config.GEMINI_BASE_URL", "https://gemini-proxy.workers.dev"), \
-         patch("app.sru_agent.llm_loop.genai.Client") as mock_client:
-        assert ring.client() is ring.client()
-        assert mock_client.call_args.kwargs["api_key"] == "sample"
-        mock_client.assert_called_once()
-        http_opts = mock_client.call_args.kwargs["http_options"]
-        assert http_opts.base_url == "https://gemini-proxy.workers.dev"
-
-    ring_default = _GeminiRuntime()
-    with patch("app.sru_agent.llm_loop.config.GEMINI_BASE_URL", ""), \
-         patch("app.sru_agent.llm_loop.genai.Client") as mock_client:
-        ring_default.client()
-        http_opts = mock_client.call_args.kwargs["http_options"]
-        assert http_opts.base_url is None
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", reply)
+    llm, emb = create_llm_provider(), create_embedding_provider()
+    try:
+        assert not llm._client.trust_env and not emb._client.trust_env
+        assert await llm.generate([]) == "ok"
+        assert [text async for text in llm.stream([])] == ["ok"]
+        assert await emb.embed(["test"]) == [[1]]
+        assert await emb.embed_single("test") == [2]
+        with pytest.raises(httpx.HTTPStatusError):
+            await llm.generate([])
+        assert seen == ["generateContent", "streamGenerateContent", "batchEmbedContents",
+                        "embedContent", "generateContent"]
+        with pytest.raises(ValueError, match="direct Google"):
+            await emb._client.post("https://proxy.example.workers.dev/v1beta")
+    finally:
+        await llm.close()
+        await emb.close()
 
 
+@pytest.mark.asyncio
+async def test_agent_sdk_and_judges_use_google_only(proxy_environment, monkeypatch):
+    import httpx
+    from app.sru_agent import llm_loop
 
+    monkeypatch.setattr(llm_loop.config, "GEMINI_API_KEY", "synthetic-key")
+    runtime = llm_loop._GeminiRuntime()
+    client = runtime.client()
+    assert client is runtime.client()
+    calls = []
+
+    def reply(request):
+        assert request.url.host == "generativelanguage.googleapis.com"
+        assert request.url.path.startswith("/v1/models/gemini-3.")
+        assert request.headers["x-goog-api-key"] == "synthetic-key"
+        calls.append(request.url.path)
+        if request.url.path.endswith(":streamGenerateContent"):
+            return httpx.Response(200, headers={"content-type": "text/event-stream"},
+                                  text='data: {"candidates":[{"content":{"role":"model","parts":[{"text":"ok"}]}}]}\n\n')
+        return httpx.Response(200, json={"candidates": [{"content": {
+            "role": "model", "parts": [{"text": "ok"}],
+        }}]})
+
+    async def async_reply(self, request):
+        return reply(request)
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", lambda self, req: reply(req))
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", async_reply)
+    try:
+        sdk = client._api_client
+        assert not sdk._use_aiohttp()
+        for transport in (sdk._httpx_client, sdk._async_httpx_client):
+            assert not transport.trust_env and not transport.follow_redirects
+        assert client.models.generate_content(model="gemini-3.6-flash", contents="test").text == "ok"
+        response = await client.aio.models.generate_content(model="gemini-3.5-flash-lite", contents="test")
+        assert response.text == "ok"
+        stream = await client.aio.models.generate_content_stream(model="gemini-3.6-flash", contents="test")
+        assert [chunk.text async for chunk in stream] == ["ok"]
+        with pytest.raises(ValueError, match="direct Google"):
+            await sdk._async_httpx_client.post("https://generativelanguage.googleapis.com.evil.example/")
+        assert len(calls) == 3
+    finally:
+        await client.aio.aclose()
+        client.close()
+
+
+def test_alternate_providers_cannot_use_worker_endpoints():
+    from app.providers.embedding_ollama import OllamaEmbeddingProvider
+    from app.providers.ollama import OllamaProvider
+    from app.providers.openrouter import OpenRouterProvider
+
+    for provider in (OllamaProvider, OllamaEmbeddingProvider, OpenRouterProvider):
+        kwargs = {"api_key": "synthetic-key"} if provider is OpenRouterProvider else {"model": "example"}
+        with pytest.raises(ValueError, match="Cloudflare Workers"):
+            provider(base_url="https://proxy.example.WORKERS.DEV.:8443/v1", **kwargs)
+
+
+@pytest.mark.asyncio
+async def test_busy_warning_includes_status_without_sensitive_response(caplog):
+    from app.sru_agent import llm_loop
+
+    class ServerError(Exception):
+        code = 503
+
+    link = {"model_idx": 0, "models": ["gemini-3.5-flash-lite", "gemini-3.6-flash"]}
+    await llm_loop._handle_call_error(ServerError("secret request contents"), link, 0, link["models"][0])
+    assert "HTTP 503" in caplog.text and "secret request contents" not in caplog.text
+    assert link["model_idx"] == 1
