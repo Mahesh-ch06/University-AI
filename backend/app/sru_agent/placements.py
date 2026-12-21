@@ -161,14 +161,23 @@ def branch_options(level: str | None = None) -> list[str]:
             if k in fees.load_data()["programs"]]
 
 
-def _school_average(key: str) -> str:
+def school_packages(key: str) -> tuple[str, str]:
+    """Read the two dated figures from the same school row, independently of the current SRU high."""
     school = _SCHOOLS.get(key)
-    if not school:
-        return ""
-    for row in quick_facts._lines(_PRESENTATION, f"**{school}**:"):
-        if row.startswith(f"**{school}**:") and (match := re.search(r"\baverage (\d+(?:\.\d+)?) LPA\b", row)):
-            return f"SRU’s October 2026 presentation lists an average package of **₹{match[1]} LPA** for {school}."
-    return ""
+    if school:
+        prefix = f"**{school}**:"
+        for row in quick_facts._lines(_PRESENTATION, prefix):
+            if row.startswith(prefix):
+                high = re.search(r"\bhighest ₹?([\d.]+ LPA)\b", row)
+                avg = re.search(r"\baverage ₹?([\d.]+ LPA)\b", row)
+                return (f"₹{high[1]}" if high else "", f"₹{avg[1]}" if avg else "")
+    return "", ""
+
+
+def _school_average(key: str) -> str:
+    _, average = school_packages(key)
+    return (f"SRU’s October 2026 presentation lists an average package of **{average}** for {_SCHOOLS[key]}."
+            if average else "")
 
 
 def _internships(key: str) -> str:
@@ -231,19 +240,22 @@ def _missing_metrics(text: str, active: bool, program: str | None) -> str:
 
 def selection(message: str, state: dict, history: list, *, button: bool = False) -> Reply | None:
     """Resolve short selections after the contact and applicant checks."""
-    from . import comparisons, followups
+    from . import comparisons, followups, placement_answers
 
     previous = (history[-1].get("text") or "").strip() if history and history[-1].get("role") in ("assistant", "model") else ""
     active = state.get("active_topic") == "placements"
     picking = active and previous.endswith((BRANCH_QUESTION, _PREVIOUS_BRANCH_QUESTION, _OLD_BRANCH_QUESTION))
     text = " ".join(re.findall(r"\w+", message.casefold()))
-    if active and previous.endswith((PREP_QUESTION, AVERAGE_QUESTION, HIGH_QUESTION)):
+    selected = state.get("placement_program")
+    recruiters = active and selected and placement_answers.recruiter_invitation(selected, previous)
+    if active and (recruiters or previous.endswith((PREP_QUESTION, AVERAGE_QUESTION, HIGH_QUESTION))):
         if text in ("no", "no thanks", "not now"):
             return Reply("Of course. You can ask me about another topic whenever you’re ready.")
         if text in ("yes", "yes please", "please do", "sure", "yeah", "ok", "okay", "show me"):
+            if recruiters:
+                return placement_answers._branch(selected, "recruiters").reply
             if previous.endswith(PREP_QUESTION):
-                from .placement_answers import training_intro
-                return training_intro()
+                return placement_answers.training_intro()
             metric = "average package" if previous.endswith(AVERAGE_QUESTION) else "highest package"
             if answer := single_stat(metric, "placements", structured=True):
                 return Reply(answer, (_source(PACKAGES, "SRU placement figures"),),
@@ -279,6 +291,8 @@ def selection(message: str, state: dict, history: list, *, button: bool = False)
     source = (_source(_PRESENTATION, "SRU October 2026 admissions presentation"),)
     if key and (branch or (picking and message in branch_options(state.get("active_level")))
                 or (programme_menu and (button or state["dialogue"].get("catalogue_pick")) and text == "placements")):
+        if overview := placement_answers.branch_overview(key):
+            return overview.reply
         return Reply(_branch_summary(key) + f"\n\nWould you like to explore internships or placement preparation for {label}?",
                      source, chips=("Internships", "Placement training"))
     if not active:
