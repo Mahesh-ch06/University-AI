@@ -258,3 +258,32 @@ async def test_campus_reply_survives_provider_errors(monkeypatch, code):
     done = await turn("What can I do after class at SRU?", model)
     assert model.requests and "PRAGATHI" in done["answer"] and "badminton" in done["answer"]
     assert any(s["document_id"] == "fact.campus.projects" for s in done["sources"])
+
+
+@pytest.mark.parametrize("draft", [
+    "After class at SRU, you can explore over 39 student clubs on campus.",
+    "There are 39+ student clubs on campus.",
+    "Choose from more than 39 clubs at SRU.",
+    "Visit the indoor gym and badminton courts located beside the SRiX Block on campus.",
+    "The campus badminton court is behind Block-1.",
+    "The campus gym is by SRiX and the badminton court is behind Block 1.",
+])
+def test_campus_rejects_rounded_club_count_and_swapped_locations(draft):
+    assert overview.needs_recovery(draft, overview.prepare("Campus life", {}, []))
+
+
+def test_campus_accepts_distinct_venues_and_genuine_lower_bounds():
+    plan = overview.prepare("Campus life", {}, [])
+    text = ("Explore 39 student clubs and 50+ events on the 170+ acre campus. "
+            "Try the gym behind Block-1 and the badminton court beside the SRiX Block.")
+    assert not overview.needs_recovery(text, plan)
+
+
+async def test_inaccurate_campus_draft_never_reaches_the_stream():
+    draft = ("After class at SRU, you can explore over 39 student clubs. "
+             "Use the indoor gym and badminton courts located beside the SRiX Block.")
+    client = Recorder([_text(draft)])
+    done = await turn("What can I do after class at SRU?", client)
+    assert len(client.prompts) == 1
+    assert "39 student clubs" in done["answer"] and "over 39" not in done["answer"]
+    assert "gym and badminton" not in done["answer"] and "PRAGATHI" in done["answer"]

@@ -27,6 +27,8 @@ A student who asks only about campus life gets campus information. A facilities 
 
 ## Verification
 
+The English overview checks preserve the exact club count even if a draft adds “over” or a plus sign. They also reject a shared location for the gym and badminton court. Handbook 01 places the gym behind Block-1 and the badminton court beside the SRiX Block. If a draft mixes them up, the chat sends the sourced answer before displaying any text.
+
 From `backend`, run the following with the project test dependencies installed.
 
 ```sh
