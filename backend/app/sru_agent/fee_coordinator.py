@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 
-from . import fee_intake, fee_journey, fees, intents, memory
+from . import applicants, fee_intake, fee_journey, fees, intents, memory
 
 _FEE_STEP_OPENER = re.compile(r"^(?:Sure!?\s*|Certainly!?\s*)", re.I)
 _OTHER_FEE_RE = re.compile(
@@ -214,4 +214,5 @@ def direct_tuition(message: str) -> bool:
                               r"final|marks?|rank|hostel|exam\w*|application|bus|transport\w*|admission|"
                               r"all|payment|pay|refund|loan|discount|placements?|compare|vs|"
                               r"deadline|install?ments?|when|where|reimburse\w*|pdf|schedule|"
-                              r"breakdown|total|other|yearly increase|increase|management quota)\b", message, re.I))
+                              r"breakdown|total|other|yearly increase|increase|management quota)\b", message, re.I)
+            and not applicants.names_relative(message))

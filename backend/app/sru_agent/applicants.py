@@ -75,14 +75,23 @@ _RESULT = re.compile(r"\b(?:got|scored|obtained|secured|actual|correct(?:ion|ed)
 _PREFERENCE = re.compile(r"\b(?:day[ -]?scholar|no hostel|i(?:'ll| will) stay|switch|change|choose|add|remove)\b", re.I)
 
 
+def _owned_relations(text: str):
+    for match in _RELATION.finditer(text):
+        if match["owner"].casefold() not in {"a", "an", "the", "for"} or match["which"]:
+            yield match
+
+
+def names_relative(message: str) -> bool:
+    """Recognize a family question before the generic course-price shortcut."""
+    return any(_owned_relations(understood(message)))
+
+
 def _resolve(text: str, current: str, known: set[str]) -> tuple[str, str | None]:
     """Return an existing or new local alias, or one question when the target is ambiguous."""
     mentions = []
-    for m in _RELATION.finditer(text):
+    for m in _owned_relations(text):
         kind = _ALIASES[m["role"].casefold()]
         owner, which = m["owner"].casefold(), m["which"]
-        if owner in {"a", "an", "the", "for"} and not which:
-            continue
         if kind in {"brother", "sister"} and re.search(r"\b(?:alumn\w*|studies|studying|already|concession|discount)\b", text, re.I):
             continue  # evidence for a sibling concession, not a second applicant
         if kind == "student" and not which and owner not in {"another", "other"}:

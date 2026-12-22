@@ -53,6 +53,33 @@ async def test_switch_and_resume_keeps_conversation_language(chat):
     assert (await chat.state())["applicant_details"]["percent"] == 94
 
 
+@pytest.mark.parametrize("query", [
+    "Maa abbayi fee entha?", "Mere bete ki fee kitni hai?", "What is my son's fee?",
+])
+async def test_family_fee_uses_the_named_childs_confirmed_marks(chat, query):
+    await chat(SON)
+    await chat(GIRL)
+    await chat("माझ्या मुलाला 98% मिळाले तर फी किती?")
+    result = await chat(query)
+    assert "CSE" in result["answer"] and "₹1,19,000" in result["answer"]
+    assert "₹1,02,000" in result["answer"] and "₹1,36,000" not in result["answer"]
+    state = await chat.state()
+    assert state["active_applicant"] == "son" and state["applicant_details"]["percent"] == 94
+    assert state["other_applicants"]["daughter"]["applicant_details"]["percent"] == 82
+
+
+async def test_family_fee_still_needs_contact_and_plain_tuition_stays_standard(chat):
+    await chat(SON, phone=False)
+    gated = await chat("Maa abbayi fee entha?", phone=False)
+    assert "₹" not in gated["answer"]
+    assert any(card["type"] == "contact_details_form" for card in gated["cards"])
+    resumed = await chat("9876543210", phone=False)
+    assert "CSE" in resumed["answer"] and "₹1,19,000" in resumed["answer"]
+    standard = await chat("What is the B.Tech CSE tuition?")
+    assert "₹1,70,000" in standard["answer"] and "before scholarships" in standard["answer"]
+    assert (await chat.state())["applicant_details"]["percent"] == 94
+
+
 async def test_personal_fee_combines_room_without_other_applicants(chat):
     answer = await chat("My son got 94% in Inter. Calculate his B.Tech CSE fee with AC 3-sharing hostel.")
     assert "₹1,19,000" in answer["answer"] and "₹1,45,000" in answer["answer"]
