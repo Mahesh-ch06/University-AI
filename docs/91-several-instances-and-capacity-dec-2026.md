@@ -22,7 +22,7 @@ instance most of it is hidden (the server keeps its own copy and writes in the b
 latency cost left. Moving the database next to the backend (Supabase ap-south-1 or ap-southeast-1) is a data
 migration and a separate decision.
 
-## Live since 12 Dec 2026 (owner approved: 2 fixed instances, a staging backend, budget unchanged)
+## Two instances, 12-20 Dec 2026 (owner approved: 2 fixed instances, a staging backend, budget unchanged)
 
 | Setting | Value |
 |---|---|
@@ -41,6 +41,39 @@ saved, each followed by its own reply. In production both instances then served 
 errors in the logs.
 
 To go back to one instance: scale to 1, then set `AGENT_LOCAL_CACHE=true` and deploy (faster on one instance).
+
+## Back to one instance (since 20 Dec 2026)
+
+| Setting | Value |
+|---|---|
+| Instances | **1** since 20 Dec 2026, 03:28 UTC. Autoscaling off (its saved minimum 2 / maximum 4 is not used) |
+| `AGENT_LOCAL_CACHE` | `false` until 22 Dec 2026, 18:13 UTC; **`true`** since then (approved on 22 Dec, one restart, no code change) |
+
+The second step of "go back to one instance" was missed on 20 Dec, so for two days one instance ran in the
+several-instance mode: every turn read and wrote the student's profile, history and conversation state in Redis and
+the database before it answered, instead of keeping its own copy and saving in the background. Found on 22 Dec while
+measuring reply time:
+
+- Trip times from the Singapore backend (read-only one-off job): Supabase `SELECT 1` median 174 ms, a new
+  connection 2.8 s; Upstash `PING` median 61 ms. The Redis timings suggest a region near Mumbai (not confirmed in the
+  Upstash console).
+- Trips before the reply with `AGENT_LOCAL_CACHE=false` (counted locally, real model): 8-14 to the database and
+  14-16 to Redis per turn.
+- Live, before the switch (Render request log, `responseTimeMS` of `POST /api/v1/agent/stream`, 21 Dec 00:00 to
+  22 Dec 18:12 UTC, 455 requests): median 2.28 s, 25th percentile 0.73 s, 90th percentile 7.29 s. Compare the same
+  log after the switch before drawing conclusions.
+- Local replay of four replies that need no model, with those delays added: 11.4 s in total with the setting off,
+  1.2 s with it on. This is a local estimate, not a live figure.
+
+What the switch keeps: the same code, prompts and model, so answers do not change. Profiles, history and conversation
+state still reach Redis and the database, a moment after the reply instead of before it. On a deploy or restart the
+old instance finishes its pending saves before it stops (`memory.shutdown_flush`, up to 10 s, inside the 120 s
+shutdown delay). A sudden crash can lose the last save of a turn that was still being written.
+
+A copy of the backend in Frankfurt (`University-AI-Frankfurt`, outside the `Production` environment, automatic
+deploys off) was created on 22 Dec 2026 to time the same trips from Europe: `SELECT 1` median 13 ms, a new connection
+0.24 s, Redis `PING` median 127 ms. It is suspended and serves no traffic. Moving there is a separate decision: the
+frontend's backend address would change, and Redis would be further away.
 
 ## Staging (created and deleted 12 Dec 2026)
 
@@ -129,8 +162,8 @@ Known limits (not changed here):
 
 | Feature | Use here |
 |---|---|
-| Unlimited users & services | available; the workspace has 3 services (`University-AI`, `University-AI-1`, `srubuddy`). Team members are invited in Render → Workspace Settings → Members |
-| Horizontal scaling / autoscaling | **horizontal scaling in use**: 2 fixed instances since 12 Dec 2026. Autoscaling not used: every instance above 2 is billed like another server (the owner wants no extra cost), and it follows CPU, which stays low while turns wait for Gemini. For a known peak, raise the count by hand |
+| Unlimited users & services | available; the workspace has `University-AI`, `srubuddy` and the suspended `University-AI-Frankfurt` (`University-AI-1` was deleted). Team members are invited in Render → Workspace Settings → Members |
+| Horizontal scaling / autoscaling | horizontal scaling used 12-20 Dec 2026 (2 fixed instances); **one instance since 20 Dec 2026**. Autoscaling not used: every instance above 2 is billed like another server (the owner wants no extra cost), and it follows CPU, which stays low while turns wait for Gemini. For a known peak, raise the count by hand |
 | Full-stack previews | not used: a backend preview is a billed instance and, with production settings, would write to the real database; site previews would send test chats to the production backend |
 | Isolated environments | **in use**: the `Production` environment with network isolation on (12 Dec 2026), so a future test environment cannot reach production services over Render's private network |
 | OIDC authentication | not needed: it gives Render services short-lived logins to AWS, Google Cloud, Anthropic and OpenAI ([Render docs](https://render.com/docs/oidc)). SRU Buddy uses Gemini API keys, Supabase and Upstash, none of which it covers. It would matter only if the backend moved to Gemini on Vertex AI (Google Cloud) |
