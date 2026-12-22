@@ -50,7 +50,7 @@
     * **Swagatham** (Grand Fresher’s Welcome Festival, Oct 16).
     * Auto Expo, Campus Joy, and Traditional Celebrations.
   - **Student Clubs**: Active ecosystem of 37+ clubs including **Google Developers Club**, **Startup & Innovation Club**, **Ashwavega Club**, **Coding Club**, and departmental technical societies.
-  - **Sports & Fitness**: Indoor & Outdoor Sports Complex (Basketball, Cricket ground with nets, Football, Badminton, Tennis, Volleyball, Kabaddi), and **Olympic-Standard Gym & Fitness Centers** equipped with latest training gear.
+  - **Sports & Fitness**: The facilities include a wide range of indoor and outdoor sports such as Cricket, Football, Basketball, Volleyball, Tennis, Badminton, Kho-Kho, Kabaddi, Throwball, Table Tennis, Chess and Carrom. The sports area is beside **Block 3** (SRU update, 22 Dec 2026). **Olympic-Standard Gym & Fitness Centers** equipped with latest training gear.
   - **Student Support & Wellness**: 24/7 Medical & Emergency Support with on-campus Health Centre, stationed ambulance, and tie-up with **Aaditya Hospital**; professional **Mental Health & Counseling Services** for stress management and personal development; peer support networks and student helplines.
   - **Dedicated International Student Support**: Specialized visa and immigration guidance, cultural integration, affordable accommodation, and dedicated international scholarships.
 * **Warangal Heritage & Places to Visit (Weekend Getaways)**:
@@ -95,6 +95,7 @@
   - Reprographic & Printing Centre (Beside Block-I): **9:00 AM to 5:30 PM**.
   - Stationery Store (Adjacent to Block-I): **9:00 AM to 5:30 PM**.
   - Central Cafeteria: **8:30 AM to 6:00 PM**; Food Kiosks (Tasty Treat, Meet and Eat, Bharat Foods): **9:00 AM to 7:00 PM**.
+  - SRU Canteen: The SRU canteen serves vegetarian and non-vegetarian food, with many items including the famous Hyderabadi chicken dum biryani. Midnight cravings: hostel students can order food from the SRU canteen until midnight, and it is delivered to their doorstep. (SRU update, 22 Dec 2026)
   - Canara Bank ATM: 24x7 at the University Main Gate.
 
 ---
@@ -171,8 +172,9 @@
 ---
 
 ## 10. Sports & Recreation Facilities
-* **Outdoor Facilities**: Cricket ground, football ground, basketball court, volleyball court, kabaddi court, throwball court, kho-kho court, 400m running track, cricket practice nets, and dedicated badminton court beside SRiX Block.
-* **Indoor Facilities**: Table tennis, chess, carroms, and a fully equipped modern gymnasium located in sheds behind Block-1.
+* **Sports (SRU update, 22 Dec 2026)**: The facilities include a wide range of indoor and outdoor sports such as Cricket, Football, Basketball, Volleyball, Tennis, Badminton, Kho-Kho, Kabaddi, Throwball, Table Tennis, Chess and Carrom. The sports area, with the indoor sports and the gym, is beside **Block 3**.
+* **Outdoor Facilities**: Cricket ground, football ground, basketball court, volleyball court, tennis, kabaddi court, throwball court, kho-kho court, 400m running track, cricket practice nets, and dedicated badminton court beside SRiX Block.
+* **Indoor Facilities**: Table tennis, chess, carroms, and a fully equipped modern gymnasium, in the sports area beside Block 3.
 * **Physical Education Director**: Dr. P. Srinivas Goud ( `stu.sports@sru.edu.in`).
 
 ---

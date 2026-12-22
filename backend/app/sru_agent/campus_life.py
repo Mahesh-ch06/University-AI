@@ -18,6 +18,8 @@ from datetime import date, datetime
 
 from app.services import app_settings
 
+from . import campus_facts
+
 # A message about one of these is not ours: fees, admissions, placements, rankings... (or several questions).
 _OTHER_TOPIC = re.compile(
     r"\b(fee|fees|cost|price|pay|paid|tuition|scholar\w*|concession|discount|eligib\w*|cut-?off|marks?|percent\w*|"
@@ -42,10 +44,11 @@ _CLUBS = re.compile(r"\b(clubs?|societ(?:y|ies)|student\s+chapters?|chapters?|co
                     re.I)
 _SPORTS = re.compile(
     r"\b(sports?|gym|gymnasium|fitness|games|cricket|football|basketball|badminton|tennis|volleyball|kabaddi|"
-    r"athletics?|playground|stadium|swimming|yoga|martial\s+arts?|workout)\b", re.I)
+    r"kho[\s-]?kho|throw\s?ball|carroms?|chess|athletics?|playground|stadium|swimming|yoga|martial\s+arts?|workout)\b", re.I)
 _FOOD = re.compile(
     r"\b(food|mess|meals?|canteen|cafeteria|cafe|dining|breakfast|lunch|dinner|snacks?|tiffin|veg|vegetarian|"
-    r"non-?veg\w*|chicken|egg|eggs|menu|kitchen|eat|eating|hungry|kiosks?|food\s+court)\b", re.I)
+    r"non-?veg\w*|chicken|egg|eggs|biryani|menu|kitchen|eat|eating|hungry|kiosks?|food\s+court|midnight|late[\s-]night|"
+    r"cravings?)\b", re.I)
 _HOSTEL_LIFE = re.compile(
     r"\bhostel\s*(?:life|lyf|experience|culture|environment|atmosphere|vibes?|days)\b|"
     r"\b(?:life|living|staying|stay)\s+in\s+(?:the\s+)?hostels?\b|"
@@ -421,34 +424,41 @@ _CLUBS_TEXT = (
     "• **Business & leadership:** Startup & Innovation, Finance, Marketing, HR, Business Analytics, LMCC "
     "(communication) and International Student Affairs\n\n"
     "Which kind of club interests you?")
-_SPORTS_TEXT = (
-    "Sports at SR University:\n\n"
-    "• **Sports complex:** indoor and outdoor courts and grounds for basketball, cricket, football, badminton, "
-    "tennis and more\n"
-    "• **Fitness:** an Olympic-standard gym and fitness centres\n"
-    "• **Competitions:** the Annual Sports Day and annual inter-university tournaments\n"
-    "• **Clubs:** the Sports, Yoga, Martial Arts and Adventure clubs\n\n"
-    "Would you like to know about the clubs or the other events on campus?")
-_FOOD_TEXT = (
-    "Food at SR University:\n\n"
-    "• **Dining hall:** a 4,000-seat dining hall serving **4 meals a day**, healthy, hygienic and nutritious, with "
-    "vegetarian and non-vegetarian food\n"
-    "• **Mess timings:** Breakfast 7:30–8:30 AM · Lunch 12:00–2:00 PM · Snacks 5:00–6:00 PM · Dinner "
-    "7:30–8:30 PM\n"
-    "• **Beyond the mess:** the Central Cafeteria (8:30 AM–6:00 PM) and the Tasty Treat, Meet and Eat and Bharat "
-    "Foods kiosks (9:00 AM–7:00 PM)\n"
-    "• Meals are included in the hostel fee.\n\n"
-    "Would you like to know about hostel life or the hostel fees?")
-_HOSTEL_LIFE_TEXT = (
-    "Hostel life at SR University:\n\n"
-    "• **Rooms:** AC and non-AC options with study desks and high-speed internet, with "
-    "separate hostels for boys and girls\n"
-    "• **Food:** 4 meals a day in the 4,000-seat dining hall\n"
-    "• **Everyday comforts:** laundry and housekeeping, RO drinking water on every floor, hot water 7–9 AM and "
-    "7–9 PM, 24x7 Wi-Fi and power backup\n"
-    "• **Safety:** 24/7 surveillance and wardens; first-year students are back in the hostel by 8:30 PM\n"
-    "• **Fun:** recreational spaces and **Lumina – Hostel Night**, the hostellers' own annual celebration\n\n"
-    "Would you like the hostel fees or the mess timings?")
+def _sports_text() -> str:
+    """The sports overview. The sports list and the Block 3 location are SRU's own words (campus_facts)."""
+    facilities = campus_facts.sports_sentence() or (
+        "SRU has indoor and outdoor courts and grounds for basketball, cricket, football, badminton, tennis and more.")
+    return ("Sports at SR University:\n\n" + facilities + "\n\n"
+            "• **Fitness:** an Olympic-standard gym and fitness centres\n"
+            "• **Competitions:** the Annual Sports Day and annual inter-university tournaments\n"
+            "• **Clubs:** the Sports, Yoga, Martial Arts and Adventure clubs\n\n"
+            "Would you like to know about the clubs or the other events on campus?")
+def _food_text() -> str:
+    """The food overview; the canteen and midnight lines are SRU's update of 22 Dec 2026 (campus_facts)."""
+    canteen, late = campus_facts.canteen(), campus_facts.late_night()
+    return ("Food at SR University:\n\n"
+            "• **Dining hall:** a 4,000-seat dining hall serving **4 meals a day**, healthy, hygienic and nutritious, "
+            "with vegetarian and non-vegetarian food\n"
+            "• **Mess timings:** Breakfast 7:30–8:30 AM · Lunch 12:00–2:00 PM · Snacks 5:00–6:00 PM · Dinner "
+            "7:30–8:30 PM\n"
+            + (f"• {canteen}\n" if canteen else "")
+            + "• **Beyond the mess:** the Central Cafeteria (8:30 AM–6:00 PM) and the Tasty Treat, Meet and Eat and "
+            "Bharat Foods kiosks (9:00 AM–7:00 PM)\n"
+            + (f"• {late}\n" if late else "")
+            + "• Meals are included in the hostel fee.\n\n"
+            "Would you like to know about hostel life or the hostel fees?")
+def _hostel_life_text() -> str:
+    late = campus_facts.late_night()                    # SRU, 22 Dec 2026: canteen food to the doorstep till midnight
+    return ("Hostel life at SR University:\n\n"
+            "• **Rooms:** AC and non-AC options with study desks and high-speed internet, with "
+            "separate hostels for boys and girls\n"
+            "• **Food:** 4 meals a day in the 4,000-seat dining hall\n"
+            + (f"• {late}\n" if late else "")
+            + "• **Everyday comforts:** laundry and housekeeping, RO drinking water on every floor, hot water 7–9 AM and "
+            "7–9 PM, 24x7 Wi-Fi and power backup\n"
+            "• **Safety:** 24/7 surveillance and wardens; first-year students are back in the hostel by 8:30 PM\n"
+            "• **Fun:** recreational spaces and **Lumina – Hostel Night**, the hostellers' own annual celebration\n\n"
+            "Would you like the hostel fees or the mess timings?")
 _WELLNESS_TEXT = (
     "Health and support at SR University:\n\n"
     "• **Medical:** 24/7 medical and emergency support, with hospital tie-ups\n"
@@ -576,31 +586,34 @@ def _answer(key: str, message: str = "", interest: str | None = None) -> Answer:
     if key == "sports":
         ids = [i for i in ("sports_day",) if i in evs]
         low = (message or "").lower()
-        # Dec 2026 beta audit: volleyball and kabaddi (outdoor) and table tennis, chess and carroms (indoor) ARE in the
-        # handbook (01_campus_life_and_facilities.md), so they are never called "not listed".
-        listed = [x for x in ("basketball", "cricket", "football", "badminton", "table tennis", "volleyball", "kabaddi",
-                              "chess", "carrom") if x in low]
-        if "tennis" in low and "table tennis" not in low:
-            listed.append("tennis")
+        # The 12 sports SRU lists (fact.campus.sports, 22 Dec 2026) are never called "not listed".
+        names = campus_facts.sports() or ["Basketball", "Cricket", "Football", "Badminton", "Table Tennis",
+                                          "Volleyball", "Kabaddi", "Chess", "Carrom", "Tennis"]
+        spoken = re.sub(r"kho\s?kho", "kho-kho", re.sub(r"throw\s+ball", "throwball", low))
+        listed = [n for n in names if n != "Tennis" and n.lower().rstrip("s") in spoken]
+        if "Tennis" in names and "tennis" in spoken and "table tennis" not in spoken:
+            listed.append("Tennis")
+        where = campus_facts.location()
+        facilities = campus_facts.sports_sentence() or (
+            "The sports complex has indoor and outdoor facilities for basketball, cricket, football, badminton, "
+            "tennis and more.")
         unlisted = [x for x in ("swimming", "hockey", "squash", "athletics", "skating", "archery") if x in low]
         if re.search(r"\bgym|gymnasium|fitness|workout", low):
-            return Answer("Yes. SR University has an **Olympic-standard gym** and fitness centres, alongside the indoor and "
-                          "outdoor sports complex (basketball, cricket, football, badminton, tennis and more).\n\n"
+            return Answer("Yes. SR University has an **Olympic-standard gym** and fitness centres"
+                          + (f", in the sports area **{where}**." if where else ".") + "\n\n" + facilities + "\n\n"
                           "Would you like to know about the Sports or Yoga clubs?", ["Sports clubs", "Events at SRU"], [])
         if listed:
-            names = " and ".join(listed)
-            return Answer(f"Yes. **{names.title()}** is part of SR University's sports complex, which has indoor and "
-                          "outdoor facilities for basketball, cricket, football, badminton, tennis and more, plus an "
-                          "Olympic-standard gym. Students also play in the annual inter-university tournaments.\n\n"
+            return Answer(f"Yes. **{campus_facts.listed(listed)}** {'is' if len(listed) == 1 else 'are'} available at SR "
+                          f"University. {facilities} "
+                          "Students also play in the annual inter-university tournaments.\n\n"
                           "Would you like to know about the Annual Sports Day or the sports clubs?",
                           ["Annual Sports Day", "Sports clubs"], ids)
         if unlisted:
             names = " / ".join(unlisted)
             return Answer(f"We can’t confirm whether SR University has facilities for **{names.title()}** yet. "
-                          "The sports complex includes basketball, cricket, football, badminton, tennis and an "
-                          "Olympic-standard gym.\n\nWould you like to know about the sports clubs?",
+                          f"{facilities}\n\nWould you like to know about the sports clubs?",
                           ["Sports clubs", "Talk to a counsellor"], [])
-        return Answer(_SPORTS_TEXT, ["Clubs at SRU", "Events at SRU"], ids)
+        return Answer(_sports_text(), ["Clubs at SRU", "Events at SRU"], ids)
     if key == "food":
         low = (message or "").lower()
         if re.search(r"timing|\btime\b|when\s+is|what\s+time|breakfast|lunch|dinner|snacks", low) \
@@ -609,9 +622,15 @@ def _answer(key: str, message: str = "", interest: str | None = None) -> Answer:
                           "• **Snacks:** 5:00–6:00 PM\n• **Dinner:** 7:30–8:30 PM\n\nBetween meals, the Central Cafeteria "
                           "is open 8:30 AM–6:00 PM and the food kiosks 9:00 AM–7:00 PM. Would you like to know about hostel "
                           "life?", ["Hostel life", "Hostel fees"], [])
-        if re.search(r"non-?\s?veg|chicken|egg|vegetarian|\bveg\b", low):
+        canteen, late = campus_facts.canteen(), campus_facts.late_night()
+        if late and re.search(r"midnight|late[\s-]night|at\s+night|night\s+(?:food|snacks?|canteen)|cravings?|"
+                              r"hungry|order\s+food|food\s+delivery|deliver\w*", low):
+            return Answer(late + "\n\n" + (canteen + "\n\n" if canteen else "") + "Would you like the mess timings?",
+                          ["Mess timings", "Hostel life"], [])
+        if re.search(r"non-?\s?veg|chicken|egg|biryani|vegetarian|\bveg\b", low):
             return Answer("Yes. The dining hall serves **vegetarian and non-vegetarian** food, with 4 meals a day "
-                          "(healthy, hygienic and nutritious), and the cafeteria and kiosks for snacks.\n\nWould you like "
+                          "(healthy, hygienic and nutritious)." + (f" {canteen}" if canteen else
+                          " The cafeteria and kiosks serve snacks.") + "\n\nWould you like "
                           "the mess timings?", ["Mess timings", "Hostel life"], [], ["rpRekBrnGYs"])
         if re.search(r"north\s+indian|south\s+indian|roti|chapati", low):
             return Answer("Yes. Breakfast includes **South and North Indian** items with tea, coffee or milk (hostel "
@@ -630,19 +649,23 @@ def _answer(key: str, message: str = "", interest: str | None = None) -> Answer:
                       "outside food", "order food": "ordering food in", "swiggy": "ordering food in (Swiggy)",
                       "zomato": "ordering food in (Zomato)", "cook": "cooking in the hostel", "cooking":
                       "cooking in the hostel", "special diet": "special diets"}.get(word, f"{word.capitalize()} food")
+            if late and word in {"swiggy", "zomato"}:
+                return Answer(f"I can’t confirm the hostel policy on {phrase} yet. {late}\n\nWould you like the mess "
+                              "timings?", ["Mess timings", "Talk to a counsellor"], [])
             return Answer(f"I can’t confirm the hostel policy on {phrase} yet. "
                           "Residents get 4 meals a day in the 4,000-seat dining hall, "
                           "vegetarian and non-vegetarian, healthy and hygienic, plus the Central Cafeteria (8:30 AM–6:00 PM) "
                           "and food kiosks (9:00 AM–7:00 PM).\n\nWould you like the mess timings?",
                           ["Mess timings", "Talk to a counsellor"], [])
         if re.search(r"canteen|cafeteria|cafe|kiosk|food\s+court|snack", low):
-            return Answer("Yes. Besides the 4,000-seat dining hall, SR University has the **Central Cafeteria** (8:30 AM–"
-                          "6:00 PM) and the **Tasty Treat, Meet and Eat and Bharat Foods** kiosks (9:00 AM–7:00 PM).\n\n"
+            return Answer("Yes. " + (canteen + " " if canteen else "") + "Besides the 4,000-seat dining hall, SR "
+                          "University has the **Central Cafeteria** (8:30 AM–6:00 PM) and the **Tasty Treat, Meet and "
+                          "Eat and Bharat Foods** kiosks (9:00 AM–7:00 PM)." + (f"\n\n{late}" if late else "") + "\n\n"
                           "Would you like the mess timings?", ["Mess timings", "Hostel life"], [])
-        return Answer(_FOOD_TEXT, ["Hostel life", "Hostel fees"], [], ["rpRekBrnGYs"], video_query="hostel food")
+        return Answer(_food_text(), ["Hostel life", "Hostel fees"], [], ["rpRekBrnGYs"], video_query="hostel food")
     if key == "hostel_life":
         ids = [i for i in ("lumina",) if i in evs]
-        return Answer(_HOSTEL_LIFE_TEXT, ["Hostel fees", "Mess timings"], ids, video_query="hostel life")
+        return Answer(_hostel_life_text(), ["Hostel fees", "Mess timings"], ids, video_query="hostel life")
     if key == "wellness":
         return Answer(_WELLNESS_TEXT, ["Hostel life", "Campus life"], [], [], video_query="")
     # campus life
@@ -658,7 +681,7 @@ def _answer(key: str, message: str = "", interest: str | None = None) -> Answer:
 
 _RECAPS = {
     "food": ("In short: 4 meals a day in the 4,000-seat dining hall, vegetarian and non-vegetarian, plus the "
-             "cafeteria and food kiosks for snacks. Would you like the mess timings or the hostel fees?",
+             "canteen, the cafeteria and food kiosks. Would you like the mess timings or the hostel fees?",
              ["Mess timings", "Hostel fees"]),
     "hostel_life": ("In short: comfortable AC / non-AC rooms, 4 meals a day, laundry, Wi-Fi, 24/7 security and "
                     "Lumina, the hostellers' own Hostel Night. Would you like the hostel fees or the room options?",
@@ -680,7 +703,7 @@ _RECAPS = {
 def recap(key: str, full: "Answer", message: str = "") -> "Answer":
     """The same topic asked again in one conversation: a short recap instead of the same block (a specific question,
     e.g. the mess timings or a cricket ground, keeps its own answer)."""
-    if key in ("food", "sports") and full.text not in (_FOOD_TEXT, _SPORTS_TEXT):
+    if key in ("food", "sports") and full.text not in (_food_text(), _sports_text()):
         return full
     if key == "clubs" and (find_club(message) or club_group(message) or _unknown_club(message)
                            or _ALL_CLUBS.search(message or "")):

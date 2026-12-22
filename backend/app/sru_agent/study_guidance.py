@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from . import eligibility, fees
+from . import campus_facts, eligibility, fees
 from .focused_answers import Reply, _source
 
 _CURRICULUM = _source("06_curricula_and_course_structures.md", "SRU programmes and R23 course examples")
@@ -305,15 +305,21 @@ def _research(q: str, area: str) -> Guide | None:
 
 
 def _campus(q: str, state: dict) -> Guide | None:
-    if re.fullmatch(r"(?:campus )?sports(?: and (?:fitness|firness))?(?: facilities)?", q):
-        return Guide("campus", Reply("There’s a **gym behind Block 1** and a **400 m running track**. "
-                     "SRU also has cricket nets, a football ground, basketball, volleyball and kabaddi courts, "
-                     "and badminton beside SRiX. Do you prefer indoor or outdoor activities?",
-                     (_CAMPUS,), chips=("Indoor sports", "Outdoor sports")))
+    if re.fullmatch(r"(?:campus )?sports(?: and (?:fitness|firness))?(?: facilities)?", q) \
+            and (facilities := campus_facts.sports_sentence()):   # SRU's list and the sports area beside Block 3
+        return Guide("campus", Reply(facilities + " For fitness there’s a **gym** and a **400 m running track**. "
+                     "Do you prefer indoor or outdoor activities?",
+                     (campus_facts.SPORTS_SOURCE, _CAMPUS), chips=("Indoor sports", "Outdoor sports")))
     if q in {"indoor sports", "outdoor sports"}:
-        detail = ("Table tennis, chess, carrom and the gym are behind Block 1." if q.startswith("indoor")
-                  else "Try the cricket nets, football ground, 400 m track or the badminton court beside SRiX.")
-        return Guide("campus", Reply(detail, (_CAMPUS,)))
+        names = campus_facts.indoor() if q.startswith("indoor") else campus_facts.outdoor()
+        if names:
+            where = campus_facts.location()
+            detail = (f"**Indoor sports:** {campus_facts.listed(names)}"
+                      + (f", in the sports area **{where}**, along with the gym." if where else ".")
+                      if q.startswith("indoor") else
+                      f"**Outdoor sports:** {campus_facts.listed(names)}. There’s also a 400 m running track and "
+                      "cricket practice nets.")
+            return Guide("campus", Reply(detail, (campus_facts.SPORTS_SOURCE, _CAMPUS)))
     if q in {"how safe is the campus", "campus safety", "is the campus safe"}:
         return Guide("campus", Reply("SRU has **24-hour security staff** and CCTV across the academic blocks, "
                      "hostels and gates. Are you asking about residence rules or getting to campus?",

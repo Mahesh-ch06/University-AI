@@ -23,7 +23,7 @@ async def test_midstream_timeout_after_tokens_emits_done_instead_of_hanging(monk
     monkeypatch.setattr(llm_loop.GeminiAgentProvider, "stream_with_tools", fake_stream)
 
     events = [ev async for ev in agent.run_agent(
-        "Why should I choose SRU over other colleges?", sid, conv_id, client=object()
+        "What makes SRU different from other colleges?", sid, conv_id, client=object()
     )]
     types_seen = [ev.get("type") for ev in events]
     assert "error" not in types_seen

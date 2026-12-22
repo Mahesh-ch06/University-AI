@@ -52,20 +52,26 @@ async def test_about_sru_bullet_points_and_highlights():
 
 
 @pytest.mark.asyncio
-async def test_why_choose_sru_bullet_points_and_highlights():
-    """Why SRU: verified highlights across aspects; asked again, new points instead of the same text."""
+async def test_why_choose_sru_rotates_the_owner_drafts():
+    """Why SRU (owner, 22 Dec 2026): one of the six drafts word for word; asked again, the next draft, so all six
+    are shown before any repeats. The campus video comes once per conversation."""
+    from app.sru_agent import why_sru
     sid = "test_why_sess_1"
+    texts = {why_sru.render(d) for d in why_sru.drafts()}
     first = [e async for e in agent.run_agent("why choose sru", sid)][-1]
     assert first["type"] == "done"
-    one = _bullets(first["answer"])
-    assert 3 <= len(one) <= 4
-    assert any(k in first["answer"] for k in ("NIRF", "QS Asia", "THE World", "ICAR"))
-    assert any(k in first["answer"] for k in ("LPA", "Placements"))
-    second = [e async for e in agent.run_agent("why choose sru", sid, first["conversation_id"])][-1]
-    two = _bullets(second["answer"])
-    assert two and not set(one) & set(two)                # nothing repeated
-    assert second["answer"].splitlines()[0] != first["answer"].splitlines()[0]
-    assert not any(c.get("type") == "video_recommendations" for c in second.get("cards", []))
+    assert first["answer"].strip() in texts
+    assert any(c.get("type") == "video_recommendations" for c in first.get("cards", []))
+    seen = [first["answer"].strip()]
+    for question in ("Why should I choose SR University?", "why only sru", "Why to choose SR University?",
+                     "why sru", "why should i join sru"):
+        done = [e async for e in agent.run_agent(question, sid, first["conversation_id"])][-1]
+        assert done["answer"].strip() in texts
+        assert not any(c.get("type") == "video_recommendations" for c in done.get("cards", []))
+        seen.append(done["answer"].strip())
+    assert len(set(seen)) == 6                            # all six drafts, none repeated
+    again = [e async for e in agent.run_agent("why choose sru", sid, first["conversation_id"])][-1]
+    assert again["answer"].strip() == seen[0]             # the seventh ask starts the cycle again
 
 
 @pytest.mark.asyncio

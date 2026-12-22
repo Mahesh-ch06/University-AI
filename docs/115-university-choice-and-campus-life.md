@@ -2,6 +2,23 @@
 
 SRU Buddy uses the six admissions drafts in *Why choose (1).docx* to decide which examples to show. The agent selects current records for each answer. The document itself is private and is not served to students.
 
+## Why choose SRU: the owner's six drafts (22 Dec 2026)
+
+On 22 December 2026 SRU sent a second Word file, *Why choose 1.docx*, with six finished answers to "Why should I choose SR University?". They are stored word for word in `backend/app/sru_agent/knowledge_base/why_sru_drafts.json` and served by `backend/app/sru_agent/why_sru.py`. This is the only fixed conversational answer SRU asked for; every other question keeps the routes below.
+
+- **Which questions:** the Quick Start tile ("Why should I choose SR University?") and typed questions that ask why to choose, pick, join, prefer or study at SRU, such as "why SRU", "why only SRU", "why to choose SR University", "why should I join SRU" and "why should I choose SRU over other colleges" (also Roman Telugu and Hindi forms). "Is SRU good?", "What makes SRU different?", "Should I choose SRU?", "Tell me about SRU", "Why SRU for MBA?" and other scoped questions keep the evidence-based overview.
+- **Rotation:** one draft per answer, never all six. A student's first ask gets a draft picked from their session, and each later ask gets the next one, so all six appear before any repeats. The last draft shown is kept in the student's profile (`why_sru_draft`), so the rotation continues across conversations.
+- **Shown as written:** the reply is the draft's title, introduction and ten points, with the source "Why choose SR University (owner drafts, Dec 2026)" and the chips B.Tech CSE fees, Calculate my scholarship, Placement record and Plan a campus visit. The campus video is added once per conversation. In a chat set to another language the draft is translated like every fixed reply.
+- **Known differences from the handbook,** listed for SRU in the audit doc: the drafts say 8,900+ publications (handbook 9,300+), a 95% placement rate without the batch caveat, "ahead of nearly 60% of ranked Asian institutions" (not used elsewhere) and, in draft 1, "All B.Tech programmes NBA Tier-I accredited" (handbook: CSE, ECE, EEE, ME and CE). Change a draft only in the JSON file, with SRU's corrected text.
+
+## Sports, canteen and late-night food (SRU update, 22 Dec 2026)
+
+`fact.campus.sports` and `fact.campus.food` in `verified_facts.json` hold SRU's update; `backend/app/sru_agent/campus_facts.py` reads them for the fixed replies in `campus_life.py`, `study_guidance.py`, `focused_answers.py` and `responses.py`, so a correction is made once, in the data. Handbooks 01 and 15 carry the same text for retrieval.
+
+- Sports: "The facilities include a wide range of indoor and outdoor sports such as Cricket, Football, Basketball, Volleyball, Tennis, Badminton, Kho-Kho, Kabaddi, Throwball, Table Tennis, Chess and Carrom." The sports area, with the indoor sports and the gym, is beside Block 3. The 2023 handbook line "gymnasium located in sheds behind Block-1" is removed. The gym's place in the Block 3 sports area is an assumption awaiting SRU's confirmation.
+- Canteen: veg and non-veg food, with many items including Hyderabadi chicken dum biryani. A fuller canteen draft from SRU will follow.
+- Hostel students can order from the SRU canteen until midnight, delivered to their doorstep. Food, canteen, hostel-life and "midnight / late-night / order food" questions mention it, including hostel food questions that the hostel guide (`campus_guide.py`) passes to the model. The non-veg reply also names the canteen.
+
 ## How Buddy chooses a reply
 
 For “How do I choose a university?”, Buddy first helps the student compare the same course across universities. It covers the syllabus, projects, total cost after scholarships, outcomes for the branch and daily life. It then gives relevant SRU examples. A specific question about SRU goes straight to the relevant reasons.
@@ -27,20 +44,20 @@ A student who asks only about campus life gets campus information. A facilities 
 
 ## Verification
 
-The English overview checks preserve the exact club count even if a draft adds “over” or a plus sign. They also reject a shared location for the gym and badminton court. Handbook 01 places the gym behind Block-1 and the badminton court beside the SRiX Block. If a draft mixes them up, the chat sends the sourced answer before displaying any text.
+The English overview checks preserve the exact club count even if a draft adds “over” or a plus sign. They also reject a shared location for the gym and badminton court, and any reply that puts the gym or sports area at Block 1 or the badminton court at Block 3. The sports area is beside Block 3 (SRU, 22 Dec 2026) and the badminton court beside the SRiX Block. If a draft mixes them up, the chat sends the sourced answer before displaying any text.
 
 In the application log, `reason=overview_evidence` and `reason=overview_verification` mean a draft was replaced with a sourced answer. The completed generation still contributes its rounds and token counts. `reason=local_overview` identifies local operation. `reason=model_unavailable` identifies provider recovery, while `reason=busy_reply` identifies an actual busy notice. A plain form or price can have zero model rounds without a failure. Check the HTTP status on the provider warning to distinguish 429 from 503. These counts describe generation. The separate turn usage log includes planning and translation calls.
 
 From `backend`, run the following with the project test dependencies installed.
 
 ```sh
-python -m pytest -q tests/test_university_choice_and_campus.py tests/test_university_overview.py tests/test_student_campus_questions.py tests/test_curious_campus_dec2026.py tests/test_placement_answers.py tests/test_contact_timing_dec2026.py
+python -m pytest -q tests/test_why_sru_drafts.py tests/test_university_choice_and_campus.py tests/test_university_overview.py tests/test_student_campus_questions.py tests/test_curious_campus_dec2026.py tests/test_placement_answers.py tests/test_contact_timing_dec2026.py
 ```
 
 The chat tests use scripted provider responses and a disabled-model path. They check answer text, sources, follow-up buttons, conversation state and unwanted contact prompts. A live provider evaluation remains separate.
 
 ### Student examples and follow-ups
 
-The title of the first draft and the welcome tile both use the existing Gemini overview route. A broad question about campus life starts with clubs and events. An after-class question can lead with the AI & ML Club and the [PRAGATHI project expo](https://blog.sru.edu.in/pragathi-project-expo-at-sr-university-turning-student-ideas-into-innovation). Handbook 19 describes the club activities. Keep these examples optional. Never suggest that membership guarantees an exhibition place. A repeated campus question prioritises records that the student has yet to see.
+The welcome tile and the title of the first draft now get one of SRU's six drafts (above); other broad questions about SRU use the Gemini overview route. A broad question about campus life starts with clubs and events. An after-class question can lead with the AI & ML Club and the [PRAGATHI project expo](https://blog.sru.edu.in/pragathi-project-expo-at-sr-university-turning-student-ideas-into-innovation). Handbook 19 describes the club activities. Keep these examples optional. Never suggest that membership guarantees an exhibition place. A repeated campus question prioritises records that the student has yet to see.
 
 The [QS Asia announcement](https://sru.edu.in/news/sr-university-debuts-in-qs-asia-university-rankings-2027-secures-701-710-rank-band/) scopes 19th place to State Private Universities in India. The [THE profile](https://www.timeshighereducation.com/world-university-rankings/sr-university) gives the 2027 world band. Keep the [NIRF Engineering result](https://www.nirfindia.org/Rankings/2025/EngineeringRanking.html) tied to 2025. Rankings and accreditations do not establish a separate award.

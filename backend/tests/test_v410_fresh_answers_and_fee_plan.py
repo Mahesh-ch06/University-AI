@@ -103,12 +103,13 @@ def test_ranking_figures_match_the_official_fee_card():
 
 # ------------------------------------------------------------------ answers built from facts
 async def test_why_sru_asked_twice_gives_new_points_not_the_same_text(model):
+    # SRU's six drafts (22 Dec 2026): asked again, the next draft, word for word, never the same one twice.
+    from app.sru_agent import why_sru
     one, two = await _chat(["why should I choose SRU", "why should I choose SRU"])
-    b1, b2 = _bullets(one["answer"]), _bullets(two["answer"])
-    assert 3 <= len(b1) <= 4 and b2
-    assert not set(b1) & set(b2)
-    assert "95%" not in one["answer"] + two["answer"]
-    assert model.calls == 0          # grounded in the facts store; no free-form model text
+    drafts = {why_sru.render(d) for d in why_sru.drafts()}
+    assert one["answer"].strip() in drafts and two["answer"].strip() in drafts
+    assert one["answer"] != two["answer"]
+    assert model.calls == 0          # the owner's text; no free-form model text
 
 
 async def test_challenge_questions_lead_with_distinctions_never_a_blunt_no(model):

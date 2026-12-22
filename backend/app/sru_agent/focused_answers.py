@@ -10,7 +10,7 @@ import re
 from dataclasses import dataclass
 from urllib.parse import quote
 
-from . import campus_life, config, conversation, education_loans, eligibility, fact_service, fee_intake, fee_journey, fees, guidance, library, programme_catalogue, quick_facts
+from . import campus_facts, campus_life, config, conversation, education_loans, eligibility, fact_service, fee_intake, fee_journey, fees, guidance, library, programme_catalogue, quick_facts
 
 _CAMPUS = "01_campus_life_and_facilities.md"
 _HOSTEL = "04_hostels_rules_and_discipline_code.md"
@@ -410,6 +410,9 @@ def _campus_detail(text: str, previous: str) -> Reply | None:
                 if sample:
                     reply += f" A typical lunch includes {sample[1].strip()}."
                 reply += " The exact menu can vary by day."
+            canteen = campus_facts.canteen()
+            if canteen and not re.search(r"\bseparate\b", text):   # SRU update, 22 Dec 2026
+                return Reply(f"{reply} {canteen}", (_source(_HOSTEL, "Hostel meals"), campus_facts.FOOD_SOURCE))
             return Reply(reply, (_source(_HOSTEL, "Hostel meals"),))
     if re.search(r"\bguest[- ]?house\b", text) and re.search(r"parents?|visitors?|overnight|stay", text):
         return Reply("I can’t confirm overnight guest-house stays for visitors. Before your family travels, "
@@ -756,14 +759,10 @@ def _campus_basics(text: str, previous: str, *, typed: bool = True) -> Reply | N
     if reply := _residence_detail(q, text):
         return reply
     if q not in {"sports", "games"} and re.fullmatch(
-            r"(?:(?:which|what) )?(?:sports|games)(?: facilities)?(?: are (?:available|there)| can i play)?", q):
-        lines = quick_facts._lines(_CAMPUS, "**Indoor Facilities**", "**Outdoor Facilities**")
-        if len(lines) == 2 and all(any(word in line for line in lines) for word in
-                                   ("Cricket", "football", "basketball", "badminton", "volleyball",
-                                    "Table tennis", "chess", "carrom", "gymnasium")):
-            return Reply("**Outdoors** you can play cricket, football, basketball, volleyball and badminton. "
-                         "**Indoors** you’ll find table tennis, chess, carrom and a gym.", campus,
-                         chips=("Where is the gym?", "Where is the badminton court?"))
+            r"(?:(?:which|what) )?(?:sports|games)(?: facilities)?(?: are (?:available|there)| can i play)?", q) \
+            and (facilities := campus_facts.sports_sentence()):
+        return Reply(facilities, (campus_facts.SPORTS_SOURCE,) + campus,
+                     chips=("Where is the gym?", "Where is the badminton court?"))
     if re.fullmatch(r"(?:what (?:are|is) (?:the )?)?(?:hostel )?(?:mess|meal|dining) (?:timings?|hours)", q):
         meals = quick_facts._lines(_ACTIVITIES, "Mess timings:")
         if len(meals) == 1:
@@ -816,16 +815,20 @@ def _campus_basics(text: str, previous: str, *, typed: bool = True) -> Reply | N
     sport = re.fullmatch(
         r"(?:(?:is there|do you have|does sru have|where is|where can i (?:play|find)|can (?:i|we|students) play) )?"
         r"(?:a |an |the )?(?:campus )?(gym|gymnasium|badminton|cricket|football|basketball|volleyball|kabaddi|"
-        r"table tennis|chess|carrom|tennis)(?: (?:court|ground|facilities))?(?: available)?", q)
+        r"table tennis|chess|carrom|tennis|kho[ -]?kho|throw ?ball)(?: (?:court|ground|facilities))?(?: available)?", q)
     if sport:
         name = sport[1].replace("gymnasium", "gym")
+        name = re.sub(r"kho[ -]?kho", "kho-kho", re.sub(r"throw ?ball", "throwball", name))
         lines = quick_facts._lines(_CAMPUS, "**Indoor Facilities**", "**Outdoor Facilities**")
         if name == "badminton" and any("badminton court beside SRiX Block" in line for line in lines):
             return Reply("The **badminton court** is beside the **SRiX Block**.", campus)
-        if name == "gym" and any("gymnasium located in sheds behind Block-1" in line for line in lines):
-            return Reply("The campus **gym** is behind **Block-1**.", campus)
+        if name == "gym" and (where := campus_facts.location()):
+            return Reply(f"The campus **gym** is in the sports area **{where}**.", (campus_facts.SPORTS_SOURCE,))
         if q.startswith("where"):
             return None
+        for kind, names in (("indoor", campus_facts.indoor()), ("outdoor", campus_facts.outdoor())):
+            if name in {n.lower() for n in names}:              # SRU's list of 22 Dec 2026
+                return Reply(f"Yes, SRU has {kind} facilities for **{name}**.", (campus_facts.SPORTS_SOURCE,))
         for line in lines:
             if re.search(rf"\b{re.escape(name)}s?\b", line, re.I) and name != "tennis":
                 kind = "indoor" if "**Indoor Facilities**" in line else "outdoor"

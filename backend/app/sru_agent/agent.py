@@ -38,7 +38,7 @@ from app.config import GEMINI_FALLBACK_MODELS as _FALLBACK_MODELS
 from app.services import card_service, video_service
 from .lingo import localize as lingo_localize, normalize as lingo_normalize, quality as lingo_quality
 from . import university_overview
-from . import companion, placement_answers, study_guidance, conversation, focused_answers, guidance, merit, social_suggestions, counsellor_updates
+from . import companion, placement_answers, study_guidance, conversation, focused_answers, guidance, merit, social_suggestions, counsellor_updates, why_sru
 from . import campus_life, citations, conduct, programme_catalogue, education_loans, language, names, language_turn, compound, library, fact_service, fee_coordinator, fee_journey, fee_plan, llm_loop, observability, policy_engine, policy_models, policy_service, postprocess, semantic_router, structured_flows, suggestion_policy, tool_runner, understanding
 from .llm_loop import (
     GeminiAgentProvider,
@@ -3017,15 +3017,21 @@ async def _run_turn(
     # A bus destination, payment method or scheme question cannot select a
     # programme or supply a score. Resolve before writes, reply after the gate.
     focused = report = study = None
+    why_draft = None
     if not (form or reply_context or conv_state.get("pending_action") or conv_state.get("confirm_lead")
             or tools.find_phone(topic) or intents.is_callback_request(topic)):
         lang = language_turn.current()
-        if require_contact_details and not held and not details_forms.needs_phone(topic):
-            report = placement_answers.read(topic, conv_state)
-        if require_contact_details and not report and (not held or held == topic):
-            study = study_guidance.read(topic, conv_state, history, source=source)
-        focused = study.reply if study else report.reply if report else focused_answers.read(topic, history, source=source,
-                                       roman=lang.language if lang and lang.script == "Latn" else "")
+        if why_sru.asks(topic):
+            # The owner's six "Why choose SRU?" drafts, word for word, the next one each time (why_sru.py).
+            why_draft, why_text = why_sru.answer(session_id, profile)
+            focused = focused_answers.Reply(why_text, (why_sru.SOURCE,), chips=why_sru.CHIPS)
+        else:
+            if require_contact_details and not held and not details_forms.needs_phone(topic):
+                report = placement_answers.read(topic, conv_state)
+            if require_contact_details and not report and (not held or held == topic):
+                study = study_guidance.read(topic, conv_state, history, source=source)
+            focused = study.reply if study else report.reply if report else focused_answers.read(
+                topic, history, source=source, roman=lang.language if lang and lang.script == "Latn" else "")
     # A course-code lookup is a continuation only when it uses the current
     # programme's subject prefix. Unrelated turns must retire a stale study focus.
     if (not study and conv_state.get("study_focus") == "btech_eee" and focused
@@ -3487,6 +3493,18 @@ async def _run_turn(
 
     if focused and message == topic:
         text = focused.text
+        why_cards = []
+        if why_draft and why_sru.SOURCE in focused.sources:
+            profile = await memory.update_profile(session_id, **{why_sru.PROFILE_KEY: why_draft})
+            # The campus video that came with the "why SRU" answer before the drafts: once per conversation.
+            from app.services.card_service import get_session_shown_cards, record_session_card
+            from app.services.video_service import create_video_card, get_keyword_videos
+            scope = f"{session_id}:{conversation_id or ''}"
+            if "why_sru_video" not in get_session_shown_cards(scope):
+                videos = get_keyword_videos(message, limit=2, prefer_campus=True)
+                if card := create_video_card(videos) if videos else None:
+                    why_cards = [card]
+                    record_session_card(scope, "why_sru_video")
         # A campus answer may return before the normal programme menu cleanup.
         # Retain the level and any fee intake step that is still in progress.
         menu = conv_state.get("dialogue") or {}
@@ -3502,7 +3520,7 @@ async def _run_turn(
             await memory.update_conversation_state(session_id, conversation_id, active_topic="placements")
             if not focused.localised and not focused.chips:
                 text = placements.finish(text, message, placements.programme(message, conv_state, profile))
-        async for ev in _say(text, message, session_id, conversation_id, plain=True, resume=False,
+        async for ev in _say(text, message, session_id, conversation_id, plain=True, resume=False, cards=why_cards,
                              profile=profile, sources=focused.sources, localised=focused.localised,
                              suggestions=focused.chips, exact_chips=bool(focused.chips)):
             yield ev
