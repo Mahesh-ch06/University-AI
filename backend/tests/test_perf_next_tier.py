@@ -147,11 +147,17 @@ async def test_explicit_prompt_cache_reuse_and_apply():
     assert c1 == c2 == "cachedContents/test-1"
     assert created_calls == 1
 
-    cfg = types.GenerateContentConfig(system_instruction="FULL", tools=[])
-    updated = llm_loop._apply_explicit_cache(cfg, {"dynamic_suffix": "DYNAMIC"}, c1)
+    cfg = types.GenerateContentConfig(system_instruction="STATIC PREFIX", tools=[])
+    link = {"static_prefix": "STATIC PREFIX"}
+    updated = llm_loop._apply_explicit_cache(cfg, link, c1)
     assert updated.cached_content == c1
-    assert updated.system_instruction == "DYNAMIC"
-    assert updated.tools is None
+    assert updated.system_instruction is None and updated.tools is None
+
+    # A dynamic system instruction cannot legally be combined with cachedContent.
+    cfg.system_instruction += "\n\nDYNAMIC"
+    link["dynamic_suffix"] = "DYNAMIC"
+    assert llm_loop._apply_explicit_cache(cfg, link, c1) is cfg
+    assert cfg.system_instruction == "STATIC PREFIX\n\nDYNAMIC" and cfg.cached_content is None
 
 
 @pytest.mark.asyncio

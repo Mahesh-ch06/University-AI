@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import contextvars
+import hashlib
 import logging
 import random
 import re
@@ -286,8 +287,11 @@ def select_model_tier(
     return base_models, (config.AGENT_THINKING_LEVEL or "MINIMAL"), "standard"
 
 
-_EXPLICIT_CACHES: dict[tuple[str, str, str], tuple[float, str]] = {}
+_CacheKey = tuple[str, int, str, str]
+_EXPLICIT_CACHES: dict[_CacheKey, tuple[float, str | None, object]] = {}
+_CACHE_LOCKS = weakref.WeakValueDictionary()
 _CACHE_TTL_SECONDS = 3300
+_CACHE_FAILURE_SECONDS = 300
 
 
 async def get_or_create_prompt_cache(
@@ -297,41 +301,42 @@ async def get_or_create_prompt_cache(
     tools_list: list | None = None,
     cache_key_tag: str = "default",
 ) -> str | None:
-    """Create or reuse a Gemini explicit cachedContent for the static prompt prefix."""
+    """Only static instructions and tool declarations can enter this process-local cache."""
     if not config.AGENT_EXPLICIT_CACHE or client is None:
         return None
     caches_api = getattr(getattr(client, "aio", None), "caches", None)
     if caches_api is None:
         return None
-    key = (model, cache_key_tag, str(len(static_prefix)))
-    entry = _EXPLICIT_CACHES.get(key)
-    if entry and entry[0] > time.monotonic():
-        return entry[1]
-    try:
-        cfg = types.CreateCachedContentConfig(
-            system_instruction=static_prefix,
-            tools=tools_list or None,
-            ttl="3600s",
-        )
-        created = await asyncio.wait_for(
-            caches_api.create(model=model, config=cfg),
-            timeout=5.0,
-        )
-        name = getattr(created, "name", None)
-        if name:
-            _EXPLICIT_CACHES[key] = (time.monotonic() + _CACHE_TTL_SECONDS, name)
-            return name
-    except Exception as exc:
-        log.debug("explicit prompt cache skipped for %s: %s", model, _error_label(exc))
-    return None
+    cfg = types.CreateCachedContentConfig(
+        http_options=types.HttpOptions(api_version="v1beta"),
+        system_instruction=static_prefix,
+        tools=tools_list or None,
+        ttl="3600s",
+    )
+    digest = hashlib.sha256(cfg.model_dump_json(exclude_none=True).encode()).hexdigest()
+    key = (model, id(client), cache_key_tag, digest)
+    lock = _CACHE_LOCKS.setdefault((asyncio.get_running_loop(), key), asyncio.Lock())
+    async with lock:
+        entry = _EXPLICIT_CACHES.get(key)
+        if entry and entry[0] > time.monotonic():
+            return entry[1]
+        try:
+            created = await asyncio.wait_for(caches_api.create(model=model, config=cfg), timeout=5.0)
+            name = getattr(created, "name", None)
+        except Exception as exc:
+            log.debug("explicit prompt cache skipped for %s: %s", model, _error_label(exc))
+            name = None
+        if len(_EXPLICIT_CACHES) >= 64 and key not in _EXPLICIT_CACHES:
+            _EXPLICIT_CACHES.pop(next(iter(_EXPLICIT_CACHES)))
+        ttl = _CACHE_TTL_SECONDS if name else _CACHE_FAILURE_SECONDS
+        _EXPLICIT_CACHES[key] = (time.monotonic() + ttl, name, client)
+        return name
 
 
 def invalidate_prompt_cache(model: str | None = None) -> None:
-    if model is None:
-        _EXPLICIT_CACHES.clear()
-    else:
-        for k in [k for k in _EXPLICIT_CACHES if k[0] == model]:
-            _EXPLICIT_CACHES.pop(k, None)
+    for key in list(_EXPLICIT_CACHES):
+        if model is None or key[0] == model:
+            del _EXPLICIT_CACHES[key]
 
 
 class GeminiAgentProvider(LLMProvider):
@@ -406,17 +411,44 @@ class GeminiAgentProvider(LLMProvider):
             yield item
 
 
+def _can_cache(cfg, link: dict) -> bool:
+    # The API forbids per-request system instructions, tools and toolConfig alongside
+    # cachedContent. Never cache student context or demote it to a user message.
+    return bool(config.AGENT_EXPLICIT_CACHE and link.get("static_prefix")
+                and not link.get("skip_explicit_cache") and not link.get("dynamic_suffix")
+                and cfg.system_instruction == link["static_prefix"] and cfg.tool_config is None)
+
+
 def _apply_explicit_cache(cfg, link: dict, cached_name: str | None):
-    if not cached_name or not link.get("dynamic_suffix"):
+    if not cached_name or not _can_cache(cfg, link):
         return cfg
-    return cfg.model_copy(
-        update={
-            "cached_content": cached_name,
-            "system_instruction": link["dynamic_suffix"],
-            "tools": None,
-            "tool_config": None,
-        }
-    )
+    return cfg.model_copy(update={
+        "cached_content": cached_name, "system_instruction": None, "tools": None,
+        "http_options": types.HttpOptions(api_version="v1beta"),
+    })
+
+
+async def _request_config(client, model, cfg, link):
+    name = None
+    if _can_cache(cfg, link):
+        name = await get_or_create_prompt_cache(
+            client, model, link["static_prefix"], tools_list=cfg.tools,
+            cache_key_tag=link.get("cache_tag", "default"),
+        )
+    return _with_thinking(_apply_explicit_cache(cfg, link, name), link, model), name
+
+
+def _rejected_cache(exc, link, name):
+    if not name or link.get("skip_explicit_cache"):
+        return False
+    message = str(exc).lower().replace("_", "").replace(" ", "")
+    if "cachedcontent" not in message and getattr(exc, "code", None) != 404:
+        return False
+    for key, (_, cached, client) in list(_EXPLICIT_CACHES.items()):
+        if cached == name:
+            _EXPLICIT_CACHES[key] = (time.monotonic() + _CACHE_FAILURE_SECONDS, None, client)
+    link["skip_explicit_cache"] = True
+    return True
 
 
 async def _generate(contents, cfg, link: dict, runtime=None):
@@ -429,20 +461,13 @@ async def _generate(contents, cfg, link: dict, runtime=None):
     while True:
         client = link["fixed"] or runtime.client()
         model = link["models"][link["model_idx"]]
+        cached_name = None
         try:
-            timeout = _remaining_budget(link)
             t0 = time.perf_counter()
-            cached_name = None
-            if link.get("static_prefix") and not link.get("skip_explicit_cache"):
-                cached_name = await get_or_create_prompt_cache(
-                    client,
-                    model,
-                    link["static_prefix"],
-                    tools_list=getattr(cfg, "tools", None),
-                    cache_key_tag=link.get("cache_tag", "default"),
-                )
-            effective_cfg = _with_thinking(_apply_explicit_cache(cfg, link, cached_name), link, model)
+            _remaining_budget(link)
             async with _gate():
+                effective_cfg, cached_name = await _request_config(client, model, cfg, link)
+                timeout = _remaining_budget(link)
                 resp = await asyncio.wait_for(
                     client.aio.models.generate_content(
                         model=model,
@@ -456,9 +481,7 @@ async def _generate(contents, cfg, link: dict, runtime=None):
             _record_round_usage(link, model, resp, t0)
             return resp
         except Exception as exc:
-            if "cachedcontent" in str(exc).lower() or "cached_content" in str(exc).lower():
-                invalidate_prompt_cache(model)
-                link["skip_explicit_cache"] = True
+            if _rejected_cache(exc, link, cached_name):
                 continue
             wait = await _handle_call_error(exc, link, attempt, model, runtime=runtime)
             if wait is None:
@@ -489,20 +512,13 @@ async def _generate_stream(contents, cfg, link: dict, runtime=None):
         model = link["models"][link["model_idx"]]
         started = False
         attempt_started = time.perf_counter()
+        cached_name = None
         try:
-            timeout = _remaining_budget(link)
             t0 = time.perf_counter()
-            cached_name = None
-            if link.get("static_prefix") and not link.get("skip_explicit_cache"):
-                cached_name = await get_or_create_prompt_cache(
-                    client,
-                    model,
-                    link["static_prefix"],
-                    tools_list=getattr(cfg, "tools", None),
-                    cache_key_tag=link.get("cache_tag", "default"),
-                )
-            effective_cfg = _with_thinking(_apply_explicit_cache(cfg, link, cached_name), link, model)
+            _remaining_budget(link)
             async with _gate():
+                effective_cfg, cached_name = await _request_config(client, model, cfg, link)
+                timeout = _remaining_budget(link)
                 stream = await asyncio.wait_for(
                     client.aio.models.generate_content_stream(
                         model=model,
@@ -556,9 +572,7 @@ async def _generate_stream(contents, cfg, link: dict, runtime=None):
                 if error_code not in errors:
                     errors.append(error_code)
                 raise
-            if "cachedcontent" in str(exc).lower() or "cached_content" in str(exc).lower():
-                invalidate_prompt_cache(model)
-                link["skip_explicit_cache"] = True
+            if _rejected_cache(exc, link, cached_name):
                 continue
             wait = await _handle_call_error(exc, link, attempt, model, runtime=runtime)
             if wait is None:
