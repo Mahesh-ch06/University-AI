@@ -70,7 +70,7 @@ def test_specific_scopes_never_get_a_broad_overview(question):
     ("What are the mess timings?", "Breakfast 7:30"),
     ("Where can I eat on campus?", "8:30 AM to 6:00 PM"),
     ("What are the class timings at SRU?", "Monday to Friday"),
-    ("Can I play badminton on campus?", "SRiX Block"), ("Where is the gym?", "Block-1"),
+    ("Can I play badminton on campus?", "SRiX Block"), ("Where is the gym?", "Block 3"),
     ("Does SRU have tennis?", "tennis"), ("Can I play cricket?", "outdoor"),
     ("Is the campus safe for girls?", "CCTV"), ("What time does the gym open?", "can’t confirm"),
     ("Do you have a swimming pool?", "can’t confirm"),
@@ -85,12 +85,13 @@ def test_follow_up_and_missing_evidence(monkeypatch):
     def ask(q):
         return focused_answers.read(q, [{"role": "user", "text": "Is there a gym on campus?"}], source="typed")
 
-    assert "Block-1" in ask("Where is it?").text
+    assert "Block 3" in ask("Where is it?").text
     assert not focused_answers._campus_basics("where is it?", "gym or hostel?")
     assert not ask("What is the gym fee?")
     assert not ask("What about hostel?")
     assert not ask("Is there a gym inside the girls' hostel?")
     monkeypatch.setattr(focused_answers.quick_facts, "_lines", lambda *args: [])
+    monkeypatch.setattr(focused_answers.campus_facts, "_metadata", lambda *args: {})   # no verified sports fact
     assert not ask("Can I play badminton on campus?")
     assert not ask("What are the class timings?")
 
@@ -210,12 +211,16 @@ async def test_mess_food_follow_up_is_about_food_without_repeating_the_hostel_me
 
 @pytest.mark.parametrize("source", ["typed", "button"])
 async def test_choice_title_and_after_class_reach_the_model_with_different_evidence(source):
-    why = "At SRU, you can work on live projects with mentors and present your work at PRAGATHI."
+    from app.sru_agent import why_sru
+    special = "At SRU, you can work on live projects with mentors and present your work at PRAGATHI."
     after = "The AI & ML Club works on chatbots. At PRAGATHI, student teams demonstrate their projects."
-    client = Recorder([_text(why), _text(after)])
-    first = await turn("Why should you choose SR University?", client, source)
+    client = Recorder([_text(special), _text(after)])
+    # "Why should you choose SR University?" is answered with one of SRU's six drafts, word for word (22 Dec 2026).
+    why = await turn("Why should you choose SR University?", client, source)
+    assert why["answer"].strip() in {why_sru.render(d) for d in why_sru.drafts()} and not client.prompts
+    first = await turn("What makes SR University special?", client, source)
     second = await turn("What is there to do after class at SRU?", client, source)
-    assert why in first["answer"] and after in second["answer"]
+    assert special in first["answer"] and after in second["answer"]
     assert len(client.prompts) == 2
     assert "QS Asia 2027" in client.prompts[0]
     assert "campus life and facilities only" in client.prompts[1] and "chatbots" in client.prompts[1]
@@ -269,6 +274,9 @@ async def test_campus_reply_survives_provider_errors(monkeypatch, code):
     "Visit the indoor gym and badminton courts located beside the SRiX Block on campus.",
     "The campus badminton court is behind Block-1.",
     "The campus gym is by SRiX and the badminton court is behind Block 1.",
+    "The gym is behind Block-1.",                         # the old handbook line; SRU, 22 Dec 2026: beside Block 3
+    "The sports area is beside the first block.",
+    "The badminton court is beside Block 3.",
 ])
 def test_campus_rejects_rounded_club_count_and_swapped_locations(draft):
     assert overview.needs_recovery(draft, overview.prepare("Campus life", {}, []))
@@ -277,7 +285,7 @@ def test_campus_rejects_rounded_club_count_and_swapped_locations(draft):
 def test_campus_accepts_distinct_venues_and_genuine_lower_bounds():
     plan = overview.prepare("Campus life", {}, [])
     text = ("Explore 39 student clubs and 50+ events on the 170+ acre campus. "
-            "Try the gym behind Block-1 and the badminton court beside the SRiX Block.")
+            "Try the gym beside Block 3 and the badminton court beside the SRiX Block.")
     assert not overview.needs_recovery(text, plan)
 
 

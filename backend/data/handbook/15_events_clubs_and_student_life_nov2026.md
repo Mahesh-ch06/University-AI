@@ -31,7 +31,7 @@ YouTube channel. Approved by the SR University admissions team on 24 November 20
   Chain, International Student Affairs Networking.
 
 ## Sports and fitness
-* Indoor and outdoor sports complex: basketball, cricket, football, badminton, tennis and more.
+* The facilities include a wide range of indoor and outdoor sports such as Cricket, Football, Basketball, Volleyball, Tennis, Badminton, Kho-Kho, Kabaddi, Throwball, Table Tennis, Chess and Carrom. The sports area is beside Block 3 (SRU update, 22 Dec 2026).
 * Olympic-standard gym and fitness centres; annual inter-university tournaments.
 
 ## Student support and wellness
@@ -50,4 +50,6 @@ YouTube channel. Approved by the SR University admissions team on 24 November 20
 * A 4,000-seat dining hall serving 4 meals a day: healthy, hygienic and nutritious, vegetarian and non-vegetarian.
 * Mess timings: Breakfast 7:30–8:30 AM · Lunch 12:00–2:00 PM · Snacks 5:00–6:00 PM · Dinner 7:30–8:30 PM.
 * Central Cafeteria 8:30 AM–6:00 PM; Tasty Treat, Meet and Eat and Bharat Foods kiosks 9:00 AM–7:00 PM.
+* The SRU canteen serves vegetarian and non-vegetarian food, with many items including the famous Hyderabadi chicken dum biryani. (SRU update, 22 Dec 2026)
+* Midnight cravings: hostel students can order food from the SRU canteen until midnight, and it is delivered to their doorstep. (SRU update, 22 Dec 2026)
 * Meals are included in the hostel fee.

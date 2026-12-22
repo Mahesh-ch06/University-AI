@@ -10,6 +10,9 @@ from .test_v417_model_first import Recorder, _text
 
 
 TILE = next(t["prompt"] for t in app_settings.DEFAULT_WELCOME_TILES if t["id"] == "why_sru")
+# The Why-SRU tile itself gets one of SRU's six drafts (why_sru.py, 22 Dec 2026); the overview is still
+# generated from verified facts for the other ways of asking, e.g. "Should I choose SRU?".
+ASK = "Should I choose SRU?"
 OLD = ("Two things worth comparing are **hands-on projects** and **career training**. "
        "SRU offers project work and placement preparation. Which matters most for your decision?")
 REFERRAL = "I don't know. Please contact the Admissions Office."
@@ -127,7 +130,7 @@ async def test_tile_and_free_text_use_fresh_grounded_generation(monkeypatch, sou
     answer = "To test a product idea at SRU, you can use the maker spaces at SRiX for prototyping."
     client = Recorder([_text(answer)])
     client.enable_faq_cache = True
-    done = await turn(TILE, client, source=source)
+    done = await turn(ASK, client, source=source)
     assert len(client.prompts) == 1 and answer in done["answer"]
     prompt = client.prompts[0]
     assert "WHY SRU / UNIVERSITY OVERVIEW" in prompt and "₹8–8.5 LPA" in prompt
@@ -142,7 +145,7 @@ async def test_repeats_replace_the_old_reply_and_advance_through_different_evide
     sid = uuid.uuid4().hex
     await memory.update_profile(sid, name="Asha Verma")
     client = Recorder([_text(OLD), _text(REFERRAL), _text("What matters most to you?")])
-    done = [await turn(q, client, sid=sid) for q in [TILE, TILE, "What else?"]]
+    done = [await turn(q, client, sid=sid) for q in [ASK, ASK, "What else?"]]
     assert len({d["answer"] for d in done}) == 3
     assert all(d["sources"] and "Hostel fees" not in d["suggestions"] for d in done)
     assert all("comparing" not in d["answer"] and "Admissions Office" not in d["answer"] for d in done)
@@ -154,7 +157,7 @@ async def test_repeats_replace_the_old_reply_and_advance_through_different_evide
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(("question", "expected"), [
-    ("Why should I join SRU?", "engineering"), ("Why SRU for research?", "research"),
+    ("Why SRU for engineering?", "engineering"), ("Why SRU for research?", "research"),
     ("Why should I choose SRU for CSE?", "CSE"), ("Why SRU for MBA?", "MBA"),
     ("Is SRU good for my son's future?", "interviews"),
     ("Why SRU for placements?", "₹8–8.5 LPA"), ("Why SRU for startups?", "SRiX"),
@@ -180,7 +183,7 @@ async def test_topic_buttons_work_during_a_referral(action, expected):
 @pytest.mark.asyncio
 async def test_incorrect_cited_number_reverts_to_traceable_facts():
     model = Recorder([_text("SRiX hosts 999 startups. [fact.infrastructure.srix_incubator]")])
-    done = await turn(TILE, model)
+    done = await turn(ASK, model)
     assert "999" not in done["answer"] and "[fact." not in done["answer"]
     assert "SRiX" in done["answer"] and done["sources"]
 
@@ -189,5 +192,19 @@ async def test_incorrect_cited_number_reverts_to_traceable_facts():
 @pytest.mark.parametrize("source", ["button", "typed"])
 async def test_disabled_generation_uses_the_same_evidence(source):
     app_settings.set_for_tests(ai_answers=False)
-    done = await turn(TILE, None, source=source)
+    done = await turn(ASK, None, source=source)
     assert "₹8–8.5 LPA" in done["answer"] and done["sources"] and "Hostel fees" not in done["suggestions"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("source", ["button", "typed"])
+async def test_why_sru_tile_gives_one_owner_draft_without_the_model(source):
+    from app.sru_agent import why_sru
+    client = Recorder([_text("never used")])
+    sid = uuid.uuid4().hex
+    first = await turn(TILE, client, sid=sid, source=source)
+    second = await turn("Why should I join SRU?", client, sid=sid)
+    drafts = {why_sru.render(d) for d in why_sru.drafts()}
+    assert first["answer"].strip() in drafts and second["answer"].strip() in drafts
+    assert first["answer"] != second["answer"] and not client.prompts
+    assert first["sources"] == [why_sru.SOURCE] or why_sru.SOURCE in first["sources"]

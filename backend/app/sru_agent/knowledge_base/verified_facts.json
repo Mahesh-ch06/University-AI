@@ -803,14 +803,14 @@
       "fact_id": "fact.campus.sports",
       "category": "campus_life",
       "academic_year": "2027-28",
-      "statement": "Students can play cricket, football, basketball, volleyball, kabaddi, badminton and tennis at SRU. Indoor options include table tennis, chess, carrom and a gym. The badminton court is beside the SRiX Block. The gym is behind Block-1.",
-      "source": "SRU handbooks 01_campus_life_and_facilities.md and 15_events_clubs_and_student_life_nov2026.md",
+      "statement": "The facilities include a wide range of indoor and outdoor sports such as Cricket, Football, Basketball, Volleyball, Tennis, Badminton, Kho-Kho, Kabaddi, Throwball, Table Tennis, Chess and Carrom. The sports area, with the indoor sports and the gym, is beside Block 3. The badminton court is beside the SRiX Block.",
+      "source": "SRU owner update, 22 Dec 2026 (sports list and Block 3); SRU handbook 01_campus_life_and_facilities.md",
       "verification_status": "verified",
-      "valid_from": "2026-12-21",
+      "valid_from": "2026-12-22",
       "valid_until": "2027-10-31",
-      "last_audited": "2026-12-21",
+      "last_audited": "2026-12-22",
       "metadata": {
-        "short": "For sports, try the badminton court beside the SRiX Block, the gym behind Block-1 or indoor table tennis.",
+        "short": "SRU has indoor and outdoor sports, from cricket, football, badminton and kabaddi to table tennis, chess and carrom. The sports area is beside **Block 3**.",
         "aspect": "campus",
         "priority": 3,
         "tags": [
@@ -825,9 +825,83 @@
           "volleyball",
           "kabaddi",
           "indoor",
-          "outdoor"
+          "outdoor",
+          "kho-kho",
+          "throwball",
+          "table tennis",
+          "chess",
+          "carrom",
+          "block 3",
+          "indoor sports",
+          "outdoor sports"
         ],
-        "overview": "After class, meet friends for badminton beside the SRiX Block or play table tennis indoors."
+        "overview": "Students play cricket, football, badminton, kabaddi, table tennis and more. The sports area is beside Block 3.",
+        "sports": [
+          "Cricket",
+          "Football",
+          "Basketball",
+          "Volleyball",
+          "Tennis",
+          "Badminton",
+          "Kho-Kho",
+          "Kabaddi",
+          "Throwball",
+          "Table Tennis",
+          "Chess",
+          "Carrom"
+        ],
+        "indoor": [
+          "Table Tennis",
+          "Chess",
+          "Carrom"
+        ],
+        "outdoor": [
+          "Cricket",
+          "Football",
+          "Basketball",
+          "Volleyball",
+          "Tennis",
+          "Badminton",
+          "Kho-Kho",
+          "Kabaddi",
+          "Throwball"
+        ],
+        "location": "beside Block 3"
+      }
+    },
+    {
+      "fact_id": "fact.campus.food",
+      "category": "campus_life",
+      "academic_year": "2027-28",
+      "statement": "The SRU canteen serves vegetarian and non-vegetarian food, with many items including the famous Hyderabadi chicken dum biryani. Hostel students can order food from the SRU canteen until midnight, and it is delivered to their doorstep.",
+      "source": "SRU owner update, 22 Dec 2026 (canteen menu and midnight delivery)",
+      "verification_status": "verified",
+      "valid_from": "2026-12-22",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-12-22",
+      "metadata": {
+        "short": "The SRU canteen serves veg and non-veg food, including Hyderabadi chicken dum biryani. Hostel students can order from it until **midnight**, delivered to their doorstep.",
+        "canteen": "The **SRU canteen** serves vegetarian and non-vegetarian food, with many items including the famous **Hyderabadi chicken dum biryani**.",
+        "late_night": "**Midnight cravings?** Hostel students can order food from the SRU canteen until **midnight**, and it is delivered to their doorstep.",
+        "aspect": "campus",
+        "priority": 3,
+        "tags": [
+          "canteen",
+          "cafeteria",
+          "food",
+          "non-veg",
+          "non veg",
+          "biryani",
+          "chicken",
+          "midnight",
+          "late night",
+          "night food",
+          "cravings",
+          "food delivery",
+          "order food",
+          "hostel food"
+        ],
+        "overview": "The SRU canteen serves veg and non-veg food, including Hyderabadi chicken dum biryani, and hostel students can order from it until midnight."
       }
     },
     {

@@ -1,0 +1,109 @@
+{
+  "source": "Why Should You Choose SR University? (six drafts, Word file from the SRU owner)",
+  "provided_on": "2026-12-22",
+  "use": "Shown word for word, one draft per answer, to 'why choose SRU' questions only. Rotated per student so a repeat ask gets the next draft.",
+  "drafts": [
+    {
+      "id": 1,
+      "title": "Why Choose SR University",
+      "intro": "SR University is among the youngest private universities in Telangana to earn national and global rankings. It debuted in QS Asia 2027 on its first attempt and offers industry-ready learning, research and strong placements.",
+      "points": [
+        "QS Asia University Rankings 2027: 701-710 band, ahead of nearly 60% of ranked Asian institutions",
+        "19th among private universities in India (QS Asia)",
+        "THE World University Rankings 2026: 801-1000 band",
+        "NIRF 2025: 91st in Engineering, Top 100 for four consecutive years",
+        "All B.Tech programmes NBA Tier-I accredited; School of Agriculture ICAR accredited",
+        "Industry-oriented curriculum with live projects, internships and expert mentorship",
+        "8,900+ research publications and 2,700+ patents filed",
+        "SRiX innovation ecosystem supporting 171+ startups",
+        "95% placement rate with a highest package of ₹51 LPA",
+        "170-acre green campus with modern labs, hostels and merit-based scholarships"
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Young University, Proven Results",
+      "intro": "In a short span, SR University has built a record that older institutions take decades to match. Independent rankings, strong accreditations and real career outcomes back it up.",
+      "points": [
+        "Among the youngest private universities in Telangana with national and global ranks",
+        "QS Asia 2027 debut in the 701-710 band, on the very first attempt",
+        "19th among private universities in India (QS Asia)",
+        "7th among private universities in India (THE)",
+        "THE World University Rankings 2026: 801-1000 band",
+        "NIRF 2025: 91st in Engineering",
+        "NBA Tier-I accredited B.Tech programmes and ICAR accredited Agriculture school",
+        "80+ international academic collaborations for global exposure",
+        "95% placement rate; recruiters include Microsoft and Amazon",
+        "Highest package of ₹51 LPA"
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Ranked, Research-Driven, Career-Ready",
+      "intro": "SR University pairs national and global recognition with a strong research and innovation culture. You learn by doing, and graduate ready for industry.",
+      "points": [
+        "QS Asia University Rankings 2027: 701-710 band",
+        "THE World University Rankings 2026: 801-1000 band",
+        "NIRF 2025: 91st in Engineering, Top 100 four years running",
+        "Dedicated research centres and advanced laboratories",
+        "8,900+ research publications and 2,700+ patents filed",
+        "SRiX supporting 171+ startups and student entrepreneurs",
+        "Live projects, hands-on assignments and internship exposure",
+        "Multidisciplinary programmes aligned with emerging technologies",
+        "95% placement rate and a highest package of ₹51 LPA",
+        "Large lush green campus with hostels, sports facilities and scholarships"
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Rankings You Can Trust",
+      "intro": "Choosing a university is easier when independent rankings back the decision. SR University is ranked nationally and globally, and it is still growing fast.",
+      "points": [
+        "Debuted in QS Asia 2027 (701-710 band), ahead of nearly 60% of ranked Asian institutions",
+        "19th among private universities in India (QS Asia)",
+        "7th among private universities in India (THE)",
+        "THE World University Rankings 2026: 801-1000 band",
+        "NIRF 2025: 91st in Engineering",
+        "Among the youngest private universities in Telangana to achieve these ranks",
+        "NBA Tier-I accredited B.Tech programmes",
+        "ICAR-accredited for our School of Agriculture",
+        "Recognised for innovation, research and sustainability",
+        "80+ international collaborations and a 95% placement rate"
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Learn, Innovate, Get Placed",
+      "intro": "At SR University, classroom learning connects directly to industry, research and global opportunities. Strong rankings and placements show it works.",
+      "points": [
+        "Industry-oriented curriculum with live projects and internships",
+        "Expert mentorship and regular industry interactions",
+        "Research centres, 8,900+ publications and 2,700+ patents",
+        "SRiX innovation ecosystem supporting 171+ startups",
+        "80+ international academic collaborations",
+        "95% placement rate; Microsoft, Amazon and other leading recruiters",
+        "Highest package of ₹51 LPA",
+        "QS Asia 2027 (701-710 band) and THE World Rankings 2026 (801-1000 band)",
+        "NIRF 2025: 91st in Engineering; one of the youngest private universities in Telangana to be ranked",
+        "Scholarships for eligible students, including merit-based opportunities"
+      ]
+    },
+    {
+      "id": 6,
+      "title": "The Complete SRU Experience",
+      "intro": "SR University offers more than a degree: top rankings, practical learning, global exposure and a vibrant campus. A young university already making its mark.",
+      "points": [
+        "Among the youngest private universities in Telangana, with national and global ranks",
+        "QS Asia 2027: 701-710 band; 19th among private universities in India",
+        "THE World University Rankings 2026: 801-1000 band",
+        "NIRF 2025: 91st in Engineering; NBA Tier-I and ICAR accreditations",
+        "Industry-aligned curriculum with live projects, internships and mentorship",
+        "8,900+ publications, 2,700+ patents and 171+ startups through SRiX",
+        "80+ international academic collaborations",
+        "95% placement rate with a highest package of ₹51 LPA",
+        "170-acre green campus with modern labs, hostels and sports infrastructure",
+        "Merit-based scholarships, student clubs, cultural events and sports"
+      ]
+    }
+  ]
+}

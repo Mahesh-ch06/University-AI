@@ -383,15 +383,20 @@ _COMBINED_HOSTEL_FEE_TEXT = _combined_hostel_text()
 
 _COMBINED_HOSTEL_FEE_CHIPS = ["Calculate scholarship for my marks", "Hostel room options", "Placement records for this course", "Hostel Rules & Curfew"]
 
-_CAMPUS_CANTEEN_TEXT = """### ☕ Campus Cafeteria & Dining Options
+def _canteen_text() -> str:
+    # The canteen menu and the midnight delivery are SRU's update of 22 Dec 2026 (campus_facts, verified_facts.json).
+    from . import campus_facts
+    canteen, late = campus_facts.canteen(), campus_facts.late_night()
+    return ("### ☕ Canteen & Dining\n\n"
+            + (f"• 🍗 {canteen}\n" if canteen else "")
+            + (f"• 🌙 {late}\n" if late else "")
+            + "• 🍽️ **Central Cafeteria** 8:30 AM – 6:00 PM; **kiosks** (Tasty Treat, Meet & Eat, Bharat Foods) "
+            "9:00 AM – 7:00 PM.\n"
+            "• 🍱 **Dining hall:** 4,000 seats, 4 meals a day for hostel students.\n\n"
+            "Would you like the hostel fees or mess timings?")
 
-SR University offers vibrant on-campus dining for day scholars and hostellers:
 
-• 🍽️ **Central Cafeteria**: Hot meals, juices, and snacks in a spacious food court (8:30 AM – 6:00 PM).
-• 🥪 **Campus Food Kiosks**: *Tasty Treat*, *Meet & Eat*, and *Bharat Foods* for quick bites (9:00 AM – 7:00 PM).
-• 🍱 **Mega Dining Mess**: 4,000-seat hall serving 4 nutritious meals daily for residential students.
-
-All outlets accept UPI. Would you like details on hostel fees or campus facilities?"""
+_CAMPUS_CANTEEN_TEXT = _canteen_text()
 
 _CAMPUS_CANTEEN_CHIPS = ["Hostel Mess & Dining", "Hostel Facilities & Rooms", "Campus Tour & Visit", "B.Tech CSE Fees"]
 
