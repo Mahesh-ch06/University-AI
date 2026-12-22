@@ -96,11 +96,24 @@ def declines_number(message: str) -> bool:
         r"(?:phone|mobile|contact)(?:\s+(?:number|no))?[.!\s]*", message or "", re.I))
 
 
+# A bare number is only a price immediately after a price label and optional billing
+# period. Do not treat nearby ranks, intake years, percentages or salaries as fees.
+_PLAIN_PRICE = re.compile(
+    r"(?:\b(?:tuition|fees?|scholarship|waiver|discount|concession|charges?|payable)\b|"
+    r"फीस|फ़ीस|शुल्क|छात्रवृत्ति|ఫీజు|ఫీస్|రుసుము|స్కాలర్‌?షిప్)"
+    r"(?:\s+(?:amount|is|of|per|a|each|year|semester|month|annum|annually|costs?|total)){0,5}"
+    r"\s*[:=–-]?\s*(?:\d+(?:\.\d+)?\s*(?:lakhs?|lacs?|k|लाख|లక్షలు)|"
+    r"\d{1,3}(?:,\d{2})*,\d{3}|\d{5,7}|(?!(?:19|20)\d{2})\d{3,4})"
+    r"(?!\w|\s*%|\.\d)", re.I)
+
+
 def contains_fee_amount(text: str) -> bool:
     """Check text-only replies too. Placement figures, marks and admission cutoffs stay visible."""
     from app.services.guardrail_service import strip_unasked_fee_mentions
     # Markdown may split the figure from its label. Match the visible words.
     clean = re.sub(r"[*_~]+", "", text or "").strip()
+    if _PLAIN_PRICE.search(clean):
+        return True
     return any(strip_unasked_fee_mentions(line.strip()) != line.strip() for line in clean.splitlines()) or bool(re.search(
         r"(?:\d+(?:\.\d+)?\s*%\s*(?:छात्रवृत्ति|स्कॉलरशिप|స్కాలర్‌?షిప్|உதவித்தொகை)|"
         r"(?:छात्रवृत्ति|स्कॉलरशिप|స్కాలర్‌?షిప్|உதவித்தொகை)\s*[:–-]?\s*\d+(?:\.\d+)?\s*%|"
@@ -168,7 +181,8 @@ def safe_payload(value):
         return {k: safe_payload(v) for k, v in value.items()
                 if not re.search(r"tuition|yearly_increase|scholarship_percent|scholarship_amount|"
                                  r"concession_amount|payable|saving_first_year|concession_first_year|"
-                                 r"(?:^|_)(?:slabs|fees?|fee_amount|fee_structure|price)$", k, re.I)}
+                                 r"(?:^|_)(?:slabs|fees?|fee_amount|fee_structure|price|fee_per_\w+)$", k, re.I)
+                and not (k in {"amount", "scholarship"} and isinstance(v, (int, float)) and not isinstance(v, bool))}
     return value
 
 
@@ -180,7 +194,8 @@ def priced_payload(value) -> bool:
     if not isinstance(value, str):
         return False
     # Salary ranges, stipends and incubator funding are public. Classify individual figures, not whole cards.
-    rest = re.sub(r"(?:₹|inr|rs\.?)\s*[\d,.]+(?:\s*[-–]\s*[\d,.]+)?\s*(?:lpa|lpm|l(?:akh)?\s*(?:/|per)\s*month|\+?\s*cr(?:ore)?s?)\b", "", value, flags=re.I)
+    rest = re.sub(r"(?:₹|inr|rs\.?)\s*[\d,.]+(?:\s*[-–]\s*(?:₹|inr|rs\.?)?\s*[\d,.]+)?\s*"
+                  r"(?:lpa|lpm|l(?:akh)?\s*(?:/|per)\s*month|\+?\s*cr(?:ore)?s?)\b", "", value, flags=re.I)
     return contains_fee_amount(value) or bool(re.search(
         r"(?:₹|\b(?:inr|rs\.?)\s*)\s*\d|\d[\d,]*\s*(?:INR|rupees|रुपये|రూపాయలు|ரூபாய்)\b", rest, re.I))
 
