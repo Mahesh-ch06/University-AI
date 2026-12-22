@@ -14,7 +14,7 @@ from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Path, Request, Response
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.schemas.chat import ConversationRecoveryContext, ResetSessionRequest, ResetSessionResponse
 from app.schemas.lead import LeadAttribution
@@ -328,7 +328,7 @@ async def agent_stream(req: AgentRequest, request: Request = None):
             # Dec 2026: where the student is (for a lead saved this turn), and a number shared with consent that is
             # not on a lead yet (the database was briefly unavailable, a rate limit) is saved now.
             contact_leads.set_turn_attribution(req.attribution.stored() if req.attribution else None)
-            await contact_leads.ensure(req.session_id, conv_id)
+            await contact_leads.ensure(req.session_id, conv_id, message=req.message)
 
             started_at = datetime.now(timezone.utc)
             started_perf = time.perf_counter()
@@ -451,13 +451,19 @@ INVALID_NAME_MESSAGE = "Please enter your own name (letters only), as the admiss
 
 
 class ContactLeadRequest(BaseModel):
-    """Sent with the chat's contact form (Dec 2026): the student added their number under the line "SR University's
-    admissions team may contact you on this number about admissions.", so the number is saved as a lead."""
+    """Only sent after a student opts in to admissions contact."""
     reason: str = Field(default="question", max_length=24, pattern=r"^[a-z_]+$")
     consent: Literal[True]
     pending_question: Optional[str] = None
     conversation_id: Optional[str] = None
     attribution: Optional[LeadAttribution] = None
+
+    @field_validator("consent", mode="before")
+    @classmethod
+    def explicit_consent(cls, value):
+        if value is not True:
+            raise ValueError("Explicit consent is required")
+        return value
 
     @field_validator("pending_question", mode="before")
     @classmethod
@@ -483,6 +489,12 @@ class ProfileUpdate(BaseModel):
     fresh_start: Optional[bool] = None
     # Present only when the student submits the contact form (not when the browser re-copies saved details)
     lead: Optional[ContactLeadRequest] = None
+
+    @model_validator(mode="after")
+    def consent_for_submitted_number(self):
+        if self.lead is not None and not (self.phone or "").strip():
+            raise ValueError("Contact consent requires the submitted mobile number")
+        return self
 
 
 async def _contact_lead_allowed(request: Request | None) -> bool:
@@ -511,6 +523,11 @@ async def update_profile(body: ProfileUpdate, request: Request = None):
     """Save details edited in Settings > My details. The mobile number is also corrected on any
     callback / visit request already saved from this browser. With `lead` (the chat's contact form) the number is
     saved as an admissions lead too; the answer says whether it was (lead_saved)."""
+    async with _conv_lock(body.session_id):
+        return await _save_profile_update(body, request)
+
+
+async def _save_profile_update(body: ProfileUpdate, request: Request | None):
     from . import tools
 
     ctx = {"session_id": body.session_id, "profile": await memory.get_profile(body.session_id)}
@@ -530,16 +547,18 @@ async def update_profile(body: ProfileUpdate, request: Request = None):
         # shared computer uses "Not {name}?", which forgets the details instead).
         await memory.update_profile(body.session_id, address_by_name=True)
     out = {"status": "ok"}
-    if body.lead is not None and tools.clean_phone(str((await memory.get_profile(body.session_id)).get("phone") or "")):
-        await contact_leads.record_consent(body.session_id)
-        lead_id = None
-        if await _contact_lead_allowed(request):
+    if body.lead is not None:
+        profile = await memory.get_profile(body.session_id)
+        if not profile.get("phone") or profile["phone"] != tools.clean_phone(body.phone):
+            raise HTTPException(status_code=422, detail="Please confirm the mobile number to share.")
+        lead_id = contact_leads.recent_receipt(profile)
+        if not lead_id:
+            await contact_leads.record_consent(body.session_id)
+        if not lead_id and await _contact_lead_allowed(request):
             lead_id = await contact_leads.capture(
                 body.session_id, conversation_id=body.lead.conversation_id, reason=body.lead.reason,
                 question=body.lead.pending_question,
                 attribution=body.lead.attribution.stored() if body.lead.attribution else None)
-        else:
-            log.warning("contact lead held back by the per-network limit; saved with the next message")
         if lead_id is None:
             # The number and the consent are on the profile, so the student's next message saves the lead
             # (contact_leads.ensure). The student is not stopped from seeing their answer.

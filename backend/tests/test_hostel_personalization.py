@@ -551,5 +551,5 @@ async def test_public_lead_endpoint_refuses_an_unknown_state():
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         res = await client.post("/api/v1/leads", json={"name": "Asha Verma", "phone": "9000000002",
-                                                       "home_state": "Atlantis"})
+                                                       "metadata": {"consent_given": True}, "home_state": "Atlantis"})
         assert res.status_code == 422

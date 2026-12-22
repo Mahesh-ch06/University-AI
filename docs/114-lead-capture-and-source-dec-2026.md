@@ -1,33 +1,15 @@
 # Lead capture and lead source (Dec 2026)
 
-Admin > Leads missed most students who shared a mobile number, and did not say where a lead came from. This change
-makes every number a student shares under the consent line an admissions lead, and records the page the student was
-on. No database schema change: the source is stored in the existing `prospective_leads.metadata` (JSONB) column.
-
-## What was wrong
-
-| Problem | Cause | Fix |
-| --- | --- | --- |
-| Numbers saved, no lead | Since 17-18 Dec, a number added in the fee step, with "Save my number" or typed in the chat was saved only on the chat profile (production logs: 12-20 profile saves a day against 0-4 new leads). | The contact form shows the consent line and the server saves the lead in the same request (`PUT /api/v1/agent/profile` with `lead`). A typed number in reply to the fee step is saved the same way. |
-| Lead lost when the second request failed | The form saved the profile, then sent `POST /api/v1/leads` without waiting for the result. A closed tab or a network drop lost the lead. | One request. The form waits for the server to confirm the number. If the lead save itself fails (database or rate limit), the consent is kept and the lead is saved at the start of the student's next message. |
-| Fee calculator number not a lead | The calculator's mobile number box saved the profile only. | It sends `lead.reason = "fee_calculator"`. |
-| Wrong programme | A lead without a programme was shown as "B.Tech CSE". "Engineering" was read as CSE. | No programme stays empty. "Engineering" / "B.Tech" is "B.Tech". CSE needs CSE, computer, software, data science, AI/ML or cyber. |
-| Same student twice | Repeats were matched on the exact phone text ("+91 98765 43210" and "9876543210" were two students). A shared number and a callback became two leads. | Numbers are stored as 10 digits (Indian numbers) and matched on the last 10 digits. One open lead per student (see below). |
-| Wrong chat on a lead | A lead without a chat was linked to any chat that contained the number, including the bot's own messages and other days. | A lead saved from the chat links the chat only when it belongs to the same browser session. For a lead without a chat, the admin list looks only at students' own messages, from 1 day before to 2 hours after the lead, and records when nothing matches so it does not search again. |
-| Source pill always "Chat" | The admin table compared `source` with `"calculator"`, a value never stored. | The pill shows what the student asked for (see labels below). |
+Students can view fees after saving a valid mobile number. An unchecked admissions contact box is optional. A student can enter a number in chat or a form and keep the quote private. The same policy applies to the calculator and the embedded widget. There is no schema migration.
 
 ## Consent
 
-The form text is: "SR University’s admissions team may contact you on this number about admissions." The fee step
-adds "I’ll show your fee details after you add your number." The server stores the same words in
-`metadata.consent_text`, with `metadata.consent = true`. A number saved before this line existed is never turned into a
-lead. Those students were told saving a number would not request a call.
-
-PR #191 (merged 21 Dec) had added "Saving your number does not request a callback." under the fee, scholarship
-and profile-phone forms. Those forms now show the consent line instead, because each number they save becomes a
-lead. The fee and scholarship forms still save no course of interest (#191).
-
-Cancelling ("don't call me") withdraws the shared-number lead too.
+- The optional box reads “SR University’s admissions team may contact you on this number about admissions.” Editing the number clears the selection. A checked form submits the number and `lead.consent = true` in one `PUT /api/v1/agent/profile` request. The server saves the form wording, source and consent. Missing, false or numeric consent in a lead object fails validation. Omit the entire lead object for a profile-only save.
+- A phone typed into chat, a profile sync, a calculation or a model tool remembering contact details grants no contact permission. The calculator sends marks to admissions only on a confirmed callback. A saved phone is not proof of identity.
+- `POST /api/v1/leads` requires a name, phone and an explicit JSON boolean `true` in `metadata.consent_given` or `metadata.consent`. Contradictory values fail validation. Update any external form before release. The chat and calculator follow this rule. Staff follow-up tasks still require a confirmed chat offer.
+- Identical phone submissions in the same session within 30 seconds reuse a successful contact receipt. A pending retry needs the same number and recorded consent. Cancellation takes precedence over a deferred write. A new number cannot inherit pending consent. Use a fresh opt-in for legacy pending records with no bound phone.
+- The fee and scholarship forms do not infer a course. A lead without a programme stays empty. The programme “Engineering” maps to B.Tech. CSE needs a relevant branch or specialisation.
+- Cancelling contact withdraws the saved request. A student can still access their fee estimate.
 
 ## One open lead per student
 

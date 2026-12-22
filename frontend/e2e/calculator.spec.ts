@@ -208,7 +208,11 @@ for (const publicPrice of [false, true]) {
         ] } });
       },
       "/api/v1/agent/profile": (route, body) => {
-        if (route.request().method() === "PUT") unlocked = body.phone === "9876543210";
+        if (route.request().method() === "PUT") {
+          unlocked = body.phone === "9876543210";
+          if (publicPrice) expect(body.lead).toMatchObject({ reason: "fee_calculator", consent: true });
+          else expect(body.lead).toBeUndefined();
+        }
         return route.fulfill({ json: { profile: {} } });
       },
       "/api/v1/leads": (route) => { leads++; return route.fulfill({ json: {} }); },
@@ -222,8 +226,40 @@ for (const publicPrice of [false, true]) {
     await page.getByRole("button", { name: "View calculator" }).click();
     await expect(page.getByRole("alert")).toContainText("10-digit");
     await phone.fill("9876543210");
+    const optIn = page.getByRole("checkbox", { name: /admissions team may contact/ });
+    await expect(optIn).not.toBeChecked();
+    if (publicPrice) await optIn.check();
     await page.getByRole("button", { name: "View calculator" }).click();
     await expect(scoreInput(page)).toBeVisible();
     expect(leads).toBe(0);
   });
 }
+
+test("calculating with saved details is private and only a confirmed callback posts once", async ({ page }) => {
+  const posts: any[] = [];
+  await page.addInitScript(() => localStorage.setItem("sru_student_lead", JSON.stringify({
+    name: "Asha Verma", phone: "9876543210",
+  })));
+  await mockApi(page, {
+    "/api/v1/agent/calculate": (route, body) => settle(route, { json: engineAnswer(body) }),
+    "/api/v1/agent/profile": (route) => settle(route, { json: { status: "ok", profile: {} } }),
+    "/api/v1/leads": async (route, body) => {
+      posts.push(body);
+      await new Promise(resolve => setTimeout(resolve, 150));
+      return settle(route, { status: 201, json: { id: "synthetic", received: true } });
+    },
+  });
+  await openCalculator(page);
+  await scoreInput(page).fill("92%");
+  await expect(total(page)).toHaveText(DAY);
+  await page.getByRole("button", { name: "Calculate", exact: true }).click();
+  const button = page.getByRole("button", { name: "Request Admissions Callback" });
+  await button.click();
+  await expect(page.getByText(/Please agree that SR University/)).toBeVisible();
+  expect(posts).toHaveLength(0);
+  await page.getByRole("checkbox", { name: /I agree that SR University/ }).check();
+  await button.evaluate((el: HTMLButtonElement) => { el.click(); el.click(); });
+  await expect(page.getByText(/Callback requested\./)).toBeVisible();
+  expect(posts).toHaveLength(1);
+  expect(posts[0].metadata.consent_given).toBe(true);
+});

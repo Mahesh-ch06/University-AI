@@ -3171,14 +3171,7 @@ async def _run_turn(
             natural_name = _natural_first_name(profile, history)
         if extracted_phone and not existing_phone:
             profile = await memory.update_profile(session_id, phone=extracted_phone)
-            # Dec 2026: a number typed in reply to the contact form is a lead, like one entered in the form
-            from . import contact_leads
-            pending_q = conv_state.get("gate_pending") if isinstance(conv_state.get("gate_pending"), str) else None
-            await contact_leads.share(
-                session_id, conversation_id=conversation_id,
-                reason="fee" if details_forms.needs_phone(pending_q or message) else None,
-                question=pending_q or message)
-            profile = await memory.get_profile(session_id)
+            # Typing a number can resume the fee journey. Only the opt-in form creates a contact lead.
             ctx["profile"] = profile
         existing_name = str(profile.get("name") or "").strip()
         existing_phone = tools.clean_phone(profile.get("phone") or "")

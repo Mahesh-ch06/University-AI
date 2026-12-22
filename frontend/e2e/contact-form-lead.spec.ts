@@ -1,5 +1,5 @@
 /*
- * docs/114 (Dec 2026): a number added on the contact form is an admissions lead. The form shows the consent line, the
+ * docs/114 (Dec 2026): a number becomes an admissions lead only on opt-in. The form shows the consent line, the
  * number goes to the server in ONE request with the lead and the page the student is on (in the widget: the website
  * page around it, without personal query values), and the form waits for the server to confirm it.
  */
@@ -50,6 +50,9 @@ test("the number is saved as a lead with the consent line and the website page",
   const run = await setUp(page);
   await expect(run.form.getByText(CONSENT)).toBeVisible();
   await run.form.getByLabel("Mobile Number").fill("9876543210");
+  const optIn = run.form.getByRole("checkbox", { name: /admissions team may contact/ });
+  await expect(optIn).not.toBeChecked();
+  await optIn.check();
   await run.form.getByRole("button", { name: "View Fee Details" }).click();
   await expect(page.getByText(ANSWER).first()).toBeVisible();
 
@@ -75,4 +78,14 @@ test("a number the server did not confirm is not reported as saved", async ({ pa
   await expect(run.form.getByRole("alert")).toHaveText("Couldn’t save your number. Please try again.");
   await expect(run.form).toBeVisible();                               // the student can try again
   await expect(page.getByText(ANSWER)).toHaveCount(0);
+});
+
+test("fee access without opting into admissions contact saves only the profile", async ({ page }) => {
+  const run = await setUp(page);
+  await run.form.getByLabel("Mobile Number").fill("9876543210");
+  await run.form.getByRole("button", { name: "View Fee Details" }).click();
+  await expect(page.getByText(ANSWER).first()).toBeVisible();
+  expect(run.puts.filter((p) => p.phone)).toHaveLength(1);
+  expect(run.puts.some((p) => p.lead)).toBe(false);
+  expect(run.publicLeads()).toBe(0);
 });

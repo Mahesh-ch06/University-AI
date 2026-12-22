@@ -380,14 +380,14 @@ def test_public_lead_form_has_a_daily_cap_per_network(monkeypatch, api):
     monkeypatch.setattr(settings, "TRUSTED_PROXY_HOPS", 1)
     codes = []
     for i in range(5):
-        res = api.post("/api/v1/leads", json={"name": "Ananya Rao", "phone": f"91234567{i:02d}"},
+        res = api.post("/api/v1/leads", json={"metadata": {"consent_given": True}, "name": "Ananya Rao", "phone": f"91234567{i:02d}"},
                        headers={"X-Forwarded-For": "203.0.113.77"})
         codes.append(res.status_code)
     assert codes[:3] == [201, 201, 201] and codes[3:] == [429, 429]
     assert len(saved) == 3
     assert "Admissions Office" in res.json()["detail"]
     # another network is not affected
-    res = api.post("/api/v1/leads", json={"name": "Ananya Rao", "phone": "9123456799"},
+    res = api.post("/api/v1/leads", json={"metadata": {"consent_given": True}, "name": "Ananya Rao", "phone": "9123456799"},
                    headers={"X-Forwarded-For": "198.51.100.9"})
     assert res.status_code == 201 and lead_route.LEAD_DAILY_MESSAGE
 
@@ -415,7 +415,7 @@ def test_lead_per_minute_limit_comes_from_settings(monkeypatch, api):
     monkeypatch.setattr(memory, "allow_request", record_limit)
     monkeypatch.setattr(settings, "LEAD_IP_DAILY_LIMIT", 0)
     monkeypatch.setattr(settings, "LEAD_IP_RATE_LIMIT_PER_MIN", 300)
-    assert api.post("/api/v1/leads", json={"name": "Ananya Rao", "phone": "9123456700"}).status_code == 201
+    assert api.post("/api/v1/leads", json={"metadata": {"consent_given": True}, "name": "Ananya Rao", "phone": "9123456700"}).status_code == 201
     monkeypatch.setattr(settings, "LEAD_IP_RATE_LIMIT_PER_MIN", 0)
-    assert api.post("/api/v1/leads", json={"name": "Ananya Rao", "phone": "9123456701"}).status_code == 201
+    assert api.post("/api/v1/leads", json={"metadata": {"consent_given": True}, "name": "Ananya Rao", "phone": "9123456701"}).status_code == 201
     assert limits == [300, lead_route.LEADS_PER_MINUTE]

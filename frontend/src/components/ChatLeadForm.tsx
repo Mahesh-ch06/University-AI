@@ -107,6 +107,7 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
   const [step, setStep] = useState<1 | 2>(phoneOnly || (mode === "contact" && initialHasName) ? 2 : 1);
   const [name, setName] = useState(initialName);
   const [phone, setPhone] = useState("");
+  const [optIn, setOptIn] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -177,20 +178,19 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
     try {
       const detectedProgram = detectProgramInterest(pendingQuestion);
       const activeConv = safeSession.getItem("sru_active_conv_id");
-      // Dec 2026: the number is saved as an admissions lead in the same request, under the consent line shown on
-      // this form (CONSENT_LINE). The server must confirm the save: a number that never reached it is not a lead.
+      // Fee access and permission to contact the student are independent choices.
       await saveStudentDetails(getSessionId(), {
         ...(phoneOnly ? {} : { name: cleanN }),
         phone: validPhone,
         program_interest: phoneOnly ? undefined : detectedProgram,
       }, true, {
         requireConfirmation: true,
-        lead: {
+        lead: optIn ? {
           reason: reason || "question",
           consent: true,
           pending_question: pendingQuestion || undefined,
           conversation_id: activeConv || undefined,
-        },
+        } : undefined,
       });
       onComplete();
     } catch (err) {
@@ -255,9 +255,6 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
             </span>
             <div>
               <h2>{t("followup.mobile")}</h2>
-              <p className="chat-lead-tagline">
-                {CONSENT_LINE}
-              </p>
             </div>
           </div>
 
@@ -270,6 +267,7 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
               onChange={(e) => {
                 const digits = e.target.value.replace(/\D/g, "").slice(0, 10);
                 setPhone(digits);
+                setOptIn(false);
                 setError(null);
               }}
               placeholder={t("followup.digits")}
@@ -278,6 +276,12 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
               maxLength={10}
               required
             />
+          </label>
+
+          <label className="chat-lead-opt-in">
+            <input type="checkbox" checked={optIn} disabled={isSubmitting}
+              onChange={(e) => setOptIn(e.target.checked)} />
+            <span>{CONSENT_LINE} (Optional)</span>
           </label>
 
           {error && <p className="chat-lead-form-error" role="alert">{error}</p>}

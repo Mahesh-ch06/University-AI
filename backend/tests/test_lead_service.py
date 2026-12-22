@@ -86,6 +86,7 @@ async def test_public_create_lead_endpoint():
             "score": "94.5%",
             "exam_type": "State Board (Inter)",
             "source": "calculator",
+            "metadata": {"consent_given": True},
         }
         try:
             res = await client.post("/api/v1/leads", json=payload)
@@ -236,7 +237,7 @@ async def test_repeat_request_with_someone_elses_number_reveals_and_replaces_not
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         res = await client.post("/api/v1/leads", json={
             "name": "Someone Else", "phone": phone, "source": "chat_inquiry",
-            "conversation_id": str(other_chat), "metadata": {"request_type": "callback"}})
+            "conversation_id": str(other_chat), "metadata": {"request_type": "callback", "consent_given": True}})
     assert res.status_code == 201
     body = res.json()
     assert set(body) == {"id", "received"}      # no created_at: it would show this number already asked

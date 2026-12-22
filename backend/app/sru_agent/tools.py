@@ -981,13 +981,8 @@ async def tool_remember_student_details(args, ctx):
         ctx.setdefault("ignored_values", []).append("phone")
         phone = ""
     if phone:
-        before = clean_phone(str((ctx.get("profile") or {}).get("phone") or ""))
+        # A model can remember a supplied number, never infer permission to send it to admissions.
         await memory.update_profile(ctx["session_id"], phone=phone)
-        if phone != before or not (ctx.get("profile") or {}).get("contact_lead_id"):
-            # Dec 2026: a number the student typed in the chat is a lead (contact_leads.py)
-            from . import contact_leads
-            await contact_leads.share(ctx["session_id"], conversation_id=ctx.get("conversation_id"),
-                                      question=ctx.get("message"))
     updates = {k: args.get(k) for k in allowed}
     if fees.is_pg_program(target_prog) and updates.get("degree_percent") is None and updates.get("percent") is not None:
         updates["degree_percent"] = updates.pop("percent")

@@ -39,23 +39,26 @@ def get_card(done):
     return next(c for c in done["cards"] if c["type"] == updates.CARD)
 
 
-@pytest.mark.parametrize("via_form", [True, False])
+@pytest.mark.parametrize("via_form", ["profile", "opt_in", "typed"])
 async def test_renewal_resumes_after_mobile_capture(requests, via_form):
     sid = uuid.uuid4().hex
     question = "What minimum CGPA do I need to keep my scholarship in the second year?"
     gate = await turn(sid, question)
     assert [c["type"] for c in gate["cards"]] == ["contact_details_form"]
-    if via_form:
+    if via_form == "profile":
         await memory.update_profile(sid, phone=PHONE)
-    done = await turn(sid, question if via_form else PHONE)
+    elif via_form == "opt_in":
+        from app.sru_agent import router
+        await router.update_profile(router.ProfileUpdate(
+            session_id=sid, phone=PHONE, lead={"consent": True, "reason": "fee", "pending_question": question}))
+    done = await turn(sid, PHONE if via_form == "typed" else question)
     assert "minimum CGPA" in done["answer"] and "counsellor can check" in done["answer"]
     assert get_card(done)["missing"] == ["name"]
     assert PHONE not in str((done["answer"], done["cards"], done["suggestions"]))
     assert (await memory.get_conversation_state(sid, "chat"))["update_offer"]["question"] == question
-    if via_form:
-        assert not requests       # a number put on the profile without the contact form's consent line
+    if via_form != "opt_in":
+        assert not requests
     else:
-        # Dec 2026: a number typed in reply to the contact form is a lead (contact share, not a callback)
         assert len(requests) == 1
         lead = requests[0]
         assert lead["phone"] == PHONE and lead["name"] is None

@@ -1,24 +1,14 @@
-"""Every mobile number a student shares becomes an admissions lead (Dec 2026).
+"""Contact leads require a deliberate opt-in for the submitted number.
 
-Before this, a number added in the fee step, with "save my number" or typed in reply to the contact form was kept only
-on the student's chat profile, so the admissions team never saw it (production logs: 12-20 numbers saved a day, 0-4
-leads). The contact form now says "SR University's admissions team may contact you on this number about admissions."
-and the number is saved as a lead at once, through the same lead saver as callbacks (agent_bridge.agent_lead_saver).
-
-Profile keys (not shown to the model or the student):
-  contact_consent_at   when the student shared the number under that line
-  contact_lead_id      the lead it was saved to
-  contact_lead_phone   the number that lead was saved for
-A number shared with consent but not yet on a lead (the database was briefly unavailable, a rate limit) is saved at
-the start of the student's next message (ensure()). A number saved before the consent line existed is never turned
-into a lead: those students were told it would not request a call.
+The private contact_lead_phone binds pending consent to that number even if
+persistence failed. A saved contact_lead_id marks successful delivery.
 """
 import contextvars
 import logging
 import re
 from datetime import datetime, timezone
 
-from . import memory, names, tools
+from . import intents, memory, names, tools
 
 log = logging.getLogger(__name__)
 
@@ -47,11 +37,11 @@ def turn_attribution() -> dict | None:
 
 
 def needs_capture(profile: dict | None) -> bool:
-    """A number shared with consent that is not on a lead yet (or was changed since)."""
+    """Retry only the actual number the student agreed to share."""
     profile = profile or {}
     phone = tools.clean_phone(str(profile.get("phone") or ""))
     return bool(phone and profile.get("contact_consent_at")
-                and (not profile.get("contact_lead_id") or profile.get("contact_lead_phone") != phone))
+                and profile.get("contact_lead_phone") == phone and not profile.get("contact_lead_id"))
 
 
 def _question(text: str | None) -> str | None:
@@ -70,11 +60,26 @@ _NUMBER_WORDS = re.compile(r"\b(?:(?:here\s+is|this\s+is|it\s+is|it's|my|mobile|
 
 
 async def record_consent(session_id: str) -> dict:
-    """The student shared their number under the consent line."""
+    """Bind the opt-in to the exact number, including while delivery is pending."""
     profile = await memory.get_profile(session_id)
-    if profile.get("contact_consent_at"):
+    phone = tools.clean_phone(profile.get("phone") or "")
+    if not phone:
         return profile
-    return await memory.update_profile(session_id, contact_consent_at=datetime.now(timezone.utc).isoformat())
+    if phone != profile.get("contact_lead_phone") and profile.get("contact_lead_id"):
+        await memory.remove_profile_keys(session_id, "contact_lead_id")
+    return await memory.update_profile(session_id, contact_lead_phone=phone,
+                                       contact_consent_at=datetime.now(timezone.utc).isoformat())
+
+
+def recent_receipt(profile: dict) -> str | None:
+    """A double tap or an immediate retry after a lost response needs only the receipt."""
+    if not profile.get("contact_lead_id") or profile.get("phone") != profile.get("contact_lead_phone"):
+        return None
+    try:
+        age = datetime.now(timezone.utc) - datetime.fromisoformat(profile["contact_consent_at"])
+    except (KeyError, ValueError, TypeError):
+        return None
+    return profile["contact_lead_id"] if 0 <= age.total_seconds() <= 30 else None
 
 
 async def capture(session_id: str, *, conversation_id: str | None = None, reason: str | None = None,
@@ -83,7 +88,7 @@ async def capture(session_id: str, *, conversation_id: str | None = None, reason
     Returns the lead id, or None when nothing could be saved (the reason is logged, never shown)."""
     profile = await memory.get_profile(session_id)
     phone = tools.clean_phone(str(profile.get("phone") or ""))
-    if not phone:
+    if not phone or not profile.get("contact_consent_at") or profile.get("contact_lead_phone") != phone:
         return None
     raw_name = str(profile.get("name") or "").strip()
     name = names.storable(raw_name) if raw_name and not tools.is_placeholder_name(raw_name) else None
@@ -109,31 +114,34 @@ async def capture(session_id: str, *, conversation_id: str | None = None, reason
         saved = await (tools._lead_saver or tools._default_lead_saver)(lead)
     except Exception as exc:
         # kept on the profile with the consent, so the next message saves it (ensure())
-        log.warning("contact lead not saved yet (%s): %s", type(exc).__name__, str(exc)[:200])
+        log.warning("contact lead not saved yet (%s)", type(exc).__name__)
         return None
-    if not isinstance(saved, dict) or not saved.get("id"):
+    if not isinstance(saved, dict) or not saved.get("id") or saved.get("status") in ("failed", "error", "rejected"):
         log.warning("contact lead not saved: empty receipt")
         return None
     lead_id = str(saved["id"])
     await memory.update_profile(session_id, contact_lead_id=lead_id, contact_lead_phone=phone)
-    log.info("contact lead %s saved (%s, mobile ending %s)", lead_id, request_type(reason), phone[-4:])
+    log.info("contact lead saved (%s)", request_type(reason))
     return lead_id
 
 
 async def share(session_id: str, *, conversation_id: str | None = None, reason: str | None = None,
                 question: str | None = None, attribution: dict | None = None) -> str | None:
-    """The student has just shared their number (form or chat): record the consent and save the lead."""
+    """Record an explicit opt-in and attempt delivery."""
     await record_consent(session_id)
     return await capture(session_id, conversation_id=conversation_id, reason=reason, question=question,
                          attribution=attribution)
 
 
-async def ensure(session_id: str, conversation_id: str | None = None) -> str | None:
+async def ensure(session_id: str, conversation_id: str | None = None, *, message: str = "") -> str | None:
     """Start of a chat turn: a number shared with consent that is not on a lead yet is saved now."""
     try:
         if not needs_capture(await memory.get_profile(session_id)):
             return None
+        if intents.is_cancel_contact(message, has_open_request=True):
+            await memory.remove_profile_keys(session_id, "contact_consent_at", "contact_lead_phone")
+            return None
         return await capture(session_id, conversation_id=conversation_id)
-    except Exception:
-        log.exception("contact lead retry failed")
+    except Exception as exc:
+        log.warning("contact lead retry failed (%s)", type(exc).__name__)
         return None

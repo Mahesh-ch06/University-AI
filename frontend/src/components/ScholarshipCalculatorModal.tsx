@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { UNIVERSITY_CONFIG } from "../config/university";
 import {
   CalculatorIcon,
@@ -77,6 +77,7 @@ export default function ScholarshipCalculatorModal(props: Props) {
   const [phone, setPhone] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [optIn, setOptIn] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -109,11 +110,10 @@ export default function ScholarshipCalculatorModal(props: Props) {
     }
     setLoading(true);
     try {
-      // Dec 2026: the number is saved as an admissions lead (fee enquiry) under the consent line shown here.
       const activeConv = safeSession.getItem("sru_active_conv_id");
       await saveStudentDetails(getSessionId(), { phone }, true, {
         requireConfirmation: true,
-        lead: { reason: "fee_calculator", consent: true, conversation_id: activeConv || undefined },
+        lead: optIn ? { reason: "fee_calculator", consent: true, conversation_id: activeConv || undefined } : undefined,
       });
       retry();
     } catch (err) {
@@ -132,12 +132,15 @@ export default function ScholarshipCalculatorModal(props: Props) {
           <div className="calc-input-box">
             {loading ? <p role="status">Checking fee access…</p> : table ? <>
               <label className="calc-input-label" htmlFor="fee-phone">Mobile number for a personalised estimate</label>
-              <p>{CONSENT_LINE}</p>
               <div className="calc-input-action-row">
                 <input type="tel" className="calc-main-input" id="fee-phone" value={phone} autoComplete="tel" inputMode="numeric" placeholder="10-digit mobile number"
-                  onChange={(e) => setPhone(e.target.value)} />
+                  onChange={(e) => { setPhone(e.target.value); setOptIn(false); }} />
                 <button className="calc-submit-btn" type="submit">View calculator</button>
               </div>
+              <label className="calc-consent-label">
+                <input type="checkbox" checked={optIn} onChange={(e) => setOptIn(e.target.checked)} />
+                <span>{CONSENT_LINE} (Optional)</span>
+              </label>
               <button type="button" className="calc-not-now-btn" onClick={props.onClose}>Not now</button>
             </> : <button type="button" className="calc-submit-btn" onClick={retry}>Retry</button>}
             {error && <p role="alert">{error}</p>}
@@ -154,7 +157,8 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
   const savedPhone = cleanPhone(storedContact?.phone || "");
   const savedLead = storedContact?.name && savedPhone ? storedContact : null;
 
-  const [isVerified, setIsVerified] = useState<boolean>(Boolean(savedLead?.name && savedLead?.phone));
+  const callbackPending = useRef(false);
+  const [sendingCallback, setSendingCallback] = useState(false);
 
   // What the student chose and typed
   const [selectedProgramId, setSelectedProgramId] = useState<string>(initialProgram || "btech_cse");
@@ -293,9 +297,8 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
     setValidationError(null);
   };
 
-  // "Calculate" button. The fee already updates while typing; this validates the entry and, for a
-  // student who verified earlier, records the estimate ONCE (never on every keystroke).
-  const handleCalculateSubmit = async (e: React.FormEvent) => {
+  // Calculating a quote does not authorize sending contact details or marks to admissions.
+  const handleCalculateSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (parsed.status === "empty") {
       setValidationError("Please enter your marks (out of 1000), percentage (%), or EAPCET rank.");
@@ -306,34 +309,6 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
       return;
     }
     setValidationError(null);
-    if (!savedLead) return;
-    const onceKey = `sru_calc_lead:${inputsKey}`;
-    try {
-      if (safeSession.getItem(onceKey)) return;
-      safeSession.setItem(onceKey, "1");
-    } catch {
-      /* private mode: fall through and save once for this click */
-    }
-    try {
-      const activeConv = safeSession.getItem("sru_active_conv_id");
-      await createLead({
-        name: savedLead.name,
-        phone: savedLead.phone,
-        program_interest: selectedName,
-        score: parsed.display,
-        exam_type: exam.label,
-        source: "scholarship_calculator",
-        conversation_id: activeConv || undefined,
-        metadata: {
-          calculated_discount: Math.round(estimate.savingYear / 2),
-          scholarship_percent: pct,
-          payable_sem: estimate.netSem,
-          admission_year: year,
-        },
-      });
-    } catch (err) {
-      console.warn("Lead registration note:", err);
-    }
   };
 
   // Optional admissions callback, only with consent and only when the button is pressed
@@ -354,12 +329,14 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
       return;
     }
 
+    if (callbackPending.current || leadSuccessMsg) return;
+    callbackPending.current = true;
+    setSendingCallback(true);
     setCallbackError(null);
     try {
-      await saveStudentDetails(getSessionId(), { name: cleanName, phone: cleanPhone });
-      setIsVerified(true);
+      await saveStudentDetails(getSessionId(), { name: cleanName, phone: cleanPhone }, true, { requireConfirmation: true });
       const activeConv = safeSession.getItem("sru_active_conv_id");
-      await createLead({
+      const receipt = await createLead({
         name: cleanName,
         phone: cleanPhone,
         program_interest: selectedName,
@@ -376,11 +353,14 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
           admission_year: year,
         },
       });
+      if (!receipt?.received || !receipt.id) throw new Error("Missing callback receipt");
       setLeadSuccessMsg("Callback requested. An admissions counsellor will call you on this number.");
-    } catch (err) {
-      console.warn("Lead registration note:", err);
+    } catch {
       setLeadSuccessMsg(null);
       setCallbackError(`We could not save your request just now. Please try again, or call ${UNIVERSITY_CONFIG.admissionsPhone}.`);
+    } finally {
+      callbackPending.current = false;
+      setSendingCallback(false);
     }
   };
 
@@ -431,16 +411,15 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
           </button>
         </div>
 
-        {/* 1. Verified student strip */}
-        {isVerified && savedLead && (
+        {/* 1. Saved profile. This is not an identity check. */}
+        {savedLead && (
           <div className="calc-verified-strip">
             <div className="calc-verified-info">
               <span className="calc-verified-check"><CheckIcon size={13} /></span>
               <span className="calc-verified-text">
-                Verified Student: <strong>{savedLead.name}</strong> <span className="calc-verified-phone">({savedLead.phone})</span>
+                Saved details for <strong>{savedLead.name}</strong> <span className="calc-verified-phone">(•••• {savedLead.phone.slice(-4)})</span>
               </span>
             </div>
-            <span className="calc-verified-tag">Authenticated</span>
           </div>
         )}
 
@@ -863,6 +842,7 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
                         value={studentName}
                         onChange={(e) => {
                           setStudentName(e.target.value);
+                          setConsentAgreed(false);
                           if (callbackError) setCallbackError(null);
                         }}
                       />
@@ -883,6 +863,7 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
                         onChange={(e) => {
                           const digits = e.target.value.replace(/\D/g, "").slice(0, 10);
                           setStudentPhone(digits);
+                          setConsentAgreed(false);
                           if (callbackError) setCallbackError(null);
                         }}
                         maxLength={10}
@@ -903,7 +884,7 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
                     </div>
                   )}
                   <button type="button" onClick={handleRequestCallback}
-                    disabled={!savedPhone && !storedContact?.name && !callbackNameEntered} className="calc-callback-btn">
+                    disabled={sendingCallback || (!savedPhone && !storedContact?.name && !callbackNameEntered)} className="calc-callback-btn">
                     Request Admissions Callback
                   </button>
                 </div>
