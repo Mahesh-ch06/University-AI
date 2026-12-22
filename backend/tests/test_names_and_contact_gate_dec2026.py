@@ -147,12 +147,11 @@ class _Model:
 
 
 def callbacks(saved):
-    """The callback / visit requests among the saved leads. Since Dec 2026 a number typed at the contact form is a
-    contact lead too (sru_agent/contact_leads.py); it is never a callback."""
+    """The callback and visit requests among the saved leads."""
     return [lead for lead in saved if (lead.get("metadata") or {}).get("request_type") in ("callback", "campus_visit")]
 
 
-def _turns(monkeypatch, messages):
+def _turns(monkeypatch, messages, *, opt_in=False):
     app_settings.set_for_tests(ai_answers=True)
     fake = _Model()
     monkeypatch.setattr(agent, "get_client", lambda *a, **k: fake)
@@ -168,6 +167,11 @@ def _turns(monkeypatch, messages):
         sid, conv = f"gate-{uuid.uuid4().hex}", f"conv-{uuid.uuid4().hex[:8]}"
         done = []
         for m in messages:
+            if opt_in and m == PHONE:
+                from app.sru_agent import router
+                result = await router.update_profile(router.ProfileUpdate(
+                    session_id=sid, phone=PHONE, lead={"consent": True, "reason": "fee"}))
+                assert result["lead_saved"]
             events = [ev async for ev in agent.run_agent(m, sid, conv, source="typed", require_contact_details=True)]
             done.append(events[-1])
         return done, await memory.get_profile(sid), await memory.get_conversation_state(sid, conv)
@@ -200,8 +204,10 @@ def test_a_question_that_is_not_about_fees_is_answered_without_any_details(monke
     assert saved == [] and not state.get("gate_asked") and not state.get("gate_pending")
 
 
-def test_the_number_given_at_the_gate_is_not_a_callback_and_the_fee_question_is_answered(monkeypatch):
-    done, profile, state, saved, _prompts = _turns(monkeypatch, ["What is the hostel fee?", "Asha Verma", PHONE])
+@pytest.mark.parametrize("opt_in", [False, True])
+def test_the_number_given_at_the_gate_is_not_a_callback_and_the_fee_question_is_answered(monkeypatch, opt_in):
+    done, profile, state, saved, _prompts = _turns(
+        monkeypatch, ["What is the hostel fee?", "Asha Verma", PHONE], opt_in=opt_in)
     first = done[0]
     form = next(c for c in first["cards"] if c.get("type") == "contact_details_form")
     assert form["reason"] == "fee" and form["missing"] == ["phone"]
@@ -210,9 +216,8 @@ def test_the_number_given_at_the_gate_is_not_a_callback_and_the_fee_question_is_
     last = done[-1]["answer"]
     assert "call" not in last.lower() and "Reply **Yes**" not in last  # no callback offer
     assert callbacks(saved) == [] and not state.get("pending_action")
-    # the number itself is a lead for the admissions team (one, for the fee question), with the student's name
-    assert [(lead["metadata"]["request_type"], lead["name"], lead["phone"]) for lead in saved] == [
-        ("fee_enquiry", "Asha Verma", PHONE)]
+    expected = [("fee_enquiry", "Asha Verma", PHONE)] if opt_in else []
+    assert [(lead["metadata"]["request_type"], lead["name"], lead["phone"]) for lead in saved] == expected
     assert not state.get("gate_asked") and not state.get("gate_pending")
     assert not any(c.get("type") == "contact_details_form" for c in done[-1].get("cards") or [])
 
@@ -221,9 +226,9 @@ def test_a_request_made_before_the_gate_is_carried_out_after_it(monkeypatch):
     # The request typed before the details is the one handled next (unchanged behaviour, v4.15.0).
     _done, profile, state, saved, prompts = _turns(monkeypatch, ["please call me back", "Asha Verma " + PHONE])
     assert profile.get("name") == "Asha Verma" and profile.get("phone") == PHONE
-    # no callback without the student's yes; the number they typed is a contact lead only
+    # The typed number alone cannot confirm a pending request or authorize another lead.
     assert any("please call me back" in p for p in prompts) and callbacks(saved) == []
-    assert [lead["metadata"]["request_type"] for lead in saved] == ["conversational_lead"]
+    assert saved == []
     assert not state.get("gate_pending") and not state.get("gate_asked")
 
 

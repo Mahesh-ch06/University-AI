@@ -1,12 +1,24 @@
 """Tests for Prospective Lead tracking, verification schema, and admin APIs."""
 
 import pytest
+import pytest_asyncio
 from pydantic import ValidationError
 from httpx import ASGITransport, AsyncClient
 
 from app.config import settings
 from app.main import app
 from app.schemas.lead import LeadCreate, LeadResponse, LeadStatsResponse, LeadStatusUpdate
+
+
+@pytest_asyncio.fixture(loop_scope="function")
+async def lead_database():
+    """A pooled asyncpg connection belongs to the loop that opened it."""
+    from app.db.session import engine
+    await engine.dispose(close=False)
+    try:
+        yield
+    finally:
+        await engine.dispose()
 
 
 def test_lead_schema_validation():
@@ -75,7 +87,7 @@ def test_lead_response_orm_serialization_metadata_collision():
 
 
 @pytest.mark.asyncio
-async def test_public_create_lead_endpoint():
+async def test_public_create_lead_endpoint(lead_database):
     """Test POST /api/v1/leads registers a student lead without needing admin key."""
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
@@ -86,20 +98,17 @@ async def test_public_create_lead_endpoint():
             "score": "94.5%",
             "exam_type": "State Board (Inter)",
             "source": "calculator",
+            "metadata": {"consent_given": True},
         }
-        try:
-            res = await client.post("/api/v1/leads", json=payload)
-            if res.status_code == 201:
-                data = res.json()
-                # Only that it was saved: the public form never gets a lead record back (see the test below)
-                assert set(data) == {"id", "received"}
-                assert data["received"] is True
-        except Exception:
-            pytest.skip("Database connection not currently accessible for end-to-end insert")
+        res = await client.post("/api/v1/leads", json=payload)
+        assert res.status_code == 201
+        data = res.json()
+        assert set(data) == {"id", "received"}
+        assert data["received"] is True
 
 
 @pytest.mark.asyncio
-async def test_admin_lead_endpoints_security():
+async def test_admin_lead_endpoints_security(lead_database):
     """Test that admin lead endpoints strictly enforce X-Admin-Key."""
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
@@ -115,16 +124,10 @@ async def test_admin_lead_endpoints_security():
 
         # With valid key
         headers = {"X-Admin-Key": settings.ADMIN_API_KEY}
-        try:
-            res_stats = await client.get("/api/v1/admin/leads/stats", headers=headers)
-            if res_stats.status_code == 200:
-                stats = res_stats.json()
-                assert "total_leads" in stats
-                assert "chat_leads" in stats
-                assert "calculator_leads" in stats
-                assert "today_leads" in stats
-        except Exception:
-            pytest.skip("Database not accessible for admin stats test")
+        res_stats = await client.get("/api/v1/admin/leads/stats", headers=headers)
+        assert res_stats.status_code == 200
+        stats = res_stats.json()
+        assert {"total_leads", "chat_leads", "calculator_leads", "today_leads"} <= stats.keys()
 
 
 def test_resolve_clean_program():
@@ -208,7 +211,7 @@ async def test_list_leads_auto_repair():
 
 
 @pytest.mark.asyncio
-async def test_repeat_request_with_someone_elses_number_reveals_and_replaces_nothing(monkeypatch):
+async def test_repeat_request_with_someone_elses_number_reveals_and_replaces_nothing(monkeypatch, lead_database):
     """Dec 2026 security review: the public form merges a repeat callback request from the same mobile number into
     the open lead. Sending a student's number must not return that student's saved details, and must not replace
     the name or the chat the admissions team sees."""
@@ -236,7 +239,7 @@ async def test_repeat_request_with_someone_elses_number_reveals_and_replaces_not
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         res = await client.post("/api/v1/leads", json={
             "name": "Someone Else", "phone": phone, "source": "chat_inquiry",
-            "conversation_id": str(other_chat), "metadata": {"request_type": "callback"}})
+            "conversation_id": str(other_chat), "metadata": {"request_type": "callback", "consent_given": True}})
     assert res.status_code == 201
     body = res.json()
     assert set(body) == {"id", "received"}      # no created_at: it would show this number already asked

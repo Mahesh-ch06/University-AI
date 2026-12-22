@@ -8,6 +8,7 @@ from collections.abc import AsyncIterator
 import httpx
 
 from app.providers.base import LLMProvider
+from app.providers.gemini_retry import rest_delay
 from app.providers.direct import GEMINI_REST, direct_ai_http
 from app.config import GEMINI_MODEL_ALIASES, require_gemini_key
 
@@ -104,8 +105,9 @@ class GeminiProvider(LLMProvider):
     @staticmethod
     async def _retry(response: httpx.Response, last: bool) -> bool:
         if not last and response.status_code in (404, 429, 500, 502, 503, 504):
-            if response.status_code == 429:
-                await asyncio.sleep(1)
+            delay = await rest_delay(response, 1 if response.status_code == 429 else 0)
+            if delay:
+                await asyncio.sleep(delay)
             return True
         response.raise_for_status()
         return False

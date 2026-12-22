@@ -199,15 +199,16 @@ async def test_split_price_never_reaches_the_stream_before_the_policy_check(monk
 
 
 @pytest.mark.parametrize("message", ["What is the hostel fee?", "B.Tech CSE tuition", "Any scholarships?"])
-def test_fee_first_accepts_only_phone_and_resumes_without_a_name(monkeypatch, message):
-    replies, profile, state, saved, _ = _turns(monkeypatch, [message, PHONE])
+@pytest.mark.parametrize("opt_in", [False, True])
+def test_fee_first_accepts_only_phone_and_resumes_without_a_name(monkeypatch, message, opt_in):
+    replies, profile, state, saved, _ = _turns(monkeypatch, [message, PHONE], opt_in=opt_in)
     form = next(c for c in replies[0]["cards"] if c.get("type") == "contact_details_form")
     assert form["reason"] == "fee" and form["missing"] == ["phone"]
     assert "name" not in replies[0]["answer"].lower() and "₹" not in replies[0]["answer"]
     assert profile.get("phone") == PHONE and not profile.get("name")
     assert not state.get("gate_pending") and not callbacks(saved)
-    # Dec 2026: the number is a lead (fee enquiry, no name), saved once
-    assert [(lead["metadata"]["request_type"], lead["name"]) for lead in saved] == [("fee_enquiry", None)]
+    expected = [("fee_enquiry", None)] if opt_in else []
+    assert [(lead["metadata"]["request_type"], lead["name"]) for lead in saved] == expected
     assert not any(c.get("type") == "contact_details_form" for c in replies[-1].get("cards", []))
 
 

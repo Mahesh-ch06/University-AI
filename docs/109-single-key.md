@@ -52,3 +52,15 @@ The manual extended review has its own result and never reruns the golden questi
 4. Inspect the current attempt's results and final check. Planning calls contribute to pacing but cannot qualify as answers. A busy reply, a scripted response or a planner result never earns credit. A new commit must run its own checks. The artifacts expire after 14 days.
 
 Earlier workflow runs retain their original definition, including the old title trigger. Use a run from the updated revision to get the manual-only extended review.
+
+## Prompt caching and model selection
+
+The admissions agent sends per-turn instructions, evidence and tool controls in full. These cannot be combined with explicit cached content. The agent bypasses cache creation for those turns even if `AGENT_EXPLICIT_CACHE=true`. Ordinary and streaming generation keep their existing Google API version. No student profile or chat history enters the shared prefix cache.
+
+Only requests with an exactly matching static system instruction and no per-turn tool configuration can opt into the [Google cache API](https://ai.google.dev/api/caching). They use `v1beta` for creation and use of that resource. A static prompt or tool change makes a new entry. Creation failures and rejected names suppress reuse for five minutes. Set `AGENT_EXPLICIT_CACHE=false` to disable all explicit cache operations. This may increase billable input tokens on eligible static requests and avoids new cache storage charges. Restore the previous value to re-enable eligible requests. Existing remote resources expire after one hour. Implicit cache hits depend on the provider.
+
+With the intended defaults, simple turns try `gemini-3.5-flash-lite` first and complex turns try `gemini-3.6-flash` first. Each can fall back to the other and then to `gemini-3.8-flash`. The separate legacy REST provider retains its `gemini-3.1-flash-lite` and `gemini-3.5-flash-lite` fallbacks. Confirm model access, regional availability, quotas and pricing in the approved project before relying on a fallback. No model list or project setting changed.
+
+## Provider failure handling
+
+The SDK gets one transport attempt. The agent applies its own bounded fallback and jitter, counts queue and cache waits against the turn deadline, and stops if a server retry delay would exceed the remaining time. A daily limit stops the current turn even on its last attempt. A successful parallel request cannot clear the provider's stated minimum wait or a daily block. Authentication failures stop immediately. Closing a stream releases its iterator and slot. The REST generation and embedding clients also stop on a declared daily limit or a retry hint longer than 15 seconds. See the provider tests for synthetic cases.

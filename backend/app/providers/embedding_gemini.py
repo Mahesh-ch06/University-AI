@@ -6,6 +6,7 @@ import hashlib
 import httpx
 
 from app.providers.embedding_base import EmbeddingProvider
+from app.providers.gemini_retry import rest_delay
 from app.providers.direct import GEMINI_REST, direct_ai_http
 from app.config import require_gemini_key
 
@@ -84,7 +85,7 @@ class GeminiEmbeddingProvider(EmbeddingProvider):
                 if attempt == attempts or response.status_code not in (429, 500, 502, 503, 504):
                     response.raise_for_status()
                     return response.json()
-                delay = 3 * attempt if response.status_code == 429 else 1
+                delay = await rest_delay(response, 3 * attempt if response.status_code == 429 else 1)
             except httpx.TimeoutException:
                 if attempt == attempts:
                     raise

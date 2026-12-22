@@ -1,4 +1,4 @@
-"""Dec 2026: every mobile number a student shares is a lead, one student is one open lead, and each lead records the
+"""Dec 2026: a student can opt into an admissions lead, one student is one open lead, and each lead records the
 page it came from. Synthetic students and numbers only."""
 import uuid
 
@@ -389,7 +389,7 @@ async def test_public_lead_keeps_its_page_and_the_export_shows_it(monkeypatch):
     monkeypatch.setattr(memory, "allow_request", _allowed)
     monkeypatch.setattr(memory, "allow_in_window", _allowed)
     phone = _phone()
-    body = {"name": "Ravi Teja", "phone": f"+91 {phone[:5]} {phone[5:]}", "source": "scholarship_calculator",
+    body = {"name": "Ravi Teja", "metadata": {"consent_given": True}, "phone": f"+91 {phone[:5]} {phone[5:]}", "source": "scholarship_calculator",
             "attribution": {"page_url": "https://www.sru.edu.in/fees/?utm_source=google&utm_campaign=ug&token=abc",
                             "referrer": "https://www.google.com/search?q=sru", "channel": "widget",
                             "utm_source": "google", "utm_campaign": "ug"}}

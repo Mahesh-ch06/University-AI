@@ -47,6 +47,8 @@ def create_gemini_client(key: str, *, timeout_ms: int | None = None):
         http_options=types.HttpOptions(
             base_url=GEMINI_ORIGIN,
             timeout=timeout_ms,
+            # The application owns retries and the deadline, including transport errors.
+            retry_options=types.HttpRetryOptions(attempts=1),
             client_args={
                 "trust_env": False, "follow_redirects": False,
                 "event_hooks": {"request": [_check_google]},

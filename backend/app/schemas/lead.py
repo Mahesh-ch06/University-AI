@@ -193,9 +193,17 @@ class LeadCreate(BaseModel):
 
 
 class PublicLeadCreate(LeadCreate):
-    """The public lead form (POST /api/v1/leads): the student's name is required."""
+    """The public lead form requires the student's name and affirmative consent."""
 
     name: str = Field(..., min_length=2, max_length=255, description="Full name of prospective student")
+
+    @model_validator(mode="after")
+    def confirmed_contact(self):
+        data = self.metadata or {}
+        flags = [data[key] for key in ("consent_given", "consent") if key in data]
+        if not flags or not all(flag is True for flag in flags):
+            raise ValueError("Explicit consent is required for an admissions lead")
+        return self
 
 
 def canonical_home_state(v: str | None) -> str | None:
