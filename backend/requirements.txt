@@ -7,8 +7,8 @@
 # upgrades weekly as pull requests, so each upgrade runs the full test suite before it can reach production.
 # Python version: see .python-version (also used by CI, the Dockerfile and Render).
 
-fastapi==0.167.0
-uvicorn[standard]==0.56.0
+fastapi==0.168.3
+uvicorn[standard]==0.58.0
 pydantic==2.14.4
 pydantic-settings==2.16.4
 
@@ -20,19 +20,19 @@ asyncpg==0.32.0
 alembic==1.20.1
 
 # Redis
-redis==8.2.0
+redis==8.2.1
 
 # HTTP client
 httpx==0.29.0
 
 # File uploads
-python-multipart==0.0.34
+python-multipart==0.0.36
 
 # Environment
 python-dotenv==1.2.4
 
 # Document processing
-pymupdf==2.2
+pymupdf==2.3
 python-docx==1.2.0
 
 # Vector database
