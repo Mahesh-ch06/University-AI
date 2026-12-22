@@ -470,7 +470,8 @@
 
 @media (pointer: coarse), (max-width: 480px) {
   .suggestion-chips-list .suggestion-chip {
-    min-height: 44px;
+    /* Keep the hit area at least 44px even at fractional animation offsets. */
+    min-height: 45px;
     max-width: 100%;
     white-space: normal;
     overflow-wrap: anywhere;
