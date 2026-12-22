@@ -10,6 +10,7 @@ import re
 import time
 import weakref
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Any
 
 try:
@@ -18,6 +19,7 @@ except ImportError:
     types = None
 
 from app.providers.base import LLMProvider
+from app.providers.gemini_retry import daily_limit, retry_after
 from . import config, observability, responses
 
 log = logging.getLogger("sru_agent")
@@ -41,6 +43,7 @@ class _GeminiRuntime:
         self._client = None
         self._blocked_until = 0.0
         self._daily_until = 0.0
+        self._retry_after = 0.0
 
     def client(self):
         if self._client is None:
@@ -50,7 +53,9 @@ class _GeminiRuntime:
             )
         return self._client
 
-    def rate_limited(self, daily: bool):
+    def rate_limited(self, daily: bool, minimum: float = 0.0):
+        if minimum:
+            self._retry_after = max(self._retry_after, time.monotonic() + minimum)
         if daily:
             self._daily_until = max(self._daily_until, time.monotonic() + config.AGENT_DAILY_LIMIT_COOLDOWN)
         else:
@@ -59,10 +64,13 @@ class _GeminiRuntime:
     def cooldown_remaining(self) -> tuple[float, bool]:
         """Seconds before another call is allowed, and whether a daily limit applies."""
         now = time.monotonic()
-        return max(0.0, max(self._blocked_until, self._daily_until) - now), self._daily_until > now
+        return max(0.0, max(self._blocked_until, self._daily_until, self._retry_after) - now), self._daily_until > now
 
     def cooling_down(self) -> bool:
         return self.cooldown_remaining()[0] > 0
+
+    def provider_blocked(self):
+        return max(self._daily_until, self._retry_after) > time.monotonic()
 
     def worked(self):
         # A late success from an in-flight request cannot lift a daily limit.
@@ -80,6 +88,28 @@ def _gate() -> asyncio.Semaphore:
     if gate is None:
         gate = _gates[loop] = asyncio.Semaphore(max(1, config.AGENT_MAX_CONCURRENCY))
     return gate
+
+
+@asynccontextmanager
+async def _model_slot(link, runtime):
+    """Include the queue in the turn deadline. Release on cancellation or stream close."""
+    link.setdefault("deadline", time.monotonic() + config.AGENT_TOTAL_TIMEOUT)
+    gate = _gate()
+    try:
+        async with asyncio.timeout(_remaining_budget(link)):
+            await gate.acquire()
+    except TimeoutError as exc:
+        link["error_kind"] = "busy"
+        link.setdefault("errors", []).append("queue_timeout")
+        raise ModelUnavailable("agent queue time budget exhausted") from exc
+    try:
+        if not link["fixed"] and runtime.provider_blocked():
+            link["error_kind"] = "rate"
+            raise ModelUnavailable("Gemini provider cooldown")
+        _remaining_budget(link)
+        yield
+    finally:
+        gate.release()
 
 
 def _extract_usage_metadata(resp) -> dict[str, int]:
@@ -150,17 +180,23 @@ def _error_kind(exc: Exception) -> str:
     """'model' (try another model), 'rate' (wait), 'busy' (wait), 'config', or 'fatal'."""
     code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
     text = str(exc).lower()
+    if code in (401, 403):
+        return "fatal"
+    if code == 429:
+        return "rate"
+    if code in (500, 502, 503, 504):
+        return "busy"
     if (code == 400 or "400" in text or "invalid_argument" in text) and "think" in text:
         return "config"
     if code == 404 or "not found" in text or "404" in text or "no longer available" in text:
         return "model"
-    if code == 429 or "429" in text or "resource_exhausted" in text or "resource exhausted" in text \
+    if "429" in text or "resource_exhausted" in text or "resource exhausted" in text \
             or "quota" in text or "rate limit" in text:
         return "rate"
     if isinstance(exc, (ConnectionError, OSError)) or "connecterror" in type(exc).__name__.lower() \
             or "connection" in text or "timed out" in text or "name resolution" in text:
         return "busy"
-    if code in (500, 502, 503, 504) or isinstance(exc, (asyncio.TimeoutError, TimeoutError)) \
+    if isinstance(exc, TimeoutError) or "timeout" in type(exc).__name__.lower() \
             or any(w in text for w in ("503", "unavailable", "overloaded", "deadline exceeded", "internal error")):
         return "busy"
     return "fatal"
@@ -174,7 +210,7 @@ def _remaining_budget(link: dict) -> float:
     if remaining <= 0:
         # v4.19 (P0-6): an exhausted time budget is a busy model, so the student gets the "busy" reply with buttons
         # that work without the model, not a bare connection error.
-        link.setdefault("error_kind", "busy")
+        link["error_kind"] = link.get("error_kind") or "busy"
         link.setdefault("errors", []).append("timeout")
         raise ModelUnavailable("agent request time budget exhausted")
     return min(config.AGENT_CALL_TIMEOUT, remaining)
@@ -189,22 +225,26 @@ def _stream_error_code(exc: Exception) -> str:
     return f"stream_{_error_kind(exc)}_{type(exc).__name__}"[:64]
 
 
-def _is_daily_limit(exc: Exception) -> bool:
-    text = str(exc).lower().replace(" ", "").replace("_", "")
-    return "perday" in text or "daily" in text or "requestsperday" in text
-
-
 async def _handle_call_error(exc, link: dict, attempt: int, model: str, runtime=None) -> float | None:
     runtime = runtime or _runtime
+    if isinstance(exc, ModelUnavailable):
+        raise exc
     kind = link["error_kind"] = _error_kind(exc)
     link.setdefault("errors", []).append(kind)  # telemetry: failed model calls in this turn
     err_str = str(exc).lower()
     if "name resolution" in err_str or "clientconnectordnserror" in type(exc).__name__.lower():
         raise exc
+    minimum = retry_after(getattr(exc, "response", None), getattr(exc, "details", None))
+    if kind == "rate":
+        daily = daily_limit(exc)
+        if not link["fixed"]:
+            runtime.rate_limited(daily, minimum)
+        if daily:
+            raise ModelUnavailable("Daily Gemini quota reached") from exc
     if kind in ("model", "busy") and link["model_idx"] + 1 < len(link["models"]):
         log.warning("Agent model %s %s (%s), trying the next model", model, kind, _error_label(exc))
         link["model_idx"] += 1
-        return None
+        return minimum or None
     if kind == "config" and link.get("thinking"):
         log.warning("Model %s refused the thinking setting (%s); retrying without it", model, type(exc).__name__)
         link["thinking"] = False
@@ -214,11 +254,7 @@ async def _handle_call_error(exc, link: dict, attempt: int, model: str, runtime=
         raise exc
     # v4.19 (P0-6): +-25% jitter, so students who hit a limit together do not all retry at the same instant.
     wait = config.AGENT_RETRY_DELAYS[attempt] * random.uniform(0.75, 1.25)
-    if kind == "rate" and not link["fixed"]:
-        daily = _is_daily_limit(exc)
-        runtime.rate_limited(daily)
-        if daily:
-            raise ModelUnavailable("Daily Gemini quota reached") from exc
+    wait = max(wait, minimum)
     log.warning("Model call %s (%s); retry %d in %.1fs", kind, _error_label(exc), attempt + 1, wait)
     return wait
 
@@ -464,9 +500,9 @@ async def _generate(contents, cfg, link: dict, runtime=None):
         cached_name = None
         try:
             t0 = time.perf_counter()
-            _remaining_budget(link)
-            async with _gate():
-                effective_cfg, cached_name = await _request_config(client, model, cfg, link)
+            async with _model_slot(link, runtime):
+                async with asyncio.timeout(_remaining_budget(link)):
+                    effective_cfg, cached_name = await _request_config(client, model, cfg, link)
                 timeout = _remaining_budget(link)
                 resp = await asyncio.wait_for(
                     client.aio.models.generate_content(
@@ -481,6 +517,11 @@ async def _generate(contents, cfg, link: dict, runtime=None):
             _record_round_usage(link, model, resp, t0)
             return resp
         except Exception as exc:
+            link.setdefault("attempts", []).append({
+                "model": model,
+                "latency_ms": round((time.perf_counter() - t0) * 1000, 2),
+                "error": _error_kind(exc),
+            })
             if _rejected_cache(exc, link, cached_name):
                 continue
             wait = await _handle_call_error(exc, link, attempt, model, runtime=runtime)
@@ -488,7 +529,7 @@ async def _generate(contents, cfg, link: dict, runtime=None):
                 continue
             attempt += 1
             if link.get("deadline") is not None and time.monotonic() + wait >= link["deadline"]:
-                link.setdefault("error_kind", "busy")
+                link["error_kind"] = link.get("error_kind") or "busy"
                 raise ModelUnavailable("agent request time budget exhausted") from exc
             await asyncio.sleep(wait)
 
@@ -515,9 +556,9 @@ async def _generate_stream(contents, cfg, link: dict, runtime=None):
         cached_name = None
         try:
             t0 = time.perf_counter()
-            _remaining_budget(link)
-            async with _gate():
-                effective_cfg, cached_name = await _request_config(client, model, cfg, link)
+            async with _model_slot(link, runtime):
+                async with asyncio.timeout(_remaining_budget(link)):
+                    effective_cfg, cached_name = await _request_config(client, model, cfg, link)
                 timeout = _remaining_budget(link)
                 stream = await asyncio.wait_for(
                     client.aio.models.generate_content_stream(
@@ -529,18 +570,22 @@ async def _generate_stream(contents, cfg, link: dict, runtime=None):
                 )
                 parts, last = [], None
                 iterator = stream.__aiter__()
-                while True:
-                    try:
-                        chunk = await asyncio.wait_for(iterator.__anext__(), timeout=_remaining_budget(link))
-                    except StopAsyncIteration:
-                        break
-                    last = chunk
-                    cand = (chunk.candidates or [None])[0]
-                    for part in ((cand.content.parts if cand and cand.content else None) or []):
-                        parts.append(part)
-                        if part.text and not getattr(part, "thought", False):
-                            started = True
-                            yield ("text", part.text)
+                try:
+                    while True:
+                        try:
+                            chunk = await asyncio.wait_for(iterator.__anext__(), timeout=_remaining_budget(link))
+                        except StopAsyncIteration:
+                            break
+                        last = chunk
+                        cand = (chunk.candidates or [None])[0]
+                        for part in ((cand.content.parts if cand and cand.content else None) or []):
+                            parts.append(part)
+                            if part.text and not getattr(part, "thought", False):
+                                started = True
+                                yield ("text", part.text)
+                finally:
+                    if hasattr(iterator, "aclose"):
+                        await iterator.aclose()
             if not link["fixed"]:
                 runtime.worked()
             merged = types.GenerateContentResponse(
@@ -568,6 +613,9 @@ async def _generate_stream(contents, cfg, link: dict, runtime=None):
             if started:
                 log.warning("Gemini stream interrupted (%s)", _error_label(exc))
                 link["error_kind"] = _error_kind(exc)
+                if link["error_kind"] == "rate" and not link["fixed"]:
+                    runtime.rate_limited(daily_limit(exc), retry_after(
+                        getattr(exc, "response", None), getattr(exc, "details", None)))
                 errors = link.setdefault("errors", [])
                 if error_code not in errors:
                     errors.append(error_code)
@@ -579,6 +627,6 @@ async def _generate_stream(contents, cfg, link: dict, runtime=None):
                 continue
             attempt += 1
             if link.get("deadline") is not None and time.monotonic() + wait >= link["deadline"]:
-                link.setdefault("error_kind", "busy")
+                link["error_kind"] = link.get("error_kind") or "busy"
                 raise ModelUnavailable("agent request time budget exhausted") from exc
             await asyncio.sleep(wait)
