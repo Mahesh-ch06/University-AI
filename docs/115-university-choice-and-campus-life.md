@@ -17,7 +17,7 @@ On 22 December 2026 SRU sent a second Word file, *Why choose 1.docx*, with six f
 
 - Sports: "The facilities include a wide range of indoor and outdoor sports such as Cricket, Football, Basketball, Volleyball, Tennis, Badminton, Kho-Kho, Kabaddi, Throwball, Table Tennis, Chess and Carrom." The sports area, with the indoor sports and the gym, is beside Block 3. The 2023 handbook line "gymnasium located in sheds behind Block-1" is removed. The gym's place in the Block 3 sports area is an assumption awaiting SRU's confirmation.
 - Canteen: veg and non-veg food, with many items including Hyderabadi chicken dum biryani. A fuller canteen draft from SRU will follow.
-- Hostel students can order from the SRU canteen until midnight, delivered to their doorstep. Food, canteen, hostel-life and "midnight / late-night / order food" questions mention it.
+- Hostel students can order from the SRU canteen until midnight, delivered to their doorstep. Food, canteen, hostel-life and "midnight / late-night / order food" questions mention it, including hostel food questions that the hostel guide (`campus_guide.py`) passes to the model. The non-veg reply also names the canteen.
 
 ## How Buddy chooses a reply
 

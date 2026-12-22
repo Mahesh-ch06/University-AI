@@ -7,7 +7,7 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
-from . import fees, placement_brochure, placements, quick_facts
+from . import campus_facts, fees, placement_brochure, placements, quick_facts
 from .handbook_context import _passage_block
 from .lingo.normalize import understood
 
@@ -255,11 +255,17 @@ def _housing(text: str, focused: bool) -> Guide | None:
     room = next((r for r in rows if r.startswith("Room options:")), None)
     if room:
         rows.remove(room)
-    if re.search(r"mess|food|dining|meals?|breakfast|dinner", text):
+    food = re.search(r"mess|food|dining|meals?|breakfast|dinner|midnight|late[- ]?night|night|cravings?|hungry|"
+                     r"canteen|biryani|non[- ]?veg|order|deliver", text)
+    if food:
         rows.extend(quick_facts._lines(_HOSTEL, "| **Breakfast", "| **Lunch", "| **Snacks", "| **Dinner"))
     if re.search(r"safe|security|curfew|in.time|cctv|medical|emergency", text):
         rows.extend(_curfew())
     facts = _passage_block("Hostel rooms, amenities and dining", _HOSTEL, "\n".join(rows))
+    canteen = " ".join(line for line in (campus_facts.canteen(), campus_facts.late_night()) if line)
+    if food and canteen:   # SRU update, 22 Dec 2026: the canteen, and food delivered to hostel rooms until midnight
+        facts += "\n" + _passage_block("SRU canteen and midnight food", campus_facts.FOOD,
+                                        canteen.replace("**", ""))
     if room:
         policy = fees.load_data()
         facts += "\n" + _passage_block("Room configurations", policy["source_document"], room)

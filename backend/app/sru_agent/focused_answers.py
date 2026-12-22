@@ -410,6 +410,9 @@ def _campus_detail(text: str, previous: str) -> Reply | None:
                 if sample:
                     reply += f" A typical lunch includes {sample[1].strip()}."
                 reply += " The exact menu can vary by day."
+            canteen = campus_facts.canteen()
+            if canteen and not re.search(r"\bseparate\b", text):   # SRU update, 22 Dec 2026
+                return Reply(f"{reply} {canteen}", (_source(_HOSTEL, "Hostel meals"), campus_facts.FOOD_SOURCE))
             return Reply(reply, (_source(_HOSTEL, "Hostel meals"),))
     if re.search(r"\bguest[- ]?house\b", text) and re.search(r"parents?|visitors?|overnight|stay", text):
         return Reply("I can’t confirm overnight guest-house stays for visitors. Before your family travels, "

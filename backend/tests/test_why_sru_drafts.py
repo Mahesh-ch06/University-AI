@@ -109,3 +109,21 @@ def test_answers_drop_the_details_when_the_fact_expires(monkeypatch):
     assert campus_facts.sports_sentence() == "" and campus_facts.late_night() == ""
     text = campus_life.answer("food", "tell me about food").text
     assert "midnight" not in text and "4,000-seat" in text
+
+
+def test_hostel_food_questions_give_the_model_the_canteen_and_midnight_facts():
+    """"Can I get food at midnight in the hostel?" goes to the hostel guide; it must carry SRU's update, or the model
+    says meals are only at fixed times."""
+    from app.sru_agent import campus_guide
+    guide = campus_guide.for_chat("can I get food at midnight in the hostel?", {}, typed=True, mixed_fees=False)
+    assert guide and guide.topic == "hostel"
+    assert "SRU canteen and midnight food" in guide.passage and "doorstep" in guide.passage
+    rooms = campus_guide.for_chat("what rooms are there in the hostel?", {}, typed=True, mixed_fees=False)
+    assert rooms is None or "midnight" not in rooms.passage
+
+
+def test_non_veg_question_names_the_canteen():
+    reply = focused_answers.read("is there non veg food", [], source="typed")
+    assert reply and "Hyderabadi chicken dum biryani" in reply.text and campus_facts.FOOD_SOURCE in reply.sources
+    separate = focused_answers.read("is there a separate veg mess in the hostel?", [], source="typed")
+    assert separate is None or "biryani" not in separate.text
