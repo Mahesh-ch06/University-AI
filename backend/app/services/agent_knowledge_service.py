@@ -5,10 +5,13 @@ import hashlib
 import json as _json
 import logging
 import re as _re
+import time
+
+from app.config import settings
 
 logger = logging.getLogger(__name__)
 
-_EMB_LOCAL_CACHE: dict[str, list[float]] = {}
+_EMB_LOCAL_CACHE: dict[str, tuple[float, list[float]]] = {}
 _EMB_CACHE_TTL = 86400
 
 _GENERIC_WORDS = set(
@@ -22,12 +25,22 @@ _GENERIC_WORDS = set(
 _SEMANTIC_MAX_DISTANCE = 0.42
 
 
+def _remember_vector(key: str, vec: list[float]) -> None:
+    if len(_EMB_LOCAL_CACHE) >= 1000:
+        _EMB_LOCAL_CACHE.clear()
+    _EMB_LOCAL_CACHE[key] = (time.monotonic() + _EMB_CACHE_TTL, vec)
+
+
 async def _cached_embed_query(query: str) -> list[float]:
     """Return query embedding from local/Redis cache when available, else compute and cache."""
+    from app.api.v1.deps import get_embedding_provider
+    provider = get_embedding_provider()
     norm = _re.sub(r"\s+", " ", (query or "").strip().lower())
-    key_hash = hashlib.sha256(norm.encode()).hexdigest()[:16]
-    if norm in _EMB_LOCAL_CACHE:
-        return _EMB_LOCAL_CACHE[norm]
+    identity = ("RETRIEVAL_QUERY", settings.EMBEDDING_PROVIDER, getattr(provider, "model", settings.EMBEDDING_MODEL), norm)
+    key_hash = hashlib.sha256(_json.dumps(identity).encode()).hexdigest()
+    hit = _EMB_LOCAL_CACHE.get(key_hash)
+    if hit and hit[0] > time.monotonic():
+        return hit[1]
 
     redis_key = f"sru:emb:{key_hash}"
     try:
@@ -37,18 +50,13 @@ async def _cached_embed_query(query: str) -> list[float]:
             raw = await r.get(redis_key)
             if raw:
                 vec = _json.loads(raw)
-                if len(_EMB_LOCAL_CACHE) > 1000:
-                    _EMB_LOCAL_CACHE.clear()
-                _EMB_LOCAL_CACHE[norm] = vec
+                _remember_vector(key_hash, vec)
                 return vec
     except Exception:
         pass
 
-    from app.api.v1.deps import get_embedding_provider
-    vec = await get_embedding_provider().embed_single(query)
-    if len(_EMB_LOCAL_CACHE) > 1000:
-        _EMB_LOCAL_CACHE.clear()
-    _EMB_LOCAL_CACHE[norm] = vec
+    vec = await provider.embed_single(query)
+    _remember_vector(key_hash, vec)
     try:
         from app.sru_agent import memory as _agent_mem
         r = _agent_mem.get_redis()
@@ -102,15 +110,17 @@ async def agent_knowledge_search(query: str) -> list:
             for f in knowledge.search(query, k=6, min_score=1.0)
         ]
     except Exception as err:
-        logger.warning("keyword handbook search failed: %s", err)
+        logger.warning("keyword handbook search failed: %s", type(err).__name__)
     try:
         from app.db.chroma import get_chroma_client, run_chroma
         from app.services.rag_service import COLLECTION_NAME
-        collection = await run_chroma(
-            get_chroma_client().get_or_create_collection,
-            name=COLLECTION_NAME,
-            metadata={"hnsw:space": "cosine"},
-        )
+
+        def open_collection():
+            # The first PersistentClient construction also performs blocking disk I/O.
+            return get_chroma_client().get_or_create_collection(
+                name=COLLECTION_NAME, metadata={"hnsw:space": "cosine"})
+
+        collection = await run_chroma(open_collection)
         emb = await _cached_embed_query(query)
         results = await run_chroma(collection.query, query_embeddings=[emb], n_results=8)
         docs = (results.get("documents") or [[]])[0]
@@ -136,5 +146,5 @@ async def agent_knowledge_search(query: str) -> list:
             })
         semantic = _rerank_by_question_words(query, semantic)
     except Exception as err:
-        logger.warning("vector knowledge search unavailable, keyword results only: %s", err)
+        logger.warning("vector knowledge search unavailable, keyword results only: %s", type(err).__name__)
     return _merge_evidence(semantic, lexical)
