@@ -109,6 +109,7 @@ async def test_do_not_compete_with_a_workflow_or_offer_on_failed_answers():
         assert "cards" not in done
         await memory.update_conversation_state(sid, "one", **dict.fromkeys(state))
     for extra in ({"cards": [{"type": "contact_details_form"}]}, {"telemetry": {"fallback_decision": True}},
+                  {"telemetry": {"response_mode": "plain"}},
                   {"cards": [{"type": "home_state_form"}]}, {"answer": text + " See YouTube."}):
         done = {"answer": text, **extra}
         await social.suggest(done, "how is campus life", sid, "one")

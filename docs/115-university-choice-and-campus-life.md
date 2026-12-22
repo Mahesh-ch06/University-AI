@@ -27,6 +27,10 @@ A student who asks only about campus life gets campus information. A facilities 
 
 ## Verification
 
+The English overview checks preserve the exact club count even if a draft adds “over” or a plus sign. They also reject a shared location for the gym and badminton court. Handbook 01 places the gym behind Block-1 and the badminton court beside the SRiX Block. If a draft mixes them up, the chat sends the sourced answer before displaying any text.
+
+In the application log, `reason=overview_evidence` and `reason=overview_verification` mean a draft was replaced with a sourced answer. The completed generation still contributes its rounds and token counts. `reason=local_overview` identifies local operation. `reason=model_unavailable` identifies provider recovery, while `reason=busy_reply` identifies an actual busy notice. A plain form or price can have zero model rounds without a failure. Check the HTTP status on the provider warning to distinguish 429 from 503. These counts describe generation. The separate turn usage log includes planning and translation calls.
+
 From `backend`, run the following with the project test dependencies installed.
 
 ```sh

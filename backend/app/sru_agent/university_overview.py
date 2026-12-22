@@ -429,12 +429,29 @@ def _figures(body: str) -> set[tuple[str, str]]:
             for n, subject in _FIGURES.findall(body.lower())}
 
 
+_APPROXIMATE_CLUBS = re.compile(
+    r"\b(?:(?:over|more than|at least|around|about|nearly)\s+\d+|\d+\s*(?:\+|plus))"
+    r"\s+(?:student(?:-run)?\s+)?clubs?\b", re.I)
+# Do not let two facilities share a location. A correct location between them
+# ends the match, so "gym behind Block-1 and badminton beside SRiX" stays valid.
+_GYM = r"\bgym(?:nasium)?s?\b"
+_COURT = r"\bbadminton(?:\s+courts?)?\b"
+_BLOCK_ONE = r"\bblock[- ]?1\b"
+_SRIX = r"\bsrix\b"
+_LOCATION = r"\s+(?:is |are )?(?:located )?(?:beside|by|near|behind|at|in|next to)\s+(?:the )?"
+_WRONG_VENUE = re.compile(
+    rf"(?:{_GYM}(?:\s+(?:and|&)\s+(?:the )?{_COURT})?{_LOCATION}{_SRIX}"
+    rf"|{_COURT}(?:\s+(?:and|&)\s+(?:the )?{_GYM})?{_LOCATION}{_BLOCK_ONE})", re.I)
+
+
 def needs_recovery(text: str, overview: Overview) -> bool:
     """A clarification alone, a brochure slogan or a stale salary is not an overview."""
     plain = text.replace("*", "").strip()
     if re.search(r"\b(?:which matters most|what matters most|what are your priorities)\b.*\?$", plain, re.I):
         return True
     if not plain or (plain.endswith("?") and not re.search(r"[.!]\s", plain)):
+        return True
+    if _APPROXIMATE_CLUBS.search(plain) or _WRONG_VENUE.search(plain):
         return True
     if re.search(r"\b(?:guarantee[sd]? (?:(?:a|all|your|every) )?(?:jobs?|admission|placements?)|100% placements?(?! assistance)|"
                  r"top-tier|premier|mobile number|apply now|admission\.sru\.edu|call you back)\b", plain, re.I):

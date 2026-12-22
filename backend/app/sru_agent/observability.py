@@ -12,6 +12,8 @@ from typing import Any, Dict, List, Optional
 log = logging.getLogger("sru_agent.observability")
 _VIDEO_CARD_TYPES = {"video_recommendations", "get_university_videos", "event_highlights"}
 _HAS_MD_TABLE_RE = re.compile(r"^\s*\|.*\|\s*$", re.MULTILINE)
+_LOGGED_REASONS = frozenset({"local_overview", "overview_evidence", "overview_verification",
+                             "model_unavailable", "stream_interrupted", "busy_reply"})
 
 
 @dataclass
@@ -193,9 +195,13 @@ def record_policy_telemetry(
     if len(_recent_telemetry) > _MAX_TELEMETRY_LOG:
         _recent_telemetry = _recent_telemetry[-_MAX_TELEMETRY_LOG:]
 
+    # Routing policies can supply free text. Log only stable application codes.
+    reason = telemetry.fallback_reason
+    if reason not in _LOGGED_REASONS:
+        reason = "other" if telemetry.fallback_decision else "none"
     log.info(
         "POLICY_TELEMETRY: intent=%s policy=%s conf=%.2f mode=%s fallback=%s "
-        "rounds=%d prompt_tok=%d cand_tok=%d thoughts_tok=%d cached_tok=%d gen_ms=%.1f total_ms=%.1f ev_ids=%s",
+        "rounds=%d prompt_tok=%d cand_tok=%d thoughts_tok=%d cached_tok=%d gen_ms=%.1f total_ms=%.1f ev_ids=%s reason=%s",
         telemetry.detected_intent,
         telemetry.selected_policy_id,
         telemetry.routing_confidence,
@@ -209,6 +215,7 @@ def record_policy_telemetry(
         telemetry.generation_latency_ms,
         telemetry.total_latency_ms,
         telemetry.retrieved_evidence_ids,
+        reason,
     )
     if persist:
         try:

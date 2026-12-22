@@ -32,6 +32,8 @@ The merit result shows Semester 1 tuition and opens the existing concession pick
 
 A plain course price uses the same tuition display. A request for annual tuition or a fee structure still returns those details. Neither changes an ongoing scholarship estimate.
 
+When a parent names a child, “Maa abbayi fee entha?” and “Mere bete ki fee kitni hai?” follow the same path as “What is my son’s fee?”. The calculator uses that child's saved results. A hypothetical score or another child's marks stay separate. The mobile requirement still applies.
+
 The picker lists special concessions. It accepts the supported selections or an explicit decline. Supporting documents are checked by Admissions. Readiness alone cannot reduce the amount due. Hostel choices and the day scholar's bus preference feed the existing fee summary. Transport stays unpriced until the route is confirmed. The guided estimate opens at Semester 1 tuition only. “View payment schedule” reveals both semester payments and the first-year total. “View complete fee breakdown” opens the itemised charges and the separate projection after approval.
 
 An unanswered question can offer a counsellor update. Only confirm a request after the consented action succeeds. A declined request creates no callback.

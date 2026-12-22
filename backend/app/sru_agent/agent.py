@@ -651,9 +651,9 @@ async def _say(text, message, session_id, conversation_id, used=(), cards=(), su
                 conversation_id=conversation_id,
                 message=message,
                 detected_intent="DETERMINISTIC",
-                response_mode="fallback" if plain else "deterministic",
-                fallback_decision=bool(plain),
-                fallback_reason="model_unavailable" if plain else None,
+                # Plain controls presentation, including contact forms and prices.
+                # A provider failure carries explicit telemetry from the caller.
+                response_mode="plain" if plain else "deterministic",
             )
         if say_first_token_ms is not None and t_obj.first_token_ms is None:
             t_obj.first_token_ms = say_first_token_ms
@@ -5651,9 +5651,12 @@ async def _run_turn(
                 yield ev
             return
 
-    async def recover_overview(reason):
+    async def recover_overview(reason, model_link=None):
         text, sources = overview.recovery()
         await set_state(facts_shown=overview.remember(conv_state, sources), active_topic=overview.topic)
+        # Evidence checks can return before the usual end-of-turn usage capture.
+        if model_link is not None:
+            _apply_rounds_telemetry(turn_telemetry, model_link)
         turn_telemetry.fallback_decision = True
         turn_telemetry.fallback_reason = reason
         async for event in _say(text, message, session_id, conversation_id, profile=profile, plain=True,
@@ -6189,7 +6192,7 @@ async def _run_turn(
         if (overview and not (pending or action_note or multiple or shown or any(t.get("is_action") for t in used))
                 and (bare or not model_text or duplicate or (reply_lang.is_english
                      and university_overview.needs_recovery(model_text, overview)))):
-            async for ev in recover_overview("overview_evidence"):
+            async for ev in recover_overview("overview_evidence", link):
                 yield ev
             return
         if (bare and not (pending or action_note or used or multiple or shown or form or reply_context)
@@ -6509,7 +6512,7 @@ async def _run_turn(
         cite = {"sources": [], "rejected": [], "had_passages": False}
     if overview and not (shown or used or pending or action_note) and (cite.get("contradicted") or legacy):
         turn_telemetry.verification_failures += 1
-        async for ev in recover_overview("overview_verification"):
+        async for ev in recover_overview("overview_verification", link):
             yield ev
         return
     if cite.get("contradicted"):
