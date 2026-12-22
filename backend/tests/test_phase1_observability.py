@@ -80,6 +80,17 @@ def test_gemini_provider_extract_usage():
     }
 
 
+def test_policy_log_does_not_print_free_text_recovery_reasons(caplog):
+    caplog.set_level("INFO", logger="sru_agent.observability")
+    telemetry = observability.PolicyTurnTelemetry(
+        session_id="test", conversation_id=None, message="private message",
+        detected_intent="MODEL_FIRST", fallback_decision=True, fallback_reason="private policy text",
+    )
+    observability.record_policy_telemetry(telemetry, persist=False, persist_db=False)
+    assert "reason=other" in caplog.text
+    assert "private policy text" not in caplog.text and "private message" not in caplog.text
+
+
 @pytest.mark.asyncio
 async def test_telemetry_captured_on_llm_and_deterministic_turns(monkeypatch):
     observability.clear_telemetry()

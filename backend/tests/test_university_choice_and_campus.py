@@ -258,6 +258,8 @@ async def test_campus_reply_survives_provider_errors(monkeypatch, code):
     done = await turn("What can I do after class at SRU?", model)
     assert model.requests and "PRAGATHI" in done["answer"] and "badminton" in done["answer"]
     assert any(s["document_id"] == "fact.campus.projects" for s in done["sources"])
+    assert done["telemetry"]["fallback_reason"] == "model_unavailable"
+    assert done["telemetry"]["model_errors"]
 
 
 @pytest.mark.parametrize("draft", [
@@ -279,11 +281,31 @@ def test_campus_accepts_distinct_venues_and_genuine_lower_bounds():
     assert not overview.needs_recovery(text, plan)
 
 
-async def test_inaccurate_campus_draft_never_reaches_the_stream():
+async def test_inaccurate_campus_draft_never_reaches_the_stream(caplog):
+    from google.genai import types
+    caplog.set_level("INFO", logger="sru_agent.observability")
     draft = ("After class at SRU, you can explore over 39 student clubs. "
              "Use the indoor gym and badminton courts located beside the SRiX Block.")
-    client = Recorder([_text(draft)])
+    response = _text(draft)
+    response.usage_metadata = types.GenerateContentResponseUsageMetadata(
+        prompt_token_count=110, candidates_token_count=46)
+    client = Recorder([response])
     done = await turn("What can I do after class at SRU?", client)
     assert len(client.prompts) == 1
     assert "39 student clubs" in done["answer"] and "over 39" not in done["answer"]
     assert "gym and badminton" not in done["answer"] and "PRAGATHI" in done["answer"]
+    telemetry = done["telemetry"]
+    assert telemetry["fallback_reason"] == "overview_evidence"
+    assert telemetry["llm_rounds"] == 1 and telemetry["model"]
+    assert (telemetry["prompt_tokens"], telemetry["candidates_tokens"]) == (110, 46)
+    assert not telemetry["model_errors"]
+    assert "reason=overview_evidence" in caplog.text
+
+
+async def test_plain_contact_request_does_not_report_a_model_outage():
+    client = Recorder()
+    done = [e async for e in agent.run_agent("B.Tech CSE fee?", uuid4().hex, "choice", client=client,
+                                             source="typed", require_contact_details=True)][-1]
+    assert any(c["type"] == "contact_details_form" for c in done["cards"])
+    assert not client.requests and done["telemetry"]["llm_rounds"] == 0
+    assert not done["telemetry"]["fallback_decision"] and not done["telemetry"]["fallback_reason"]

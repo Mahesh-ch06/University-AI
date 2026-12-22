@@ -118,7 +118,7 @@ async def suggest(done: dict, message: str, session_id: str, conversation_id) ->
     telemetry = done.get("telemetry") or {}
     answer = done.get("answer") or ""
     if (done.get("flow") or telemetry.get("fallback_decision") or telemetry.get("verification_failures")
-            or telemetry.get("response_mode") == "fallback" or len(answer) < 50
+            or telemetry.get("response_mode") in ("fallback", "plain") or len(answer) < 50
             or re.search(r"instagram|you ?tube|https?://|can't confirm|couldn.t verify|try again|sorry|"
                          r"harass|ragging|emergency|not (?:listed|available)|isn.t on|\bStep \d", answer, re.I)
             or not exploring(message)):
