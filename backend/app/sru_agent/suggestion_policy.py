@@ -154,20 +154,37 @@ def _closing_question(answer: str) -> str:
 _OFFERS = re.compile(r"(?:would you like|do you want|want to|shall i|should i|can i|may i|are you interested|interested in)\b", re.I)
 
 
-def without_unearned_question(answer: str, message: str, *, call_offered: bool = False, admissions_open: bool = False) -> str:
+_OPENERS = ("would you like", "do you want", "want to", "shall i", "should i", "can i", "may i", "are you interested",
+            "what would you like", "which would you like", "which one would you like")
+
+
+def shown_until(text: str) -> int:
+    """How much of a reply that is still being written can go on the screen: not a closing question that has just begun,
+    because whether it stays is known only when the turn is complete. What is on the screen is never taken back."""
+    start = max((m.end() for m in re.finditer(r"[.!?।]\*{0,2}\s+(?=\S)|\n\s*", text)), default=0)
+    begun = re.sub(r"^[*_\s]+", "", text[start:]).lower()
+    hold = not begun or any(begun.startswith(o) or o.startswith(begun) for o in _OPENERS)
+    return len(text[:start].rstrip()) if hold else len(text)
+
+
+def without_unearned_question(answer: str, message: str, *, asked_beside: bool = False, admissions_open: bool = False,
+                              shown: int = 0) -> str:
     """The answer without a closing question that leads away from what was asked: "Would you like to explore the
-    programmes?" under a question about laptops, or any question beside a call offer, which is the next step itself."""
+    programmes?" under a question about laptops, or any question beside a call offer or the name invitation, which is
+    then the one thing asked. `shown` characters are on the screen already and stay."""
     from .fee_access import says_something
-    question = _closing_question(answer)
-    at = str(answer or "").rfind(question) if question else -1       # -1 also when the question itself carries bold words
-    if at <= 0 or not says_something(answer[:at]):
+    text = str(answer or "").rstrip()
+    line = text.rfind("\n") + 1
+    at = line + max((m.end() for m in re.finditer(r"[.!?।]\*{0,2}\s+(?=\S)", text[line:])), default=0)
+    question = re.sub(r"^[*_\s]+", "", text[at:])
+    if at < shown or not question.rstrip(" *_)").endswith("?") or not says_something(text[:at]):
         return answer
-    if not call_offered:
+    if not asked_beside:
         asked = subject_words(message) | subject_words(answer[:at])
         about_joining = asked & _PITCHES or admissions_open or admissions_now(message)
         if not _OFFERS.match(question) or about_joining or not subject_words(question) & _PITCHES:
             return answer
-    return answer[:at].rstrip()
+    return text[:at].rstrip()
 
 
 def options_from_question(answer: str) -> list[str]:

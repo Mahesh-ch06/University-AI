@@ -2657,10 +2657,14 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                         holding_numbers = True
                         waiting_text += delta
                         shown = fee_access.ready(visible_prefix, waiting_text)
-                        if not shown:
-                            continue
-                        delta, waiting_text = waiting_text[:shown], waiting_text[shown:]
-                        ev = dict(ev, delta=delta)
+                    else:
+                        waiting_text += delta
+                        shown = len(waiting_text)
+                    shown = min(shown, suggestion_policy.shown_until(visible_prefix + waiting_text) - len(visible_prefix))
+                    if shown <= 0:
+                        continue
+                    delta, waiting_text = waiting_text[:shown], waiting_text[shown:]
+                    ev = dict(ev, delta=delta)
                     visible_prefix += delta
             if isinstance(ev, dict) and ev.get("type") == "done":
                 conv = ev.get("conversation_id") or conversation_id
@@ -2678,7 +2682,7 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                                                  held=fee_lock.get("held_question"), asked=fee_lock.get("asked"), failed=failed)
                     if form:
                         yield {"type": "card", "card": form}
-                view = applicants.current(session_id, conv)
+                view, written = applicants.current(session_id, conv), ev.get("answer") or ""
                 direct = next((c for c in ev.get("cards") or [] if c.get("type") == counsellor_updates.CARD), None)
                 update = direct
                 # A real question about a different course can get a call without
@@ -2695,7 +2699,7 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                     wanted = fee_lock.get("call_about")
                     update = await counsellor_updates.offer_for(
                         ev, wanted or question, session_id, conv, unresolved=_TURN_GAP.get() or bool(wanted), requested=bool(wanted))
-                ev["_choices"] = bool(ev.get("_chips_options"))
+                ev["_choices"], ev["_shown"] = bool(ev.get("_chips_options")), len(visible_prefix)
                 ev = await _checked_chips(ev, question, session_id, conv, call_offered=bool(update))
                 if update:
                     if not direct:
@@ -2715,8 +2719,13 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                                        or any(t.get("is_action") for t in ev.get("tools_used") or [])))
                     if invitation:
                         ev["name_invitation"] = invitation
+                        ev["answer"] = suggestion_policy.without_unearned_question(
+                            ev["answer"], question, asked_beside=True, shown=len(visible_prefix))
                         guided_card = True
                 ev.pop("_choices", None)
+                ev.pop("_shown", None)
+                if written and ev.get("answer") != written:   # a later "yes" must not accept a question nobody saw
+                    await memory.replace_last_reply(session_id, written, ev["answer"], conv)
                 try:
                     extra = [] if failed or update or guided_card or (view and view.temporary) or (
                         fee_lock["active"] and act.kind not in _EXCHANGES) else await hostel.after_turn(
@@ -2765,7 +2774,7 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                     said, ev["answer"] = ev.get("answer") or "", f"{ev.get('answer') or ''}\n\n{note}".strip()
                     await memory.replace_last_reply(session_id, said, ev["answer"], conv)
                 await memory.finish_applicant_turn(session_id, conv)
-                if (holding_numbers or fee_lock.get("held_question")) and (ev.get("answer") or "").startswith(visible_prefix):
+                if (waiting_text or holding_numbers or fee_lock.get("held_question")) and (ev.get("answer") or "").startswith(visible_prefix):
                     tail = ev["answer"][len(visible_prefix):]
                     if tail:
                         for out in welcome.feed({"type": "token", "delta": tail}):
@@ -3142,7 +3151,7 @@ async def _checked_chips(done: dict, message: str, session_id: str, conversation
             options = True
         if not options or call_offered:
             done["answer"] = suggestion_policy.without_unearned_question(
-                str(done.get("answer") or ""), message, call_offered=call_offered,
+                str(done.get("answer") or ""), message, asked_beside=call_offered, shown=int(done.get("_shown") or 0),
                 admissions_open=suggestion_policy.admissions_step_open(state))
         picked = suggestion_policy.select(
             [c for c in raw if c != fee_journey.RESUME], message=message, answer=str(done.get("answer") or ""),

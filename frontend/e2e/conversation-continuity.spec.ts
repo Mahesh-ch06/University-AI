@@ -90,7 +90,7 @@ for (const typed of ["98765432101", "+1 9000012345", "12345", "9000012345 900001
   });
 }
 
-test("changing the number clears the agreement to be contacted", async ({ page }) => {
+test("GATE-10 changing the number clears the agreement to be contacted", async ({ page }) => {
   const { ask } = await open(page, feeStep);
   await ask("What is the CSE fee?");
   await page.getByLabel("Mobile Number").fill("9000012345");
@@ -167,7 +167,7 @@ const APPROVED = JSON.parse(readFileSync(new URL("../../backend/tests/fixtures/w
 const answers: string[] = Object.values(APPROVED);
 
 for (const [index, answer] of answers.entries()) {
-  test("approved answer " + (index + 1) + " is shown whole and alone, also after a reload", async ({ page }) => {
+  test("UX-03 approved answer " + (index + 1) + " is shown whole and alone, also after a reload", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 640 });
     const extra = { protected: "why_sru", suggestions: ["Explore programmes"], cards: [{ type: "video_recommendations", videos: [] }] };
     await open(page, () => sseAnswer(answer, extra));

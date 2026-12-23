@@ -349,9 +349,52 @@ async def test_a_question_that_leads_elsewhere_is_not_added(public_chat):
     from app.sru_agent.suggestion_policy import without_unearned_question as kept
     away = "The library has quiet reading areas.\n\nWould you like to explore the programmes offered at SR University?"
     assert kept(away, "Is the library quiet?") == "The library has quiet reading areas."
+    assert kept("It is open.\n\n• **Sunday:** the reading hall is open from 10 AM\n\nWould you like the **fees** next?", "Open on Sunday?",
+                asked_beside=True).endswith("from 10 AM")
     for answer, message in (
             ("The library opens at 8 AM.\n\nWould you like to know about the Reading Hall too?", "When does the library open?"),
             ("Design and Agriculture need no maths.\n\nWould you like to check the eligibility for B.Des?", "Which courses need no maths?"),
             ("Which course are you interested in?", "Tell me about placements"),
             ("You can apply online.\n\nWould you like to check your eligibility first?", "How do I apply?")):
         assert kept(answer, message) == answer
+
+
+async def test_the_name_invitation_is_the_only_question_of_its_turn(public_chat):
+    chat = Chat()
+    turns = [await chat.send(q) for q in ("How big is the campus?", "library timings", "Where is SRU located?", "Which companies recruit ECE students?")]
+    public_chat.answers.append("Robotics students use the SRiX lab.\n\nWould you like to know about the coding clubs too?")
+    turns.append(await chat.send("Where do robotics students practise?"))
+    asked = [t for t in turns if t.name_asked]
+    assert len(asked) == 1 and not asked[0].text.rstrip(" *").endswith("?")
+
+
+async def test_a_menu_under_the_name_invitation_keeps_its_choices():
+    chat = Chat()
+    turns = [await chat.tap("Explore programs offered at SR University"), await chat.tap("Undergraduate programmes"),
+             await chat.tap("Engineering"), await chat.tap("B.Tech CSE")]
+    last = turns[-1]
+    assert last.name_asked and "Fees" in last.chips and "Duration" in last.text
+    assert not last.text.rstrip().endswith("?")
+
+
+@pytest.mark.parametrize("size", [1, 3, 7, 40, 400])
+async def test_a_closing_question_is_never_shown_and_taken_back(size):
+    from app.sru_agent.suggestion_policy import shown_until
+    text = "The canteen serves biryani. What it costs is not listed.\n\n- Open to all\n\nWould you like to see the menu?"
+    screen = waiting = ""
+    for i in range(0, len(text), size):
+        waiting += text[i:i + size]
+        n = shown_until(screen + waiting) - len(screen)
+        if n > 0:
+            screen, waiting = screen + waiting[:n], waiting[n:]
+    assert screen + waiting == text and "Would" not in screen and screen.endswith("Open to all")
+
+
+async def test_the_screen_and_the_saved_chat_hold_the_same_words(public_chat):
+    chat = Chat()
+    public_chat.answers.append("SR University hasn’t confirmed whether a laptop is required.\n\nWould you like to see the programmes?")
+    shown = await chat.send("Do I have to buy a laptop before first year?", saved=True)
+    assert shown.offer and shown.streamed == shown.text and "programmes" not in shown.streamed
+    assert (await chat.reopened())[-1].content == shown.text
+    from app.sru_agent import memory
+    assert "programmes" not in str((await memory.get_history(chat.session, chat.conversation))[-1])

@@ -62,7 +62,7 @@ async def queue(staff, **params):
     return answer.json()
 
 
-async def test_the_whole_life_of_a_request(staff, request_):
+async def test_the_whole_life_of_a_request(staff, request_):                                          # STAFF-05
     task, number = request_
     for version, (action, fields) in enumerate([
             ("assign", {"owner": staff.mark}), ("wait", {}), ("reply", {}), ("reach", {}), ("resolve", {})], 1):
@@ -116,7 +116,7 @@ async def test_filters_and_their_counts_agree(staff, request_):
     assert (await queue(staff, status="open", owner=staff.mark, min_days=7))["total"] == 0
 
 
-async def test_nobody_without_the_key_gets_in(staff, request_, caplog):
+async def test_nobody_without_the_key_gets_in(staff, request_, caplog):                               # STAFF-07
     task, number = request_
     caplog.set_level(logging.INFO)
     staff.headers.pop("X-Admin-Key")

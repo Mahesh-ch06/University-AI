@@ -40,7 +40,7 @@ async def stored(value: str) -> tuple[list, list]:
 
 # ---- the offer -----------------------------------------------------------------------------------------------------
 
-async def test_the_offer_names_the_missing_detail_and_claims_nothing(number):
+async def test_the_offer_names_the_missing_detail_and_claims_nothing(number):                         # CALL-01
     chat = Chat()
     shown = await chat.say(SUNDAY)
     offer = shown.offer
@@ -53,7 +53,7 @@ async def test_the_offer_names_the_missing_detail_and_claims_nothing(number):
 
 
 @pytest.mark.parametrize("how", ["tap", "typed"])
-async def test_a_declined_offer_stays_away(number, how):
+async def test_a_declined_offer_stays_away(number, how):                                              # CALL-02
     chat = Chat()
     offer = (await chat.say(SUNDAY)).offer
     if how == "tap":
@@ -85,7 +85,7 @@ async def test_an_offer_can_come_back_later_and_a_direct_request_always_works(nu
 
 
 @pytest.mark.parametrize("word", ["yes", "Yes please", "sure", "avunu", "haan"])
-async def test_a_bare_yes_only_opens_the_review(number, word):
+async def test_a_bare_yes_only_opens_the_review(number, word):                                        # CALL-03
     chat = Chat()
     await chat.give(name="Asha Verma", number=number)
     offer = (await chat.say(SUNDAY)).offer
@@ -98,7 +98,7 @@ async def test_a_bare_yes_only_opens_the_review(number, word):
         assert await stored(number) == ([], [])
 
 
-async def test_saved_details_are_confirmed_not_asked(number):
+async def test_saved_details_are_confirmed_not_asked(number):                                         # CALL-04
     chat = Chat()
     await chat.give(name="Asha Verma", number=number)
     offer = (await chat.say(SUNDAY)).offer
@@ -112,7 +112,7 @@ async def test_saved_details_are_confirmed_not_asked(number):
     assert task.question == SUNDAY and task.topic == "Campus food" and "Sunday" in task.detail
 
 
-async def test_only_the_missing_name_is_asked(number):
+async def test_only_the_missing_name_is_asked(number):                                                # CALL-05
     chat = Chat()
     await chat.give(number=number)
     offer = (await chat.say(SUNDAY)).offer
@@ -126,7 +126,7 @@ async def test_only_the_missing_name_is_asked(number):
 
 # ---- saving --------------------------------------------------------------------------------------------------------
 
-async def test_a_database_error_leaves_nothing_behind_and_can_be_retried(number, monkeypatch):
+async def test_a_database_error_leaves_nothing_behind_and_can_be_retried(number, monkeypatch):        # CALL-06
     chat = Chat()
     offer = (await chat.say(SUNDAY)).offer
     real = followup_service.enqueue
@@ -148,7 +148,7 @@ async def test_a_database_error_leaves_nothing_behind_and_can_be_retried(number,
     assert len(leads) == len(tasks) == 1
 
 
-async def test_the_same_offer_twice_is_one_request(number):
+async def test_the_same_offer_twice_is_one_request(number):                                           # CALL-07
     chat = Chat()
     offer = (await chat.say(SUNDAY)).offer
     results = await asyncio.gather(*(chat.confirm(offer, name="Asha Verma", number=number) for _ in range(3)))
@@ -161,7 +161,7 @@ async def test_the_same_offer_twice_is_one_request(number):
     assert len(leads) == len(tasks) == 1
 
 
-async def test_two_servers_cannot_save_one_offer_twice(number):
+async def test_two_servers_cannot_save_one_offer_twice(number):                                       # CALL-07
     """Without the chat lock and without the memory of the first save: the database decides."""
     from app.services.agent_bridge import agent_lead_saver
     lead = {"name": "Asha Verma", "phone": number, "source": "chat_inquiry", "metadata": {
@@ -173,7 +173,7 @@ async def test_two_servers_cannot_save_one_offer_twice(number):
     assert len(leads) == len(tasks) == 1 and "followup" not in leads[0].metadata_
 
 
-async def test_an_old_offer_never_uses_its_consent_for_a_new_question(number):
+async def test_an_old_offer_never_uses_its_consent_for_a_new_question(number):                        # CALL-08
     chat = Chat()
     await chat.give(name="Asha Verma", number=number)
     old = (await chat.say(SUNDAY)).offer
@@ -193,7 +193,7 @@ async def test_an_unanswered_offer_expires(number, monkeypatch):
     assert "no longer active" in late.text and not late.offer and await stored(number) == ([], [])
 
 
-async def test_a_changed_number_needs_a_new_review_even_with_the_same_last_digits(number):
+async def test_a_changed_number_needs_a_new_review_even_with_the_same_last_digits(number):            # CALL-09
     other = ("8" if number[0] != "8" else "7") + number[1:]
     chat = Chat()
     await chat.give(name="Asha Verma", number=number)
@@ -223,7 +223,7 @@ async def test_an_unclear_number_is_never_replaced_by_the_saved_one(number):
 # ---- "please do not call me" ---------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("said", ["Please do not call me", "naaku call vaddu", "मुझे कॉल मत कीजिए"])
-async def test_withdrawing_stops_the_call_and_keeps_the_fee(number, said):
+async def test_withdrawing_stops_the_call_and_keeps_the_fee(number, said):                            # CALL-10
     chat = Chat()
     await chat.give(name="Asha Verma", number=number)
     await chat.confirm((await chat.say(SUNDAY)).offer)
@@ -302,7 +302,7 @@ async def _confirmed(chat: Chat, question: str, value: str):
     return done
 
 
-async def test_a_requested_call_about_the_canteen_reaches_staff_complete(number):
+async def test_a_requested_call_about_the_canteen_reaches_staff_complete(number):                     # STAFF-01
     chat = Chat()
     await _confirmed(chat, "Request a call about today’s canteen menu", number)
     _, (task,) = await stored(number)
@@ -318,7 +318,7 @@ async def test_contact_details_in_a_question_are_masked(number):
     assert number not in task.question + (task.detail or "") + (task.context or "")
 
 
-async def test_a_hostel_dinner_on_a_festival_is_a_hostel_question(number):
+async def test_a_hostel_dinner_on_a_festival_is_a_hostel_question(number):                            # STAFF-02
     chat = Chat()
     shown = await chat.say("What is the hostel mess dinner menu on Diwali?")
     assert "canteen" not in shown.text and "Diwali" in shown.text
@@ -336,7 +336,7 @@ async def test_a_short_follow_up_is_readable_without_the_chat(number):
     assert task.context == "Does the canteen have biryani?"
 
 
-async def test_two_questions_are_two_tasks_with_their_own_topics(number):
+async def test_two_questions_are_two_tasks_with_their_own_topics(number):                             # STAFF-04
     chat = Chat()
     await _confirmed(chat, SUNDAY, number)
     await _confirmed(chat, "What is the hostel mess dinner menu on Diwali?", number)
@@ -393,7 +393,7 @@ async def test_gaps_offers_requests_and_calls_are_counted_apart(number):
     assert tuple(b - a for a, b in zip(before, await counts())) == (3, 2, 1, 1)
 
 
-async def test_the_page_never_gets_staff_fields(number):
+async def test_the_page_never_gets_staff_fields(number):                                              # STAFF-07
     chat = Chat()
     shown = await chat.say(SUNDAY)
     done = await chat.confirm(shown.offer, name="Asha Verma", number=number)

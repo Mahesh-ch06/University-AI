@@ -181,6 +181,16 @@ async def test_gate05_the_canteen_is_answered_and_only_the_fee_waits(public_chat
     assert messages[0].content == message                       # the student's own words are kept whole
 
 
+async def test_WHY_09_the_public_half_is_answered_and_only_the_fee_waits(public_chat):
+    from app.sru_agent import why_sru
+    chat = Chat()
+    shown = await chat.say("Why choose SRU and what is the CSE fee?")
+    public, _, request = shown.text.partition("To see **the B.Tech CSE fee")
+    assert "live projects" in public and request and shown.phone_form
+    _no_price(shown)
+    assert not shown.done.get("protected") and shown.text not in [why_sru.text_of(n) for n in range(1, 7)]
+
+
 @pytest.mark.parametrize("figure", ["₹1.25 lakh per month", "₹1,25,000 per month", "₹125000/month"])
 async def test_gate06_a_stipend_stays_public(public_chat, figure):
     public_chat.answers.append(f"The Microsoft internship stipend was {figure}.")

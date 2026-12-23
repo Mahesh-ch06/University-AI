@@ -152,7 +152,7 @@ async def test_TALK_12_why_the_number_is_explained_without_a_second_form(public_
     assert "needs confirmation" not in why.text and (await chat.state()).get("gate_pending")
 
 
-async def test_TALK_13_told_already_is_answered_once_in_the_chosen_language(public_chat):
+async def test_TALK_13_LANG_08_told_already_is_answered_once_in_the_chosen_language(public_chat):
     chat = Chat()
     await chat.tap("Calculate my scholarship")
     for answer in ("CSE", "TSBIE", "completed"):
@@ -167,7 +167,7 @@ async def test_TALK_13_told_already_is_answered_once_in_the_chosen_language(publ
     assert "subject group" not in done.text and "marks (out of" not in done.text
 
 
-async def test_a_goodbye_ends_the_conversation(public_chat):
+async def test_a_goodbye_ends_the_conversation(public_chat):                                          # LANG-10
     chat = Chat()
     await chat.say("Where is SRU?")
     bye = await chat.say("Thanks, that’s all.")
@@ -190,7 +190,7 @@ async def test_NAME_01_a_greeting_is_not_an_exchange(public_chat):
     assert (await chat.state()).get("meaningful_count") == 1
 
 
-async def test_NAME_02_the_name_is_asked_once_and_under_an_answer(public_chat):
+async def test_TALK_06_NAME_02_the_name_is_asked_once_and_under_an_answer(public_chat):
     chat = Chat()
     shown = [await chat.say(q) for q in ("Where is SRU located?", "How big is the campus?", "What clubs are available?")]
     assert [s.name_asked for s in shown].count(True) == 1 and not shown[0].name_asked

@@ -38,7 +38,7 @@ def test_the_source_file_is_the_approved_one():
 
 
 @pytest.mark.parametrize("damage", ["missing", "altered", "duplicated", "added", "short", "empty"])
-def test_damaged_wording_is_refused(damage):
+def test_damaged_wording_is_refused(damage):                                                          # WHY-10
     rows = copy.deepcopy(list(why_sru.drafts()))
     prints = json.loads(why_sru.APPROVED.read_text("utf-8"))["fingerprints"]
     if damage == "missing":
@@ -57,7 +57,7 @@ def test_damaged_wording_is_refused(damage):
         why_sru.check(rows, prints)
 
 
-async def test_damaged_wording_is_never_replaced_by_other_text(monkeypatch, tmp_path):
+async def test_damaged_wording_is_never_replaced_by_other_text(monkeypatch, tmp_path):                # WHY-10
     broken = json.loads(why_sru.DATA.read_text("utf-8"))
     broken["drafts"][0]["title"] = "The best university in India"
     (tmp_path / "damaged.json").write_text(json.dumps(broken), "utf-8")
@@ -168,7 +168,7 @@ async def test_the_bag_survives_a_restart():
     assert why_sru.PROFILE_KEY in agent_profile_store.DURABLE_KEYS
 
 
-@pytest.mark.parametrize("question", [                                     # WHY-08, WHY-09
+@pytest.mark.parametrize("question", [                                     # WHY-08
     "Why SRU for MBA?", "Is SRU good?", "How is SRU different from another college?",
     "Why choose SRU and what is the CSE fee?", "Why choose SRU or KL University?"])
 async def test_a_narrower_question_is_not_taken_over(question):
