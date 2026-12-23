@@ -212,6 +212,19 @@ def standard_tuition(quote: dict) -> tuple[str, dict]:
     return text, fee_journey.stage_card(data, 1)
 
 
+_NO_COURSE = frozenset("""a about and are at b can check college cost costs could course do does fee fees for from get
+have here how i in is it know like me much my need now of our please see show sr sru still study tell the there to
+tuition university want what will would you your""".split())
+
+
+def fee_without_a_course(message: str) -> bool:
+    """"What are the fees?", "Can I still check my fee?": a price question that names no course, person or fee item.
+
+    "Fee details" and "fee structure" have their own questions already."""
+    words = re.findall(r"\w+", (message or "").lower().replace("’", "'").replace("'s", " is"))
+    return bool({"fee", "fees", "tuition", "cost", "costs"} & set(words)) and set(words) <= _NO_COURSE
+
+
 def direct_tuition(message: str) -> bool:
     """A direct course price should never restart a student's saved scholarship journey."""
     return (bool(re.search(r"\b(?:fees?|feez|fess|tuition|costs?|price)\b|फीस|शुल्क|ఫీజు|கட்டண", message, re.I))

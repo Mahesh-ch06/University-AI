@@ -3180,7 +3180,8 @@ async def _checked_chips(done: dict, message: str, session_id: str, conversation
             final = list(raw)
             key = state["dialogue"].get("program")
             if key and "Placements" in raw:
-                done["suggestion_labels"] = {"Placements": f"{fees.short_name(key)} placements",
+                label = f"{fees.short_name(key)} placements"           # two programmes on one fee line: too long for a button
+                done["suggestion_labels"] = {**({"Placements": label} if len(label) <= 40 else {}),
                                              "Fees": "Fees & Scholarships"}
         done["suggestions"] = list(final)
         shown = [c for c in final if c != fee_journey.RESUME and not re.match(r"^\W*(?:yes|no)\b", c, re.I)]
@@ -3827,6 +3828,16 @@ async def _run_turn(
                                      plain=True, resume=False):
                     yield ev
                 return
+        if (lock is not None and not locked and not (form or reply_context or guide or focused or (view and view.temporary))
+                and fee_coordinator.fee_without_a_course(message) and not fee_coordinator.is_active_fee_step(conv_state)
+                and not (conv_state.get("active_program") or profile.get("program_interest") or conv_state.get("pending_estimate"))):
+            # Their number is saved and nothing says which course they mean: ask that, and answer with its fee.
+            from app.services.card_service import build_counsellor_program_card
+            await memory.update_conversation_state(session_id, conversation_id, direct_fee_program="tuition")
+            async for ev in _say("Which programme’s fee would you like to see?", message, session_id, conversation_id,
+                                 cards=[build_counsellor_program_card(step_label="Programme")], plain=True, resume=False):
+                yield ev
+            return
 
     # A question about the process is never consent, even with a complete profile.
     if source == "typed" and not form and details_forms.asks_about_callback(message):

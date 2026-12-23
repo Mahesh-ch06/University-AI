@@ -72,6 +72,25 @@ async def test_a_declined_offer_stays_away(number, how):                        
     assert "nothing was sent" in late.text and await stored(number) == ([], [])
 
 
+@pytest.mark.parametrize("asked,question", [
+    (["How are CSE placements?", "I mean the median for CSE. Just the median."], "What is the median salary for B.Tech CSE?"),
+    (["What is the average package?", "What about the median?"], "What is the median salary?"),
+    (["What is the median salary for ECE?"], "What is the median salary for ECE?"),         # complete already: their words
+    (["Canteen biryani entha?"], "Canteen biryani entha?"),                                 # their words, their language
+    (["कैंटीन में बिरयानी कितने की है?"], "कैंटीन में बिरयानी कितने की है?"),
+])
+async def test_the_question_for_staff_makes_sense_on_its_own(public_chat, asked, question):        # TALK-15, TALK-18
+    chat = Chat()
+    for text_ in asked:
+        shown = await chat.say(text_)
+    assert shown.offer["question"] == question
+
+
+def test_a_completed_question_never_borrows_from_the_next_sentence():
+    said = "SR University hasn’t confirmed the menu. The average salary is on the placements page."
+    assert counsellor_updates.complete_question("What about Sunday?", said) is None
+
+
 @pytest.mark.parametrize("how", ["tap", "typed"])
 async def test_a_change_of_mind_brings_back_the_declined_question(number, how):
     """"Not now", then the student asks for the call after all: their question is still there, until the next one."""

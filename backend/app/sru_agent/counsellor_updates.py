@@ -212,6 +212,17 @@ def only_unasked_details(question: str, answer: str) -> bool:
     return bool(gaps and told and about) and not any(_DETAIL[name].search(question or "") for name in about)
 
 
+_FRAGMENT = re.compile(r"^(?:and |but |i mean|i meant|just |only |(?:what|how) about )|^\S+(?: \S+){0,2}[?.! ]*$", re.I)
+_MISSING = re.compile(r"hasn[’']t confirmed (?:the|an?) ((?:[^.!?\n]|\.(?=\S))*?\b(?:salary|package|rate|number|price|timings?|hours)\b"
+                      r"(?:[^.!?\n]|\.(?=\S))*)[.!?]", re.I)
+
+
+def complete_question(question: str, answer: str) -> str | None:
+    """"What about the median?" as the question that staff can answer on its own, from what the reply says is missing."""
+    missing = _MISSING.search((answer or "").replace("**", "")) if _FRAGMENT.search(question.strip()) else None
+    return f"What is the {missing[1]}?" if missing else None
+
+
 def subject_of_request(message: str) -> str | None:
     """"Request a call about today’s canteen menu": what the call is about. None for anything else."""
     found = _CALL_ABOUT.fullmatch(" ".join((message or "").split()))
@@ -288,7 +299,7 @@ async def offer_for(done: dict, question: str, session: str, conv, *, unresolved
             and re.match(r"^(?:during |for (?:the year )?\d{4}\b|in \d{4}\b|and (?:for |during )|what about )",
                          question, re.I)):
         question = f"{prior[:390]} — {question[:105]}"
-    detail = unresolved if isinstance(unresolved, str) else None
+    detail = unresolved if isinstance(unresolved, str) else complete_question(question, answer)
     topic = followup_topics.classify(detail or question, None if detail else state.get("active_topic"), answer)
     done["_gap_topic"], done["_offer_shown"] = topic, False
     if not requested and (quiet or profile.get("no_calls")):
@@ -297,8 +308,8 @@ async def offer_for(done: dict, question: str, session: str, conv, *, unresolved
     turn = language_turn.current()
     offer = await _issue(
         session, conv, state, profile, question=asked if detail else question, detail=detail, topic=topic, requested=requested,
-        # the question as the student should check it: the complete one, unless they wrote it out in their own language
-        shown=detail if detail and (short or turn is None or turn.is_english) else None,
+        # the question as the student should check it: the complete one, or their own words in their own language
+        shown=detail if detail and (turn is None or turn.is_english or len(asked.split()) < 3) else None,
         context=await _said_before(session, conv, asked) if short else None)
     done["_offer_shown"] = True
     return _card(offer, profile)

@@ -872,7 +872,7 @@ def _campus_followup(text: str, previous: str) -> Reply | None:
         if "24x7" in wifi and "rooms" in wifi:
             return Reply("Yes, the hostel rooms and common lounges have **24x7 Wi-Fi**.",
                          (_source(_HOSTEL, "Hostel Wi-Fi"),))
-    if (re.fullmatch(r"(?:is it open (?:on )?|what about |on )(?:sundays?|weekends?)(?: too| as well)?[?!. ]*", text)
+    if (re.fullmatch(r"(?:and )?(?:is it open (?:on )?|what about |on )?(?:sundays?|weekends?)(?: too| as well)?[?!. ]*", text)
             and re.search(r"\blibrary\b", previous, re.I)
             and not re.search(r"\b(?:and|or|hostel|office|reading hall)\b", previous, re.I)):
         hours = library.facts()
