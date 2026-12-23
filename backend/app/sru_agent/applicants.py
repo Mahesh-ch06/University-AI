@@ -29,7 +29,7 @@ suggestion_trail suggestion_visited chips_shown place offers_quiet update_receip
 # Suspended academic steps can resume. Consent to act on an older request cannot.
 PENDING = frozenset("""
 confirm_lead pending_action pending_phone pending_name pending_turns pending_visit_date
-awaiting_date_confirmation awaiting_name gate_pending gate_asked update_offer
+awaiting_date_confirmation awaiting_name gate_pending gate_asked update_offer declined_offer
 """.split())
 MAX_APPLICANTS = 8
 ROLE = {

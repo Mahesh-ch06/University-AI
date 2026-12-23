@@ -72,6 +72,29 @@ async def test_a_declined_offer_stays_away(number, how):                        
     assert "nothing was sent" in late.text and await stored(number) == ([], [])
 
 
+@pytest.mark.parametrize("how", ["tap", "typed"])
+async def test_a_change_of_mind_brings_back_the_declined_question(number, how):
+    """"Not now", then the student asks for the call after all: their question is still there, until the next one."""
+    chat = Chat()
+    offer = (await chat.say(SUNDAY)).offer
+    await (chat.dismiss(offer) if how == "tap" else chat.say("not now"))
+    again = await chat.say("Get a counsellor update")
+    assert again.offer["review"] and again.offer["question"] == offer["question"] and not again.offer.get("callback_only")
+    assert again.offer["offer_id"] != offer["offer_id"] and await stored(number) == ([], [])
+    await chat.dismiss(again.offer)
+    await chat.say("library timings")
+    plain = await chat.say("Call me back")
+    assert plain.offer["callback_only"] and "question" not in plain.offer     # that question is over
+
+
+async def test_do_not_call_me_also_forgets_the_declined_question(number):
+    chat = Chat()
+    await chat.dismiss((await chat.say(SUNDAY)).offer)
+    await chat.say("Please do not call me")
+    later = await chat.say("Call me back")
+    assert later.offer["callback_only"] and "question" not in later.offer
+
+
 async def test_an_offer_can_come_back_later_and_a_direct_request_always_works(number):
     chat = Chat()
     await chat.dismiss((await chat.say(SUNDAY)).offer)

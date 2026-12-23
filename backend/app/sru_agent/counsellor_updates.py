@@ -176,7 +176,7 @@ async def _issue(session: str, conv, state: dict, profile: dict, **offer) -> dic
     offer = {"id": uuid4().hex, **{k: v for k, v in offer.items() if v}}
     offer["seal"] = _seal(offer["id"], _contact(profile)[1], state.get("active_applicant"))
     offer["until"] = int(time.time()) + OFFER_SECONDS
-    await memory.update_conversation_state(session, conv, update_offer=offer)
+    await memory.update_conversation_state(session, conv, update_offer=offer, declined_offer=None)
     return offer
 
 
@@ -232,7 +232,8 @@ async def direct_offer(message: str, session: str, conv, state: dict, profile: d
     if (state.get("pending_action") or state.get("confirm_lead")
             or details_forms.refuses_contact(text) or not (subject or _DIRECT.fullmatch(text))):
         return None
-    previous = {} if subject else state.get("update_offer") or {}
+    # Their last open question, also when they said "Not now" to the offer and have changed their mind
+    previous = {} if subject else state.get("update_offer") or state.get("declined_offer") or {}
     if not _live(previous):
         previous = {}
     prior = _redact(about or text)[:500] if subject else previous.get("question")
@@ -258,7 +259,8 @@ async def offer_for(done: dict, question: str, session: str, conv, *, unresolved
     state = await memory.get_conversation_state(session, conv)
     previous, quiet = state.get("update_offer") or {}, int(state.get("offers_quiet") or 0)
     # The UI shows only the latest offer. Retire it on the next question, including topic switches.
-    changes = {**({"update_offer": None} if previous else {}), **({"offers_quiet": quiet - 1} if quiet else {})}
+    changes = {**{key: None for key in ("update_offer", "declined_offer") if state.get(key)},
+               **({"offers_quiet": quiet - 1} if quiet else {})}
     if changes:
         await memory.update_conversation_state(session, conv, **changes)
     from . import details_forms
@@ -316,7 +318,8 @@ async def decline(session: str, conv, offer_id: str | None = None) -> None:
     offer = state.get("update_offer") or {}
     if offer.get("saved") or offer_id and offer_id in (state.get("update_receipts") or []):
         return                             # already sent: only "please do not call me" withdraws a request
-    gone = {"update_offer": None} if offer and (not offer_id or offer.get("id") == offer_id) else {}
+    # The offer closes. Its question stays until the next one, for a student who then asks for the call after all.
+    gone = {"update_offer": None, "declined_offer": offer} if offer and (not offer_id or offer.get("id") == offer_id) else {}
     from . import interaction
     await memory.update_conversation_state(
         session, conv, offers_quiet=QUIET_QUESTIONS,
@@ -344,7 +347,8 @@ async def still_open(session: str, conv, cards: list[dict]) -> list[dict]:
 async def withdraw(session: str, conv, profile: dict) -> str:
     """"Please do not call me": no more offers, and any request that is still open is withdrawn. Returns none, done or
     failed. The saved number stays, because it opened the student's own fee details and they did not take that back."""
-    await memory.update_conversation_state(session, conv, update_offer=None, offers_quiet=QUIET_QUESTIONS)
+    await memory.update_conversation_state(session, conv, update_offer=None, declined_offer=None,
+                                           offers_quiet=QUIET_QUESTIONS)
     result = await tools.tool_cancel_contact_request({"reason": "Student asked not to be called"},
                                                      {"session_id": session, "profile": profile})
     await memory.update_profile(session, no_calls=True)

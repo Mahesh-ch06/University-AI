@@ -22,4 +22,9 @@ assert.equal(applicationFee(alternative.cards[0]), false);
 assert.equal(applicationFee(daughter.cards[0]), false);
 assert.equal(applicationFee(personal.cards[0]), true);
 assert.equal(applicationFee(fee("7", "self", "try", true).cards[0]), false);
-console.log("Applicant fee cards: 14 checks passed");
+// Another course's price leaves this one current; new marks for the same course do not.
+const priced = (id, program, snapshot_id) => ({id, cards: [{type: "fee_tuition", data: {snapshot_id, program}}]});
+const prices = [priced("a", "B.Tech CSE", "a"), priced("b", "B.Tech CSE", "b"), priced("c", "MBA", "c")];
+assert.deepEqual(prices.map(m => outdatedForApplicant(m, latestFeesByApplicant(prices))), [true, false, false]);
+assert.equal(latestFeesByApplicant(prices).get("self"), prices[2]);
+console.log("Applicant fee cards: 16 checks passed");
