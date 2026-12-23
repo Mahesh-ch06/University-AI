@@ -20,4 +20,5 @@ simple flags (busy reply, repeated answer, wrong place, empty answer, expected f
 not a score: a person reads the answers.
 
 It runs in GitHub with the evaluation key, in four parts that must run one after another: **Actions → Live eval → Run workflow**,
-options `students-1` to `students-4`. When the free quota ends, the part stops and is reported as incomplete.
+options `students-1` to `students-4`. `students-again` asks only the 32 chats (144 questions) that had a faulty answer in the first run,
+marked `again` in the file. When the free quota ends, the part stops and is reported as incomplete.

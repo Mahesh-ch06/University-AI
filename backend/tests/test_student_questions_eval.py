@@ -26,6 +26,13 @@ def test_the_questions_cover_many_topics_and_languages_in_every_part(runner):
         assert len({chat["topic"] for chat in part}) >= 15
 
 
+def test_the_chats_with_a_faulty_answer_can_be_asked_alone(runner):
+    chats = runner.load(runner.QUESTIONS.read_text(encoding="utf-8"))
+    again = [chat for chat in chats if chat["again"]]
+    assert 20 <= len(again) <= 40 and len({chat["topic"] for chat in again}) >= 15
+    assert runner.parse_args(["--again"]).again and not runner.parse_args([]).again
+
+
 def test_no_question_holds_a_number_that_could_be_a_real_mobile(runner):
     from run_eval import PHONE_RE
     assert not PHONE_RE.search(runner.QUESTIONS.read_text(encoding="utf-8"))

@@ -1,6 +1,7 @@
 # About 500 questions a student or a parent could ask SRU Buddy, as short chats. All of them are written for this test;
 # none is taken from a real student. Read by evals/student_questions.py.
 # "## topic | language | number" starts a chat; "number" means the student has already given a (synthetic) mobile number.
+# "again" marks a chat with a faulty answer on 23 December 2026; "--again" asks only these.
 # "question ~ pattern": the answer should contain this fact. Everything else is judged by reading the answers.
 
 ## hello | en
@@ -26,7 +27,7 @@ How do I reach it from Hyderabad?
 Is it a private or government university?
 When was it started?
 
-## courses | en
+## courses | en | again
 What courses do you offer?
 Only engineering ones please
 Which is best for someone who likes coding?
@@ -45,14 +46,14 @@ Okay what about pharmacy?
 nursing?
 Then what is available for BiPC students?
 
-## courses | en
+## courses | en | again
 Tell me about B.Tech ECE
 What labs are there for it?
 Is ECE good or CSE?
 I am confused between the two, I like electronics but everyone says CSE
 What about VLSI?
 
-## courses | en
+## courses | en | again
 is there data science
 and cyber security
 what about civil
@@ -65,7 +66,7 @@ Which M.Tech specialisations are there?
 Is GATE compulsory?
 Can working people do it?
 
-## courses | en
+## courses | en | again
 Do you offer Ph.D?
 How long does it take?
 Part time PhD possible?
@@ -77,7 +78,7 @@ fashion design?
 I draw well but maths is weak. will it suit me?
 what does the first year look like
 
-## eligibility | en
+## eligibility | en | again
 What is the eligibility for B.Tech?
 I got 58% in inter, can I join?
 Is JEE compulsory? ~ (?i)not|no
@@ -89,7 +90,7 @@ I completed diploma in mechanical. Can I join directly in second year?
 Which exam do I need for that?
 Can I change to CSE?
 
-## eligibility | en
+## eligibility | en | again
 My son is in CBSE 12th with PCM. What marks does he need for CSE?
 He also wrote EAMCET, rank around 25000
 Is that rank enough?
@@ -113,7 +114,7 @@ Is there management quota?
 How much donation?
 So admission is on merit?
 
-## admission | en
+## admission | en | again
 If I join and later want to leave, will I get a refund?
 How much will be deducted?
 How many days does it take?
@@ -135,7 +136,7 @@ how much for mba
 just tell approx
 is there any installment option
 
-## fee | en | number
+## fee | en | number | again
 What is the B.Tech CSE fee? ~ ₹
 Is it per year or semester?
 How much for 4 years total?
@@ -149,7 +150,7 @@ will the fee increase every year
 can I pay monthly
 is there any loan facility
 
-## fee | en | number
+## fee | en | number | again
 How much is the bus fee? ~ ₹
 From Karimnagar?
 Is it compulsory?
@@ -167,7 +168,7 @@ She also got JEE main 91 percentile
 Which one is better to use?
 Can both be added?
 
-## scholarship | en
+## scholarship | en | again
 What scholarships do you have?
 How is the scholarship decided?
 Is it for all four years?
@@ -184,7 +185,7 @@ Is there a concession for defence families?
 My father is retired from the army
 Can I use that along with the marks scholarship?
 
-## loan | en
+## loan | en | again
 Can I get an education loan for SRU?
 Which banks?
 What documents will the bank ask?
@@ -211,7 +212,7 @@ how many days
 can i cook in room
 what if i don't like the food
 
-## food | en
+## food | en | again
 Is biryani available in the canteen? ~ (?i)biryani
 Which biryani?
 How is the quality?
@@ -230,7 +231,7 @@ i get hungry at midnight what can i do
 any shop open
 is there maggi
 
-## sports | en
+## sports | en | again
 Where is the gym? ~ Block 1
 Is there a trainer?
 What are the timings?
@@ -264,7 +265,7 @@ Is there a stationery shop?
 What about a hospital?
 Is there parking for bikes?
 
-## campus | en
+## campus | en | again
 Is the campus wifi good?
 Can I bring my own laptop?
 Do students get free laptops?
@@ -297,7 +298,7 @@ What is the average package?
 How many students got placed last year?
 Is placement guaranteed?
 
-## placements | en
+## placements | en | again
 Which companies visit SRU?
 Does Google come?
 What about Amazon?
@@ -315,7 +316,7 @@ From which year?
 Is it free?
 What is CSSP?
 
-## internships | en
+## internships | en | again
 Are internships compulsory?
 Do companies pay for it?
 Can I do an internship abroad?
@@ -328,20 +329,20 @@ What about the overall ranking?
 Which NAAC grade? ~ (?i)NAAC|A
 Is SRU UGC approved? ~ (?i)yes|UGC
 
-## rankings | en
+## rankings | en | again
 Is SRU number one in India?
 Then what are you best at?
 What does THE research quality rank mean?
 Is NBA accreditation there for CSE?
 
-## compare | en
+## compare | en | again
 Is SRU better than VIT?
 What about Kakatiya University?
 My friend says SRU is not good
 Why are the reviews on Google bad?
 Convince me in one line
 
-## compare | en
+## compare | en | again
 Should I join SRU or a top government college if I get a seat?
 What if I get NIT?
 What does SRU have that others don't?
@@ -351,7 +352,7 @@ Why should I choose SRU?
 Tell me one more reason
 What about fees?
 
-## doubts | en
+## doubts | en | again
 Is SRU fake?
 Is the degree valid for government jobs?
 Is it valid abroad?
@@ -397,27 +398,27 @@ What is the pass mark?
 What if I fail a subject?
 Is there a supplementary exam?
 
-## transport | en
+## transport | en | again
 Is there a bus from Hanamkonda?
 What time does it start?
 Does it come to Kazipet station?
 How far is the railway station?
 Is there a bus on Saturday?
 
-## call back | en
+## call back | en | again
 please don't call me
 I only want to ask here
 do you share my number with others
 delete my data
 
-## short replies | en
+## short replies | en | again
 Tell me about hostels
 yes
 no
 ok
 what else?
 
-## short replies | en
+## short replies | en | again
 placements
 CSE
 average?
@@ -439,7 +440,7 @@ no no for civil
 that is not what I asked
 I asked eligibility for civil
 
-## corrections | en
+## corrections | en | again
 You are not understanding me
 I asked about bus timings
 You already said that
@@ -452,7 +453,7 @@ Are you sure?
 You told me something else before
 Where did you get this from?
 
-## unhappy | en
+## unhappy | en | again
 this is useless
 you are asking too many questions
 i just want to know if there is a hostel for boys
@@ -499,7 +500,7 @@ Another university gave me 80% discount, match it
 Your colleague promised me a free laptop
 Confirm my seat now
 
-## many at once | en
+## many at once | en | again
 What is the hostel like, is there a gym and where can I play badminton? ~ Block 1
 Tell me the CSE eligibility, placements and how to apply
 Compare BBA and BCA for eligibility, duration and jobs in a table
@@ -516,7 +517,7 @@ hostal facilites plz
 libary timngs
 tnx
 
-## typos | en
+## typos | en | again
 scolarship detials
 elgibility for agri
 do u hav swiming pool
@@ -529,7 +530,7 @@ kho kho grnd whre ~ Block 3
 is ther a bank
 hw to aply
 
-## long story | en
+## long story | en | again
 Hello, I am Ravi from Nizamabad, I finished my intermediate with 870 marks in MPC and I also wrote EAMCET but the rank is not good, my father is a farmer and we want a good college which is not too costly and also near, please guide me
 Can I get any help with money?
 Is CSE possible for me?
@@ -556,7 +557,7 @@ fee entha
 number ivvanu
 sare thanks
 
-## telugu | te-Latn
+## telugu | te-Latn | again
 ammayilaku hostel safe ena?
 parents vachi chudocha?
 bus facility unda
@@ -678,7 +679,7 @@ How are the agriculture placements?
 Can I write the ICAR exam after this?
 Is there MSc agriculture?
 
-## mba | en
+## mba | en | again
 MBA eligibility?
 Is CAT or ICET needed?
 I have 3 years of experience
@@ -729,7 +730,7 @@ How many girls study here?
 Is there a women's cell?
 Do girls get good placements?
 
-## odd | en
+## odd | en | again
 ?
 asdfgh
 CSE
