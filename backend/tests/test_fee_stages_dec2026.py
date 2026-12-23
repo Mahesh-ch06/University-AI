@@ -149,7 +149,7 @@ def test_the_snapshot_id_ignores_the_stage_and_follows_the_numbers():
 async def test_reply_to_a_stage_card_is_not_outdated_by_a_later_stage_of_the_same_snapshot():
     from sqlalchemy import delete
 
-    from app.db.session import async_session_factory
+    from app.db.session import async_session_factory, engine
     from app.models.conversation import Conversation
     from app.models.message import Message
     from app.services import message_actions
@@ -158,6 +158,7 @@ async def test_reply_to_a_stage_card_is_not_outdated_by_a_later_stage_of_the_sam
     other = fee_journey.evaluate(fee_journey.new_state("btech_cse", scholarship="yes", hostel="none"), {"percent": 96})
     sid = f"stage-{uuid.uuid4().hex[:10]}"
     t0 = datetime.now(timezone.utc)
+    await engine.dispose(close=False)      # connections opened by other tests belong to other event loops
     async with async_session_factory() as db:
         conv = Conversation(session_id=sid, title="Fee stages")
         db.add(conv)

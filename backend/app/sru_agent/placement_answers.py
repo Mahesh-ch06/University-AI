@@ -130,7 +130,7 @@ def _outcome(key: str, focus: str | None, metric: str, quoted: str = "") -> Answ
                 "It reports one combined average for all engineering branches.")
     rate = fact_service.reported_campus_rate() if quoted and metric == "placement rate" else None
     if rate and quoted in rate.metadata["overview"]:
-        body = (f"I can’t confirm that for **{subject}**. The **{quoted}** on SRU’s placements page is a headline for the whole "
+        body = (f"SR University hasn’t confirmed a **placement rate** for **{subject}**. The **{quoted}** on SRU’s placements page is a headline for the whole "
                 "university. The page doesn’t say which branches, batch or students were counted.")
         sources += (_source(rate.fact_id, rate.source),)
     summary = _recruiter_summary(key)
@@ -388,8 +388,8 @@ def read(message: str, state: dict) -> Answer | None:
     active = topic == "placements"
     if re.fullmatch(r"(?:(?:show|see|explore|tell me|view) )?(?:me )?(?:the )?(?:branch ?wise placements?|"
                     r"placements? (?:by|for (?:each|every|all)) (?:branch|branches|course|programme|stream)s?|"
-                    + (r"(?:explore )?(?:by|another) branch|" if active else "") + r"placements? branch ?wise)", text):
-        message = text = STREAMS.lower()
+                    r"placements? branch ?wise)", text):
+        return Answer(Reply(placements.BRANCH_QUESTION, chips=tuple(placements.branch_options())))
     if re.fullmatch(r"(?:the )?(?:combined |overall )?engineering average(?: package)?", text) and (
             average := placements.average_statement()):
         # The figure for all branches together, asked for by its own name, whatever branch was discussed before.

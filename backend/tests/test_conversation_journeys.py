@@ -310,7 +310,7 @@ async def test_SCOPE_08_a_headline_rate_is_limited_to_its_own_scope(public_chat)
     for question in ("Is 95% the placement rate for CSE this year?", "Is it true that 95% of CSE students are placed?",
                      "Did 95% of CSE get placed?"):
         shown = await Chat().say(question)
-        assert "can’t confirm" in shown.text and "whole university" in shown.text, question
+        assert "hasn’t confirmed" in shown.text and "whole university" in shown.text, question
 
 
 async def test_SCOPE_09_a_branch_average_is_not_borrowed_from_engineering(public_chat):

@@ -24,7 +24,7 @@ class Concern:
 
     def gap(self) -> str:
         if self.kind == "exam_results":
-            return ("We’re awaiting confirmation from SR University about those exam results. "
+            return ("SR University hasn’t confirmed those exam results. "
                     "A counsellor can check the figures for your programme, semester and year with the "
                     "examination office. One student can fail more than one paper.")
         return f"I can't confirm {self.subject}. Check {self.check}."

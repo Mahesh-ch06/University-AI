@@ -313,6 +313,9 @@ def read(message: str, *, state: dict, source: str | None, form: dict | None = N
     return Turn(ASK, open_step, True)
 
 
+_PICK = re.compile(r"\b(?:choose|pick|select|tap)\b[^.?!\n]{0,40}\b(?:below|one|to see)\b", re.I)
+
+
 # ---- after the answer ---------------------------------------------------------------------------------------------
 async def settle(done: dict, turn: Turn, message: str, session_id: str, conversation_id, *, held_back: bool = False,
                  resumed: str | None = None) -> dict | None:
@@ -335,8 +338,10 @@ async def settle(done: dict, turn: Turn, message: str, session_id: str, conversa
     if turn.kind == DECLINE:
         changes["name_waits_until"] = count + QUIET_AFTER_NO
     invitation = None
-    question = str(done.get("answer") or "").rstrip(" *_)").endswith("?")
-    if (new and not held_back and not waiting and not state.get("name_asked") and count >= INVITE_AFTER
+    said = str(done.get("answer") or "")
+    question = said.rstrip(" *_)").endswith("?")
+    picking = bool(_PICK.search(said))          # "Choose a programme below": the next word is that choice, not a name
+    if (new and not held_back and not waiting and not picking and not state.get("name_asked") and count >= INVITE_AFTER
             and count >= int(state.get("name_waits_until") or 0)
             and not (question and count <= INVITE_AFTER + bool(done.get("_choices")))
             and not any(str(c.get("type") or "").startswith(("contact_details_form", "counsellor_", "home_state"))

@@ -227,4 +227,7 @@ def remember(message: str, state: dict) -> dict:
     # "I like coding. Which companies recruit for CSE?": only the sentence that asks
     asks = [part for part in re.split(r"(?<=[.!?])\s+|\n+", message.strip()) if _topic(part) is not None]
     kept = asks[-1][:200] if asks and _topic(message) is not None else None
+    # "Placements by branch" asks which branch: the reply names it, so "ECE" is "ECE placements".
+    kept = re.sub(r"\s*\b(?:by|for (?:each|every|all)|branch)\s*-?\s*(?:branch(?:es)?|wise|courses?|programmes?)\b", "", kept,
+                  flags=re.I).strip() or None if kept else None
     return {} if kept == state.get(KEY) else {KEY: kept}

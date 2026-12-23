@@ -69,8 +69,17 @@ async def public_chat(monkeypatch):
     monkeypatch.setattr(agent, "get_client", lambda *a, **k: model)
     monkeypatch.setattr(memory, "allow_request", _always)
     yield model
+    await _everything_saved()            # nothing of this chat may still be running when the next test starts
     agent_router._conversation_resolver, agent_router._on_turn_complete = before
     await engine.dispose(close=False)
+
+
+async def _everything_saved() -> None:
+    for _ in range(500):
+        if not agent_router._turn_queues:
+            break
+        await asyncio.sleep(0.02)
+    await memory.flush_state_writes()
 
 
 async def _always(*_a, **_k):
@@ -169,11 +178,7 @@ class Chat:
 
     async def saved(self) -> None:
         """Wait until the turns are in the database."""
-        for _ in range(200):
-            if not agent_router._turn_queues:
-                break
-            await asyncio.sleep(0.02)
-        await memory.flush_state_writes()
+        await _everything_saved()
 
     async def profile(self) -> dict:
         return await memory.get_profile(self.session)

@@ -324,7 +324,7 @@ def test_keep_supported_detail_and_remove_inline_contact_requests():
         detail + " " + updates.MISSING)
     gap = "I can't confirm Sunday hours."
     assert updates.polish(gap + " Please provide your email, name and mobile number.") == (
-        "We’re awaiting confirmation from SR University about Sunday hours.")
+        "SR University hasn’t confirmed Sunday hours.")
     assert updates.needs_update(gap)
 
 
@@ -455,8 +455,7 @@ async def test_process_questions_are_never_consent(requests, message, offer):
 ])
 def test_named_gaps_keep_the_subject_without_claiming_a_saved_request(text, subject):
     reply = updates.polish(text + " Keep the receipt.")
-    connector = "on" if subject.startswith(("whether", "how")) else "about"
-    assert reply == f"We’re awaiting confirmation from SR University {connector} {subject}. Keep the receipt."
+    assert reply == f"SR University hasn’t confirmed {subject}. Keep the receipt."
     assert updates.needs_update(reply) and updates.polish(reply) == reply
 
 
@@ -465,9 +464,16 @@ def test_process_or_payment_failure_does_not_become_a_university_enquiry():
         assert updates.polish(line) == line
 
 
-def test_polished_gap_avoids_repeated_university_and_dangling_yet():
+def test_polished_gap_avoids_repeated_university_name():
     assert updates.polish("We can’t confirm whether SR University offers MBBS for 2027-28 yet.") == (
-        "We’re awaiting confirmation from SR University on whether it offers MBBS for 2027-28.")
+        "SR University hasn’t confirmed whether it offers MBBS for 2027-28 yet.")
+
+
+def test_polished_gap_never_claims_a_question_was_sent():
+    """Decision D1: no "awaiting confirmation" unless a real request was sent to the university."""
+    reply = updates.polish("Sure. I can't confirm the hostel laundry timings.")
+    assert reply == "Sure. SR University hasn’t confirmed the hostel laundry timings."
+    assert "awaiting" not in reply.lower() and updates.polish(reply) == reply
 
 
 @pytest.mark.parametrize("question", [

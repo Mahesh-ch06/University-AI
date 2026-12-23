@@ -82,10 +82,17 @@ def trim(cards, answer: str | None = None) -> list:
     return kept
 
 
+_SIZE = re.compile(r"\b(?:how (?:big|large|long|far|old|tall|wide)|what(?: is|['’]?s) the (?:size|area))\b", re.I)
+# "How big is the campus and what infrastructure does it have?" also asks for the overview.
+_MORE_THAN_SIZE = re.compile(r"\b(?:and|also)\b.{0,40}\b(?:what|which|show|tell|facilities|infrastructure|look like)\b", re.I)
+
+
 def focused(message: str) -> bool:
     """Specific constraints, dates, counts, sizes and locations don't need a general overview."""
+    if _SIZE.search(message or "") and not _MORE_THAN_SIZE.search(message or ""):
+        return True
     return bool(re.search(
-        r"\b(?:how (?:big|large|long|far|old|tall|wide)\b|what (?:is|s) the (?:size|area)\b|how many (?:\w+ ){0,3}(?:students?|enrol\w*|learners?|seats?)|number of students|enrolment count|"
+        r"\b(?:how many (?:\w+ ){0,3}(?:students?|enrol\w*|learners?|seats?)|number of students|enrolment count|"
         r"where (?:is|are|can|do)|inside|within|located|in the (?:girls?|boys?)['’]? hostel|"
         r"which (?:building|block|floor)|when (?:can|does|is)|what time|"
         r"(?:visit|come to campus).{0,35}(?:today|tomorrow|weekend|(?:mon|tues|wednes|thurs|fri|satur|sun)day))\b",

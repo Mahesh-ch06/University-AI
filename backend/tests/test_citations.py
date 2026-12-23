@@ -165,7 +165,7 @@ def test_agent_does_not_cite_a_passage_that_contradicts_the_answer(monkeypatch):
     assert done["sources"] == []
     assert citations.INSUFFICIENT_NOTE not in done["answer"]
     assert "opens on Sunday" not in done["answer"]
-    assert "confirmation from SR University about the library hours" in done["answer"] and "library desk" in done["answer"]
+    assert "SR University hasn’t confirmed the library hours" in done["answer"] and "library desk" in done["answer"]
     shown = "".join(e.get("delta", "") for e in events if e["type"] == "token")
     assert "[P" not in done["answer"] and "[P" not in shown
 
