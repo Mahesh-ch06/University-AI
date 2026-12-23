@@ -49,6 +49,21 @@ for (const [width, height] of viewports) {
   });
 }
 
+for (const [width, height, top, bottom] of [[320, 568, 20, 0], [375, 812, 47, 34], [393, 852, 59, 34]]) {
+  test(`phone safe areas keep the last action and controls visible at ${width}×${height}`, async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium", "Safe area emulation uses the Chromium protocol.");
+    await page.setViewportSize({ width, height });
+    const session = await page.context().newCDPSession(page);
+    await session.send("Emulation.setSafeAreaInsetsOverride", { insets: { top, bottom, left: 0, right: 0 } });
+    await openChat(page);
+    const menu = page.getByRole("button", { name: "Open menu" });
+    expect(await menu.evaluate(el => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(top);
+    await expect(page.locator(".welcome-action-tile").last()).toBeInViewport({ ratio: 1 });
+    const disclaimer = page.locator(".sru-page-disclaimer");
+    expect(await disclaimer.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(height - bottom);
+  });
+}
+
 test("the mobile menu isolates focus, closes on Escape and resets across a desktop resize", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openChat(page);
