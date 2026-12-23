@@ -30,14 +30,13 @@ def test_every_question_is_written_for_each_language_and_used():
     ("What sports are there?", "beside Block 3", "Which sport do you play"),
     ("Where is SRU located?", "Warangal", "travelling from home"),
     ("What are the library timings?", "8:00 PM", "books or online"),
-    ("What is the NIRF rank?", "91st", "What matters most to you"),
-    ("Can I get biryani?", "biryani", "late-night orders")])
+    ("What is the NIRF rank?", "91st", "What matters most to you")])
 async def test_an_answer_goes_on_with_a_question_about_the_student(public_chat, question, says, asks):
     chat = Chat()
     await chat.give(name="Asha")
     shown = await chat.say(question)
     assert says in shown.text and asks in _closing(shown) and shown.text.count("?") == 1, shown
-    assert shown.chips and not shown.phone_form
+    assert shown.chips and not shown.phone_form and shown.streamed == shown.text
 
 
 @pytest.mark.asyncio(loop_scope="session")
@@ -73,7 +72,8 @@ async def test_it_pauses_when_the_student_passes_two_over_and_never_repeats(publ
 
 
 @pytest.mark.asyncio(loop_scope="session")
-@pytest.mark.parametrize("question", ["Is ragging there?", "thanks", "Who is the chancellor?", "Why should I choose SR University?"])
+@pytest.mark.parametrize("question", ["Is ragging there?", "thanks", "Who is the chancellor?", "Why should I choose SR University?",
+                                      "Can I get biryani?", "Is non-veg food available in the canteen?"])
 async def test_it_stays_quiet_where_a_question_does_not_belong(public_chat, question):
     chat = Chat()
     await chat.give(name="Asha")
@@ -94,5 +94,6 @@ def test_an_answer_that_already_offers_something_is_left_alone():
     assert next_question.choose("mess timings", "Dinner is at 7:30 PM.", state) == "stay"
     assert next_question.choose("mess timings", "Dinner is at 7:30 PM. Let me know if you'd like the menu.", state) is None
     assert next_question.choose("mess timings", "Which day?", state) is None
+    assert next_question.choose("placements", "Choose a programme below, or type its name.", state) is None
     assert next_question.choose("Is the hostel safe?", "Yes.", state) is None
     assert next_question.choose("mess timings", "Dinner is at 7:30 PM.", {"next_asked": ["stay"]}) == "late_food"

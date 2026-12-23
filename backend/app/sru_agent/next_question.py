@@ -6,7 +6,8 @@ button under it is something Buddy has a checked answer for. The questions are d
 in the student's language, and carry no facts of their own.
 
 When it stays quiet: an answer that already asks something, a form, a call offer or the name question on the screen, a
-goodbye, a refusal, a complaint, a sensitive subject, a language without reviewed wording. Each question comes once per
+goodbye, a refusal, a complaint, a sensitive subject, a language without reviewed wording. A question about the canteen,
+the cafeteria or a kiosk is answered and left there (SRU's own example of a small question that stays small). Each question comes once per
 chat, and after two that were passed over the next answer simply stands."""
 from __future__ import annotations
 
@@ -30,7 +31,7 @@ def _quiet() -> re.Pattern:
 
 
 # "Let me know if you'd like the room options." already leaves the student a way on
-_OFFERS = re.compile(r"\b(?:let me know|feel free|just ask|tell me (?:if|which|your)|(?:if|would) you(?:['’]d| would)? like|i can (?:also )?(?:help|tell|show|share|guide))\b", re.I)
+_OFFERS = re.compile(r"\b(?:(?:choose|pick|select|type|tap)\s+(?:a|an|any|one|your|its|the)|let me know|feel free|just ask|tell me (?:if|which|your)|(?:if|would) you(?:['’]d| would)? like|i can (?:also )?(?:help|tell|show|share|guide))\b", re.I)
 
 
 def _norm(text: str) -> str:
@@ -58,6 +59,13 @@ def choose(message: str, answer: str, state: dict) -> str | None:
 
 _YES = re.compile(r"\W*(?:yes|yeah|yep|sure|ok(?:ay)?|avunu|haa?n?|అవును|हाँ|हां)(?:[\s,]+(?:please|pls|andi|ji|sure))?\W*", re.I)
 _NO = re.compile(r"\W*(?:no|nope|nah|ledu|kaadu|vaddu|nahi+n?|లేదు|కాదు|వద్దు|नहीं)(?:[\s,]+(?:thanks?|thank\s+you|andi|ji|please))?\W*", re.I)
+
+
+def buttons(choices: list[str], shown: list[str]) -> list[str]:
+    """The choices of the question. A student who keeps to one subject was also being shown a way to another
+    (suggestion_policy.vary_browsing): that one stays."""
+    elsewhere = [c for c in shown if c not in choices and any(c == other for _, other in suggestion_policy._OTHER_TOPICS)][:1]
+    return [*choices[:suggestion_policy.MAX_CHIPS - len(elsewhere)], *elsewhere] if choices else list(shown)
 
 
 def taken(message: str, state: dict) -> str | None:

@@ -2770,11 +2770,6 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                 if not _TURN_LOCALIZED.get():
                     ev = await _language_checked(ev, turn_lang, translate, session_id, conv)
                 ev = await _script_repaired(ev, turn_lang, translate, session_id, conv)
-                if fee_lock["active"]:
-                    ev = await _with_next_question(
-                        ev, original, fee_lock.get("meaning"), session_id, conv,
-                        quiet=bool(failed or update or guided_card or blocked or extra or act.kind != interaction.ASK
-                                   or _TONE_NOTE.get() or _CALL_NOTE.get() or (view and view.temporary) or kwargs.get("form")))
                 if view:
                     ev["_applicant_scope"] = {"applicant": view.person, "scenario": bool(view.scenario or view.clarify)}
                     for card in ev.get("cards") or []:
@@ -2803,6 +2798,12 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                         await social_suggestions.suggest(ev, message, session_id, conv)
                     except Exception:
                         log.exception("campus links skipped")
+                before_question = ev.get("answer") or ""
+                if fee_lock["active"]:
+                    ev = await _with_next_question(
+                        ev, original, fee_lock.get("meaning"), session_id, conv,
+                        quiet=bool(failed or update or guided_card or blocked or extra or act.kind != interaction.ASK
+                                   or _TONE_NOTE.get() or _CALL_NOTE.get() or (view and view.temporary) or kwargs.get("form")))
                 if note := _CALL_NOTE.get():
                     said, ev["answer"] = ev.get("answer") or "", f"{ev.get('answer') or ''}\n\n{note}".strip()
                     await memory.replace_last_reply(session_id, said, ev["answer"], conv)
@@ -2812,6 +2813,9 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                     if tail:
                         for out in welcome.feed({"type": "token", "delta": tail}):
                             yield out
+                elif visible_prefix and (tail := (ev.get("answer") or "")[len(before_question):]) and visible_prefix == before_question:
+                    for out in welcome.feed({"type": "token", "delta": tail}):     # the answer is on the screen already
+                        yield out
                 ev = await _localized_done(ev, turn_lang, translate)
             for out in welcome.feed(ev):
                 yield out
@@ -3144,11 +3148,11 @@ async def _with_next_question(ev: dict, message: str, meaning: str | None, sessi
         state = await memory.get_conversation_state(session_id, conversation_id)
         busy = quiet or interaction.step_waiting(state) or state.get("confirm_lead") or any(
             re.match(r"contact_details_form|counsellor_|home_state|fee_|calculate_fee|get_special_concessions", str(c.get("type") or ""))
-            for c in ev.get("cards") or [])
+            or c.get("campus_links") for c in ev.get("cards") or [])
         question, changes = next_question.follow(message, meaning, said, state, seed=str(conversation_id or session_id), quiet=bool(busy))
         if question:
             ev["answer"] = f"{said}\n\n{question['text']}"
-            ev["suggestions"] = question["chips"] or ev.get("suggestions") or []
+            ev["suggestions"] = next_question.buttons(question["chips"], ev.get("suggestions") or [])
             await memory.replace_last_reply(session_id, said, ev["answer"], conversation_id)
         await memory.update_conversation_state(session_id, conversation_id, **changes)
     except Exception:

@@ -30,6 +30,7 @@ These replace what the specification says for the same point.
 | The gym is beside Block 1; all other sports are beside Block 3. | SCOPE-05, TALK-11 | One place in the data (`verified_facts.json`), both handbooks and the search index. |
 | No call for a small question such as the quality of the biryani. | Call offers in SCOPE and TALK food cases | Food, meals, laundry, gym, sports, library, clubs, events, Wi-Fi and parking bring no call offer. The missing detail is still counted for the staff (Admin, Follow-ups). A student who asks for a call gets one. |
 | The name is compulsory once Buddy asks for it. | NAME-02, NAME-04, NAME-06, TALK-06, UX-01 (“optional name”) | The name field takes the place of the message box, without “Not now”. Details in `docs/113-admissions-conversation.md`. |
+| Quick answers must feel like a conversation, not a notice (“make it interactive”). | “Let a complete answer stand” for small facts about the hostel, sports, clubs, library, campus, placements, rankings and admission steps | A short answer ends with one question about the student and buttons that answer it (`next_question.py`, wording in `next_questions.json` in five languages and scripts). “Yes” takes the first choice, “no” is accepted. Each question comes once per chat, and after two that were passed over the next answer stands alone. Nothing is added after a canteen answer (the specification’s own example), the approved “Why choose SRU?” answers, fees, complaints, safety, health, closings, or beside a form, a call offer or the name question. On trial on the test site (docs/91); not on `main`. |
 | The chat page of pull request 208. | – | Merged into this branch: `docs/117-mobile-chat-layout.md`. |
 
 `why_sru_drafts.json` is byte for byte the approved file (SHA-256 `062711b07033f105f1471b5da9b52812090393301224d089eebc13798f33917f`). `why_sru_approved.json` holds the checksums of the six answers; a damaged file is refused by a test and never shown.
@@ -55,8 +56,8 @@ No new library, service or paid resource.
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Backend | `python -m pytest -q` in `backend` | 5,384 passed, 0 failed, 2 skipped (one handbook copy; `bs4` not installed here) |
-| Browser, server replaced by a fake | `npm run test:e2e` in `frontend` | 199 passed |
+| Backend | `python -m pytest -q` in `backend` | 5,527 passed, 0 failed, 11 skipped (CRM database tests need `CRM_TEST_DATABASE_URL`, which CI sets; one handbook copy) |
+| Browser, server replaced by a fake | `npm run test:e2e` in `frontend` | 219 passed |
 | Browser with the real server, PostgreSQL and Redis, stand-in AI | `npm run test:release` | 22 passed |
 | Page replay of 102 case conversations, 310 turns, 390 px wide | one-off script, not in the repository | No page error, no sideways scroll, no two forms at once, one reply per turn, no amount before a number is saved. Three conversations show a menu with four or six choices, which is intended. |
 | Frontend unit checks, types, lint, build | `npm test`, `npx tsc -b`, `npm run lint`, `npm run build` | Clean |

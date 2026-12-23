@@ -210,7 +210,7 @@ async def test_mess_food_follow_up_is_about_food_without_repeating_the_hostel_me
     assert set(hostel["suggestions"]).isdisjoint(food["suggestions"])
     assert "Cafeteria hours" not in food["suggestions"]
     hours = await turn("Mess timings", None, "typed", sid)
-    assert "Breakfast 7:30" in hours["answer"] and "Dinner" in hours["answer"]
+    assert "**Breakfast:** 7:30" in hours["answer"] and "Dinner" in hours["answer"]
 
 
 @pytest.mark.parametrize("source", ["typed", "button"])

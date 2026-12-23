@@ -75,12 +75,32 @@ deploys off) was created on 22 Dec 2026 to time the same trips from Europe: `SEL
 0.24 s, Redis `PING` median 127 ms. It is suspended and serves no traffic. Moving there is a separate decision: the
 frontend's backend address would change, and Redis would be further away.
 
+## Test site (created 23 Dec 2026)
+
+Owner's request: a separate address to try a version before it is approved for `main`.
+
+| Part | Render service | Plan |
+|---|---|---|
+| Site | `srubuddy-test` (https://srubuddy-test.onrender.com; widget: `/widget-demo.html`) | static, free |
+| Backend | `srubuddy-test-api` | free web service, Singapore |
+| Database | `srubuddy-test-db` (PostgreSQL 17) | free; Render deletes it on 22 Jan 2027 |
+
+- All three are separate from production. No production value was copied: the database and the admin key were made for
+  it, `REDIS_URL` is empty (one process, memory in the server) and `GEMINI_API_KEY` is added by the owner. Until it
+  is, questions that need the model answer with the "couldn't reach the service" message.
+- Both services build from `feat/conversation-intelligence` on every push to it. Nothing there changes `main`.
+- Leads and call requests stay in the test database and reach nobody. Usage tracking is off (`CRM_TRACKING=false`,
+  `VITE_CRM_TRACKING=false`), search engines are told not to index it (`X-Robots-Tag: noindex`), and the daily limit is
+  1,500 AI turns.
+- The free backend sleeps after 15 minutes without a request; the next one waits about a minute.
+- A Gemini key of the same Google project as production shares production's free quota.
+- To remove it: delete the three services in the Render dashboard.
+
 ## Staging (created and deleted 12 Dec 2026)
 
 A staging backend (`University-AI-staging`) and site (`srubuddy-staging`) were created, then **deleted** the same day
 at the owner's request. Staging needs its own database, Redis and Gemini key; the keys added to it were copies of
-production's, so it was never started. Production is the only environment. To test a risky change before release,
-create a staging copy again with separate keys (see git history of this page for the settings used).
+production's, so it was never started. The test site above replaces it.
 
 ## What was unsafe with several instances, and the fix
 

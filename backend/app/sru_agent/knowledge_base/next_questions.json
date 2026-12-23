@@ -7,16 +7,8 @@
   "hi-Latn",
   "hi"
  ],
- "quiet": "\\b(?:ragging|harass\\w*|abus\\w*|assault|safety|safe|secur\\w*|medical|doctor|hospital|ambulance|emergency|sick|ill|complain\\w*|grievance|police|refund\\w*|withdraw\\w*|cancel\\w*|suicid\\w*|depress\\w*|died?|death|debarred|detain\\w*|fees?|scholarships?|loans?|concessions?|counsell?ors?|call\\s+me|callback)\\b|ర్యాగింగ్|रैगिंग",
+ "quiet": "\\b(?:ragging|harass\\w*|abus\\w*|assault|safety|safe|secur\\w*|medical|doctor|hospital|ambulance|emergency|sick|ill|complain\\w*|grievance|police|refund\\w*|withdraw\\w*|cancel\\w*|suicid\\w*|depress\\w*|died?|death|debarred|detain\\w*|fees?|scholarships?|loans?|concessions?|counsell?ors?|call\\s+me|callback)\\b|ర్యాగింగ్|रैगिंग|\\b(?:canteen|cafeteria|kiosk|biryani|snacks?\\s+(?:shop|counter)|food\\s+court|midnight\\s+food)\\b|క్యాంటీన్|కాంటీన్|कैंटीन|बिरयानी|బిర్యానీ",
  "subjects": [
-  {
-   "when": "\\b(?:canteen|cafeteria|kiosk|biryani|snacks?\\s+(?:shop|counter)|food\\s+court|midnight\\s+food)\\b|క్యాంటీన్|కాంటీన్|कैंटीन|बिरयानी|బిర్యానీ",
-   "ask": [
-    "food",
-    "stay",
-    "after_class"
-   ]
-  },
   {
    "when": "\\b(?:mess|breakfast|lunch|dinner)\\b|మెస్|मेस",
    "ask": [
@@ -68,6 +60,7 @@
    "when": "\\bhostels?\\b|హాస్టల్|हॉस्टल",
    "ask": [
     "stay",
+    "room_or_food",
     "late_food",
     "after_class"
    ]
@@ -140,13 +133,6 @@
     "Canteen menu"
    ],
    "unless": "canteen|biryani|midnight|night"
-  },
-  "food": {
-   "chips": [
-    "Midnight canteen",
-    "Mess timings"
-   ],
-   "unless": "midnight|night"
   },
   "after_class": {
    "chips": [
@@ -241,6 +227,13 @@
   },
   "which_course": {
    "chips": []
+  },
+  "room_or_food": {
+   "chips": [
+    "Mess timings",
+    "Hostel room options"
+   ],
+   "unless": "\\b(?:mess|breakfast|lunch|dinner|food|rooms?|sharing)\\b"
   }
  },
  "lines": {
@@ -257,13 +250,6 @@
    "te": "రాత్రి ఆకలి వేస్తుందా? నైట్ ఆర్డర్లు లేదా క్యాంటీన్‌లో ఏమి దొరుకుతుందో చెప్పగలను.",
    "hi-Latn": "Raat ko bhookh lagti hai? Main night orders ya canteen mein kya milta hai, bata sakta hoon.",
    "hi": "रात को भूख लगती है? मैं नाइट ऑर्डर या कैंटीन में क्या मिलता है, बता सकता हूँ।"
-  },
-  "food": {
-   "en": "Would you like to know about late-night orders, or when the hostel mess is open?",
-   "te-Latn": "Late-night orders gurinchi telusukovala, leda hostel mess timings kavala?",
-   "te": "రాత్రి ఆలస్యంగా ఇచ్చే ఆర్డర్ల గురించి తెలుసుకోవాలా, లేదా హాస్టల్ మెస్ టైమింగ్స్ కావాలా?",
-   "hi-Latn": "Aap late-night orders ke baare mein jaanna chahenge, ya hostel mess ki timings?",
-   "hi": "आप देर रात के ऑर्डर के बारे में जानना चाहेंगे, या हॉस्टल मेस की टाइमिंग?"
   },
   "after_class": {
    "en": "What do you like doing after classes: playing a sport or joining a club?",
@@ -369,6 +355,13 @@
    "te": "వీటిలో మీకు ఏది ఎక్కువ నచ్చింది? చెప్పండి, దాని గురించి వివరంగా చూద్దాం.",
    "hi-Latn": "Inmein se aapko sabse zyada kya pasand aaya? Bataiye, uske baare mein aur dekhte hain.",
    "hi": "इनमें से आपको सबसे ज़्यादा क्या पसंद आया? बताइए, उसके बारे में और देखते हैं।"
+  },
+  "room_or_food": {
+   "en": "What matters more to you in a hostel, the food or the room? I can tell you the mess timings or the room options.",
+   "te-Latn": "Hostel lo meeku edi ekkuva mukhyam: food aa, room aa? Mess timings leda room options cheppagalanu.",
+   "te": "హాస్టల్‌లో మీకు ఏది ఎక్కువ ముఖ్యం: ఫుడ్ లేదా రూమ్? మెస్ టైమింగ్స్ లేదా రూమ్ ఆప్షన్లు చెప్పగలను.",
+   "hi-Latn": "Hostel mein aapke liye kya zyada zaroori hai: khana ya kamra? Main mess timings ya room options bata sakta hoon.",
+   "hi": "हॉस्टल में आपके लिए क्या ज़्यादा ज़रूरी है: खाना या कमरा? मैं मेस की टाइमिंग या कमरों के विकल्प बता सकता हूँ।"
   }
  }
 }
