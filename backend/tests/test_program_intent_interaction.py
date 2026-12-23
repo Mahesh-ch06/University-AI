@@ -51,10 +51,10 @@ async def test_program_name_does_not_dump_fees():
     assert "Robot Operating System (ROS)" in answer or "ROS" in answer
     assert "What would you like to explore" in answer
 
-    # Must provide exploration chips (2 contextual + 2 fixed)
+    # Must provide exploration chips; three at most under an answer (docs/116)
     assert "Fee & scholarships" in done["suggestions"]
     assert "Laboratories & facilities" in done["suggestions"]
-    assert len(done["suggestions"]) == 4
+    assert len(done["suggestions"]) == 3
 
     # Must remember program interest in state
     state = await memory.get_conversation_state(session_id)

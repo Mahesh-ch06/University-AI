@@ -89,15 +89,19 @@ def _engineering(q: str, area: str) -> Guide | None:
         return _course(_ME, "Mechanical Engineering’s **Smart Manufacturing** track covers 3D printing, additive "
                        "manufacturing, production data and digital supply chains in the R23 curriculum.")
     q = re.sub(r"^btech (cse|ece) (courses|branches|programmes)$", r"btech \2 in \1", q)
-    catalogue = re.fullmatch(r"(?:what |which |list )?(?:are the )?btech (?:courses|programmes|programs|branches)"
-                             r"(?: are)?(?: available)?(?: in (?:the )?(computer science|cse|ece)(?: department)?)?", q)
+    catalogue = re.fullmatch(r"(?:(?:what|which|list|show me|show|tell me)(?: all)? )?(?:are )?(?:the )?(?:available )?"
+                             r"(?:(?:btech|engineering) (?:courses|programmes|programs|branches)|"
+                             r"(?:courses|programmes|programs|branches)(?: are)?(?: (?:available|offered|there))? in (?:btech|engineering))"
+                             r"(?: are)?(?: (?:there|available|offered))?(?: (?:do|does|can|could) (?:i|we|you|sru|students?)"
+                             r"(?: (?:have|offer|choose|take|join|study|pick|select|get|do))?(?: from)?)?"
+                             r"(?: in (?:the )?(computer science|cse|ece)(?: department)?)?", q)
     if catalogue:
         if not catalogue[1]:
             programmes = [p["name"].split(" (")[0] for k, p in
                           fees.load_data()["programs"].items() if k.startswith("btech_")]
             return Guide("engineering", Reply("**B.Tech options for 2027–28**\n\n- " + "\n- ".join(programmes)
                          + "\n\nWhich branch interests you?", (_policy(),),
-                         chips=("B.Tech CSE courses", "B.Tech ECE courses", "Mechanical course details")))
+                         chips=("B.Tech CSE", "B.Tech ECE", "B.Tech Mechanical")))
         key = "btech_ece" if catalogue[1] == "ece" else _CSE
         return _course(key, f"**{fees.short_name(key)}** offers these specialisations for 2027–28.\n\n- "
                        + "\n- ".join(fees.specialisations(key)) + "\n\nWhich one would you like to explore?",

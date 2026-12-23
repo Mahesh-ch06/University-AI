@@ -39,7 +39,7 @@ from app.services import card_service, video_service
 from .lingo import localize as lingo_localize, normalize as lingo_normalize, quality as lingo_quality
 from . import university_overview
 from . import companion, placement_answers, study_guidance, conversation, focused_answers, guidance, merit, social_suggestions, counsellor_updates, why_sru
-from . import estimates, interaction, wording
+from . import estimates, interaction, open_question, wording
 from . import campus_life, citations, conduct, programme_catalogue, education_loans, language, names, language_turn, compound, library, fact_service, fee_coordinator, fee_journey, fee_plan, llm_loop, observability, policy_engine, policy_models, policy_service, postprocess, semantic_router, structured_flows, suggestion_policy, tool_runner, understanding
 from .llm_loop import (
     GeminiAgentProvider,
@@ -1243,6 +1243,16 @@ def _asked_for_name(history: list) -> bool:
     """Did the bot's last message ask for the student's name?"""
     last = next((h.get("text", "") for h in reversed(history or []) if h.get("role") in ("model", "assistant")), "")
     return bool(_ASKED_NAME.search(last))
+
+
+_FOR_THEM = re.compile(r"\b(?:asking|enquiring|inquiring|looking|checking|this\s+is|it(?:['’]s|\s+is))\b.{0,12}\bfor\b|\bkosam\b|\bke\s+liye\b", re.I)
+
+
+def _after_introduction(message: str) -> tuple[str, str] | None:
+    """(name, the rest) when a message opens by introducing the student and then goes on."""
+    first, rest = (re.split(r"(?<=[.!])\s+|\n+", message.strip(), maxsplit=1) + [""])[:2]
+    name = intents.extract_name(first) if rest and len(first.split()) <= 8 else None
+    return (name, rest) if name and not tools.find_phone(message) and _only_contact_details(first, name, None) else None
 
 
 def _only_contact_details(message: str, name: str | None, phone: str | None) -> bool:
@@ -2561,7 +2571,7 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                 # switching courses. Never act on a simulation or a pending confirmation.
                 blocked = view and (view.scenario or view.clarify or (view.aside and (
                     view.original_state.get("pending_action") or view.original_state.get("confirm_lead"))))
-                question = fee_lock.get("resumed_question") or message
+                question = fee_lock.get("resumed_question") or fee_lock.get("meaning") or message
                 guided_card = any((c.get("type") or "").startswith(("contact_details_form", "counsellor_", "get_special_concessions", "fee_"))
                                   for c in ev.get("cards") or [])
                 act = fee_lock.get("turn") or interaction.UNREAD
@@ -2580,7 +2590,7 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                     # The form itself is the next step. Do not compete with the name or state prompt.
                     ev["suggestions"] = [c for c in ev.get("suggestions", [])
                                          if not re.search(r"counsell?or|callback|call me", c, re.I)]
-                if fee_lock["active"]:
+                if fee_lock["active"] and not failed:
                     # The one optional name question, on its own line under an answer that is already complete.
                     invitation = await interaction.settle(
                         ev, act, original, session_id, conv, resumed=fee_lock.get("resumed_question"),
@@ -3163,7 +3173,7 @@ async def _run_turn(
                 source = conv_state.get("gate_source") or "typed"
             message = ("Not now" if contact_action == "phone_skipped" else
                        conv_state.get("gate_pending") or "View fee details")
-        if fee_journey._CONTINUE.search(message) and conv_state.get("deferred_fee"):
+        if fee_journey._CONTINUE.search(message) and conv_state.get("deferred_fee") and act.step in (None, "phone"):
             message = conv_state["deferred_fee"]
             conv_state["gate_pending"] = message
         if not form and not contact_action:
@@ -3172,6 +3182,27 @@ async def _run_turn(
                 yield ev
                 if ev.get("type") == "done":
                     return
+
+    # "CSE" after "Which companies recruit?" is that question about CSE. "Go back to my CSE question" is the student's
+    # own last one, also after a question about someone else. Every route below sees the complete question.
+    asked_by = None
+    if require_contact_details and not (form or reply_context or contact_action):
+        if source == "typed" and (introduced := _after_introduction(message)):
+            # "I am Mahesh. How are CSE placements?": the name is kept, the question goes on by itself.
+            name, message = introduced
+            if not profile.get("name") or profile.get("address_by_name") is False:
+                profile = await memory.update_profile(session_id, name=name, address_by_name=True)
+        mine = conv_state
+        if going_back := open_question.goes_back(message):
+            asked_by = "self"
+            if conv_state.get("active_applicant", "self") != "self":
+                mine = (conv_state.get("other_applicants") or {}).get("self") or {}
+        full = open_question.resolve(message, mine, waiting=act.step if mine is conv_state else None,
+                                     answers_step=bool(_answers_open_step(message, conv_state)))
+        if full or isinstance(going_back, str):
+            message = full or going_back
+            if lock is not None:
+                lock["meaning"] = message
 
     # Opening the profile form is a UI action. No lead, fee lookup or replay.
     if not form and details_forms.offers_phone(message):
@@ -3273,7 +3304,8 @@ async def _run_turn(
                         yield ev
                     return
         view = applicants.start(topic, session_id, conversation_id, profile, conv_state, source=source,
-                                form=bool(form), switch=_switch_target_program(topic), reference=reply_context)
+                                form=bool(form), switch=_switch_target_program(topic),
+                                reference=reply_context or ({"applicant": asked_by} if asked_by else None))
         if view:
             profile, conv_state, history = view.profile, view.state, view.history(history)
             if view.clarify:
@@ -3334,6 +3366,44 @@ async def _run_turn(
             yield ev
             if ev.get("type") == "done":
                 return
+    if require_contact_details and not (form or contact_action):
+        # The question a later "ECE" or "and MBA?" belongs to. A goodbye ends it; a form or a refusal leaves it alone.
+        kept = ({open_question.KEY: None} if act.kind == interaction.CLOSING and conv_state.get(open_question.KEY) else
+                open_question.remember(message, conv_state) if act.kind in _EXCHANGES else {})
+        if kept:
+            conv_state.update(kept)
+            await memory.update_conversation_state(session_id, conversation_id, **kept)
+        # "CSE", "I want ECE", "my sister wants ECE", with nothing asked yet.
+        course = None if (reply_context or focused or study or report or view and view.temporary or act.step not in (None, "phone")
+                          or conv_state.get("pending_action") or conv_state.get("confirm_lead")
+                          or _answers_open_step(message, conv_state) not in (None, "program_aspect")
+                          ) else open_question.exploring(message, conv_state)
+        if course and not fees.unqualified_aiml(course):
+            menu = dialogue.explored(open_question.key_of(course), course, view.person if view else "self")
+            await memory.update_conversation_state(session_id, conversation_id, dialogue=menu["state"], active_topic="programs",
+                                                   active_program=menu["state"]["program"], placement_program=None,
+                                                   active_level=fees.program_level(menu["state"]["program"]))
+            async for ev in _say(menu["text"], message, session_id, conversation_id, plain=True, resume=False, profile=profile,
+                                 suggestions=menu["chips"], exact_chips=True, auto_videos=False):
+                yield ev
+            return
+        if (view and view.switched and not view.temporary and not about and act.step in (None, "phone") and not reply_context
+                and applicants.only_names_who(message)):
+            # "I am asking for my daughter": the course just named is the daughter's. "What about my brother?" is not.
+            before = view.original_state.get("dialogue") or {}
+            key = conv_state.get("active_program")
+            label = (conv_state.get("dialogue") or {}).get("label")
+            if not key and _FOR_THEM.search(message) and before.get("step") == "program_aspect":
+                key, label = before.get("program"), before.get("label")
+            menu = (dialogue.explored(key, label or fees.short_name(key), view.person)
+                    if key in fees.load_data()["programs"] else dialogue.whose_course(view.person))
+            if menu["state"]:
+                await memory.update_conversation_state(session_id, conversation_id, dialogue=menu["state"], active_topic="programs",
+                                                       active_program=key, active_level=fees.program_level(key))
+            async for ev in _say(menu["text"], message, session_id, conversation_id, plain=True, resume=False, profile=profile,
+                                 suggestions=menu["chips"], exact_chips=True, auto_videos=False):
+                yield ev
+            return
     # True while the contact gate is waiting on this conversation (set whenever the gate asks; cleared once both
     # details are on file). Read by the gate below and by the callback flow further down.
     gate_answered = bool(conv_state.get("gate_asked"))
@@ -3385,6 +3455,7 @@ async def _run_turn(
         if extracted_name and not profile.get("name"):
             profile = await memory.update_profile(session_id, name=extracted_name)
             ctx["profile"] = profile
+            natural_name = _natural_first_name(profile, history)
         elif extracted_name and profile.get("address_by_name") is False:
             # A fresh start, and the student introduced themselves: use the name they gave from now on.
             profile = await memory.update_profile(session_id, name=extracted_name, address_by_name=True)
@@ -3416,11 +3487,11 @@ async def _run_turn(
                 and re.fullmatch(r"(?:no(?:,? thanks)?|not now|skip|later|i (?:won['’]t|will not|don['’]t want to) "
                                  r"(?:give|share) my number)[.! ]*", message.strip(), re.I))):
             await memory.update_conversation_state(session_id, conversation_id, gate_pending=None, gate_asked=False,
+                                                   open_question=None,      # "CSE" next is not that fee question again
                                                    deferred_fee=gate_pending or conv_state.get("deferred_fee"))
-            text = "That's fine. You can ask about programmes, eligibility or campus life without adding a number."
-            async for ev in _say(text, message, session_id, conversation_id, plain=True, resume=False,
-                                 suggestions=([fee_journey.RESUME] if gate_pending else []) +
-                                 ["Explore programmes", "Tell me about placements at SRU"], exact_chips=True):
+            text, native = wording.line("phone_skipped" if gate_pending or conv_state.get("deferred_fee") else "skipped")
+            async for ev in _say(text, message, session_id, conversation_id, plain=True, resume=False, localised=native,
+                                 suggestions=[fee_journey.RESUME] if gate_pending else [], exact_chips=True):
                 yield ev
             return
         ctx["fee_needs_phone"] = locked

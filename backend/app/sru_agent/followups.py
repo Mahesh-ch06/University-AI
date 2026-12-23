@@ -322,7 +322,7 @@ def needs_yes_no(answer: str | None) -> bool:
     return False
 
 
-MAX_CHIPS = 4
+MAX_CHIPS = 4       # the final reply shows at most suggestion_policy.MAX_CHIPS of them
 
 
 def ensure_fixed_chips(chips: list[str] | None = None, answer: str | None = None, message: str = "") -> list[str]:

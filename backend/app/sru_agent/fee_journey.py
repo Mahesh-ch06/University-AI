@@ -79,7 +79,11 @@ _LOWEST = re.compile(
     r"|\bhow\s+(?:can|do|to)\s+(?:i\s+)?(?:pay\s+less|save\s+(?:on|money)|reduce\s+(?:my\s+)?fee)",
     re.IGNORECASE)
 ENTRANCE_CHIPS = ["Add my EAPCET rank", "Add my JEE Main percentile", "No entrance exam"]
-_CONTINUE = re.compile(r"continue\s+my\s+fee|resume\s+my\s+fee|back\s+to\s+my\s+fee", re.IGNORECASE)
+# "Continue my fee estimate", "okay, back to my estimate", "let's finish the scholarship check".
+_CONTINUE = re.compile(
+    r"\b(?:continue|resume|finish|complete|(?:back|return)\s+to)\s+(?:with\s+)?(?:my|the|that|our)\s+"
+    r"(?:(?:b\.?\s?tech|cse|ece|eee|mba|bba|own)\s+)*(?:(?:fees?|scholarships?|tuition)(?:\s+(?:estimate|check|calculation|quote|details))?|"
+    r"estimate|quote|calculation|assessment|scholarship\s+check)\b", re.IGNORECASE)
 
 
 def _pick(options: list[str], seed: str) -> str:

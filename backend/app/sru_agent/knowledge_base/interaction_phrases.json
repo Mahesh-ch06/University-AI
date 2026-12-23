@@ -94,11 +94,11 @@
       "hi": "सही करने के लिए धन्यवाद। मैं **{value}** लूँगा।"
     },
     "phone_skipped": {
-      "en": "No problem. I’ve left the fee details for now, and you can ask me about anything else.",
-      "te-Latn": "Parledu. Fee details ni ippatiki pakkana pettanu. Vere emaina adagachu.",
-      "te": "పర్లేదు. ఫీజు వివరాలను ప్రస్తుతానికి పక్కన పెట్టాను. వేరే ఏదైనా అడగవచ్చు.",
-      "hi-Latn": "Koi baat nahi. Fee details abhi ke liye rehne dete hain. Aap kuch aur poochh sakte hain.",
-      "hi": "कोई बात नहीं। फीस की जानकारी अभी के लिए रहने देते हैं। आप कुछ और पूछ सकते हैं।"
+      "en": "No problem. I’ve left the fee details for now, and you can ask me about anything else without adding a number.",
+      "te-Latn": "Parledu. Fee details ni ippatiki pakkana pettanu. Number ivvakunda vere emaina adagachu.",
+      "te": "పర్లేదు. ఫీజు వివరాలను ప్రస్తుతానికి పక్కన పెట్టాను. నంబర్ ఇవ్వకుండానే వేరే ఏదైనా అడగవచ్చు.",
+      "hi-Latn": "Koi baat nahi. Fee details abhi ke liye rehne dete hain. Number diye bina bhi aap kuch aur poochh sakte hain.",
+      "hi": "कोई बात नहीं। फीस की जानकारी अभी के लिए रहने देते हैं। नंबर दिए बिना भी आप कुछ और पूछ सकते हैं।"
     },
     "busy": {
       "en": ["I’m getting a lot of questions right now, so I couldn’t answer that one yet. I’ve kept it here. Please tap **Try again** in a minute.",

@@ -18,7 +18,7 @@ through (agent.run_agent applies it to the final event of every route):
   the student is on an admissions topic now: their message is about applying, fees, eligibility, marks, seats or a
   visit, the reply itself offers it, or an admissions step (fee check, callback) is open. A question about a
   programme may get its eligibility, fee and scholarships; applying still waits for the student;
-* at most 4 (none is fine).
+* at most 3 (none is fine).
 
 When the answer ends by offering choices ("What would you like to explore first: programmes, campus life or
 placements?"), those choices become the chips: they are the answers to the question just asked.
@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import re
 
-MAX_CHIPS = 4
+MAX_CHIPS = 3
 
 # Words that say nothing about a chip's subject.
 _STOP = frozenset("""
@@ -261,7 +261,10 @@ def select(chips, *, message: str, answer: str, options: bool = False, shown_bef
         # action is still not one of them.
         kept = [c for c in dict.fromkeys(chips)
                 if _YES_NO.match(c) or not push(c)[0] or adm_now or asked(subject_words(c))]
-        return kept[:7]          # e.g. the five rooms on the 12 Dec 2026 fee card, "no hostel", "show my fee"
+        # A list to pick from is shown whole (the five rooms on the fee card). Subjects to read about next are offers:
+        # three are enough.
+        offers = all(_BROWSE_CHIP.fullmatch(c) or _OFFER_CHIP.search(c) for c in kept)
+        return kept[:limit if offers and not pick else 7]
     from . import university_overview
     overview = university_overview.matches(message)
     seen = {_norm(c) for c in shown_before or ()}
@@ -332,8 +335,19 @@ _BROWSE_CHIP = re.compile(
     r"(?:technical|corporate|soft) skills|srix .+|women entrepreneurs at srix|"
     r".*\bclubs(?: at sru)?|events(?: at sru)?|sports|hostel life|hostel facilities|"
     r"hostel room options|mess timings|hostel in-time rules|library (?:e-resources|timings)|wi-fi|campus tour|explore ug & pg programmes|tell me about placements at sru|placements at sru|sports facilities)", re.I)
+# Things to read about that are written for one answer: a club by name, one side of a programme
+_OFFER_CHIP = re.compile(r"\bclubs?\b|^(?:eligibility(?: criteria)?|fees?(?: & scholarships)?|curriculum|laboratories & facilities)$", re.I)
 _PUBLIC = {"placements", "hostel", "research", "academics", "campus", "faculty", "transport", "about",
            "international", "programs"}
+
+
+# What a student exploring one subject may reasonably want next. Placements never lead to library timings.
+_NEXT_DOOR = {
+    "placements": {"programs"}, "research": {"placements", "programs"}, "programs": {"placements", "campus"},
+    "hostel": {"campus", "life"}, "life": {"campus", "hostel"}, "library": {"campus", "life", "programs"}, "campus": {"life", "hostel", "library"},
+    "transport": {"campus", "hostel"}, "about": {"programs", "campus"}, "faculty": {"programs", "research"},
+    "academics": {"programs", "library"}, "international": {"programs"},
+}
 
 
 def _browse_topic(message: str, active: str | None) -> str | None:
@@ -404,6 +418,12 @@ def vary_browsing(chips: list[str], *, message: str, state: dict, options: bool,
     # choices are required and must remain available, including on a revisit.
     menu = (options and state.get("active_topic") == "placements"
             and current in {"all placement streams", "explore by branch", "choose another branch"})
+    # "Which part: the recruiters, internships or placement training?" names its own choices. Adding another
+    # subject to them would answer a question nobody asked.
+    asked = _norm(_closing_question(answer))
+    asked_to_pick = options and not menu and len(chips) > 1 and all(_norm(c) in asked for c in chips)
+    if asked_to_pick:
+        return chips, list(state.get("suggestion_trail") or [])
     if (not answer or admissions_step_open(state) or state.get("confirm_lead") or state.get("merit_step")
             or intents.is_cancel_contact(message)
             or (admissions_now(message) and current != "student profile by marks")
@@ -443,7 +463,7 @@ def vary_browsing(chips: list[str], *, message: str, state: dict, options: bool,
         # informational detour into an admissions action.
         alternatives = sorted(_OTHER_TOPICS, key=lambda pair: last_seen.get(_norm(pair[1]), -1))
         for other, prompt in alternatives:
-            if other == topic or _norm(prompt) in used or prompt in result or browse_key(prompt) in visited:
+            if other not in _NEXT_DOOR.get(topic, ()) or _norm(prompt) in used or prompt in result or browse_key(prompt) in visited:
                 continue
             result.append(prompt)
             if len(result) >= 3 or (len(result) == 2 and not eligible):

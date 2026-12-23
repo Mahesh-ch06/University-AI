@@ -217,7 +217,7 @@ def _missing_metrics(text: str, active: bool, program: str | None) -> str:
     if not set(text.split()) <= set("""
         how many student students were are has have been got actually placed hired selected job jobs number of the
         distinct individual unique total count headcount what is was median salary package ctc and did get placement placements
-        at sr university sru overall across wide please for branch in i mean only want not offers it keep short tell me
+        at sr university sru overall across wide please for branch in i mean meant just only want not offers it keep short tell me
         b tech cse ece eee mechanical civil engineering bba mba bca mca
     """.split()):
         return ""

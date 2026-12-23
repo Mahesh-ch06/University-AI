@@ -167,7 +167,8 @@ TOPICS = {
 PROGRAM_ASPECTS = [
     ("Eligibility", r"eligib|qualif|criteria|minimum|cut-?off|can\s+i\s+(?:join|get)", "__journey_eligibility__"),
     ("Fees", r"\bfees?\b|cost|tuition|how\s+much|price|scholar", "{p} fees"),
-    ("Curriculum", r"curricul|syllab|subject|course\s+structure|what\s+will\s+i\s+(?:study|learn)", "What is the curriculum of {p}?"),
+    ("Curriculum", r"curricul|syllab|subject|course\s+structure|what\s+(?:(?:will|do)\s+(?:i|you|we)|(?:i|you|we)\W{0,2}(?:ll|will))\s+(?:study|learn)",
+     "What is the curriculum of {p}?"),
     ("Placements", r"placement|package|recruit|job", "What are the placements for {p}?"),
     ("Faculty", r"faculty|professor|teacher", "Who are the faculty for {p}?"),
     ("Labs", r"\blabs?\b|laborator|facilit", "What labs and facilities are there for {p}?"),
@@ -451,14 +452,33 @@ def _ask_aspect(key: str, state: dict, lead: str = "Sure! ", overview: bool = Fa
         if state.get("catalogue_pick"):
             text = summary + f"\n\nWhat would you like to explore about {p} next?"
             return _ask(text, ["Eligibility", "Fees", "Placements", "Curriculum", "Career opportunities", "Admission process"], state)
-        text = (summary + f"\n\nWhat would you like to explore about {p} next: eligibility, fees, "
-                                         f"curriculum, placements, or how to join?")
-        return _ask(text, ["Eligibility", "Fees", "Placements", "I'm interested in joining"], state)
+        return _ask(summary + f"\n\nWhat would you like to explore about {p} next: eligibility, fees or placements?",
+                    ["Eligibility", "Fees", "Placements"], state)
     if _AVAILABILITY_Q.search(_MESSAGE.get() or "") or re.search(r"\b(?:available|offered)\b", _MESSAGE.get() or "", re.I):
         lead = f"Yes, SR University offers {p}. "
-    text = (f"{lead}What would you like to explore about {p}: admission eligibility, fees, curriculum, placements, "
-            f"faculty, labs or career opportunities?")
-    return _ask(text, ["Eligibility", "Fees", "Placements", "Curriculum"], state)
+    return _ask(f"{lead}What would you like to explore about {p}: eligibility, fees or placements?",
+                ["Eligibility", "Fees", "Placements"], state)
+
+
+STUDY, CAREERS = "What you’ll study", "Career opportunities"
+
+
+def explored(key: str, label: str, person: str = "self") -> dict:
+    """A course named with nothing asked about it yet: show it was heard, then offer what SRU has verified about it.
+    The question names exactly the choices under it."""
+    from . import placement_answers
+    third = ("Placements", "the placements") if key in placement_answers.PROGRAMMES else ("Eligibility", "who can join")
+    whose = "" if person == "self" else f" for your {person.replace('_', ' ')}" if person != "student" else " for the student"
+    study = (STUDY, "what you’ll study") if person == "self" else ("Subjects", "the subjects")
+    text = (f"You’re looking at **{label}**{whose}. Would you like to see {study[1]}, {third[1]} or the careers it can lead to?")
+    return {"kind": "reply", "text": text, "chips": [study[0], third[0], CAREERS],
+            "state": {"step": "program_aspect", "intent": "explore", "program": key, "label": label}}
+
+
+def whose_course(person: str) -> dict:
+    """"I am asking for my daughter", with no course named yet."""
+    who = "the student" if person == "student" else f"your {person.replace('_', ' ')}"
+    return {"kind": "reply", "text": f"Thanks for telling me. Which course is {who} considering?", "chips": [], "state": None}
 
 
 def _process_text(key: str | None) -> str:

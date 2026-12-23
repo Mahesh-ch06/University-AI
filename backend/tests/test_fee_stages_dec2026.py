@@ -145,6 +145,7 @@ def test_the_snapshot_id_ignores_the_stage_and_follows_the_numbers():
     assert a["snapshot_id"] != b["snapshot_id"]
 
 
+@pytest.mark.asyncio(loop_scope="session")      # shares the database pool with the other session-loop tests
 async def test_reply_to_a_stage_card_is_not_outdated_by_a_later_stage_of_the_same_snapshot():
     from sqlalchemy import delete
 
