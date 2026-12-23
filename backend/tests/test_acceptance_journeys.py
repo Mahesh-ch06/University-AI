@@ -62,7 +62,7 @@ async def test_TALK_07_a_sister_and_the_student_keep_their_own_course(public_cha
 
 
 async def test_TALK_16_each_explanation_stands_alone(public_chat):
-    chat = Chat()
+    chat = Chat(gives_name=True)
     said = ["A job offer is one company saying yes. A student placed is one person with at least one offer.",
             "Offers count letters. Placed counts people.",
             "Say Riya gets 3 offers and Arun gets 1. That is 4 offers but 2 students placed. The names and numbers are made up."]
@@ -75,9 +75,9 @@ async def test_TALK_16_each_explanation_stands_alone(public_chat):
 
 
 async def test_TALK_17_a_refused_call_and_a_goodbye(public_chat):
-    chat = Chat()
+    chat = Chat(gives_name=True)
     first = await chat.say("Do they serve biryani every Sunday in the canteen?")
-    assert "biryani" in first.text and "every Sunday" in first.text and first.offer and not first.phone_form
+    assert "biryani" in first.text and "every Sunday" in first.text and not first.offer and not first.phone_form
     known = await chat.say("No call please. Just tell me what you know.")
     assert "biryani" in known.text
     _nothing_asked(known)
@@ -98,7 +98,7 @@ async def test_TALK_18_the_request_names_the_place_the_dish_and_the_day(public_c
 
 @pytest.mark.parametrize("typed", [False, True])
 async def test_TALK_19_the_campus_tile_then_a_place_then_a_day(campus_tile, typed):
-    chat = Chat()
+    chat = Chat(gives_name=True)
     first = await (chat.say("explore campus") if typed else chat.tap(CAMPUS_TILE["prompt"]))
     assert "170+ acres" in first.text and first.chips and not first.phone_form and not first.offer
     await chat.say("Library")
@@ -108,7 +108,7 @@ async def test_TALK_19_the_campus_tile_then_a_place_then_a_day(campus_tile, type
 
 
 async def test_TALK_20_a_quoted_message_is_what_the_question_is_about(public_chat):
-    chat = Chat()
+    chat = Chat(gives_name=True)
     assert "51 LPA" in (await chat.say("What is the highest package at SRU?")).text
     await chat.say("Where is the badminton court?")
     placement = next(m for m in await chat.reopened() if m.role == "assistant")
@@ -133,7 +133,7 @@ async def test_TALK_21_another_student_starts_with_nothing(public_chat):
 
 
 async def test_TALK_22_three_turns_each_answer_only_themselves(public_chat):
-    chat = Chat()
+    chat = Chat(gives_name=True)
     food = await chat.say("Is non-veg food available in the canteen?")
     assert food.text.startswith("Yes") and "canteen" in food.text
     _nothing_asked(food)
@@ -146,14 +146,14 @@ async def test_TALK_22_three_turns_each_answer_only_themselves(public_chat):
 
 
 async def test_TALK_24_public_part_now_skip_simpler_and_the_quote_on_request(public_chat):
-    chat = Chat()
+    chat = Chat(gives_name=True)
     both = await chat.say("Where can I play badminton on campus, and what would B.Tech ECE cost me per year?")
-    assert "SRiX Block" in both.text and "B.Tech ECE" in both.text and both.phone_form and not AMOUNT.search(both.everything)
+    assert "beside Block 3" in both.text and "B.Tech ECE" in both.text and both.phone_form and not AMOUNT.search(both.everything)
     skipped = await chat.tap("Not now", contact_action="phone_skipped")
     assert not skipped.phone_form and not skipped.name_asked
-    public_chat.answers.append("It is right next to the SRiX Block.")
+    public_chat.answers.append("It is right next to Block 3.")
     simple = await chat.say("Say the first part more simply")
-    assert "SRiX" in simple.text and not simple.phone_form and not AMOUNT.search(simple.everything)
+    assert "Block 3" in simple.text and not simple.phone_form and not AMOUNT.search(simple.everything)
     assert "badminton" in public_chat.asked[-1].lower()
     asked = await chat.say("OK, show me that ECE cost now")
     assert asked.phone_form and "B.Tech ECE" in asked.text
@@ -312,7 +312,7 @@ async def test_a_request_about_the_last_answer_is_recognised(message, about_it):
 async def test_saying_it_more_simply_stays_on_the_same_subject(public_chat):
     """Live, "Say the first part more simply" after a CSE comparison was answered about ICAR accreditation: Buddy had
     searched for "first part" and found "1st private university" and "part-time Ph.D."."""
-    chat = Chat()
+    chat = Chat(gives_name=True)
     public_chat.answers.append("B.Tech CSE is a broad computing foundation, while B.Tech CSE (AI & ML) focuses on systems that learn.\n\n"
                                "CSE covers algorithms, operating systems and databases.")
     await chat.send("What is the difference between CSE and AI & ML?")
@@ -360,7 +360,7 @@ async def test_a_question_that_leads_elsewhere_is_not_added(public_chat):
 
 
 async def test_the_name_invitation_is_the_only_question_of_its_turn(public_chat):
-    chat = Chat()
+    chat = Chat(gives_name=True)
     turns = [await chat.send(q) for q in ("How big is the campus?", "library timings", "Where is SRU located?", "Which companies recruit ECE students?")]
     public_chat.answers.append("Robotics students use the SRiX lab.\n\nWould you like to know about the coding clubs too?")
     turns.append(await chat.send("Where do robotics students practise?"))

@@ -8,8 +8,9 @@ _RULES = (
     ("Students placed", r"\b(?:placed|hired|students selected)\b"),
     ("Internships", r"internship|stipend|ఇంటర్న్|इंटर्न"),
     ("Campus food", r"\bcanteens?\b|cafeteria|\bkiosks?\b|క్యాంటీన్|कैंटीन"),
-    ("Hostel meals", r"\b(?:meals?|food|mess|menu)\b"),
+    ("Hostel meals", r"\b(?:meals?|food(?!\s*tech)|mess|menu|breakfast|lunch|dinner|chicken|non[- ]?veg(?:etarian)?)\b"),
     ("Hostel laundry", r"laundry|washing machine"),
+    ("Campus life", r"\b(?:gym|cricket|badminton|swimming|wi-?fi|parking)\b"),
     ("Hostel facilities", r"hostel|accommodation|హాస్టల్|हॉस्टल"),
     ("Campus visits", r"campus visit|visit.*campus|wheelchair|campus tour"),
     ("Seat availability", r"\bseats?\b"),
@@ -19,7 +20,12 @@ _RULES = (
     ("Placements", r"placement|package|\blpa\b|recruiter|ప్లేస్|प्लेस"),
     ("Admissions", r"admission|అడ్మిషన్|प्रवेश"),
     ("Programmes", r"course|programme|speciali[sz]ation"),
+    ("Campus life", r"\b(?:biryani|juice|coffee|tea|snacks?|dish(?:es)?|sports?(?!\s+quota)|library|reading hall|"
+                    r"clubs?|events?|fests?|atm|stationery|shops?|store)\b|బిర్యానీ|बिरयानी"),
 )
+# Everyday details. The answer says when one is not confirmed, and that is enough: nobody is offered a phone call about
+# the biryani (SRU, 23 Dec 2026). A student who asks for a call still gets one, and staff still see the question.
+EVERYDAY = {"Campus food", "Hostel meals", "Hostel laundry", "Campus life"}
 TOPICS = {GENERAL, OTHER, "Placement averages", *(label for label, _ in _RULES)}
 
 

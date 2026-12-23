@@ -323,7 +323,7 @@ def known(question: str, state: dict) -> Reply | None:
 def _names_food(now: Asked, message: str) -> bool:
     """A food question that names no place: "Do you offer non-veg?", "Can a day scholar get a midnight delivery?"."""
     if now.item or now.diet:
-        return now.aspect in (None, "price", "about")
+        return now.aspect in (None, "price", "about") or bool(now.item) and now.aspect == "quality"
     return now.aspect == "order" and bool(now.night or now.who) and bool(
         re.search(r"\b(?:deliver|order|food|eat|snacks?|meal)", message, re.I))
 
@@ -391,6 +391,8 @@ def _canteen(asked: Asked) -> _Part:
         if not named and asked.item != "chicken":
             return say("item_unknown", open=True, item=item, dish=dish)
         shown = (named or first).get(lang) or (named or first)["name"]
+        if asked.aspect == "quality" and not day:               # "How is the biryani?" is not a yes or no question
+            return replace(say("about", dish=shown), text=f"{say('about', dish=shown).text} {say('taste').text}")
         return say("item_day", open=True, dish=shown, day=day) if day else say("item", dish=shown)
     if day:
         return say("menu_day", open=True, day=day, dish=dish)

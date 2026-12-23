@@ -71,10 +71,10 @@ async def test_do_not_invent_a_club_or_shift_to_a_different_club(chat):
     first = await chat("Do we have any architecture club?")
     assert "SR University hasn’t confirmed" in first["answer"] and "Architecture Club" in first["answer"]
     assert "active this semester" in first["answer"] and "published list" not in first["answer"]
-    assert any(c["type"] == "counsellor_update" for c in first["cards"])
+    assert not first["cards"]                      # an everyday question: no call is offered for it
     join = await chat("How do I join it?")
     assert "SR University hasn’t confirmed" in join["answer"] and "Student Affairs" in join["answer"]
-    assert any(c["type"] == "counsellor_update" for c in join["cards"])
+    assert not join["cards"]
     assert "Designing" not in join["answer"]
     assert focused_answers.read("How can I join it?", [], source="typed") is None
 

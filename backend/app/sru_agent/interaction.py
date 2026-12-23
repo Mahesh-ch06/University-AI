@@ -3,7 +3,8 @@
 A person at an enquiry desk answers first. They ask your name once, after a little conversation, and never while you
 are filling in a form, correcting them, upset, saying no or leaving. This module is that one rule. read() says what
 kind of turn it is before the answer is written; settle() counts the turn once the answer is ready and says whether
-the one optional name question fits under it. Typed messages, buttons and forms go through the same two calls.
+the name question fits under it. Typed messages, buttons and forms go through the same two calls. Once the name has been
+asked, the chat goes on when it is given (SRU, 23 Dec 2026): name_is_due() and brings_a_name().
 
 It decides nothing about facts, fees or permissions.
 """
@@ -28,6 +29,7 @@ NAMING = "naming"            # my name is Asha; don't use my name
 TRY_AGAIN = "Try again"      # the one button under "I'm busy": it asks the same question again
 INVITE_AFTER = 2             # real exchanges before the name question (one or two more when the answer ends with an offer)
 QUIET_AFTER_NO = 3           # after a refusal, the name question waits for the third exchange that follows
+NAME_DUE = "name_due"        # profile key: the name was asked for, so a new chat cannot be used to go around it
 _REMEMBERED = 24             # how many past questions are kept (as digests) to recognise a repeat
 
 
@@ -239,7 +241,7 @@ def names_a_detail(message: str) -> str | None:
 
 
 def name_given(message: str, *, answers_step: bool = False) -> str | None:
-    """The name in a reply to the optional name question, or None when the reply is about anything else. A course
+    """The name in a reply to the name question, or None when the reply is about anything else. A course
     ("ECE"), a relative ("I am asking for my daughter") or a new question is never saved as a name."""
     text = _plain(message)
     if not text or answers_step or len(text.split()) > 6 or "?" in text or fees.find_program(text) or fees.unqualified_aiml(text) \
@@ -267,6 +269,16 @@ def introduces(message: str) -> str | None:
     if not found or len(found["name"].split()) > 3:
         return None
     return name_given(found["name"])
+
+
+def name_is_due(state: dict, profile: dict) -> bool:
+    """Buddy has asked for the name and doesn't have it yet."""
+    return not profile.get("name") and bool(state.get("intro_pending") or profile.get(NAME_DUE))
+
+
+def brings_a_name(message: str) -> bool:
+    """A typed reply to the name question: "Asha", "my name is Asha"."""
+    return bool(name_given(message) or introduces(message))
 
 
 def asks_again(message: str, waiting: dict | None) -> bool:
@@ -345,7 +357,7 @@ _PICK = re.compile(r"\b(?:choose|pick|select|tap)\b[^.?!\n]{0,40}\b(?:below|one|
 # ---- after the answer ---------------------------------------------------------------------------------------------
 async def settle(done: dict, turn: Turn, message: str, session_id: str, conversation_id, *, held_back: bool = False,
                  resumed: str | None = None) -> dict | None:
-    """Count this turn, now that its answer is ready, and return the optional name question when it fits here.
+    """Count this turn, now that its answer is ready, and return the name question when it fits here.
 
     A real exchange is a new question or choice, or the entry that completes a check. Greetings, repeats, values
     typed into a field, refusals, corrections and failed answers are not. A question that is held for a mobile
@@ -377,7 +389,10 @@ async def settle(done: dict, turn: Turn, message: str, session_id: str, conversa
             and not (await memory.get_profile(session_id)).get("name")):
         prompt, _native = wording.line("invite")
         invitation = {**details_forms.contact_form_card(reason="introduction"), "prompt": prompt}
-        changes.update(name_asked=True, intro_pending="general")
+        # The answer's own buttons come back under "Nice to meet you", so the conversation goes on where it was
+        chips = [c for c in done.get("suggestions") or [] if isinstance(c, str)][:4]
+        changes.update(name_asked=True, intro_pending="general", intro_chips=chips)
+        await memory.update_profile(session_id, **{NAME_DUE: True})
     if changes:
         await memory.update_conversation_state(session_id, conversation_id, **changes)
     return invitation

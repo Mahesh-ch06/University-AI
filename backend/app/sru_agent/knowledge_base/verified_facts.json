@@ -813,14 +813,14 @@
       "fact_id": "fact.campus.sports",
       "category": "campus_life",
       "academic_year": "2027-28",
-      "statement": "The facilities include a wide range of indoor and outdoor sports such as Cricket, Football, Basketball, Volleyball, Tennis, Badminton, Kho-Kho, Kabaddi, Throwball, Table Tennis, Chess and Carrom. The sports area, with the indoor sports and the gym, is beside Block 3. The badminton court is beside the SRiX Block.",
-      "source": "SRU owner update, 22 Dec 2026 (sports list and Block 3); SRU handbook 01_campus_life_and_facilities.md",
+      "statement": "The facilities include a wide range of indoor and outdoor sports such as Cricket, Football, Basketball, Volleyball, Tennis, Badminton, Kho-Kho, Kabaddi, Throwball, Table Tennis, Chess and Carrom, and there is a running track. The sports area, with all of these, is beside Block 3. The gym is beside Block 1.",
+      "source": "SRU owner update, 22 Dec 2026 (sports list) and 23 Dec 2026 (gym beside Block 1, all other sports beside Block 3)",
       "verification_status": "verified",
       "valid_from": "2026-12-22",
       "valid_until": "2027-10-31",
-      "last_audited": "2026-12-22",
+      "last_audited": "2026-12-23",
       "metadata": {
-        "short": "SRU has indoor and outdoor sports, from cricket, football, badminton and kabaddi to table tennis, chess and carrom. The sports area is beside **Block 3**.",
+        "short": "SRU has indoor and outdoor sports, from cricket, football, badminton and kabaddi to table tennis, chess and carrom, beside **Block 3**. The gym is beside **Block 1**.",
         "aspect": "campus",
         "priority": 3,
         "tags": [
@@ -841,11 +841,13 @@
           "table tennis",
           "chess",
           "carrom",
+          "running",
           "block 3",
+          "block 1",
           "indoor sports",
           "outdoor sports"
         ],
-        "overview": "Students play cricket, football, badminton, kabaddi, table tennis and more. The sports area is beside Block 3.",
+        "overview": "Students play cricket, football, badminton, kabaddi, table tennis and more beside Block 3. The gym is beside Block 1.",
         "sports": [
           "Cricket",
           "Football",
@@ -876,7 +878,8 @@
           "Kabaddi",
           "Throwball"
         ],
-        "location": "beside Block 3"
+        "location": "beside Block 3",
+        "gym_location": "beside Block 1"
       }
     },
     {

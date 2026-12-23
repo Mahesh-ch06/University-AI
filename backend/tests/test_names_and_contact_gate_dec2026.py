@@ -244,3 +244,16 @@ def test_a_request_made_before_the_gate_is_carried_out_after_it(monkeypatch):
 ])
 def test_eee_is_the_programme_only_in_programme_context(message, expected):
     assert fees.find_program(message) == expected
+
+
+@pytest.mark.parametrize("name", [
+    "Krthk", "Srnth", "Aaadhya", "Lakshmmi", "Priyyya", "Adi", "Om", "Sri", "Jyothi", "Kshitij", "Hrushikesh", "Bhukya", "Khan", "Lucky",
+    "Joy", "Prem", "An", "Li", "Ng", "PV Sindhu", "K S Rao", "D'Souza", "Sai-Teja", "Mohammed Abdul Rahman", "రవి", "प्रिया"])
+def test_a_real_name_is_never_locked_out(name):
+    """The chat waits for a name (SRU, 23 Dec 2026), so refusing a real one would shut the student out."""
+    assert names.storable(name), name
+
+
+@pytest.mark.parametrize("raw", ["asdf", "qwrtp", "lafkjkjfdknafk", "sdfsdf", "jkhkjh", "bcdfg", "aaaa", "123", "no name", "skip", "later", "Not now", "CSE"])
+def test_noise_is_still_not_a_name(raw):
+    assert not names.storable(raw), raw

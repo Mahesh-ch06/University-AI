@@ -26,7 +26,7 @@ BARE = "Official university records do not explicitly specify this information. 
 async def test_answers_all_of_the_question_without_generation(chat, message, required):
     reply = await chat(message)
     assert all(word in reply["answer"] for word in required)
-    unresolved = required[0] in {"current", "non-vegetarian", "Sruniv", "overnight", "English"}
+    unresolved = required[0] in {"Sruniv", "overnight"}
     assert chat.model.calls == 0
     assert [c["type"] for c in reply["cards"]] == (["counsellor_update"] if unresolved else [])
 

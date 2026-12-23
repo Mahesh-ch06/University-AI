@@ -6,6 +6,7 @@ import pytest
 from app.services import app_settings
 from app.sru_agent import agent, fact_service, focused_answers, memory, placement_answers, tools
 from app.sru_agent import university_overview as overview
+from .journeys import answers_the_name_question
 from .test_v417_model_first import Recorder, _ApiError, _text
 
 REFERRAL = "I don't know. Please contact the Admissions Office."
@@ -70,7 +71,7 @@ def test_specific_scopes_never_get_a_broad_overview(question):
     ("What are the mess timings?", "Breakfast 7:30"),
     ("Where can I eat on campus?", "8:30 AM to 6:00 PM"),
     ("What are the class timings at SRU?", "Monday to Friday"),
-    ("Can I play badminton on campus?", "SRiX Block"), ("Where is the gym?", "Block 3"),
+    ("Can I play badminton on campus?", "beside Block 3"), ("Where is the gym?", "beside Block 1"),
     ("Does SRU have tennis?", "tennis"), ("Can I play cricket?", "outdoor"),
     ("Is the campus safe for girls?", "CCTV"), ("What time does the gym open?", "can’t confirm"),
     ("Do you have a swimming pool?", "can’t confirm"),
@@ -85,7 +86,7 @@ def test_follow_up_and_missing_evidence(monkeypatch):
     def ask(q):
         return focused_answers.read(q, [{"role": "user", "text": "Is there a gym on campus?"}], source="typed")
 
-    assert "Block 3" in ask("Where is it?").text
+    assert "Block 1" in ask("Where is it?").text
     assert not focused_answers._campus_basics("where is it?", "gym or hostel?")
     assert not ask("What is the gym fee?")
     assert not ask("What about hostel?")
@@ -112,7 +113,8 @@ def test_reported_headline_never_becomes_a_branch_or_batch_result(monkeypatch):
 
 
 async def turn(q, client, source="typed", sid=None):
-    events = [e async for e in agent.run_agent(q, sid or uuid4().hex, "choice", client=client,
+    sid = sid or uuid4().hex
+    events = [e async for e in agent.run_agent(q, sid, "choice", client=client,
                                                source=source, require_contact_details=True)]
     done = events[-1]
     # an approved "why SRU" answer carries no visible source (docs/116); every other answer here must
@@ -120,6 +122,7 @@ async def turn(q, client, source="typed", sid=None):
     assert "".join(e["delta"] for e in events if e["type"] == "token") == done["answer"]
     assert not any(t.get("is_action") for t in done.get("tools_used", []))
     assert all(c["type"] != "contact_details_form" for c in done["cards"])
+    await answers_the_name_question(done, sid)
     return done
 
 
@@ -275,9 +278,9 @@ async def test_campus_reply_survives_provider_errors(monkeypatch, code):
     "Visit the indoor gym and badminton courts located beside the SRiX Block on campus.",
     "The campus badminton court is behind Block-1.",
     "The campus gym is by SRiX and the badminton court is behind Block 1.",
-    "The gym is behind Block-1.",                         # the old handbook line; SRU, 22 Dec 2026: beside Block 3
+    "The gym is beside Block 3.",                         # SRU, 23 Dec 2026: the gym is beside Block 1, all other sports beside Block 3
     "The sports area is beside the first block.",
-    "The badminton court is beside Block 3.",
+    "The badminton court is beside the SRiX Block.",
 ])
 def test_campus_rejects_rounded_club_count_and_swapped_locations(draft):
     assert overview.needs_recovery(draft, overview.prepare("Campus life", {}, []))
@@ -286,7 +289,7 @@ def test_campus_rejects_rounded_club_count_and_swapped_locations(draft):
 def test_campus_accepts_distinct_venues_and_genuine_lower_bounds():
     plan = overview.prepare("Campus life", {}, [])
     text = ("Explore 39 student clubs and 50+ events on the 170+ acre campus. "
-            "Try the gym beside Block 3 and the badminton court beside the SRiX Block.")
+            "Try the gym beside Block 1 and the badminton court beside Block 3.")
     assert not overview.needs_recovery(text, plan)
 
 

@@ -2627,6 +2627,16 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                     yield out
             return
         turn_key = kwargs.pop("turn_key", None)
+        if kwargs.get("require_contact_details") and await _name_comes_first(message, session_id, conversation_id, **kwargs):
+            _TURN_TELEMETRY_RECORDED.set(False)
+            _TURN_STARTED.set(started_at)
+            text, native = wording.line("name_first")
+            asks = kwargs.get("contact_action") is None           # their question is answered as soon as the name is there
+            card = {**details_forms.contact_form_card(reason="introduction"), **({"held": True} if asks else {})}
+            async for ev in _say(text, message, session_id, conversation_id, plain=True, localised=native, cards=[card],
+                                 resume=False, telemetry={"detected_intent": "NAME_FIRST", "response_mode": "deterministic"}):
+                yield await _localized_done(ev, turn_lang, translate) if ev.get("type") == "done" else ev
+            return
         if not kwargs.get("form") and not kwargs.get("contact_action") and why_sru.asks(message):
             async for ev in _approved_reply(message, session_id, conversation_id, turn_key=turn_key, **kwargs):
                 yield ev          # not through the welcome-back line, the chips or the invitation below
@@ -2711,7 +2721,7 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                                          if not re.search(r"counsell?or|callback|call me", c, re.I)
                                          and (ev["_choices"] or c == fee_journey.RESUME or suggestion_policy.subject_words(c) & about)]
                 if fee_lock["active"] and not failed:
-                    # The one optional name question, on its own line under an answer that is already complete.
+                    # The one name question, on its own line under an answer that is already complete.
                     invitation = await interaction.settle(
                         ev, act, original, session_id, conv, resumed=fee_lock.get("resumed_question"),
                         held_back=bool(update or guided_card or blocked or _TURN_GAP.get() or (view and view.temporary)
@@ -2791,6 +2801,22 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
         _FEE_LOCK.set(None)
         llm_loop.turn_usage.set(None)
         log.info("turn_usage elapsed_ms=%.1f counts=%s", (time.perf_counter() - started_at) * 1000, usage)
+
+
+async def _name_comes_first(message: str, session_id: str, conversation_id, *, source=None, contact_action=None, form=None,
+                            reply_context=None, **_unused) -> bool:
+    """The name was asked for and this message does not bring it: nothing else is answered until it does. The page keeps
+    everything else closed; this is the same rule for an older page, a second tab or a new chat. A student in distress is
+    always answered."""
+    profile, state = await asyncio.gather(
+        memory.get_profile(session_id), memory.get_conversation_state(session_id, conversation_id))
+    if not interaction.name_is_due(state, profile) or contact_action == "name_saved":
+        return False
+    if source == "button" or form or contact_action:
+        return True
+    if (verdict := conduct.classify(message)) is not None and verdict.kind == "crisis":
+        return False
+    return not (interaction.brings_a_name(message) or _after_introduction(message))
 
 
 async def _approved_reply(message: str, session_id: str, conversation_id, *, source=None, turn_id=None,
@@ -3284,14 +3310,14 @@ async def _run_turn(
         lock["turn"] = act
     if require_contact_details:
         lock["on"] = details_forms.contact_required(profile)
-        intro = conv_state.get("intro_pending")
+        intro = conv_state.get("intro_pending") or interaction.name_is_due(conv_state, profile)
         name_reply = None
         if intro and source != "button" and not form and not reply_context and not contact_action:
             name_reply = interaction.name_given(as_typed, answers_step=bool(_answers_open_step(message, conv_state)))
         if source != "button" and not (form or reply_context or contact_action or name_reply or conv_state.get("pending_action")
                                        or conv_state.get("confirm_lead") or conv_state.get("gate_pending")):
             name_reply = interaction.introduces(as_typed)
-        if contact_action in ("name_saved", "name_skipped") or name_reply or intro and interaction.not_now(as_typed):
+        if contact_action == "name_saved" or name_reply:
             if name_reply and (not intro or not profile.get("name")):
                 profile = await memory.update_profile(session_id, name=name_reply)
             if contact_action == "name_saved" and not profile.get("name"):
@@ -3300,20 +3326,21 @@ async def _run_turn(
                                      cards=[details_forms.contact_form_card(reason="introduction")]):
                     yield ev
                 return
-            await memory.update_conversation_state(session_id, conversation_id, intro_pending=None)
+            again = conv_state.get("intro_chips") or []
+            await memory.update_conversation_state(session_id, conversation_id, intro_pending=None, intro_chips=None)
             conv_state["intro_pending"] = None
-            first = "" if contact_action == "name_skipped" else _first_name(profile.get("name"))
+            first = _first_name(profile.get("name"))
             waiting = await _step_again(profile, conv_state, session_id, conversation_id)
-            greeting, native = wording.line("met" if first else "skipped", english=bool(waiting),
+            greeting, native = wording.line("met" if first else "met_quietly", english=bool(waiting),
                                             **({"name": first} if first else {}))
-            step, cards, chips = waiting or ("", [], [])
+            step, cards, chips = waiting or (wording.line("what_next")[0], [], again)
             async for ev in _say(f"{greeting}\n\n{step}".strip(), message, session_id, conversation_id, profile=profile,
                                  plain=True, cards=cards, suggestions=chips, exact_chips=True, resume=False,
                                  localised=native and not waiting):
                 yield ev
             return
         if intro:
-            # A new question or the next academic answer dismisses the one-time invitation.
+            # The name is there already (saved by the form while this message was on its way).
             await memory.update_conversation_state(session_id, conversation_id, intro_pending=None)
             conv_state["intro_pending"] = None
 

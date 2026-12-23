@@ -81,6 +81,7 @@ _FALSE_PROMISE = re.compile(
 _GENERIC = re.compile(
     r"\b(?:i|we) (?:still )?(?:can['’]t|cannot|couldn['’]t) (?:verify|confirm) "
     r"(?:that detail|this detail|this information|that information|this|it)(?: yet)?\.", re.I)
+_ABOUT_A_CALL = re.compile(r"\bcall\s?back\b|\bcounsell?or update\b", re.I)
 _EXCLUDE = re.compile(
     r"\b(?:don['’]t|do not|never|no) (?:want (?:a )?|need (?:a )?)?(?:call|callback|contact|updates?|counsell?or)"
     r"\b|\b(?:my password|my otp|reset my|cancel (?:the |my )?(?:callback|request))\b", re.I)
@@ -171,12 +172,14 @@ def _card(offer: dict, profile: dict, *, review: bool = False) -> dict:
             "phone_last4": phone[-4:] if phone else None}
 
 
-async def _issue(session: str, conv, state: dict, profile: dict, **offer) -> dict:
-    """Keep one offer for this chat, bound to the question, the contact and the applicant as they are now."""
+async def _issue(session: str, conv, state: dict, profile: dict, *, silent: bool = False, **offer) -> dict:
+    """Keep one offer for this chat, bound to the question, the contact and the applicant as they are now.
+    silent: nothing is shown. The question is only kept for a student who then asks for a call themselves."""
     offer = {"id": uuid4().hex, **{k: v for k, v in offer.items() if v}}
     offer["seal"] = _seal(offer["id"], _contact(profile)[1], state.get("active_applicant"))
     offer["until"] = int(time.time()) + OFFER_SECONDS
-    await memory.update_conversation_state(session, conv, update_offer=offer, declined_offer=None)
+    kept, gone = ("declined_offer", "update_offer") if silent else ("update_offer", "declined_offer")
+    await memory.update_conversation_state(session, conv, **{kept: offer, gone: None})
     return offer
 
 
@@ -261,6 +264,7 @@ async def direct_offer(message: str, session: str, conv, state: dict, profile: d
 async def offer_for(done: dict, question: str, session: str, conv, *, unresolved: bool | str = False,
                     requested: bool = False) -> dict | None:
     """The optional counsellor check under an answer that left something open, or None.
+    An everyday detail (food, laundry, the gym) brings no offer of its own: followup_topics.EVERYDAY.
 
     unresolved: the reply left a detail open. As text, it is that detail as one complete question.
     requested: the student asked for the call themselves, so a recent "Not now" does not hold it back.
@@ -301,18 +305,21 @@ async def offer_for(done: dict, question: str, session: str, conv, *, unresolved
         question = f"{prior[:390]} — {question[:105]}"
     detail = unresolved if isinstance(unresolved, str) else complete_question(question, answer)
     topic = followup_topics.classify(detail or question, None if detail else state.get("active_topic"), answer)
+    short = len(asked.split()) <= 6
+    if topic == followup_topics.OTHER and short and (said := followup_topics.classify(answer)) in followup_topics.EVERYDAY:
+        topic = said                                   # "How do I join it?" is about the club the answer names
     done["_gap_topic"], done["_offer_shown"] = topic, False
     if not requested and (quiet or profile.get("no_calls")):
         return None
-    short = len(asked.split()) <= 6
     turn = language_turn.current()
+    silent = topic in followup_topics.EVERYDAY and not requested and not _ABOUT_A_CALL.search(question)
     offer = await _issue(
-        session, conv, state, profile, question=asked if detail else question, detail=detail, topic=topic, requested=requested,
+        session, conv, state, profile, silent=silent, question=asked if detail else question, detail=detail, topic=topic, requested=requested,
         # the question as the student should check it: the complete one, or their own words in their own language
         shown=detail if detail and (turn is None or turn.is_english or len(asked.split()) < 3) else None,
         context=await _said_before(session, conv, asked) if short else None)
-    done["_offer_shown"] = True
-    return _card(offer, profile)
+    done["_offer_shown"] = not silent
+    return None if silent else _card(offer, profile)
 
 
 async def _said_before(session: str, conv, asked: str) -> str | None:

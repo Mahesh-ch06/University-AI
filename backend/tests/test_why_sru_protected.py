@@ -189,6 +189,7 @@ async def test_an_older_offer_cannot_be_accepted_after_it():
     from app.sru_agent import memory
     chat = Chat()
     await chat.say("How big is the campus?")
+    await chat.give(name="Asha")
     await memory.update_conversation_state(chat.session, chat.conversation, offer="fee_chart", campus_offer="clubs",
                                            intro_pending="general")
     alone(await chat.say("Why SRU?"))

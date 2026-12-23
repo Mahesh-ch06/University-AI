@@ -432,18 +432,17 @@ def _figures(body: str) -> set[tuple[str, str]]:
 _APPROXIMATE_CLUBS = re.compile(
     r"\b(?:(?:over|more than|at least|around|about|nearly)\s+\d+|\d+\s*(?:\+|plus))"
     r"\s+(?:student(?:-run)?\s+)?clubs?\b", re.I)
-# Do not let two facilities share a location, and never place the gym or sports area at Block 1 (the old handbook
-# line; SRU, 22 Dec 2026: the sports area is beside Block 3). A correct location between them ends the match, so
-# "gym beside Block 3 and badminton beside SRiX" stays valid.
-_GYM = r"\b(?:gym(?:nasium)?s?|sports\s+(?:area|complex|facilities))\b"
-_COURT = r"\bbadminton(?:\s+courts?)?\b"
+# SRU, 23 Dec 2026: the gym is beside Block 1 and every other sport beside Block 3. Older texts mix them up. A correct
+# location between two facilities ends the match, so "gym beside Block 1 and badminton beside Block 3" stays valid.
+_GYM = r"\bgym(?:nasium)?s?\b"
+_COURT = r"\b(?:badminton(?:\s+courts?)?|sports\s+(?:area|complex|facilities))\b"
 _BLOCK_ONE = r"\b(?:block[- ]?(?:1|i|one)|first\s+block)\b"
 _BLOCK_THREE = r"\bblock[- ]?(?:3|iii|three)\b"
 _SRIX = r"\bsrix\b"
 _LOCATION = r"\s+(?:is |are )?(?:located )?(?:beside|by|near|behind|at|in|next to)\s+(?:the )?"
 _WRONG_VENUE = re.compile(
-    rf"(?:{_GYM}(?:\s+(?:and|&)\s+(?:the )?{_COURT})?{_LOCATION}(?:{_SRIX}|{_BLOCK_ONE})"
-    rf"|{_COURT}(?:\s+(?:and|&)\s+(?:the )?{_GYM})?{_LOCATION}(?:{_BLOCK_ONE}|{_BLOCK_THREE}))", re.I)
+    rf"(?:{_GYM}(?:\s+(?:and|&)\s+(?:the )?{_COURT})?{_LOCATION}(?:{_SRIX}|{_BLOCK_THREE}|{_COURT})"
+    rf"|{_COURT}(?:\s+(?:and|&)\s+(?:the )?{_GYM})?{_LOCATION}(?:{_SRIX}|{_BLOCK_ONE}))", re.I)
 
 
 def needs_recovery(text: str, overview: Overview) -> bool:

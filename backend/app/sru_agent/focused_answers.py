@@ -764,7 +764,7 @@ def _campus_basics(text: str, previous: str, *, typed: bool = True) -> Reply | N
             r"(?:sports|games)(?: facilities)?(?: are (?:available|there)| can i play)?", q) \
             and (facilities := campus_facts.sports_sentence()):
         return Reply(facilities, (campus_facts.SPORTS_SOURCE,) + campus,
-                     chips=("Where is the gym?", "Where is the badminton court?"))
+                     chips=("Annual Sports Day", "Sports clubs"))
     if re.fullmatch(r"(?:what (?:are|is) (?:the )?)?(?:hostel )?(?:mess|meal|dining) (?:timings?|hours)", q):
         meals = quick_facts._lines(_ACTIVITIES, "Mess timings:")
         if len(meals) == 1:
@@ -820,20 +820,22 @@ def _campus_basics(text: str, previous: str, *, typed: bool = True) -> Reply | N
         r"|(?:and |but )?(?:what about|only|just)|tell me (?:only |just )?about|i(?: only| just)? (?:want|need|mean|meant)"
         r"(?: only| just)?(?: to know(?: about)?)?) )?"
         r"(?:a |an |the )?(?:campus )?(gym|gymnasium|badminton|cricket|football|basketball|volleyball|kabaddi|"
-        r"table tennis|chess|carrom|tennis|kho[ -]?kho|throw ?ball)(?: (?:court|ground|facilities))?(?: available)?", q)
+        r"table tennis|chess|carroms?|tennis|kho[ -]?kho|throw ?ball|running track|track)(?: (?:court|ground|facilities))?(?: available)?", q)
     if sport:
         name = sport[1].replace("gymnasium", "gym")
-        name = re.sub(r"kho[ -]?kho", "kho-kho", re.sub(r"throw ?ball", "throwball", name))
+        name = re.sub(r"kho[ -]?kho", "kho-kho", re.sub(r"throw ?ball", "throwball", name)).replace("carroms", "carrom")
         lines = quick_facts._lines(_CAMPUS, "**Indoor Facilities**", "**Outdoor Facilities**")
-        if name == "badminton" and any("badminton court beside SRiX Block" in line for line in lines):
-            return Reply("The **badminton court** is beside the **SRiX Block**.", campus)
-        if name == "gym" and (where := campus_facts.location()):
-            return Reply(f"The campus **gym** is in the sports area **{where}**.", (campus_facts.SPORTS_SOURCE,))
-        if q.startswith("where"):
-            return None
+        where, listed = campus_facts.location(), (campus_facts.SPORTS_SOURCE,)
+        if name == "gym" and (gym := campus_facts.gym_location()):
+            return Reply(f"The campus **gym** is **{gym}**." if q.startswith("where") else f"Yes, SRU has a **gym**. It is **{gym}**.", listed)
+        if name.endswith("track") and where:
+            return Reply(f"The **running track** is in the sports area **{where}**.", listed)
+        if q.startswith("where"):                               # SRU, 23 Dec 2026: every sport but the gym is there
+            known = name in {n.lower() for n in campus_facts.sports()}
+            return Reply(f"You can play **{name}** in the sports area **{where}**.", listed) if known and where else None
         for kind, names in (("indoor", campus_facts.indoor()), ("outdoor", campus_facts.outdoor())):
             if name in {n.lower() for n in names}:              # SRU's list of 22 Dec 2026
-                return Reply(f"Yes, SRU has {kind} facilities for **{name}**.", (campus_facts.SPORTS_SOURCE,))
+                return Reply(f"Yes, SRU has {kind} facilities for **{name}**" + (f", **{where}**." if where else "."), listed)
         for line in lines:
             if re.search(rf"\b{re.escape(name)}s?\b", line, re.I) and name != "tennis":
                 kind = "indoor" if "**Indoor Facilities**" in line else "outdoor"

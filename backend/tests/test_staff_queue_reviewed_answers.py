@@ -43,7 +43,8 @@ async def request_(public_chat, staff):  # noqa: F811
     """A student asked about Sunday's canteen menu and confirmed the call."""
     number = phone()
     chat = Chat()
-    await chat.confirm((await chat.say(SUNDAY)).offer, name="Asha Verma", number=number)
+    await chat.say(SUNDAY)
+    await chat.confirm((await chat.say("Call me back")).offer, name="Asha Verma", number=number)
     async with async_session_factory() as db:
         task = await db.scalar(select(FollowUp).join(Lead).where(Lead.phone.like(f"%{number}")))
     yield task, number

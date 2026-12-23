@@ -320,8 +320,8 @@ def _research(q: str, area: str) -> Guide | None:
 
 def _campus(q: str, state: dict) -> Guide | None:
     if re.fullmatch(r"(?:campus )?sports(?: and (?:fitness|firness))?(?: facilities)?", q) \
-            and (facilities := campus_facts.sports_sentence()):   # SRU's list and the sports area beside Block 3
-        return Guide("campus", Reply(facilities + " For fitness there’s a **gym** and a **400 m running track**. "
+            and (facilities := campus_facts.sports_sentence()):   # SRU's list, and where the sports area and the gym are
+        return Guide("campus", Reply(facilities + " There’s also a **400 m running track**. "
                      "Do you prefer indoor or outdoor activities?",
                      (campus_facts.SPORTS_SOURCE, _CAMPUS), chips=("Indoor sports", "Outdoor sports")))
     if q in {"indoor sports", "outdoor sports"}:

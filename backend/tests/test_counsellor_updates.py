@@ -9,7 +9,7 @@ from app.sru_agent.router import AgentRequest
 from app.schemas.lead import LeadCreate
 from app.models.lead import ProspectiveLead
 
-QUESTION = "Can I taste the hostel food?"
+QUESTION = "What is the median salary for ECE?"
 NEXT = "Request a counsellor update"
 PHONE = "9876543210"
 
@@ -72,10 +72,11 @@ async def test_new_question_after_mobile_capture_replaces_pending_topic(requests
     sid = uuid.uuid4().hex
     await turn(sid, "What minimum CGPA do I need to keep my scholarship in the second year?")
     await memory.update_profile(sid, phone=PHONE)
-    result = await turn(sid, QUESTION)
+    other = "Can parents stay in the campus guest house?"
+    result = await turn(sid, other)
     assert get_card(result)["missing"] == ["name"]
     state = await memory.get_conversation_state(sid, "chat")
-    assert not state.get("gate_pending") and state["update_offer"]["question"] == QUESTION
+    assert not state.get("gate_pending") and state["update_offer"]["question"] == other
     assert not requests
 
 
@@ -271,7 +272,7 @@ async def test_unacknowledged_save_is_retryable(requests, monkeypatch):
 
 
 def test_hostel_question_does_not_assign_a_programme():
-    meta = {"request_type": "callback", "update_questions": [QUESTION]}
+    meta = {"request_type": "callback", "update_questions": ["Can I taste the hostel food?"]}
     assert lead_service.resolve_clean_program(None, meta) == "General enquiry"
     assert lead_service.resolve_clean_program("btech_ece", meta) == "B.Tech ECE"
 

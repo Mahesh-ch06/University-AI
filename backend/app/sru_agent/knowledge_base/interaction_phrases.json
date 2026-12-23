@@ -29,6 +29,27 @@
    "hi-Latn": "Koi baat nahi.",
    "hi": "कोई बात नहीं।"
   },
+  "met_quietly": {
+   "en": "Thank you.",
+   "te-Latn": "Dhanyavaadalu.",
+   "te": "ధన్యవాదాలు.",
+   "hi-Latn": "Dhanyavaad.",
+   "hi": "धन्यवाद।"
+  },
+  "what_next": {
+   "en": "What would you like to know next?",
+   "te-Latn": "Inka emi telusukovali anukuntunnaru?",
+   "te": "ఇంకా ఏమి తెలుసుకోవాలనుకుంటున్నారు?",
+   "hi-Latn": "Aage aap kya jaanna chahenge?",
+   "hi": "आगे आप क्या जानना चाहेंगे?"
+  },
+  "name_first": {
+   "en": "Just your name first, please. A first name is enough, and then we can go on.",
+   "te-Latn": "Mundu mee peru cheppandi. Modati peru chaalu, tarvata munduku veldam.",
+   "te": "ముందు మీ పేరు చెప్పండి. మొదటి పేరు చాలు, తర్వాత ముందుకు వెళ్దాం.",
+   "hi-Latn": "Pehle apna naam bataiye. Sirf pehla naam kaafi hai, phir hum aage badhenge.",
+   "hi": "पहले अपना नाम बताइए। सिर्फ़ पहला नाम काफ़ी है, फिर हम आगे बढ़ेंगे।"
+  },
   "no_name": {
    "en": "Sure, I won’t use your name.",
    "te-Latn": "Sare, mee peru vaadanu.",
@@ -37,11 +58,11 @@
    "hi": "ठीक है, मैं आपका नाम नहीं लूँगा।"
   },
   "name_again": {
-   "en": "I couldn’t read that as a name. You can type it again, or choose **Not now**.",
-   "te-Latn": "Adi peruga ardham kaaledu. Malli type cheyyandi, leda **Not now** enchukondi.",
-   "te": "అది పేరుగా అర్థం కాలేదు. మళ్లీ టైప్ చేయండి, లేదా **Not now** ఎంచుకోండి.",
-   "hi-Latn": "Yeh naam samajh nahi aaya. Dobara type karein, ya **Not now** chunein.",
-   "hi": "यह नाम समझ नहीं आया। दोबारा टाइप करें, या **Not now** चुनें।"
+   "en": "I couldn’t read that as a name. Please type your first name in letters.",
+   "te-Latn": "Adi peruga ardham kaaledu. Dayachesi mee modati peru aksharalatho type cheyyandi.",
+   "te": "అది పేరుగా అర్థం కాలేదు. దయచేసి మీ మొదటి పేరును అక్షరాలతో టైప్ చేయండి.",
+   "hi-Latn": "Yeh naam samajh nahi aaya. Kripya apna pehla naam aksharon mein type karein.",
+   "hi": "यह नाम समझ नहीं आया। कृपया अपना पहला नाम अक्षरों में टाइप करें।"
   },
   "goodbye": {
    "en": [

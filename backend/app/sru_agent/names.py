@@ -8,7 +8,7 @@ through check() first: name extraction in the chat, the contact form (PUT /api/v
 check(raw) -> NameCheck(status, name, reason)
   "ok"         a personal name: letters in any script, spaces, initials, hyphens and apostrophes ("K. Ravi",
                "Sai-Teja", "D'Souza", "రవి", "रवि").
-  "uncertain"  could be a name but may not be ("RCB", "Hero"): kept when the student typed it into a name field or
+  "uncertain"  could be a name but may not be ("RCB", "Krthk", "Aaadhya"): kept when the student typed it into a name field or
                said "my name is ...", never taken from a bare chat message, and never used to greet them.
   "invalid"    not a name: digits or a phone number, markup or script, instructions ("ignore previous..."),
                an assistant or staff identity (ChatGPT, Gemini, Claude, SRU Buddy, admin), placeholders ("test",
@@ -80,6 +80,7 @@ example abc abcd abcde xyz xyzz pqr asdf asdfg asdfgh qwerty qwert zxcv zxcvb hj
 na n a no yes ok okay hmm hmmm hm hi hii hiii hlo hello hey heyy hai namaste nmaste namste namaskaram vanakkam
 sir madam mam maam bro brother sis sister dude boss friend frnd mr mrs ms miss me myself mine i you
 student name full name first name last name haa haan ji avunu sare theek thik okk okkk acha accha achha
+skip later cancel close next continue private secret bye stop hide
 """.split()) | frozenset({"no name", "my name", "your name", "full name", "first name", "last name", "n a"})
 
 _MARKUP = re.compile(r"[<>{}\[\]`$\\|=;]|&#?\w+;|javascript:|data:|\bon\w+\s*=|\bscript\b|\balert\s*\(", re.IGNORECASE)
@@ -114,6 +115,17 @@ def _latin(text: str) -> bool:
     return all(ch.isascii() for ch in text if ch.isalpha())
 
 
+def _odd_spelling(word: str) -> bool:
+    """A short name without its vowels or with a doubled letter: "Krthk", "Aaadhya", "Lakshmmi". The chat waits for a
+    name, so a real one that looks unusual is kept. It starts like a name and isn't a run of neighbouring keys."""
+    w = word.lower()
+    if not (w.isascii() and w.isalpha() and 4 <= len(w) <= 10 and len(set(w)) >= 4):
+        return False
+    keys = ("qwertyuiop", "asdfghjkl", "zxcvbnm")
+    near = sum(any(abs(row.find(a) - row.find(b)) <= 1 for row in keys if a in row and b in row) for a, b in zip(w, w[1:]))
+    return near <= (len(w) - 1) // 3 and len(re.findall(r"[aeiou]", w)) + len(re.findall(r"[rlhmny]", w)) >= 2
+
+
 def _meaningless(word: str) -> bool:
     """Keyboard mashing or a stretched letter: "aaaa", "xxx", "lafkjkjfdknafk", "qwrtp"."""
     w = word.lower().replace(".", "").replace("'", "").replace("-", "")
@@ -133,7 +145,7 @@ def _meaningless(word: str) -> bool:
 
 # Everyday words that are also common given names, so they never make a name a "phrase".
 _ALSO_GIVEN_NAMES = frozenset({"will", "may", "ela", "han", "joy", "hope", "grace", "mark", "bill", "rose", "sunny",
-                               "lucky", "happy", "prince", "raja", "rani"})
+                               "lucky", "happy", "prince", "raja", "rani", "adi"})
 
 
 def _phrase(parts: list[str]) -> bool:
@@ -202,9 +214,9 @@ def check(raw: str | None) -> NameCheck:
         return NameCheck("invalid", None, "not_a_person")
     if _phrase(parts):
         return NameCheck("invalid", None, "phrase")
-    if _latin(text) and any(_meaningless(w) for w in words if len(w.strip(".'-")) > 1):
-        return NameCheck("invalid", None, "meaningless")
     name = " ".join(_title(w) for w in words)
+    if _latin(text) and (odd := [w for w in words if len(w.strip(".'-")) > 1 and _meaningless(w)]):
+        return NameCheck("uncertain", name, "odd_spelling") if all(map(_odd_spelling, odd)) else NameCheck("invalid", None, "meaningless")
     if _latin(text) and len(words) == 1 and words[0].isupper() and 2 <= len(words[0]) <= 4 and \
             not (set(words[0].lower()) & _VOWELS):
         return NameCheck("uncertain", name, "acronym")   # "RCB", "MSD": initials, or a team / nickname

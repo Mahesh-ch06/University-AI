@@ -16,9 +16,9 @@ CLOCK = re.compile(r"\d\s*(?:AM|PM)|\d:\d\d", re.I)
 DISH = "Hyderabadi chicken dum biryani"
 
 
-def _only_the_answer(shown, *, offer=False):
-    """Nothing the student didn't ask for: no form, video, card of another topic, chip, or name question."""
-    kinds = set(shown.types) - ({"counsellor_update"} if offer else set())
+def _only_the_answer(shown):
+    """Nothing the student didn't ask for: no form, call offer, video, card of another topic, chip, or name question."""
+    kinds = set(shown.types)
     assert not kinds, shown
     assert not shown.phone_form and not shown.name_asked
     assert not re.search(r"\b(?:call|counsellor|mobile|phone)\b", shown.text, re.I)
@@ -50,8 +50,7 @@ async def test_FOOD_04_a_listed_dish_is_not_a_daily_promise(public_chat, questio
     shown = await Chat().say(question)
     assert DISH in shown.text and re.search(day, shown.text) and re.search("hasn’t confirmed|confirm cheyyaledu", shown.text)
     assert not HOSTEL.search(shown.text) and not CLOCK.search(shown.text)
-    _only_the_answer(shown, offer=True)
-    assert shown.types == ["counsellor_update"]
+    _only_the_answer(shown)                       # no call is offered for a dish (SRU, 23 Dec 2026)
 
 
 @pytest.mark.parametrize("question", [
@@ -61,7 +60,7 @@ async def test_FOOD_05_canteen_hours_are_not_another_places_hours(public_chat, q
     shown = await Chat().say(question)
     assert "SR University hasn’t confirmed" in shown.text and "canteen counter" in shown.text
     assert not CLOCK.search(shown.text) and not re.search(r"cafeteria|kiosk|midnight|dining", shown.text, re.I)
-    _only_the_answer(shown, offer=True)
+    _only_the_answer(shown)
 
 
 @pytest.mark.parametrize("question, item", [
@@ -71,7 +70,7 @@ async def test_FOOD_06_GATE_08_a_food_price_is_not_a_fee(public_chat, question, 
     shown = await Chat().say(question)
     assert item in shown.text and "price" in shown.text.lower()
     assert not re.search(r"₹|\d", shown.text) and "education" not in shown.text
-    _only_the_answer(shown, offer=True)
+    _only_the_answer(shown)
 
 
 async def test_FOOD_07_the_cafeteria_closing_time(public_chat):
@@ -127,7 +126,7 @@ async def test_SCOPE_04_no_place_named(public_chat):
 
 async def test_SCOPE_05_the_badminton_court(public_chat):
     shown = await Chat().say("Where is the badminton court?")
-    assert "SRiX Block" in shown.text and "Block 3" not in shown.text
+    assert "beside Block 3" in shown.text and "SRiX" not in shown.text and "Block 1" not in shown.text      # SRU, 23 Dec 2026
     _only_the_answer(shown)
 
 
@@ -173,7 +172,7 @@ async def test_LANG_04_a_price_gap_in_hindi(public_chat):
     await _speaks(chat, "hi", "Deva")
     shown = await chat.say("कैंटीन में बिरयानी कितने की है?")
     assert "कीमत" in shown.text and "SR University" in shown.text and not re.search(r"₹|\d", shown.text)
-    _only_the_answer(shown, offer=True)
+    _only_the_answer(shown)
 
 
 async def test_LANG_05_a_chosen_language_holds(public_chat):
@@ -190,7 +189,7 @@ async def test_LANG_06_follow_ups_stay_on_the_same_dish(public_chat):
     assert "price of **biryani**" in price.text
     often = await chat.say("Every day?")
     assert "every day" in often.text and "price" not in often.text
-    _only_the_answer(often, offer=True)
+    _only_the_answer(often)
 
 
 async def test_a_follow_up_survives_not_now_but_not_a_new_topic(public_chat):
@@ -228,7 +227,7 @@ async def test_TALK_11_the_request_gets_narrower(public_chat):
     assert "badminton" in shown.text.lower() and "cricket" in shown.text.lower()
     assert not shown.name_asked and not shown.phone_form and "fee" not in shown.text.lower()
     shown = await chat.say("I only want badminton facilities.")
-    assert "badminton court" in shown.text and "cricket" not in shown.text.lower()
+    assert "badminton" in shown.text and "Block 3" in shown.text and "cricket" not in shown.text.lower()
     assert not shown.phone_form and "fee" not in shown.text.lower() and not re.search("counsellor|call", shown.text, re.I)
 
 
