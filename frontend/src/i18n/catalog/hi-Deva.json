@@ -110,5 +110,17 @@
   "admissions.total": "पहले वर्ष का कुल शुल्क",
   "admissions.totalSem": "पहले वर्ष का कुल शुल्क (सेमेस्टर 1 + 2)",
   "admissions.afterApproval": "मंज़ूरी मिलने पर पहले वर्ष का अनुमानित शुल्क",
-  "admissions.estimate": "मंज़ूरी के बाद प्रति सेमेस्टर अनुमानित शुल्क"
+  "admissions.estimate": "मंज़ूरी के बाद प्रति सेमेस्टर अनुमानित शुल्क",
+  "chat.form_open": "ऊपर नंबर दें, या कुछ भी पूछें",
+  "chat.retry": "फिर कोशिश करें",
+  "chat.unanswered": "आपके पिछले मैसेज का जवाब नहीं मिला।",
+  "contact.saving": "सेव हो रहा है…",
+  "contact.saveNumber": "नंबर सेव करें",
+  "followup.ask": "क्या काउंसलर इसकी जानकारी लेकर आपको कॉल करें?",
+  "followup.review": "भेजने से पहले अपना अनुरोध देख लें",
+  "followup.question": "आपका सवाल",
+  "followup.callOn": "{last4} पर खत्म होने वाले नंबर पर कॉल करें",
+  "followup.change": "दूसरा नंबर दें",
+  "followup.confirm": "अनुरोध भेजें",
+  "followup.none": "कॉल का अनुरोध नहीं भेजा गया।"
 }

@@ -84,6 +84,39 @@ async def list_conversations(
     return summaries
 
 
+async def _detail(conv: Conversation, session_id: str | None) -> ConversationDetail:
+    """The conversation as it is shown again. session_id: the student whose page it is, None for staff."""
+    from app.sru_agent import counsellor_updates
+
+    messages = []
+    for m in conv.messages:
+        meta = m.metadata_ or {}
+        if meta.get("superseded"):
+            continue
+        cards = meta.get("cards", [])
+        if session_id and cards:
+            # A call offer that was declined, sent or has expired must not come back with the page.
+            cards = await counsellor_updates.still_open(session_id, str(conv.id), cards)
+        messages.append(MessageResponse(
+            id=m.id,
+            role=m.role,
+            content=m.content,
+            sources=_parse_sources(m.sources),
+            suggestions=meta.get("suggestions", []),
+            cards=cards,
+            flow=meta.get("flow"),
+            agent=meta.get("agent"),
+            edited=bool(meta.get("edited")),
+            reply_to=meta.get("reply_to"),
+            source=meta.get("source"),
+            action_done=bool(meta.get("action_done")),
+            protected=meta.get("protected"),
+            model=m.model,
+            created_at=m.created_at,
+        ))
+    return ConversationDetail(id=conv.id, title=conv.title, messages=messages, created_at=conv.created_at)
+
+
 async def get_conversation(
     db: AsyncSession, conversation_id: uuid.UUID, session_id: str, is_admin: bool = False
 ) -> ConversationDetail | None:
@@ -101,31 +134,7 @@ async def get_conversation(
     if conv is None:
         return None
 
-    return ConversationDetail(
-        id=conv.id,
-        title=conv.title,
-        messages=[
-            MessageResponse(
-                id=m.id,
-                role=m.role,
-                content=m.content,
-                sources=_parse_sources(m.sources),
-                suggestions=(m.metadata_ or {}).get("suggestions", []),
-                cards=(m.metadata_ or {}).get("cards", []),
-                flow=(m.metadata_ or {}).get("flow"),
-                agent=(m.metadata_ or {}).get("agent"),
-                edited=bool((m.metadata_ or {}).get("edited")),
-                reply_to=(m.metadata_ or {}).get("reply_to"),
-                source=(m.metadata_ or {}).get("source"),
-                action_done=bool((m.metadata_ or {}).get("action_done")),
-                protected=(m.metadata_ or {}).get("protected"),
-                model=m.model,
-                created_at=m.created_at,
-            )
-            for m in conv.messages if not (m.metadata_ or {}).get("superseded")
-        ],
-        created_at=conv.created_at,
-    )
+    return await _detail(conv, None if is_admin else session_id)
 
 
 async def get_shared_conversation(
@@ -149,31 +158,7 @@ async def get_shared_conversation(
     if conv is None:
         return None
 
-    return ConversationDetail(
-        id=conv.id,
-        title=conv.title,
-        messages=[
-            MessageResponse(
-                id=m.id,
-                role=m.role,
-                content=m.content,
-                sources=_parse_sources(m.sources),
-                suggestions=(m.metadata_ or {}).get("suggestions", []),
-                cards=(m.metadata_ or {}).get("cards", []),
-                flow=(m.metadata_ or {}).get("flow"),
-                agent=(m.metadata_ or {}).get("agent"),
-                edited=bool((m.metadata_ or {}).get("edited")),
-                reply_to=(m.metadata_ or {}).get("reply_to"),
-                source=(m.metadata_ or {}).get("source"),
-                action_done=bool((m.metadata_ or {}).get("action_done")),
-                protected=(m.metadata_ or {}).get("protected"),
-                model=m.model,
-                created_at=m.created_at,
-            )
-            for m in conv.messages if not (m.metadata_ or {}).get("superseded")
-        ],
-        created_at=conv.created_at,
-    )
+    return await _detail(conv, session_id)
 
 
 async def get_or_create_conversation(

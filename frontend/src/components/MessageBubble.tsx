@@ -62,14 +62,16 @@ interface Props {
   edited?: boolean;
   /** Application preview (src/config/applicationPreview.ts): "Preview application" under the latest fee card. */
   applyCta?: { done: boolean; onClick: () => void } | null;
+  /** docs/116: an answer approved word for word. Its text is shown exactly, with no card, button or rating under it. */
+  isProtected?: boolean;
 }
 
 function MessageBubble({
   role,
   content,
-  suggestions,
+  suggestions: givenSuggestions,
   suggestionLabels,
-  cards,
+  cards: givenCards,
   flow,
   messageId,
   conversationId,
@@ -86,7 +88,10 @@ function MessageBubble({
   editBlockedReason,
   onEditSubmit,
   edited,
+  isProtected = false,
 }: Props) {
+  const suggestions = isProtected ? undefined : givenSuggestions;
+  const cards = isProtected ? undefined : givenCards;
   const [copied, setCopied] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState("");
@@ -123,7 +128,7 @@ function MessageBubble({
   const visibleContent = role === "assistant"
     ? content.replace(/[ \t]?\[f(?:act)?(?:\.[\w]+)+[ \t]*\|[^[\]\n|]{1,80}\|\s*source:[^[\]\n]{1,450}\](?!\()/gi, "")
     : content;
-  const displayContent = sanitizeHelplineNumbers(
+  const displayContent = isProtected ? content : sanitizeHelplineNumbers(
     obsoleteForm ? "To save a mobile number, say **take my number**." : hasPlacementCard
       ? visibleContent.replace(/!\[.*?\]\(\/placements-three-years\.png\)/g, "").trim()
       : visibleContent
@@ -380,7 +385,7 @@ function MessageBubble({
 
         {/* Action Buttons (Copy + Feedback) - at the very bottom of the whole response.
             Not on the fixed welcome greeting: it is not an answer, so there is nothing to copy or rate. */}
-        {role === "assistant" && messageId !== WELCOME_MESSAGE_ID && content && content.trim().length > 0 && !isStreaming && (
+        {role === "assistant" && !isProtected && messageId !== WELCOME_MESSAGE_ID && content && content.trim().length > 0 && !isStreaming && (
           <div className="message-bottom-bar">
             <div className="minimal-action-bar">
               <button
@@ -464,6 +469,7 @@ const areMessagePropsEqual = (previous: Props, next: Props): boolean =>
   previous.sessionId === next.sessionId &&
   previous.isStreaming === next.isStreaming &&
   previous.isBusy === next.isBusy &&
+  previous.isProtected === next.isProtected &&
   // v4.17.1: a newer fee estimate marks this card outdated: the bubble must re-render to show it
   previous.feeOutdated === next.feeOutdated &&
   // v4.17.1: Reply / Edit state

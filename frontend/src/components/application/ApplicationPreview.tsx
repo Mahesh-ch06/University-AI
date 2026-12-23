@@ -340,7 +340,7 @@ export default function ApplicationPreview({ feeCard, from, onClose, onCompleted
                 <label htmlFor={`${uid}-mobile`}>Mobile number</label>
                 <div className="ap-phone">
                   <span aria-hidden="true">+91</span>
-                  <input {...field("mobile")} type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={14}
+                  <input {...field("mobile")} type="tel" inputMode="tel" autoComplete="tel-national" maxLength={40}
                     value={app.mobile} onChange={(e) => update({ mobile: e.target.value })} />
                 </div>
                 {fieldError("mobile")}

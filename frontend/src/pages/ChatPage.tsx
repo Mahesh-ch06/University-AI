@@ -23,7 +23,8 @@ import { getSessionId, startFreshSession } from "../hooks/useSession";
 import { applicationPreviewEnabled, loadPreviewApplication, offerDismissed, resetApplicationPreview } from "../config/applicationPreview";
 import { applyServerProfile, cleanPhone, forgetStudentDetails, keepContactOnly, readStudentDetails, saveStudentDetails, syncStudentDetails } from "../utils/studentProfile";
 import { deduplicateCards } from "../utils/deduplicateCards";
-import { clearFollowupCooldown, decrementFollowupCooldown, startFollowupCooldown, isFollowupSuppressed } from "../utils/followupCooldown";
+import { forgetDismissedOffer, isOfferDismissed } from "../utils/dismissedOffer";
+import { clearPendingSend, keepPendingSend, unansweredSend } from "../utils/pendingSend";
 import { stripObsoleteFormPrompt } from "../utils/stripFormPrompt";
 import type { AcademicFormPayload } from "../components/Cards";
 import { WELCOME_QUICK_ACTIONS } from "../data/welcomeQuickActions";
@@ -97,7 +98,22 @@ type MessageAction = {
   shownUserMsgId?: string;
   /** the chat as it was before an edit: put back if the server refuses the edit */
   restoreOnRefusal?: MessageData[];
+  /** the key of this send: the same one each time it is tried again (docs/116) */
+  turnKey?: string;
 };
+
+/** A message that got no answer: Retry sends exactly this again, with the same key. */
+type FailedSend = {
+  text: string;
+  form?: AcademicFormPayload;
+  source: "typed" | "button";
+  action: MessageAction;
+  /** the part of the answer that arrived before it was cut off */
+  partialId?: string;
+};
+
+/** Focus is put back in the message box only with a mouse or trackpad: on a phone it would open the keyboard. */
+const finePointer = () => Boolean(window.matchMedia?.("(pointer: fine)").matches);
 
 function postToParentWidget(type: string) {
   try {
@@ -252,6 +268,8 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   const [namePrompt, setNamePrompt] = useState<string | null>(null);
   const [phoneSaved, setPhoneSaved] = useState(false);
   const detailsFormOpen = showInlineLeadForm && leadFormReason !== "introduction";
+  const [failedSend, setFailedSend] = useState<FailedSend | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
   const [pendingQuestion, setPendingQuestion] = useState<string | null>(null);
   const pendingQuestionRef = useRef<string | null>(null);
   const [visibleMessageCount, setVisibleMessageCount] = useState(MESSAGE_RENDER_WINDOW);
@@ -351,7 +369,6 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     pendingQuestionRef.current = null;
     setPendingQuestion(null);
     pendingActionRef.current = {};
-    if (leadFormReason !== "introduction") startFollowupCooldown(undefined, safeSession);
     const fallback = t("chat.form_dismissed");
     setMessages((prev) => {
       if (!prev.length) return prev;
@@ -392,12 +409,11 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   const contactPrompt = showInlineLeadForm ? (
     <ChatLeadForm key={leadFormReason || "contact"} onComplete={handleLeadFormComplete} pendingQuestion={pendingQuestion}
       mode={leadFormReason === "introduction" ? "name" : "contact"} prompt={namePrompt}
-      reason={leadFormReason} onSkip={handleLeadFormSkip} />
+      reason={leadFormReason} onSkip={handleLeadFormSkip} busy={isLoading} />
   ) : phoneSaved ? (
     <div className="chat-lead-form" role="status">Mobile number saved.</div>
   ) : null;
 
-  const [isLoading, setIsLoading] = useState(false);
   const [activeToolStatus, setActiveToolStatus] = useState<string | null>(null);
   const [streamingMsgId, setStreamingMsgId] = useState<string | null>(null);
 
@@ -447,6 +463,31 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   useEffect(() => { isLoadingRef.current = isLoading; }, [isLoading]);
   useEffect(() => { isReplayingRef.current = isReplaying; }, [isReplaying]);
   useEffect(() => { widgetInputRef.current = widgetInput; }, [widgetInput]);
+
+  // The message box is off while Buddy answers, which drops the focus. It is given back when the reply is there.
+  const refocusRef = useRef(false);
+  useEffect(() => {
+    if (isLoading || !refocusRef.current) return;
+    refocusRef.current = false;
+    if (detailsFormOpen || (document.activeElement && document.activeElement !== document.body)) return;
+    (widgetTextareaRef.current || portalTextareaRef.current)?.focus({ preventScroll: true });
+  }, [isLoading, detailsFormOpen]);
+
+  // The page was reloaded (or closed by mistake) while Buddy was answering: the question is shown again with Retry.
+  const showUnanswered = React.useEffectEvent(() => {
+    const lost = inFlightSendRef.current ? null : unansweredSend(messages, sessionIdRef.current, safeSession);
+    if (!lost) return;
+    const shownUserMsgId = `unanswered-${lost.key}`;
+    setMessages((prev) => prev.some((m) => m.id === shownUserMsgId) ? prev : [...prev, {
+      id: shownUserMsgId, role: "user", content: lost.text, created_at: new Date(lost.at).toISOString(),
+      reply_to: lost.replyTo || null }]);
+    setError(uiText("chat.unanswered"));
+    setFailedSend({ text: lost.text, source: lost.source,
+      action: { replyTo: lost.replyTo, turnKey: lost.key, shownUserMsgId } });
+  });
+  useEffect(() => {
+    if (!isRestoringConv) showUnanswered();
+  }, [isRestoringConv]);
 
   // Voice typing (Dec 2026, src/utils/voiceTyping.ts): adds what the student says after the text already in the
   // box, shows the words while they speak, stops on a tap or when they stop talking, in their chat language.
@@ -983,8 +1024,14 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   ) {
     if (inFlightSendRef.current) return;
     setPhoneSaved(false);
-    setShowInlineLeadForm(false);
-    setNamePrompt(null);
+    // The fee step stays open while the student asks something. The reply says whether it is still the open step.
+    const feeStepOpen = !action.contactAction && showInlineLeadForm && (leadFormReason === "fee" || leadFormReason === "scholarship");
+    if (!feeStepOpen) {
+      setShowInlineLeadForm(false);
+      setNamePrompt(null);
+    }
+    refocusRef.current = finePointer() && (Boolean(action.contactAction)
+      || [widgetTextareaRef.current, portalTextareaRef.current].some((box) => box && box === document.activeElement));
     inFlightSendRef.current = true;
     isLoadingRef.current = true;
     const sendToken = {};
@@ -1004,7 +1051,12 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
 
     setIsLoading(true);
     setError(null);
+    setFailedSend(null);
 
+    const turnKey = action.turnKey || crypto.randomUUID();
+    if (!form && !action.contactAction && !action.editOf) {
+      keepPendingSend({ key: turnKey, text, source, session: sessionIdRef.current, replyTo: action.replyTo, at: Date.now() }, safeSession);
+    }
     const userMsgId = crypto.randomUUID();
     const assistantMsgId = crypto.randomUUID();
     setStreamingMsgId(assistantMsgId);
@@ -1124,6 +1176,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
       onDone: (data: ChatResponse) => {
         cancelScheduledRender();
         releaseLock();
+        clearPendingSend(safeSession, turnKey);
         if (stale()) return; // a reply for a conversation the student has left
         setIsLoading(false);
         setActiveToolStatus(null);
@@ -1149,16 +1202,8 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
         }
         const finalCards = deduplicateCards(rawCards).filter(card =>
           !(data.name_invitation && card.type === "campus_links" && !card.campus_links?.requested) &&
-          (card.type !== "counsellor_update" || !isFollowupSuppressed(
-            card.offer_id, card.callback_only || card.requested, safeSession
-          ))
+          (card.type !== "counsellor_update" || !isOfferDismissed(card.offer_id, safeSession))
         );
-
-        // Filter first, then count one finished turn. A failed send, reset,
-        // edit, resumed form or replayed tap does not consume the cooldown.
-        if (!skipAppendUserMsg && !action.editOf && !isReplayingRef.current && !form) {
-          decrementFollowupCooldown(safeSession);
-        }
 
         // v4.17.1 Edit: replay the next earlier button choice if this answer still offers it
         if (replayRef.current.length) {
@@ -1210,6 +1255,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
               cards: finalCards.length ? finalCards : undefined,
               flow: data.flow,
               model: data.model,
+              protected: data.protected,
               created_at: new Date().toISOString(),
             },
           ]);
@@ -1227,6 +1273,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
                   cards: finalCards.length ? finalCards : undefined,
                   flow: data.flow,
                   model: data.model,
+                  protected: data.protected,
                 }
                 : m
             )
@@ -1247,6 +1294,13 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
           handleContactFormRequest(text, source, data.message_id || assistantMsgId, contactCard.reason, contactCard.prompt);
         } else {
           contactResentRef.current = null;
+          if (feeStepOpen && !data.keep_form) {
+            // They moved on: the fee question is kept by the server and resumes only when they ask for it.
+            setShowInlineLeadForm(false);
+            setLeadFormReason(null);
+            pendingQuestionRef.current = null;
+            setPendingQuestion(null);
+          }
         }
       },
       onError: (err) => {
@@ -1285,8 +1339,10 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
         setMessages((prev) =>
           prev.filter((m) => m.id !== assistantMsgId || accumulatedContent.length > 0)
         );
+        setFailedSend({ text, form, source, action: { ...action, turnKey, shownUserMsgId },
+          partialId: accumulatedContent.length > 0 ? assistantMsgId : undefined });
       },
-    }, source, { replyTo: action.replyTo, editOf: action.editOf, contactAction: action.contactAction });
+    }, source, { replyTo: action.replyTo, editOf: action.editOf, contactAction: action.contactAction, turnKey });
 
     if (stale()) {
       cancelFn(); // the chat was replaced before the request even started
@@ -1297,6 +1353,14 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
       return;
     }
     cancelStreamRef.current = cancelFn;
+  }
+
+  /** Retry: the same send with the same key, so a turn the server already finished is shown and never done twice. */
+  function retryFailedSend() {
+    if (!failedSend || inFlightSendRef.current) return;
+    const { text, form, source, action, partialId } = failedSend;
+    if (partialId) setMessages((prev) => prev.filter((m) => m.id !== partialId));
+    void executeSendMessage(text, true, form, source, action);
   }
 
   function handleResetChat() {
@@ -1324,6 +1388,8 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     setMessages([getInitialWelcomeMessage(sessionId + Date.now().toString())]);
     setVisibleMessageCount(MESSAGE_RENDER_WINDOW);
     setError(null);
+    setFailedSend(null);
+    clearPendingSend(safeSession);
     setShowInlineLeadForm(false);
     setPhoneSaved(false);
     setNamePrompt(null);
@@ -1335,14 +1401,14 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     replayRef.current = [];
     setIsReplaying(false);
     resetScroll();
-    clearFollowupCooldown(safeSession);
+    forgetDismissedOffer(safeSession);
   }
 
   // Handle widget input submit
   const handleWidgetSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const input = widgetInput.trim();
-    if (!input || isLoading || detailsFormOpen) return;
+    if (!input || isLoading) return;
     voice.cancel(); // a late voice result must not refill the box after sending
     const replyTo = replyTarget?.id;
     setReplyTarget(null);
@@ -1351,7 +1417,8 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   };
 
   // ---- v4.17.1 Reply and Edit ----------------------------------------------------------------------------
-  const showingCampusLinks = messages.at(-1)?.cards?.some((card) => card?.campus_links);
+  // An approved answer is shown alone: no ad beside it either (docs/116).
+  const hideAds = Boolean(messages.at(-1)?.protected) || messages.at(-1)?.cards?.some((card) => card?.campus_links);
   const messagesById = useMemo(() => new Map(messages.map((m) => [m.id, m])), [messages]);
   const editable = useMemo(() => editableMessage(messages), [messages]);
   const editableId = editable?.id ?? null;
@@ -1436,7 +1503,8 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
         />
       )}
 
-      {leadFormReason !== "introduction" && contactPrompt}
+      {/* kept while a reply is on its way, so nothing typed in it is lost */}
+      {leadFormReason !== "introduction" && contactPrompt && <div hidden={isLoading}>{contactPrompt}</div>}
 
       {isLoading && !messages.some((m) => m.id === streamingMsgId && m.content && m.content.trim().length > 0) && (
         <div className="message-bubble-row assistant sru-thinking-bubble-row">
@@ -1459,8 +1527,11 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
       )}
 
       {error && (
-        <div style={{ color: "#b91c1c", fontSize: "0.82rem", padding: "8px 12px", background: "#fef2f2", border: "1px solid #fecaca", borderRadius: "8px" }}>
-          {error}
+        <div className="sru-chat-error" role="alert">
+          <span>{error}</span>
+          {failedSend && !isLoading && (
+            <button type="button" onClick={retryFailedSend}>{t("chat.retry")}</button>
+          )}
         </div>
       )}
     </>
@@ -1513,6 +1584,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
                   editBlockedReason={msg.id === editableId && editable?.blocked ? EDIT_BLOCKED_AFTER_ACTION : null}
                   onEditSubmit={onEditStable}
                   edited={msg.edited}
+                  isProtected={Boolean(msg.protected)}
                 />
                 {resumeDivider && msg.id === resumeDivider.afterId && (
                   <div className="wb-resume-divider" role="note">{resumeDivider.text}</div>
@@ -1639,7 +1711,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
               conversation keeps as much of the small screen as possible. */}
           <div className={`sru-widget-footer${isTypingOnPhone ? " is-typing" : ""}`}>
             {leadFormReason === "introduction" && contactPrompt}
-            {!showInlineLeadForm && !isTypingOnPhone && !showingCampusLinks && <ChatAdStrip />}
+            {!showInlineLeadForm && !isTypingOnPhone && !hideAds && <ChatAdStrip />}
             {replyTarget && !showInlineLeadForm && (
               <ReplyBar
                 preview={replyTarget.preview}
@@ -1654,7 +1726,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
                 className="sru-widget-textarea"
                 placeholder={
                   detailsFormOpen
-                    ? "Add your number above, or tap Not now"
+                    ? t("chat.form_open")
                     : listening
                       ? t("voice.speak_now")
                       : replyTarget
@@ -1663,7 +1735,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
                 }
                 rows={1}
                 value={widgetInput}
-                disabled={detailsFormOpen || isLoading}
+                disabled={isLoading}
                 aria-label="Ask SRU Buddy"
                 onFocus={handleInputFocus}
                 onBlur={handleInputBlur}
@@ -1681,13 +1753,13 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
               />
 
               {voice.supported && (
-                <VoiceTypingButton listening={listening} disabled={detailsFormOpen || isLoading} onToggle={voice.toggle} />
+                <VoiceTypingButton listening={listening} disabled={isLoading} onToggle={voice.toggle} />
               )}
 
               <button
                 type="submit"
                 className="sru-widget-send-btn"
-                disabled={detailsFormOpen || !widgetInput.trim() || isLoading}
+                disabled={!widgetInput.trim() || isLoading}
                 title="Send Message"
                 aria-label="Send message"
               >
@@ -1922,7 +1994,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
         <div className={`sru-page-composer-wrap${isTypingOnPhone ? " is-typing" : ""}`}>
           <div className="sru-page-composer-col">
             {leadFormReason === "introduction" && contactPrompt}
-            {!showInlineLeadForm && !isTypingOnPhone && !showingCampusLinks && <ChatAdStrip />}
+            {!showInlineLeadForm && !isTypingOnPhone && !hideAds && <ChatAdStrip />}
             {replyTarget && !showInlineLeadForm && (
               <ReplyBar
                 preview={replyTarget.preview}
@@ -1937,7 +2009,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
                 className="sru-page-textarea"
                 placeholder={
                   detailsFormOpen
-                    ? "Add your number above, or tap Not now"
+                    ? t("chat.form_open")
                     : listening
                       ? t("voice.speak_now")
                       : replyTarget
@@ -1946,7 +2018,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
                 }
                 rows={1}
                 value={widgetInput}
-                disabled={detailsFormOpen || isLoading}
+                disabled={isLoading}
                 aria-label="Ask SRU Buddy"
                 onFocus={handleInputFocus}
                 onBlur={handleInputBlur}
@@ -1964,12 +2036,12 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
               />
               <div className="sru-page-composer-actions">
                 {voice.supported && (
-                  <VoiceTypingButton listening={listening} disabled={detailsFormOpen || isLoading} onToggle={voice.toggle} />
+                  <VoiceTypingButton listening={listening} disabled={isLoading} onToggle={voice.toggle} />
                 )}
                 <button
                   type="submit"
                   className="sru-page-send-btn"
-                  disabled={detailsFormOpen || !widgetInput.trim() || isLoading}
+                  disabled={!widgetInput.trim() || isLoading}
                   title="Send message"
                   aria-label="Send message"
                 >

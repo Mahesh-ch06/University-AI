@@ -114,5 +114,17 @@
   "admissions.total": "First-year total",
   "admissions.totalSem": "First-year total (Semester 1 + Semester 2)",
   "admissions.afterApproval": "Estimated first-year total if approved",
-  "admissions.estimate": "Estimated semester payments after approval"
+  "admissions.estimate": "Estimated semester payments after approval",
+  "chat.form_open": "Add your number above, or ask anything",
+  "chat.retry": "Retry",
+  "chat.unanswered": "Your last message wasn’t answered.",
+  "contact.saving": "Saving…",
+  "contact.saveNumber": "Save number",
+  "followup.ask": "Would you like a counsellor to check and call you?",
+  "followup.review": "Check your request before you send it",
+  "followup.question": "Your question",
+  "followup.callOn": "Call me on the number ending in {last4}",
+  "followup.change": "Use a different number",
+  "followup.confirm": "Confirm request",
+  "followup.none": "No call was requested."
 }

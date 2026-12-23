@@ -57,6 +57,10 @@ export interface ChatResponse {
   cards?: any[];
   flow?: any;
   model?: string;
+  /** docs/116: an answer the university approved word for word ("why_sru"). It is shown alone, with nothing added. */
+  protected?: string | null;
+  /** The open mobile number form stays as it is under this reply (the student asked about it). */
+  keep_form?: boolean;
 }
 
 export interface TurnLanguage {
@@ -86,6 +90,8 @@ export interface MessageData {
   edited?: boolean;
   reply_to?: string | null;
   action_done?: boolean;
+  /** docs/116: an approved answer, shown alone, also when the chat is reopened. */
+  protected?: string | null;
 }
 
 /** An agent error with a reason code (e.g. "message_action": a reply / edit the server refused). */
@@ -256,7 +262,9 @@ export function sendMessageStream(
   // offered (its fixed flow runs on the server).
   source: "typed" | "button" = "typed",
   // v4.17.1: the saved message this one replies to, or the latest typed message it replaces (Edit)
-  action: { replyTo?: string; editOf?: string; contactAction?: "name_saved" | "name_skipped" | "phone_saved" | "phone_skipped" } = {}
+  // docs/116 turnKey: the key of this send, the same one each time the same send is tried again
+  action: { replyTo?: string; editOf?: string; turnKey?: string;
+    contactAction?: "name_saved" | "name_skipped" | "phone_saved" | "phone_skipped" } = {}
 ): () => void {
   const controller = new AbortController();
 
@@ -281,6 +289,7 @@ export function sendMessageStream(
             ...(action.contactAction && url.includes("/agent/") ? { contact_action: action.contactAction } : {}),
             ...(action.replyTo && url.includes("/agent/") ? { reply_to: action.replyTo } : {}),
             ...(action.editOf && url.includes("/agent/") ? { edit_of: action.editOf } : {}),
+            ...(action.turnKey && !action.editOf && url.includes("/agent/") ? { turn_key: action.turnKey } : {}),
             // where the student is, for a lead saved in this turn (utils/attribution.ts)
             ...(url.includes("/agent/") && currentAttribution() ? { attribution: currentAttribution() } : {}),
           }),
@@ -404,6 +413,24 @@ export function sendMessageStream(
   })();
 
   return () => controller.abort();
+}
+
+/** "Not now" on a callback offer: kept with the chat, so the offer stays away after a reload and on other pages. */
+export async function declineCallbackOffer(sessionId: string, conversationId: string | null, offerId: string): Promise<void> {
+  if (!conversationId) return;
+  const send = () => fetch(`${API_BASE}/api/v1/agent/callback-offer/decline`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ session_id: sessionId, conversation_id: conversationId, offer_id: offerId }),
+    keepalive: true,   // it still arrives when the student closes the chat right after
+  });
+  try {
+    const res = await send();
+    if (res.status >= 500) await send();
+  } catch {
+    await new Promise((r) => setTimeout(r, 2000));
+    await send().catch(() => undefined);   // the card is hidden here, and an unanswered offer expires by itself
+  }
 }
 
 const CONV_CACHE_TTL_MS = 30_000; // 30 seconds

@@ -50,8 +50,8 @@ async def _log_turn(session_id, conv_id, message, event, started_at, channel=Non
             extra.update(protected=event["protected"], provenance=event.get("_provenance"))
         # The live invitation is separate from the answer. History restores forms from the last turn's cards.
         cards = event.get("cards") or []
-        if invitation := event.get("name_invitation"):
-            cards = [*cards, invitation]
+        if form := event.get("name_invitation") or event.get("_open_form"):
+            cards = [*cards, form]
         await _on_turn_complete(session_id, conv_id, message, event["answer"], event["tools_used"],
                                 cards=cards, suggestions=event.get("suggestions") or [],
                                 started_at=started_at, sources=event.get("sources") or [], **extra)
@@ -436,7 +436,7 @@ async def agent_stream(req: AgentRequest, request: Request = None):
                                          req.channel if req.channel in ("web", "widget") else None)
                     if event["type"] == "done":
                         # what staff count is saved with the message and is not for the page
-                        event = {k: v for k, v in event.items() if k != "_provenance"}
+                        event = {k: v for k, v in event.items() if k not in ("_provenance", "_open_form")}
                         event["user_metadata"] = {k: v for k, v in user_metadata.items() if k not in ("gap_topic", "offer_held")}
                         await memory.keep_sent_turn(req.session_id, turn_key, req.message, conversation_id=conv_id, event=event)
                         if await _client_disconnected(request):

@@ -133,7 +133,7 @@ export default function ScholarshipCalculatorModal(props: Props) {
             {loading ? <p role="status">Checking fee access…</p> : table ? <>
               <label className="calc-input-label" htmlFor="fee-phone">Mobile number for a personalised estimate</label>
               <div className="calc-input-action-row">
-                <input type="tel" className="calc-main-input" id="fee-phone" value={phone} autoComplete="tel" inputMode="numeric" placeholder="10-digit mobile number"
+                <input type="tel" className="calc-main-input" id="fee-phone" value={phone} autoComplete="tel" inputMode="tel" placeholder="10-digit mobile number"
                   onChange={(e) => { setPhone(e.target.value); setOptIn(false); }} />
                 <button className="calc-submit-btn" type="submit">View calculator</button>
               </div>
@@ -315,12 +315,12 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
   const handleRequestCallback = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanName = studentName.trim();
-    const cleanPhone = studentPhone.replace(/\D/g, "").replace(/^(?:91|0)(?=[6-9]\d{9}$)/, "");
+    const number = cleanPhone(studentPhone);
     if (cleanName.length < 2) {
       setCallbackError("Please enter student name.");
       return;
     }
-    if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+    if (!number) {
       setCallbackError("Please enter a valid 10-digit mobile number.");
       return;
     }
@@ -334,11 +334,11 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
     setSendingCallback(true);
     setCallbackError(null);
     try {
-      await saveStudentDetails(getSessionId(), { name: cleanName, phone: cleanPhone }, true, { requireConfirmation: true });
+      await saveStudentDetails(getSessionId(), { name: cleanName, phone: number }, true, { requireConfirmation: true });
       const activeConv = safeSession.getItem("sru_active_conv_id");
       const receipt = await createLead({
         name: cleanName,
-        phone: cleanPhone,
+        phone: number,
         program_interest: selectedName,
         score: parsed.display || "Direct Inquiry",
         exam_type: exam.label,
@@ -857,16 +857,15 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
                         type="tel"
                         className="calc-input"
                         placeholder="e.g. 9876543210"
-                        inputMode="numeric"
+                        inputMode="tel"
                         autoComplete="tel"
                         value={studentPhone}
                         onChange={(e) => {
-                          const digits = e.target.value.replace(/\D/g, "").slice(0, 10);
-                          setStudentPhone(digits);
+                          setStudentPhone(e.target.value);
                           setConsentAgreed(false);
                           if (callbackError) setCallbackError(null);
                         }}
-                        maxLength={10}
+                        maxLength={40}
                       />
                     </div>}
                   </div>

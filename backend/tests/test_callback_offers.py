@@ -404,3 +404,36 @@ async def test_the_page_never_gets_staff_fields(number):
     async with async_session_factory() as db:
         rows = list(await db.scalars(select(Message).where(Message.conversation_id == UUID(chat.conversation))))
     assert all(number not in (row.content or "") for row in rows)
+
+
+# ---- the chat is opened again (CALL-02, CALL-05, UX-07) ----------------------------------------------------------------
+
+def offers_in(messages) -> list[dict]:
+    return [c for m in messages for c in m.cards or [] if c.get("type") == "counsellor_update"]
+
+
+async def test_an_open_offer_is_still_there_after_a_reload(number):
+    chat = Chat()
+    offer = (await chat.say(SUNDAY)).offer
+    assert [c["offer_id"] for c in offers_in(await chat.reopened())] == [offer["offer_id"]]
+
+
+async def test_a_declined_offer_does_not_come_back_with_the_page(number):
+    chat = Chat()
+    await chat.dismiss((await chat.say(SUNDAY)).offer)
+    assert offers_in(await chat.reopened()) == []
+
+
+async def test_only_the_newest_offer_comes_back_with_the_page(number):
+    chat = Chat()
+    await chat.say(SUNDAY)
+    second = (await chat.say("Request a call about the hostel mess menu on Diwali")).offer
+    assert [c["offer_id"] for c in offers_in(await chat.reopened())] == [second["offer_id"]]
+
+
+async def test_a_sent_request_is_not_offered_again_with_the_page(number):
+    chat = Chat()
+    offer = (await chat.say(SUNDAY)).offer
+    sent = await chat.confirm(offer, name="Ananya Rao", number=number)
+    assert "is with" in sent.text
+    assert offers_in(await chat.reopened()) == []

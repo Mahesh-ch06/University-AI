@@ -110,5 +110,17 @@
   "admissions.total": "మొదటి సంవత్సరం మొత్తం ఫీజు",
   "admissions.totalSem": "మొదటి సంవత్సరం మొత్తం ఫీజు (సెమిస్టర్ 1 + 2)",
   "admissions.afterApproval": "ఆమోదం లభిస్తే మొదటి సంవత్సరం అంచనా ఫీజు",
-  "admissions.estimate": "ఆమోదం తర్వాత సెమిస్టర్ వారీగా అంచనా ఫీజు"
+  "admissions.estimate": "ఆమోదం తర్వాత సెమిస్టర్ వారీగా అంచనా ఫీజు",
+  "chat.form_open": "పైన నంబర్ ఇవ్వండి, లేదా ఏదైనా అడగండి",
+  "chat.retry": "మళ్లీ ప్రయత్నించండి",
+  "chat.unanswered": "మీ చివరి మెసేజ్‌కు సమాధానం రాలేదు.",
+  "contact.saving": "సేవ్ అవుతోంది…",
+  "contact.saveNumber": "నంబర్ సేవ్ చేయండి",
+  "followup.ask": "కౌన్సెలర్ దీన్ని కనుక్కుని మీకు కాల్ చేయాలా?",
+  "followup.review": "పంపే ముందు మీ అభ్యర్థనను చూసుకోండి",
+  "followup.question": "మీ ప్రశ్న",
+  "followup.callOn": "చివర్లో {last4} ఉన్న నంబర్‌కు కాల్ చేయండి",
+  "followup.change": "వేరే నంబర్ ఇవ్వండి",
+  "followup.confirm": "అభ్యర్థన పంపండి",
+  "followup.none": "కాల్ అభ్యర్థన పంపలేదు."
 }

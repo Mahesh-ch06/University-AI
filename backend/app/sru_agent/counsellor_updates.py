@@ -302,6 +302,17 @@ async def review(session: str, conv) -> dict | None:
     return _card(offer, await memory.get_profile(session), review=True) if _live(offer) else None
 
 
+async def still_open(session: str, conv, cards: list[dict]) -> list[dict]:
+    """The cards of a saved message, for a chat that is opened again: an offer that was declined, sent or replaced, or
+    that has expired, is left out, and an open one shows the details as they are now."""
+    if not any(c.get("type") == CARD for c in cards if isinstance(c, dict)):
+        return cards
+    offer = (await memory.get_conversation_state(session, conv)).get("update_offer") or {}
+    current = _card(offer, await memory.get_profile(session)) if _live(offer) else {}
+    return [{**current, **({"review": True} if c.get("review") else {})} if c.get("type") == CARD else c for c in cards
+            if c.get("type") != CARD or c.get("offer_id") == current.get("offer_id")]
+
+
 async def withdraw(session: str, conv, profile: dict) -> str:
     """"Please do not call me": no more offers, and any request that is still open is withdrawn. Returns none, done or
     failed. The saved number stays, because it opened the student's own fee details and they did not take that back."""

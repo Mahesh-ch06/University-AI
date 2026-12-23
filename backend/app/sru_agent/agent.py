@@ -394,6 +394,13 @@ def _held_topic(conv_state: dict) -> str | None:
     return details_forms.fee_topic(held, conv_state, article=wording.language()[0] == "en") if held else None
 
 
+def _keep_form_open(done: dict, conv_state: dict) -> None:
+    """The open mobile form stays on the page under this reply. It is saved with the reply, so a reload keeps it too."""
+    if held := conv_state.get("gate_pending"):
+        reason = "scholarship" if held == "View my scholarship" else "fee"
+        done.update(keep_form=True, _open_form=details_forms.contact_form_card(reason=reason))
+
+
 def _known_details(profile: dict, conv_state: dict, which: str | None) -> str:
     """What the student already told us, in their words' order: "925/1000 (92.5%) and B.Tech CSE"."""
     intake = conv_state.get("fee_intake") or {}
@@ -493,7 +500,7 @@ async def _about_the_chat(act, message: str, session_id: str, conversation_id, p
                          cards=cards, suggestions=chips, exact_chips=True, resume=False, localised=native and not step,
                          telemetry={"detected_intent": f"CHAT_{key.upper()}", "response_mode": "deterministic"}):
         if keep_form and ev.get("type") == "done":
-            ev["keep_form"] = True        # the open mobile form stays where it is; it is not shown a second time
+            _keep_form_open(ev, conv_state)
         yield ev
 
 
@@ -547,7 +554,7 @@ async def _about_the_estimate(about: str, message: str, session_id: str, convers
         if about != estimates.CORRECTED or not (step or conv_state.get("gate_pending")):
             return
         if not step:
-            text, keep_form = "Your estimate will use this score. Add your mobile number in the form above to see it.", True
+            text, keep_form = "Your estimate will use this score. Add your mobile number in the form to see it.", True
     elif about == estimates.CORRECTED:
         old = estimates.before(conv_state, program, profile)
         text = old and (estimates.change(program, old, profile, owner=owner) or estimates.summary(program, profile, owner=owner))
@@ -579,7 +586,7 @@ async def _about_the_estimate(about: str, message: str, session_id: str, convers
                          sources=[] if locked else [merit._source(fees.load_data())],
                          telemetry={"detected_intent": f"ESTIMATE_{about.upper()}", "response_mode": "deterministic"}):
         if keep_form and ev.get("type") == "done":
-            ev["keep_form"] = True
+            _keep_form_open(ev, conv_state)
         yield ev
 
 
