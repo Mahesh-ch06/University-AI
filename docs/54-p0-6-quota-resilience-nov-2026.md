@@ -1,5 +1,8 @@
 # 54 — P0-6: quota and slow-turn resilience (v4.19.0-beta.1, 30 Nov 2026)
 
+> Since 23 Dec 2026 a busy reply has one button, **Try again**, which sends the same question once (docs/116). The other
+> fixed buttons described here are gone.
+
 ## What already existed
 * Key pool with rotation on 429 (`llm_loop._handle_call_error`, `key_pool`), a daily-limit cooldown, a model chain
   (`AGENT_MODEL` → `AGENT_LITE_MODEL`) on "busy", per-IP and server-wide turn limits, and a **busy reply** with

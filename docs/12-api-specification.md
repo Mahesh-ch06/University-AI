@@ -105,6 +105,11 @@ GET /api/v1/admin/conversations/export      # real student data: save only to ev
 GET /api/v1/admin/conversations/{conversation_id}
 DELETE /api/v1/admin/conversations/{conversation_id}
 POST /api/v1/admin/exemplars/promote
+GET /api/v1/admin/follow-ups                          # the staff queue (docs/108)
+PATCH /api/v1/admin/follow-ups/{id}                   # assign, wait, reply, reach, resolve, topic, note
+GET /api/v1/admin/reviewed-answers
+POST /api/v1/admin/reviewed-answers                   # a draft with source, scope, owner and dates
+PATCH /api/v1/admin/reviewed-answers/{id}             # approve or withdraw
 
 
 
@@ -307,6 +312,12 @@ admissions.", so the server saves it as an admissions lead in the same request a
 `fresh_start` (v4.10.0, optional boolean): `true` when the browser copies its saved name and number into a session
 started with "Start a new chat". The details are kept for the contact form and callbacks, but the conversation
 does not address the student by name and the model is not given it (profile key `address_by_name: false`).
+
+### Declining a call offer (23 Dec 2026)
+
+`POST /api/v1/agent/callback-offer/decline` with the session, the conversation and the `offer_id` returns 204. It keeps the
+offer from coming back after a reload and creates no request. The `counsellor_update` card has the optional fields
+`question` (what staff would get), `review` (open the confirmation at once), `requested` and `callback_only`.
 
 ### Campus guides
 

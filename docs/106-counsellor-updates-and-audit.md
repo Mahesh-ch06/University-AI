@@ -1,6 +1,6 @@
 # SRU Buddy follow-up and project audit
 
-18 December 2026
+18 December 2026, updated 23 December 2026
 
 ## Student experience
 
@@ -8,12 +8,14 @@ Answer the parts SR University can confirm. Identify the open question in one se
 
 For example, a question about this week's menu can still receive the verified meal options. The student can ask a counsellor to check the current menu or choose **Not now** and continue the chat.
 
+- The offer comes first and shows the question that staff would get, complete enough to understand without the chat. The fields open only after **Request a call**. There is no offer without a stated gap or a request, and none after a technical failure.
 - With no contact details, the form asks for a name and mobile number.
 - With one field already saved, only the missing field appears.
 - When a mobile prompt interrupts a scholarship question, submitting the form or typing the number resumes that question. Any follow-up keeps the question as its subject. If the student changes topics, the new question takes priority. Sharing a number alone never requests a call.
 - With both on file, the form shows the last four digits and asks for permission to call. The student can change the saved number in Settings.
-- **Request a call** sends the question to Admissions. Buddy confirms only after the queue returns a saved reference. **Not now** dismisses the offer without submitting anything.
-- If saving fails, Buddy offers a retry. A lost acknowledgement can be retried with the same offer. A newer question supersedes an unanswered offer.
+- **Request a call** sends the question to Admissions. Buddy confirms only after the queue returns a saved reference. **Not now** dismisses the offer without submitting anything, also on the server (`POST /api/v1/agent/callback-offer/decline`). No call is offered for the next five questions. The declined question is kept until the next one, so “actually, please call me” brings back the same question.
+- “Please do not call me” withdraws an open request and stops offers until the student asks for a call. Fee access stays.
+- If saving fails, Buddy offers a retry. A lost acknowledgement can be retried with the same offer, and one offer never creates two requests. A newer question supersedes an unanswered offer.
 
 ## What the audit found
 
