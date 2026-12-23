@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220" fill="none">
+  <defs>
+    <linearGradient id="wing" x1="158" y1="82" x2="305" y2="35" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#65b6ff"/><stop offset="1" stop-color="#2867e5"/>
+    </linearGradient>
+    <linearGradient id="body" x1="274" y1="37" x2="256" y2="153" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#468dfa"/><stop offset="1" stop-color="#1049c5"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="229" y1="98" x2="222" y2="142" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0636a1"/><stop offset="1" stop-color="#699ffe"/>
+    </linearGradient>
+    <linearGradient id="trail" x1="12" y1="180" x2="206" y2="125" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#b2d3ff" stop-opacity=".16"/><stop offset=".42" stop-color="#83b5fa"/><stop offset="1" stop-color="#3475e1"/>
+    </linearGradient>
+    <path id="star" d="M0-11Q1-1 10 0Q1 1 0 11Q-1 1-10 0Q-1-1 0-11Z"/>
+  </defs>
+  <g fill="#fff" opacity=".87">
+    <path d="M40 96a13 13 0 0 1 14-12 23 23 0 0 1 43-1 13 13 0 0 1 17 13Z"/>
+    <path d="M265 167a16 16 0 0 1 17-12 29 29 0 0 1 54-1 16 16 0 0 1 17 13Z"/>
+  </g>
+  <g fill="#90bdf4" stroke="#90bdf4" stroke-linecap="round">
+    <path d="M55 103h25m7 0h5m208 72h24" opacity=".55"/>
+    <circle cx="163" cy="36" r="2"/><circle cx="216" cy="184" r="2.5"/>
+    <circle cx="328" cy="86" r="2"/>
+  </g>
+  <path d="M7 186c46 9 98-6 119-30 26-30-9-52-26-29-24 35 46 68 98 7" stroke="url(#trail)" stroke-dasharray="5 7" stroke-linecap="round" stroke-width="2.5"/>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path d="m191 95 113-68-89 116z" fill="url(#fold)"/>
+    <path d="m215 143 12-37 25 11z" fill="#0a3690"/>
+    <path d="M134 80q-5-2 1-4l166-51q7-2 2 4L198 99Z" fill="url(#wing)"/>
+    <path d="M303 26 198 99l17 44 8-38Z" fill="#c6e5ff"/>
+    <path d="m303 26-80 79-8 38 13-34Z" fill="#8bc5ff"/>
+    <path d="m223 105 80-79q2-1 1 3l-26 111q-1 6-6 2Z" fill="url(#body)"/>
+    <path d="m134 78 64 21 103-72" stroke="#d4ebff" stroke-width="1.4"/>
+    <path d="m223 105 79-77" stroke="#fff" stroke-width="1.6"/>
+    <path d="m170 103 13 4m-28 2 17 6" stroke="#76aefb" stroke-width="2.6"/>
+  </g>
+  <use href="#star" x="115" y="47" fill="#ffb236"/>
+  <use href="#star" x="315" y="121" fill="#5a99fb"/>
+  <use href="#star" transform="translate(246 173) scale(.7)" fill="#ffb236"/>
+  <use href="#star" transform="translate(140 24) scale(.53)" fill="#80b9ff"/>
+</svg>
