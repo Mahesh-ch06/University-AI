@@ -183,7 +183,7 @@ These tests described the old behaviour. None was removed or skipped.
 | STAFF-09 | P1 | Filter by owner, topic, age and status / Correct one mislabelled request | `admin-follow-ups.spec.ts` STAFF-09: filters by topic, age and counsellor are sent, and survive a refresh of the page | page test | – | Pass |
 | STAFF-10 | P0 | Record a counsellor note / Review the answer with the source owner / Approve the scop… | `admin-follow-ups.spec.ts` STAFF-10: a private note is not an answer; a reviewed answer needs a source, dates and an approval | page test | – | Pass |
 | UX-01 | P0 | Open widget and standalone chat / Open optional name and required mobile steps separa… | `acceptance-ux.spec.ts` UX-01: the name and the number are separate, reachable steps at name}) | page test | – | Pass |
-| UX-02 | P1 | Use Tab, Shift+Tab and Enter / Check zoom and both themes | `acceptance-ux.spec.ts` UX-02: the fee step works with the keyboard alone and nothing traps the focus | page test | – | Pass |
+| UX-02 | P1 | Use Tab, Shift+Tab and Enter / Check zoom and both themes | `acceptance-ux.spec.ts` UX-02: the fee step works with the keyboard alone and nothing traps the focus | page test | – | Pass in the light theme; no full dark theme exists |
 | UX-03 | P0 | Open a protected answer in a narrow widget / Scroll / Reload / Reopen from history | `conversation-continuity.spec.ts` UX-03 approved answer 1 to 6 is shown whole and alone, also after a reload | page test | – | Pass |
 | UX-04 | P0 | Ask for a public fact plus a protected fee / Inspect every streamed event then reload | `test_acceptance_journeys` UX 04 a held price is nowhere in the chat | server, page replay | – | Pass |
 | UX-05 | P0 | Ask whether the canteen serves non-veg / Expire the canteen fact / Ask again from a n… | `test_acceptance_journeys` UX 05 an expired fact is unknown on every route | server | – | Pass |
@@ -251,7 +251,7 @@ Replies recorded from the server of each version. In these examples the AI is do
 - The agreement line in the contact form is English in every language.
 - The page receives the student’s own full mobile number in `done.profile`, as before.
 - “Don’t call me before 5 pm” is not understood without the AI. It is not stored as a call time.
-- The page follows the device’s dark theme. There is no switch in the chat.
+- There is no dark theme. The chat is always light, also on a device set to dark. A few cards carry dark styles that nothing switches on. UX-02 was checked with them forced on, and the text stays readable.
 
 ## Decisions for SR University
 
