@@ -28,7 +28,7 @@ def test_counsellor_nothing_known_asks_one_step_at_a_time():
     """v4.9.0: no large form. One small card per step, with "Step n of N"."""
     res = fee_intake.decide("Calculate my scholarship for B.Tech CSE", profile={}, intake={}, first_name="Mahesh")
     assert res["action"] == "ask" and res["state"]["waiting_for"] == "board"
-    assert "Let's work out your scholarship for **B.Tech CSE**" in res["text"]
+    assert "Let’s check your **B.Tech CSE** scholarship." in res["text"]
     assert "Step 1 of 4" in res["text"]                  # board, status, marks, group (B.Tech needs MPC)
     assert [c["type"] for c in res["cards"]] == ["counsellor_board_selection"]
     assert res["cards"][0]["step_label"] == "Step 1 of 4" and res["cards"][0]["program"] == "btech_cse"

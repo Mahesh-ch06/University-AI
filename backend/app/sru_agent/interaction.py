@@ -34,12 +34,12 @@ _REMEMBERED = 24             # how many past questions are kept (as digests) to 
 @dataclass(frozen=True)
 class Turn:
     kind: str = ASK
-    step_open: bool = False      # a form or a question was waiting when the turn began
+    step: str | None = None      # the form or question that was waiting when the turn began
     counts: bool = True          # a new question or choice, not a repeat or a value typed into a field
 
 
 # A turn that was answered before it could be read (an identity question, abuse, an injection attempt).
-UNREAD = Turn(SOCIAL, False, False)
+UNREAD = Turn(SOCIAL, None, False)
 
 
 # ---- reading the message ----------------------------------------------------------------------------------------
@@ -123,6 +123,7 @@ _NO_CALL = re.compile(
     r"(?:calls?|call\s*backs?)\b|\b(?:don['’]?t|do\s+not|never)\s+(?:call|phone|ring|contact)(?:\s+me)?\b|"
     r"\bcall\s+(?:vaddu|v?oddu|cheyy?a(?:ku|vaddu|kandi)|mat\s+kar\w*|nahi?n?\s+chahiye)\b|"
     r"కాల్\s+(?:వద్దు|చేయ(?:కండి|వద్దు))|कॉल\s+(?:मत\s+\S+|नहीं\s+चाहिए)", re.I)
+_YES_NO = re.compile(r"(?:yes|yeah|yep|no|nope|ok(?:ay)?|sure|haa?n?|avunu|kaadu|ledu|అవును|కాదు|లేదు|हाँ|हां|नहीं)[\s.!]*", re.I)
 _POLITE = re.compile(r"\b(?:no|ok(?:ay)?|please|pls|plz|thanks?|thank\s+you|sir|madam|andi|ji|just|me|now)\b|[\s,.!?]+", re.I)
 
 # What a student may say they already told us, and where it is kept.
@@ -206,7 +207,8 @@ def name_given(message: str, *, answers_step: bool = False) -> str | None:
         return None
     from . import applicants
     if (applicants.names_relative(text) or details_forms.needs_phone(text) or corrects(text) or closes(text) or declines(text)
-            or intents.small_talk(text) or re.match(r"(?:what|where|when|which|how|why|who|is|are|can|do|does|tell|show|give|i\s+want)\b", text, re.I)
+            or intents.small_talk(text) or max(map(len, text.split())) > 18      # words run together, not a name
+            or re.match(r"(?:what|where|when|which|how|why)|(?:who|is|are|can|do|does|tell|show|give|i\s+want)\b", text, re.I)
             or re.search(r"\b(?:placement|training|internship|curriculum|syllabus|rank|hostel|marks?|board|canteen|library|sports?|"
                          r"clubs?|labs?|bus|transport|campus|admission|course|branch|faculty|state|other|details)s?\b", text, re.I)):
         return None
@@ -247,7 +249,7 @@ def _digest(message: str) -> str:
 def read(message: str, *, state: dict, source: str | None, form: dict | None = None, contact_action: str | None = None,
          answers_step: bool = False, corrected: bool = False, frustrated: bool = False) -> Turn:
     """What kind of turn this is. state is the conversation as it was before the message."""
-    open_step = bool(step_waiting(state))
+    open_step = step_waiting(state)
     if contact_action:
         kind = {"phone_skipped": DECLINE, "name_skipped": DECLINE, "name_saved": NAMING}.get(contact_action, STEP)
         return Turn(kind, open_step, False)
@@ -270,6 +272,9 @@ def read(message: str, *, state: dict, source: str | None, form: dict | None = N
             return Turn(UPSET, open_step, False)
         if corrected or corrects(text):
             return Turn(CORRECTION, open_step, False)
+    value = bool(re.search(r"\d", text)) and not fees.find_program(text)
+    if answers_step and not value and not _YES_NO.fullmatch(text):
+        return Turn(STEP, open_step, True)      # a course, a board, a subject group: a choice the student made
     if answers_step or tools.clean_phone(text) or tools.find_bad_phone(text, min_digits=7) and text.isdigit() \
             or re.fullmatch(r"[\d., ]+(?:%|(?:out of|/)\s*\d+| ?percent)?", text, re.I):
         return Turn(STEP, open_step, False)
@@ -285,14 +290,16 @@ async def settle(done: dict, turn: Turn, message: str, session_id: str, conversa
                  resumed: str | None = None) -> dict | None:
     """Count this turn, now that its answer is ready, and return the optional name question when it fits here.
 
-    A real exchange is a new question or choice, or the answer that completes a check. Greetings, repeats, values
-    typed into a field, refusals, corrections and failed answers are not. The question is asked once per chat."""
+    A real exchange is a new question or choice, or the entry that completes a check. Greetings, repeats, values
+    typed into a field, refusals, corrections and failed answers are not. A question that is held for a mobile
+    number counts when its answer is shown. The name is asked once per chat."""
     state = await memory.get_conversation_state(session_id, conversation_id)
     count, asked = int(state.get("meaningful_count") or 0), list(state.get("asked_before") or [])
     waiting = step_waiting(state)
-    finished = turn.kind == STEP and turn.step_open and not waiting
-    mark = _digest(resumed or message) if turn.kind == ASK else _digest(f"finished {resumed or message}")
-    new = bool((turn.counts or finished) and mark and mark not in asked and done.get("answer"))
+    # The last entry of a check, or the mobile number that shows the answer that was held for it
+    finished = turn.kind == STEP and turn.step and (not waiting or turn.step == "phone" != waiting)
+    mark = _digest(resumed or message) if turn.counts else _digest(f"finished {resumed or message}")
+    new = bool((turn.counts or finished) and waiting != "phone" and mark and mark not in asked and done.get("answer"))
     changes = {}
     if new:
         count += 1

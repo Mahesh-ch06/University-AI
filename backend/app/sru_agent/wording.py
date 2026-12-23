@@ -44,6 +44,12 @@ def line(key: str, *, seed: str = "", english: bool = False, book: str = PHRASES
     return (text.format(**values) if values else text), native
 
 
+def options(key: str, book: str = PHRASES) -> list[str]:
+    """Every equal English wording of a line that has several."""
+    text = _phrases(book)["lines"][key]["en"]
+    return list(text) if isinstance(text, list) else [text]
+
+
 def label(button: str) -> str | None:
     """A button's reviewed label in the student's language, or None when it has none (then it is translated)."""
     lang, native = language()

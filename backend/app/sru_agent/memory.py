@@ -570,6 +570,16 @@ async def touch_active(session_id: str) -> None:
         log.debug("last active time not saved: %s", type(exc).__name__)
 
 
+async def drop_last_exchange(session_id: str, conversation_id: str | None = None) -> None:
+    """Forget the last question and its "I'm busy" reply: the same question is about to be asked again, once."""
+    history = list(await _raw_history(session_id, conversation_id))
+    while history and history[-1].get("role") in ("model", "assistant"):
+        history.pop()
+    if history and history[-1].get("role") == "user":
+        history.pop()
+        await _set(_history_key(session_id, conversation_id), history)
+
+
 async def replace_last_reply(session_id: str, old_text: str, new_text: str,
                              conversation_id: str | None = None) -> bool:
     """The last reply in the history, corrected after it was sent (lingo.localize.repair_script: a word typed in
