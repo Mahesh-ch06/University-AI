@@ -613,6 +613,79 @@ html[data-layout="page"] .sru-page-composer .sru-widget-voice-btn {
 .sru-page-composer-wrap.is-typing { padding-block: 6px; }
 .sru-page-composer-wrap.is-typing .sru-page-disclaimer { display: none; }
 
+/* Compact header. Keep the glass inside the safe area and the controls' 44px hit boxes. */
+@media (max-width: 899.98px) {
+  .sru-page-topbar {
+    position: relative;
+    z-index: 20;
+    padding: calc(env(safe-area-inset-top) + 6px) max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left));
+    gap: 8px;
+    border: 0;
+    background:
+      radial-gradient(ellipse 58% 100% at 12% 0%, #91d5ffa6, transparent),
+      radial-gradient(ellipse 62% 100% at 91% 0%, #aeb9ffa1, transparent),
+      #fff;
+  }
+
+  .sru-page-topbar::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: calc(env(safe-area-inset-top) + 6px) max(9px, env(safe-area-inset-right)) 0 max(9px, env(safe-area-inset-left));
+    border-radius: 100px;
+    border: 1px solid #ffffffed;
+    background:
+      linear-gradient(155deg, #fffc, #fff2 48%, #fff8),
+      linear-gradient(105deg, #bde7ff73, #dce7ff4d 58%, #d3d6ff75);
+    box-shadow: inset 0 -1px 2px #4e78aa20, 0 1px 3px #15437912, 0 6px 18px #15437914;
+    pointer-events: none;
+  }
+
+  .sru-page-topbar :is(.sru-page-icon-btn, .sru-page-lang-btn) {
+    position: relative;
+    isolation: isolate;
+    border-radius: 40px;
+  }
+  .sru-page-topbar :is(.sru-page-icon-btn, .sru-page-lang-btn)::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 4px;
+    border: 1px solid #ffffffeb;
+    border-radius: inherit;
+    background: linear-gradient(#ffffffdb, #ffffff69);
+    box-shadow: 0 1px 3px #234f8526, inset 0 -1px 2px #6a94c31a;
+  }
+  .sru-page-topbar .sru-page-lang-btn::before { inset-inline: 0; }
+  .sru-page-topbar button:is(:active, [aria-expanded="true"])::before {
+    border-color: #78a8e8;
+    background: #e0efff;
+  }
+  .sru-page-topbar .sru-page-status { color: #3b5473; }
+
+  /* Let history move beneath the blur. The same inset anchors sent questions and keyboard focus. */
+  .sru-page:not(.is-empty) .sru-page-topbar { position: absolute; inset: 0 0 auto; }
+  html[data-layout="page"] .sru-page:not(.is-empty) .sru-widget-body {
+    padding-top: calc(var(--page-top) + 8px) !important;
+    scroll-padding-top: calc(var(--page-top) + 8px);
+  }
+
+  @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+    .sru-page-topbar {
+      background-color: #ffffff80;
+      -webkit-backdrop-filter: saturate(160%) blur(20px);
+      backdrop-filter: saturate(160%) blur(20px);
+    }
+  }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    .sru-page-topbar {
+      background: #eef5ff;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+}
+
 @media (max-width: 359px) {
   html[data-layout="page"] { --page-gutter: 12px; }
   .sru-page-topbar { gap: 2px; }
