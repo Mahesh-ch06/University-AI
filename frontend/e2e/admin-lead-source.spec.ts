@@ -41,7 +41,7 @@ async function openLeads(page: Page, width: number) {
   });
   await page.setViewportSize({ width, height: 1000 });
   await page.addInitScript(() => sessionStorage.setItem("university_ai_admin_key", "test-admin-key"));
-  await page.goto("/#sru-ops-9f4a7c2e");
+  await page.goto("/?tab=leads#sru-ops-9f4a7c2e");
   await expect(page.locator("tr.lead-row")).toHaveCount(LEADS.length);
   return page.locator("tr.lead-row");
 }

@@ -134,8 +134,9 @@ function RequestRow({ task, now, save, busy, topics, me, expanded, onAnswer }: {
   </article>;
 }
 
-export default function FollowUps({ adminKey }: { adminKey: string }) {
-  const [filters, setFilters] = useState(readFilters);
+export default function FollowUps({ adminKey, initialToday=false, actor }: { adminKey: string; initialToday?:boolean; actor:string }) {
+  const [today,setToday]=useState(initialToday);
+  const [filters,setFilters] = useState(()=>initialToday ? noFilters : readFilters());
   const [data, setData] = useState<Dashboard>();
   const [failed, setFailed] = useState(false);
   const [notice, setNotice] = useState("");
@@ -146,7 +147,7 @@ export default function FollowUps({ adminKey }: { adminKey: string }) {
   const [expanded, setExpanded] = useState("");       // stays open so the saved note can be read
   const nameRef = useRef<HTMLInputElement>(null);
   const { status, owner, topic, min_days, page } = filters;
-  const query = new URLSearchParams({ status, owner, page: String(page), size: "10", ...(topic && { topic }), ...(min_days !== "0" && { min_days }) }).toString();
+  const query = new URLSearchParams({ status, owner, page: String(page), size: "10", ...(today && { today: "true" }), ...(topic && { topic }), ...(min_days !== "0" && { min_days }) }).toString();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -176,6 +177,7 @@ export default function FollowUps({ adminKey }: { adminKey: string }) {
     safeSession.setItem(savedFilters, JSON.stringify(next));
     setNotice("");
     setData(undefined);          // the old rows do not match the new filters
+    setRevision(n=>n+1);
   }
   function named() {
     if (/\p{L}/u.test(me)) return me.trim();
@@ -205,6 +207,12 @@ export default function FollowUps({ adminKey }: { adminKey: string }) {
       <label className="fu-me">Your name
         <input ref={nameRef} maxLength={64} autoComplete="name" value={me}
           onChange={e => { setMe(e.target.value); safeLocal.setItem(savedName, e.target.value.trim()); }} /></label>
+      <div className="crm-segment">
+        <button aria-pressed={today} onClick={()=>{if(!today){setToday(true);filter({ min_days:"0" })}}}>Today · IST</button>
+        <button aria-pressed={!today} onClick={()=>{if(today){setToday(false);filter({})}}}>All dates</button>
+      </div>
+      {actor && actor!=="Staff" && actor!=="Shared admin" &&
+        <button disabled={busy} onClick={()=>filter({status:"open",owner:actor})}>Mine</button>}
       {data && <small>Updated {date.format(new Date(data.as_of))} IST</small>}
     </div>
     <div role="status" className="fu-notice">{notice}</div>
@@ -226,7 +234,7 @@ export default function FollowUps({ adminKey }: { adminKey: string }) {
             <option value="">All topics</option>
             {Array.from(new Set([...(data?.topic_names || []), topic])).filter(Boolean).map(o => <option key={o}>{o}</option>)}
           </select>
-          <select aria-label="Filter by age" value={min_days} onChange={e => filter({ min_days: e.target.value })}>
+          <select disabled={today} aria-label="Filter by age" value={min_days} onChange={e => filter({ min_days: e.target.value })}>
             {Object.entries(ages).map(([v, text]) => <option key={v} value={v}>{text}</option>)}
           </select>
           {filtered && <button onClick={() => filter({ owner: "", topic: "", min_days: "0" })}>Clear filters</button>}

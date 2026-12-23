@@ -332,6 +332,10 @@ async def agent_stream(req: AgentRequest, request: Request = None):
             from app.services import message_actions
             user_message_id, message_id = str(uuid.uuid4()), str(uuid.uuid4())
             user_metadata: dict = {"source": req.source}
+            if req.attribution and req.attribution.visit_id:
+                from app.services.crm_tracking import dimensions
+                if origin := dimensions(req.attribution):
+                    user_metadata["origin"] = origin
             reply_ctx = None
             edit_undo: dict | None = None   # what to put back if the edited answer is never completed
             try:

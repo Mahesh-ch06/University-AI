@@ -1,6 +1,6 @@
 -- SRU Buddy: the complete database schema for the Supabase SQL Editor (generated 2026-12-23
 -- by backend/scripts/make_supabase_schema_sql.py; do not edit by hand).
--- Same schema as the Alembic migrations up to p6q7r8s9t012 (18 tables + alembic_version).
+-- Same schema as the Alembic migrations up to q7r8s9t0u123 (27 tables + alembic_version).
 --
 -- Safe to run more than once, and safe on a database that already has some or all of it:
 --   * tables, columns and indexes are created only when missing (IF NOT EXISTS); constraints only when missing;
@@ -10,7 +10,7 @@
 -- Supabase API roles (anon, authenticated) get no rights on them. The API connects as the table owner, which RLS
 -- does not restrict; the frontend never receives database credentials or the service-role key.
 --
--- Not included: the online application / CRM tables (that work is paused until the CRM API is available).
+-- Not included: external application processing. The admissions workspace is included.
 
 BEGIN;
 
@@ -86,6 +86,85 @@ CREATE TABLE IF NOT EXISTS public.counsellor_followups (
     context character varying(300),
     language character varying(24),
     offer_id character varying(32)
+);
+
+CREATE TABLE IF NOT EXISTS public.crm_activity (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    lead_id uuid NOT NULL,
+    actor character varying(64) NOT NULL,
+    kind character varying(24) NOT NULL,
+    detail character varying(1500) NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.crm_audit (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    operation_id uuid NOT NULL,
+    actor character varying(64) NOT NULL,
+    action character varying(32) NOT NULL,
+    outcome character varying(32) NOT NULL,
+    counts jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.crm_events (
+    id uuid NOT NULL,
+    visit_id uuid NOT NULL,
+    occurred_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    kind character varying(24) NOT NULL,
+    action character varying(40),
+    host character varying(253) NOT NULL,
+    surface character varying(8) NOT NULL,
+    placement character varying(64) NOT NULL,
+    path character varying(200),
+    landing character varying(253),
+    referral character varying(253),
+    campaign character varying(80),
+    medium character varying(80),
+    source character varying(80)
+);
+
+CREATE TABLE IF NOT EXISTS public.crm_mfa (
+    actor character varying(64) NOT NULL,
+    last_counter bigint NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.crm_presence (
+    visit_id uuid NOT NULL,
+    seen_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.crm_previews (
+    id uuid NOT NULL,
+    actor character varying(64) NOT NULL,
+    digest character varying(64) NOT NULL,
+    token_digest character varying(64) NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    attempts integer DEFAULT 0 NOT NULL,
+    consumed boolean DEFAULT false NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.crm_retired (
+    conversation_id uuid NOT NULL,
+    retired_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.crm_reviews (
+    feedback_id uuid NOT NULL,
+    reviewed_at timestamp with time zone DEFAULT now() NOT NULL,
+    actor character varying(64) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.crm_work (
+    lead_id uuid NOT NULL,
+    owner character varying(64),
+    next_action character varying(120),
+    due_at timestamp with time zone,
+    country character varying(64),
+    timezone character varying(64),
+    hours character varying(80),
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    version integer DEFAULT 1 NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.document_versions (
@@ -217,9 +296,7 @@ CREATE TABLE IF NOT EXISTS public.reviewed_answers (
     approved_by character varying(64),
     approved_at timestamp with time zone,
     withdrawn_by character varying(64),
-    withdrawn_at timestamp with time zone,
-    CONSTRAINT reviewed_answers_dates CHECK ((expires_on >= effective_from)),
-    CONSTRAINT reviewed_answers_status CHECK (((status)::text = ANY ((ARRAY['draft'::character varying, 'approved'::character varying, 'withdrawn'::character varying])::text[])))
+    withdrawn_at timestamp with time zone
 );
 
 CREATE TABLE IF NOT EXISTS public.turn_telemetry (
@@ -324,6 +401,67 @@ ALTER TABLE public.counsellor_followups ADD COLUMN IF NOT EXISTS detail characte
 ALTER TABLE public.counsellor_followups ADD COLUMN IF NOT EXISTS context character varying(300);
 ALTER TABLE public.counsellor_followups ADD COLUMN IF NOT EXISTS language character varying(24);
 ALTER TABLE public.counsellor_followups ADD COLUMN IF NOT EXISTS offer_id character varying(32);
+
+ALTER TABLE public.crm_activity ADD COLUMN IF NOT EXISTS id uuid DEFAULT gen_random_uuid() NOT NULL;
+ALTER TABLE public.crm_activity ADD COLUMN IF NOT EXISTS lead_id uuid;
+ALTER TABLE public.crm_activity ADD COLUMN IF NOT EXISTS actor character varying(64);
+ALTER TABLE public.crm_activity ADD COLUMN IF NOT EXISTS kind character varying(24);
+ALTER TABLE public.crm_activity ADD COLUMN IF NOT EXISTS detail character varying(1500);
+ALTER TABLE public.crm_activity ADD COLUMN IF NOT EXISTS created_at timestamp with time zone DEFAULT now() NOT NULL;
+
+ALTER TABLE public.crm_audit ADD COLUMN IF NOT EXISTS id uuid DEFAULT gen_random_uuid() NOT NULL;
+ALTER TABLE public.crm_audit ADD COLUMN IF NOT EXISTS operation_id uuid;
+ALTER TABLE public.crm_audit ADD COLUMN IF NOT EXISTS actor character varying(64);
+ALTER TABLE public.crm_audit ADD COLUMN IF NOT EXISTS action character varying(32);
+ALTER TABLE public.crm_audit ADD COLUMN IF NOT EXISTS outcome character varying(32);
+ALTER TABLE public.crm_audit ADD COLUMN IF NOT EXISTS counts jsonb;
+ALTER TABLE public.crm_audit ADD COLUMN IF NOT EXISTS created_at timestamp with time zone DEFAULT now() NOT NULL;
+
+ALTER TABLE public.crm_events ADD COLUMN IF NOT EXISTS id uuid;
+ALTER TABLE public.crm_events ADD COLUMN IF NOT EXISTS visit_id uuid;
+ALTER TABLE public.crm_events ADD COLUMN IF NOT EXISTS occurred_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL;
+ALTER TABLE public.crm_events ADD COLUMN IF NOT EXISTS kind character varying(24);
+ALTER TABLE public.crm_events ADD COLUMN IF NOT EXISTS action character varying(40);
+ALTER TABLE public.crm_events ADD COLUMN IF NOT EXISTS host character varying(253);
+ALTER TABLE public.crm_events ADD COLUMN IF NOT EXISTS surface character varying(8);
+ALTER TABLE public.crm_events ADD COLUMN IF NOT EXISTS placement character varying(64);
+ALTER TABLE public.crm_events ADD COLUMN IF NOT EXISTS path character varying(200);
+ALTER TABLE public.crm_events ADD COLUMN IF NOT EXISTS landing character varying(253);
+ALTER TABLE public.crm_events ADD COLUMN IF NOT EXISTS referral character varying(253);
+ALTER TABLE public.crm_events ADD COLUMN IF NOT EXISTS campaign character varying(80);
+ALTER TABLE public.crm_events ADD COLUMN IF NOT EXISTS medium character varying(80);
+ALTER TABLE public.crm_events ADD COLUMN IF NOT EXISTS source character varying(80);
+
+ALTER TABLE public.crm_mfa ADD COLUMN IF NOT EXISTS actor character varying(64);
+ALTER TABLE public.crm_mfa ADD COLUMN IF NOT EXISTS last_counter bigint;
+
+ALTER TABLE public.crm_presence ADD COLUMN IF NOT EXISTS visit_id uuid;
+ALTER TABLE public.crm_presence ADD COLUMN IF NOT EXISTS seen_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL;
+
+ALTER TABLE public.crm_previews ADD COLUMN IF NOT EXISTS id uuid;
+ALTER TABLE public.crm_previews ADD COLUMN IF NOT EXISTS actor character varying(64);
+ALTER TABLE public.crm_previews ADD COLUMN IF NOT EXISTS digest character varying(64);
+ALTER TABLE public.crm_previews ADD COLUMN IF NOT EXISTS token_digest character varying(64);
+ALTER TABLE public.crm_previews ADD COLUMN IF NOT EXISTS expires_at timestamp with time zone;
+ALTER TABLE public.crm_previews ADD COLUMN IF NOT EXISTS attempts integer DEFAULT 0 NOT NULL;
+ALTER TABLE public.crm_previews ADD COLUMN IF NOT EXISTS consumed boolean DEFAULT false NOT NULL;
+
+ALTER TABLE public.crm_retired ADD COLUMN IF NOT EXISTS conversation_id uuid;
+ALTER TABLE public.crm_retired ADD COLUMN IF NOT EXISTS retired_at timestamp with time zone DEFAULT now() NOT NULL;
+
+ALTER TABLE public.crm_reviews ADD COLUMN IF NOT EXISTS feedback_id uuid;
+ALTER TABLE public.crm_reviews ADD COLUMN IF NOT EXISTS reviewed_at timestamp with time zone DEFAULT now() NOT NULL;
+ALTER TABLE public.crm_reviews ADD COLUMN IF NOT EXISTS actor character varying(64);
+
+ALTER TABLE public.crm_work ADD COLUMN IF NOT EXISTS lead_id uuid;
+ALTER TABLE public.crm_work ADD COLUMN IF NOT EXISTS owner character varying(64);
+ALTER TABLE public.crm_work ADD COLUMN IF NOT EXISTS next_action character varying(120);
+ALTER TABLE public.crm_work ADD COLUMN IF NOT EXISTS due_at timestamp with time zone;
+ALTER TABLE public.crm_work ADD COLUMN IF NOT EXISTS country character varying(64);
+ALTER TABLE public.crm_work ADD COLUMN IF NOT EXISTS timezone character varying(64);
+ALTER TABLE public.crm_work ADD COLUMN IF NOT EXISTS hours character varying(80);
+ALTER TABLE public.crm_work ADD COLUMN IF NOT EXISTS updated_at timestamp with time zone DEFAULT now() NOT NULL;
+ALTER TABLE public.crm_work ADD COLUMN IF NOT EXISTS version integer DEFAULT 1 NOT NULL;
 
 ALTER TABLE public.document_versions ADD COLUMN IF NOT EXISTS id uuid;
 ALTER TABLE public.document_versions ADD COLUMN IF NOT EXISTS document_id uuid;
@@ -486,6 +624,15 @@ DO $$ BEGIN
 END $$;
 
 -- 4. Keys and links between tables (each added only when missing)
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.crm_events'::regclass AND conname = 'crm_events_kind_check') THEN
+  ALTER TABLE ONLY public.crm_events ADD CONSTRAINT crm_events_kind_check CHECK (((kind)::text = ANY ((ARRAY['seen'::character varying, 'launcher'::character varying, 'open'::character varying, 'click'::character varying, 'close'::character varying])::text[])));
+END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.reviewed_answers'::regclass AND conname = 'reviewed_answers_dates') THEN
+  ALTER TABLE ONLY public.reviewed_answers ADD CONSTRAINT reviewed_answers_dates CHECK ((expires_on >= effective_from));
+END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.reviewed_answers'::regclass AND conname = 'reviewed_answers_status') THEN
+  ALTER TABLE ONLY public.reviewed_answers ADD CONSTRAINT reviewed_answers_status CHECK (((status)::text = ANY ((ARRAY['draft'::character varying, 'approved'::character varying, 'withdrawn'::character varying])::text[])));
+END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.agent_runs'::regclass AND contype = 'p') THEN
   ALTER TABLE ONLY public.agent_runs ADD CONSTRAINT agent_runs_pkey PRIMARY KEY (id);
 END IF; END $$;
@@ -506,6 +653,33 @@ DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.
 END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.counsellor_followups'::regclass AND contype = 'p') THEN
   ALTER TABLE ONLY public.counsellor_followups ADD CONSTRAINT counsellor_followups_pkey PRIMARY KEY (id);
+END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.crm_activity'::regclass AND contype = 'p') THEN
+  ALTER TABLE ONLY public.crm_activity ADD CONSTRAINT crm_activity_pkey PRIMARY KEY (id);
+END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.crm_audit'::regclass AND contype = 'p') THEN
+  ALTER TABLE ONLY public.crm_audit ADD CONSTRAINT crm_audit_pkey PRIMARY KEY (id);
+END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.crm_events'::regclass AND contype = 'p') THEN
+  ALTER TABLE ONLY public.crm_events ADD CONSTRAINT crm_events_pkey PRIMARY KEY (id);
+END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.crm_mfa'::regclass AND contype = 'p') THEN
+  ALTER TABLE ONLY public.crm_mfa ADD CONSTRAINT crm_mfa_pkey PRIMARY KEY (actor);
+END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.crm_presence'::regclass AND contype = 'p') THEN
+  ALTER TABLE ONLY public.crm_presence ADD CONSTRAINT crm_presence_pkey PRIMARY KEY (visit_id);
+END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.crm_previews'::regclass AND contype = 'p') THEN
+  ALTER TABLE ONLY public.crm_previews ADD CONSTRAINT crm_previews_pkey PRIMARY KEY (id);
+END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.crm_retired'::regclass AND contype = 'p') THEN
+  ALTER TABLE ONLY public.crm_retired ADD CONSTRAINT crm_retired_pkey PRIMARY KEY (conversation_id);
+END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.crm_reviews'::regclass AND contype = 'p') THEN
+  ALTER TABLE ONLY public.crm_reviews ADD CONSTRAINT crm_reviews_pkey PRIMARY KEY (feedback_id);
+END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.crm_work'::regclass AND contype = 'p') THEN
+  ALTER TABLE ONLY public.crm_work ADD CONSTRAINT crm_work_pkey PRIMARY KEY (lead_id);
 END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.document_versions'::regclass AND contype = 'p') THEN
   ALTER TABLE ONLY public.document_versions ADD CONSTRAINT document_versions_pkey PRIMARY KEY (id);
@@ -567,6 +741,15 @@ END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.counsellor_followups'::regclass AND conname = 'counsellor_followups_lead_id_fkey') THEN
   ALTER TABLE ONLY public.counsellor_followups ADD CONSTRAINT counsellor_followups_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES public.prospective_leads(id) ON DELETE CASCADE;
 END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.crm_activity'::regclass AND conname = 'crm_activity_lead_id_fkey') THEN
+  ALTER TABLE ONLY public.crm_activity ADD CONSTRAINT crm_activity_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES public.prospective_leads(id) ON DELETE CASCADE;
+END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.crm_reviews'::regclass AND conname = 'crm_reviews_feedback_id_fkey') THEN
+  ALTER TABLE ONLY public.crm_reviews ADD CONSTRAINT crm_reviews_feedback_id_fkey FOREIGN KEY (feedback_id) REFERENCES public.feedback(id) ON DELETE CASCADE;
+END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.crm_work'::regclass AND conname = 'crm_work_lead_id_fkey') THEN
+  ALTER TABLE ONLY public.crm_work ADD CONSTRAINT crm_work_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES public.prospective_leads(id) ON DELETE CASCADE;
+END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.document_versions'::regclass AND conname = 'document_versions_document_id_fkey') THEN
   ALTER TABLE ONLY public.document_versions ADD CONSTRAINT document_versions_document_id_fkey FOREIGN KEY (document_id) REFERENCES public.documents(id) ON DELETE CASCADE;
 END IF; END $$;
@@ -594,12 +777,6 @@ END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.reviewed_answers'::regclass AND conname = 'reviewed_answers_task_id_fkey') THEN
   ALTER TABLE ONLY public.reviewed_answers ADD CONSTRAINT reviewed_answers_task_id_fkey FOREIGN KEY (task_id) REFERENCES public.counsellor_followups(id) ON DELETE SET NULL;
 END IF; END $$;
-DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.reviewed_answers'::regclass AND conname = 'reviewed_answers_dates') THEN
-  ALTER TABLE ONLY public.reviewed_answers ADD CONSTRAINT reviewed_answers_dates CHECK ((expires_on >= effective_from));
-END IF; END $$;
-DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.reviewed_answers'::regclass AND conname = 'reviewed_answers_status') THEN
-  ALTER TABLE ONLY public.reviewed_answers ADD CONSTRAINT reviewed_answers_status CHECK (((status)::text = ANY ((ARRAY['draft'::character varying, 'approved'::character varying, 'withdrawn'::character varying])::text[])));
-END IF; END $$;
 
 -- 5. Indexes
 CREATE INDEX IF NOT EXISTS idx_lang_events_created ON public.language_preference_events USING btree (created_at);
@@ -611,6 +788,16 @@ CREATE INDEX IF NOT EXISTS ix_agent_runs_conversation_id ON public.agent_runs US
 CREATE INDEX IF NOT EXISTS ix_calculation_scenarios_conversation_id ON public.calculation_scenarios USING btree (conversation_id);
 CREATE INDEX IF NOT EXISTS ix_conversations_session_id ON public.conversations USING btree (session_id);
 CREATE INDEX IF NOT EXISTS ix_conversations_session_updated_at ON public.conversations USING btree (session_id, updated_at);
+CREATE INDEX IF NOT EXISTS ix_crm_audit_time ON public.crm_audit USING btree (created_at);
+CREATE INDEX IF NOT EXISTS ix_crm_due ON public.crm_work USING btree (owner, due_at);
+CREATE INDEX IF NOT EXISTS ix_crm_expiry ON public.crm_previews USING btree (expires_at);
+CREATE INDEX IF NOT EXISTS ix_crm_history ON public.crm_activity USING btree (lead_id, created_at);
+CREATE INDEX IF NOT EXISTS ix_crm_host ON public.crm_events USING btree (host, occurred_at);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_crm_once ON public.crm_audit USING btree (operation_id) WHERE ((outcome)::text = 'committed'::text);
+CREATE INDEX IF NOT EXISTS ix_crm_presence ON public.crm_presence USING btree (seen_at);
+CREATE INDEX IF NOT EXISTS ix_crm_time ON public.crm_events USING btree (occurred_at, kind);
+CREATE INDEX IF NOT EXISTS ix_crm_user_time ON public.messages USING btree (created_at, conversation_id) WHERE ((role)::text = 'user'::text);
+CREATE INDEX IF NOT EXISTS ix_crm_visit ON public.crm_events USING btree (visit_id, occurred_at);
 CREATE INDEX IF NOT EXISTS ix_document_versions_document_id ON public.document_versions USING btree (document_id);
 CREATE INDEX IF NOT EXISTS ix_evaluation_records_test_id ON public.evaluation_records USING btree (test_id);
 CREATE INDEX IF NOT EXISTS ix_feedback_session_id ON public.feedback USING btree (session_id);
@@ -699,14 +886,14 @@ ON CONFLICT DO NOTHING;
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM public.alembic_version) THEN
-    UPDATE public.alembic_version SET version_num = 'p6q7r8s9t012';
+    UPDATE public.alembic_version SET version_num = 'q7r8s9t0u123';
   ELSE
-    INSERT INTO public.alembic_version (version_num) VALUES ('p6q7r8s9t012');
+    INSERT INTO public.alembic_version (version_num) VALUES ('q7r8s9t0u123');
   END IF;
 END $$;
 
 COMMIT;
 
--- Check (optional, read-only): expect 19 rows, all with rls_on = true, and version p6q7r8s9t012.
+-- Check (optional, read-only): expect 28 rows, all with rls_on = true, and version q7r8s9t0u123.
 -- SELECT tablename, rowsecurity AS rls_on FROM pg_tables WHERE schemaname = 'public' ORDER BY 1;
 -- SELECT version_num FROM public.alembic_version;

@@ -78,3 +78,9 @@ export function capturedFrom(lead: LeadLike): CapturedFrom {
   else if (text(where.channel) === "page") via = "SRU Buddy page";
   return { page, landing, via };
 }
+
+export function consent(l:LeadLike & {status:string}){
+  const m=l.metadata||{};
+  const flags=["consent","consent_given"].filter(k=>k in m);
+  return l.status!=="do_not_contact"&&!("cancelled_at" in m)&&flags.length>0&&flags.every(k=>m[k]===true);
+}

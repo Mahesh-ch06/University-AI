@@ -3,6 +3,8 @@
  * See attribution.ts for how it is used.
  */
 export interface LeadAttribution {
+  visit_id?: string;
+  placement?: string;
   page_url?: string;
   landing_url?: string;
   referrer?: string;
@@ -72,7 +74,7 @@ function sameSite(link: string | undefined, origin: string): boolean {
 export function readAttribution(loc: { href: string; origin: string; search: string }, documentReferrer: string)
   : LeadAttribution {
   const params = new URLSearchParams(loc.search);
-  const widget = params.get("mode") === "widget";
+  const widget = params.get("mode") === "widget" || ["/widget", "/widget/"].includes(new URL(loc.href).pathname);
   const page = widget ? cleanLink(params.get("host_page")) : cleanLink(loc.href);
   let ref = widget ? cleanLink(params.get("host_ref")) : cleanLink(documentReferrer);
   // a referrer on the same site is navigation, not where the student came from

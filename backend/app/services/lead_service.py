@@ -5,11 +5,14 @@ import re
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
+from fastapi import HTTPException
+from app.services import crm_work
+from app.services.crm_reports import IST, LEAD_HOST
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.lead import ProspectiveLead
-from app.schemas.lead import LeadCreate
+from app.schemas.lead import LeadCreate, normalize_phone
 from app.services.followup_service import ASKED, enqueue, lead_for_offer, withdraw
 
 logger = logging.getLogger(__name__)
@@ -350,7 +353,7 @@ async def create_lead(db: AsyncSession, data: LeadCreate) -> ProspectiveLead:
     # v4.15.0: the same student asking again (another browser, after "Start fresh", a day later) must not give
     # the admissions team a second lead: a callback / visit request from the same mobile number that is still
     # "new" (not yet handled) and less than 7 days old is updated instead, and the repeat is counted.
-    # Dec 2026: the same student is matched by the last 10 digits of the number ("+91 98765 43210" and "9876543210"
+    # Dec 2026: the same student is matched by the canonical number ("+91 98765 43210" and "9876543210"
     # are one student), and a contact share and a callback join one open lead (see _open_lead_for).
     request_type = (data.metadata or {}).get("request_type")
     key = phone_key(data.phone)
@@ -371,6 +374,14 @@ async def create_lead(db: AsyncSession, data: LeadCreate) -> ProspectiveLead:
         if same is not None:
             _merge_repeat(same, data, clean_prog)
             await enqueue(db, same, data)
+            # Keep the original source and record the repeat touch separately.
+            from app.services.crm_tracking import host_of
+            host = host_of(data.attribution.page_url) if data.attribution else ""
+            try:
+                async with db.begin_nested():
+                    await crm_work.activity(db, same.id, "Student", "Repeat", f"{request_type} · {host or 'Unknown'}"[:500])
+            except Exception as exc:
+                logger.warning("Repeat history unavailable: %s", type(exc).__name__)
             await db.commit()
             await db.refresh(same)
             logger.info("Repeat request merged into lead %s (mobile ending %s)", same.id, (same.phone or "")[-4:])
@@ -401,7 +412,7 @@ async def create_lead(db: AsyncSession, data: LeadCreate) -> ProspectiveLead:
     return lead
 
 
-async def list_leads(
+def lead_query(
     db: AsyncSession,
     page: int = 1,
     page_size: int = 50,
@@ -414,12 +425,47 @@ async def list_leads(
     date_from: datetime | None = None,
     date_to: datetime | None = None,
     preferred_language: str | None = None,
-) -> tuple[int, list[ProspectiveLead]]:
+    website: str | None = None,
+    owner: str | None = None,
+    request_type: str | None = None,
+    until: datetime | None = None,
+    queue: str | None = None,
+    placement: str | None = None,
+    campaign: str | None = None,
+    consent: str | None = None,
+):
     """Retrieve paginated prospective leads with optional filtering and search.
 
     home_state: an approved name, "not_provided" (no state given) or "all". date_from / date_to: on created_at."""
     stmt = select(ProspectiveLead)
-
+    for key, value in (("placement", placement), ("utm_campaign", campaign)):
+        if value:
+            stmt = stmt.where(ProspectiveLead.metadata_["attribution"][key].astext == value)
+    if consent in ("permitted", "blocked") or queue in ("due","overdue"):
+        eligible = text("""coalesce(status <> 'do_not_contact'
+            AND NOT (metadata ? 'cancelled_at')
+            AND (metadata ? 'consent' OR metadata ? 'consent_given')
+            AND (NOT (metadata ? 'consent') OR metadata @> '{"consent": true}')
+            AND (NOT (metadata ? 'consent_given') OR metadata @> '{"consent_given": true}'), false)""")
+        stmt = stmt.where(eligible if consent != "blocked" or queue else text("NOT " + eligible.text))
+    if website:
+        stmt = stmt.where(text(LEAD_HOST + " = :site").bindparams(site=website))
+    if owner:
+        if owner == "unassigned":
+            stmt = stmt.where(text("NOT EXISTS (SELECT FROM crm_work WHERE lead_id=prospective_leads.id AND owner IS NOT NULL)"))
+        else:
+            stmt = stmt.where(text("id IN (SELECT lead_id FROM crm_work WHERE owner=:owner)").bindparams(owner=owner))
+    if request_type:
+        stmt = stmt.where(ProspectiveLead.metadata_["request_type"].astext == request_type)
+    if until:
+        stmt = stmt.where(ProspectiveLead.created_at < until)
+    if queue in ("due","overdue"):
+        today = datetime.now(IST).replace(hour=0,minute=0,second=0,microsecond=0)
+        check = "due_at < :lo" if queue == "overdue" else "due_at >= :lo AND due_at < :hi"
+        params = {"lo": today} if queue == "overdue" else {"lo":today,"hi":today+timedelta(days=1)}
+        stmt = stmt.where(text("id IN (SELECT lead_id FROM crm_work WHERE " + check + ")").bindparams(**params),
+                          ProspectiveLead.status.notin_(["lost","enrolled","do_not_contact"]),
+                          ProspectiveLead.metadata_["cancelled_at"].astext.is_(None))
     if preferred_language and preferred_language != "all":
         if preferred_language == "not_selected":
             stmt = stmt.where(ProspectiveLead.preferred_language.is_(None))
@@ -455,8 +501,14 @@ async def list_leads(
             stmt = stmt.where(ProspectiveLead.source == source)
 
     if status and status != "all":
-        stmt = stmt.where(ProspectiveLead.status == status)
+        stages = {"new": ("new","interested"), "lost": ("lost","rejected")}
+        stmt = stmt.where(ProspectiveLead.status.in_(stages.get(status, (status,))))
 
+    return stmt
+
+
+async def list_leads(db, page=1, page_size=50, **filters):
+    stmt = lead_query(db,**filters)
     # Count total
     count_stmt = select(func.count()).select_from(stmt.subquery())
     total_result = await db.execute(count_stmt)
@@ -464,40 +516,14 @@ async def list_leads(
 
     # Paginate and order by newest first
     offset = (page - 1) * page_size
-    stmt = stmt.order_by(ProspectiveLead.created_at.desc()).offset(offset).limit(page_size)
+    stmt = stmt.order_by(ProspectiveLead.created_at.desc(),ProspectiveLead.id).offset(offset).limit(page_size)
 
     result = await db.execute(stmt)
     leads = list(result.scalars().all())
 
-    # Auto-resolve conversation_id and program_interest for leads
+    # Use only linked conversations for programme repair. Phone fragments are not proof of identity.
     modified_leads = False
     for lead in leads:
-        meta_now = lead.metadata_ if isinstance(lead.metadata_, dict) else {}
-        if not lead.conversation_id and lead.phone and not meta_now.get("conversation_lookup"):
-            # A lead saved without its chat: the chat where the STUDENT typed this number around the time the lead
-            # was saved (never a bot message, and never a chat weeks away). Looked up once per lead.
-            last10 = phone_key(lead.phone)
-            if last10 and lead.created_at is not None:
-                try:
-                    from app.models.message import Message
-                    conv_q = (
-                        select(Message.conversation_id)
-                        .where(Message.role == "user", Message.content.contains(last10),
-                               Message.created_at >= lead.created_at - timedelta(days=1),
-                               Message.created_at <= lead.created_at + timedelta(hours=2))
-                        .order_by(Message.created_at.desc())
-                        .limit(1)
-                    )
-                    conv_id = (await db.execute(conv_q)).scalar_one_or_none()
-                    if conv_id:
-                        lead.conversation_id = conv_id
-                    else:
-                        lead.metadata_ = {**meta_now, "conversation_lookup": "none"}
-                    modified_leads = True
-                except Exception:
-                    pass
-
-        # Check if program_interest is missing, 'Not specified', or raw slug
         raw_pi = (lead.program_interest or "").strip()
         is_unresolved = (
             not raw_pi
@@ -560,7 +586,7 @@ async def get_lead_stats(db: AsyncSession) -> dict:
     calculator_leads = (await db.execute(calc_q)).scalar() or 0
 
     # Today's leads
-    today_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    today_start = datetime.now(IST).replace(hour=0, minute=0, second=0, microsecond=0)
     today_q = select(func.count(ProspectiveLead.id)).where(ProspectiveLead.created_at >= today_start)
     today_leads = (await db.execute(today_q)).scalar() or 0
 
@@ -599,34 +625,37 @@ async def cancel_lead(db: AsyncSession, lead_id: UUID, reason: str = "") -> Pros
     return lead
 
 
-async def update_lead_status(
-    db: AsyncSession,
-    lead_id: UUID,
-    new_status: str,
-) -> ProspectiveLead | None:
-    """Update admissions status of a lead (interested, contacted, applied, enrolled, rejected)."""
-    lead = await db.get(ProspectiveLead, lead_id)
+async def update_lead_status(db: AsyncSession, lead_id: UUID, new_status: str,
+                             previous: str | None = None, who: str = "Shared admin") -> ProspectiveLead | None:
+    if new_status not in {"new","contacted","counselled","applied","enrolled","lost","do_not_contact","interested","rejected"}:
+        raise HTTPException(422, "Unknown stage")
+    lead = await db.scalar(select(ProspectiveLead).where(ProspectiveLead.id==lead_id).with_for_update())
     if not lead:
         return None
-
-    lead.status = new_status
-    await db.commit()
-    await db.refresh(lead)
-    logger.info("Updated lead %s status to %s", lead_id, new_status)
+    if previous is not None and previous != lead.status:
+        raise HTTPException(409,"Stage changed. Refresh before updating.")
+    if lead.status=="do_not_contact" or (lead.metadata_ or {}).get("cancelled_at"):
+        raise HTTPException(409,"Contact permission has been withdrawn.")
+    if lead.status!=new_status:
+        await crm_work.activity(db,lead_id,who,"Stage",f"{lead.status} → {new_status}")
+        lead.status = new_status
+        await db.commit()
+        await db.refresh(lead)
     return lead
 
 
-# ---- Hostel interest and regional insights (docs/74) -----------------------------------------------------------
-
 def phone_key(phone: str | None) -> str:
-    """The identity used to count unique students: the last 10 digits of the mobile number."""
-    digits = re.sub(r"\D", "", phone or "")
-    return digits[-10:] if len(digits) >= 10 else ""
+    """Canonical Indian mobile or a complete number with its international dialling code."""
+    number = normalize_phone(phone or "").lstrip("+")
+    return number if 10 <= len(number) <= 15 else ""
 
 
 def _phone_matches(key: str):
-    """SQL: the lead's mobile number has these last 10 digits, however it was typed when saved."""
-    return func.right(func.regexp_replace(ProspectiveLead.phone, r"\D", "", "g"), 10) == key
+    """Match country codes exactly. Accept known Indian formatting variants only."""
+    values = [key]
+    if re.fullmatch(r"[6-9][0-9]{9}", key):
+        values.extend(["91" + key, "0" + key])
+    return func.regexp_replace(ProspectiveLead.phone, r"\D", "", "g").in_(values)
 
 
 async def sync_hostel_fields(

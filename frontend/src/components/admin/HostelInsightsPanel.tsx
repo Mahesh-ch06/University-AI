@@ -18,29 +18,22 @@ const TILES: Record<string, [number, number]> = {
 };
 type Range = { dateFrom: string; dateTo: string };
 
-function isoDay(d: Date): string {
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
+import {period} from "../../services/crm";
+function lastDays(n:number){ return period("Last "+n+" days") }
 
-function lastDays(n: number): Range {
-  const to = new Date();
-  const from = new Date();
-  from.setDate(to.getDate() - (n - 1));
-  return { dateFrom: isoDay(from), dateTo: isoDay(to) };
-}
 
 /** Admin: Hostel Interest & Regional Insights (docs/74). Real data only: unique students, one per mobile number. */
 export function HostelInsightsPanel({
   adminKey,
   refreshToken,
-  onFilterState,
+  onFilterState, initialRange,
 }: {
   adminKey: string;
   refreshToken: number;
-  onFilterState?: (state: string) => void;
+  initialRange: Range;
+  onFilterState?: (state: string,range:Range) => void;
 }) {
-  const [range, setRange] = useState<Range>({ dateFrom: "", dateTo: "" });
+  const [range, setRange] = useState<Range>({dateFrom:initialRange.dateFrom,dateTo:initialRange.dateTo});
   const [data, setData] = useState<HostelInsights | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -77,6 +70,8 @@ export function HostelInsightsPanel({
   const inIndia = (data?.telangana || 0) + (data?.other_states || 0);
   const tgShare = inIndia ? Math.round((100 * (data?.telangana || 0)) / inIndia) : 0;
   const quick = [
+    { label: "Today", range: period() },
+    { label: "Yesterday", range: period("Yesterday") },
     { label: "7 days", range: lastDays(7) },
     { label: "30 days", range: lastDays(30) },
     { label: "All time", range: { dateFrom: "", dateTo: "" } },
@@ -155,7 +150,7 @@ export function HostelInsightsPanel({
                     style={{ gridColumn: col + 1, gridRow: row + 1 }}
                     title={`${TILE_NAMES[code]}: ${n} student${n === 1 ? "" : "s"}`}
                     aria-label={`${TILE_NAMES[code]}: ${n} student${n === 1 ? "" : "s"}`}
-                    onClick={() => onFilterState?.(TILE_NAMES[code])}
+                    onClick={() => onFilterState?.(TILE_NAMES[code], range)}
                   >
                     <span className="hi-tile-code">{code}</span>
                     {n > 0 && <span className="hi-tile-n">{n}</span>}

@@ -1,3 +1,4 @@
+import { useEngagement } from "../hooks/useEngagement";
 import React, { lazy, Suspense, useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useChatScroll } from "../hooks/useChatScroll";
 import { ChatAdStrip } from "../components/CampusCards";
@@ -120,7 +121,8 @@ function postToParentWidget(type: string) {
   try {
     // Only when embedded. Signals carry no user data, so the parent's origin need not be known.
     if (window.parent && window.parent !== window) {
-      window.parent.postMessage({ type }, "*");
+      const host = new URLSearchParams(window.location.search).get("host_page") || document.referrer;
+      if (host) window.parent.postMessage({ type }, new URL(host).origin);
     }
   } catch {
     /* not embedded */
@@ -209,6 +211,7 @@ type RecoveryOffer = {
 
 export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   const isWidget = variant === "widget";
+  useEngagement(isWidget);
   // The session ID is state: "Start afresh" replaces it, so everything the server keeps per session
   // (profile, marks, programme, pending steps, conversation state) starts empty.
   const [sessionId, setSessionId] = useState<string>(() => getSessionId());
@@ -1868,7 +1871,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
 
         <nav className="sru-page-nav-group" aria-label="Tools">
           <p className="sru-page-nav-label">Tools</p>
-          <button type="button" className="sru-page-nav-item" onClick={() => runAndCloseNav(() => setIsCalculatorOpen(true))}>
+          <button type="button" className="sru-page-nav-item" data-engage="fees" onClick={() => runAndCloseNav(() => setIsCalculatorOpen(true))}>
             <CalculatorIcon size={18} />
             <span>Fee &amp; scholarship calculator</span>
           </button>
@@ -1917,7 +1920,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
                 type="button"
                 className="sru-page-nav-item"
                 onClick={() => {
-                  const code = `<script src="${window.location.origin}/widget.js" defer></script>`;
+                  const code = `<script src="${window.location.origin}/widget.js" data-placement="sru-srbuddy-widget" defer></script>`;
                   navigator.clipboard?.writeText(code);
                   alert(
                     "Copied embed script to clipboard!\n\nAdd this tag before </body> on your university website to add this chat bubble:\n\n" +

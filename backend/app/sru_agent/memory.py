@@ -929,3 +929,18 @@ async def set_faq_cache(key: str | None, value: dict) -> None:
     if not key or config.AGENT_ANSWER_CACHE_SECONDS <= 0:
         return
     await set_cached_answer(key, value)
+
+
+async def evict_conversation(session_id: str, conversation_id: str):
+    """Discard cached state for one retired thread. Session profile and other chats survive."""
+    keys = [f(session_id, conversation_id) for f in (_state_key, _history_key, _snap_key)]
+    for key in keys:
+        _hot.pop(key, None)
+        _pending_writes.pop(key, None)
+        _local.pop(key, None)
+    client = _client()
+    if client:
+        try:
+            await client.delete(*keys)
+        except Exception:
+            pass  # resolution checks the durable retirement record before using a cached id

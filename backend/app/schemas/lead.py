@@ -58,6 +58,22 @@ class LeadAttribution(BaseModel):
 
     model_config = ConfigDict(extra="ignore")
 
+    visit_id: str | None = None
+    placement: str | None = None
+
+    @field_validator("visit_id", mode="before")
+    @classmethod
+    def _visit(cls, value):
+        try:
+            return str(UUID(str(value))) if value else None
+        except ValueError:
+            return None
+
+    @field_validator("placement", mode="before")
+    @classmethod
+    def _placement(cls, value):
+        return value if isinstance(value, str) and re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", value) else None
+
     page_url: str | None = Field(None, description="The page the student was on (for the widget: the host page)")
     landing_url: str | None = Field(None, description="The first page of this visit")
     referrer: str | None = Field(None, description="The site that sent the student (another site only)")
@@ -85,7 +101,10 @@ class LeadAttribution(BaseModel):
 
     def stored(self) -> dict | None:
         """What is kept on the lead (metadata.attribution): only the values that are present."""
+        from app.config import settings
         data = self.model_dump(exclude_none=True)
+        if not settings.CRM_TRACKING:
+            data.pop("visit_id", None)
         return data or None
 
 
@@ -221,6 +240,7 @@ def canonical_home_state(v: str | None) -> str | None:
 class LeadStatusUpdate(BaseModel):
     """Payload to update conversion status of a lead."""
 
+    previous: str | None = None
     status: str = Field(..., description="Lead status: interested, contacted, applied, enrolled, rejected")
 
 
