@@ -143,7 +143,9 @@ function MessageBubble({
   ), [cards, content]);
   const hasCards = Boolean(!isStreaming && role === "assistant" && shownCards.length > 0);
   const { mainText, followupText } = useMemo(() => {
-    if (!hasCards || !displayContent) {
+    // A step card asks its question itself: the words that lead to it stay above it and are not repeated below.
+    const asksItself = shownCards.some((c) => /^counsellor_(choice|\w+_(selection|input))$/.test(c?.type || ""));
+    if (!hasCards || !displayContent || asksItself) {
       return { mainText: displayContent, followupText: null };
     }
     const trimmed = displayContent.trim();
@@ -175,7 +177,7 @@ function MessageBubble({
       };
     }
     return { mainText: displayContent, followupText: null };
-  }, [displayContent, hasCards]);
+  }, [displayContent, hasCards, shownCards]);
 
   const handleCopy = async () => {
     const success = await copyCleanText(displayContent);

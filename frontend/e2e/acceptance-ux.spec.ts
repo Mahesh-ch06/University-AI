@@ -8,6 +8,7 @@ if (SHOTS) test.use({ deviceScaleFactor: 2, reducedMotion: "reduce" });
 
 const NAME = { name_invitation: { reason: "introduction", prompt: "What can I call you?" } };
 const PHONE = { cards: [{ type: "contact_details_form", missing: ["phone"], reason: "fee" }] };
+const STAGE = { cards: [{"type": "counsellor_stage_selection", "title": "Have you finished Intermediate?", "subtitle": null, "board_label": "Telangana Intermediate (TSBIE)", "selected_stage": null, "options": [{"key": "1st_year", "label": "Intermediate 1st Year (11th)", "desc": "Currently in 1st year / completed 1st year exams"}, {"key": "2nd_year", "label": "Intermediate 2nd Year (12th)", "desc": "Currently in 2nd year; preliminary assessment on completed 1st year marks"}, {"key": "completed", "label": "Completed Intermediate (Passed out)", "desc": "Completed 10+2 / Intermediate with final examination score"}], "step_label": "Step 2 of 4", "program": "btech_cse"}] };
 const OFFER = { cards: [{ type: "counsellor_update", offer_id: "offer-1", missing: ["name", "phone"], phone_last4: null,
   question: "Does the canteen serve biryani every Sunday?" }] };
 
@@ -18,13 +19,14 @@ async function open(page: Page, path: string, width: number, height: number, dar
       const text = String(body.message);
       const answer = body.contact_action ? sseAnswer("No problem. You can ask about anything else.")
         : /fee/i.test(text) ? sseAnswer("To see **the B.Tech CSE fee details**, enter your 10-digit mobile number. You can also skip this and keep chatting.", PHONE)
+        : /back to my estimate/i.test(text) ? sseAnswer("Back to your **B.Tech CSE** estimate.\n\nWhat is your current Intermediate status?", STAGE)
         : /sunday/i.test(text) ? sseAnswer("The SRU canteen serves **Hyderabadi chicken dum biryani**, but SR University hasn’t confirmed whether it’s available every Sunday.", OFFER)
         : sseAnswer("The badminton court is beside the **SRiX Block**.", /sport|badminton/i.test(text) ? NAME : { suggestions: ["Sports", "Clubs"] });
       return settle(route, { headers: { "Content-Type": "text/event-stream" }, body: answer });
     },
   });
-  if (dark) await page.addInitScript(() => { document.documentElement.dataset.theme = "dark"; });
   await page.goto(path);
+  if (dark) await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });    // the page itself starts light
   const box = page.getByRole("textbox", { name: /Ask anything|Ask SRU Buddy/ }).filter({ visible: true }).first();
   await expect(box).toBeVisible();
   return { box, ask: async (text: string) => { await box.fill(text); await box.press("Enter"); } };
@@ -190,4 +192,14 @@ test("UX-02: at 200% zoom every step is still reachable", async ({ page }) => {
   await noSideways(page);
   await page.getByRole("button", { name: "Not now" }).click();
   await reachable(box);
+});
+
+test("a step card is not followed by its own question again", async ({ page }) => {
+  const { ask } = await open(page, "/?mode=widget", 390, 780);
+  await ask("Okay, back to my estimate");
+  const question = page.getByText("What is your current Intermediate status?");
+  const card = page.getByText("Have you finished Intermediate?");
+  await expect(card).toBeVisible();
+  await expect(question).toHaveCount(1);
+  expect((await question.boundingBox())!.y).toBeLessThan((await card.boundingBox())!.y);
 });
