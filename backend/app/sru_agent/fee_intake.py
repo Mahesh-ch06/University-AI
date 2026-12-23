@@ -1483,6 +1483,9 @@ def _decide(message: str, profile: dict, intake: dict | None, first_name: str | 
                 if pct_v is None:
                     pct_v = round(float(raw_v) / float(max_v) * 100, 2)
                 return f"{_num(raw_v)}/{_num(max_v)} ({_num(pct_v)}%)"
+            if pct_v is None:                 # "870 marks": the board and year give the total later
+                raw_v = raw_v or known.get("pending_raw_marks")
+                return f"{_num(float(raw_v))} marks" if raw_v else ""
             return f"{_num(pct_v)}%"
 
         def _ack() -> str:
@@ -1536,7 +1539,7 @@ def _decide(message: str, profile: dict, intake: dict | None, first_name: str | 
         lead = (f"Absolutely{name_bit}! I can help you understand the scholarship details for **{short}**. "
                 if first_turn else "Thanks! ")
         have = []
-        if has_marks:
+        if has_marks and _score_plain():
             have.append(_score_plain())
         if known.get("stream"):
             have.append(known["stream"])

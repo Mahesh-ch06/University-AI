@@ -210,6 +210,34 @@
    "hi-Latn": "Sorry, main aapki baat theek se nahi samjha. Kaunsa hissa phir se bataun?",
    "hi": "माफ़ कीजिए, मैं आपकी बात ठीक से नहीं समझा। कौन सा हिस्सा फिर से बताऊँ?"
   },
+  "nudge": {
+   "en": "I’m here, take your time. What would you like to know about SR University?",
+   "te-Latn": "Nenu ikkade unnanu, tondara ledu. SR University gurinchi emi telusukovali?",
+   "te": "నేను ఇక్కడే ఉన్నాను, తొందర లేదు. SR University గురించి ఏమి తెలుసుకోవాలి?",
+   "hi-Latn": "Main yahin hoon, aaram se. SR University ke baare mein kya jaanna chahenge?",
+   "hi": "मैं यहीं हूँ, आराम से। SR University के बारे में क्या जानना चाहेंगे?"
+  },
+  "no_rush": {
+   "en": ["No rush. I’m here whenever you have a question.", "Okay, take your time. Ask me anything when you’re ready."],
+   "te-Latn": "Tondara ledu. Prasna unnappudu adagandi, nenu ikkade untanu.",
+   "te": "తొందర లేదు. ప్రశ్న ఉన్నప్పుడు అడగండి, నేను ఇక్కడే ఉంటాను.",
+   "hi-Latn": "Koi jaldi nahi. Jab bhi sawal ho, poochhiye, main yahin hoon.",
+   "hi": "कोई जल्दी नहीं। जब भी सवाल हो, पूछिए, मैं यहीं हूँ।"
+  },
+  "repeated": {
+   "en": "You’re right, I repeated myself. Tell me what’s still missing and I’ll answer only that.",
+   "te-Latn": "Nijame, nenu malli ade cheppanu. Inka emi telusukovalo cheppandi, adi matrame cheptanu.",
+   "te": "నిజమే, నేను మళ్లీ అదే చెప్పాను. ఇంకా ఏమి తెలుసుకోవాలో చెప్పండి, అది మాత్రమే చెబుతాను.",
+   "hi-Latn": "Sahi hai, maine wahi baat dohrayi. Aur kya jaanna hai bataiye, sirf uska jawab dunga.",
+   "hi": "सही है, मैंने वही बात दोहराई। और क्या जानना है बताइए, सिर्फ़ उसका जवाब दूँगा।"
+  },
+  "who_sees_number": {
+   "en": "Your number stays with your enquiry, and SR University’s admissions team can see it. I don’t show it to other students or visitors. To have it removed, write to **{email}**.",
+   "te-Latn": "Mee number mee enquiry tho untundi, SR University admissions team chudagaladu. Vere students ki leda visitors ki nenu chupinchanu. Teeseyali ante **{email}** ki rayandi.",
+   "te": "మీ నంబర్ మీ ఎంక్వైరీతో ఉంటుంది, SR University అడ్మిషన్స్ టీమ్ చూడగలదు. ఇతర విద్యార్థులకు లేదా సందర్శకులకు నేను చూపించను. తీసేయాలంటే **{email}**కి రాయండి.",
+   "hi-Latn": "Aapka number aapki enquiry ke saath rehta hai aur SR University ki admissions team use dekh sakti hai. Main use doosre students ya visitors ko nahi dikhata. Hatwane ke liye **{email}** par likhiye.",
+   "hi": "आपका नंबर आपकी पूछताछ के साथ रहता है और SR University की एडमिशन टीम उसे देख सकती है। मैं उसे दूसरे छात्रों या आगंतुकों को नहीं दिखाता। हटवाने के लिए **{email}** पर लिखिए।"
+  },
   "corrected": {
    "en": "Thanks for correcting that. I’ll use **{value}**.",
    "te-Latn": "Correct chesinanduku thanks. Nenu **{value}** vaadatanu.",

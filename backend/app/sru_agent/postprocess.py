@@ -137,6 +137,20 @@ def accreditation_wording(text: str) -> str:
                   "", text, flags=re.I)
 
 
+_SIGNS = {r"\geq": "≥", r"\ge": "≥", r"\leq": "≤", r"\le": "≤", r"\times": "×", r"\rightarrow": "→", r"\to": "→",
+          r"\approx": "≈", r"\pm": "±", r"\%": "%", r"\$": "$", r"\cdot": "·"}
+
+
+def plain_signs(text: str) -> str:
+    """"CGPA $\\ge 3.50$" -> "CGPA ≥ 3.50": the chat shows text, not formulas. Dollar prices are left alone."""
+    def plain(m: re.Match) -> str:
+        inner = re.sub(r"\\(?:text|mathbf|mathrm)\{([^{}]*)\}", r"\1", m[1])
+        for sign, shown in _SIGNS.items():
+            inner = inner.replace(sign, shown)
+        return inner.strip() if "\\" not in inner else m[0]
+    return re.sub(r"\$([^$\n]{0,80}\\[^$\n]{1,80})\$", plain, text or "")
+
+
 def unwrap_question_callouts(text: str) -> str:
     """'> [!NOTE] Shall I calculate your fee?' is a question, not a note: shown as plain text (the widget drew a
     lone "Note" heading above it)."""

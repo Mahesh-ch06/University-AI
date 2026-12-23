@@ -25,6 +25,12 @@ _NOT_A_FEE = re.compile(r"\s*\+?\s*(?:lpa\b|l\b|lakhs?\b|lacs?\b|cr\b|crores?\b|
                         re.IGNORECASE)
 _PCT_SCHOLARSHIP = re.compile(r"\b(\d{1,3})\s?%\s*(?:merit\s+)?(?:scholarship|waiver|fee\s+waiver)", re.IGNORECASE)
 
+# "3." with nothing after it, left when a list item loses its only sentence.
+_EMPTY_ITEM = re.compile(r"(?m)^[ \t]*(?:[-*•]|\d{1,2}[.)])[ \t]*$\n?")
+_ASKS_PRICE = re.compile(r"\b(?:fees?|cost\w*|pric\w+|charg\w+|tuition|pay\w*|amount|how much|money|rent|deposit|scholar\w*|"
+                         r"concession\w*|discount|total|enta|entha|kitn[aie]|evlo)\b|[^\x00-\x7F₹’‘“”–—]", re.I)
+
+
 def _fee_gap(text: str) -> str:
     if re.search(r"\b(?:hostel|mess|room|housing)\b", text, re.I):
         return ("I couldn't verify the accommodation charge. Which room type and sharing option should I check?")
@@ -300,10 +306,11 @@ def _drop_loan_figures(text: str, keep: set[int]) -> tuple[str, list[str]]:
 
 
 def check(text: str, *, fee_result: dict | None = None, sources: list | None = None,
-          said: str = "", fee_sources: list | None = None) -> tuple[str, list[str]]:
+          said: str = "", fee_sources: list | None = None, exact: str = "") -> tuple[str, list[str]]:
     """(text to send, problems found). `sources`: strings or JSON-able objects verified for this turn.
     `said`: the student's message (amounts they typed may be repeated). `fee_sources`: what the fee engine
-    produced this turn besides `fee_result` (fee note, fee tool results, fee cards)."""
+    produced this turn besides `fee_result` (fee note, fee tool results, fee cards). `exact`: the calculator's own
+    sentence for this question, which takes the place of a wrong amount instead of "SRU hasn't confirmed it"."""
     if not text:
         return text, []
     problems = []
@@ -363,19 +370,25 @@ def check(text: str, *, fee_result: dict | None = None, sources: list | None = N
         elif dropped_text:
             # A warning must never leave an unsupported amount visible.
             problems.append("unverified amounts: " + ", ".join(fees.inr(a) for a in dropped_text[:5]))
-            return _fee_gap(out), problems
+            return exact or _fee_gap(out), problems
         if dropped:
             problems.append("amounts not from this fee calculation removed: "
                             + ", ".join(fees.inr(a) for a in sorted(set(dropped))[:5]))
         if not out.strip() and dropped:
-            return _fee_gap(text), problems
+            return exact or _fee_gap(text), problems
+        if dropped and exact and not (_amounts(out) & engine):
+            out = f"{exact}\n\n{out}"           # the wrong figure is gone; the right one answers the question
         turn_verified |= engine
     verified = set(_fee_data_amounts()) | turn_verified
     unknown = sorted(a for a in _amounts(out) if a not in verified)
     if unknown:
         problems.append("unverified amounts: " + ", ".join(fees.inr(a) for a in unknown[:5]))
         kept, _ = _drop_uncalculated_fee_sentences(out, verified)
-        out = "\n\n".join(filter(None, (kept.strip(), _fee_gap(out))))
+        kept = _EMPTY_ITEM.sub("", kept).strip()
+        # Nobody asked for a price: the amount goes, and the answer does not end in a question about it.
+        from .fee_access import says_something
+        gap = "" if says_something(kept) and not _ASKS_PRICE.search(said or "price") else exact or _fee_gap(out)
+        out = "\n\n".join(filter(None, (kept, gap)))
     return out, problems
 
 

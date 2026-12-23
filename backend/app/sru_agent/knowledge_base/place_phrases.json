@@ -29,6 +29,13 @@
    "hi-Latn": "Haan, SRU canteen mein **{dish}** milti hai.",
    "hi": "हाँ, SRU कैंटीन में **{dish}** मिलती है।"
   },
+  "which_item": {
+   "en": "It’s **{dish}**.",
+   "te-Latn": "Adi **{dish}**.",
+   "te": "అది **{dish}**.",
+   "hi-Latn": "Woh **{dish}** hai.",
+   "hi": "वह **{dish}** है।"
+  },
   "item_unknown": {
    "en": "SR University hasn’t confirmed whether the canteen serves **{item}**. It does serve veg and non-veg food, including **{dish}**.",
    "te-Latn": "Canteen lo **{item}** untundo ledo SR University inka confirm cheyyaledu. Kaani veg, non-veg food untundi, **{dish}** kuda untundi.",

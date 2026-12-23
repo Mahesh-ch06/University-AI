@@ -25,6 +25,7 @@ CORRECTION = "correction"    # I meant the canteen; sorry, 895
 UPSET = "upset"              # I already told you
 PURPOSE = "purpose"          # why do you need my number?
 NAMING = "naming"            # my name is Asha; don't use my name
+NUDGE = "nudge"              # "?", "..."
 
 TRY_AGAIN = "Try again"      # the one button under "I'm busy": it asks the same question again
 INVITE_AFTER = 2             # real exchanges before the name question (one or two more when the answer ends with an offer)
@@ -206,6 +207,34 @@ def told_already(message: str) -> bool:
     return bool(_TOLD_AGAIN.search(_plain(message)))
 
 
+_REPEATED = re.compile(
+    r"\b(?:you|u)(?:['’]?ve|\s+have)?\s+(?:already|just)\s+(?:said|told|gave|given|answered|mentioned|explained)\b|"
+    r"\b(?:you|u)(?:['’]?re|\s+are)\s+repeating\b|\brepeating\s+(?:yourself|the\s+same)\b|"
+    r"\b(?:idi|ade)\s+(?:already\s+|malli\s+)?cheppa(?:v|ru|vu)\b|\b(?:yeh?|wahi)\s+(?:pehle|already)\s+bata\w*\b", re.I)
+_WHO_SEES = re.compile(
+    r"\b(?:do|will|would|does|are|is)\b.{0,30}\b(?:shar(?:e|ed|ing)|sell(?:ing)?|sold|giv(?:e|en|ing)|pass(?:ed|ing)?|leak(?:ed)?)\b"
+    rf".{{0,20}}{_NUMBER}|\bwho\s+(?:can\s+|will\s+|all\s+)*(?:see|sees|get|gets|use|uses|have|has)\b.{{0,15}}{_NUMBER}", re.I)
+
+
+def says_repeated(message: str) -> bool:
+    """"You already said that": the same words came twice. "I already told you" is told_already."""
+    return bool(_REPEATED.search(_plain(message)))
+
+
+def asks_who_sees_number(message: str) -> bool:
+    return bool(_WHO_SEES.search(_plain(message)))
+
+
+def only_okay(message: str) -> bool:
+    """"ok", "fine", "hmm": heard, with nothing asked or agreed to."""
+    return bool(re.fullmatch(r"(?:ok(?:ay)?|k|kk|fine|hmm+|alright|all\s+right|sare|accha|theek\s+hai|thik\s+hai)[\s.!]*", _plain(message), re.I))
+
+
+def only_a_nudge(message: str) -> bool:
+    """"?" or "...": the student is still there and has asked nothing new."""
+    return bool(re.fullmatch(r"[\s.?!,…-]+", message or ""))
+
+
 def is_upset(message: str) -> bool:
     return told_already(message) or bool(_ANGRY.search(_plain(message)))
 
@@ -339,6 +368,8 @@ def read(message: str, *, state: dict, source: str | None, form: dict | None = N
     if form:
         return Turn(STEP, open_step, False)
     text = _plain(message)
+    if only_a_nudge(message):
+        return Turn(NUDGE, open_step, False)
     if not text or not re.search(r"\w", text):
         return Turn(SOCIAL, open_step, False)
     invited = bool(state.get("intro_pending") or state.get("offer") or state.get("update_offer") or open_step)
@@ -347,12 +378,12 @@ def read(message: str, *, state: dict, source: str | None, form: dict | None = N
     if closes(text):
         return Turn(CLOSING, open_step, False)
     if source != "button":
-        if asks_why_number(text):
+        if asks_why_number(text) or asks_who_sees_number(text):
             return Turn(PURPOSE, open_step, False)
         if rejects_name_use(text) or introduces(text) or \
                 state.get("intro_pending") and name_given(text, answers_step=answers_step):
             return Turn(NAMING, open_step, False)
-        if frustrated or is_upset(text):
+        if frustrated or is_upset(text) or says_repeated(text):
             return Turn(UPSET, open_step, False)
         if corrected or corrects(text):
             return Turn(CORRECTION, open_step, False)

@@ -159,6 +159,7 @@ def parse(message: str) -> Asked:
     order = {v: i for i, v in enumerate((*_FOOD, *_STUDY))}
     venues = tuple(sorted(venues, key=order.get))
     nonveg, biryani = bool(take(_NONVEG)), bool(re.search(_BIRYANI, text))
+    which = biryani and re.search(rf"\b(?:which|what)(?:\s+(?:kinds?|types?|variet(?:y|ies))(?:\s+of)?)?\s+(?:{_BIRYANI})", text)
     item = None
     if biryani:
         kinds = [k for k in re.findall(_KIND, text) if k not in ("dum", "hyderabadi")]
@@ -182,6 +183,8 @@ def parse(message: str) -> Asked:
     for name, pattern in _ASPECTS:
         if take(pattern) and aspect is None:
             aspect = name
+    if which and aspect in (None, "menu"):
+        aspect = "which"
     if night and not aspect:
         aspect = "order"
     if venues == ("canteen",) and not (aspect or item or nonveg or veg or day or meal):
@@ -202,14 +205,15 @@ _ASIDE = re.compile(r"\W*(?:no|not now|ok(?:ay)?|thanks?|thank you|hmm+|nice|goo
 
 
 def _still_open(saved: dict | None, history: list) -> Asked | None:
-    """The last place question, while the student is still on it: it was their previous message, or the one before a
-    short "okay" or "not now"."""
+    """The last place question, while the student is still on it: it was their previous message, or everything since
+    was a short "okay" or another question that names no other subject."""
     if not isinstance(saved, dict):
         return None
-    said = [h.get("text") or "" for h in history or [] if h.get("role") == "user"][-2:]
+    said = [h.get("text") or "" for h in history or [] if h.get("role") == "user"][-5:]
     while said and said[-1] != saved.get("said"):
         last = said.pop()
-        if len(last.split()) > 4 or not _ASIDE.match(last):
+        same = parse(last)                  # "How is the quality?", "Is it open on Sunday?": still about that place
+        if not (len(last.split()) <= 4 and _ASIDE.match(last) or same.says_something and not (same.venues or same.unknown)):
             return None
     return _restore(saved) if said else None
 
@@ -323,7 +327,7 @@ def known(question: str, state: dict) -> Reply | None:
 def _names_food(now: Asked, message: str) -> bool:
     """A food question that names no place: "Do you offer non-veg?", "Can a day scholar get a midnight delivery?"."""
     if now.item or now.diet:
-        return now.aspect in (None, "price", "about") or bool(now.item) and now.aspect == "quality"
+        return now.aspect in (None, "price", "about", "which") or bool(now.item) and now.aspect == "quality"
     return now.aspect == "order" and bool(now.night or now.who) and bool(
         re.search(r"\b(?:deliver|order|food|eat|snacks?|meal)", message, re.I))
 
@@ -391,6 +395,8 @@ def _canteen(asked: Asked) -> _Part:
         if not named and asked.item != "chicken":
             return say("item_unknown", open=True, item=item, dish=dish)
         shown = (named or first).get(lang) or (named or first)["name"]
+        if asked.aspect == "which" and not day:                 # "Which biryani?"
+            return say("which_item", dish=shown)
         if asked.aspect == "quality" and not day:               # "How is the biryani?" is not a yes or no question
             return replace(say("about", dish=shown), text=f"{say('about', dish=shown).text} {say('taste').text}")
         return say("item_day", open=True, dish=shown, day=day) if day else say("item", dish=shown)

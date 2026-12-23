@@ -108,7 +108,9 @@ _ROMAN_WORDS: dict[str, str] = {
           chala chaala koncham konchem tappakunda ante adi idi avunu ledandi sare saree batti matladu matladandi
           vellali vellochu evaru evari unnaya untaayi istharu ivvaru dorukutundi dorukuthunda kavalante
           untada untadha untayi vuntundi vuntadi vuntaya untunda vastey vasthe vaste chep
-          avvala avvaala vadda vaddu""",
+          avvala avvaala vadda vaddu unda undha undaa ena enaa aina ayina vachi vacchi vachhi chudocha chudochha
+          chudachu choodocha cheyali cheyyali bagunda baagunda bagundha ammayilu abbayilu pillalu pillala veru
+          evaraina ekkadaina kudurutunda kudurthunda pampinchali undali undocha""",
     "hi": """kya hai hain kaise kaisa kaisi mujhe muje chahiye chaiye kitna kitni kitne batao bataiye bataye kaha kahan
           nahi nahin mera meri mere aap apka apki aapka aapki kyu kyun karna karne padhai hoga hogi milega milegi milti
           milta sakta sakte sakti raha rahi tha thi bhi lekin accha acha achha theek thik yaar bhai kab kaun kuch hum
@@ -206,8 +208,24 @@ _HINDI_AP_NEXT = frozenset({"ka", "ki", "ke", "ko", "se", "ne", "kaise", "kya", 
 
 
 _LISTED = frozenset(w for words in _ROMAN_WORDS.values() for w in words.split())
+_LISTED_IN: dict[str, dict[str, float]] = {}
+for _code, _words in _ROMAN_WORDS.items():
+    for _w in _words.split():
+        _LISTED_IN.setdefault(_w, {})[_code] = 0.35 if _w in _WEAK else 1.0
 # Names and places whose spelling matches a smoothed lexicon word ("Ali" ~ Kannada "alli"): never a language clue
 _NEVER_INDIC = frozenset({"ali", "ghana", "vic"})
+
+
+# "ammayilaku" (for the girls), "abbayilaki", "ammayiki": the everyday Telugu word with a case ending
+_TELUGU_ENDING = re.compile(r"^(.{4,}?)(?:la)?(?:ku|ki|ni|to|tho|lo|kosam)$")
+
+
+def _telugu_stem(word: str) -> dict[str, float] | None:
+    m = _TELUGU_ENDING.match(word)
+    if not m or word in _ENGLISH:
+        return None
+    hits = _IDX.get(m[1]) or {}
+    return {"te": 1.0} if hits.get("te", 0.0) >= 1.0 and len(hits) == 1 else None
 
 
 def _lookup(word: str) -> dict[str, float] | None:
@@ -216,7 +234,8 @@ def _lookup(word: str) -> dict[str, float] | None:
     "madhe", "menu" not Punjabi "mainu", "app" not Hindi "aap" (docs/75)."""
     if word in _NEVER_INDIC or (word in _ENGLISH and word not in _LISTED):
         return None
-    return _IDX.get(word) or _IDX.get(_smooth(word))
+    # A word listed as written wins over another language's smoothed spelling: "ena" is Telugu, "enna" Tamil.
+    return _LISTED_IN.get(word) or _IDX.get(word) or _telugu_stem(word) or _IDX.get(_smooth(word))
 
 
 def is_common_word(word: str, languages: tuple[str, ...] = ("te", "hi")) -> bool:

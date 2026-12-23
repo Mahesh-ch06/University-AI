@@ -138,8 +138,10 @@ def test_model_made_concession_cards_follow_the_switch():
 
 async def test_admin_settings_api_round_trip():
     from app.config import settings
+    from app.db.session import engine
     from app.main import app
 
+    await engine.dispose(close=False)   # connections of earlier tests belong to their event loop: the save would fail
     transport = ASGITransport(app=app)
     headers = {"X-Admin-Key": settings.ADMIN_API_KEY}
     app_settings.reset_for_tests()

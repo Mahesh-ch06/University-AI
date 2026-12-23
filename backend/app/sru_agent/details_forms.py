@@ -184,8 +184,10 @@ def fee_topic(question: str, state: dict | None = None, *, article: bool = False
     """What the mobile form opens: "the B.Tech CSE fee details", "the hostel fee"."""
     from . import fees
     state, text = state or {}, question or ""
-    program = fees.find_program(text) or state.get("active_program")
-    course = f"{fees.short_name(program)} " if program else ""
+    # "Which one has the lowest fee?" compares courses: it is not about the one the chat was on.
+    comparing = re.search(r"\bwhich\b.{0,40}\b(?:lowest|cheapest|least|low|less|highest|costl\w*|cheap(?:er)?)\b", text, re.I)
+    program = fees.find_program(text) or (None if comparing else state.get("active_program"))
+    course = f"{fees.short_name(program)} " if program else "course " if comparing else ""
     if state.get("pending_estimate"):
         words = f"{course}scholarship and fee breakdown"
     elif re.search(r"\b(?:hostel|mess|rooms?)\b", text, re.I):

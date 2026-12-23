@@ -70,6 +70,13 @@ def from_book(text: str, book: str = PHRASES) -> bool:
     return bool(start) and any(shape.match(start) for shape in _shapes(book))
 
 
+def ends_with(text: str, *keys: str) -> bool:
+    """Whether a reply closes with one of these lines of ours, in any language."""
+    last = (text or "").strip().rsplit("\n", 1)[-1].strip()
+    lines = [w for key in keys for entry in book(PHRASES)["lines"][key].values() for w in ([entry] if isinstance(entry, str) else entry)]
+    return any(re.fullmatch(".{1,200}?".join(re.escape(p) for p in re.split(r"\{\w+\}", w)), last, re.S) for w in lines)
+
+
 @lru_cache(maxsize=4)
 def _shapes(book: str) -> tuple:
     texts = [w for line in _phrases(book)["lines"].values() for entry in line.values()

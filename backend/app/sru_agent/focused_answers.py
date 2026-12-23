@@ -115,13 +115,21 @@ def _evening_departure() -> Reply:
                  "Please check your return time with the transport office.")
 
 
-def _routes(*, overview: bool = False) -> Reply:
+def _routes(asked: str = "", *, overview: bool = False) -> Reply:
     line = " ".join(quick_facts._lines(_CAMPUS, "**Routes**")[:1])
     routes = re.search(r"Operates (.+?) covering .*?tri-cities \(([^)]+)\) and neighboring towns: ([^.]+)\.", line)
     if not routes:
         return Reply("I can't confirm the current bus routes. Ask the transport office for the nearest pickup "
                      "point and return time for your locality.")
     days, cities, towns = routes.groups()
+    listed = [t.strip() for t in re.split(r",|\band\b", f"{cities}, {towns}") if t.strip()]
+    spelled = re.sub(r"\bhanumakonda\b", "hanamkonda", asked, flags=re.I)
+    here = [t for t in listed if re.search(rf"\b{re.escape(t)}\b", spelled, re.I)]
+    if here and len(here) > len(re.findall(r"\b(?:or|and)\b|,", spelled)):
+        # "Is there a bus from Karimnagar?": yes, for that town, instead of the whole list. With a town beside it that
+        # is not listed ("Karimnagar or Siddipet"), the whole list says so.
+        return Reply(f"Yes, an SRU bus covers **{' and '.join(here)}**, **{days}**. The transport office can give you the "
+                     "closest boarding point and the return time.", (_source(_CAMPUS, "Campus transport routes"),))
     next_step = ("Ask the transport office for the closest boarding point and return time." if overview else
                  "For any other town, service is unconfirmed. Ask the transport office for the closest "
                  "boarding point and return time before planning your commute.")
@@ -493,9 +501,9 @@ def _policy_detail(text: str, previous: str) -> Reply | None:
                              "your branch. Ask for the median salary and the share of graduates placed. "
                              "What concerns you most about joining?",
                              (_source(_ACADEMIC, "Attendance requirements"), _source(_VERIFIED, "NIRF rankings by category")))
-            return Reply(f"The rankings I can verify don’t place SRU first overall in India. In NIRF {year}, "
-                         f"SRU was in the **{university} band** for universities and **{engineering}** for "
-                         "engineering. A first-place result in a narrower category has a different scope.",
+            return Reply(f"SRU ranks **{engineering} for engineering** in NIRF {year} and is in the **{university} band** "
+                         "among universities. It isn’t placed first overall in India, so please read any “number one” "
+                         "claim together with its category and year.",
                          (_source(_VERIFIED, "NIRF rankings by category"),))
     if re.fullmatch(r"(?:(?:what(?:'s| is)|how much(?: is)?|tell me|is there) (?:the |an |a )?)?"
                     r"(?:sru )?application (?:form )?(?:fees?|charge|cost)(?: at sru)?[ ?.]*", text):
@@ -610,7 +618,7 @@ def _one(text: str, previous: str, *, roman: str = "") -> Reply | None:
             r"\b(?:routes?|cover\w*|serve\w*|from|come|reach|to|via|available|run|pick[ -]?up)\b", text):
         if re.search(r"\b(?:railway|airport|station|public|rtc|city bus|how (?:to|do i) reach)\b", text):
             return None
-        return _routes()
+        return _routes(text)
     if not money and re.search(r"\b(?:medium of (?:instruction|teaching|education|exam\w*)|"
                                r"(?:telugu|hindi|english|marathi) medium|language of instruction|"
                                r"(?:taught|teach\w*|instruction|lectures?|classes) (?:strictly |only )?in "

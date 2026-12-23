@@ -131,9 +131,13 @@ def _table(rows: list[str]) -> tuple[list[str], bool]:
     return [line(head), "|" + "---|" * len(keep), *map(line, left)], True
 
 
+_WORTH = re.compile(r"\s+worth\s+(?:₹|rs\.?\s*)\s*[\d,]+(?:\.\d+)?(?:\s*(?:lakhs?|crores?))?(?!\s*(?:lpa|per|/|a\s+month))\b", re.I)
+
+
 def withhold(text: str) -> tuple[str, bool]:
     """The reply without its protected figures, and whether there were any."""
-    lines, out, removed, heading, gap, i = (text or "").split("\n"), [], False, "", True, 0
+    valued = _WORTH.sub("", text or "")
+    lines, out, removed, heading, gap, i = valued.split("\n"), [], valued != (text or ""), "", True, 0
     while i < len(lines):
         line = lines[i]
         if line.lstrip().startswith("|"):
@@ -165,7 +169,7 @@ def withhold(text: str) -> tuple[str, bool]:
         if kept and re.search(r"[^\W\d_]{2}", " ".join(kept)):
             out.append(" ".join(kept))
     if removed:
-        out = _without_orphans(out)
+        out = without_orphans(out)
     result = re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip() if removed else text or ""
     from . import details_forms
     if details_forms._PLAIN_PRICE.search(re.sub(r"[*_~]+", "", result)):
@@ -181,7 +185,7 @@ def _public_clauses(sentence: str) -> str:
     return text and text[0].upper() + text[1:] + "."
 
 
-def _without_orphans(lines: list[str]) -> list[str]:
+def without_orphans(lines: list[str]) -> list[str]:
     """Drop "The fees are:" when nothing is left below it."""
     kept: list[str] = []
     for line in reversed(lines):
@@ -319,6 +323,7 @@ _WORRY = re.compile(r"\b(?:can\s?not|can['’]?t|could\s?n['’]?t|unable\s+to|n
                     r"\b(?:afford|pay|fees?|money|expens\w*|cost)\b|"
                     r"\b(?:fees?|cost|it|that)\b[^.?!]{0,25}\b(?:too|very|so)\s+(?:high|expensive|costly|much)\b[^.?!]{0,30}"
                     r"\b(?:for\s+(?:us|me|my\s+family)|family)\b|"
+                    r"\b(?:not|isn['’]?t)\s+(?:be\s+)?(?:too|very|so|that)\s+(?:costly|expensive)\b|"
                     r"\b(?:poor|low[- ]income|middle[- ]class)\s+family\b|\bfinancial(?:ly)?\s+(?:problems?|weak|difficult\w*|issues?)\b", re.I)
 _FIGURE = re.compile(r"\b(?:how\s+much|what\s+(?:is|are)\s+the\s+(?:\w+\s+){0,3}(?:fees?|tuition|cost)|calculate|estimate|breakdown|"
                      r"structure|total|exact|amount|per\s+(?:year|semester))\b|₹|\d", re.I)

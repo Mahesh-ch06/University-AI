@@ -36,6 +36,7 @@ async function ask(page: Page, text: string) {
   const box = chat.getByRole("textbox", { name: /Ask anything|Ask SRU Buddy/ }).filter({ visible: true }).first();
   await expect(box).toBeEnabled();
   await box.click(); // as a student does: a script cannot move the keyboard into another site's frame reliably
+  await expect(box).toBeFocused(); // a script types at once, and the browser hands the keyboard over a moment later
   await page.keyboard.type(text);
   await expect(box).toHaveValue(text);
   await page.keyboard.press("Enter");

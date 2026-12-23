@@ -35,7 +35,7 @@ These replace what the specification says for the same point.
 
 `why_sru_drafts.json` is byte for byte the approved file (SHA-256 `062711b07033f105f1471b5da9b52812090393301224d089eebc13798f33917f`). `why_sru_approved.json` holds the checksums of the six answers; a damaged file is refused by a test and never shown.
 
-`FEE_CONTACT_POLICY` stays `strict`. The three AI time limits, the model order and the keys are unchanged. The system prompt is version `2026-12-23.2`.
+`FEE_CONTACT_POLICY` stays `strict`. The three AI time limits, the model order and the keys are unchanged. The system prompt is version `2026-12-23.3`.
 
 ## Where to look in the code
 
@@ -56,9 +56,9 @@ No new library, service or paid resource.
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Backend | `python -m pytest -q` in `backend` | 5,529 passed, 0 failed, 11 skipped (CRM database tests need `CRM_TEST_DATABASE_URL`, which CI sets; one handbook copy) |
-| Browser, server replaced by a fake | `npm run test:e2e` in `frontend` | 219 passed |
-| Browser with the real server, PostgreSQL and Redis, stand-in AI | `npm run test:release` | 22 passed |
+| Backend | `python -m pytest -q` in `backend` | 5,589 passed, 0 failed, 2 skipped (one handbook copy; one needs `bs4`, which the app does not use). With `CRM_TEST_DATABASE_URL` set, as in CI |
+| Browser, server replaced by a fake | `npm run test:e2e` in `frontend` | 220 passed |
+| Browser with the real server, PostgreSQL and Redis, stand-in AI | `npm run test:release` | 37 passed: 22 student journeys, 13 on source tracking, 2 on the chat button’s keyboard |
 | Page replay of 102 case conversations, 310 turns, 390 px wide | one-off script, not in the repository | No page error, no sideways scroll, no two forms at once, one reply per turn, no amount before a number is saved. Three conversations show a menu with four or six choices, which is intended. |
 | Frontend unit checks, types, lint, build | `npm test`, `npx tsc -b`, `npm run lint`, `npm run build` | Clean |
 
@@ -238,6 +238,33 @@ A difference of about 10 ms between runs is noise. Call offers rise because many
 `gemini-3.6-flash` answered 0 of 15 calls (overloaded or too slow); `gemini-3.5-flash-lite` did the work. The production log of the same week shows much faster turns, so these times describe that key on that day. It is not known whether the key shares production’s quota.
 
 Read in those answers: “Say the first part more simply” drifted to an accreditation answer. This was fixed and then answered correctly. “I am in second year and have only first-year marks” was read as a university student. This now starts a provisional estimate without the AI. A laundry answer was right and added facts nobody asked for. That comes from the smaller model and is not fixed. The laptop and Telugu questions were not repeated live after the fixes.
+
+### 517 student questions with the real model (23 Dec 2026)
+
+`evals/student_questions.py` ran on GitHub in four parts with the testing key, against the version before the fixes below. All 517 questions got an answer: 369 from Gemini (half within about 2 s, 95% within about 4.5 s), the other 148 without it. Every answer was read. No answer was empty, no page error or internal text was shown, and the gym and the sports were placed correctly. The one flag of the automatic check (“sports place”) was a false alarm and that check is corrected.
+
+Faults found by reading, with what Buddy does now (`tests/test_answer_faults.py`):
+
+| Fault in the real answers | Now |
+| --- | --- |
+| A correct answer ended with “SR University hasn’t confirmed …” or lost its layout, because one sentence of it could not be matched to its source (about 30 answers) | Only the unsupported sentence goes. The gap is named only when the student asked about it. |
+| A bare “How much?” or “per year or semester?” lost its subject, or a year or a score was taken for a price | It keeps the subject of the last question. Numbers with their own meaning are left alone. |
+| A wrong total from the model became “hasn’t confirmed that amount” although the fee was calculated in the same turn | The calculator’s own figure takes its place. |
+| “Is there a weekend MBA?” got “Yes, SRU offers MBA” | The listed programme, and that the weekend, online or part-time form isn’t confirmed. |
+| “From Hanamkonda?” after a bus question got the distance | The bus for that town. A town that is not on the listed routes is said to be unconfirmed. |
+| “Which biryani?” got “Yes. …” | “It’s Hyderabadi chicken dum biryani.” |
+| “I’ll use None%” after marks given without a board | The marks as given. |
+| “…”, “ok” after “What else would you like to know?” brought facts nobody asked for | One short line. |
+| “You already said that” got “Sorry, I missed your point” | Buddy owns the repetition. |
+| “Do you share my number?” got a promise about third parties that no source makes | Who can see the number, and where to have it removed. |
+| A worry about cost got the mobile number form | The kinds of support, without amounts. |
+| “Is SRU number one in India?” opened with what SRU is not | The verified ranks first, then plainly that it is not first overall. |
+| Telugu in English letters taken for Tamil or English | More everyday words, and words with case endings. |
+| Rules that no source states (bus refunds, an entrance exam, a pet ban) described from how colleges usually work | The model is told, beside the passages of each question, to call such a thing unconfirmed. This is an instruction and not a guarantee. |
+
+### The chat button and the keyboard (23 Dec 2026)
+
+Found while the source-tracking journeys ran on a busy computer. The button gave the chat the keyboard 50 ms after the press, while the chat was still loading. In 9 of 96 openings the student then saw the cursor in the box and the letters went to the website behind. The button now waits until the chat reports that it is ready, and it leaves the keyboard alone when the student is typing elsewhere on the page. Same 96 openings afterwards: 0 lost. `frontend/e2e/release/widget-keyboard.spec.ts` fails on the old button.
 
 ## Before and after
 

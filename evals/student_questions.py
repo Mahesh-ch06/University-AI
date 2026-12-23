@@ -25,7 +25,7 @@ from run_eval import BACKEND, BUSY_RE, mask
 
 QUESTIONS = Path(__file__).with_name("student_questions.txt")
 NAMES = ("Asha", "Rahul", "Sneha", "Imran", "Kavya")
-SPORT = r"kho.?kho|badminton|cricket|running|volleyball|football|kabaddi|sports?"
+SPORT = r"kho.?kho|badminton|cricket|running|volleyball|football|kabaddi|sports?(?! office)"
 
 
 def load(text: str) -> list[dict]:
@@ -50,8 +50,10 @@ def checks(answer: str, *, question: str, expected: str | None, language: str, n
         "busy": bool(BUSY_RE.search(answer)),
         "fact_missing": bool(expected and not re.search(expected, answer)),
         "gym_place": bool(re.search(r"\bgym\b(?:(?!Block 1)[^.\n]){0,60}Block 3", answer, re.I)),
-        "sports_place": bool(re.search(rf"\b(?:{SPORT})\b[^.\n]{{0,60}}(?:Block 1\b|SRiX Block)", answer, re.I)
-                             and not re.search(r"\bgym\b", answer, re.I)),
+        # in one sentence or list line: "sports ... near Block 3. Block 1 has the library" is right
+        "sports_place": any(re.search(rf"\b(?:{SPORT})\b[^.\n]{{0,60}}(?:Block 1\b|SRiX Block)", line, re.I)
+                            and not re.search(r"\bgym\b|Block 3", line, re.I)
+                            for line in re.split(r"(?<=[.!?])\s+|\n", answer)),
         "same_answer_again": bool(answer.strip()) and answer in before,
         "long": len(answer.split()) > 130,
         "fee_without_number": not number and "₹" in answer and bool(re.search(r"\bfees?\b|tuition|hostel", question, re.I)),

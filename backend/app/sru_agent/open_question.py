@@ -200,6 +200,72 @@ def resolve(message: str, state: dict, *, waiting: str | None, answers_step: boo
     return _about(question, label) if question else None
 
 
+# ---- "Is it per year or semester?", "How much for 4 years total?", "average kitna hai" ----
+_MONEY = re.compile(r"\b(?:how\s+much|price|cost|costs|amount|total|average|avg|highest|lowest|per|each|every|years?|yearly|annual(?:ly)?|"
+                    r"semesters?|sems?|months?|monthly|enta|entha|kitn[aie]|evlo)\b|ఎంత|कितन[ाीे]", re.I)
+_MONEY_WORDS = frozenset("""
+a an the is are was be it its this that these those they for in of to on at or and per each every one two three four five six all
+how much what whats about do does will would can i we you have has pay paid paying amount price cost costs total totally full
+whole entire complete overall altogether together only just also then so ok okay average avg highest lowest maximum minimum max min
+year years yearly annual annually annum semester semesters sem sems month months monthly first second third fourth last course program
+programme degree once sir madam bro please pls tell me exactly approximately around roughly
+hai hain kya ka ki ke ko liye mein me ek saal har undi untundi untadi entha enta anni ki ku kitna kitni kitne evlo mottham
+ఎంత మొత్తం సంవత్సరానికి ఏడాదికి సెమిస్టర్ సెమిస్టర్‌కి సెమిస్టరుకి లేదా ఒక నాలుగు సంవత్సరాలకు ఇది అది
+कितना कितनी कितने कुल साल का की के है हर एक चार या यह सेमेस्टर औसत
+""".split())
+_ABOUT = (("placement package", r"placements?|packages?|salar\w*|recruit\w*|ప్లేస్\S*|प्लेसमेंट\S*"),
+          ("hostel fee", r"hostels?|hostal|హాస్టల్\S*|हॉस्टल"),
+          ("bus fee", r"bus(?:es)?|transport\w*|బస్\S*|बस"),
+          ("application fee", r"application\s+(?:fees?|costs?|charges?)"))
+_LOOK_BACK = 4
+
+
+def only_money(message: str) -> bool:
+    """An amount or a period and nothing it belongs to: "Is it per year or semester?"."""
+    words = [w.strip("?.,!:;()\"'’") for w in re.sub(r"\d", " ", (message or "").casefold().replace("/", " ")).split()]
+    words = [w for w in words if w]
+    if re.search(r"\d{3}|%", message or ""):
+        return False                         # "for the year 2026", marks, a rank
+    return bool(0 < len(words) <= 12 and _MONEY.search(message) and all(w in _MONEY_WORDS for w in words))
+
+
+def about_money(message: str, state: dict, history: list, *, waiting: str | None, answers_step: bool) -> str | None:
+    """The same question with what it is about, from what the student asked last: "B.Tech CSE fee: Is it per year or
+    semester?". None when the message names its own subject, or the last subject has no price here."""
+    from . import details_forms
+    if answers_step or waiting or state.get("pending_action") or state.get("confirm_lead") or not only_money(message):
+        return None
+    said = [h.get("text") or "" for h in history or [] if h.get("role") == "user"][-_LOOK_BACK:]
+    for last in reversed(said):
+        if only_money(last):
+            continue
+        subject = next((name for name, words in _ABOUT if re.search(rf"(?<!\w)(?:{words})(?!\w)", last, re.I)), None)
+        if subject == "placement package" or state.get("active_topic") == "placements" and not subject:
+            # The placement answers know their own follow-ups. "average kitna hai" only must not be taken for a fee.
+            return f"Placement package: {message.strip()}" if details_forms.needs_phone(message) else None
+        if subject:
+            return f"{subject[:1].upper()}{subject[1:]}: {message.strip()}"
+        course = fees.find_program(last)
+        # After "Tell me about MBA", "How much?" is about its price. "4 years?" is not.
+        if details_forms.needs_phone(last) or course and details_forms.needs_phone(message):
+            course = course or key_of(state.get("active_program") or "") or state.get("active_program")
+            return f"{fees.short_name(course)} fee: {message.strip()}" if course in fees.load_data()["programs"] else None
+        if re.search(r"[^\W\d_]", last) and len(last.split()) > 2:
+            return None                      # they were talking about something else
+    return None
+
+
+_FROM_A_PLACE = re.compile(r"^\W*(?:from\s+(?P<a>[a-z][a-z ]{2,24}?)|(?P<b>[a-z][a-z ]{2,24}?)\s+(?:nundi|nunchi|nunci|se|side))\W*$", re.I)
+_BUS = re.compile(r"\b(?:bus(?:es)?|transport|shuttle)\b|బస్|बस", re.I)
+
+
+def about_the_bus(message: str, history: list) -> str | None:
+    """"From Hanamkonda?" right after a question about the bus asks for that bus, not for the distance."""
+    place = _FROM_A_PLACE.match(message or "")
+    last = next((h.get("text") or "" for h in reversed(history or []) if h.get("role") == "user"), "")
+    return f"Is there a bus from {(place['a'] or place['b']).strip().title()}?" if place and _BUS.search(last) else None
+
+
 def exploring(message: str, state: dict) -> str | None:
     """The course named when that is all there is to the turn. In the middle of an academic check, or when another
     course is already being checked, the same words answer or change that check instead."""
