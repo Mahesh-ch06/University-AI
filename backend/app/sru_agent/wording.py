@@ -22,6 +22,11 @@ def _phrases(book: str) -> dict:
     return json.loads((_FOLDER / f"{book}.json").read_text(encoding="utf-8"))
 
 
+def book(name: str) -> dict:
+    """The whole phrase book, for the small word lists next to the lines (days, dishes)."""
+    return _phrases(name)
+
+
 def language(book: str = PHRASES) -> tuple[str, bool]:
     """(the phrase set for this turn, whether it is the student's own language). English when there is no set."""
     from . import language_turn

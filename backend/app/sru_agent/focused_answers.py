@@ -760,7 +760,8 @@ def _campus_basics(text: str, previous: str, *, typed: bool = True) -> Reply | N
     if reply := _residence_detail(q, text):
         return reply
     if q not in {"sports", "games"} and re.fullmatch(
-            r"(?:(?:which|what) )?(?:sports|games)(?: facilities)?(?: are (?:available|there)| can i play)?", q) \
+            r"(?:(?:which|what|tell me about(?: the)?|i (?:only |just )?want(?: to know(?: about)?)?) )?(?:campus |sru )?"
+            r"(?:sports|games)(?: facilities)?(?: are (?:available|there)| can i play)?", q) \
             and (facilities := campus_facts.sports_sentence()):
         return Reply(facilities, (campus_facts.SPORTS_SOURCE,) + campus,
                      chips=("Where is the gym?", "Where is the badminton court?"))
@@ -776,14 +777,15 @@ def _campus_basics(text: str, previous: str, *, typed: bool = True) -> Reply | N
         if len(lines) == 1 and (hours := re.search(r"\*\*([^*]+)\*\* \(([^)]+)\)", lines[0])):
             return Reply(f"Regular UG and PG classes run from **{hours[1]}**, {hours[2]}. "
                          "Your timetable gives the slots for your course.", campus)
-    if re.fullmatch(r"(?:where (?:can|do) (?:i|we|students) (?:eat|get (?:lunch|food|snacks))"
-                    r"|(?:what (?:are|is) (?:the )?)?(?:central )?(?:cafeteria|canteen|food kiosks?)"
-                    r"(?: (?:hours|timings?|opening hours))?"
-                    r"|(?:when|what time) (?:is|does) (?:the )?(?:central )?(?:cafeteria|canteen) (?:open|close))", q):
+    if re.fullmatch(r"where (?:can|do) (?:i|we|students) (?:eat|get (?:lunch|food|snacks))", q):
+        # One place at a time is places.py; this is the question that names none.
         lines = quick_facts._lines(_CAMPUS, "Central Cafeteria:")
         if len(lines) == 1 and (hours := re.search(r"Central Cafeteria: (.+?); Food Kiosks .+?: (.+?)\.$", lines[0])):
+            canteen = campus_facts.canteen_details().get("dishes")
             return Reply(f"The **Central Cafeteria** is open from {hours[1]}. "
-                         f"Food kiosks are open from {hours[2]}.", campus, chips=("Mess timings", "Hostel life"))
+                         f"Food kiosks are open from {hours[2]}."
+                         + (" There is also the **SRU canteen**, with veg and non-veg food." if canteen else ""),
+                         campus + ((campus_facts.FOOD_SOURCE,) if canteen else ()), chips=("Mess timings", "Hostel life"))
     if re.fullmatch(r"(?:what (?:is|are) (?:the )?)?campus (?:safety|security)(?: measures)?"
                     r"|is (?:the campus|sru|sr university|the sru campus) safe(?: for (?:girls|women|students))?"
                     r"(?:[?,.]? (?:and )?is there cctv)?|(?:is there|does sru have) cctv", q):
@@ -814,7 +816,9 @@ def _campus_basics(text: str, previous: str, *, typed: bool = True) -> Reply | N
         if named in (["gym"], ["badminton"]):
             q = "where is the " + named[0]
     sport = re.fullmatch(
-        r"(?:(?:is there|do you have|does sru have|where is|where can i (?:play|find)|can (?:i|we|students) play) )?"
+        r"(?:(?:is there|do you have|does sru have|where is|where can i (?:play|find)|can (?:i|we|students) play"
+        r"|(?:and |but )?(?:what about|only|just)|tell me (?:only |just )?about|i(?: only| just)? (?:want|need|mean|meant)"
+        r"(?: only| just)?(?: to know(?: about)?)?) )?"
         r"(?:a |an |the )?(?:campus )?(gym|gymnasium|badminton|cricket|football|basketball|volleyball|kabaddi|"
         r"table tennis|chess|carrom|tennis|kho[ -]?kho|throw ?ball)(?: (?:court|ground|facilities))?(?: available)?", q)
     if sport:

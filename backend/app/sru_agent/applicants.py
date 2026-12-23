@@ -24,7 +24,7 @@ COMMON_STATE = frozenset("""
 meaningful_count asked_before name_waits_until unanswered intro_pending abuse_count welcome_actions_shown videos_shown video_topics name_asked campus_links_status
 language preferred_language preferred_script last_detected_language language_turn language_override
 active_response_script active_conversation_language language_detection_confidence
-suggestion_trail suggestion_visited chips_shown
+suggestion_trail suggestion_visited chips_shown place
 """.split())
 # Suspended academic steps can resume. Consent to act on an older request cannot.
 PENDING = frozenset("""

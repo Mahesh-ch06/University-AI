@@ -59,5 +59,10 @@ def canteen() -> str:
     return str(_metadata(FOOD).get("canteen") or "")
 
 
+def canteen_details() -> dict:
+    """The canteen's structured details: dishes, what it serves, and who can order until when. {} when expired."""
+    return {k: v for k, v in _metadata(FOOD).items() if k in ("dishes", "serves", "order")}
+
+
 def late_night() -> str:
     return str(_metadata(FOOD).get("late_night") or "")

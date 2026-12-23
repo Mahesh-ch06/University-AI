@@ -38,7 +38,7 @@ from app.config import GEMINI_FALLBACK_MODELS as _FALLBACK_MODELS
 from app.services import card_service, video_service
 from .lingo import registry as lingo_registry, localize as lingo_localize, normalize as lingo_normalize, quality as lingo_quality
 from . import university_overview
-from . import companion, placement_answers, study_guidance, conversation, focused_answers, guidance, merit, social_suggestions, counsellor_updates, why_sru
+from . import companion, places, placement_answers, study_guidance, conversation, focused_answers, guidance, merit, social_suggestions, counsellor_updates, why_sru
 from . import estimates, interaction, open_question, wording
 from . import campus_life, citations, conduct, programme_catalogue, education_loans, language, names, language_turn, compound, library, fact_service, fee_coordinator, fee_journey, fee_plan, llm_loop, observability, policy_engine, policy_models, policy_service, postprocess, semantic_router, structured_flows, suggestion_policy, tool_runner, understanding
 from .llm_loop import (
@@ -303,8 +303,11 @@ async def _with_resume_chip(session_id, conversation_id, chips, text: str = "") 
     return (chips[:3] + [chip]) if len(chips) >= 4 else chips + [chip]
 
 
-async def _send_intake(flow, message, session_id, conversation_id, conv_state, ctx, set_state):
+async def _send_intake(flow, message, session_id, conversation_id, conv_state, ctx, set_state, *, resumed=False):
     if flow["outcome"] == "say":
+        if resumed:       # "Okay, back to my estimate.": the open step, once
+            course = fees.short_name(conv_state["active_program"]) if conv_state.get("active_program") else ""
+            flow["text"] = f"Back to your {f'**{course}** ' if course else ''}estimate.\n\n{flow['text']}"
         async for ev in _say(flow["text"], message, session_id, conversation_id, cards=flow.get("cards") or [],
                              suggestions=flow.get("suggestions", []), eligible=flow.get("eligible"),
                              exact_chips=flow.get("exact_chips", False), profile=flow["profile"],
@@ -637,8 +640,10 @@ class _WelcomeBack:
 
 
 async def _say(text, message, session_id, conversation_id, used=(), cards=(), suggestions=(), telemetry=None, profile=None,
-               eligible=None, exact_chips=False, resume=True, plain=False, localised=False, sources=(), auto_videos=True):
+               eligible=None, exact_chips=False, resume=True, plain=False, localised=False, sources=(), auto_videos=True,
+               gap=None):
     """Stream a reply the code wrote itself (no model call), remember it, and finish the turn.
+    gap: the detail the reply says is not confirmed, as a full question (the reply may be in any language).
     plain=True: the text and chips exactly as given (the "busy" reply): no videos, offers or recap added.
     localised=True: the text is already in the student's language (conduct.localised): not translated again.
     exact_chips=True: show these chips as given (at most 4), without adding the general
@@ -724,7 +729,7 @@ async def _say(text, message, session_id, conversation_id, used=(), cards=(), su
         text = companion.shape(text, hist, name=_first_name((profile or {}).get("name")))
     turn_lang = language_turn.current()
     # Keep the missing-detail signal across translation of an otherwise English fixed reply.
-    _TURN_GAP.set(counsellor_updates.needs_update(text))
+    _TURN_GAP.set(gap or counsellor_updates.needs_update(text))
     if turn_lang is not None and not turn_lang.is_english and text and not localised \
             and _TURN_TRANSLATOR.get() is not None:
         try:   # docs/75: a reply the code wrote, in the student's language (numbers checked; English on any doubt)
@@ -3268,6 +3273,21 @@ async def _run_turn(
     if held and (phone := tools.find_phone(message)) and _only_contact_details(
             message, intents.extract_name(message, bare_ok=True), phone):
         topic = held
+    # Which campus place, and what about it: answered from that place's own facts, wherever the student is in a check.
+    # The open step stays as it is and is not mentioned (docs/116).
+    if not (form or reply_context or tools.find_phone(topic)):
+        lang = language_turn.current()
+        place = places.read(topic, conv_state, history, source=source,
+                            roman=lang.language if lang and lang.script == "Latn" else "")
+        if place:
+            left = {"active_topic": None} if conv_state.get("active_topic") == "placements" else {}
+            await memory.update_conversation_state(session_id, conversation_id, **{places.KEY: place.state(topic)}, **left)
+            async for ev in _say(place.reply.text, message, session_id, conversation_id, plain=True, exact_chips=True,
+                                 suggestions=list(place.reply.chips), profile=profile, localised=place.reply.localised,
+                                 sources=list(place.reply.sources), gap=place.gap,
+                                 telemetry={"detected_intent": "CAMPUS_PLACE", "response_mode": "deterministic"}):
+                yield ev
+            return
     # A bus destination, payment method or scheme question cannot select a
     # programme or supply a score. Resolve before writes, reply after the gate.
     focused = report = study = None
@@ -3767,7 +3787,8 @@ async def _run_turn(
             session_id=session_id, conv_state=conv_state, profile=profile, ctx=ctx, client=client, set_state=save_intake,
             is_mock_client=_is_mock_or_test_client, format_counsellor_assessment=format_counsellor_assessment, guided=True)
         if flow["outcome"] != "none":
-            async for ev in _send_intake(flow, message, session_id, conversation_id, conv_state, ctx, save_intake):
+            async for ev in _send_intake(flow, message, session_id, conversation_id, conv_state, ctx, save_intake,
+                                         resumed=resume_intake):
                 yield ev
             return
 
@@ -4552,6 +4573,8 @@ async def _run_turn(
             campus_seen = lingo_normalize.understood(message)
             campus_key = campus_life.topic(campus_seen, waiting=step_waiting)
             campus_msg = campus_seen
+            if campus_key == "food" and places.venue(message) not in (None, "mess"):
+                campus_key = None            # the canteen, cafeteria or a kiosk by name: never the hostel's food answer
             if campus_key is None and conv_state.get("campus_offer") and _AFFIRM.match(message or "") \
                     and len((message or "").split()) <= 4:
                 campus_key = conv_state.get("campus_offer")      # "yes" to "Would you like to see the other events?"
@@ -6137,6 +6160,9 @@ async def _run_turn(
         passages = guide.passage + ("\n\n" + passages if passages else "")
         if isolated_guide:
             facts_note = None
+    place_note = places.scope_note(message)
+    if place_note:
+        facts_note = place_note + ("\n" + facts_note if facts_note else "")
     if facts_note:
         # The verified facts for this question come first; the handbook passages only add detail.
         passages = ("VERIFIED FACTS FOR THIS QUESTION (use these; attribute any marked 'as stated by SRU'):\n"
@@ -6183,8 +6209,9 @@ async def _run_turn(
             "static_prefix": build_static_prefix(), "cache_tag": ",".join(selected_tools)}
     # Words are shown while Gemini writes them, except when the reply is about a callback / visit
     # request or a cancellation: those are checked for honesty first and only then shown.
+    # So is an answer about one food place, which must not turn into another place's facts.
     live_ok = not (pending or action_note or _CANCEL_ASK.search(message) or intents.is_callback_request(message)
-                   or tools._RE_SHARE.search(message))
+                   or tools._RE_SHARE.search(message) or place_note)
     streamed = ""
     # Dec 2026: the reply language is decided by THIS message (language.py), never carried over from the history;
     # a message with no language of its own ("ok", "92%", "MPC") keeps the previous one.
@@ -6475,6 +6502,9 @@ async def _run_turn(
         # One shared repair budget. The second pass has no tools and cannot repeat
         # actions. Reject a draft that just drops a different part or repeats a referral.
         missed = guidance.missing_parts(asks, model_text) if model_text and reply_lang.is_english else []
+        if model_text and not used and places.wrong_place(model_text, message) and (
+                known := places.read(topic, conv_state, history, source=source, unavailable=True)):
+            marked_model_text = model_text = final = known.reply.text     # it described another place (docs/116)
         duplicate = bool(model_text and last_assistant_text and postprocess.repeats_previous(
             model_text, last_assistant_text) and not postprocess.asks_to_repeat(message))
         bare = guidance.empty_referral(model_text)
@@ -6704,6 +6734,15 @@ async def _run_turn(
                                  [{"type": "calculate_fee", "data": prefetched_fee}],
                                  eligible=True if _is_personal_eligibility(prefetched_fee) else None,
                                  telemetry=turn_telemetry.to_dict()):
+                yield ev
+            return
+        if not (pending or action_note or used or shown or form) and (
+                known := places.read(topic, conv_state, history, source=source, unavailable=True)):
+            # What SRU has confirmed about the place is known without the model.
+            await set_state(**{places.KEY: known.state(topic)})
+            async for ev in _say(known.reply.text, message, session_id, conversation_id, profile=profile, plain=True,
+                                 suggestions=list(known.reply.chips), exact_chips=True, localised=known.reply.localised,
+                                 sources=list(known.reply.sources), gap=known.gap, telemetry=turn_telemetry):
                 yield ev
             return
         if link.get("error_kind") in ("rate", "busy"):

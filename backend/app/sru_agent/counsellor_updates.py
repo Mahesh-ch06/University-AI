@@ -172,7 +172,8 @@ async def direct_offer(message: str, session: str, conv, state: dict, profile: d
     return _card(offer, profile)
 
 
-async def offer_for(done: dict, question: str, session: str, conv, *, unresolved=False) -> dict | None:
+async def offer_for(done: dict, question: str, session: str, conv, *, unresolved: bool | str = False) -> dict | None:
+    """unresolved: the reply left a detail open. As text, it is that detail as one complete question."""
     answer = done.get("answer") or ""
     state = await memory.get_conversation_state(session, conv)
     previous = state.get("update_offer") or {}
@@ -203,8 +204,9 @@ async def offer_for(done: dict, question: str, session: str, conv, *, unresolved
             and re.match(r"^(?:during |for (?:the year )?\d{4}\b|in \d{4}\b|and (?:for |during )|what about )",
                          question, re.I)):
         question = f"{prior[:390]} — {question[:105]}"
-    topic = followup_topics.classify(question, state.get("active_topic"), answer)
-    offer = {"id": uuid4().hex, "question": question, "topic": topic}
+    detail = unresolved if isinstance(unresolved, str) else None
+    topic = followup_topics.classify(detail or question, None if detail else state.get("active_topic"), answer)
+    offer = {"id": uuid4().hex, "question": question, "topic": topic, **({"detail": detail} if detail else {})}
     await memory.update_conversation_state(session, conv, update_offer=offer)
     return {**_card(offer, profile), "gap_topic": topic}
 

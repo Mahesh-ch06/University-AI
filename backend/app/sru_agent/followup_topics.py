@@ -7,6 +7,7 @@ _RULES = (
     ("Placement median", r"\bmedian\b"),
     ("Students placed", r"\b(?:placed|hired|students selected)\b"),
     ("Internships", r"internship|stipend|ఇంటర్న్|इंटर्न"),
+    ("Campus food", r"\bcanteens?\b|cafeteria|\bkiosks?\b|క్యాంటీన్|कैंटीन"),
     ("Hostel meals", r"\b(?:meals?|food|mess|menu)\b"),
     ("Hostel laundry", r"laundry|washing machine"),
     ("Hostel facilities", r"hostel|accommodation|హాస్టల్|हॉस्टल"),

@@ -381,7 +381,7 @@ _HOSTEL_FEE_PATTERN = re.compile(
 
 _HOSTEL_MESS_PATTERN = re.compile(
     r"\b(?:mess\s+food|hostel\s+food|food\s+in\s+hostel|food\s+in\s+mess|mess\s+menu|dining\s+hall|mega\s+dining|"
-    r"food\s+timings?|mess\s+timings?|dining\s+timings?|dining\s+hours?|breakfast|lunch|dinner|evening\s+snacks?|canteen\s+food|"
+    r"food\s+timings?|mess\s+timings?|dining\s+timings?|dining\s+hours?|breakfast|lunch|dinner|evening\s+snacks?|"
     r"veg\s+and\s+non[\s-]*veg|non[\s-]*veg|veg[\s-]*food|food\s+quality|how\s+is\s+(?:the\s+)?food|"
     r"what\s+food\s+is\s+served|food\s+menu|mess\s+facility|mess\s+facilities|dining\s+facility|dining\s+facilities)\b",
     re.IGNORECASE,
