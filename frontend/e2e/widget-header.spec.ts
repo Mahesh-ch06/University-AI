@@ -32,13 +32,16 @@ for (const path of ["/?mode=widget", "/"]) {
       await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", "/sru-favicon.png");
       await expect(page.getByRole("dialog")).toHaveCount(0);
       await expect(page.getByRole("textbox", { name: "Ask SRU Buddy" })).toBeEnabled();
+      await expect(page.getByRole("heading", { name: "Hi, I’m SRU Buddy" })).toBeVisible();
+      await expect(page.locator(".sru-page-languages")).toHaveText("Chat in English, తెలుగు or हिंदी.");
+    } else {
+      const greeting = page.locator(".message-text-bubble.assistant").filter({ visible: true }).first();
+      await expect(greeting.locator(".chat-paragraph")).toHaveText([
+        "Hi! 👋 I'm SRU Buddy,",
+        "your AI companion at a Next-Gen Living and Learning Campus.",
+        "Ask me anything: in English, తెలుగు or हिंदी.",
+      ]);
     }
-    const greeting = page.locator(".message-text-bubble.assistant").filter({ visible: true }).first();
-    await expect(greeting.locator(".chat-paragraph")).toHaveText([
-      "Hi! 👋 I'm SRU Buddy,",
-      "your AI companion at a Next-Gen Living and Learning Campus.",
-      "Ask me anything: in English, తెలుగు or हिंदी.",
-    ]);
     await expect(page.getByText("Quick start").first()).toBeVisible();
   });
 }

@@ -1931,6 +1931,7 @@ export function WelcomeActionsCard({ card, onSelect }: { card: any; onSelect?: (
             <button
               key={item.id || item.title}
               type="button"
+              data-icon={item.icon}
               className={`welcome-action-tile tile-${item.color || "blue"} ${isSelected ? "selected" : ""} ${isDimmed ? "dimmed" : ""}`}
               title={item.subtitle || undefined}
               onClick={() => handleClick(item.prompt)}

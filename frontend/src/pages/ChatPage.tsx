@@ -3,6 +3,7 @@ import { useChatScroll } from "../hooks/useChatScroll";
 import { ChatAdStrip } from "../components/CampusCards";
 import { UNIVERSITY_CONFIG } from "../config/university";
 import MessageBubble from "../components/MessageBubble";
+import PageWelcome from "../components/PageWelcome";
 import ChatLeadForm, { type TypedContact } from "../components/ChatLeadForm";
 import WelcomeBackPanel, { type WelcomeBackStatus } from "../components/WelcomeBackPanel";
 import { describeGap } from "../utils/timeAgo";
@@ -229,17 +230,25 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   const navMenuBtnRef = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
     if (!isNavOpen) return;
-    navCloseRef.current?.focus({ preventScroll: true });
+    // Wait for the drawer to become visible and the chat behind it to become inert.
+    const focusFrame = requestAnimationFrame(() => navCloseRef.current?.focus({ preventScroll: true }));
+    const desktop = window.matchMedia("(min-width: 900px)");
+    const closeOnDesktop = () => { if (desktop.matches) setIsNavOpen(false); };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") dismissNav();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    desktop.addEventListener("change", closeOnDesktop);
+    return () => {
+      cancelAnimationFrame(focusFrame);
+      window.removeEventListener("keydown", onKey);
+      desktop.removeEventListener("change", closeOnDesktop);
+    };
   }, [isNavOpen]);
   // Closing the drawer without choosing anything (Escape, the close button, the scrim) returns focus to the menu button.
   function dismissNav() {
     setIsNavOpen(false);
-    navMenuBtnRef.current?.focus({ preventScroll: true });
+    requestAnimationFrame(() => navMenuBtnRef.current?.focus({ preventScroll: true }));
   }
 
   // Queries
@@ -1564,7 +1573,9 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
                 className={highlightMsgId === msg.id ? "msg-jump-highlight" : undefined}
                 style={{ width: "100%" }}
               >
-                <MessageBubble
+                {!isWidget && msg.id === WELCOME_MESSAGE_ID ? (
+                  <PageWelcome cards={msg.cards} onSelect={prompt => handleSendMessage(prompt, undefined, "button")} />
+                ) : <MessageBubble
                   role={msg.role}
                   content={msg.id === WELCOME_MESSAGE_ID ? t("welcome.text") : msg.content}
                   cards={msg === visibleMessages.at(-1) ? msg.cards : msg.cards?.filter(c => c.type !== "counsellor_update")}
@@ -1588,7 +1599,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
                   onEditSubmit={onEditStable}
                   edited={msg.edited}
                   isProtected={Boolean(msg.protected)}
-                />
+                />}
                 {resumeDivider && msg.id === resumeDivider.afterId && (
                   <div className="wb-resume-divider" role="note">{resumeDivider.text}</div>
                 )}
@@ -1831,7 +1842,8 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
 
   return (
     <div className={`sru-page${isEmptyChat ? " is-empty" : ""}${isNavOpen ? " is-nav-open" : ""}`}>
-      <aside id="sru-page-nav" className="sru-page-nav" aria-label="SRU Buddy menu">
+      <aside id="sru-page-nav" className="sru-page-nav" aria-label="SRU Buddy menu"
+        role={isNavOpen ? "dialog" : undefined} aria-modal={isNavOpen || undefined}>
         <div className="sru-page-nav-head">
           <div className="sru-page-brand">
             <img src="/sru-logo.png" alt="" className="sru-page-brand-logo" />
@@ -1855,6 +1867,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
         </button>
 
         <nav className="sru-page-nav-group" aria-label="Tools">
+          <p className="sru-page-nav-label">Tools</p>
           <button type="button" className="sru-page-nav-item" onClick={() => runAndCloseNav(() => setIsCalculatorOpen(true))}>
             <CalculatorIcon size={18} />
             <span>Fee &amp; scholarship calculator</span>
@@ -1899,6 +1912,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
 
           {onOpenAdmin && (
             <>
+              <p className="sru-page-nav-label sru-page-staff-label">Staff</p>
               <button
                 type="button"
                 className="sru-page-nav-item"
@@ -1931,13 +1945,13 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
 
       {isNavOpen && <div className="sru-page-scrim" onClick={dismissNav} aria-hidden="true" />}
 
-      <main className="sru-page-main">
+      <main className="sru-page-main" inert={isNavOpen}>
         <header className="sru-page-topbar">
           <button
             ref={navMenuBtnRef}
             type="button"
             className="sru-page-icon-btn sru-page-menu-btn"
-            onClick={() => setIsNavOpen(true)}
+            onClick={() => { lang.setShowSettings(false); setIsNavOpen(true); }}
             aria-label="Open menu"
             aria-controls="sru-page-nav"
             aria-expanded={isNavOpen}
@@ -1949,7 +1963,8 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
             <span className={`sru-page-status is-${currentStatus.type}`} aria-live="polite">
               {currentStatus.type === "connected" ? (
                 <>
-                  Your AI University Companion<span className="sru-visually-hidden">, online</span>
+                  <span className="sru-page-status-long">Your AI University Companion</span>
+                  <span className="sru-page-status-short">Online</span>
                 </>
               ) : (
                 currentStatus.text
@@ -1967,6 +1982,9 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
             >
               <GlobeIcon size={16} />
               <span>{langLabel}</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
             </button>
             <button
               type="button"
@@ -2010,6 +2028,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
               <textarea
                 ref={portalTextareaRef}
                 className="sru-page-textarea"
+                enterKeyHint="send"
                 placeholder={
                   detailsFormOpen
                     ? t("chat.form_open")
