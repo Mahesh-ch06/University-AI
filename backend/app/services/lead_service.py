@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.lead import ProspectiveLead
 from app.schemas.lead import LeadCreate
-from app.services.followup_service import enqueue
+from app.services.followup_service import ASKED, enqueue, lead_for_offer, withdraw
 
 logger = logging.getLogger(__name__)
 
@@ -158,7 +158,7 @@ def _incoming_metadata(data: LeadCreate) -> dict:
     """The request's metadata without empty values or the server's own repeat bookkeeping keys, with the cleaned
     attribution (where the student was) under "attribution"."""
     meta = {k: v for k, v in (data.metadata or {}).items()
-            if v is not None and k not in _REPEAT_KEYS and k != "attribution"}
+            if v is not None and k not in _REPEAT_KEYS and k not in ("attribution", ASKED)}
     where = data.attribution.stored() if data.attribution is not None else None
     if where:
         meta["attribution"] = where
@@ -336,7 +336,7 @@ def public_submission(data: LeadCreate) -> LeadCreate:
     `attribution` field (never raw metadata)."""
     if not data.metadata:
         return data
-    reserved = {"update_questions", "followup_topic", "cancelled_at", "attribution", "request_types", "contact_form",
+    reserved = {"update_questions", "followup_topic", ASKED, "cancelled_at", "attribution", "request_types", "contact_form",
                 "consent_text"}
     return data.model_copy(update={"metadata": {k: v for k, v in data.metadata.items() if k not in reserved}})
 
@@ -355,6 +355,11 @@ async def create_lead(db: AsyncSession, data: LeadCreate) -> ProspectiveLead:
     request_type = (data.metadata or {}).get("request_type")
     key = phone_key(data.phone)
     if data.source == "chat_inquiry" and request_type and key:
+        # Two requests from one number at the same moment wait for each other, so the second one finds the first.
+        await db.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(f"lead:{key}", 0))))
+        if done := await lead_for_offer(db, data):
+            logger.info("Callback offer already saved on lead %s", done.id)
+            return done
         since = datetime.now(timezone.utc) - timedelta(days=7)
         existing = (await db.execute(
             select(ProspectiveLead).where(_phone_matches(key),
@@ -587,6 +592,7 @@ async def cancel_lead(db: AsyncSession, lead_id: UUID, reason: str = "") -> Pros
     lead.metadata_ = {**(lead.metadata_ or {}), "consent": False,
                       "cancelled_at": datetime.now(timezone.utc).isoformat(),
                       "cancel_reason": (reason or "Student asked not to be contacted")[:200]}
+    await withdraw(db, lead_id)
     await db.commit()
     await db.refresh(lead)
     logger.info("Lead %s marked do-not-contact at the student's request", lead_id)

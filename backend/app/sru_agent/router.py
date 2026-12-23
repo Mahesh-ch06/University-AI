@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.schemas.chat import ConversationRecoveryContext, ResetSessionRequest, ResetSessionResponse
 from app.schemas.lead import LeadAttribution
-from . import config, contact_leads, details_forms, fees, memory
+from . import config, contact_leads, counsellor_updates, details_forms, fees, memory
 from .agent import run_agent
 from app import security
 from app.security import SESSION_ID_PATTERN
@@ -413,6 +413,8 @@ async def agent_stream(req: AgentRequest, request: Request = None):
                         user_metadata.update(event.pop("_applicant_scope", {}))
                         if topic := event.pop("_gap_topic", None):
                             user_metadata["gap_topic"] = topic
+                            user_metadata["offer_held"] = not event.get("_offer_shown")
+                        event.pop("_offer_shown", None)
                         event.update(message_id=message_id, user_message_id=user_message_id, user_metadata=user_metadata)
                         # a turn that completed an external action (callback / visit request) cannot be edited later
                         try:
@@ -433,7 +435,9 @@ async def agent_stream(req: AgentRequest, request: Request = None):
                         _save_turn_later(req.session_id, conv_id, req.message, event, started_at,
                                          req.channel if req.channel in ("web", "widget") else None)
                     if event["type"] == "done":
+                        # what staff count is saved with the message and is not for the page
                         event = {k: v for k, v in event.items() if k != "_provenance"}
+                        event["user_metadata"] = {k: v for k, v in user_metadata.items() if k not in ("gap_topic", "offer_held")}
                         await memory.keep_sent_turn(req.session_id, turn_key, req.message, conversation_id=conv_id, event=event)
                         if await _client_disconnected(request):
                             return
@@ -452,6 +456,19 @@ async def agent_stream(req: AgentRequest, request: Request = None):
     return StreamingResponse(_with_keepalive(events(), config.AGENT_SSE_KEEPALIVE_SECONDS),
                              media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+class OfferDeclined(BaseModel):
+    session_id: str = Field(min_length=16, max_length=64, pattern=SESSION_ID_PATTERN)
+    conversation_id: str = Field(min_length=1, max_length=64)
+    offer_id: str = Field(pattern=r"^[0-9a-f]{32}$")
+
+
+@router.post("/callback-offer/decline", status_code=204)
+async def decline_callback_offer(req: OfferDeclined) -> None:
+    """"Not now" on the card. Kept with the chat, so the offer stays away after a reload and on the other page too."""
+    async with _conv_lock(req.session_id), memory.turn_reads():
+        await counsellor_updates.decline(req.session_id, req.conversation_id, req.offer_id)
 
 
 async def fee_profile(response: Response, x_session_id: str | None = Header(None)) -> dict:

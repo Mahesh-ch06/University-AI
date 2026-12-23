@@ -173,6 +173,12 @@ def test_cancel_lead_marks_do_not_contact():
         async def refresh(self, obj):
             pass
 
+        async def scalars(self, query):
+            return []                 # no open staff task for this lead
+
+        def add_all(self, rows):
+            assert not rows
+
     assert asyncio.run(lead_service.cancel_lead(FakeDb(), uuid.uuid4())) is None
     out = asyncio.run(lead_service.cancel_lead(FakeDb(), lead.id, "changed my mind"))
     assert out.status == "do_not_contact"

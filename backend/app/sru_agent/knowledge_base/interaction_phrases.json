@@ -142,6 +142,34 @@
    "te": "ఇప్పుడు చాలా ప్రశ్నలు వస్తున్నాయి, అందుకే దీనికి ఇంకా జవాబు ఇవ్వలేకపోయాను. మీ ప్రశ్న ఇక్కడే ఉంది. ఒక నిమిషం తర్వాత **Try again** నొక్కండి.",
    "hi-Latn": "Abhi bahut sawal aa rahe hain, isliye iska jawab nahi de paya. Aapka sawal yahin hai. Ek minute baad **Try again** dabaiye.",
    "hi": "अभी बहुत सवाल आ रहे हैं, इसलिए इसका जवाब नहीं दे पाया। आपका सवाल यहीं है। एक मिनट बाद **Try again** दबाइए।"
+  },
+  "call_none": {
+   "en": "Okay. No call has been requested from this chat, so there’s nothing to cancel. You can keep asking here.",
+   "te-Latn": "Sare. Ee chat nundi call request emi pettaledu, kabatti cancel cheyyadaniki emi ledu. Meeru ikkade adagavachu.",
+   "te": "సరే. ఈ చాట్ నుండి కాల్ రిక్వెస్ట్ ఏమీ పెట్టలేదు, కాబట్టి రద్దు చేయడానికి ఏమీ లేదు. మీరు ఇక్కడే అడగవచ్చు.",
+   "hi-Latn": "Theek hai. Is chat se koi call request nahi ki gayi, isliye cancel karne ke liye kuch nahi hai. Aap yahin pooch sakte hain.",
+   "hi": "ठीक है। इस चैट से कोई कॉल रिक्वेस्ट नहीं की गई, इसलिए रद्द करने के लिए कुछ नहीं है। आप यहीं पूछ सकते हैं।"
+  },
+  "call_withdrawn": {
+   "en": "Done. I’ve cancelled your callback request, so Admissions shouldn’t call you about it. Everything here still works for you, including your fee details.",
+   "te-Latn": "Ayindi. Mee callback request cancel chesanu, kabatti Admissions daani gurinchi call cheyyakudadu. Fee details tho saha ikkada anni meeku mundu laage pani chestayi.",
+   "te": "అయింది. మీ కాల్‌బ్యాక్ రిక్వెస్ట్ రద్దు చేశాను, కాబట్టి అడ్మిషన్స్ దాని గురించి కాల్ చేయకూడదు. ఫీజు వివరాలతో సహా ఇక్కడ అన్నీ మీకు ముందులాగే పనిచేస్తాయి.",
+   "hi-Latn": "Ho gaya. Maine aapki callback request cancel kar di hai, isliye Admissions ko us baare mein call nahi karna chahiye. Fee details ke saath yahan sab kuch pehle jaisa chalega.",
+   "hi": "हो गया। मैंने आपकी कॉलबैक रिक्वेस्ट रद्द कर दी है, इसलिए एडमिशन टीम को उस बारे में कॉल नहीं करना चाहिए। फीस की जानकारी सहित यहाँ सब कुछ पहले जैसा चलेगा।"
+  },
+  "call_not_withdrawn": {
+   "en": "I couldn’t cancel your callback request just now, so it is still open. Please try again in a minute, or tell Admissions on **{phone}**.",
+   "te-Latn": "Ippudu mee callback request cancel cheyyalekapoyanu, adi inka open lo undi. Oka nimisham tarvata malli try cheyyandi, leda **{phone}** lo Admissions ki cheppandi.",
+   "te": "ఇప్పుడు మీ కాల్‌బ్యాక్ రిక్వెస్ట్ రద్దు చేయలేకపోయాను, అది ఇంకా ఓపెన్‌లో ఉంది. ఒక నిమిషం తర్వాత మళ్లీ ప్రయత్నించండి, లేదా **{phone}** లో అడ్మిషన్స్‌కు చెప్పండి.",
+   "hi-Latn": "Abhi aapki callback request cancel nahi ho payi, woh abhi open hai. Ek minute baad phir try karein, ya **{phone}** par Admissions ko batayein.",
+   "hi": "अभी आपकी कॉलबैक रिक्वेस्ट रद्द नहीं हो पाई, वह अभी खुली है। एक मिनट बाद फिर कोशिश करें, या **{phone}** पर एडमिशन टीम को बताएँ।"
+  },
+  "call_review": {
+   "en": "Please check the details below, then tap **Confirm request**. Nothing has been sent yet.",
+   "te-Latn": "Kinda unna details check chesi, **Confirm request** nokkandi. Inka emi pampaledu.",
+   "te": "కింద ఉన్న వివరాలు చూసి, **Confirm request** నొక్కండి. ఇంకా ఏమీ పంపలేదు.",
+   "hi-Latn": "Neeche di gayi details check karke **Confirm request** dabayein. Abhi kuch nahi bheja gaya hai.",
+   "hi": "नीचे दी गई जानकारी देखकर **Confirm request** दबाएँ। अभी कुछ नहीं भेजा गया है।"
   }
  },
  "buttons": {

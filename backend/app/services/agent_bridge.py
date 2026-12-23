@@ -291,6 +291,9 @@ def wire_agent_callbacks() -> None:
     agent_tools.set_lead_canceller(agent_lead_canceller)
     agent_tools.set_lead_updater(agent_profile_store.update_lead_contact)
     agent_hostel.set_lead_syncer(agent_hostel_syncer)
+    from app.services import reviewed_answer_service
+    from app.sru_agent import reviewed
+    reviewed.set_loader(reviewed_answer_service.approved)
     from app.sru_agent import language_turn
     language_turn.set_event_recorder(agent_language_event_recorder)
     language_turn.set_lead_syncer(agent_language_syncer)

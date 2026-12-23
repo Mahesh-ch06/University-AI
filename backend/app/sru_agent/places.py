@@ -46,6 +46,8 @@ _DAYS = {day: rf"\b{day}s?\b" for day in ("sunday", "monday", "tuesday", "wednes
     "sunday": r"\bsundays?\b|\baadivaaram\b|\badivaram\b|\bravivaar\b|\britvar\b|\bitwar\b|ఆదివారం|रविवार|इतवार",
     "weekend": r"\bweek ?ends?\b", "holiday": r"\bholidays?\b|\bfestival days?\b", "weekday": r"\b(?:week|working) ?days?\b",
     "daily": r"\bevery ?day\b|\bdaily\b|\ball days\b|\broju\b|\bprathi ?roju\b|\broz(?:ana)?\b|ప్రతిరోజూ|రోజూ|हर दिन|रोज़?",
+    "festival": r"\b(?:festivals?|diwali|deepavali|dussehra|dasara|sankranti|pongal(?= day)|ugadi|holi|christmas|bathukamma|ramzan|ramadan|"
+                r"eid|vinayaka chavithi|ganesh chaturthi|new year(?:['’]s)?(?: (?:day|eve))?)\b|పండుగ|దీపావళి|సంక్రాంతి|त्योहार|दिवाली|होली",
     "today": r"\btoday(?:['’]s)?\b|\bee ?roju\b|\baaj\b|ఈరోజు|ఈ రోజు|आज", "tomorrow": r"\btomorrow(?:['’]s)?\b|\brepu\b|రేపు|\bकल\b",
 }
 _MEALS = {"breakfast": r"\bbreakfast\b|\btiffins?\b", "lunch": r"\blunch\b", "snacks": r"\b(?:evening )?snacks?\b", "dinner": r"\bdinner\b"}
@@ -112,6 +114,7 @@ class Asked:
     meal: str | None = None
     who: str | None = None           # day_scholar | resident
     night: bool = False
+    named_day: str | None = None     # "Diwali"
     every: bool = False              # "every Sunday"
     excluded: tuple[str, ...] = ()
     unknown: tuple[str, ...] = ()    # words this module doesn't know
@@ -122,7 +125,7 @@ class Asked:
 
     def saved(self) -> dict:
         return {k: v for k, v in dict(venues=list(self.venues), aspect=self.aspect, item=self.item, diet=self.diet, day=self.day,
-                                      meal=self.meal, who=self.who, night=self.night).items() if v}
+                                      meal=self.meal, who=self.who, night=self.night, named_day=self.named_day).items() if v}
 
 
 def _restore(saved: dict | None) -> Asked | None:
@@ -163,7 +166,12 @@ def parse(message: str) -> Asked:
         dishes = take(_DISHES) or [name for name, pattern in _NATIVE_DISHES.items() if take(pattern)]
         item = {"chai": "tea", "idly": "idli"}.get(dishes[0], dishes[0]) if dishes else None
     night = bool(take(_NIGHT))
-    day = next((d for d, pattern in _DAYS.items() if take(pattern)), None)
+    day = named_day = None
+    for name, pattern in _DAYS.items():
+        if found := take(pattern):
+            day = name
+            named_day = found[0] if name == "festival" and re.fullmatch(r"[a-z ]+", found[0]) and "festival" not in found[0] else None
+            break
     every = bool(day and re.search(r"\bevery\b", message or "", re.I))
     meal = next((m for m, pattern in _MEALS.items() if take(pattern)), None)
     aspect = None
@@ -178,7 +186,7 @@ def parse(message: str) -> Asked:
     unknown = tuple(w for w in re.findall(r"[^\W\d_]+", text) if w not in _FILLER) \
         + (("open",) if running_one else ()) + (("many",) if count else ())
     return Asked(venues, aspect, item, "nonveg" if nonveg and not veg else "veg" if veg and not item else None, day, meal, who, night,
-                 every, excluded, unknown)
+                 named_day, every, excluded, unknown)
 
 
 def _excluded(name: str) -> str:
@@ -225,7 +233,7 @@ def _follow(now: Asked, before: Asked | None) -> Asked | None:
         merged = replace(merged, who=now.who, aspect=now.aspect or merged.aspect)
     if now.day:
         timed = before.aspect in ("hours", "open", "close") or not set(before.venues) & {"canteen"}
-        merged = replace(merged, day=now.day, every=now.every, aspect=now.aspect or (before.aspect if timed and before.aspect else
+        merged = replace(merged, day=now.day, named_day=now.named_day, every=now.every, aspect=now.aspect or (before.aspect if timed and before.aspect else
                                                                                     "hours" if timed else None))
     return merged
 
@@ -284,6 +292,16 @@ def read(message: str, state: dict, history: list, *, source: str | None = "type
     sources = tuple({s["document_id"]: s for p in parts for s in p.sources}.values())
     chips = tuple(dict.fromkeys(c for p in parts for c in p.chips))[:3]
     return Answer(Reply(text, sources, native, chips), asked, _gap(asked, text) if any(p.open for p in parts) else None)
+
+
+def known(question: str, state: dict) -> Reply | None:
+    """Only what is confirmed about the place in a question, without the part nobody could confirm."""
+    venues = parse(question).venues or tuple((state.get(KEY) or {}).get("venues") or ())
+    parts = [_about(v, Asked((v,), "hours" if v == "mess" else None), True, "") for v in venues[:2]]
+    parts = [p for p in parts if p and not p.open]
+    if not parts:
+        return None
+    return Reply("\n\n".join(p.text for p in parts), tuple(s for p in parts for s in p.sources), all(p.localised for p in parts), ())
 
 
 def _names_food(now: Asked, message: str) -> bool:
@@ -375,6 +393,8 @@ def _canteen(asked: Asked) -> _Part:
 def _day(asked: Asked, lang: str, book: dict) -> str:
     if lang == "en" and asked.every and asked.day not in ("daily", "today", "tomorrow", "weekend", "weekday", "holiday"):
         return f"every {asked.day.title()}"
+    if lang == "en" and asked.named_day:
+        return f"on {asked.named_day.title()}"
     return book["days"][asked.day][lang]
 
 
@@ -406,6 +426,11 @@ def _served_hours(venue: str, asked: Asked) -> _Part | None:
     return _Part(f"SR University hasn’t confirmed {what}. {span.replace('**', '')}", source, open=True)
 
 
+def _span(times: str) -> str:
+    start, end = re.split(r"[–-]", times)
+    return f"{start} {end[-2:]} to {end}"
+
+
 def _mess(asked: Asked, unavailable: bool) -> _Part | None:
     source = (_source(_ACTIVITIES, "Campus activities"),)
     lines = quick_facts._lines(_ACTIVITIES, "Mess timings:")
@@ -415,12 +440,17 @@ def _mess(asked: Asked, unavailable: bool) -> _Part | None:
         if asked.day and asked.day != "daily":
             change = f" SR University hasn’t confirmed whether they change {_day(asked, 'en', wording.book(BOOK))}."
         if asked.meal:
-            start, end = re.split(r"[–-]", served[asked.meal.title()])
-            text = f"{asked.meal.title()} in the hostel mess is from **{start} {end[-2:]} to {end}**."
+            text = f"{asked.meal.title()} in the hostel mess is from **{_span(served[asked.meal.title()])}**."
             return _Part(text + change.replace("they change", "that changes"), source, chips=("Hostel life",), open=bool(change))
         text = "\n".join(f"{meal} {span}" for meal, span in served.items())
         return _Part(text + (f"\n\nThese are the usual hostel mess timings.{change}" if change else ""), source, chips=("Hostel life",),
                      open=bool(change))
+    if asked.day and asked.day != "daily" and len(served) == 4 and asked.aspect in ("menu", None) and not asked.item:
+        # "The mess menu on Diwali": which day is what matters, and nobody has published it.
+        times = f"{asked.meal.title()} is usually from **{_span(served[asked.meal.title()])}**." if asked.meal else \
+            "It usually serves four meals a day, veg and non-veg."
+        return _Part(f"SR University hasn’t confirmed the hostel mess menu {_day(asked, 'en', wording.book(BOOK))}. {times}", source,
+                     open=True)
     if asked.diet and asked.aspect is None and not asked.day:
         return _Part("The hostel mess also serves veg and non-veg meals." if len(asked.venues) > 1 else
                      "Yes. The hostel mess serves both veg and non-veg meals.", (_source(_ACTIVITIES, "Hostel meals"),))
@@ -496,6 +526,9 @@ def _gap(asked: Asked, text: str) -> str:
         return ""
     if what:
         return f"Does {place} serve {what}{day}?"
+    if asked.meal and asked.venues[:1] == ("mess",):
+        return (f"What is on the hostel mess menu for {asked.meal}{day}?" if asked.aspect == "menu"
+                else f"Is {asked.meal} in the hostel mess at its usual time{day}?")
     return f"What is on the menu at {place}{day}?"
 
 

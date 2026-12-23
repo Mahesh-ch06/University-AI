@@ -141,6 +141,11 @@ class Shown:
                      and c.get("reason") != "introduction"), None)
 
     @property
+    def offer(self) -> dict | None:
+        """The optional "a counsellor can check and call you" card."""
+        return next((c for c in self.cards if c.get("type") == "counsellor_update"), None)
+
+    @property
     def everything(self) -> str:
         """All words of the turn, for "never shown" checks (partial text included)."""
         return json.dumps(self.events, ensure_ascii=False, default=str)
@@ -175,6 +180,17 @@ class Chat:
 
     async def tap(self, label: str, **fields) -> Shown:
         return await self.send(label, source="button", **fields)
+
+    async def confirm(self, card: dict, *, name: str | None = None, number: str | None = None, **fields) -> Shown:
+        """The student taps "Confirm request" on this offer, with only the details they typed into it."""
+        form = {"offer_id": card["offer_id"], "consent": True, "phone_last4": card.get("phone_last4"),
+                **({"name": name} if name else {}), **({"phone": number} if number else {})}
+        return await self.send("Request a counsellor update", source="button", counsellor_update=form, **fields)
+
+    async def dismiss(self, card: dict) -> None:
+        """The student taps "Not now" on this offer."""
+        await agent_router.decline_callback_offer(agent_router.OfferDeclined(
+            session_id=self.session, conversation_id=self.conversation, offer_id=card["offer_id"]))
 
     async def saved(self) -> None:
         """Wait until the turns are in the database."""

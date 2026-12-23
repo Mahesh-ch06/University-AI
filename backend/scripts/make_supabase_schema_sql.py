@@ -56,6 +56,10 @@ for t in order:
 w("-- 2. Columns added by later migrations (a no-op for each column that is already there)")
 for t in order:
     for col in tables[t]:
+        if col.startswith("CONSTRAINT "):       # a CHECK written inside CREATE TABLE: added below when missing
+            _, name, rule = col.split(" ", 2)
+            constraints.append((t, name, rule))
+            continue
         cname = col.split()[0]
         coldef = col
         if " NOT NULL" in col and " DEFAULT " not in col:

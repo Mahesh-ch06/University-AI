@@ -254,6 +254,13 @@
    "te": "రేపు",
    "hi-Latn": "kal",
    "hi": "कल"
+  },
+  "festival": {
+   "en": "on festival days",
+   "te-Latn": "festival rojullo",
+   "te": "పండుగ రోజుల్లో",
+   "hi-Latn": "tyohaar ke din",
+   "hi": "त्योहार के दिन"
   }
  },
  "items": {

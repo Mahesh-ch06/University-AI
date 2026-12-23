@@ -136,7 +136,7 @@ async def test_unconfirmed_invalid_mismatched_and_failed_saves(requests, monkeyp
 
     monkeypatch.setattr(tools, "_lead_saver", offline)
     retry = await turn(sid, NEXT, data)
-    assert "try again" in retry["answer"] and get_card(retry) == card
+    assert "try again" in retry["answer"] and get_card(retry) == {**card, "review": True}
     assert "will call" not in retry["answer"] and not retry["tools_used"]
     assert not (await memory.get_profile(sid)).get("last_lead_id")
 
@@ -266,7 +266,7 @@ async def test_unacknowledged_save_is_retryable(requests, monkeypatch):
     card = get_card(await turn(sid))
     data = {"offer_id": card["offer_id"], "consent": True, "name": "Asha", "phone": PHONE}
     done = await turn(sid, NEXT, data)
-    assert get_card(done) == card and "try again" in done["answer"]
+    assert get_card(done) == {**card, "review": True} and "try again" in done["answer"]
     assert not done["tools_used"] and "will call" not in done["answer"]
 
 
@@ -419,8 +419,9 @@ async def test_campus_visit_uncertainty_keeps_the_specific_question(requests, qu
 async def test_short_branch_keeps_topic_for_callback(requests):
     sid = uuid.uuid4().hex
     await memory.update_conversation_state(sid, "chat", active_topic="placements")
-    initial = await updates.offer_for({"answer": "I can’t verify a separate CSE average."}, "CSE", sid, "chat")
-    assert initial["gap_topic"] == "Placement averages"
+    done = {"answer": "I can’t verify a separate CSE average."}
+    assert await updates.offer_for(done, "CSE", sid, "chat")
+    assert done["_gap_topic"] == "Placement averages" and done["_offer_shown"] is True
     card = get_card(await turn(sid, "Call me back"))
     await turn(sid, NEXT, {"offer_id": card["offer_id"], "consent": True, "name": "Asha", "phone": PHONE})
     assert requests[0]["metadata"]["followup_topic"] == "Placement averages"

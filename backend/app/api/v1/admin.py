@@ -42,7 +42,7 @@ from app.schemas.common import ErrorResponse
 from app.schemas.document import DocumentListResponse, DocumentResponse
 from app.schemas.finance import FinanceCatalog
 from app.schemas import followup
-from app.services import followup_service
+from app.services import followup_service, reviewed_answer_service
 from app.schemas.lead import (
     HostelInsightsResponse,
     LanguageInsightsResponse,
@@ -635,9 +635,10 @@ async def list_evaluations(
 @router.get("/follow-ups", response_model=followup.Dashboard, dependencies=[Depends(verify_admin_key)])
 async def follow_ups(response: Response, status: followup.Filter = "open",
                      owner: str | None = Query(None, max_length=64), page: int = Query(1, ge=1, le=1_000_000),
-                     size: int = Query(10, ge=1, le=50), db: AsyncSession = Depends(get_db)):
+                     size: int = Query(10, ge=1, le=50), topic: str | None = Query(None, max_length=64),
+                     min_days: int = Query(0, ge=0, le=365), db: AsyncSession = Depends(get_db)):
     response.headers["Cache-Control"] = "no-store"
-    return await followup_service.dashboard(db, status, owner, page, size)
+    return await followup_service.dashboard(db, status, owner, page, size, topic, min_days)
 
 
 @router.patch("/follow-ups/{task_id}", response_model=followup.Task, dependencies=[Depends(verify_admin_key)])
@@ -651,6 +652,36 @@ async def record_follow_up(task_id: UUID, change: followup.Change, response: Res
     if task is None:
         raise HTTPException(404, "This request is no longer available.")
     return task
+
+
+@router.get("/reviewed-answers", response_model=list[followup.ReviewedAnswerItem], dependencies=[Depends(verify_admin_key)])
+async def reviewed_answers(response: Response, db: AsyncSession = Depends(get_db)):
+    response.headers["Cache-Control"] = "no-store"
+    return await reviewed_answer_service.listing(db)
+
+
+@router.post("/reviewed-answers", response_model=followup.ReviewedAnswerItem, status_code=201,
+             dependencies=[Depends(verify_admin_key)])
+async def draft_reviewed_answer(draft: followup.AnswerDraft, response: Response, db: AsyncSession = Depends(get_db)):
+    response.headers["Cache-Control"] = "no-store"
+    item = await reviewed_answer_service.create(db, draft)
+    if item is None:
+        raise HTTPException(404, "This request is no longer available.")
+    return item
+
+
+@router.patch("/reviewed-answers/{answer_id}", response_model=followup.ReviewedAnswerItem,
+              dependencies=[Depends(verify_admin_key)])
+async def change_reviewed_answer(answer_id: UUID, change: followup.AnswerChange, response: Response,
+                                 db: AsyncSession = Depends(get_db)):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        item = await reviewed_answer_service.change(db, answer_id, change)
+    except followup_service.Conflict:
+        raise HTTPException(409, "This answer changed or has expired. Review it before you continue.") from None
+    if item is None:
+        raise HTTPException(404, "This answer is no longer available.")
+    return item
 
 
 @router.get("/leads", response_model=LeadListResponse)

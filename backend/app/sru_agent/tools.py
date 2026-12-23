@@ -1042,7 +1042,8 @@ async def tool_note_hostel_interest(args, ctx):
 async def save_question_callback(name: str, phone: str, question: str, ctx: dict) -> dict:
     """Server-side form submission only. The model has no access to this path."""
     return await _save_lead({"name": name, "phone": phone, "consent": True}, ctx, "callback",
-                            {"update_questions": [question], "followup_topic": ctx.get("followup_topic")})
+                            {"update_questions": [question], "followup_topic": ctx.get("followup_topic"),
+                             **({"followup": ctx["followup"]} if ctx.get("followup") else {})})
 
 
 async def tool_request_counsellor_callback(args, ctx):

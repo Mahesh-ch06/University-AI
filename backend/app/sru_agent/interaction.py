@@ -123,8 +123,19 @@ _NO_CALL = re.compile(
     r"(?:calls?|call\s*backs?)\b|\b(?:don['’]?t|do\s+not|never)\s+(?:call|phone|ring|contact)(?:\s+me)?\b|"
     r"\bcall\s+(?:vaddu|v?oddu|cheyy?a(?:ku|vaddu|kandi)|mat\s+kar\w*|nahi?n?\s+chahiye)\b|"
     r"కాల్\s+(?:వద్దు|చేయ(?:కండి|వద్దు))|कॉल\s+(?:मत\s+\S+|नहीं\s+चाहिए)", re.I)
+_CALL_THEN = re.compile(r"\b(?:before|after|until|till|between|during|at\s+\d|today|tomorrow|now|right\s+now|in\s+the\s+(?:morning|evening|"
+                        r"afternoon)|on\s+(?:sun|mon|tues|wednes|thurs|fri|satur)days?)\b", re.I)
+_KNOWN_ONLY = re.compile(
+    r"\b(?:tell|say|share|give|show)\b.{0,12}\bwhat(?:ever)?\s+(?:all\s+)?(?:you|u)\s+(?:do\s+|already\s+)?(?:know|have|got)\b|"
+    r"\b(?:just|only)\b.{0,20}\bwhat(?:['’]?s|\s+is)\s+(?:already\s+)?(?:known|confirmed)\b|"
+    r"\b(?:telisin(?:di|a\w*)|teliste)\s+chepp\w+|\bjo\s+(?:pata|maloom)\s+hai\b.{0,12}\bbata\w*|"
+    r"తెలిసింది\s+చెప్ప\w*|जो\s+(?:पता|मालूम)\s+है.{0,12}बता\S*", re.I)
+_AGREES = re.compile(
+    r"(?:(?:yes|yeah|yep|yup|sure|of\s+course|please\s+do|go\s+ahead|haa?n?(?:\s+ji)?|ji\s+haa?n?|avunu|sare|theek\s+hai|"
+    r"అవును|సరే|हाँ|हां|जी\s+हाँ|ठीक\s+है)[\s,.!]*)+(?:please|pls|andi|call\s+me|request\s+(?:a|the)\s+call|do\s+(?:it|that))?[\s.!]*", re.I)
 _YES_NO = re.compile(r"(?:yes|yeah|yep|no|nope|ok(?:ay)?|sure|haa?n?|avunu|kaadu|ledu|అవును|కాదు|లేదు|हाँ|हां|नहीं)[\s.!]*", re.I)
-_POLITE = re.compile(r"\b(?:no|ok(?:ay)?|please|pls|plz|thanks?|thank\s+you|sir|madam|andi|ji|just|me|now)\b|[\s,.!?]+", re.I)
+_POLITE = re.compile(r"\b(?:no|ok(?:ay)?|please|pls|plz|thanks?|thank\s+you|sir|madam|andi|ji|just|me|now|naaku|naku|nannu|mujhe|mujhko)\b|"
+                     r"నాకు|నన్ను|దయచేసి|मुझे|मुझको|कृपया|[\s,.!?।]+", re.I)
 
 # What a student may say they already told us, and where it is kept.
 _DETAILS = (
@@ -160,6 +171,21 @@ def not_now(message: str) -> bool:
 
 def refuses_a_call(message: str) -> bool:
     return bool(_NO_CALL.search(_plain(message)))
+
+
+def stops_calls(message: str) -> bool:
+    """"Please do not call me". Not "don't call me before 5 pm", which still wants the call."""
+    return refuses_a_call(message) and not _CALL_THEN.search(_plain(message))
+
+
+def only_what_is_known(message: str) -> bool:
+    """"No, just tell me what you know": no call, and only what is confirmed about the same question."""
+    return bool(_KNOWN_ONLY.search(_plain(message)))
+
+
+def agrees(message: str) -> bool:
+    """"Yes", "sure", "avunu": the offer above is welcome. It is never the confirmation itself."""
+    return bool(_AGREES.fullmatch(_plain(message)))
 
 
 def declines(message: str) -> bool:
@@ -335,13 +361,15 @@ async def settle(done: dict, turn: Turn, message: str, session_id: str, conversa
     if new:
         count += 1
         changes.update(meaningful_count=count, asked_before=[*asked, mark][-_REMEMBERED:])
-    if turn.kind == DECLINE:
+    # A refusal can come with a question ("No call, just tell me the timings"). It is still no moment for a name.
+    refused = turn.kind == DECLINE or refuses_a_call(message) or only_what_is_known(message)
+    if refused:
         changes["name_waits_until"] = count + QUIET_AFTER_NO
     invitation = None
     said = str(done.get("answer") or "")
     question = said.rstrip(" *_)").endswith("?")
     picking = bool(_PICK.search(said))          # "Choose a programme below": the next word is that choice, not a name
-    if (new and not held_back and not waiting and not picking and not state.get("name_asked") and count >= INVITE_AFTER
+    if (new and not refused and not held_back and not waiting and not picking and not state.get("name_asked") and count >= INVITE_AFTER
             and count >= int(state.get("name_waits_until") or 0)
             and not (question and count <= INVITE_AFTER + bool(done.get("_choices")))
             and not any(str(c.get("type") or "").startswith(("contact_details_form", "counsellor_", "home_state"))

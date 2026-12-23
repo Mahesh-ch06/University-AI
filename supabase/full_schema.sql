@@ -1,6 +1,6 @@
--- SRU Buddy: the complete database schema for the Supabase SQL Editor (generated 2026-12-19
+-- SRU Buddy: the complete database schema for the Supabase SQL Editor (generated 2026-12-23
 -- by backend/scripts/make_supabase_schema_sql.py; do not edit by hand).
--- Same schema as the Alembic migrations up to o5p6q7r8s901 (16 tables + alembic_version).
+-- Same schema as the Alembic migrations up to p6q7r8s9t012 (18 tables + alembic_version).
 --
 -- Safe to run more than once, and safe on a database that already has some or all of it:
 --   * tables, columns and indexes are created only when missing (IF NOT EXISTS); constraints only when missing;
@@ -58,6 +58,17 @@ CREATE TABLE IF NOT EXISTS public.conversations (
     updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS public.counsellor_followup_events (
+    id uuid NOT NULL,
+    task_id uuid NOT NULL,
+    action character varying(24) NOT NULL,
+    staff character varying(64),
+    old_value character varying(64),
+    new_value character varying(64),
+    note character varying(500),
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS public.counsellor_followups (
     id uuid NOT NULL,
     lead_id uuid NOT NULL,
@@ -70,7 +81,11 @@ CREATE TABLE IF NOT EXISTS public.counsellor_followups (
     waiting_at timestamp with time zone,
     replied_at timestamp with time zone,
     reached_at timestamp with time zone,
-    resolved_at timestamp with time zone
+    resolved_at timestamp with time zone,
+    detail character varying(500),
+    context character varying(300),
+    language character varying(24),
+    offer_id character varying(32)
 );
 
 CREATE TABLE IF NOT EXISTS public.document_versions (
@@ -184,6 +199,29 @@ CREATE TABLE IF NOT EXISTS public.prospective_leads (
     language_preference_updated_at timestamp with time zone
 );
 
+CREATE TABLE IF NOT EXISTS public.reviewed_answers (
+    id uuid NOT NULL,
+    task_id uuid,
+    topic character varying(64) NOT NULL,
+    question character varying(300) NOT NULL,
+    answer character varying(1000) NOT NULL,
+    source character varying(300) NOT NULL,
+    scope character varying(200) NOT NULL,
+    owner character varying(64) NOT NULL,
+    effective_from date NOT NULL,
+    expires_on date NOT NULL,
+    status character varying(16) DEFAULT 'draft'::character varying NOT NULL,
+    version integer DEFAULT 1 NOT NULL,
+    created_by character varying(64) NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    approved_by character varying(64),
+    approved_at timestamp with time zone,
+    withdrawn_by character varying(64),
+    withdrawn_at timestamp with time zone,
+    CONSTRAINT reviewed_answers_dates CHECK ((expires_on >= effective_from)),
+    CONSTRAINT reviewed_answers_status CHECK (((status)::text = ANY ((ARRAY['draft'::character varying, 'approved'::character varying, 'withdrawn'::character varying])::text[])))
+);
+
 CREATE TABLE IF NOT EXISTS public.turn_telemetry (
     id uuid NOT NULL,
     session_id character varying(64) NOT NULL,
@@ -261,6 +299,15 @@ ALTER TABLE public.conversations ADD COLUMN IF NOT EXISTS title character varyin
 ALTER TABLE public.conversations ADD COLUMN IF NOT EXISTS created_at timestamp with time zone DEFAULT now() NOT NULL;
 ALTER TABLE public.conversations ADD COLUMN IF NOT EXISTS updated_at timestamp with time zone DEFAULT now() NOT NULL;
 
+ALTER TABLE public.counsellor_followup_events ADD COLUMN IF NOT EXISTS id uuid;
+ALTER TABLE public.counsellor_followup_events ADD COLUMN IF NOT EXISTS task_id uuid;
+ALTER TABLE public.counsellor_followup_events ADD COLUMN IF NOT EXISTS action character varying(24);
+ALTER TABLE public.counsellor_followup_events ADD COLUMN IF NOT EXISTS staff character varying(64);
+ALTER TABLE public.counsellor_followup_events ADD COLUMN IF NOT EXISTS old_value character varying(64);
+ALTER TABLE public.counsellor_followup_events ADD COLUMN IF NOT EXISTS new_value character varying(64);
+ALTER TABLE public.counsellor_followup_events ADD COLUMN IF NOT EXISTS note character varying(500);
+ALTER TABLE public.counsellor_followup_events ADD COLUMN IF NOT EXISTS created_at timestamp with time zone DEFAULT now() NOT NULL;
+
 ALTER TABLE public.counsellor_followups ADD COLUMN IF NOT EXISTS id uuid;
 ALTER TABLE public.counsellor_followups ADD COLUMN IF NOT EXISTS lead_id uuid;
 ALTER TABLE public.counsellor_followups ADD COLUMN IF NOT EXISTS topic character varying(64);
@@ -273,6 +320,10 @@ ALTER TABLE public.counsellor_followups ADD COLUMN IF NOT EXISTS waiting_at time
 ALTER TABLE public.counsellor_followups ADD COLUMN IF NOT EXISTS replied_at timestamp with time zone;
 ALTER TABLE public.counsellor_followups ADD COLUMN IF NOT EXISTS reached_at timestamp with time zone;
 ALTER TABLE public.counsellor_followups ADD COLUMN IF NOT EXISTS resolved_at timestamp with time zone;
+ALTER TABLE public.counsellor_followups ADD COLUMN IF NOT EXISTS detail character varying(500);
+ALTER TABLE public.counsellor_followups ADD COLUMN IF NOT EXISTS context character varying(300);
+ALTER TABLE public.counsellor_followups ADD COLUMN IF NOT EXISTS language character varying(24);
+ALTER TABLE public.counsellor_followups ADD COLUMN IF NOT EXISTS offer_id character varying(32);
 
 ALTER TABLE public.document_versions ADD COLUMN IF NOT EXISTS id uuid;
 ALTER TABLE public.document_versions ADD COLUMN IF NOT EXISTS document_id uuid;
@@ -369,6 +420,25 @@ ALTER TABLE public.prospective_leads ADD COLUMN IF NOT EXISTS preferred_script c
 ALTER TABLE public.prospective_leads ADD COLUMN IF NOT EXISTS last_detected_language character varying(16);
 ALTER TABLE public.prospective_leads ADD COLUMN IF NOT EXISTS language_preference_updated_at timestamp with time zone;
 
+ALTER TABLE public.reviewed_answers ADD COLUMN IF NOT EXISTS id uuid;
+ALTER TABLE public.reviewed_answers ADD COLUMN IF NOT EXISTS task_id uuid;
+ALTER TABLE public.reviewed_answers ADD COLUMN IF NOT EXISTS topic character varying(64);
+ALTER TABLE public.reviewed_answers ADD COLUMN IF NOT EXISTS question character varying(300);
+ALTER TABLE public.reviewed_answers ADD COLUMN IF NOT EXISTS answer character varying(1000);
+ALTER TABLE public.reviewed_answers ADD COLUMN IF NOT EXISTS source character varying(300);
+ALTER TABLE public.reviewed_answers ADD COLUMN IF NOT EXISTS scope character varying(200);
+ALTER TABLE public.reviewed_answers ADD COLUMN IF NOT EXISTS owner character varying(64);
+ALTER TABLE public.reviewed_answers ADD COLUMN IF NOT EXISTS effective_from date;
+ALTER TABLE public.reviewed_answers ADD COLUMN IF NOT EXISTS expires_on date;
+ALTER TABLE public.reviewed_answers ADD COLUMN IF NOT EXISTS status character varying(16) DEFAULT 'draft'::character varying NOT NULL;
+ALTER TABLE public.reviewed_answers ADD COLUMN IF NOT EXISTS version integer DEFAULT 1 NOT NULL;
+ALTER TABLE public.reviewed_answers ADD COLUMN IF NOT EXISTS created_by character varying(64);
+ALTER TABLE public.reviewed_answers ADD COLUMN IF NOT EXISTS created_at timestamp with time zone DEFAULT now() NOT NULL;
+ALTER TABLE public.reviewed_answers ADD COLUMN IF NOT EXISTS approved_by character varying(64);
+ALTER TABLE public.reviewed_answers ADD COLUMN IF NOT EXISTS approved_at timestamp with time zone;
+ALTER TABLE public.reviewed_answers ADD COLUMN IF NOT EXISTS withdrawn_by character varying(64);
+ALTER TABLE public.reviewed_answers ADD COLUMN IF NOT EXISTS withdrawn_at timestamp with time zone;
+
 ALTER TABLE public.turn_telemetry ADD COLUMN IF NOT EXISTS id uuid;
 ALTER TABLE public.turn_telemetry ADD COLUMN IF NOT EXISTS session_id character varying(64);
 ALTER TABLE public.turn_telemetry ADD COLUMN IF NOT EXISTS conversation_id character varying(64);
@@ -431,6 +501,9 @@ END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.conversations'::regclass AND contype = 'p') THEN
   ALTER TABLE ONLY public.conversations ADD CONSTRAINT conversations_pkey PRIMARY KEY (id);
 END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.counsellor_followup_events'::regclass AND contype = 'p') THEN
+  ALTER TABLE ONLY public.counsellor_followup_events ADD CONSTRAINT counsellor_followup_events_pkey PRIMARY KEY (id);
+END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.counsellor_followups'::regclass AND contype = 'p') THEN
   ALTER TABLE ONLY public.counsellor_followups ADD CONSTRAINT counsellor_followups_pkey PRIMARY KEY (id);
 END IF; END $$;
@@ -457,6 +530,9 @@ DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.
 END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.prospective_leads'::regclass AND contype = 'p') THEN
   ALTER TABLE ONLY public.prospective_leads ADD CONSTRAINT prospective_leads_pkey PRIMARY KEY (id);
+END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.reviewed_answers'::regclass AND contype = 'p') THEN
+  ALTER TABLE ONLY public.reviewed_answers ADD CONSTRAINT reviewed_answers_pkey PRIMARY KEY (id);
 END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.turn_telemetry'::regclass AND contype = 'p') THEN
   ALTER TABLE ONLY public.turn_telemetry ADD CONSTRAINT turn_telemetry_pkey PRIMARY KEY (id);
@@ -485,6 +561,9 @@ END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.conversation_summaries'::regclass AND conname = 'conversation_summaries_conversation_id_fkey') THEN
   ALTER TABLE ONLY public.conversation_summaries ADD CONSTRAINT conversation_summaries_conversation_id_fkey FOREIGN KEY (conversation_id) REFERENCES public.conversations(id) ON DELETE CASCADE;
 END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.counsellor_followup_events'::regclass AND conname = 'counsellor_followup_events_task_id_fkey') THEN
+  ALTER TABLE ONLY public.counsellor_followup_events ADD CONSTRAINT counsellor_followup_events_task_id_fkey FOREIGN KEY (task_id) REFERENCES public.counsellor_followups(id) ON DELETE CASCADE;
+END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.counsellor_followups'::regclass AND conname = 'counsellor_followups_lead_id_fkey') THEN
   ALTER TABLE ONLY public.counsellor_followups ADD CONSTRAINT counsellor_followups_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES public.prospective_leads(id) ON DELETE CASCADE;
 END IF; END $$;
@@ -512,6 +591,15 @@ END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.prospective_leads'::regclass AND conname = 'prospective_leads_conversation_id_fkey') THEN
   ALTER TABLE ONLY public.prospective_leads ADD CONSTRAINT prospective_leads_conversation_id_fkey FOREIGN KEY (conversation_id) REFERENCES public.conversations(id) ON DELETE SET NULL;
 END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.reviewed_answers'::regclass AND conname = 'reviewed_answers_task_id_fkey') THEN
+  ALTER TABLE ONLY public.reviewed_answers ADD CONSTRAINT reviewed_answers_task_id_fkey FOREIGN KEY (task_id) REFERENCES public.counsellor_followups(id) ON DELETE SET NULL;
+END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.reviewed_answers'::regclass AND conname = 'reviewed_answers_dates') THEN
+  ALTER TABLE ONLY public.reviewed_answers ADD CONSTRAINT reviewed_answers_dates CHECK ((expires_on >= effective_from));
+END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.reviewed_answers'::regclass AND conname = 'reviewed_answers_status') THEN
+  ALTER TABLE ONLY public.reviewed_answers ADD CONSTRAINT reviewed_answers_status CHECK (((status)::text = ANY ((ARRAY['draft'::character varying, 'approved'::character varying, 'withdrawn'::character varying])::text[])));
+END IF; END $$;
 
 -- 5. Indexes
 CREATE INDEX IF NOT EXISTS idx_lang_events_created ON public.language_preference_events USING btree (created_at);
@@ -526,6 +614,8 @@ CREATE INDEX IF NOT EXISTS ix_conversations_session_updated_at ON public.convers
 CREATE INDEX IF NOT EXISTS ix_document_versions_document_id ON public.document_versions USING btree (document_id);
 CREATE INDEX IF NOT EXISTS ix_evaluation_records_test_id ON public.evaluation_records USING btree (test_id);
 CREATE INDEX IF NOT EXISTS ix_feedback_session_id ON public.feedback USING btree (session_id);
+CREATE INDEX IF NOT EXISTS ix_followup_events_task ON public.counsellor_followup_events USING btree (task_id, created_at);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_followups_offer ON public.counsellor_followups USING btree (offer_id);
 CREATE UNIQUE INDEX IF NOT EXISTS ix_followups_open ON public.counsellor_followups USING btree (lead_id, topic, question) WHERE (resolved_at IS NULL);
 CREATE INDEX IF NOT EXISTS ix_followups_queue ON public.counsellor_followups USING btree (resolved_at, created_at);
 CREATE INDEX IF NOT EXISTS ix_language_preference_events_session_id ON public.language_preference_events USING btree (session_id);
@@ -536,6 +626,7 @@ CREATE INDEX IF NOT EXISTS ix_pending_agent_tasks_conversation_id ON public.pend
 CREATE INDEX IF NOT EXISTS ix_pending_agent_tasks_session_id ON public.pending_agent_tasks USING btree (session_id);
 CREATE INDEX IF NOT EXISTS ix_prospective_leads_created_at ON public.prospective_leads USING btree (created_at);
 CREATE INDEX IF NOT EXISTS ix_prospective_leads_phone ON public.prospective_leads USING btree (phone);
+CREATE INDEX IF NOT EXISTS ix_reviewed_answers_live ON public.reviewed_answers USING btree (status, expires_on);
 CREATE INDEX IF NOT EXISTS ix_turn_telemetry_conversation_id ON public.turn_telemetry USING btree (conversation_id);
 CREATE INDEX IF NOT EXISTS ix_turn_telemetry_session_id ON public.turn_telemetry USING btree (session_id);
 CREATE INDEX IF NOT EXISTS ix_user_memories_session_id ON public.user_memories USING btree (session_id);
@@ -608,14 +699,14 @@ ON CONFLICT DO NOTHING;
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM public.alembic_version) THEN
-    UPDATE public.alembic_version SET version_num = 'o5p6q7r8s901';
+    UPDATE public.alembic_version SET version_num = 'p6q7r8s9t012';
   ELSE
-    INSERT INTO public.alembic_version (version_num) VALUES ('o5p6q7r8s901');
+    INSERT INTO public.alembic_version (version_num) VALUES ('p6q7r8s9t012');
   END IF;
 END $$;
 
 COMMIT;
 
--- Check (optional, read-only): expect 17 rows, all with rls_on = true, and version o5p6q7r8s901.
+-- Check (optional, read-only): expect 19 rows, all with rls_on = true, and version p6q7r8s9t012.
 -- SELECT tablename, rowsecurity AS rls_on FROM pg_tables WHERE schemaname = 'public' ORDER BY 1;
 -- SELECT version_num FROM public.alembic_version;
