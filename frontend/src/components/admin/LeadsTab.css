@@ -105,9 +105,10 @@
   /* the longest header may take two lines rather than widen its column */
   .adm-body .admin-clean-table.lead-table th.col-state { white-space: normal; }
   .lead-table .col-lang { min-width: 108px; }
-  /* Inspect above Live: one narrow column instead of two buttons side by side */
-  .lead-table .lead-actions-flex { flex-direction: column; align-items: stretch; gap: 6px; }
-  .lead-table .lead-actions-flex > button { justify-content: center; min-height: 32px; }
+  /* Details on its own line, Chat and Live together under it: two lines, so rows stay short */
+  .lead-table .lead-actions-flex { gap: 6px; }
+  .lead-table .lead-actions-flex > button { flex: 1 1 auto; justify-content: center; min-height: 32px; padding: 4px 8px; white-space: nowrap; }
+  .lead-table .lead-actions-flex > .admin-btn-action-view { flex-basis: 100%; }
 }
 .lead-followup { margin-top: 6px; max-width: 21rem; overflow-wrap: anywhere; font-size: 0.8rem; }
 .lead-followup summary { cursor: pointer; color: var(--primary); font-weight: 600; }
@@ -147,5 +148,6 @@
 .lead-origin-unknown { display: block; margin-top: 6px; }
 @media (max-width: 720px) {
   .lead-table td.col-date { flex-wrap: wrap; }
+  .lead-table .lead-origin-link { padding: 8px 0; }
   .lead-table .lead-origin { align-items: flex-end; text-align: right; margin-left: auto; }
 }

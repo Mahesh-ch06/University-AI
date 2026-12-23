@@ -65,7 +65,8 @@ class Settings(BaseSettings):
 
     # ---- Admin ----
     CRM_TRACKING: bool = True
-    CRM_HOSTS: str = "srubuddy.in,www.srubuddy.in,srubuddy.onrender.com,sru.edu.in,*.sru.edu.in"
+    CRM_HOSTS: str = ("srubuddy.in,www.srubuddy.in,srubuddy.onrender.com,university-ai-companion.vercel.app,"
+                      "sru.edu.in,*.sru.edu.in")
     CRM_STAFF: str = Field(default="", repr=False)
     CRM_CLEANUP: bool = False
     # The "Early Bird: 50% off the application fee (pay ₹550)" advertisement card. It is NOT on

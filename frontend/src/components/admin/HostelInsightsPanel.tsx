@@ -18,7 +18,7 @@ const TILES: Record<string, [number, number]> = {
 };
 type Range = { dateFrom: string; dateTo: string };
 
-import {period} from "../../services/crm";
+import { period, readable } from "../../services/crm";
 function lastDays(n:number){ return period("Last "+n+" days") }
 
 
@@ -45,7 +45,7 @@ export function HostelInsightsPanel({
       setData(await fetchHostelInsights(adminKey, range));
       setError(null);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Could not load hostel insights");
+      setError(readable(err));
     } finally {
       setLoading(false);
     }

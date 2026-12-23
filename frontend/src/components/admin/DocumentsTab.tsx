@@ -1,12 +1,15 @@
 import type { FormEvent } from "react";
 import type { DocumentItem } from "../../services/api";
+import { sentence } from "../../services/crm";
 import { formatAdminDate } from "./adminFormat";
 
 const STATUS_LABEL: Record<string, string> = {
   active: "Active",
   inactive: "Inactive",
   processing: "Processing",
-  error: "Error",
+  error: "Not indexed",
+  failed: "Not indexed",
+  archived: "Archived",
 };
 
 interface DocumentsTabProps {
@@ -138,15 +141,15 @@ export function DocumentsTab({
                 {documents.map((doc) => (
                   <tr key={doc.id}>
                     <td data-label="Title" className="doc-title-cell">{doc.title}</td>
-                    <td data-label="Type">{doc.document_type}</td>
+                    <td data-label="Type">{sentence(doc.document_type)}</td>
                     <td data-label="Department">{doc.department || "—"}</td>
                     <td data-label="Status">
                       <span className={`status-pill pill-${doc.status}`}>
-                        {STATUS_LABEL[doc.status] ?? doc.status}
+                        {STATUS_LABEL[doc.status] ?? sentence(doc.status)}
                       </span>
                     </td>
                     <td data-label="Date" className="col-date"><time dateTime={doc.created_at}>{formatAdminDate(doc.created_at)}</time></td>
-                    <td data-label="Action">
+                    <td data-label="Action" className={doc.status === "active" ? undefined : "cell-none"}>
                       {doc.status === "active" && (
                         <button
                           type="button"

@@ -52,6 +52,28 @@ export function period(preset = "Today"): Span {
   };
 }
 
+/** Rows without a website say what is known instead (backend services/crm_sources.py). */
+export const SITE_NOTES: Record<string, string> = {
+  "SRU Buddy page": "Your full chat page, such as srubuddy.in. The exact address was not saved.",
+  "Website chat button": "The chat button on a website. The exact site was not saved.",
+  "Before tracking started": "Saved before visits were tracked.",
+  "Website not shared": "The student’s browser did not share the page.",
+};
+
+/** The browser's own words for a lost connection ("Failed to fetch") mean nothing to staff. */
+export const readable = (e: unknown) =>
+  e instanceof TypeError
+    ? "Can’t reach the server. Check the connection and try again."
+    : e instanceof Error
+      ? e.message
+      : "Something went wrong. Try again.";
+
+/** "campus_visit" → "Campus visit" */
+export const sentence = (value: string) => {
+  const s = value.replaceAll("_", " ");
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
+
 export async function crm<T>(
   key: string,
   path: string,
@@ -65,6 +87,8 @@ export async function crm<T>(
     cache: "no-store",
     headers: { "X-Admin-Key": key, "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
+  }).catch((e) => {
+    throw e instanceof TypeError ? new Error(readable(e)) : e;
   });
   if (!response.ok) {
     const detail = (await response.json().catch(() => ({}))).detail;

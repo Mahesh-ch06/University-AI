@@ -1,5 +1,6 @@
 // An image for an ad or an event card (v4.15.1): upload a picture from the computer (it is made smaller in the
 // browser, then stored on the server) or paste an https:// link. The preview shows exactly what students will see.
+import { readable } from "../../services/crm";
 import { useRef, useState } from "react";
 import { MEDIA_PATH, mediaUrl, uploadAdminImage } from "../../services/api";
 
@@ -47,7 +48,7 @@ export default function ImageField({ label, value, onChange, adminKey, placehold
       const res = await uploadAdminImage(adminKey, blob, name);
       onChange(res.url);
     } catch (e) {
-      setError((e as Error).message || "Upload failed. Try again.");
+      setError(readable(e));
     } finally {
       setBusy(false);
       if (input.current) input.current.value = "";

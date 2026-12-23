@@ -166,8 +166,13 @@ async def get_or_create_conversation(
     session_id: str,
     conversation_id: uuid.UUID | None = None,
     title: str | None = None,
+    keep_id: bool = False,
 ) -> Conversation:
-    """Find an existing conversation or create a new one."""
+    """Find an existing conversation or create a new one.
+
+    `keep_id`: the student's page already holds this id (its row could not be saved before the answer), so the new
+    row takes it. An id that belongs to another session is never reused.
+    """
     if conversation_id:
         stmt = select(Conversation).where(
             Conversation.id == conversation_id,
@@ -183,7 +188,15 @@ async def get_or_create_conversation(
 
     # Create new conversation
     conv_title = title or "New conversation"
-    conv = Conversation(session_id=session_id, title=conv_title)
+    if keep_id and conversation_id and await db.scalar(
+        select(Conversation.id).where(Conversation.id == conversation_id)
+    ):
+        keep_id = False
+    conv = Conversation(
+        **({"id": conversation_id} if keep_id and conversation_id else {}),
+        session_id=session_id,
+        title=conv_title,
+    )
     db.add(conv)
     await db.flush()
     return conv

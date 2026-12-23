@@ -17,7 +17,17 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from app.config import settings
 from app.schemas.crm import Batch, Confirm, Scope, Update
-from app.services import crm_cleanup, crm_exports, crm_reports, crm_tracking, crm_work
+from app.schemas.lead import LeadAttribution
+from app.services import (
+    admin_service,
+    crm_cleanup,
+    crm_exports,
+    crm_reports,
+    crm_sources,
+    crm_tracking,
+    crm_work,
+    lead_service,
+)
 
 
 def test_calendar_and_ingestion_contract():
@@ -39,6 +49,34 @@ def test_calendar_and_ingestion_contract():
         )
     with pytest.raises(ValidationError):
         Update(version=1, timezone="Missing/Time")
+
+
+def test_a_message_keeps_its_page_without_a_visit_id(monkeypatch):
+    """A chat whose browser refuses tracking (or an older widget) was counted under Unknown although its page came
+    with the message. Only the page is kept: no visit, no referrer, no campaign."""
+    monkeypatch.setattr(settings, "CRM_TRACKING", True)
+    monkeypatch.setattr(settings, "CRM_HOSTS", "sru.edu.in,*.sru.edu.in")
+    sent = {
+        "page_url": "https://admission.sru.edu.in/fees/9876543210?utm_source=google",
+        "channel": "widget",
+        "referrer": "https://www.google.com/",
+        "utm_source": "google",
+    }
+    assert crm_tracking.origin(LeadAttribution(**sent)) == {
+        "host": "admission.sru.edu.in",
+        "path": "/fees/_",
+        "placement": "widget",
+        "surface": "widget",
+    }
+    visit = LeadAttribution(**sent, visit_id=str(uuid4()))
+    assert crm_tracking.origin(visit) == crm_tracking.dimensions(visit)
+    # an unlisted site counts only when the browser itself says the message was sent from there
+    other = LeadAttribution(page_url="https://preview.example.org/", channel="page")
+    assert crm_tracking.origin(other) == {}
+    assert crm_tracking.origin(other, "preview.example.org")["host"] == "preview.example.org"
+    assert crm_tracking.origin(None) == crm_tracking.origin(LeadAttribution(channel="widget")) == {}
+    monkeypatch.setattr(settings, "CRM_TRACKING", False)
+    assert crm_tracking.origin(visit) == {}
 
 
 @pytest.fixture
@@ -89,26 +127,28 @@ async def db():
         await engine.dispose()
 
 
-async def thread(db, when):
+async def thread(db, when, browser=None):
     cid = uuid4()
     await db.execute(
         text(
             "INSERT INTO conversations(id,session_id,title,created_at,updated_at) VALUES(:id,:sid,'Test',:ts,:ts)"
         ),
-        {"id": cid, "sid": uuid4().hex, "ts": when},
+        {"id": cid, "sid": browser or uuid4().hex, "ts": when},
     )
     return cid
 
 
-async def msg(db, cid, when, origin=None, edited=False):
+async def msg(db, cid, when, origin=None, edited=False, reply_on=None):
+    meta = {"channel": reply_on} if reply_on else {"origin": origin, "superseded": edited}
     await db.execute(
         text("""INSERT INTO messages(id,conversation_id,role,content,metadata,created_at)
-        VALUES(:id,:cid,'user','Test',cast(:meta as jsonb),:ts)"""),
+        VALUES(:id,:cid,:role,'Test',cast(:meta as jsonb),:ts)"""),
         {
             "id": uuid4(),
             "cid": cid,
             "ts": when,
-            "meta": json.dumps({"origin": origin, "superseded": edited}),
+            "role": "assistant" if reply_on else "user",
+            "meta": json.dumps(meta),
         },
     )
 
@@ -222,6 +262,78 @@ async def test_open_click_chat_and_callback(db, monkeypatch):
     blocked = await lead(db, cid, {"consent": False})
     with pytest.raises(HTTPException):
         await crm_work.update(db, blocked, update, "test")
+
+
+@pytest.mark.asyncio
+async def test_every_chat_and_lead_names_its_source_and_each_count_opens_its_list(db):
+    """The owner's dashboard showed "Unknown: 14 chatted". Those chats were older than source tracking, and the
+    replies of tracked chats had no website either."""
+    now = datetime.now(UTC)
+    day = now - timedelta(days=40)  # a day of its own, away from what other tests save
+    noon = datetime.combine(day.astimezone(crm_reports.IST).date(), datetime.min.time(), crm_reports.IST)
+    noon += timedelta(hours=12)
+    at = lambda minutes: noon + timedelta(minutes=minutes)  # noqa: E731
+    await db.execute(text("DELETE FROM crm_events"))
+    await db.execute(
+        text("""INSERT INTO crm_events(id,visit_id,kind,host,surface,placement,path,occurred_at)
+        VALUES(:id,:visit,'open','a.example.org','widget','widget','/',:ts)"""),
+        {"id": uuid4(), "visit": uuid4(), "ts": noon},
+    )
+    a, b = ({"host": f"{x}.example.org", "path": "/", "surface": "widget"} for x in "ab")
+
+    async def talk(*turns):
+        """turns: (minute, page saved with the message, kind of page saved with the reply)"""
+        cid = await thread(db, at(turns[0][0]))
+        for minute, page, kind in turns:
+            await msg(db, cid, at(minute), page)
+            await msg(db, cid, at(minute) + timedelta(seconds=3), reply_on=kind or "none")
+        return cid
+
+    async def enquiry(cid, minute, page=None):
+        lid = await lead(db, cid, {"attribution": {"page_url": page}} if page else {})
+        await db.execute(
+            text("UPDATE prospective_leads SET created_at=:ts WHERE id=:id"), {"ts": at(minute), "id": lid}
+        )
+
+    old_page = await talk((-60, None, "web"))
+    await enquiry(old_page, -59)
+    await talk((-50, None, "widget"))
+    await talk((-40, None, None))
+    moved = await talk((-5, None, "widget"), (5, a, "widget"), (6, None, "widget"), (9, b, "widget"))
+    await enquiry(moved, 8)  # nearest message: 9, on b
+    by_lead = await talk((20, None, "widget"))
+    await enquiry(by_lead, 21, "https://c.example.org/fees")
+    await talk((30, None, None))
+    await talk((31, {"host": "Unknown", "visit_id": str(uuid4())}, None))
+
+    date_ = day.astimezone(crm_reports.IST).date()
+    result = await crm_reports.report(db, date_, date_, "host", "")
+    rows = {m.label: (m.opened, m.chats, m.leads, m.replies) for m in result.sources}
+    assert rows == {
+        "a.example.org": (2, 1, 0, 3),  # one recorded visit, and the chat whose browser sent none
+        "b.example.org": (0, 1, 1, 1),  # the same visit, four minutes later
+        "c.example.org": (1, 1, 1, 1),
+        crm_sources.PAGE: (0, 1, 1, 1),
+        crm_sources.WIDGET: (0, 1, 0, 1),
+        crm_sources.EARLIER: (0, 1, 0, 1),
+        crm_sources.UNSHARED: (2, 2, 0, 2),
+    }
+    period = {"date_from": result.start, "until": result.end}
+    for label, (_opened, chats, leads, _replies) in rows.items():
+        listed = await admin_service.list_all_conversations(db, website=label, **period)
+        assert listed.total == chats, label
+        total, students = await lead_service.list_leads(db, website=label, **period)
+        assert (total, {s.website for s in students}) == (leads, {label} if leads else set()), label
+        alone = await crm_reports.report(db, date_, date_, "placement", label)
+        assert (alone.total.chats, alone.total.leads) == (chats, leads), label
+    shown = await admin_service.list_all_conversations(db, page_size=100, **period)
+    assert {c.website for c in shown.conversations} == set(rows) - {"a.example.org"}  # `moved` ends on b
+    assert (await admin_service.get_conversation_detail(db, moved)).website == "b.example.org"
+    for group in crm_reports.GROUPS:
+        labels = [m.label for m in (await crm_reports.report(db, date_, date_, group, "")).sources]
+        assert labels and "Unknown" not in labels, group
+    known = await crm_reports.sites(db)
+    assert "a.example.org" in known and "c.example.org" in known and "Unknown" not in known
 
 
 @pytest.mark.asyncio
@@ -364,3 +476,49 @@ async def test_delayed_reply_does_not_recreate_a_removed_thread(monkeypatch, ret
     else:
         assert save.await_count == 2
         session.commit.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_an_older_chat_takes_the_address_of_the_same_browser_and_a_chat_is_always_an_open(db):
+    """23 December 2026: chats of srubuddy.in were saved without their page, and stood beside "Opened 0"."""
+    day = datetime.now(UTC) - timedelta(days=50)
+    start = datetime.combine(day.astimezone(crm_reports.IST).date(), datetime.min.time(), crm_reports.IST)
+    at = lambda minutes: start + timedelta(hours=12, minutes=minutes)  # noqa: E731
+    await db.execute(text("DELETE FROM crm_events"))
+    await db.execute(
+        text("""INSERT INTO crm_events(id,visit_id,kind,host,surface,placement,path,occurred_at)
+        VALUES(:id,:visit,'open','other.example.org','page','page','/',:ts)"""),
+        {"id": uuid4(), "visit": uuid4(), "ts": at(0)},
+    )
+    own = {"host": "own.example.org", "path": "/", "surface": "page"}
+    student, reader = uuid4().hex, uuid4().hex
+
+    old = await thread(db, at(-90), student)  # before tracking: only the kind of page was saved
+    await msg(db, old, at(-90))
+    await msg(db, old, at(-89), reply_on="web")
+    enquiry = await lead(db, old, {})
+    await db.execute(text("UPDATE prospective_leads SET created_at=:ts WHERE id=:id"), {"ts": at(-88), "id": enquiry})
+    button = await thread(db, at(-80), student)  # the button on a website is another place: never guessed
+    await msg(db, button, at(-80))
+    await msg(db, button, at(-79), reply_on="widget")
+    now = await thread(db, at(10), student)  # no visit id was sent
+    for minute in (10, 25, 50, 95):  # 95 is a second visit: more than 30 minutes later
+        await msg(db, now, at(minute), own)
+    lost = await thread(db, at(20), reader)  # a visit whose "open" never arrived
+    for minute in (20, 70):
+        await msg(db, lost, at(minute), {**own, "visit_id": "7d1c4a52-8a53-4f0e-9a57-0c6f3f0f5b11"})
+
+    date_ = start.date()
+    result = await crm_reports.report(db, date_, date_, "host", "")
+    rows = {m.label: (m.opened, m.chats, m.leads) for m in result.sources}
+    assert rows == {
+        "other.example.org": (1, 0, 0),
+        "own.example.org": (4, 2, 1),
+        crm_sources.WIDGET: (0, 1, 0),
+    }
+    assert (result.total.opened, result.total.chats) == (5, 2)
+    assert (result.funnel["opened"], result.funnel["chatted"]) == (1, 0)  # only visits followed from the start
+    period = {"date_from": result.start, "until": result.end}
+    assert (await admin_service.list_all_conversations(db, website="own.example.org", **period)).total == 3
+    _, students = await lead_service.list_leads(db, website="own.example.org", **period)
+    assert [s.website for s in students] == ["own.example.org"]

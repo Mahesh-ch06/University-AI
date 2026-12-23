@@ -49,7 +49,7 @@ never replaces a lead's saved attribution.
 
 Admin > Leads > Captured shows the date and time, the page as a link (opens in a new tab; only `http`/`https` links are
 made clickable), the landing page when different, and what sent the student: the campaign, "Referred by <site>",
-"Website widget" or "SRU Buddy page". Leads saved before this change show "Source page not recorded".
+"Website chat button" or "SRU Buddy page". Leads saved before this change show "Source page not recorded".
 
 The CSV export adds `Request Type`, `Captured On Page`, `Landing Page`, `Referrer`, `UTM Source`, `UTM Medium`,
 `UTM Campaign`, `UTM Term`, `UTM Content` and `Channel` at the end (existing columns keep their positions).

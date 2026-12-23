@@ -8,6 +8,7 @@ from sqlalchemy import text
 
 from app.config import settings
 from app.schemas.crm import Metric, Report
+from app.services import crm_sources
 
 IST = ZoneInfo("Asia/Kolkata")
 
@@ -23,54 +24,78 @@ def bounds(start: date | None, end: date | None, now: datetime):
     )
 
 
-# Reuse this expression for filtering legacy and newly captured leads.
-LEAD_HOST = """coalesce(substring(lower(metadata->'attribution'->>'page_url')
-                     from '^https?://([a-z0-9.-]+)'), 'Unknown')"""
-FACTS = (
-    """
-WITH facts AS (
- SELECT occurred_at AS ts, kind, action, visit_id::text AS visit, host, placement,
-        path, referral, campaign, source, medium, surface, landing,
+# Bot replies belong to the same website as the message they answer, so every row has one (crm_sources).
+FACTS = f"""
+WITH {crm_sources.message_sites(
+    "SELECT conversation_id FROM messages WHERE created_at>=:start AND created_at<:end")},
+-- A message proves that the chat was open, also when the browser sent no visit (Do Not Track, a blocked request, a tab
+-- from before an update). A new visit starts after 30 minutes, as in the browser (frontend/src/utils/attribution.ts).
+unseen AS (
+ SELECT sited.*, coalesce(visit,sid) AS visitor,
+        lag(ts) OVER (PARTITION BY coalesce(visit,sid) ORDER BY ts) AS before
+ FROM sited WHERE role='user' AND NOT superseded AND ts >= {crm_sources.SINCE}
+   AND coalesce(visit,'') NOT IN (SELECT visit_id::text FROM crm_events WHERE kind='open')
+),
+facts AS (
+ SELECT occurred_at AS ts, kind, action, visit_id::text AS visit,
+        coalesce(nullif(host,'Unknown'),'{crm_sources.UNSHARED}') AS host, placement,
+        path, referral, campaign, source, medium, surface, landing, true AS known,
         NULL::text AS sid, NULL::uuid AS conv
  FROM crm_events WHERE occurred_at >= :start AND occurred_at < :end
  UNION ALL
- SELECT m.created_at, m.role, NULL, o->>'visit_id', coalesce(o->>'host','Unknown'),
+ SELECT ts, role, NULL, visit, host,
         o->>'placement', o->>'path', o->>'referral', o->>'campaign',o->>'source',o->>'medium',
-        o->>'surface',o->>'landing', c.session_id,c.id
- FROM messages m JOIN conversations c ON m.conversation_id=c.id
- CROSS JOIN LATERAL (SELECT m.metadata->'origin' AS o) ctx
- WHERE m.created_at>=:start AND m.created_at<:end AND m.metadata->>'superseded' IS DISTINCT FROM 'true'
+        coalesce(o->>'surface', CASE place WHEN 'web' THEN 'page' ELSE place END),o->>'landing',
+        o IS NOT NULL, sid, conv
+ FROM sited WHERE ts>=:start AND ts<:end AND NOT superseded
  UNION ALL
- SELECT created_at,'lead',metadata->>'request_type',a->>'visit_id',"""
-    + LEAD_HOST
-    + """,
-        coalesce(a->>'placement',a->>'channel'),
+ SELECT ts, 'entered', NULL, visitor || ts, host,
+        o->>'placement', o->>'path', o->>'referral', o->>'campaign',o->>'source',o->>'medium',
+        coalesce(o->>'surface', CASE place WHEN 'web' THEN 'page' ELSE place END),o->>'landing',
+        o IS NOT NULL, NULL, NULL
+ FROM unseen WHERE ts>=:start AND ts<:end AND (before IS NULL OR ts - before > interval '30 minutes')
+ UNION ALL
+ SELECT created_at,'lead',metadata->>'request_type',coalesce(a->>'visit_id',o->>'visit_id'),
+        {crm_sources.LEAD_SITE},
+        coalesce(a->>'placement',a->>'channel',o->>'placement'),
         CASE WHEN a->>'page_url' IS NOT NULL THEN coalesce(substring(lower(a->>'page_url')
-          from '^https?://[a-z0-9.:-]+(/(admissions?|courses|fees|apply|hostel|widget|sru-srbuddy-widget))(/|[?]|$)'),'/') END,
-        substring(lower(a->>'referrer') from '^https?://([a-z0-9.-]+)'),
-        a->>'utm_campaign',a->>'utm_source',a->>'utm_medium',a->>'channel',
-        substring(lower(a->>'landing_url') from '^https?://([a-z0-9.-]+)'),NULL,NULL
- FROM prospective_leads CROSS JOIN LATERAL (SELECT metadata->'attribution' AS a) ctx
+          from '^https?://[a-z0-9.:-]+(/(admissions?|courses|fees|apply|hostel|widget|sru-srbuddy-widget))(/|[?]|$)'),'/')
+          ELSE o->>'path' END,
+        coalesce(substring(lower(a->>'referrer') from '^https?://([a-z0-9.-]+)'),o->>'referral'),
+        coalesce(a->>'utm_campaign',o->>'campaign'),coalesce(a->>'utm_source',o->>'source'),
+        coalesce(a->>'utm_medium',o->>'medium'),coalesce(a->>'channel',o->>'surface'),
+        coalesce(substring(lower(a->>'landing_url') from '^https?://([a-z0-9.-]+)'),o->>'landing'),
+        a->>'page_url' IS NOT NULL OR o IS NOT NULL,NULL,NULL
+ FROM prospective_leads CROSS JOIN LATERAL (SELECT metadata->'attribution' AS a) saved
+ CROSS JOIN LATERAL (SELECT CASE WHEN a->>'page_url' IS NULL THEN {crm_sources.LEAD_ORIGIN} END AS o) chat
  WHERE created_at>=:start AND created_at<:end
 ), filtered AS (
  SELECT * FROM facts WHERE (:host = '' OR host = :host)
 )
 """
-)
 GROUPS = {
     "host": "host",
     "placement": "placement",
-    "surface": "surface",
-    "page": "host || path",
+    "surface": f"CASE surface WHEN 'page' THEN '{crm_sources.PAGE}' WHEN 'widget' THEN '{crm_sources.WIDGET}' END",
+    "page": "coalesce(host || path, host)",
     "campaign": "campaign",
     "referral": "referral",
     "medium": "medium",
     "source": "source",
     "landing": "landing",
 }
+# What a row without this detail is called. A row whose page was never saved keeps the reason instead (crm_sources).
+EMPTY = {
+    "placement": "No placement label",
+    "campaign": "No campaign tag",
+    "referral": "Direct or not shared",
+    "medium": "No medium tag",
+    "source": "No source tag",
+    "landing": "Landing page not saved",
+}
 METRICS = """
- count(DISTINCT visit) FILTER(WHERE kind='open') opened,
- count(*) FILTER(WHERE kind='open') opens,
+ count(DISTINCT visit) FILTER(WHERE kind IN ('open','entered')) opened,
+ count(*) FILTER(WHERE kind IN ('open','entered')) opens,
  count(*) FILTER(WHERE kind='open' AND action='automatic') automatic,
  count(DISTINCT visit) FILTER(WHERE kind='seen') seen,
  count(*) FILTER(WHERE kind='launcher') launcher_clicks,
@@ -115,6 +140,12 @@ async def report(db, start: date | None, end: date | None, group: str, host: str
         dimension = f"CASE WHEN {field} ~ '^[a-zA-Z0-9_ .-]{{1,80}}$' AND {field} !~ '([0-9][ .-]?){{7}}' THEN {field} END"
     if not dimension:
         raise HTTPException(422, "Unknown grouping.")
+    label = dimension
+    if group in EMPTY:
+        label = f"""CASE WHEN known THEN coalesce(nullif({dimension},''),'{EMPTY[group]}')
+             ELSE {crm_sources.missing("ts")} END"""
+    elif group == "surface":
+        label = f"coalesce({dimension},{crm_sources.missing('ts')})"
     day = (end or now.astimezone(IST).date()) == lo.date()
     unit = "hour" if day else "day"
     params = {
@@ -130,7 +161,7 @@ async def report(db, start: date | None, end: date | None, group: str, host: str
         + f"""
     , grouped AS (
       SELECT *, date_trunc('{unit}',ts AT TIME ZONE 'Asia/Kolkata') AS bucket,
-             coalesce(nullif({dimension},''),'Unknown') AS dim,
+             {label} AS dim,
              CASE WHEN kind='click' THEN coalesce(action,'Other') END AS button
       FROM filtered
     )
@@ -177,7 +208,8 @@ async def report(db, start: date | None, end: date | None, group: str, host: str
         .one()
     )
     since = await db.scalar(
-        text("SELECT min(occurred_at) FROM crm_events WHERE :site='' OR host=:site"), {"site": host}
+        text("SELECT min(occurred_at) FROM crm_events WHERE :site='' OR host=:site"),
+        {"site": "Unknown" if host == crm_sources.UNSHARED else host},
     )
     work = dict(work)
     work["repeats"] = await db.scalar(
@@ -189,7 +221,7 @@ async def report(db, start: date | None, end: date | None, group: str, host: str
         text(
             """SELECT count(*) FROM prospective_leads
         WHERE created_at>=:start AND created_at<:end AND (:host='' OR """
-            + LEAD_HOST
+            + crm_sources.LEAD_SITE
             + """=:host)
         AND status <> 'do_not_contact' AND NOT (metadata ? 'cancelled_at')
         AND (metadata ? 'consent' OR metadata ? 'consent_given')
@@ -211,3 +243,8 @@ async def report(db, start: date | None, end: date | None, group: str, host: str
         funnel=dict(funnel),
         work=dict(work),
     )
+
+
+async def sites(db) -> list[str]:
+    """The choices of a "Website" filter: every website seen so far, then the labels used when none was saved."""
+    return [*(await db.scalars(text(crm_sources.SITES))).all(), *crm_sources.LABELS]

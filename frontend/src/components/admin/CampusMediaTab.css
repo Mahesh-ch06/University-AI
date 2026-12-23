@@ -4,6 +4,9 @@
 .cm-intro { margin: 0; }
 .cm-title { margin: 0; font-size: 1.15rem; font-weight: 700; color: var(--text-1); }
 .cm-muted { margin: 2px 0 10px; color: var(--text-3); font-size: 0.85rem; line-height: 1.45; max-width: 70ch; }
+.cm-links { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.cm-links a { color: var(--primary); font-size: 0.85rem; font-weight: 600; line-height: 32px; text-decoration: none; }
+.cm-links a:hover { text-decoration: underline; }
 .cm-seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; max-width: 100%; }
 .cm-seg button {
   border: 0; background: var(--surface-1); color: var(--text-2); font: inherit; font-size: 0.85rem; font-weight: 600;
@@ -34,13 +37,13 @@
 .cm-row-name { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
 .cm-row-name strong { font-size: 0.88rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cm-row-name small { font-size: 0.75rem; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cm-chevron { color: var(--text-3); }
+.cm-chevron { color: var(--text-3); font-size: 1.1rem; width: 20px; text-align: center; }
 .cm-row-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 10px 8px; }
 .cm-switch { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; margin-right: auto; cursor: pointer; }
 .cm-switch input { width: 18px; height: 18px; accent-color: var(--primary); }
 .cm-icon-btn {
   border: 1px solid var(--border); background: var(--surface-1); color: var(--text-2); border-radius: 6px;
-  font: inherit; font-size: 0.8rem; min-width: 34px; min-height: 32px; padding: 0 8px; cursor: pointer;
+  font: inherit; font-size: 0.8rem; min-width: 36px; min-height: 36px; padding: 0 8px; cursor: pointer;
 }
 .cm-icon-btn:disabled { opacity: 0.4; cursor: default; }
 .cm-icon-btn.danger { color: #b42318; }

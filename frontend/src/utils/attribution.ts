@@ -21,11 +21,17 @@ const KEY = "sru_lead_attribution_v1";
 
 let current: LeadAttribution | undefined;
 
+/** The site around this iframe ("" when the browser does not say), undefined for a normal page. */
+function siteAround(): string | undefined {
+  if (window.parent === window) return undefined;
+  return location.ancestorOrigins?.[0] || document.referrer || "";
+}
+
 /** Call once when the app starts (main.tsx), before the address bar changes. */
 export function captureAttribution(): LeadAttribution | undefined {
   if (typeof window === "undefined") return undefined;
   try {
-    const now = readAttribution(window.location, document.referrer || "");
+    const now = readAttribution(window.location, document.referrer || "", siteAround());
     let first: LeadAttribution | null = null;
     try {
       const saved = safeSession.getItem(KEY);
@@ -71,7 +77,7 @@ export function refreshVisit() {
   const [id, last] = (safeSession.getItem(visitKey) || "").split("|");
   current.visit_id = id && now - Number(last) < 1800000 ? id : crypto.randomUUID();
   if (id && id !== current.visit_id) {
-    current = {...readAttribution(window.location,document.referrer),visit_id: current.visit_id};
+    current = {...readAttribution(window.location,document.referrer,siteAround()),visit_id: current.visit_id};
     current.landing_url = current.page_url;
     safeSession.setItem(KEY,JSON.stringify(current));
   }

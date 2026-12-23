@@ -211,7 +211,7 @@ test("admin Language & Regional Insights shows the API's numbers and exports CSV
   await panel.getByRole("combobox", { name: "Filter insights by language" }).selectOption("te");
   await expect.poll(() => insightQueries.at(-1)?.get("language")).toBe("te");
   await expect(panel.locator(".li-svg circle")).toHaveCount(2);
-  await expect(panel.locator(".li-svg .li-axis")).toHaveText(["0", "1", "2026-12-09"]);
+  await expect(panel.locator(".li-svg .li-axis")).toHaveText(["0", "1", "9 Dec"]);
   await expect(panel.locator(".li-legend")).toContainText("Telugu 1");
   const exported = page.waitForRequest((r) => r.url().includes("/api/v1/admin/language-insights/export"));
   await panel.getByRole("button", { name: "Export language insights as CSV" }).click();

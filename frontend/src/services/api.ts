@@ -768,6 +768,8 @@ export interface AdminConversationDetail {
   updated_at: string;
   messages: AdminMessageDetail[];
   student?: AdminStudentSummary | null;
+  /** The website of the latest question, or why none is known. */
+  website?: string | null;
 }
 
 export interface AdminConversationsResponse {
@@ -999,6 +1001,8 @@ export interface ProspectiveLeadItem {
   status: string;
   created_at: string;
   metadata?: any;
+  /** Lists only: the website the lead came from, or why none is known. */
+  website?: string | null;
   // hostel interest and regional personalization (docs/74)
   home_state?: string | null;
   hostel_interested?: boolean;

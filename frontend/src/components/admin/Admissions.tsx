@@ -1,5 +1,15 @@
 import { useEffect, useState, useRef } from "react";
-import { crm, downloadCSV, isoDay, period, type Span, type Metric, type Report } from "../../services/crm";
+import {
+  crm,
+  downloadCSV,
+  isoDay,
+  period,
+  sentence,
+  SITE_NOTES,
+  type Span,
+  type Metric,
+  type Report,
+} from "../../services/crm";
 import { formatAdminShortDateTime } from "./adminFormat";
 import { useLiveRequests } from "./useLiveRequests";
 
@@ -42,7 +52,7 @@ export function Dates({
 }) {
   const custom = value.preset === "Custom";
   return (
-    <div className="crm-flex">
+    <div className="crm-flex crm-dates">
       <div className="crm-segment" role="group" aria-label="Reporting dates in India">
         {["Today", "Yesterday", "Last 7 days", "Last 30 days", "Custom", ...(all ? ["All records"] : [])].map(
           (x) => (
@@ -75,11 +85,12 @@ export function Dates({
           </label>
         </>
       )}
-      <small>IST</small>
+      <small>Indian time (IST)</small>
     </div>
   );
 }
 
+const LINE = { opened: "Opened", chats: "Chatted", leads: "New leads" };
 const number = (n: number) => n.toLocaleString("en-IN");
 function Chart({ report, leads = false }: { report: Report; leads?: boolean }) {
   const [point, setPoint] = useState<number | null>(null);
@@ -105,7 +116,7 @@ function Chart({ report, leads = false }: { report: Report; leads?: boolean }) {
   const describe = (x: Metric) =>
     label(x) +
     " · " +
-    sets.map((k) => k + " " + (k === "opened" && !known(x) ? "—" : number(x[k]))).join(" · ");
+    sets.map((k) => LINE[k] + " " + (k === "opened" && !known(x) ? "—" : number(x[k]))).join(" · ");
   return (
     <section className="crm-panel crm-chart">
       <div className="crm-line">
@@ -113,7 +124,7 @@ function Chart({ report, leads = false }: { report: Report; leads?: boolean }) {
         <div className="crm-flex">
           {sets.map((k) => (
             <span key={k} className={"crm-legend " + k}>
-              {k === "opened" ? "Opened" : k === "leads" ? number(report.total.leads) + " records" : "Chatted"}
+              {k === "leads" ? number(report.total.leads) + " records" : LINE[k]}
             </span>
           ))}
         </div>
@@ -189,7 +200,11 @@ function Chart({ report, leads = false }: { report: Report; leads?: boolean }) {
           (x, i) =>
             (i === 0 ||
               i === series.length - 1 ||
-              [1, 2, 3].some((n) => series.length >= 5 && i === Math.round((n * (series.length - 1)) / 4))) && (
+              (series.length === 24
+                ? i % 6 === 0
+                : [1, 2, 3].some(
+                    (n) => series.length >= 5 && i === Math.round((n * (series.length - 1)) / 4),
+                  ))) && (
               <small key={i} style={{ left: i * gap + "%" }}>
                 {label(x)}
               </small>
@@ -205,7 +220,7 @@ function Chart({ report, leads = false }: { report: Report; leads?: boolean }) {
               <tr>
                 <th>{hourly ? "Hour · IST" : "Date"}</th>
                 {sets.map((k) => (
-                  <th key={k}>{k}</th>
+                  <th key={k}>{LINE[k]}</th>
                 ))}
               </tr>
             </thead>
@@ -358,8 +373,9 @@ export function Admissions({
   const tracked =
     !!report?.tracking_since && report.tracking && Date.parse(report.tracking_since) < Date.parse(report.end);
   const partial = tracked && Date.parse(report!.tracking_since!) > Date.parse(report!.start);
+  // Opens and clicks always carry a website, so a row without one has none to show.
   const count = (m: Metric, k: (typeof keys)[number]) =>
-    !tracked && (k === "opened" || k === "clicked") ? "—" : number(m[k]);
+    (!tracked || (m.label in SITE_NOTES && !m[k])) && (k === "opened" || k === "clicked") ? "—" : number(m[k]);
   function exportReport(r: Report) {
     const rows = (data: Metric[], series = false) =>
       data.map((m) => {
@@ -411,7 +427,7 @@ export function Admissions({
       [groups[group as keyof typeof groups], ...headings],
       ...rows(r.sources),
       ["Action", "Clicks"],
-      ...r.actions.map((a) => [a.label, a.clicks]),
+      ...r.actions.map((a) => [sentence(a.label), a.clicks]),
     ]);
   }
   return (
@@ -554,7 +570,7 @@ export function Admissions({
                             totals.launcher_clicks +
                             " launcher clicks"
                           : "Tracking unavailable",
-                        report.actions.map((r) => r.label + " " + r.clicks).join(" · ") ||
+                        report.actions.map((r) => sentence(r.label) + " " + r.clicks).join(" · ") ||
                           "No actions recorded",
                         totals.conversations +
                           " conversations · " +
@@ -649,6 +665,7 @@ export function Admissions({
                       <span className="crm-symbol">
                         <Icon name="globe" />
                       </span>
+                      <span>
                       {group === "host" ? (
                         <button
                           onClick={() => {
@@ -664,6 +681,8 @@ export function Admissions({
                       ) : (
                         r.label
                       )}
+                      {SITE_NOTES[r.label] && <small>{SITE_NOTES[r.label]}</small>}
+                      </span>
                     </span>
                     {keys.map((k, i) => (
                       <span key={k} data-title={labels[i]}>
@@ -696,7 +715,7 @@ export function Admissions({
                 {!report.actions.length && <p>No tracked clicks yet.</p>}
                 {report.actions.map((a) => (
                   <div className="crm-action" key={a.label}>
-                    <span>{a.label}</span>
+                    <span>{sentence(a.label)}</span>
                     <progress max={totals.clicks || 1} value={a.clicks} />
                     <b>{a.clicks}</b>
                   </div>

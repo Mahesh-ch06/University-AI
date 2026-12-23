@@ -12,13 +12,34 @@ This branch integrates [#208 mobile chat](117-mobile-chat-layout.md) and [#209 c
 
 | Today metric | How it is counted |
 | --- | --- |
-| Opened | Distinct visit IDs that opened chat. Hover, iframe preload and launcher visibility are excluded. |
+| Opened | Visits that opened chat. Hover, iframe preload and launcher visibility are excluded. A saved student message counts as an open when the browser sent no visit. A new visit starts after 30 minutes without a message. The two funnels use recorded visits only. |
 | Clicked | Distinct visits with a supported in-chat action, such as fees or a programme. Launcher clicks and total clicks are separate. |
 | Chatted | Distinct browser sessions with at least one saved student message, including resumed chats. |
 | Active now | Sessions with a saved student message in the last five minutes today. This is an estimate. |
 | New leads | New lead rows created today. A repeat request can add activity to an existing lead. |
 
-A browser session can span placements, hours or days. The overall distinct count can be lower than the sum of the rows. These figures cannot identify unique people across devices. Existing messages and leads remain available. An unknown source stays unknown. Opens and clicks can be measured only after the updated client and server start collecting events. Privacy controls, blockers and network errors can reduce coverage.
+A browser session can span placements, hours or days. The overall distinct count can be lower than the sum of the rows. These figures cannot identify unique people across devices. Existing messages and leads remain available. Opens and clicks can be measured only after the updated client and server start collecting events. Privacy controls, blockers and network errors can reduce coverage.
+
+## Where a chat came from
+
+One rule names the website of every message, reply and lead (`backend/app/services/crm_sources.py`). Reports, lists, filters, the lead panel and the lead CSV (last column, **Website**) all use it, so a number always opens the list it counts. The first line that applies is used. A website is never guessed.
+
+1. The page saved with the message.
+2. The nearest earlier page in the same conversation, or its first page. A reply carries the page of its question.
+3. The page saved with the lead of that conversation. A lead uses its own page first, then the nearest message of its conversation.
+4. On the full chat page only: the address where the same browser wrote another chat. A browser keeps its session ID separately for each web address, so the ID belongs to one address.
+5. The kind of page, when only that was saved: **SRU Buddy page** (the full chat page) or **Website chat button** (the button on a website).
+6. The reason: **Before tracking started** (saved before the first recorded event) or **Website not shared** (the browser sent no page).
+
+The names in 5 and 6 are not websites. **Opened** and **Clicked** show a dash when nothing was recorded for them.
+
+When tracking is off, or the browser asks not to be tracked, the message keeps only the website and path, with no visit ID.
+
+`frontend/e2e/release/source-tracking.spec.ts` runs the real page, widget script, server and database. It visits each real address and checks that one chat adds exactly one opened and one chatted visit to that address. It covers the full page, the chat button, a plain iframe, Do Not Track, Global Privacy Control, blocked storage, blocked signals, a staff tab and a tab left open during an update.
+
+### Chats named Unknown on 23 December 2026
+
+The first version of this dashboard went live at 10:22 pm IST on 23 December. Chats written before that kept the kind of page but not its address. After that time, the server dropped the address when the browser sent no visit ID. The dashboard named both groups **Unknown**. The address is now kept without a visit ID. Older chats use the list above. Their exact address appears when the same browser chats again. It cannot be recovered any other way.
 
 ## Database upgrade
 
@@ -39,7 +60,7 @@ Set `VITE_API_BASE_URL` to the public backend origin before building the fronten
         data-placement="sru-srbuddy-widget"></script>
 ```
 
-* Set backend `CRM_HOSTS` to comma-separated hostnames. The default covers srubuddy.in, www.srubuddy.in, srubuddy.onrender.com, sru.edu.in and its subdomains, including admission.sru.edu.in. Verify ownership and spelling before allowing alternatives such as admission.sr.edu.in or srbuddy.in. Use a placement label to distinguish widgets on the same host.
+* Set backend `CRM_HOSTS` to comma-separated hostnames. The default covers srubuddy.in, www.srubuddy.in, srubuddy.onrender.com, university-ai-companion.vercel.app, sru.edu.in and its subdomains, including admission.sru.edu.in. Verify ownership and spelling before allowing alternatives such as admission.sr.edu.in or srbuddy.in. Use a placement label to distinguish widgets on the same host.
 * Match the deployed origins in `CORS_ORIGINS` and check the app's frame-ancestors policy in `frontend/vercel.json`. The parent page must allow the script, frame and network requests to the API. Allow only approved origins. Use HTTPS. Test each live installation after clearing any cached older widget.
 * Follow the site's consent policy. Disable collection with `CRM_TRACKING=false` on the server. Set `VITE_CRM_TRACKING=false` before building to disable client collection or use `data-tracking="false"` on an embed. The event client also respects Do Not Track and Global Privacy Control. These switches do not disable requested chat or lead storage. Avoid personal data in campaign codes and URLs.
 * To verify, load the page without opening the launcher, open it twice, select one suggestion, send a test message and submit a test lead in staging. Check that the website and placement appear, one visit opened, one visit clicked, a chat was saved and the lead links to the correct thread.
@@ -69,6 +90,7 @@ All paths start with `/api/v1`. Except for event submission, these calls require
 | --- | --- |
 | POST `/engagement` | Up to 20 typed events. Server timestamps, origin and host checks, rate limits and UUID deduplication. |
 | GET `/admin/crm/report` | Inclusive IST dates `start` and `end`, up to 366 days. Optional `group` and `host`. Defaults to today. |
+| GET `/admin/crm/sites` | Website names for the filters in Student chats and Students. |
 | GET `/admin/crm/permissions` | Operator name and additional permissions. |
 | GET or PATCH `/admin/crm/students/{lead_id}` | Timeline and staff work. Version conflicts return 409. |
 | POST `/admin/crm/students/{lead_id}/contact` | Check consent and record contact reveal. |
@@ -87,4 +109,4 @@ To pause deletion, set `CRM_CLEANUP=false` and restart the service. To pause col
 * With only the shared `ADMIN_API_KEY`, exports are masked: no names, phone numbers or message text. Set `CRM_STAFF` (above) to give a named administrator private exports.
 * A single chat can no longer be deleted with the shared key. Deletion needs `CRM_CLEANUP=true`, a named administrator and an authenticator code.
 * The worklist shows the last four digits. **Show contact** opens the full number and records who opened it. A number is hidden when the student said no (**Do not contact**) or when no permission was saved with the enquiry (**No permission saved**, mostly enquiries from before 11 December 2026). The numbers stay in the database.
-* A chat turn is dropped only when its conversation was removed by cleanup. When the first save of a new conversation fails, the turn creates it.
+* A chat turn is dropped only when its conversation was removed by cleanup. When the first save of a new conversation fails, the turn creates it with the ID the student's page already has, so one chat stays one chat. A next question waits up to three seconds for a save that is still running.

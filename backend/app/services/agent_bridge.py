@@ -161,6 +161,9 @@ async def agent_conversation_resolver(session_id: str, conversation_id: str | No
         from app.db.session import async_session_factory
         from app.services import conversation_service
 
+        if conv_uuid:  # its first answer may still be on its way to the database (docs/118)
+            from app.sru_agent.router import turns_saved
+            await turns_saved(session_id, str(conv_uuid))
         async with async_session_factory() as session:
             conv = await conversation_service.get_or_create_conversation(
                 session, session_id, conv_uuid, title=clean_title
@@ -223,7 +226,7 @@ async def agent_turn_logger(
                 if len(clean_title) > 50:
                     clean_title = clean_title[:47].rstrip() + "..."
                 conv = await conversation_service.get_or_create_conversation(
-                    session, session_id, conv_uuid, title=clean_title
+                    session, session_id, conv_uuid, title=clean_title, keep_id=True
                 )
                 from app.sru_agent import intents as agent_intents
                 if clean_title and not agent_intents.small_talk(user_text) and (

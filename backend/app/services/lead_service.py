@@ -5,10 +5,11 @@ import re
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, literal_column, select, text
 from fastapi import HTTPException
 from app.services import crm_work
-from app.services.crm_reports import IST, LEAD_HOST
+from app.services.crm_reports import IST
+from app.services.crm_sources import LEAD_SITE
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.lead import ProspectiveLead
@@ -379,7 +380,7 @@ async def create_lead(db: AsyncSession, data: LeadCreate) -> ProspectiveLead:
             host = host_of(data.attribution.page_url) if data.attribution else ""
             try:
                 async with db.begin_nested():
-                    await crm_work.activity(db, same.id, "Student", "Repeat", f"{request_type} · {host or 'Unknown'}"[:500])
+                    await crm_work.activity(db, same.id, "Student", "Repeat", " · ".join(filter(None, (request_type, host)))[:500])
             except Exception as exc:
                 logger.warning("Repeat history unavailable: %s", type(exc).__name__)
             await db.commit()
@@ -449,7 +450,7 @@ def lead_query(
             AND (NOT (metadata ? 'consent_given') OR metadata @> '{"consent_given": true}'), false)""")
         stmt = stmt.where(eligible if consent != "blocked" or queue else text("NOT " + eligible.text))
     if website:
-        stmt = stmt.where(text(LEAD_HOST + " = :site").bindparams(site=website))
+        stmt = stmt.where(text(LEAD_SITE + " = :site").bindparams(site=website))
     if owner:
         if owner == "unassigned":
             stmt = stmt.where(text("NOT EXISTS (SELECT FROM crm_work WHERE lead_id=prospective_leads.id AND owner IS NOT NULL)"))
@@ -566,6 +567,12 @@ async def list_leads(db, page=1, page_size=50, **filters):
         except Exception as e:
             logger.warning("Could not persist auto-resolved lead fields: %s", e)
             await db.rollback()
+
+    sites = await db.execute(select(ProspectiveLead.id, literal_column(LEAD_SITE))
+                             .where(ProspectiveLead.id.in_([lead.id for lead in leads])))
+    website = {row[0]: row[1] for row in sites}
+    for lead in leads:
+        lead.website = website.get(lead.id)      # shown with the lead; the same rule as the website filter
 
     return total, leads
 

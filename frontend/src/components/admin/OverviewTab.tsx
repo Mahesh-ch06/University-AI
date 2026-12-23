@@ -1,3 +1,4 @@
+import { readable } from "../../services/crm";
 import { useState, type FormEvent } from "react";
 import { promoteExemplar, type AdminStats } from "../../services/api";
 
@@ -31,7 +32,7 @@ export function OverviewTab({ stats, adminKey }: OverviewTabProps) {
     } catch (err) {
       setStatusMsg({
         type: "err",
-        text: err instanceof Error ? err.message : "Could not save the approved answer",
+        text: readable(err),
       });
     } finally {
       setSaving(false);

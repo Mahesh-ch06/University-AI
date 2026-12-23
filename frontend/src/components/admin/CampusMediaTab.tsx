@@ -1,6 +1,7 @@
 // Admin -> Campus media (v4.14.0): the events' photo cards, the official YouTube videos and the small chat ads.
 // Each list is edited here and saved to the chat settings; the chat uses it from the next message (no redeploy).
-import { useEffect, useMemo, useState } from "react";
+import { readable } from "../../services/crm";
+import { useEffect, useMemo, useState, type SyntheticEvent } from "react";
 import {
   fetchAdminVideos,
   fetchChatSettings,
@@ -28,6 +29,8 @@ const ytId = (v: string) => {
   const m = (v || "").match(/(?:v=|youtu\.be\/|\/shorts\/|\/embed\/|\/live\/)([A-Za-z0-9_-]{11})/);
   return m ? m[1] : (v || "").trim();
 };
+/** A picture that can't be loaded leaves its grey box, not the browser's broken-image sign. */
+const hideBroken = (e: SyntheticEvent<HTMLImageElement>) => { e.currentTarget.style.visibility = "hidden"; };
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 function useSettings(adminKey: string) {
@@ -37,7 +40,7 @@ function useSettings(adminKey: string) {
   useEffect(() => {
     fetchChatSettings(adminKey)
       .then((r) => setSettings(r.settings))
-      .catch((e) => setStatus({ kind: "error", text: (e as Error).message }));
+      .catch((e) => setStatus({ kind: "error", text: readable(e) }));
   }, [adminKey]);
   const save = async (changes: Partial<ChatSettings>) => {
     setBusy(true);
@@ -48,7 +51,7 @@ function useSettings(adminKey: string) {
       setStatus({ kind: "ok", text: "Saved. Students see it from their next message." });
       return true;
     } catch (e) {
-      setStatus({ kind: "error", text: (e as Error).message });
+      setStatus({ kind: "error", text: readable(e) });
       return false;
     } finally {
       setBusy(false);
@@ -88,11 +91,11 @@ export default function CampusMediaTab({ adminKey }: { adminKey: string }) {
             Show a small link under a campus life, fest or club answer once per chat.
             Students can always ask for the official accounts directly.
           </p>
-          {Object.values(CAMPUS_ACCOUNTS).map(({ name, href }) => (
-            <a key={name} className="cm-muted" href={href} target="_blank" rel="noopener noreferrer">
-              {name} ↗{" "}
-            </a>
-          ))}
+          <div className="cm-links">
+            {Object.values(CAMPUS_ACCOUNTS).map(({ name, href }) => (
+              <a key={name} href={href} target="_blank" rel="noopener noreferrer">{name} ↗</a>
+            ))}
+          </div>
         </section>
       )}
       {!settings ? (
@@ -182,12 +185,12 @@ function EventsEditor({ adminKey, items, busy, onSave }: {
             <div key={e.id} className={`cm-row ${e.enabled === false ? "is-off" : ""}`}>
               <button type="button" className="cm-row-head" aria-expanded={open === e.id}
                       onClick={() => setOpen(open === e.id ? null : e.id)}>
-                <span className="cm-thumb">{mediaUrl(e.image_url) ? <img src={mediaUrl(e.image_url)} alt="" loading="lazy" referrerPolicy="no-referrer" /> : null}</span>
+                <span className="cm-thumb">{mediaUrl(e.image_url) ? <img src={mediaUrl(e.image_url)} alt="" loading="lazy" referrerPolicy="no-referrer" onError={hideBroken} /> : null}</span>
                 <span className="cm-row-name">
                   <strong>{e.title || "New event"}</strong>
                   <small>{e.when || "No date"}</small>
                 </span>
-                <span className="cm-chevron" aria-hidden="true">{open === e.id ? "▴" : "▾"}</span>
+                <span className="cm-chevron" aria-hidden="true">{open === e.id ? "−" : "+"}</span>
               </button>
               <RowTools i={i} n={draft.length} on={e.enabled !== false} onToggle={(v) => set(i, { enabled: v })}
                         onMove={(by) => move(i, by)} onRemove={() => remove(i)} />
@@ -252,7 +255,7 @@ function VideosEditor({ adminKey, changes, busy, onSave }: {
   useEffect(() => {
     fetchAdminVideos(adminKey)
       .then((r) => { setBuiltin(r.builtin); setTopics(r.topics); })
-      .catch((e) => setError((e as Error).message));
+      .catch((e) => setError(readable(e)));
   }, [adminKey]);
 
   const rows: VideoRow[] = useMemo(() => [
@@ -326,7 +329,7 @@ function VideosEditor({ adminKey, changes, busy, onSave }: {
             <div key={r.id} className={`cm-video ${hidden.has(r.id) ? "is-off" : ""}`}>
               <a href={r.type === "short" ? `https://www.youtube.com/shorts/${r.id}` : `https://www.youtube.com/watch?v=${r.id}`}
                  target="_blank" rel="noopener noreferrer" className="cm-video-thumb">
-                <img src={`https://i.ytimg.com/vi/${r.id}/mqdefault.jpg`} alt="" loading="lazy" referrerPolicy="no-referrer" />
+                <img src={`https://i.ytimg.com/vi/${r.id}/mqdefault.jpg`} alt="" loading="lazy" referrerPolicy="no-referrer" onError={hideBroken} />
               </a>
               <div className="cm-video-body">
                 <div className="cm-video-title">{r.title}{r.added && <span className="cm-badge">Added</span>}</div>
@@ -380,12 +383,12 @@ function AdsEditor({ adminKey, items, seconds, busy, onSave }: {
             <div key={a.id} className={`cm-row ${a.enabled === false ? "is-off" : ""}`}>
               <button type="button" className="cm-row-head" aria-expanded={open === a.id}
                       onClick={() => setOpen(open === a.id ? null : a.id)}>
-                <span className="cm-thumb">{mediaUrl(a.image_url) ? <img src={mediaUrl(a.image_url)} alt="" loading="lazy" referrerPolicy="no-referrer" /> : null}</span>
+                <span className="cm-thumb">{mediaUrl(a.image_url) ? <img src={mediaUrl(a.image_url)} alt="" loading="lazy" referrerPolicy="no-referrer" onError={hideBroken} /> : null}</span>
                 <span className="cm-row-name">
                   <strong>{a.title || "New ad"}</strong>
                   <small>{a.tag ? `${a.tag} · ` : ""}{a.cta_text || "Know more"}</small>
                 </span>
-                <span className="cm-chevron" aria-hidden="true">{open === a.id ? "▴" : "▾"}</span>
+                <span className="cm-chevron" aria-hidden="true">{open === a.id ? "−" : "+"}</span>
               </button>
               <RowTools i={i} n={draft.length} on={a.enabled !== false} onToggle={(v) => set(i, { enabled: v })}
                         onMove={(by) => move(i, by)} onRemove={() => remove(i)} />

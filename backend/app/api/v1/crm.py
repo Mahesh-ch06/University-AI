@@ -63,6 +63,12 @@ async def report(
     return await crm_reports.report(db, start, end, group, host)
 
 
+@router.get("/admin/crm/sites")
+async def sites(db: Database, _key: StaffKey) -> list[str]:
+    """The websites staff can filter by."""
+    return await crm_reports.sites(db)
+
+
 @router.get("/admin/crm/permissions")
 async def permissions(key: StaffKey) -> dict:
     person = crm_work.staff(key)

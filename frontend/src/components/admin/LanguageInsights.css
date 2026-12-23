@@ -37,6 +37,13 @@
   border-radius: 8px;
 }
 
+/* phones: language and home state take a row each, with the menu inside the card */
+@media (max-width: 560px) {
+  .li-filters .hi-date:has(select) { flex: 1 1 100%; }
+  .li-filters .hi-date:has(select) > span { flex: 0 0 76px; }
+  .li-filters select { flex: 1 1 auto; min-width: 0; }
+}
+
 .li-loading {
   font-size: 0.78rem;
   color: var(--text-muted);

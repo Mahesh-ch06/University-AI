@@ -47,6 +47,17 @@ eq(widget.page_url, "https://sru.edu.in/admissions/btech?utm_campaign=ug2027", "
 eq(widget.referrer, "https://www.google.com/", "widget referrer is the website's referrer");
 eq(widget.utm_campaign, "ug2027", "campaign read from the website page");
 
+// 3b. An older copy of widget.js passes no page: the browser says which site holds the iframe, else nothing is claimed
+const bare = { href: "https://srubuddy.in/?mode=widget", origin: "https://srubuddy.in", search: "?mode=widget" };
+eq(readAttribution(bare, "", "https://admission.sru.edu.in"), { channel: "widget",
+  page_url: "https://admission.sru.edu.in/" }, "site around the widget");
+eq(readAttribution(bare, "", ""), { channel: "widget" }, "a site the browser hides is not guessed");
+eq(readAttribution({ ...bare, search: `?mode=widget&host_page=${hostPage}` }, "", "https://sru.edu.in").page_url,
+  "https://sru.edu.in/admissions/btech?utm_campaign=ug2027", "the page passed by widget.js wins");
+eq(readAttribution({ href: "https://srubuddy.in/widget", origin: "https://srubuddy.in", search: "" },
+  "https://www.google.com/"), { channel: "widget", page_url: "https://srubuddy.in/widget" },
+  "the widget page opened as a normal page is its own page");
+
 // 4. First touch: landing page, referrer and campaign of the visit are kept; the current page updates
 const first = mergeFirstTouch(null, page);
 eq(first.landing_url, page.page_url, "first page is the landing page");
@@ -78,7 +89,7 @@ eq(captured.via, "Referred by google.com", "referrer named");
 eq(capturedFrom({ metadata: { attribution: { page_url: "https://srubuddy.in/", utm_source: "facebook",
   utm_campaign: "dec" } } }).via, "facebook / dec", "campaign named first");
 eq(capturedFrom({ metadata: { attribution: { page_url: "https://srubuddy.in/", channel: "widget" } } }).via,
-  "Website widget", "widget when nothing else");
+  "Website chat button", "widget when nothing else");
 eq(capturedFrom({ metadata: { attribution: { page_url: "javascript:alert(1)" } } }).page, null,
   "a javascript: page is never a link");
 eq(capturedFrom({ metadata: {} }), { page: null, landing: null, via: null }, "older lead: nothing recorded");

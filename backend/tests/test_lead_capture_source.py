@@ -9,6 +9,7 @@ from app.main import app
 from app.schemas.lead import LeadAttribution, LeadCreate, PublicLeadCreate
 from app.services import lead_service
 from app.sru_agent import contact_leads, memory, tools
+from tests.journeys import Chat, public_chat  # noqa: F401
 
 
 def _phone() -> str:
@@ -431,8 +432,26 @@ async def test_public_lead_keeps_its_page_and_the_export_shows_it(monkeypatch):
         assert row["Phone"] == phone                                    # one format for every number
         # the secret-looking query value is gone; campaign tags stay
         assert row["Captured On Page"] == "https://www.sru.edu.in/fees/?utm_source=google&utm_campaign=ug"
+        assert row["Website"] == "www.sru.edu.in"
         assert row["Referrer"] == "https://www.google.com/search"
         assert row["UTM Source"] == "google" and row["UTM Campaign"] == "ug" and row["Channel"] == "widget"
     finally:
         await _delete(phone)
         await _fresh_pool()        # leave no connection tied to this test's event loop
+
+
+async def test_a_chat_saves_its_page_even_when_the_browser_refuses_tracking(public_chat, monkeypatch):
+    """Do Not Track, or an older copy of the widget: there is no visit id, but the page is known and is kept."""
+    from app.config import settings
+    monkeypatch.setattr(settings, "CRM_TRACKING", True)
+    monkeypatch.setattr(settings, "CRM_HOSTS", "sru.edu.in,*.sru.edu.in")
+    chat = Chat()
+    await chat.send("Hi", saved=True, attribution={
+        "page_url": "https://admission.sru.edu.in/", "channel": "widget", "referrer": "https://www.google.com/"})
+    mine = (await chat.reopened())[0]
+    from app.db.session import async_session_factory
+    from app.models.message import Message
+    async with async_session_factory() as db:
+        saved = await db.get(Message, mine.id)
+    assert saved.metadata_["origin"] == {
+        "host": "admission.sru.edu.in", "path": "/", "placement": "widget", "surface": "widget"}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { crm, isoDay, type Permissions } from "../../services/crm";
+import { crm, isoDay, type Permissions, readable } from "../../services/crm";
 import { formatAdminShortDateTime } from "./adminFormat";
 
 export function Dialog({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
@@ -54,7 +54,7 @@ export function ExportDialog({
       <div className="crm-stack">
         <p>
           {total.toLocaleString("en-IN")} matching {kind === "students" ? "lead records" : "conversations"} ·{" "}
-          {period} · IST
+          {period} · Indian time
         </p>
         {kind === "chats" && (
           <label>
@@ -166,7 +166,7 @@ export function DataControls({
         onRemoved();
       }
     } catch (e) {
-      setError((e as Error).message);
+      setError(readable(e));
     } finally {
       setCode("");
       setBusy(false);

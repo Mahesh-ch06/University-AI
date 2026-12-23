@@ -33,16 +33,9 @@ def tag(s: str | None):
     )
 
 
-def dimensions(a: LeadAttribution | None):
-    if not settings.CRM_TRACKING or not a or not a.visit_id or not a.channel:
-        return {}
-    host = host_of(a.page_url)
-    if a.page_url and not host:
-        return {}
-    if host and not allowed(host):
-        return {}
-    path = urlsplit(a.page_url or "").path
-    # Keep only public page categories, never account IDs, email, arbitrary paths or query values.
+def page_kind(url: str | None) -> str:
+    """Path with public page names only: never account IDs, email, arbitrary paths or query values."""
+    path = urlsplit(url or "").path
     public = {
         "admission",
         "admissions",
@@ -61,10 +54,21 @@ def dimensions(a: LeadAttribution | None):
         "index.html",
     }
     path = "/".join(p if p.lower() in public or not p else "_" for p in path.split("/")[:5])
+    return path[:200] or "/"
+
+
+def dimensions(a: LeadAttribution | None):
+    if not settings.CRM_TRACKING or not a or not a.visit_id or not a.channel:
+        return {}
+    host = host_of(a.page_url)
+    if a.page_url and not host:
+        return {}
+    if host and not allowed(host):
+        return {}
     return {
         "visit_id": a.visit_id,
         "host": host or "Unknown",
-        "path": path[:200] or "/",
+        "path": page_kind(a.page_url),
         "placement": tag(a.placement) or a.channel,
         "surface": a.channel,
         "landing": host_of(a.landing_url),
@@ -72,6 +76,27 @@ def dimensions(a: LeadAttribution | None):
         "source": tag(a.utm_source),
         "medium": tag(a.utm_medium),
         "campaign": tag(a.utm_campaign),
+    }
+
+
+def origin(a: LeadAttribution | None, sender: str = "") -> dict:
+    """Where a chat message was written, saved with it so the chat never loses its website.
+
+    Without a visit id (Do Not Track, Global Privacy Control, an older copy of the widget) only the page is kept:
+    no visit, referrer or campaign. `sender` is the site the browser says it sends from: a chat page we do not list
+    in CRM_HOSTS still counts under its own name, while any other unlisted name is not believed."""
+    if not settings.CRM_TRACKING or not a:
+        return {}
+    if found := dimensions(a):
+        return found
+    host = host_of(a.page_url)
+    if not host or not (allowed(host) or host == sender):
+        return {}
+    return {
+        "host": host,
+        "path": page_kind(a.page_url),
+        "placement": tag(a.placement) or a.channel,
+        "surface": a.channel,
     }
 
 

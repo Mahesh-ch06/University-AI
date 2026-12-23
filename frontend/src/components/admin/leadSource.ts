@@ -58,7 +58,7 @@ export interface CapturedFrom {
   page: URL | null;
   /** the first page of that visit, when different from page */
   landing: URL | null;
-  /** what sent the student: "google / ug2027", "Referred by instagram.com", "Website widget" … */
+  /** what sent the student: "google / ug2027", "Referred by instagram.com", "Website chat button" … */
   via: string | null;
 }
 
@@ -74,7 +74,7 @@ export function capturedFrom(lead: LeadLike): CapturedFrom {
   let via: string | null = null;
   if (campaign.length) via = campaign.join(" / ");
   else if (referrer) via = `Referred by ${referrer.hostname.replace(/^www\./, "")}`;
-  else if (text(where.channel) === "widget") via = "Website widget";
+  else if (text(where.channel) === "widget") via = "Website chat button";
   else if (text(where.channel) === "page") via = "SRU Buddy page";
   return { page, landing, via };
 }

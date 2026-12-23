@@ -56,7 +56,8 @@ os.environ["CHROMA_PERSIST_DIR"] = str(_index)           # absolute: used as giv
 os.environ.setdefault("GEMINI_API_KEY", "e2e-placeholder-not-a-key")
 os.environ.setdefault("ADMIN_API_KEY", "e2e-admin-key-not-for-production")
 os.environ["APP_DEBUG"] = "false"  # avoid logging student form fields as SQL parameters
-os.environ.setdefault("CORS_ORIGINS", os.environ.get("E2E_WEB_ORIGIN", "http://localhost:4175"))
+# The chat button on the university sites runs from the Render address, which production allows as well.
+os.environ.setdefault("CORS_ORIGINS", os.environ.get("E2E_WEB_ORIGIN", "http://localhost:4175") + ",https://srubuddy.onrender.com")
 
 from google.genai import types  # noqa: E402
 
