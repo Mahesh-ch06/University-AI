@@ -487,9 +487,11 @@ async def _about_the_chat(act, message: str, session_id: str, conversation_id, p
     asked = (turn := language_turn.current()) and turn.request
     if not key and asked and (wanted := lingo_registry.get(asked.language or "")) and interaction.only_asks_language(
             message, (wanted.name, wanted.native, *wanted.aliases)):
-        # In the middle of a check the open question is what they want in that language. Otherwise it is the last answer.
+        # In the middle of a check the open question is what they want in that language. Otherwise it is the last
+        # answer, which the model says again in it. With nothing answered yet, the language is simply noted.
         step = await _step_again(profile, conv_state, session_id, conversation_id)
-        key, values = ("language_set", {"language": wanted.name}) if step else (None, {})
+        last = _last_reply(await memory.get_history(session_id, conversation_id))
+        key, values = ("language_set", {"language": wanted.name}) if step or not last or wording.from_book(last) else (None, {})
     if not key:
         return
     if changes := {k: v for k, v in changes.items() if conv_state.get(k)}:
@@ -1995,6 +1997,22 @@ def fees_num(v) -> str:
     except (TypeError, ValueError):
         return str(v)
     return str(int(f)) if f == int(f) else f"{f:.2f}".rstrip("0").rstrip(".")
+
+
+def _known_without_the_model(message: str, history: list, guide) -> tuple[str, list[str], list[dict]] | None:
+    """(text, buttons, sources) when the model can't be reached and the answer to exactly this is on record: what this
+    chat already answered, or the one hostel detail that was asked about. A broad question waits for the model."""
+    turn = language_turn.current()
+    if turn is not None and not turn.is_english:
+        return None
+    if before := conversation.answered_before(message, history):
+        return before, [], []
+    from . import campus_guide
+    if guide and guide.topic == "hostel" and campus_guide.names_detail(message) and (
+            summary := campus_guide.guide_summary(guide, message)):
+        # Only the detail itself: the offer to compare rooms belongs to the model's answer.
+        return summary.split(" Would you like")[0], ["Mess timings", "Hostel in-time rules"], list(campus_guide.RESIDENCE_SOURCE)
+    return None
 
 
 def _last_reply(history: list) -> str:
@@ -6896,6 +6914,13 @@ async def _run_turn(
             async for ev in _say(charge, message, session_id, conversation_id, profile=profile, plain=True,
                                  suggestions=[], exact_chips=True, telemetry=turn_telemetry,
                                  sources=[{"document_id": "fee-policy-2027-28", "title": "SR University fee card"}]):
+                yield ev
+            return
+        if not (pending or action_note or used or shown or form or reply_context) and (
+                told := _known_without_the_model(message, history, guide if not multiple else None)):
+            text, chips, sources = told
+            async for ev in _say(text, message, session_id, conversation_id, profile=profile, plain=True, resume=False,
+                                 suggestions=chips, exact_chips=True, sources=sources, telemetry=turn_telemetry):
                 yield ev
             return
         if link.get("error_kind") in ("rate", "busy"):

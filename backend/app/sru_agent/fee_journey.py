@@ -83,7 +83,10 @@ ENTRANCE_CHIPS = ["Add my EAPCET rank", "Add my JEE Main percentile", "No entran
 _CONTINUE = re.compile(
     r"\b(?:continue|resume|finish|complete|(?:back|return)\s+to)\s+(?:with\s+)?(?:my|the|that|our)\s+"
     r"(?:(?:b\.?\s?tech|cse|ece|eee|mba|bba|own)\s+)*(?:(?:fees?|scholarships?|tuition)(?:\s+(?:estimate|check|calculation|quote|details))?|"
-    r"estimate|quote|calculation|assessment|scholarship\s+check)\b", re.IGNORECASE)
+    r"estimate|quote|calculation|assessment|scholarship\s+check)\b|"
+    # "Resume fee estimate", "continue assessment". Not "complete fee details", which asks for the whole fee.
+    r"\b(?:continue|resume|(?:back|return)\s+to)\s+(?:with\s+)?(?:(?:fees?|scholarship|tuition)\s+)?"
+    r"(?:estimate|quote|calculation|assessment|check)\b", re.IGNORECASE)
 
 
 def _pick(options: list[str], seed: str) -> str:

@@ -437,3 +437,27 @@ async def test_a_sent_request_is_not_offered_again_with_the_page(number):
     sent = await chat.confirm(offer, name="Ananya Rao", number=number)
     assert "is with" in sent.text
     assert offers_in(await chat.reopened()) == []
+
+
+# ---- asking for a call in one's own words -----------------------------------------------------------------------------------
+@pytest.mark.parametrize("words", ["Request a call", "I want a call", "call me back", "I need a callback"])
+async def test_a_typed_request_for_a_call_keeps_the_open_question(public_chat, words):
+    chat = Chat()
+    await chat.say(SUNDAY)
+    shown = await chat.say(words)
+    assert shown.offer and "canteen" in shown.offer["question"].lower() and not shown.done.get("retry")
+    alone = await Chat().say(words)
+    assert alone.offer and alone.offer["callback_only"] and "Nothing" not in alone.text
+
+
+@pytest.mark.parametrize("words, about", [("call me about hostel admission", "hostel admission"),
+                                          ("Please call me regarding the canteen menu", "canteen")])
+async def test_a_call_about_something_names_it(public_chat, words, about):
+    shown = await Chat().say(words)
+    assert shown.offer and about in shown.offer["question"]
+
+
+@pytest.mark.parametrize("words", ["Do not call me", "Did you call me yesterday?", "call me Ravi", "Will you call me about fees?"])
+async def test_other_sentences_with_call_me_open_no_request(public_chat, words):
+    shown = await Chat().say(words)
+    assert not (shown.offer or {}).get("requested")

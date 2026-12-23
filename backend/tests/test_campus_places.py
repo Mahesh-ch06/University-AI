@@ -5,7 +5,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from app.sru_agent import fact_service, places
+from app.sru_agent import fact_service, memory, places
 from tests.journeys import Chat, public_chat  # noqa: F401
 from tests.test_conversation_journeys import _to_the_board_step
 
@@ -305,3 +305,36 @@ async def test_an_opinion_about_food_is_not_a_missing_fact(public_chat, question
     shown = await Chat().say(question)
     assert "SR University describes the meals as healthy, hygienic and nutritious" in shown.text
     assert "hasn’t confirmed" not in shown.text and not shown.offer
+
+
+# ---- one of two places --------------------------------------------------------------------------------------------------------
+async def test_TALK_23_it_after_two_places_is_asked_not_guessed(public_chat):
+    chat = Chat()
+    both = await chat.say("Where can I eat, the canteen or the Central Cafeteria?")
+    assert "biryani" in both.text and "8:30 AM to 6:00 PM" in both.text and "hasn’t confirmed" not in both.text
+    which = await chat.say("What time does it close?")
+    assert which.text == "Do you mean the canteen or the Central Cafeteria?"
+    assert which.chips == ["The canteen", "The Central Cafeteria"] and not which.offer
+    canteen = await chat.say("I mean the canteen.")
+    assert canteen.text == "SR University hasn’t confirmed what time the canteen counter closes."
+    cafeteria = await chat.tap("The Central Cafeteria")
+    assert "6:00 PM" in cafeteria.text and "canteen" not in cafeteria.text
+
+
+async def test_both_places_named_in_the_question_are_both_answered(public_chat):
+    shown = await Chat().say("What time do the canteen and the Central Cafeteria close?")
+    assert "canteen" in shown.text and "6:00 PM" in shown.text and "Do you mean" not in shown.text
+
+
+async def test_the_choice_is_in_the_students_language(public_chat):
+    chat = Chat()
+    await memory.update_profile(chat.session, preferred_language="te", preferred_script="Latn")
+    await chat.say("Canteen mariyu Central Cafeteria lo food untunda?")
+    shown = await chat.say("it eppudu close avutundi?")
+    assert "canteen" in shown.text and "Central Cafeteria" in shown.text and "gurinchi adugutunnara" in shown.text
+
+
+async def test_where_to_eat_names_the_places(public_chat):
+    shown = await Chat().say("Where can I eat on campus?")
+    assert all(place in shown.text for place in ("Central Cafeteria", "kiosks", "SRU canteen"))
+    assert (await Chat().say("Where is the canteen?")).text.startswith("SR University hasn’t confirmed exactly where")

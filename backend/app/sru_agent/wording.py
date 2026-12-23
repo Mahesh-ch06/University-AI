@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from functools import lru_cache
 from pathlib import Path
 
@@ -53,6 +54,20 @@ def options(key: str, book: str = PHRASES) -> list[str]:
     """Every equal English wording of a line that has several."""
     text = _phrases(book)["lines"][key]["en"]
     return list(text) if isinstance(text, list) else [text]
+
+
+def from_book(text: str, book: str = PHRASES) -> bool:
+    """Whether a reply is one of this book's own lines, in any language: words about the chat ("I’m busy", "enter your
+    number", "no problem"), never an answer to a question about the university."""
+    start = (text or "").strip()
+    return bool(start) and any(shape.match(start) for shape in _shapes(book))
+
+
+@lru_cache(maxsize=4)
+def _shapes(book: str) -> tuple:
+    texts = [w for line in _phrases(book)["lines"].values() for entry in line.values()
+             for w in ([entry] if isinstance(entry, str) else entry)]
+    return tuple(re.compile(".{1,200}?".join(re.escape(part) for part in re.split(r"\{\w+\}", w)), re.S) for w in texts)
 
 
 def label(button: str) -> str | None:

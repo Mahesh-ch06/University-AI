@@ -188,6 +188,27 @@ _AMENITY_WORDS = frozenset(
     "kya mein me hai madhe aahe ka".split())
 
 
+_LEANS_ON_CONTEXT = re.compile(
+    r"^(?:and|also|what about|how about|so)\b|\b(?:it|its|that|this|these|those|they|them|their|there|he|she|him|her|one|same|"
+    r"instead|again|my|our|other)\b", re.I)
+
+
+def answered_before(message: str, history: list) -> str:
+    """The answer this chat already gave to exactly this question, for when no new one can be written.
+
+    Only for a question that stands on its own: "What time does it close?" may be about another place by now."""
+    from . import wording
+    key = _key(message)
+    if len(key.split()) < 3 or _LEANS_ON_CONTEXT.search(message):
+        return ""
+    for asked, reply in zip(reversed(history[:-1]), reversed(history[1:])):
+        if asked.get("role") == "user" and reply.get("role") != "user" and _key(asked.get("text") or "") == key:
+            text = (reply.get("text") or "").strip()
+            if text and not wording.from_book(text) and "interrupted" not in text:
+                return text
+    return ""
+
+
 def independent_fact(part: str, profile: dict, state: dict) -> str:
     """Return only self-contained public facts from the existing verified handlers."""
     from . import quick_facts

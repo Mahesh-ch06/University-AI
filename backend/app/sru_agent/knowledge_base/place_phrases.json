@@ -161,6 +161,13 @@
    "te": "క్షమించండి, మీరు క్యాంటీన్ గురించి అడిగారు.",
    "hi-Latn": "Sorry, aap canteen ke baare mein pooch rahe the.",
    "hi": "माफ़ कीजिए, आप कैंटीन के बारे में पूछ रहे थे।"
+  },
+  "which_place": {
+   "en": "Do you mean {first} or {second}?",
+   "te-Latn": "Meeru {first} gurinchi adugutunnara, leka {second} gurincha?",
+   "te": "మీరు {first} గురించి అడుగుతున్నారా, లేక {second} గురించా?",
+   "hi-Latn": "Aap {first} ke baare mein pooch rahe hain ya {second} ke baare mein?",
+   "hi": "आप {first} के बारे में पूछ रहे हैं या {second} के बारे में?"
   }
  },
  "days": {
@@ -275,6 +282,44 @@
   "tea": {
    "te": "టీ",
    "hi": "चाय"
+  }
+ },
+ "places": {
+  "canteen": {
+   "te-Latn": "canteen",
+   "te": "క్యాంటీన్",
+   "hi-Latn": "canteen",
+   "hi": "कैंटीन"
+  },
+  "cafeteria": {
+   "te-Latn": "Central Cafeteria",
+   "te": "సెంట్రల్ కెఫెటేరియా",
+   "hi-Latn": "Central Cafeteria",
+   "hi": "सेंट्रल कैफेटेरिया"
+  },
+  "kiosks": {
+   "te-Latn": "food kiosks",
+   "te": "ఫుడ్ కియోస్క్‌లు",
+   "hi-Latn": "food kiosks",
+   "hi": "फूड कियोस्क"
+  },
+  "mess": {
+   "te-Latn": "hostel mess",
+   "te": "హాస్టల్ మెస్",
+   "hi-Latn": "hostel mess",
+   "hi": "हॉस्टल मेस"
+  },
+  "library": {
+   "te-Latn": "Central Library",
+   "te": "సెంట్రల్ లైబ్రరీ",
+   "hi-Latn": "Central Library",
+   "hi": "सेंट्रल लाइब्रेरी"
+  },
+  "reading_hall": {
+   "te-Latn": "Reading Hall",
+   "te": "రీడింగ్ హాల్",
+   "hi-Latn": "Reading Hall",
+   "hi": "रीडिंग हॉल"
   }
  }
 }

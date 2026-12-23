@@ -83,6 +83,8 @@ _NIGHT = r"\b(?:mid ?night|late[\s-]night|at night|nights?|raatri|raat)\b|అర
 _DAY_SCHOLAR = r"\bday[\s-]?schol[ae]rs?\b|\bnon[\s-]?hostell?(?:er|ite)s?\b|\blocal students?\b"
 _RESIDENT = r"\b(?:hostel (?:students?|residents?|boys|girls)|hostell?(?:er|ite)s?|residents?)\b"
 _EXISTS = r"\b(?:is|are) there\b|\bdo(?:es)? (?:\w+ ){1,3}have\b|\b(?:unda|undha|unnaya|hai kya)\b|ఉందా|ఉన్నాయా|है क्या"
+_WHERE_TO_EAT = r"\bwhere (?:can|could|do|should|to)(?: (?:i|we|you|students?|visitors?|they))? (?:eat|dine|get|have|find|buy)\b"
+_ONE_OF_THEM = re.compile(r"\bit(?:['’]?s)?\b", re.I)
 _MEANT = re.compile(r"\bi (?:meant|mean|asked|said|was asking|am asking|['’]?m asking)\b", re.I)
 
 _FILLER = frozenset("""
@@ -96,6 +98,7 @@ buddy mam maam anna brother friend friends if when how time times during between
 ordered ate go going come use using usually normally generally possible allowed inside outside service facility facilities counter
 lo la lona ki ku ni ga gaa undi unda undha undaa untundi untunda untundha untada untadi untayi untaya vuntunda vunda dorukutunda
 dorukuthunda dorukuthundi dorukutundi telusa cheppandi cheppu andi emi em enti naaku naku kavali mein mai me ka ke ko hai hain kya milta
+avutundi avuthundi avtundi avutayi ayipotundi terustaru teruchi eppativaraku mariyu untunda band
 milti milte milega milegi hota hoti batao bataiye aur se par tak hi bhi ek
 meant mean asked said asking mess hostel instead sorry
 """.split())
@@ -175,7 +178,7 @@ def parse(message: str) -> Asked:
             break
     every = bool(day and re.search(r"\bevery\b", message or "", re.I))
     meal = next((m for m, pattern in _MEALS.items() if take(pattern)), None)
-    aspect = None
+    aspect = "about" if take(_WHERE_TO_EAT) else None         # which places there are, not where they stand
     for name, pattern in _ASPECTS:
         if take(pattern) and aspect is None:
             aspect = name
@@ -284,17 +287,27 @@ def read(message: str, state: dict, history: list, *, source: str | None = "type
     if not venues:
         return None
     asked = replace(asked, venues=venues)
+    if len(venues) == 2 and not (now.venues or now.excluded or now.unknown) and _ONE_OF_THEM.search(message) and (
+            asked.aspect in ("hours", "open", "close", "where", "price")):
+        # "What time does it close?" after a question about two places: their answers differ, so ask which one.
+        text, native = wording.line("which_place", book=BOOK, first=_place(venues[0]), second=_place(venues[1]))
+        return Answer(Reply(text, (), native, tuple(_place(v)[:1].upper() + _place(v)[1:] for v in venues)), asked)
     parts = [part for venue in venues[:3] if (part := _about(venue, asked, unavailable, roman))]
     if len(parts) != len(venues[:3]):
         return None
     text = "\n\n".join(p.text for p in parts)
     native = all(p.localised for p in parts)
-    if _MEANT.search(message) and "canteen" in venues and _last_answer(history):
+    if _MEANT.search(message) and "canteen" in venues and _last_answer(history) and not _last_answer(history).rstrip().endswith("?"):
         lead, _ = wording.line("you_meant", book=BOOK, english=not native)
         text = f"{lead} {text}"
     sources = tuple({s["document_id"]: s for p in parts for s in p.sources}.values())
     chips = tuple(dict.fromkeys(c for p in parts for c in p.chips))[:3]
     return Answer(Reply(text, sources, native, chips), asked, _gap(asked, text) if any(p.open for p in parts) else None)
+
+
+def _place(venue: str) -> str:
+    """How a place is called in the student's language ("the canteen")."""
+    return wording.book(BOOK)["places"].get(venue, {}).get(wording.language(BOOK)[0]) or _NAMES[venue]
 
 
 def known(question: str, state: dict) -> Reply | None:

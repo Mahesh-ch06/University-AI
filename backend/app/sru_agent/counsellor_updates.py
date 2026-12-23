@@ -20,7 +20,8 @@ MISSING = "This information needs confirmation from SR University."
 _DIRECT = re.compile(
     r"(?:(?:please|pls|can you|could you|can someone|could someone)\s+)*"
     r"(?:(?:can i |could i |i want to )?(?:get|request) (?:a counsell?or update|an update from (?:a |the )?counsell?or)|"
-    r"(?:call|ring|phone) me(?: back)?|(?:i(?:'d like| want| need) |request )?(?:a )?call[ -]?back)"
+    r"(?:call|ring|phone) me(?: back)?|(?:i(?:'d like| want| need) |request )?(?:a |the )?call[ -]?back|"
+    r"(?:i(?:'d like| want| need) |request |get )(?:a |the )?(?:phone )?call)"
     r"(?: please| pls)?[.!?]*", re.I)
 # A request about a pending subject is an offer to submit that question.
 # Never let the model attempt an action or ask for contact details in free text.
@@ -29,8 +30,9 @@ _PENDING_UPDATE = re.compile(
     r"(?:if|when|about|on) [^.!?@\n]{2,180} (?:is|are) (?:still )?(?:pending|unconfirmed)[.?!]*", re.I)
 _CALL_ABOUT = re.compile(
     r"(?:(?:please|pls|can you|could you|can i|could i|i want to|i would like to|i['’]d like to)\s+)*"
-    r"(?:(?:request|arrange|get|have|book|schedule|want|need)\s+|i\s+(?:want|need)\s+|i['’]d\s+like\s+)(?:me\s+)?(?:a\s+|the\s+)?"
-    r"(?:phone\s+)?call(?:[ -]?back)?(?:\s+from\s+(?:a\s+|the\s+|your\s+)?(?:counsell?or|university|admissions(?:\s+team)?|sru))?\s+"
+    r"(?:(?:(?:request|arrange|get|have|book|schedule|want|need)\s+|i\s+(?:want|need)\s+|i['’]d\s+like\s+)(?:me\s+)?(?:a\s+|the\s+)?"
+    r"(?:phone\s+)?call(?:[ -]?back)?(?:\s+from\s+(?:a\s+|the\s+|your\s+)?(?:counsell?or|university|admissions(?:\s+team)?|sru))?|"
+    r"(?:call|ring|phone)\s+me(?:\s+back)?)\s+"
     r"(?:about|regarding|on|to\s+(?:discuss|know\s+about))\s+(?P<subject>[^@\n]{3,300})", re.I)
 # Keep source commentary and unearned promises off the screen even when split across tokens.
 HOLD = re.compile(r"\b(?:official|sources?|records|handbook|documents?|materials?|provided|"
@@ -194,7 +196,12 @@ def needs_update(text: str) -> bool:
 def subject_of_request(message: str) -> str | None:
     """"Request a call about today’s canteen menu": what the call is about. None for anything else."""
     found = _CALL_ABOUT.fullmatch(" ".join((message or "").split()))
-    return found["subject"].strip(" .?!") if found and not _EXCLUDE.search(message) else None
+    if not found or _EXCLUDE.search(message):
+        return None
+    subject = found["subject"].strip(" .?!")
+    # "Call me about fees" is first a question that Buddy can answer itself, on the usual way to the fee.
+    return None if re.match(r"(?:call|ring|phone)\b", message.strip(), re.I) and re.fullmatch(
+        r"(?:the |my )?(?:fees?|scholarships?)(?: (?:details|structure))?", subject, re.I) else subject
 
 
 async def direct_offer(message: str, session: str, conv, state: dict, profile: dict) -> dict | None:

@@ -239,7 +239,7 @@ def _branch(key: str, intent: str, focus: str | None = None) -> Answer:
     sources = _pages(table["page"])
     if intent == "recruiters":
         if not recruiters:
-            return Answer(Reply(f"We can’t yet confirm a separate recruiter list for **{label}**.", sources), key)
+            return Answer(Reply(f"SR University hasn’t confirmed a separate recruiter list for **{label}**.", sources), key)
         text = recruiters["text"].split(" It gives no ")[0].split(" The brochure gives no ")[0]
         text += "\n\nWould you like the student profile or placement training details?"
         choices = (PROFILE, TRAINING, STREAMS)

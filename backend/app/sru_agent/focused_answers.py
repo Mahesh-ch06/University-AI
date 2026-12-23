@@ -1163,7 +1163,7 @@ def read(message: str, history: list, *, source: str, roman: str = "") -> Reply 
                             r"chemicaleng(?:in|g)?e*ring(?:branc[he]e?)?", compact)
     if english or chemical:
         label = "MA English" if english else "B.Tech Chemical Engineering"
-        return Reply(f"We can’t yet confirm a 2027–28 intake for **{label}** at SR University.",
+        return Reply(f"SR University hasn’t confirmed a 2027–28 intake for **{label}**.",
                      (_source(_CURRICULUM, "SRU programmes for 2027–28"),),
                      chips=("View PG programmes" if english else "View UG programmes",))
     if re.fullmatch(r"(?:b\.?\s?tech\.?\s*[-–]?\s*)?(?:me|mechanical(?: engineering)?)\s*\(?"
