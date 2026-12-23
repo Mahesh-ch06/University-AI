@@ -11,7 +11,7 @@ import copy
 import re
 from dataclasses import dataclass
 
-from . import comparisons, fees, guidance, programme_catalogue
+from . import comparisons, estimates, fees, guidance, programme_catalogue
 from .lingo.normalize import understood
 
 # Only these fields travel with the contact when the applicant changes.
@@ -272,6 +272,10 @@ def separate_results(message: str, state: dict) -> list[str]:
     return parts if len(owners | known) <= MAX_APPLICANTS else []
 
 
+_MY_RESULT = re.compile(r"\bmy\s+(?:own\s+|actual\s+|original\s+|first\s+|earlier\s+|previous\s+)?"
+                        r"(?:estimate|estimation|results?|scholarship|quote|calculation|award)\b", re.I)
+
+
 def start(message, session, conversation, profile, state, *, source=None, form=False, switch=None, reference=None):
     """Return None for ordinary single-student turns. No model, DB or new permanent profile."""
     text = understood(message) if source == "typed" else message
@@ -281,6 +285,9 @@ def start(message, session, conversation, profile, state, *, source=None, form=F
     # A server-checked reply to a particular card inherits its owner unless the user names someone else.
     ref = (reference or {}).get("applicant")
     person, clarify = (prior, None) if form else _resolve(text, ref if ref in known else prior, known)
+    if (person == prior != "self" and not form and not ref and not clarify and _MY_RESULT.search(text)
+            and (archive.get("self") or {}).get(estimates.KEY) and estimates.read(text) == estimates.AGAIN):
+        person = "self"                  # "Go back to my estimate", said while a brother's check is open
     if person not in known and len(known) >= MAX_APPLICANTS:
         person, clarify = prior, "Which existing applicant should we continue with? You can start a new chat for another student."
     named = switch or (None if programme_catalogue.not_on_card(text) else fees.find_program(text))

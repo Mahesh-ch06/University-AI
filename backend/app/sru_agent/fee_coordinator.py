@@ -136,7 +136,9 @@ def open_step(profile: dict, conv_state: dict) -> dict | None:
     intake = conv_state.get("fee_intake") or {}
     if intake.get("counsellor_mode") and intake.get("waiting_for") not in (None, "done"):
         try:
-            r = fee_intake.decide("Calculate my scholarship", profile, dict(intake))
+            # The open question has not been answered: it may be asked again even when it is asked only once.
+            open_now = {**intake, "asked": [a for a in intake.get("asked") or [] if a != intake["waiting_for"]]}
+            r = fee_intake.decide("Calculate my scholarship", profile, open_now)
         except Exception:
             r = None
         if r and r.get("action") == "ask":

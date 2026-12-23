@@ -1008,6 +1008,38 @@ def catalogue_pick(message: str, state: dict, *, include_prices: bool) -> dict |
     return None
 
 
+_AREA_FILLER = frozenset("""the a an in of and or i we want like would prefer am interested to see show me courses course
+programmes programme programs program branches branch options field area side stream please pls only ones for yes ok okay
+b tech btech""".split())
+
+
+def catalogue_area(message: str, state: dict) -> dict | None:
+    """"Engineering" after the programme list: the programmes of that area, as choices. The areas and their names are
+    the headings of the list itself, so a new area works without a change here. None for anything else."""
+    if state.get("step") not in ("program", "explore_level") or state.get("intent") not in (None, "explore"):
+        return None
+    if state.get("step") == "program" and not state.get("catalogue"):
+        return None
+    from app.services.card_service import build_programme_catalogue_card
+    said = [w.rstrip("s") for w in re.findall(r"[a-z]+", (message or "").lower())]
+    wanted = {w for w in said if w not in _AREA_FILLER and w + "s" not in _AREA_FILLER}
+    if not wanted and not re.search(r"\bb\.?\s*tech\b", message or "", re.I) or len(said) > 9 or "?" in (message or ""):
+        return None
+    for level in (state.get("level"),) if state.get("level") else ("ug", "pg"):
+        groups = build_programme_catalogue_card(level)["groups"]
+        for group in groups:
+            heading = {w.rstrip("s") for w in re.findall(r"[a-z]+", group["label"].lower())}
+            names = [p["label"] for p in group["programs"]]
+            if (wanted <= heading if wanted else {"b", "tech"} <= heading) and len(names) > 1:
+                area = re.sub(r"\s*\(.*?\)", "", group["label"])
+                area = area if area.isupper() else area.lower()
+                text = f"SRU has **{len(names)} {area} programmes** at {level.upper()} level. Which one would you like to look at?"
+                card = {"type": "counsellor_choice", "step_label": group["label"], "title": group["label"],
+                        "options": [{"key": p["key"], "label": p["label"]} for p in group["programs"]]}
+                return _ask(text, [], {**state, **catalogue_state(level)}, cards=[card])
+    return None
+
+
 def catalogue_state(level: str) -> dict:
     """The dialogue state after the programme list (the programme_catalogue card) is shown, by this module or by the
     model's show_programmes tool. The list asked "which programme?", so a reply that names one is read as a pick from

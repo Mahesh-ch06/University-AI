@@ -26,7 +26,7 @@ PURPOSE = "purpose"          # why do you need my number?
 NAMING = "naming"            # my name is Asha; don't use my name
 
 TRY_AGAIN = "Try again"      # the one button under "I'm busy": it asks the same question again
-INVITE_AFTER = 2             # real exchanges before the name question (a third when the answer ends with a question)
+INVITE_AFTER = 2             # real exchanges before the name question (one or two more when the answer ends with an offer)
 QUIET_AFTER_NO = 3           # after a refusal, the name question waits for the third exchange that follows
 _REMEMBERED = 24             # how many past questions are kept (as digests) to recognise a repeat
 
@@ -193,6 +193,20 @@ def corrects(message: str) -> bool:
         and re.search(r"\d", text))
 
 
+_LANGUAGE_WORDS = frozenset("""
+please pls plz can could you u would i want need to the me my us with only just ok okay hey hi so now from on onwards itself
+reply answer respond speak talk write chat explain tell say continue switch change language use in into it everything
+lo lone cheppu cheppandi matladu matladandi ivvu ivvandi raayi mein me hi bolo bataiye batao likho baat karo andi ji
+""".split())
+
+
+def only_asks_language(message: str, language_names: tuple[str, ...]) -> bool:
+    """"Reply in English please", "Telugu lo matladandi": the language and nothing else."""
+    words = re.findall(r"[^\W\d_]+", _plain(message).casefold())
+    named = {part for name in language_names for part in name.casefold().split()}
+    return bool(0 < len(words) <= 10 and set(words) & named and all(w in _LANGUAGE_WORDS or w in named for w in words))
+
+
 def names_a_detail(message: str) -> str | None:
     """Which detail the student says they already gave: score, board, stream, course, rank, phone or name."""
     return next((key for key, words in _DETAILS if words.search(_plain(message))), None)
@@ -214,6 +228,19 @@ def name_given(message: str, *, answers_step: bool = False) -> str | None:
         return None
     found = intents.extract_name(text, bare_ok=len(text.split()) <= 3)
     return names.usable(found) if found else None
+
+
+_INTRODUCES = re.compile(r"(?:(?:hi|hello|hey|ok(?:ay)?|yes|sure|well)[\s,.!]+)*(?:(?:by\s+the\s+way|btw)[\s,]+)?"
+                         r"(?:my\s+name(?:\s+is|['’]s)|(?:you\s+can\s+|please\s+|just\s+)*call\s+me|naa?\s+peru|mera\s+naam|"
+                         r"నా\s+పేరు|मेरा\s+नाम)\s+(?P<name>[^\d,.!?;:]{2,40}?)(?:\s+hai|\s+है)?[\s.!]*", re.I)
+
+
+def introduces(message: str) -> str | None:
+    """"My name is Asha" or "call me Asha" and nothing else: the name. Anything more is a question to answer."""
+    found = _INTRODUCES.fullmatch(_plain(message))
+    if not found or len(found["name"].split()) > 3:
+        return None
+    return name_given(found["name"])
 
 
 def asks_again(message: str, waiting: dict | None) -> bool:
@@ -266,7 +293,8 @@ def read(message: str, *, state: dict, source: str | None, form: dict | None = N
     if source != "button":
         if asks_why_number(text):
             return Turn(PURPOSE, open_step, False)
-        if rejects_name_use(text) or state.get("intro_pending") and name_given(text, answers_step=answers_step):
+        if rejects_name_use(text) or introduces(text) or \
+                state.get("intro_pending") and name_given(text, answers_step=answers_step):
             return Turn(NAMING, open_step, False)
         if frustrated or is_upset(text):
             return Turn(UPSET, open_step, False)
@@ -310,7 +338,7 @@ async def settle(done: dict, turn: Turn, message: str, session_id: str, conversa
     question = str(done.get("answer") or "").rstrip(" *_)").endswith("?")
     if (new and not held_back and not waiting and not state.get("name_asked") and count >= INVITE_AFTER
             and count >= int(state.get("name_waits_until") or 0)
-            and not (question and (done.get("_choices") or count <= INVITE_AFTER))
+            and not (question and count <= INVITE_AFTER + bool(done.get("_choices")))
             and not any(str(c.get("type") or "").startswith(("contact_details_form", "counsellor_", "home_state"))
                         for c in done.get("cards") or [])
             and not (await memory.get_profile(session_id)).get("name")):

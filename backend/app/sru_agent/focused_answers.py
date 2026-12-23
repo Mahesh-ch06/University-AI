@@ -295,7 +295,8 @@ def _placement_detail(text: str, roman: str) -> Reply | None:
     if has_placement_ctx and not (has_admission_or_fee or has_backlog_ctx):
         if (re.search(r"\d\s*(?:%|percent\b)", text)
                 and re.search(r"\b(?:participate|eligible|attend|sit for|enough|get placed|apply for)\b", text)
-                and not re.search(r"\b(?:attendance|crt|offers?|salary|placement rate|students placed|package)\b", text)
+                and not re.search(r"\b(?:attendance|crt|offers?|salary|placement rate|students placed|package)\b|"
+                                  r"\d\s*(?:%|percent)\s+(?:of|students?)\b", text)      # "95% of CSE" is a claim about a group
                 and (rule := _placement_rule())):
             return Reply("A percentage alone doesn’t establish placement eligibility. Check your official CGPA "
                          "or ask CSSP which conversion applies. " + rule +
@@ -1040,15 +1041,18 @@ def lab_choice(label: str) -> Reply | None:
 
 
 _RESEARCH_FACT = "fact.research.publications_patents"
-_PATENTS_ASKED = re.compile(r"(?:(?:and|so|then)\s+)?(?:how many|what is the (?:number|count) of|number of|total)\s+(?:sru\s+)?patents?\s*"
-                            r"(?:applications?\s*)?(?:(?:were|are|was|have been|has been|got|did|does|has|have)\s*)*"
-                            r"(?:(?:sru|sr university|the university|you|they|there)\s*)?(?P<what>granted|grant|approved|filed|file|published|received|get)?"
-                            r"(?:\s+(?:so far|till now|to date|by sru|at sru|by sr university|in sru|do you have))?[?.! ]*", re.I)
+_PATENT_COUNT = re.compile(r"\bpatents?\b", re.I)
+_PATENT_WORDS = frozenset("""
+how many much what is the number count total of and so then tell me please patent patents application applications were are was
+have has had been be got get did do does sru sr university your you they there it its by at in from with to date far till now
+until granted grant approved filed file published received actually really exactly only just
+""".split())
 
 
 def _patents(text: str) -> Reply | None:
     """Granted patents and filed applications are different counts. Answer the one asked, name the other."""
-    asked = _PATENTS_ASKED.fullmatch(text)
+    words = re.findall(r"[a-z]+", text)
+    asked = (_PATENT_COUNT.search(text) and re.search(r"\b(?:how many|number|count|total)\b", text) and set(words) <= _PATENT_WORDS)
     fact = fact_service.get_fact(_RESEARCH_FACT) if asked else None
     if not fact or not fact_service._is_active(fact):
         return None
@@ -1056,7 +1060,7 @@ def _patents(text: str) -> Reply | None:
     if not (filed and granted):
         return None
     source = (_source(fact.fact_id, "SRU research figures"),)
-    if (asked["what"] or "").startswith("file"):
+    if {"filed", "file", "application", "applications"} & set(words) and not {"granted", "grant", "approved"} & set(words):
         return Reply(f"SRU reports **{filed[1]} patent applications** filed. Of these, it lists **{granted[1]}** as granted.", source)
     return Reply(f"SRU reports **{granted[1]} patents granted**. That is separate from its **{filed[1]} applications** filed. "
                  "Both are overall totals, listed without a year range.", source)

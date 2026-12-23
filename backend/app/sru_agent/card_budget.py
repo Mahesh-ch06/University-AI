@@ -83,9 +83,9 @@ def trim(cards, answer: str | None = None) -> list:
 
 
 def focused(message: str) -> bool:
-    """Specific constraints, dates, counts and locations don't need a general overview."""
+    """Specific constraints, dates, counts, sizes and locations don't need a general overview."""
     return bool(re.search(
-        r"\b(?:how many (?:\w+ ){0,3}(?:students?|enrol\w*|learners?|seats?)|number of students|enrolment count|"
+        r"\b(?:how (?:big|large|long|far|old|tall|wide)\b|what (?:is|s) the (?:size|area)\b|how many (?:\w+ ){0,3}(?:students?|enrol\w*|learners?|seats?)|number of students|enrolment count|"
         r"where (?:is|are|can|do)|inside|within|located|in the (?:girls?|boys?)['’]? hostel|"
         r"which (?:building|block|floor)|when (?:can|does|is)|what time|"
         r"(?:visit|come to campus).{0,35}(?:today|tomorrow|weekend|(?:mon|tues|wednes|thurs|fri|satur|sun)day))\b",

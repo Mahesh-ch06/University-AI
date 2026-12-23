@@ -36,7 +36,7 @@ except ImportError:
 from . import admission_answers, applicants, card_budget, affordability, ai_guard, config, details_forms, dialogue, eligibility, journey, faculty, fee_flow, fee_intake, fee_parts, fees, followups, hostel, intents, knowledge, memory, responses, tools
 from app.config import GEMINI_FALLBACK_MODELS as _FALLBACK_MODELS
 from app.services import card_service, video_service
-from .lingo import localize as lingo_localize, normalize as lingo_normalize, quality as lingo_quality
+from .lingo import registry as lingo_registry, localize as lingo_localize, normalize as lingo_normalize, quality as lingo_quality
 from . import university_overview
 from . import companion, placement_answers, study_guidance, conversation, focused_answers, guidance, merit, social_suggestions, counsellor_updates, why_sru
 from . import estimates, interaction, open_question, wording
@@ -272,6 +272,9 @@ from .flow_helpers import (  # noqa: E402, F401
 )
 
 
+_ASKS_BRANCH = re.compile(r"\bWhich (?:B\.Tech branch|(?:\*\*)?(?:undergraduate|postgraduate)?(?:\*\*)? ?programme)\b[^?\n]{0,60}\?", re.I)
+
+
 async def _with_resume_chip(session_id, conversation_id, chips, text: str = "") -> list:
     """A side question answered while a fee evaluation is unfinished: offer to continue it (one tap)."""
     try:
@@ -293,6 +296,8 @@ async def _with_resume_chip(session_id, conversation_id, chips, text: str = "") 
         except Exception:
             pass
     chips = list(chips or [])
+    if chip == fee_journey.RESUME and _ASKS_BRANCH.search(text or ""):
+        return chips                     # this IS the open question of that check
     if not chip or chip in chips or chips == ["Yes", "No"]:
         return chips
     return (chips[:3] + [chip]) if len(chips) >= 4 else chips + [chip]
@@ -444,6 +449,12 @@ async def _about_the_chat(act, message: str, session_id: str, conversation_id, p
         elif interaction.is_upset(message) and len(message.split()) <= 9 and not fees.find_program(message) \
                 and not _SIDE_TOPIC.search(message):
             key = "missed"
+    asked = (turn := language_turn.current()) and turn.request
+    if not key and asked and (wanted := lingo_registry.get(asked.language or "")) and interaction.only_asks_language(
+            message, (wanted.name, wanted.native, *wanted.aliases)):
+        # In the middle of a check the open question is what they want in that language. Otherwise it is the last answer.
+        step = await _step_again(profile, conv_state, session_id, conversation_id)
+        key, values = ("language_set", {"language": wanted.name}) if step else (None, {})
     if not key:
         return
     if changes := {k: v for k, v in changes.items() if conv_state.get(k)}:
@@ -469,7 +480,13 @@ async def _about_the_estimate(about: str, message: str, session_id: str, convers
     program, kept = estimates.program_of(conv_state, profile), conv_state.get(estimates.KEY) or {}
     step = None if about == estimates.WHAT_IF else await _step_again(profile, conv_state, session_id, conversation_id)
     text, reply, keep_form = None, {}, False
-    if locked:
+    if about == estimates.CHANGED and not kept and conv_state.get("marks_before") and (
+            score := estimates.marks(estimates.inputs(profile))):
+        # Corrected before the first result: there is no earlier estimate to compare with.
+        text = (f"{owner[:1].upper()}{owner[1:]} score changed from **{conv_state['marks_before']}** to **{score}**. "
+                "Everything else stays as you gave it.")
+        keep_form = bool(conv_state.get("gate_pending"))
+    elif locked:
         if about != estimates.CORRECTED or not (step or conv_state.get("gate_pending")):
             return
         if not step:
@@ -495,7 +512,7 @@ async def _about_the_estimate(about: str, message: str, session_id: str, convers
             text = reply["text"]
     if not text and not (step and about == estimates.CORRECTED):
         return
-    if not locked and about != estimates.WHAT_IF and text:
+    if not locked and about != estimates.WHAT_IF and text and (kept or about != estimates.CHANGED):
         await memory.update_conversation_state(
             session_id, conversation_id, preview_last=False, active_program=program, active_level=fees.program_level(program),
             merit_step=reply.get("next"), **{estimates.KEY: estimates.remember(conv_state, program, profile)})
@@ -644,7 +661,7 @@ async def _say(text, message, session_id, conversation_id, used=(), cards=(), su
         _MARKS_NOTE.set("")
         shown = re.sub(r"\s*\(.*\)", "", note)
         if shown not in text and note not in text:
-            text = wording.line("corrected", value=f"**{note}**", english=not localised)[0] + "\n\n" + text
+            text = wording.line("corrected", value=note, english=not localised)[0] + "\n\n" + text
     hist = []
     try:   # the same step question as the last reply (the student asked something else): say why it is asked again
         if plain:
@@ -2006,6 +2023,8 @@ async def _sync_marks(message: str, session_id: str, conversation_id, profile: d
         await memory.update_conversation_state(session_id, conversation_id, fee_intake=intake)
     prior_val = old_deg if (is_pg_marks and new_raw is None) else (old_raw if old_raw is not None else old_pct)
     if prior_val is not None:                             # a correction (not the first marks): confirm it
+        conv_state["marks_before"] = _marks_text(old_raw, old_max, old_pct) if old_pct is not None else None
+        await memory.update_conversation_state(session_id, conversation_id, marks_before=conv_state["marks_before"])
         _MARKS_NOTE.set(_marks_text(
             fields.get("raw_marks"),
             fields.get("max_marks"),
@@ -3137,8 +3156,11 @@ async def _run_turn(
         name_reply = None
         if intro and source != "button" and not form and not reply_context and not contact_action:
             name_reply = interaction.name_given(as_typed, answers_step=bool(_answers_open_step(message, conv_state)))
-        if contact_action in ("name_saved", "name_skipped") or intro and (name_reply or interaction.not_now(as_typed)):
-            if name_reply and not profile.get("name"):
+        if source != "button" and not (form or reply_context or contact_action or name_reply or conv_state.get("pending_action")
+                                       or conv_state.get("confirm_lead") or conv_state.get("gate_pending")):
+            name_reply = interaction.introduces(as_typed)
+        if contact_action in ("name_saved", "name_skipped") or name_reply or intro and interaction.not_now(as_typed):
+            if name_reply and (not intro or not profile.get("name")):
                 profile = await memory.update_profile(session_id, name=name_reply)
             if contact_action == "name_saved" and not profile.get("name"):
                 text, native = wording.line("name_again")
@@ -3678,6 +3700,13 @@ async def _run_turn(
                 yield ev
             return
         catalogue = conv_state.get("dialogue") or {}
+        if not (form or reply_context) and (menu := dialogue.catalogue_area(message, catalogue)):
+            await memory.update_conversation_state(session_id, conversation_id, dialogue=menu["state"], active_topic="programs")
+            async for ev in _say(menu["text"], message, session_id, conversation_id, plain=True, resume=False,
+                                 cards=menu["cards"],
+                                 sources=[{"document_id": "fee_policy_2027_28.json", "title": "SRU programmes for 2027–28"}]):
+                yield ev
+            return
         if catalogue.get("step") == "explore_level" and (level := fee_intake.said_level(message)):
             menu = dialogue._explore_level_reply(level, catalogue)
             await memory.update_conversation_state(session_id, conversation_id, dialogue=menu["state"], active_topic="programs")

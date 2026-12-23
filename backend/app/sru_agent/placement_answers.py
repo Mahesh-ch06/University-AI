@@ -137,7 +137,7 @@ def _outcome(key: str, focus: str | None, metric: str, quoted: str = "") -> Answ
     if summary and not focus and metric.endswith("students placed"):
         body += "\n\n" + summary
     chips = ((ENGINEERING_AVERAGE,) if combined else ()) + ((COMPANIES,) if summary else ()) + (PROFILE, TRAINING)
-    return Answer(Reply(body, sources, chips=chips), key)
+    return Answer(Reply(body, sources, chips=chips[:3]), key)
 
 
 def _sru_comparison(key: str) -> str:
@@ -386,6 +386,15 @@ def read(message: str, state: dict) -> Answer | None:
     text = re.sub(r"\b(?:recurers|recruitors|recruters)\b", "recruiters", text)
     topic = state.get("active_topic")
     active = topic == "placements"
+    if re.fullmatch(r"(?:(?:show|see|explore|tell me|view) )?(?:me )?(?:the )?(?:branch ?wise placements?|"
+                    r"placements? (?:by|for (?:each|every|all)) (?:branch|branches|course|programme|stream)s?|"
+                    + (r"(?:explore )?(?:by|another) branch|" if active else "") + r"placements? branch ?wise)", text):
+        message = text = STREAMS.lower()
+    if re.fullmatch(r"(?:the )?(?:combined |overall )?engineering average(?: package)?", text) and (
+            average := placements.average_statement()):
+        # The figure for all branches together, asked for by its own name, whatever branch was discussed before.
+        return Answer(Reply(average, (_source(placements.PACKAGES, "SRU yearly highs, engineering average and job offers"),),
+                            chips=(COMPANIES, STREAMS)))
     if (re.fullmatch(r"(?:what(?: s| is) |tell me )?(?:the )?(?:sru s |sru |overall |university wide )?"
                      r"(?:campus )?placement (?:rate|percentage)(?: (?:at|of|for) (?:sru|sr university))?", text)
             and (not (state.get("placement_program") or state.get("active_program"))
@@ -535,11 +544,12 @@ def read(message: str, state: dict) -> Answer | None:
     if (re.search(r"\b(?:placed|hired|placement rate|placement percentage|median|selected|got jobs?)\b", text)
             or (asking_count and re.search(r"\bplacements?\b", text)
                 and not re.search(r"\b(?:recruiters?|companies|offers?|students? in the profile)\b", text))):
-        if asking_count or re.search(r"\b(?:rate|percentage|median)\b", text):
+        quoted = re.search(r"\b\d{1,3}(?:\.\d+)?\s*%", message)
+        if asking_count or quoted or re.search(r"\b(?:rate|percentage|median)\b", text):
             if "median" in text and re.search(r"\b(?:placed|hired|selected)\b", text):
                 metric = "median salary or the number of distinct students placed"
             else:
-                metric = ("median salary" if "median" in text else "placement rate" if re.search(r"rate|percentage", text)
+                metric = ("median salary" if "median" in text else "placement rate" if quoted or re.search(r"rate|percentage", text)
                           else "number of distinct students placed")
             # A specific employer, year or pay threshold needs its own evidence.
             if not set(text.split()) <= set("""
@@ -547,11 +557,11 @@ def read(message: str, state: dict) -> Answer | None:
                 distinct unique total count headcount what is was number no percentage rate median salary placements
                 placement package for at sru university sr please in tell me i mean only not offers from and did get
                 b tech cse ece eee civil mechanical mech engineering bba mba mca agriculture b sc computer science
-                just want exactly exact figure value current currently this year 95 true it s
+                just want exactly exact figure value current currently this year true it s that all every do does be will
+                correct right really claim claims people every one
                 core ai ml cybersecurity cyber security data vlsi 2026 2027 27 batch branch department
-            """.split()):
+            """.split()) | ({re.match(r"\d+", quoted[0])[0]} if quoted else set()):
                 return None
-            quoted = re.search(r"\b\d{1,3}(?:\.\d+)?\s*%", message)
             return _outcome(key, focus, metric, quoted[0].replace(" ", "") if quoted else "")
         return None
     if combined:
