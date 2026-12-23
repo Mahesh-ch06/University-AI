@@ -136,14 +136,9 @@ html[data-surface="widget"] .sru-widget-avatar-wrap {
   position: relative;
   width: 40px;
   height: 40px;
-  padding: 5px;
   border: 0;
   background: #ffffff;
   box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.22);
-}
-
-html[data-surface="widget"] .sru-widget-avatar-img {
-  max-height: 20px;
 }
 
 html[data-surface="widget"] .sru-widget-presence {
@@ -296,7 +291,6 @@ html[data-surface="widget"] .sru-widget-title-col {
   html[data-surface="widget"] .sru-widget-avatar-wrap {
     width: 34px;
     height: 34px;
-    padding: 4px;
   }
   html[data-surface="widget"] .sru-widget-title {
     font-size: 0.94rem !important;
@@ -394,10 +388,6 @@ html[data-surface="widget"] .sru-widget-title-col:has(.beta-badge[data-version-s
   html[data-surface="widget"] .sru-widget-avatar-wrap {
     width: 30px;
     height: 30px;
-    padding: 3px;
-  }
-  html[data-surface="widget"] .sru-widget-avatar-img {
-    max-height: 16px;
   }
   html[data-surface="widget"] .sru-widget-title {
     font-size: 0.9rem !important;

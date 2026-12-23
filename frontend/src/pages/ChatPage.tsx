@@ -1541,7 +1541,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
           <div className="sru-widget-header">
             <div className="sru-widget-header-left">
               <div className="sru-widget-avatar-wrap">
-                <img src="/sru-logo.png" alt="" className="sru-widget-avatar-img" />
+                <img src="/sru-buddy-tiger.webp" alt="" className="sru-widget-avatar-img" />
                 <span className={`sru-widget-presence ${currentStatus.type}`} aria-hidden="true" />
               </div>
               <div className="sru-widget-title-col">
