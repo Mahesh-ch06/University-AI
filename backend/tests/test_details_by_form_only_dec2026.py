@@ -64,7 +64,7 @@ async def test_contact_gate_replies_with_the_contact_form_card():
     events = [e async for e in run_agent("What are the B.Tech fees?", "s-form-gate", require_contact_details=True)]
     done = events[-1]
     assert done["type"] == "done"
-    assert "form below" in done["answer"]
+    assert "enter your 10-digit mobile number" in done["answer"] and "send" not in done["answer"].lower()
     assert "contact_details_form" in _types(done.get("cards") or [])
 
 

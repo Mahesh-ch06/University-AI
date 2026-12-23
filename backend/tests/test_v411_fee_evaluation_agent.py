@@ -96,7 +96,8 @@ async def test_none_of_these_apply_then_no_hostel_and_no_bus():
 # ------------------------------------------------------------------ 2. the Special Consideration tile
 async def test_special_consideration_starts_an_evaluation_not_a_discount():
     first, = await _chat(["Special consideration"])
-    assert "evaluated for an additional fee concession" in first["answer"]
+    assert "Special Consideration" in first["answer"] and "SRU checks the documents" in first["answer"] \
+        or "approved after a document check" in first["answer"]
     assert _card(first, "get_special_concessions") and not _card(first, "fee_summary")
 
 

@@ -1,120 +1,161 @@
 {
-  "about": "Short conversational lines with no facts about the university. Telugu and Hindi wording still needs a review by a fluent speaker (docs/116).",
-  "languages": ["en", "te-Latn", "te", "hi-Latn", "hi"],
-  "lines": {
-    "invite": {
-      "en": "By the way, what should I call you?",
-      "te-Latn": "By the way, mimmalni emani pilavali?",
-      "te": "అన్నట్టు, మిమ్మల్ని ఏమని పిలవాలి?",
-      "hi-Latn": "Waise, main aapko kis naam se bulaun?",
-      "hi": "वैसे, मैं आपको किस नाम से बुलाऊँ?"
-    },
-    "met": {
-      "en": "Nice to meet you, {name}.",
-      "te-Latn": "Mimmalni kalavadam santosham, {name}.",
-      "te": "మిమ్మల్ని కలవడం సంతోషం, {name}.",
-      "hi-Latn": "Aapse milkar achha laga, {name}.",
-      "hi": "आपसे मिलकर अच्छा लगा, {name}।"
-    },
-    "skipped": {
-      "en": "No problem.",
-      "te-Latn": "Parledu.",
-      "te": "పర్లేదు.",
-      "hi-Latn": "Koi baat nahi.",
-      "hi": "कोई बात नहीं।"
-    },
-    "no_name": {
-      "en": "Sure, I won’t use your name.",
-      "te-Latn": "Sare, mee peru vaadanu.",
-      "te": "సరే, మీ పేరు వాడను.",
-      "hi-Latn": "Theek hai, main aapka naam nahi lunga.",
-      "hi": "ठीक है, मैं आपका नाम नहीं लूँगा।"
-    },
-    "name_again": {
-      "en": "I couldn’t read that as a name. You can type it again, or choose **Not now**.",
-      "te-Latn": "Adi peruga ardham kaaledu. Malli type cheyyandi, leda **Not now** enchukondi.",
-      "te": "అది పేరుగా అర్థం కాలేదు. మళ్లీ టైప్ చేయండి, లేదా **Not now** ఎంచుకోండి.",
-      "hi-Latn": "Yeh naam samajh nahi aaya. Dobara type karein, ya **Not now** chunein.",
-      "hi": "यह नाम समझ नहीं आया। दोबारा टाइप करें, या **Not now** चुनें।"
-    },
-    "goodbye": {
-      "en": ["You’re welcome. All the best!", "Happy to help. All the best!"],
-      "te-Latn": "Santosham. All the best!",
-      "te": "సంతోషం. ఆల్ ది బెస్ట్!",
-      "hi-Latn": "Khushi hui madad karke. All the best!",
-      "hi": "मदद करके खुशी हुई। शुभकामनाएँ!"
-    },
-    "language_set": {
-      "en": "Sure, I’ll reply in {language}."
-    },
-    "welcome": {
-      "en": "You’re welcome.",
-      "te-Latn": "Santosham.",
-      "te": "సంతోషం.",
-      "hi-Latn": "Koi baat nahi, khushi hui.",
-      "hi": "कोई बात नहीं, खुशी हुई।"
-    },
-    "why_number": {
-      "en": "SRU shares course fees and scholarship amounts only after a mobile number is added, so the number opens **{topic}** in this chat. Saving it is not a request for a call. The box about being contacted is separate and optional, and a callback is something you ask for yourself.\n\nYou can add the number in the form above, or choose **Not now** and keep asking about anything else.",
-      "te-Latn": "Course fees, scholarship amounts ni SRU mobile number ichaka matrame chupistundi. Anduke number isthe ee chat lo **{topic}** open avutundi. Number save cheste call request chesinattu kaadu. Contact cheyyadaniki unna box veru, adi mee ishtam. Meeru adigithe matrame callback arrange chestaru.\n\nPaina unna form lo number ivvandi, leda **Not now** enchukoni vere emaina adagandi.",
-      "te": "కోర్సు ఫీజులు, స్కాలర్‌షిప్ మొత్తాలను SRU మొబైల్ నంబర్ ఇచ్చాకే చూపిస్తుంది. అందుకే నంబర్ ఇస్తే ఈ చాట్‌లో **{topic}** తెరుచుకుంటుంది. నంబర్ సేవ్ చేయడం అంటే కాల్ కోరినట్టు కాదు. మిమ్మల్ని సంప్రదించడానికి ఉన్న బాక్స్ వేరు, అది మీ ఇష్టం. మీరు అడిగితేనే కాల్‌బ్యాక్ ఏర్పాటు చేస్తారు.\n\nపైన ఉన్న ఫారంలో నంబర్ ఇవ్వండి, లేదా **Not now** ఎంచుకుని వేరే ఏదైనా అడగండి.",
-      "hi-Latn": "SRU course fees aur scholarship ki rakam mobile number dene ke baad hi dikhata hai, isliye number se is chat mein **{topic}** khulta hai. Number save karna call ki request nahi hai. Contact wala box alag hai aur optional hai. Callback tabhi arrange hota hai jab aap maangein.\n\nUpar ke form mein number de sakte hain, ya **Not now** chunkar kuch aur poochh sakte hain.",
-      "hi": "SRU कोर्स की फीस और छात्रवृत्ति की राशि मोबाइल नंबर देने के बाद ही दिखाता है, इसलिए नंबर से इस चैट में **{topic}** खुलता है। नंबर सेव करना कॉल का अनुरोध नहीं है। संपर्क वाला बॉक्स अलग है और वैकल्पिक है। कॉलबैक तभी तय होता है जब आप माँगें।\n\nऊपर के फ़ॉर्म में नंबर दे सकते हैं, या **Not now** चुनकर कुछ और पूछ सकते हैं।"
-    },
-    "why_number_general": {
-      "en": "A mobile number is needed only to see course fees and scholarship amounts, or when you ask SRU to call you. Everything else here works without it, and saving a number is not a request for a call.",
-      "te-Latn": "Course fees, scholarship amounts chudataniki, leda SRU nunchi call kaavali ante matrame mobile number kaavali. Migatavi anni number lekunda adagachu. Number save cheste call request chesinattu kaadu.",
-      "te": "కోర్సు ఫీజులు, స్కాలర్‌షిప్ మొత్తాలు చూడటానికి, లేదా SRU నుంచి కాల్ కావాలంటే మాత్రమే మొబైల్ నంబర్ కావాలి. మిగతావన్నీ నంబర్ లేకుండా అడగవచ్చు. నంబర్ సేవ్ చేయడం అంటే కాల్ కోరినట్టు కాదు.",
-      "hi-Latn": "Mobile number sirf course fees aur scholarship ki rakam dekhne ke liye, ya jab aap SRU se call maangein tab chahiye. Baaki sab kuch bina number ke poochh sakte hain. Number save karna call ki request nahi hai.",
-      "hi": "मोबाइल नंबर सिर्फ़ कोर्स की फीस और छात्रवृत्ति की राशि देखने के लिए, या जब आप SRU से कॉल माँगें, तब चाहिए। बाकी सब कुछ बिना नंबर के पूछ सकते हैं। नंबर सेव करना कॉल का अनुरोध नहीं है।"
-    },
-    "have_it": {
-      "en": "You’re right, sorry. I have {details}.",
-      "te-Latn": "Meeru cheppindi nijame, sorry. {details} naa daggara undi.",
-      "te": "మీరు చెప్పింది నిజమే, క్షమించండి. {details} నా దగ్గర ఉంది.",
-      "hi-Latn": "Aap sahi hain, sorry. {details} mere paas hai.",
-      "hi": "आप सही हैं, माफ़ कीजिए। {details} मेरे पास है।"
-    },
-    "not_here": {
-      "en": "Sorry about that. I can’t find it in this chat. Please send it once more and I’ll keep it.",
-      "te-Latn": "Sorry. Adi ee chat lo kanipinchaledu. Okkasari malli pampandi, gurthu pettukuntanu.",
-      "te": "క్షమించండి. అది ఈ చాట్‌లో కనిపించలేదు. ఒక్కసారి మళ్లీ పంపండి, గుర్తు పెట్టుకుంటాను.",
-      "hi-Latn": "Sorry. Woh is chat mein nahi mila. Ek baar phir bhej dijiye, main yaad rakhunga.",
-      "hi": "माफ़ कीजिए। वह इस चैट में नहीं मिला। एक बार फिर भेज दीजिए, मैं याद रखूँगा।"
-    },
-    "missed": {
-      "en": "Sorry, I missed your point. Which part should I answer again?",
-      "te-Latn": "Sorry, mee prasna sariga ardham chesukoledu. Ee bhagam malli cheppali?",
-      "te": "క్షమించండి, మీ ప్రశ్న సరిగ్గా అర్థం చేసుకోలేదు. ఏ భాగం మళ్లీ చెప్పాలి?",
-      "hi-Latn": "Sorry, main aapki baat theek se nahi samjha. Kaunsa hissa phir se bataun?",
-      "hi": "माफ़ कीजिए, मैं आपकी बात ठीक से नहीं समझा। कौन सा हिस्सा फिर से बताऊँ?"
-    },
-    "corrected": {
-      "en": "Thanks for correcting that. I’ll use **{value}**.",
-      "te-Latn": "Correct chesinanduku thanks. Nenu **{value}** vaadatanu.",
-      "te": "సరిచేసినందుకు ధన్యవాదాలు. నేను **{value}** వాడతాను.",
-      "hi-Latn": "Sahi karne ke liye thanks. Main **{value}** use karunga.",
-      "hi": "सही करने के लिए धन्यवाद। मैं **{value}** लूँगा।"
-    },
-    "phone_skipped": {
-      "en": "No problem. I’ve left the fee details for now, and you can ask me about anything else without adding a number.",
-      "te-Latn": "Parledu. Fee details ni ippatiki pakkana pettanu. Number ivvakunda vere emaina adagachu.",
-      "te": "పర్లేదు. ఫీజు వివరాలను ప్రస్తుతానికి పక్కన పెట్టాను. నంబర్ ఇవ్వకుండానే వేరే ఏదైనా అడగవచ్చు.",
-      "hi-Latn": "Koi baat nahi. Fee details abhi ke liye rehne dete hain. Number diye bina bhi aap kuch aur poochh sakte hain.",
-      "hi": "कोई बात नहीं। फीस की जानकारी अभी के लिए रहने देते हैं। नंबर दिए बिना भी आप कुछ और पूछ सकते हैं।"
-    },
-    "busy": {
-      "en": ["I’m getting a lot of questions right now, so I couldn’t answer that one yet. I’ve kept it here. Please tap **Try again** in a minute.",
-             "I’m a little busy at the moment. Your question is still here, so please tap **Try again** in a minute.",
-             "I couldn’t get to that one just now. You won’t need to type it again: please tap **Try again** in a minute."],
-      "te-Latn": "Ippudu chala prasnalu vastunnayi, anduke deeniki inka javabu ivvalekapoyanu. Mee prasna ikkade undi. Oka nimisham tarvata **Try again** nokkandi.",
-      "te": "ఇప్పుడు చాలా ప్రశ్నలు వస్తున్నాయి, అందుకే దీనికి ఇంకా జవాబు ఇవ్వలేకపోయాను. మీ ప్రశ్న ఇక్కడే ఉంది. ఒక నిమిషం తర్వాత **Try again** నొక్కండి.",
-      "hi-Latn": "Abhi bahut sawal aa rahe hain, isliye iska jawab nahi de paya. Aapka sawal yahin hai. Ek minute baad **Try again** dabaiye.",
-      "hi": "अभी बहुत सवाल आ रहे हैं, इसलिए इसका जवाब नहीं दे पाया। आपका सवाल यहीं है। एक मिनट बाद **Try again** दबाइए।"
-    }
+ "about": "Short conversational lines with no facts about the university. Telugu and Hindi wording still needs a review by a fluent speaker (docs/116).",
+ "languages": [
+  "en",
+  "te-Latn",
+  "te",
+  "hi-Latn",
+  "hi"
+ ],
+ "lines": {
+  "invite": {
+   "en": "By the way, what should I call you?",
+   "te-Latn": "By the way, mimmalni emani pilavali?",
+   "te": "అన్నట్టు, మిమ్మల్ని ఏమని పిలవాలి?",
+   "hi-Latn": "Waise, main aapko kis naam se bulaun?",
+   "hi": "वैसे, मैं आपको किस नाम से बुलाऊँ?"
   },
-  "buttons": {
-    "Try again": {"te-Latn": "Malli try cheyyandi", "te": "మళ్లీ ప్రయత్నించండి", "hi-Latn": "Phir se try karein", "hi": "फिर से कोशिश करें"},
-    "Not now": {"te-Latn": "Ippudu vaddu", "te": "ఇప్పుడు వద్దు", "hi-Latn": "Abhi nahi", "hi": "अभी नहीं"}
+  "met": {
+   "en": "Nice to meet you, {name}.",
+   "te-Latn": "Mimmalni kalavadam santosham, {name}.",
+   "te": "మిమ్మల్ని కలవడం సంతోషం, {name}.",
+   "hi-Latn": "Aapse milkar achha laga, {name}.",
+   "hi": "आपसे मिलकर अच्छा लगा, {name}।"
+  },
+  "skipped": {
+   "en": "No problem.",
+   "te-Latn": "Parledu.",
+   "te": "పర్లేదు.",
+   "hi-Latn": "Koi baat nahi.",
+   "hi": "कोई बात नहीं।"
+  },
+  "no_name": {
+   "en": "Sure, I won’t use your name.",
+   "te-Latn": "Sare, mee peru vaadanu.",
+   "te": "సరే, మీ పేరు వాడను.",
+   "hi-Latn": "Theek hai, main aapka naam nahi lunga.",
+   "hi": "ठीक है, मैं आपका नाम नहीं लूँगा।"
+  },
+  "name_again": {
+   "en": "I couldn’t read that as a name. You can type it again, or choose **Not now**.",
+   "te-Latn": "Adi peruga ardham kaaledu. Malli type cheyyandi, leda **Not now** enchukondi.",
+   "te": "అది పేరుగా అర్థం కాలేదు. మళ్లీ టైప్ చేయండి, లేదా **Not now** ఎంచుకోండి.",
+   "hi-Latn": "Yeh naam samajh nahi aaya. Dobara type karein, ya **Not now** chunein.",
+   "hi": "यह नाम समझ नहीं आया। दोबारा टाइप करें, या **Not now** चुनें।"
+  },
+  "goodbye": {
+   "en": [
+    "You’re welcome. All the best!",
+    "Happy to help. All the best!"
+   ],
+   "te-Latn": "Santosham. All the best!",
+   "te": "సంతోషం. ఆల్ ది బెస్ట్!",
+   "hi-Latn": "Khushi hui madad karke. All the best!",
+   "hi": "मदद करके खुशी हुई। शुभकामनाएँ!"
+  },
+  "language_set": {
+   "en": "Sure, I’ll reply in {language}."
+  },
+  "welcome": {
+   "en": "You’re welcome.",
+   "te-Latn": "Santosham.",
+   "te": "సంతోషం.",
+   "hi-Latn": "Koi baat nahi, khushi hui.",
+   "hi": "कोई बात नहीं, खुशी हुई।"
+  },
+  "why_number": {
+   "en": "SRU shares course fees and scholarship amounts only after a mobile number is added, so the number opens **{topic}** in this chat. Saving it is not a request for a call. The box about being contacted is separate and optional, and a callback is something you ask for yourself.\n\nYou can add the number in the form above, or choose **Not now** and keep asking about anything else.",
+   "te-Latn": "Course fees, scholarship amounts ni SRU mobile number ichaka matrame chupistundi. Anduke number isthe ee chat lo **{topic}** open avutundi. Number save cheste call request chesinattu kaadu. Contact cheyyadaniki unna box veru, adi mee ishtam. Meeru adigithe matrame callback arrange chestaru.\n\nPaina unna form lo number ivvandi, leda **Not now** enchukoni vere emaina adagandi.",
+   "te": "కోర్సు ఫీజులు, స్కాలర్‌షిప్ మొత్తాలను SRU మొబైల్ నంబర్ ఇచ్చాకే చూపిస్తుంది. అందుకే నంబర్ ఇస్తే ఈ చాట్‌లో **{topic}** తెరుచుకుంటుంది. నంబర్ సేవ్ చేయడం అంటే కాల్ కోరినట్టు కాదు. మిమ్మల్ని సంప్రదించడానికి ఉన్న బాక్స్ వేరు, అది మీ ఇష్టం. మీరు అడిగితేనే కాల్‌బ్యాక్ ఏర్పాటు చేస్తారు.\n\nపైన ఉన్న ఫారంలో నంబర్ ఇవ్వండి, లేదా **Not now** ఎంచుకుని వేరే ఏదైనా అడగండి.",
+   "hi-Latn": "SRU course fees aur scholarship ki rakam mobile number dene ke baad hi dikhata hai, isliye number se is chat mein **{topic}** khulta hai. Number save karna call ki request nahi hai. Contact wala box alag hai aur optional hai. Callback tabhi arrange hota hai jab aap maangein.\n\nUpar ke form mein number de sakte hain, ya **Not now** chunkar kuch aur poochh sakte hain.",
+   "hi": "SRU कोर्स की फीस और छात्रवृत्ति की राशि मोबाइल नंबर देने के बाद ही दिखाता है, इसलिए नंबर से इस चैट में **{topic}** खुलता है। नंबर सेव करना कॉल का अनुरोध नहीं है। संपर्क वाला बॉक्स अलग है और वैकल्पिक है। कॉलबैक तभी तय होता है जब आप माँगें।\n\nऊपर के फ़ॉर्म में नंबर दे सकते हैं, या **Not now** चुनकर कुछ और पूछ सकते हैं।"
+  },
+  "why_number_general": {
+   "en": "A mobile number is needed only to see course fees and scholarship amounts, or when you ask SRU to call you. Everything else here works without it, and saving a number is not a request for a call.",
+   "te-Latn": "Course fees, scholarship amounts chudataniki, leda SRU nunchi call kaavali ante matrame mobile number kaavali. Migatavi anni number lekunda adagachu. Number save cheste call request chesinattu kaadu.",
+   "te": "కోర్సు ఫీజులు, స్కాలర్‌షిప్ మొత్తాలు చూడటానికి, లేదా SRU నుంచి కాల్ కావాలంటే మాత్రమే మొబైల్ నంబర్ కావాలి. మిగతావన్నీ నంబర్ లేకుండా అడగవచ్చు. నంబర్ సేవ్ చేయడం అంటే కాల్ కోరినట్టు కాదు.",
+   "hi-Latn": "Mobile number sirf course fees aur scholarship ki rakam dekhne ke liye, ya jab aap SRU se call maangein tab chahiye. Baaki sab kuch bina number ke poochh sakte hain. Number save karna call ki request nahi hai.",
+   "hi": "मोबाइल नंबर सिर्फ़ कोर्स की फीस और छात्रवृत्ति की राशि देखने के लिए, या जब आप SRU से कॉल माँगें, तब चाहिए। बाकी सब कुछ बिना नंबर के पूछ सकते हैं। नंबर सेव करना कॉल का अनुरोध नहीं है।"
+  },
+  "phone_ask": {
+   "en": "To see **{topic}**, enter your 10-digit mobile number. You can also skip this and keep chatting.",
+   "te-Latn": "**{topic}** chudataniki mee 10-digit mobile number ivvandi. Skip chesi vere emaina adagachu kuda.",
+   "te": "**{topic}** చూడటానికి మీ 10 అంకెల మొబైల్ నంబర్ ఇవ్వండి. దీన్ని వదిలేసి వేరే ఏదైనా అడగవచ్చు కూడా.",
+   "hi-Latn": "**{topic}** dekhne ke liye apna 10-digit mobile number dein. Ise chhodkar aap kuch aur bhi poochh sakte hain.",
+   "hi": "**{topic}** देखने के लिए अपना 10 अंकों का मोबाइल नंबर दें। इसे छोड़कर आप कुछ और भी पूछ सकते हैं।"
+  },
+  "estimate_ready": {
+   "en": "Your scholarship estimate is ready.",
+   "te-Latn": "Mee scholarship estimate ready ga undi.",
+   "te": "మీ స్కాలర్‌షిప్ అంచనా సిద్ధంగా ఉంది.",
+   "hi-Latn": "Aapka scholarship estimate taiyaar hai.",
+   "hi": "आपका छात्रवृत्ति अनुमान तैयार है।"
+  },
+  "concessions": {
+   "en": "**Special Consideration** is a yearly concession on the fee for students in certain categories:\n\n{groups}\n\nSRU checks the supporting documents and decides each case."
+  },
+  "cost_worry": {
+   "en": "It makes sense to settle the cost before you choose. These are the kinds of support you can check{course}:\n\n{options}\n\nWould you like to start with the scholarship? I only need your marks for that."
+  },
+  "have_it": {
+   "en": "You’re right, sorry. I have {details}.",
+   "te-Latn": "Meeru cheppindi nijame, sorry. {details} naa daggara undi.",
+   "te": "మీరు చెప్పింది నిజమే, క్షమించండి. {details} నా దగ్గర ఉంది.",
+   "hi-Latn": "Aap sahi hain, sorry. {details} mere paas hai.",
+   "hi": "आप सही हैं, माफ़ कीजिए। {details} मेरे पास है।"
+  },
+  "not_here": {
+   "en": "Sorry about that. I can’t find it in this chat. Please send it once more and I’ll keep it.",
+   "te-Latn": "Sorry. Adi ee chat lo kanipinchaledu. Okkasari malli pampandi, gurthu pettukuntanu.",
+   "te": "క్షమించండి. అది ఈ చాట్‌లో కనిపించలేదు. ఒక్కసారి మళ్లీ పంపండి, గుర్తు పెట్టుకుంటాను.",
+   "hi-Latn": "Sorry. Woh is chat mein nahi mila. Ek baar phir bhej dijiye, main yaad rakhunga.",
+   "hi": "माफ़ कीजिए। वह इस चैट में नहीं मिला। एक बार फिर भेज दीजिए, मैं याद रखूँगा।"
+  },
+  "missed": {
+   "en": "Sorry, I missed your point. Which part should I answer again?",
+   "te-Latn": "Sorry, mee prasna sariga ardham chesukoledu. Ee bhagam malli cheppali?",
+   "te": "క్షమించండి, మీ ప్రశ్న సరిగ్గా అర్థం చేసుకోలేదు. ఏ భాగం మళ్లీ చెప్పాలి?",
+   "hi-Latn": "Sorry, main aapki baat theek se nahi samjha. Kaunsa hissa phir se bataun?",
+   "hi": "माफ़ कीजिए, मैं आपकी बात ठीक से नहीं समझा। कौन सा हिस्सा फिर से बताऊँ?"
+  },
+  "corrected": {
+   "en": "Thanks for correcting that. I’ll use **{value}**.",
+   "te-Latn": "Correct chesinanduku thanks. Nenu **{value}** vaadatanu.",
+   "te": "సరిచేసినందుకు ధన్యవాదాలు. నేను **{value}** వాడతాను.",
+   "hi-Latn": "Sahi karne ke liye thanks. Main **{value}** use karunga.",
+   "hi": "सही करने के लिए धन्यवाद। मैं **{value}** लूँगा।"
+  },
+  "phone_skipped": {
+   "en": "No problem. I’ve left the fee details for now, and you can ask me about anything else without adding a number.",
+   "te-Latn": "Parledu. Fee details ni ippatiki pakkana pettanu. Number ivvakunda vere emaina adagachu.",
+   "te": "పర్లేదు. ఫీజు వివరాలను ప్రస్తుతానికి పక్కన పెట్టాను. నంబర్ ఇవ్వకుండానే వేరే ఏదైనా అడగవచ్చు.",
+   "hi-Latn": "Koi baat nahi. Fee details abhi ke liye rehne dete hain. Number diye bina bhi aap kuch aur poochh sakte hain.",
+   "hi": "कोई बात नहीं। फीस की जानकारी अभी के लिए रहने देते हैं। नंबर दिए बिना भी आप कुछ और पूछ सकते हैं।"
+  },
+  "busy": {
+   "en": [
+    "I’m getting a lot of questions right now, so I couldn’t answer that one yet. I’ve kept it here. Please tap **Try again** in a minute.",
+    "I’m a little busy at the moment. Your question is still here, so please tap **Try again** in a minute.",
+    "I couldn’t get to that one just now. You won’t need to type it again: please tap **Try again** in a minute."
+   ],
+   "te-Latn": "Ippudu chala prasnalu vastunnayi, anduke deeniki inka javabu ivvalekapoyanu. Mee prasna ikkade undi. Oka nimisham tarvata **Try again** nokkandi.",
+   "te": "ఇప్పుడు చాలా ప్రశ్నలు వస్తున్నాయి, అందుకే దీనికి ఇంకా జవాబు ఇవ్వలేకపోయాను. మీ ప్రశ్న ఇక్కడే ఉంది. ఒక నిమిషం తర్వాత **Try again** నొక్కండి.",
+   "hi-Latn": "Abhi bahut sawal aa rahe hain, isliye iska jawab nahi de paya. Aapka sawal yahin hai. Ek minute baad **Try again** dabaiye.",
+   "hi": "अभी बहुत सवाल आ रहे हैं, इसलिए इसका जवाब नहीं दे पाया। आपका सवाल यहीं है। एक मिनट बाद **Try again** दबाइए।"
   }
+ },
+ "buttons": {
+  "Try again": {
+   "te-Latn": "Malli try cheyyandi",
+   "te": "మళ్లీ ప్రయత్నించండి",
+   "hi-Latn": "Phir se try karein",
+   "hi": "फिर से कोशिश करें"
+  },
+  "Not now": {
+   "te-Latn": "Ippudu vaddu",
+   "te": "ఇప్పుడు వద్దు",
+   "hi-Latn": "Abhi nahi",
+   "hi": "अभी नहीं"
+  }
+ }
 }

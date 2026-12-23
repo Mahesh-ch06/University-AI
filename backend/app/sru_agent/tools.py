@@ -62,26 +62,51 @@ async def _default_lead_saver(lead: dict) -> dict:
 
 # -------------------------------------------------------------- helpers ----
 def clean_phone(phone: str):
-    """Return a 10-digit Indian mobile number, or None if it is not valid."""
-    digits = re.sub(r"\D", "", phone or "")
-    if len(digits) == 12 and digits.startswith("91"):
-        digits = digits[2:]
-    if len(digits) == 11 and digits.startswith("0"):
-        digits = digits[1:]
-    return digits if re.fullmatch(r"[6-9]\d{9}", digits) else None
+    """Return a 10-digit Indian mobile number, or None if it is not valid.
+
+    The whole input is read before anything is dropped, so a number with too many digits, two numbers or another
+    country's number is refused and never cut to ten digits. frontend/src/utils/studentProfile.ts has the same rule."""
+    digits = "".join(str(int(c)) for c in phone or "" if c.isdecimal())      # ౯౮… and ९८… are digits too
+    if re.match(r"\W*\+", phone or "") and not digits.startswith("91"):
+        return None
+    number = re.fullmatch(r"(?:(?:00|0)?91)?0?([6-9]\d{9})", digits)
+    return number[1] if number else None
 
 
-_PHONE_IN_TEXT = re.compile(r"(?<![\d-])(?:\+?91[\s-]?|0)?([6-9]\d{4}[\s-]?\d{5})(?!\d)")
+_PHONE_IN_TEXT = re.compile(r"(?<![\d-])(?:(?:\+|00|0)?91[\s-]?|0[\s-]?)?([6-9]\d{4}[\s-]?\d{5})(?![\d%])")
+# A message that is only a number, in any grouping: "987-654-3210", "+91 (987) 654 3210", "my number is 9876 543 210".
+_ONLY_A_PHONE = re.compile(
+    r"[^\w+(]*(?P<label>(?:(?:it['’]?s|here\s+is|this\s+is)\s+)?(?:my\s+)?(?:(?:phone|mobile|contact|whats\s?app)\s*)?"
+    r"(?:number|no\b|phone|mobile)?\.?\s*(?:is|:)?)\s*(?P<number>[+(]?\d[\d\s().-]{8,20}\d)\W*", re.I)
 _DIGIT_RUN = re.compile(r"(?<![\d,.])\d(?:[\s-]?\d){4,}(?![\d,.%])")
 
 
+def _phones(text: str) -> list[str]:
+    """Every different valid number in the text. A number that runs on into more digits counts as unclear ("")."""
+    out = []
+    for m in _PHONE_IN_TEXT.finditer(text):
+        if re.search(r"\+(?!91\b)\d{1,3}[\s-]*$", text[:m.start()]):
+            continue                                            # another country's number
+        unclear = re.match(r"[\s-]+\d{5}", text[m.end():])
+        phone = "" if unclear else clean_phone(m.group(1))
+        if phone is not None and phone not in out:
+            out.append(phone)
+    return out
+
+
 def find_phone(text: str):
-    """First valid 10-digit Indian mobile number inside free text, else None."""
-    for m in _PHONE_IN_TEXT.finditer(text or ""):
-        phone = clean_phone(m.group(1))
-        if phone:
+    """The valid 10-digit Indian mobile number inside free text. None when there is none, or when two different
+    numbers are given: the student has to say which one is theirs."""
+    text = text or ""
+    alone = _ONLY_A_PHONE.fullmatch(text)
+    if alone:
+        number = alone["number"]
+        # "925 950 1000" is a set of marks, not a phone number.
+        marks = not alone["label"].strip() and re.fullmatch(r"\d{1,4}(?:\s+\d{1,4})+", number) and number.endswith("1000")
+        if not marks and (phone := clean_phone(number)):
             return phone
-    return None
+    numbers = _phones(text)
+    return numbers[0] or None if len(numbers) == 1 else None
 
 
 def find_bad_phone(text: str, min_digits: int = 8):
@@ -89,6 +114,8 @@ def find_bad_phone(text: str, min_digits: int = 8):
     Dates such as 2026-11-20 and amounts with commas are not mistaken for phone numbers."""
     if find_phone(text):
         return None
+    if _phones(text or ""):
+        return " ".join(m.group(0) for m in _DIGIT_RUN.finditer(text))      # two numbers, or one that runs on
     for m in _DIGIT_RUN.finditer(text or ""):
         digits = re.sub(r"\D", "", m.group(0))
         if min_digits <= len(digits) <= 13 and not re.fullmatch(r"(19|20)\d{6}", digits):

@@ -568,10 +568,10 @@ def next_step(state: dict, profile: dict, lead: str = "", seed: str = "") -> dic
                                "scholarship than board marks, and I'll use whichever is better.",
                         ENTRANCE_CHIPS)
     if not state.get("concession_decided"):
-        ask = _pick(["SR University’s Special Consideration scheme may reduce your fees further. "
-                     "Select any categories that apply to you.",
-                     "You may also qualify for a Special Consideration concession. "
-                     "Choose the categories that apply, or select **None of these apply**."], seed)
+        ask = _pick(["**Special Consideration** is a yearly fee concession for students in certain categories. Choose any "
+                     "that apply to you, or select **None of these apply**. SRU checks the documents before approving one.",
+                     "SRU has yearly **Special Consideration** concessions for certain categories, approved after a document "
+                     "check. Choose any that apply to you, or select **None of these apply**."], seed)
         chips = [c for c in _concession_chips() if c != SHOW_FEE or not state.get("guided_summary")]
         return _ask(state, "concession", lead + ask, chips, [_concession_card(program, profile, state)])
     if not program:
@@ -916,9 +916,7 @@ def _decide(message: str, state: dict | None, profile: dict, ctx: dict) -> dict 
     if _SPECIAL.search(msg) and not picked:
         st = st if active else new_state(resolve_program(compat_ctx_prog), "special_consideration")
         st.update(concession_decided=False)
-        lead = ("Your special consideration can be evaluated for an additional fee concession. Let's collect the "
-                "relevant details before working out your final payable fee.")
-        return next_step(st, profile, lead, seed)
+        return next_step(st, profile, "", seed)
 
     if _LOWEST.search(msg) and not picked and not re.search(r"\b(?:hostel|mess|bus|transport)\b", msg, re.IGNORECASE):
         if not active:

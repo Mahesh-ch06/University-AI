@@ -39,7 +39,7 @@ from app.services import card_service, video_service
 from .lingo import registry as lingo_registry, localize as lingo_localize, normalize as lingo_normalize, quality as lingo_quality
 from . import university_overview
 from . import companion, places, placement_answers, study_guidance, conversation, focused_answers, guidance, merit, social_suggestions, counsellor_updates, why_sru
-from . import estimates, interaction, open_question, wording
+from . import estimates, fee_access, interaction, open_question, wording
 from . import campus_life, citations, conduct, programme_catalogue, education_loans, language, names, language_turn, compound, library, fact_service, fee_coordinator, fee_journey, fee_plan, llm_loop, observability, policy_engine, policy_models, policy_service, postprocess, semantic_router, structured_flows, suggestion_policy, tool_runner, understanding
 from .llm_loop import (
     GeminiAgentProvider,
@@ -391,12 +391,7 @@ async def _step_again(profile: dict, conv_state: dict, session_id: str, conversa
 def _held_topic(conv_state: dict) -> str | None:
     """What the open mobile form is for: "the B.Tech CSE fee details". None when no form is open."""
     held = conv_state.get("gate_pending")
-    if not held:
-        return None
-    program = fees.find_program(held) or conv_state.get("active_program")
-    words = "scholarship estimate" if conv_state.get("pending_estimate") else (
-        f"{fees.short_name(program)} fee details" if program else "fee details")
-    return f"the {words}" if wording.language()[0] == "en" else words
+    return details_forms.fee_topic(held, conv_state, article=wording.language()[0] == "en") if held else None
 
 
 def _known_details(profile: dict, conv_state: dict, which: str | None) -> str:
@@ -415,6 +410,34 @@ def _known_details(profile: dict, conv_state: dict, which: str | None) -> str:
         found = [known[k] for k in ("score", "board", "stream", "rank", "course")]
     found = [f if f.startswith("your ") else f"**{f}**" for f in found if f]
     return " and ".join([", ".join(found[:-1]), found[-1]] if len(found) > 1 else found)
+
+
+def _concession_kinds() -> str:
+    """The fee card's concession categories in plain groups, without an amount."""
+    return "\n".join(f"- **{g['title']}:** {g['hint']}" for g in fee_plan.concession_groups())
+
+
+async def _support_options(message: str, session_id: str, conversation_id, profile: dict, conv_state: dict):
+    """"I am scared we cannot afford it": the kinds of support SRU's own records list, and one next step."""
+    program = fees.find_program(message) or conv_state.get("active_program")
+    options = ["- **Merit scholarship**, based on your marks or an entrance rank"]
+    if fees.load_data().get("special_concessions"):
+        options.append("- **Special Consideration** concessions for certain categories, such as family links to SRU, sports or NCC")
+    chips = ["Calculate my scholarship", "Special consideration"]
+    bank = education_loans._fact(education_loans.BANK_FACT)
+    if bank and bank.verification_status == "verified" and fact_service._is_active(bank):
+        options.append("- **Education loan** from a bank, which decides the amount and terms")
+        chips.append(fee_journey.LOAN_CHIP)
+    text, native = wording.line("cost_worry", options="\n".join(options),
+                                course=f" for **{fees.short_name(program)}**" if program else "")
+    if program:
+        await memory.update_conversation_state(session_id, conversation_id, active_program=program,
+                                               active_level=fees.program_level(program))
+    async for ev in _say(text, message, session_id, conversation_id, plain=True, resume=False, profile=profile,
+                         suggestions=chips, exact_chips=True, localised=native, auto_videos=False,
+                         sources=[{"document_id": "fee-policy-2027-28", "title": "Scholarships and concessions"}],
+                         telemetry={"detected_intent": "COST_WORRY", "response_mode": "deterministic"}):
+        yield ev
 
 
 async def _about_the_chat(act, message: str, session_id: str, conversation_id, profile: dict, conv_state: dict):
@@ -2549,7 +2572,7 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
             return
         fee_lock = {"on": bool(kwargs.get("require_contact_details")), "active": bool(kwargs.get("require_contact_details"))}
         _FEE_LOCK.set(fee_lock)
-        visible_prefix = ""
+        visible_prefix = waiting_text = ""
         holding_numbers = False
         original = message
         async for ev in _run_turn(message, session_id, conversation_id, **kwargs):
@@ -2571,7 +2594,12 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                     delta = ev.get("delta") or ""
                     if holding_numbers or re.search(r"[\d₹%]", delta):
                         holding_numbers = True
-                        continue
+                        waiting_text += delta
+                        shown = fee_access.ready(visible_prefix, waiting_text)
+                        if not shown:
+                            continue
+                        delta, waiting_text = waiting_text[:shown], waiting_text[shown:]
+                        ev = dict(ev, delta=delta)
                     visible_prefix += delta
             if isinstance(ev, dict) and ev.get("type") == "done":
                 conv = ev.get("conversation_id") or conversation_id
@@ -2585,7 +2613,8 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                         "tries": (int(waiting.get("tries") or 0) if waiting.get("question") == original else 0) + 1,
                     } if failed else None)
                 if fee_lock["on"]:
-                    ev, form = await _fee_locked(ev, message, session_id, conv)
+                    ev, form = await _fee_locked(ev, message, session_id, conv, source=kwargs.get("source"),
+                                                 held=fee_lock.get("held_question"), asked=fee_lock.get("asked"), failed=failed)
                     if form:
                         yield {"type": "card", "card": form}
                 view = applicants.current(session_id, conv)
@@ -2670,7 +2699,7 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                     except Exception:
                         log.exception("campus links skipped")
                 await memory.finish_applicant_turn(session_id, conv)
-                if holding_numbers and (ev.get("answer") or "").startswith(visible_prefix):
+                if (holding_numbers or fee_lock.get("held_question")) and (ev.get("answer") or "").startswith(visible_prefix):
                     tail = ev["answer"][len(visible_prefix):]
                     if tail:
                         for out in welcome.feed({"type": "token", "delta": tail}):
@@ -2751,8 +2780,11 @@ def _fee_prompt(card) -> bool:
     return isinstance(card, dict) and card.get("type") == details_forms.CONTACT_CARD and card.get("reason") == "fee"
 
 
-async def _fee_locked(ev: dict, message: str, session_id: str, conversation_id) -> tuple[dict, dict | None]:
-    """Withhold prices without a mobile. Only hold a question when it needs a fee lookup."""
+async def _fee_locked(ev: dict, message: str, session_id: str, conversation_id, *, source: str | None = None,
+                      held: str | None = None, asked: str | None = None, failed: bool = False) -> tuple[dict, dict | None]:
+    """Withhold prices without a mobile. Only hold a question when it needs a fee lookup.
+
+    held: the protected part of a mixed message (asked), whose public part ev answers."""
     cards = [c for c in ev.get("cards") or [] if isinstance(c, dict)]
     kept = [details_forms.safe_payload(c) for c in cards if not details_forms.is_fee_card(c)]
     kept = [c for c in kept if not details_forms.priced_payload(c)]
@@ -2761,13 +2793,13 @@ async def _fee_locked(ev: dict, message: str, session_id: str, conversation_id) 
         if ev.get(field):
             ev[field] = [v for v in details_forms.safe_payload(ev[field]) if not details_forms.priced_payload(v)]
     answer = ev.get("answer") or ""
-    has_amount = details_forms.priced_payload(answer)
+    public, has_amount = fee_access.withhold(answer)
     fee_form = any(_fee_prompt(c) for c in kept)
     has_price = has_amount or len(kept) != len(cards)
-    if not (has_price or fee_form):
+    if not (has_price or fee_form or held):
         return ev, None
-    academic = _academic_without_price(message)
-    if not has_price and not academic:
+    academic = not held and _academic_without_price(message)
+    if not has_price and not academic and not held:
         return ev, None
     profile = ev.get("profile") if isinstance(ev.get("profile"), dict) else await memory.get_profile(session_id)
     if academic:
@@ -2786,19 +2818,34 @@ async def _fee_locked(ev: dict, message: str, session_id: str, conversation_id) 
         if fee_form:
             await memory.update_conversation_state(session_id, conversation_id, gate_pending=None, gate_asked=False)
         return ev, None
-    text = details_forms.fee_phone_text(profile)
+    answered = fee_access.says_something(public)
+    if not held and answered and not fee_form and not details_forms.needs_phone(message):
+        # Nobody asked for a price: the answer stays without it, and no form interrupts the student.
+        if has_amount:
+            await memory.replace_last_reply(session_id, answer, public, conversation_id)
+            ev["answer"] = public
+        return ev, None
+    state = await memory.get_conversation_state(session_id, conversation_id)
+    text, _ = details_forms.phone_line(held or message, {**state, "pending_estimate": None},
+                                       english=not _TURN_LOCALIZED.get())
+    keep = bool(held and public.strip())
+    if keep:
+        text = f"{public}\n\n{text}"
     try:
         if isinstance(ev.get("answer"), str):
-            await memory.replace_last_reply(session_id, ev["answer"], text, conversation_id)
-        await memory.update_conversation_state(session_id, conversation_id, gate_pending=message, gate_asked=True)
+            await memory.replace_last_reply(session_id, ev["answer"], text, conversation_id, question=asked)
+        await memory.update_conversation_state(session_id, conversation_id, gate_pending=held or message, gate_asked=True,
+                                               gate_source=source or "typed")
     except Exception:
         log.exception("fee lock state not saved")
     form = None
     if not any(c.get("type") == details_forms.CONTACT_CARD for c in kept):
         form = details_forms.contact_form_card(profile, reason="fee")
         kept.append(form)
-    ev.update(answer=text, cards=kept, suggestions=[], sources=[])
-    ev.pop("_chips_raw", None)
+    ev.update(answer=text, cards=kept, suggestions=ev.get("suggestions") if failed else [],
+              sources=ev.get("sources") or [] if keep else [])
+    if not failed:
+        ev.pop("_chips_raw", None)
     log.info("fee card withheld: no mobile number on file")
     return ev, form
 
@@ -3231,6 +3278,15 @@ async def _run_turn(
             if lock is not None:
                 lock["meaning"] = message
 
+        # "Is non-veg served, and what is the CSE fee?": the first half is answered now, the second waits for the number.
+        if (lock is not None and lock["on"] and source != "button" and not (conv_state.get("pending_action") or conv_state.get("confirm_lead"))
+                and (mixed := fee_access.split(message))):
+            lock.update(held_question=mixed.held, asked=message, meaning=mixed.public)
+            message = mixed.public
+            if conv_state.get("gate_pending"):
+                await memory.update_conversation_state(session_id, conversation_id, gate_pending=None, gate_asked=False)
+                conv_state.update(gate_pending=None, gate_asked=False)
+
     # Opening the profile form is a UI action. No lead, fee lookup or replay.
     if not form and details_forms.offers_phone(message):
         saved = tools.clean_phone(profile.get("phone") or "")
@@ -3537,6 +3593,11 @@ async def _run_turn(
                 yield ev
             return
         ctx["fee_needs_phone"] = locked
+        if not (form or reply_context or gate_pending) and fee_access.worries_about_cost(message):
+            # A worry, not a request for a price: what support exists, without a figure and without asking for a number.
+            async for ev in _support_options(message, session_id, conversation_id, profile, conv_state):
+                yield ev
+            return
         lock = _FEE_LOCK.get()
         if lock is not None:
             lock["on"] = locked
@@ -3575,13 +3636,18 @@ async def _run_turn(
             form_cards = [details_forms.contact_form_card(profile, reason="scholarship" if ready else "fee")]
             if guide and not bad_digits:
                 form_cards.insert(0, guide.card)
-            prompt = details_forms.fee_phone_text(profile, bad_digits=bad_digits)
-            if ready and not bad_digits:
-                prompt = details_forms.estimate_prompt(natural_name)
-            elif not bad_digits and fee_coordinator.direct_tuition(message) and (key := fees.find_program(message)):
-                prompt = f"I can show you the **{fees.short_name(key)}** fee structure for {config.ADMISSION_YEAR}.\n\n" + prompt
-            async for ev in _say(prompt, message, session_id,
-                                 conversation_id, plain=True, cards=form_cards):
+            prompt, native = details_forms.fee_phone_text(profile, bad_digits=bad_digits), False
+            if not bad_digits:
+                lead = ("estimate_ready", {}) if ready else ("concessions", {"groups": _concession_kinds()}) if (
+                    fee_access.asks_about_concessions(message)) else None
+                first_part = wording.line(lead[0], **lead[1]) if lead else ("", True)
+                prompt, native = details_forms.phone_line(
+                    conv_state.get("gate_pending") or message, conv_state if ready else {**conv_state, "pending_estimate": None},
+                    english=not first_part[1])
+                native = native and first_part[1]
+                prompt = f"{first_part[0]}\n\n{prompt}".strip()
+            async for ev in _say(prompt, message, session_id, localised=native,
+                                 conversation_id=conversation_id, plain=True, cards=form_cards):
                 yield ev
             return
         elif gate_pending:
@@ -6743,6 +6809,13 @@ async def _run_turn(
             async for ev in _say(known.reply.text, message, session_id, conversation_id, profile=profile, plain=True,
                                  suggestions=list(known.reply.chips), exact_chips=True, localised=known.reply.localised,
                                  sources=list(known.reply.sources), gap=known.gap, telemetry=turn_telemetry):
+                yield ev
+            return
+        if not (pending or action_note or used or shown or form or details_forms.contact_required(profile)) and (
+                charge := fee_parts.confirmed(message)):
+            async for ev in _say(charge, message, session_id, conversation_id, profile=profile, plain=True,
+                                 suggestions=[], exact_chips=True, telemetry=turn_telemetry,
+                                 sources=[{"document_id": "fee-policy-2027-28", "title": "SR University fee card"}]):
                 yield ev
             return
         if link.get("error_kind") in ("rate", "busy"):

@@ -581,15 +581,18 @@ async def drop_last_exchange(session_id: str, conversation_id: str | None = None
 
 
 async def replace_last_reply(session_id: str, old_text: str, new_text: str,
-                             conversation_id: str | None = None) -> bool:
+                             conversation_id: str | None = None, *, question: str | None = None) -> bool:
     """The last reply in the history, corrected after it was sent (lingo.localize.repair_script: a word typed in
-    the wrong script). Only when the last reply is exactly old_text; True when it was replaced."""
+    the wrong script). Only when the last reply is exactly old_text; True when it was replaced.
+    question: the student's whole message, when only a part of it was worked on (fee_access.split)."""
     history = await _raw_history(session_id, conversation_id)
-    for item in reversed(history):
+    for i, item in reversed(list(enumerate(history))):
         if item.get("role") in ("model", "assistant"):
             if item.get("text") != old_text:
                 return False
             item["text"] = new_text
+            if question and i and history[i - 1].get("role") == "user":
+                history[i - 1]["text"] = question
             await _set(_history_key(session_id, conversation_id), history[-MAX_HISTORY:])
             return True
     return False

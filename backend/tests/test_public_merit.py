@@ -153,7 +153,7 @@ async def test_merit_cannot_skip_the_contact_policy(chat, monkeypatch, mode):
     question = "My son scored 650/1000 in Telangana Intermediate. What scholarship can he get?"
     held = await chat(question, phone=False)
     assert held["cards"][0]["type"] == "contact_details_form"
-    assert "Not now" in held["answer"] and "15%" not in held["answer"]
+    assert "10-digit mobile number" in held["answer"] and "skip this" in held["answer"] and "15%" not in held["answer"]
     assert "15%" not in (await chat("TSBIE", phone=False, source="button"))["answer"]
     done = await chat(question, phone=True)
     assert "650/1000" in done["answer"] and "15% tuition scholarship" in done["answer"]
