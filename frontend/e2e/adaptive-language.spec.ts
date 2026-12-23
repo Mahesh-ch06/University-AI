@@ -185,6 +185,7 @@ test("admin Language & Regional Insights shows the API's numbers and exports CSV
   await page.setViewportSize({ width: 1360, height: 1100 });
   await page.addInitScript(() => sessionStorage.setItem("university_ai_admin_key", "test-admin-key"));
   await page.goto("/#sru-ops-9f4a7c2e");
+  await page.locator("aside").getByText("Students", { exact: true }).click();
 
   const views = page.getByRole("tablist", { name: "Leads views" });
   await views.getByRole("tab", { name: "Languages" }).click();

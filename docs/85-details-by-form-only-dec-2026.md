@@ -90,7 +90,7 @@ The student is no longer asked for a name or number before the first answers. Th
 | When | What is asked | Can the student skip it? |
 | --- | --- | --- |
 | first two answers | nothing | not asked |
-| after two answers (no name saved yet) | the name only, in a friendly card: "What can I call you?" | no: the chat input stays closed until the name is given; the card comes back after a reload |
+| after two answers (no name saved yet) | the name only, in one small form. The question follows the topic: "I can tell you more about hostel life. What should I call you?" (docs/113) | no: the chat input stays closed until the name is given; the card comes back after a reload |
 | a question about fees, scholarships, concessions, payment or cost | the 10-digit mobile number (and the name, if still missing) | yes, "Not now"; the question is then not answered with figures |
 
 **Rule: without a mobile number, no fee details.** Three layers enforce it:

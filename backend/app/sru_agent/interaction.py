@@ -14,7 +14,7 @@ import hashlib
 import re
 from dataclasses import dataclass
 
-from . import details_forms, fees, home_states, intents, memory, names, tools, wording
+from . import details_forms, fees, followups, home_states, intents, memory, names, suggestion_policy, tools, wording
 
 ASK = "ask"                  # a question, or a choice the student made: a real exchange
 STEP = "step"                # the answer to a form or question that was waiting
@@ -281,6 +281,24 @@ def brings_a_name(message: str) -> bool:
     return bool(name_given(message) or introduces(message))
 
 
+_OWN_NAME = re.compile(
+    r"\b(?:my\s+(?:\w+\s+)?name|naa?\s+peru|mera\s+naam)\b|నా\s+పేరు|मेरा\s+नाम|"
+    r"\b(?:why|enduku|kyu?n|kyon)\b.{0,30}\b(?:name|peru|naam)\b|\b(?:name|peru|naam)\b.{0,15}\b(?:why|enduku|kyu?n|kyon)\b|"
+    r"పేరు\s+ఎందుకు|ఎందుకు.{0,20}పేరు|नाम\s+क्यों|क्यों.{0,20}नाम|"
+    r"^\W*(?:no[\s,.]+)?(?:i\s+)?(?:do\s*n['’]?t|do\s+not|wo\s*n['’]?t|will\s+not|can\s*n?['’]?o?t)\s+(?:(?:want|like|wish)\s+to\s+)?"
+    r"(?:tell|say|share|give|disclose)(?:\s+(?:you|it|that|this|u))*\W*$|\bnone\s+of\s+your\s+business\b|"
+    r"^\W*(?:nenu\s+)?(?:cheppanu|cheppanu\s+andi|చెప్పను)\W*$|^\W*(?:main\s+)?nahi+n?\s+bata\w*\W*$", re.I)
+
+
+def before_name(message: str, *, source: str | None, form: dict | None, contact_action: str | None) -> str:
+    """What to say to a message that comes before the name: the phrase book's key. A question is kept and answered as
+    soon as the name is there ("name_first"); "why my name?" gets its reason; "skip" and "hi" are asked again."""
+    if source != "button" and not form and not contact_action and _OWN_NAME.search(_plain(message)):
+        return "name_why"
+    kind = read(message, state={}, source=source, form=form, contact_action=contact_action).kind
+    return "name_first" if kind in (ASK, CORRECTION, PURPOSE, UPSET) and not _YES_NO.fullmatch(_plain(message)) else "name_only"
+
+
 def asks_again(message: str, waiting: dict | None) -> bool:
     """"Try again", or the same words once more, after "I'm busy": the question that is still waiting."""
     question = _plain((waiting or {}).get("question")).casefold()
@@ -354,9 +372,32 @@ def read(message: str, *, state: dict, source: str | None, form: dict | None = N
 _PICK = re.compile(r"\b(?:choose|pick|select|tap)\b[^.?!\n]{0,40}\b(?:below|one|to see)\b", re.I)
 
 
+_SUBJECTS = {"visit": "campus", "tour_choice": "campus", "virtual_tour": "campus", "fee_personal": "fee",
+             "affordability": "fee", "concessions": "scholarship", "eligibility": "admission", "apply": "admission",
+             "documents": "admission", "next_gen": "programs", "compare": "programs", "career_guidance": "programs",
+             "interest_hint": "programs", "parent_concern": "admission"}
+
+
+def subject(message: str, done: dict, state: dict) -> str | None:
+    """What the student is talking about, for the name question and the line after it: a key of the phrase book's
+    topics, or a course ("course:btech_cse")."""
+    topic = suggestion_policy._browse_topic(message, None) or followups.topic_of(
+        message, done.get("tools_used"), state.get("active_topic"))
+    topic = _SUBJECTS.get(topic, topic)
+    if topic in ("programs", "default", "admission") and (course := fees.find_program(message)):
+        return f"course:{course}"
+    return topic if wording.about(topic) else None
+
+
+def subject_name(key: str | None) -> str | None:
+    if key and key.startswith("course:"):
+        return fees.short_name(key[7:])
+    return wording.about(key) if key else None
+
+
 # ---- after the answer ---------------------------------------------------------------------------------------------
 async def settle(done: dict, turn: Turn, message: str, session_id: str, conversation_id, *, held_back: bool = False,
-                 resumed: str | None = None) -> dict | None:
+                 resumed: str | None = None, meaning: str | None = None) -> dict | None:
     """Count this turn, now that its answer is ready, and return the name question when it fits here.
 
     A real exchange is a new question or choice, or the entry that completes a check. Greetings, repeats, values
@@ -387,11 +428,14 @@ async def settle(done: dict, turn: Turn, message: str, session_id: str, conversa
             and not any(str(c.get("type") or "").startswith(("contact_details_form", "counsellor_", "home_state"))
                         for c in done.get("cards") or [])
             and not (await memory.get_profile(session_id)).get("name")):
-        prompt, _native = wording.line("invite")
+        # Asked in passing, about what the student is already talking about
+        topic = subject(resumed or meaning or message, done, state)
+        name, seed = subject_name(topic), str(conversation_id or session_id)
+        prompt, _native = wording.line("invite_about", seed=seed, topic=name) if name else wording.line("invite", seed=seed)
         invitation = {**details_forms.contact_form_card(reason="introduction"), "prompt": prompt}
         # The answer's own buttons come back under "Nice to meet you", so the conversation goes on where it was
         chips = [c for c in done.get("suggestions") or [] if isinstance(c, str)][:4]
-        changes.update(name_asked=True, intro_pending="general", intro_chips=chips)
+        changes.update(name_asked=True, intro_pending="general", intro_chips=chips, intro_about=topic)
         await memory.update_profile(session_id, **{NAME_DUE: True})
     if changes:
         await memory.update_conversation_state(session_id, conversation_id, **changes)

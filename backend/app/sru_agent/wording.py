@@ -47,13 +47,20 @@ def line(key: str, *, seed: str = "", english: bool = False, book: str = PHRASES
     native = native and lang in entry
     if isinstance(text, list):
         text = text[hashlib.sha256(seed.encode()).digest()[0] % len(text)]
-    return (text.format(**values) if values else text), native
+    text = text.format(**values) if values else text
+    return text[:1].upper() + text[1:], native
 
 
 def options(key: str, book: str = PHRASES) -> list[str]:
     """Every equal English wording of a line that has several."""
     text = _phrases(book)["lines"][key]["en"]
     return list(text) if isinstance(text, list) else [text]
+
+
+def about(topic: str) -> str | None:
+    """What a conversation is about ("hostel life"), as it stands inside a sentence of this turn's language."""
+    names = _phrases(PHRASES)["topics"].get(topic)
+    return (names.get(language()[0]) or names["en"]) if names else None
 
 
 def from_book(text: str, book: str = PHRASES) -> bool:

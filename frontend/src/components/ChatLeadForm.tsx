@@ -140,13 +140,10 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
   const handleStep1Submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const clean = name.trim();
-    if (!clean || clean.length < 2) {
+    // A quick hint only; the server checks every name (docs/80).
+    if (clean.length < 2 || /[0-9<>{}[\]`$\\|=;@#%^*_+]/.test(clean)) {
       setError(t("followup.invalidName"));
-      return;
-    }
-    if (/[0-9<>{}[\]`$\\|=;@#%^*_+]/.test(clean)) {
-      // A quick hint only; the server checks every name (docs/80).
-      setError(t("followup.invalidName"));
+      nameInputRef.current?.focus();
       return;
     }
     setError(null);
@@ -159,7 +156,10 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
     } catch (err) {
       const refused = err instanceof Error ? err.message : "Please enter your name.";
       if (onSentence && refused.startsWith("Please enter") && clean.split(/\s+/).length > 2) onSentence(clean);
-      else setError(refused);
+      else {
+        setError(refused);
+        nameInputRef.current?.focus();
+      }
       return;
     } finally {
       saving.current = false;
@@ -227,10 +227,10 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
     <section className={mode === "name" ? "chat-lead-form chat-lead-name" : "chat-lead-form card-animate"}
              aria-label={mode === "name" ? "Your name" : "Student details"}>
       {step === 1 ? (
-        <form onSubmit={handleStep1Submit} className="chat-lead-step">
+        <form onSubmit={handleStep1Submit} className="chat-lead-step" noValidate>
           <div className="chat-lead-form-heading" aria-live="polite">
             <span className="chat-lead-form-icon" aria-hidden="true">
-              <UserIcon size={20} color="#0055a4" />
+              <UserIcon size={20} color="currentColor" />
             </span>
             <div>
               <h2>{prompt || (mode === "name" ? t("followup.name") : t("contact.address"))}</h2>
@@ -238,36 +238,38 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
             </div>
           </div>
 
-          <label>
-            <span className={mode === "name" ? "sr-only" : undefined}>{t("followup.name")}</span>
-            <input
-              ref={nameInputRef}
-              type="text"
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value);
-                setError(null);
-              }}
-              maxLength={80}
-              placeholder={t(mode === "name" ? "followup.name" : "followup.fullName")}
-              autoComplete="name"
-              required
-            />
-          </label>
-
-          {error && <p className="chat-lead-form-error" role="alert">{error}</p>}
-
-          <div className="chat-lead-form-actions">
+          <div className="chat-lead-form-row">
+            <label>
+              <span>{t("followup.name")}</span>
+              <input
+                ref={nameInputRef}
+                type="text"
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setError(null);
+                }}
+                maxLength={80}
+                autoComplete="name"
+                autoCapitalize="words"
+                enterKeyHint="go"
+                required
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? "chat-lead-name-error" : undefined}
+              />
+            </label>
             <button type="submit" className="chat-lead-submit-btn" disabled={isSubmitting || busy}>
-              {isSubmitting ? t("contact.saving") : mode === "name" ? t("contact.saveName") : t("home_state_form.continue")}
+              {isSubmitting ? t("contact.saving") : t("home_state_form.continue")}
             </button>
           </div>
+
+          {error && <p className="chat-lead-form-error" role="alert" id="chat-lead-name-error">{error}</p>}
         </form>
       ) : (
         <form onSubmit={handleStep2Submit} className="chat-lead-step" noValidate>
           <div className="chat-lead-form-heading">
             <span className="chat-lead-form-icon" aria-hidden="true">
-              <PhoneIcon size={20} color="#0055a4" />
+              <PhoneIcon size={20} color="currentColor" />
             </span>
             <div>
               <h2>{t("followup.mobile")}</h2>

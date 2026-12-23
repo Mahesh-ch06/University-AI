@@ -758,3 +758,15 @@ html[data-layout="page"] .sru-page-composer .sru-widget-voice-btn {
   html[data-layout="page"] .sru-page-welcome .welcome-actions-grid .welcome-action-tile { transition: none !important; }
   html[data-layout="page"] .sru-page-welcome .welcome-actions-grid .welcome-action-tile:is(:hover,:active):not(:disabled) { transform: none; }
 }
+
+/* Let the page explain its options where space permits. Keep the compact widget unchanged. */
+.sru-tile-description { display: none; }
+@media (min-width: 1100px) and (min-height: 860px) {
+  html[data-layout="page"] .sru-page.is-empty .sru-tile-description {
+    display: block;
+    color: var(--page-muted);
+    font-size: 12px;
+    line-height: 1.4;
+    white-space: normal;
+  }
+}

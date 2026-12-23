@@ -47,8 +47,8 @@ async function open(page: Page, opts: { name?: string; phone?: string; full?: bo
       if (msg === "Courses before my name") {
         return settle(route, { headers: { "Content-Type": "text/event-stream" }, body: named
           ? sseAnswer("Here is what I found about courses.")
-          : sseAnswer("Just your name first, please.", { cards: [{ type: "contact_details_form", reason: "introduction",
-              missing: ["name"], prompt: "What can I call you?", held: true }] }) });
+          : sseAnswer("I’ll answer that in a moment.", { cards: [{ type: "contact_details_form", reason: "introduction",
+              missing: ["name"], prompt: "I can tell you more about campus life. What should I call you?", held: true }] }) });
       }
       if (body?.contact_action) {
         const answer = body.contact_action === "phone_saved" ? FEE_ANSWER : body.contact_action === "name_saved"
@@ -62,7 +62,7 @@ async function open(page: Page, opts: { name?: string; phone?: string; full?: bo
         ? sseAnswer(GATE, { cards: [{ type: "contact_details_form", missing: opts.name ? ["phone"] : ["name", "phone"],
           reason: "fee" }] })
         : sseAnswer(fee ? FEE_ANSWER : `Here is what I found about ${msg.toLowerCase()}.`, sent.length === 2 && !opts.name && !fee
-          ? {name_invitation: {reason: "introduction", prompt: "What can I call you?"}} : {});
+          ? {name_invitation: {reason: "introduction", prompt: "I can tell you more about campus life. What should I call you?"}} : {});
       return settle(route, { headers: { "Content-Type": "text/event-stream" }, body: reply });
     },
   });
@@ -98,11 +98,11 @@ for (const full of [false, true]) {
     await expect(page.getByRole("button", { name: /^(Reply|Edit)/ })).toHaveCount(0);
     for (const chip of await page.locator(".suggestion-chips-list button").all()) await expect(chip).toBeDisabled();
     await expect(page.getByLabel("Mobile Number")).toHaveCount(0);
-    await intro.getByRole("button", { name: "Save name" }).click();        // empty: the browser asks for the field
+    await intro.getByRole("button", { name: "Continue" }).click();        // empty: the form says what it needs
     await expect(intro.getByLabel("Your Name")).toBeFocused();
     for (const wrong of ["A", "12345"]) {
       await intro.getByLabel("Your Name").fill(wrong);
-      await intro.getByRole("button", { name: "Save name" }).click();
+      await intro.getByRole("button", { name: "Continue" }).click();
       await expect(intro.getByRole("alert")).toBeVisible();
     }
     expect(chat.puts).toEqual([]);
@@ -126,7 +126,7 @@ for (const full of [false, true]) {
     await page.getByRole("button", { name: /placements/i }).filter({ visible: true }).first().click();
     expect(chat.sent).toEqual(["Hostels", "Top recruiters"]);
     await intro.getByLabel("Your Name").fill("Kiran");
-    await intro.getByRole("button", { name: "Save name" }).click();
+    await intro.getByRole("button", { name: "Continue" }).click();
     await expect(page.getByText("Nice to meet you, Kiran!")).toBeVisible();
     await expect(chat.box).toBeEnabled();
   });
@@ -137,7 +137,7 @@ test("a question sent before the name is answered once the name is given", async
   await chat.ask("Courses before my name");
   const intro = page.getByRole("region", { name: "Your name" });
   await intro.getByLabel("Your Name").fill("Kiran");
-  await intro.getByRole("button", { name: "Save name" }).click();
+  await intro.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByText("Here is what I found about courses.")).toBeVisible();
   await expect(page.getByText("Courses before my name", { exact: true })).toHaveCount(1);
   expect(chat.sent).toEqual(["Courses before my name", "Courses before my name"]);
@@ -147,10 +147,10 @@ test("a sentence in the name field goes to the chat, two wrong words do not", as
   const chat = await open(page);
   const intro = await untilTheName(page, chat);
   await intro.getByLabel("Your Name").fill("Where hostel");
-  await intro.getByRole("button", { name: "Save name" }).click();
+  await intro.getByRole("button", { name: "Continue" }).click();
   await expect(intro.getByRole("alert")).toContainText("valid name");
   await intro.getByLabel("Your Name").fill("My name is Kiran");
-  await intro.getByRole("button", { name: "Save name" }).click();
+  await intro.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByText("My name is Kiran", { exact: true })).toBeVisible();
   await expect.poll(() => chat.sent).toEqual(["Hostels", "Top recruiters", "My name is Kiran"]);
 });
@@ -238,12 +238,12 @@ for (const full of [false, true]) {
     await expect(page.getByText("Here is what I found about hostels.")).toBeVisible();
     await chat.ask("Top recruiters");
     const intro = page.getByRole("region", {name: "Your name"});
-    await expect(intro.getByRole("heading")).toHaveText("What can I call you?");
+    await expect(intro.getByRole("heading")).toHaveText("I can tell you more about campus life. What should I call you?");
     await expect(chat.box).toHaveCount(0);
     await expect(intro.getByLabel("Your Name")).toBeFocused();            // a mouse or trackpad: no keyboard to open
     await expect(page.getByLabel("Mobile Number")).toHaveCount(0);
     await intro.getByLabel("Your Name").fill("Kiran Rao");
-    await intro.getByRole("button", {name: "Save name"}).click();
+    await intro.getByRole("button", {name: "Continue"}).click();
     await expect(intro).toHaveCount(0);
     await expect(page.getByText("Nice to meet you, Kiran!")).toBeVisible();
     expect(chat.sent).toEqual(["Hostels", "Top recruiters", "Name saved"]);

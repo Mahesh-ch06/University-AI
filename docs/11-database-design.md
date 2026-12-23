@@ -1,5 +1,7 @@
 # Database Design
 
+See the [CRM tables, migration order and retention rules](118-admissions-crm.md#database-upgrade).
+
 ## Core tables
 
 ### users

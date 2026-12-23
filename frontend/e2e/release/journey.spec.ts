@@ -42,7 +42,7 @@ async function tap(page: Page, label: string | RegExp) {
 async function giveName(page: Page) {
   const intro = page.getByRole("region", { name: "Your name" });
   await intro.getByLabel("Your name").fill("Asha Verma");
-  await intro.getByRole("button", { name: "Save name" }).click();
+  await intro.getByRole("button", { name: "Continue" }).click();
   await expect(intro).toHaveCount(0);
 }
 
@@ -228,10 +228,10 @@ for (const mode of ["/?mode=widget", "/"]) {
     await expect(intro.getByLabel("Your name")).toBeInViewport();
     await expect(page.getByRole("textbox", {name: "Ask SRU Buddy"})).toHaveCount(0);
     await intro.getByLabel("Your name").fill("Where is the gym?");      // a question is no name
-    await intro.getByRole("button", {name: "Save name"}).click();
-    await expect(page.getByText(/Just your name first/)).toBeVisible();
+    await intro.getByRole("button", {name: "Continue"}).click();
+    await expect(page.getByText(/I’ll (?:answer that in a moment|get to that right after this)/)).toBeVisible();
     await intro.getByLabel("Your name").fill("Asha");
-    await intro.getByRole("button", {name: "Save name"}).click();
+    await intro.getByRole("button", {name: "Continue"}).click();
     await expect(page.locator(".message-bubble-row.assistant").last()).toContainText("Block 1");   // and now it is answered
     await say(page, "Placement training");
     await expect(page.locator(".message-bubble-row.assistant").last()).toContainText("CSSP");
@@ -606,7 +606,7 @@ test("a first-turn price waits for a phone, resumes after declining, and the nam
   await expect(phone).toHaveCount(0);
   await expect(intro).toBeVisible();
   await intro.getByLabel("Your name").fill("Asha");
-  await intro.getByRole("button", {name: "Save name"}).click();
+  await intro.getByRole("button", {name: "Continue"}).click();
   await expect(page.getByText(/Nice to meet you, Asha/)).toBeVisible();
   await say(page, "Where is SRU located?");
   await expect(page.locator(".message-bubble-row.assistant").last()).toContainText("Hasanparthy");

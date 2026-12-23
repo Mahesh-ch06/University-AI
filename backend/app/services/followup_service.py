@@ -105,10 +105,14 @@ async def _topics(db: AsyncSession, since: datetime) -> list[TopicCount]:
 
 
 async def dashboard(db: AsyncSession, status: Filter, owner: str | None, page: int, size: int,
-                    topic: str | None = None, min_days: int = 0) -> Dashboard:
+                    topic: str | None = None, min_days: int = 0, *, today: bool = False) -> Dashboard:
     now = datetime.now(timezone.utc)
     stages = _stages()
     scope = _eligible()
+    if today:
+        from app.services.crm_reports import bounds
+        begin, end = bounds(None, None, now)
+        scope &= (FollowUp.created_at >= begin) & (FollowUp.created_at < end)
     if owner:
         scope &= FollowUp.owner == owner
     if topic:

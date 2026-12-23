@@ -64,6 +64,10 @@ class Settings(BaseSettings):
     RAG_RERANK: bool = False
 
     # ---- Admin ----
+    CRM_TRACKING: bool = True
+    CRM_HOSTS: str = "srubuddy.in,www.srubuddy.in,srubuddy.onrender.com,sru.edu.in,*.sru.edu.in"
+    CRM_STAFF: str = Field(default="", repr=False)
+    CRM_CLEANUP: bool = False
     # The "Early Bird: 50% off the application fee (pay ₹550)" advertisement card. It is NOT on
     # the official 2027-28 fee card, so it stays hidden until the Admissions Office confirms the
     # offer. Set SHOW_EARLY_BIRD_OFFER=true in the server environment to show it.

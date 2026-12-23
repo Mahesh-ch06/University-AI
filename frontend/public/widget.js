@@ -14,13 +14,16 @@
  *   data-color="#194F90"            bubble colour (default: the SRU logo blue)
  *   data-label="Ask SRU Buddy"      label above the bubble on wide screens ("" hides it)
  *   data-greeting="Hi! ..."         the small greeting shown once per visit ("" turns it off)
+ *   data-placement="sru-srbuddy-widget"  stable placement name in Sources & reports
+ *   data-api-base="https://api.example.org"   override the built-in API origin for launcher events
+ *   data-tracking="false"           suppress widget engagement events
  *   data-open="true"                open the chat straight away
  *
  * From the page's own JavaScript: window.SRUBuddy.open(), .close(), .toggle().
  *
  * The chat itself is the same SRU Buddy app (same answers, same fee calculator, same knowledge),
  * opened in compact "widget" mode, so every improvement to the website reaches the widget too.
- * Nothing is loaded until the student shows interest (hover / focus / tap), so the host page
+ * The chat iframe waits for the student to show interest (hover / focus / tap), so the host page
  * stays fast.
  */
 (function () {
@@ -396,10 +399,50 @@
     });
   }
 
-  function open() {
+  // First-party per-visit identifier. No student session IDs in URLs or host scripts.
+  var via = "api", visitId, lastVisit = 0, lastPage = "";
+  var placement = opt("placement", "sru-srbuddy-widget");
+  var analytics = opt("api-base", "__SRU_ANALYTICS_API__");
+  var trackingEnabled = "__SRU_ANALYTICS_ENABLED__";
+  function tracking() {
+    try { if (sessionStorage.getItem("university_ai_admin_key")) return false; } catch (_e) { void _e; }
+    return trackingEnabled !== "false" && opt("tracking","true") !== "false" && window.crypto && window.crypto.randomUUID &&
+        !/bot\b|crawler|spider/i.test(window.navigator.userAgent) &&
+        !window.navigator.globalPrivacyControl && window.navigator.doNotTrack !== "1";
+  }
+  function visit() {
+    try {
+      var saved = (sessionStorage.getItem("sru_widget_visit") || "").split("|");
+      if (saved[0]) { visitId = saved[0]; lastVisit = Number(saved[1]); }
+    } catch (_e) { void _e; }
+    if (!visitId || Date.now()-lastVisit >= 1800000) visitId = window.crypto.randomUUID();
+    lastVisit = Date.now();
+    try { sessionStorage.setItem("sru_widget_visit", visitId+"|"+lastVisit); } catch (_e) { void _e; }
+    return visitId;
+  }
+  function visibility() {
+    lastPage = location.href;
+    if (frameReady && tracking()) postToFrame({ type:"sru-buddy:visibility", open:!!isOpen, via:via,
+      visit:visit(), page:cleanLink(location.href), placement:placement });
+  }
+  function record(kind) {
+    if (!tracking() || !analytics || analytics.charAt(0)==="_" || !window.fetch) return;
+    var page = cleanLink(location.href);
+    var a = {page_url:page,channel:"widget",placement:placement,visit_id:visit(),referrer:cleanLink(document.referrer)};
+    if (page) UTM_KEYS.forEach(function(k){a[k]=new URL(page).searchParams.get(k);});
+    window.fetch(analytics+"/api/v1/engagement",{method:"POST",credentials:"omit",referrerPolicy:"no-referrer",
+      headers:{"Content-Type":"application/json"},keepalive:true,
+      body:JSON.stringify({events:[{id:window.crypto.randomUUID(),kind:kind,attribution:a}]})}).catch(function(){});
+  }
+  function open(source) {
+    if (isOpen) return;
+    via = typeof source === "string" ? source : "api";
+    if (via === "manual" || via === "register" || via === "greeting") record("launcher");
+
     load();
     hideGreeting();
     isOpen = true;
+    visibility();
     panel.classList.add("open");
     wrap.classList.add("open-mobile");
     launcher.classList.add("is-open");
@@ -418,6 +461,7 @@
   }
   function close() {
     isOpen = false;
+    visibility();
     panel.classList.remove("open");
     wrap.classList.remove("open-mobile");
     launcher.classList.remove("is-open");
@@ -431,14 +475,14 @@
   }
   function toggle() {
     if (isOpen) close();
-    else open();
+    else open("manual");
   }
 
   launcher.addEventListener("click", toggle);
   regBtn.addEventListener("click", function (e) {
     e.stopPropagation();
     load();
-    open();
+    open("register");
   });
   // Start loading as soon as the student shows interest: the chat is ready when they click.
   ["pointerenter", "focus", "touchstart"].forEach(function (ev) {
@@ -454,6 +498,7 @@
     if (!e.data || !e.data.type) return;
     if (e.data.type === "sru-buddy:ready") {
       frameReady = true;
+      visibility();
       return;
     }
     if (e.data.type === "sru-buddy:close") {
@@ -466,6 +511,12 @@
     }
   });
 
+  // Single-page hosts can navigate with pushState without popstate or hashchange.
+  if (tracking() && window.setInterval) window.setInterval(function () {
+    if (isOpen && frameReady && location.href !== lastPage) visibility();
+  },1500);
+  window.addEventListener("popstate", visibility);
+  window.addEventListener("hashchange", visibility);
   window.addEventListener("resize", syncPanelSoon);
   window.addEventListener("orientationchange", syncPanelSoon);
   if (window.visualViewport) {
@@ -482,8 +533,14 @@
       void _e;
       greeted = false;
     }
+    if (tracking() && window.IntersectionObserver) {
+      var observer = new window.IntersectionObserver(function(entries) {
+        if (entries[0].isIntersecting && !document.hidden) { observer.disconnect(); record("seen"); }
+      });
+      observer.observe(launcher);
+    }
     if (startOpen) {
-      open();
+      open("automatic");
     } else if (greeting && !greeted) {
       setTimeout(function () {
         if (isOpen) return;
@@ -502,7 +559,7 @@
           e.stopPropagation();
           hideGreeting();
         });
-        greet.addEventListener("click", open);
+        greet.addEventListener("click", function(){open("greeting");});
         wrap.appendChild(greet);
         wrap.classList.add("has-greet");
       }, 4000);

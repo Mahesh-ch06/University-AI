@@ -159,6 +159,13 @@ async def save_conversation_state(session_id: str, conversation_id: str, state: 
     parts = [encoded[i:i + STATE_CHUNK] for i in range(0, len(encoded), STATE_CHUNK)] or [""]
     base = f"{STATE_PREFIX}{conversation_id}"
     async with async_session_factory() as db:
+        from app.config import settings
+        if settings.CRM_CLEANUP:
+            from sqlalchemy import text
+            # Take the write lock before checking the retirement marker so cleanup cannot race this save.
+            await db.execute(text("LOCK TABLE user_memories IN ROW EXCLUSIVE MODE"))
+            if await db.scalar(text("SELECT 1 FROM crm_retired WHERE conversation_id=cast(:id AS uuid)"), {"id":conversation_id}):
+                return
         rows = (await db.execute(select(UserMemory).where(
             UserMemory.session_id == session_id, UserMemory.memory_key.like(base + "%")))).scalars().all()
         existing = {row.memory_key: row for row in rows}

@@ -94,6 +94,8 @@ async function open(page: Page, width = 1280) {
 }
 
 async function openQueue(page: Page) {
+  const more = page.getByRole("button", { name: "More +", exact: true });
+  if ((page.viewportSize()?.width || 1280) <= 1024) await more.click();
   await page.getByRole("button", { name: "Follow-ups" }).filter({ visible: true }).first().click();
   await expect(page.getByRole("heading", { name: "Callback queue" })).toBeVisible();
 }

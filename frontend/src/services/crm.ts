@@ -1,0 +1,97 @@
+import { API_BASE } from "./api";
+
+export type Span = {
+  dateFrom: string;
+  dateTo: string;
+  preset?: string;
+  website?: string;
+  language?: string;
+  active?: boolean;
+};
+export type Metric = {
+  label: string;
+  opened: number;
+  clicked: number;
+  chats: number;
+  active: number;
+  leads: number;
+  messages: number;
+  replies: number;
+  conversations: number;
+  opens: number;
+  automatic: number;
+  clicks: number;
+  launcher_clicks: number;
+  seen: number;
+  live: number;
+  callbacks: number;
+  visits: number;
+};
+export type Report = {
+  tracking_since: string | null;
+  tracking: boolean;
+  start: string;
+  end: string;
+  as_of: string;
+  total: Metric;
+  series: Metric[];
+  sources: Metric[];
+  actions: Metric[];
+  funnel: Record<string, number>;
+  work: Record<string, number>;
+};
+export type Permissions = { actor: string; cleanup: boolean; private: boolean };
+export const isoDay = (offset = 0, stamp = Date.now()) =>
+  new Date(stamp + 19800000 + offset * 86400000).toISOString().slice(0, 10);
+export function period(preset = "Today"): Span {
+  const days = Number.parseInt(preset.replace(/[^0-9]/g, "")) || 1;
+  return {
+    preset,
+    dateFrom: preset === "All records" ? "" : isoDay(preset === "Yesterday" ? -1 : 1 - days),
+    dateTo: preset === "All records" ? "" : isoDay(preset === "Yesterday" ? -1 : 0),
+  };
+}
+
+export async function crm<T>(
+  key: string,
+  path: string,
+  body?: unknown,
+  method = "POST",
+  signal?: AbortSignal,
+): Promise<T> {
+  const response = await fetch(API_BASE + "/api/v1/admin/crm/" + path, {
+    method: body === undefined ? "GET" : method,
+    signal,
+    cache: "no-store",
+    headers: { "X-Admin-Key": key, "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!response.ok) {
+    const detail = (await response.json().catch(() => ({}))).detail;
+    throw new Error(
+      typeof detail === "string"
+        ? detail
+        : "Unable to complete this request. Check the date, fields and connection.",
+    );
+  }
+  return response.status === 204 ? (undefined as T) : response.json();
+}
+
+export function downloadCSV(filename: string, rows: (string | number)[][]) {
+  const data = rows
+    .map((row) =>
+      row
+        .map((value) => {
+          let s = String(value);
+          if (/^\s*[=+@-]/.test(s)) s = "'" + s;
+          return '"' + s.replaceAll('"', '""') + '"';
+        })
+        .join(","),
+    )
+    .join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\uFEFF", data], { type: "text/csv;charset=utf-8" }));
+  a.download = filename + ".csv";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}

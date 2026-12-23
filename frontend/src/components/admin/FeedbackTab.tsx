@@ -1,17 +1,30 @@
+import { crm, isoDay } from "../../services/crm";
 import { useState } from "react";
 import type { FeedbackItem } from "../../services/api";
 import { formatAdminDate, formatAdminTime } from "./adminFormat";
 
 interface FeedbackTabProps {
   feedback: FeedbackItem[];
+  adminKey: string;
+  onChat: (id: string) => void;
 }
 
 const ANSWER_PREVIEW = 220;
 
 function Thumb({ down }: { down?: boolean }) {
   return (
-    <svg className="fb-thumb" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      className="fb-thumb"
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       {down ? (
         <path d="M17 14V2M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z" />
       ) : (
@@ -37,15 +50,52 @@ function AnswerCell({ text }: { text: string }) {
   );
 }
 
-export function FeedbackTab({ feedback }: FeedbackTabProps) {
+export function FeedbackTab({ feedback, adminKey, onChat }: FeedbackTabProps) {
+  const [state, setState] = useState("All ratings");
+  const [date, setDate] = useState("");
+  const [overrides, setOverrides] = useState<Record<string, boolean>>({});
+  const [error, setError] = useState("");
+  const reviewed = (f: FeedbackItem) => overrides[f.id] ?? f.reviewed;
+  const rows = feedback.filter(
+    (f) =>
+      (!date || isoDay(0, Date.parse(f.created_at)) === date) &&
+      (state === "All ratings" ||
+        (state === "Not helpful" && f.rating === -1) ||
+        (state === "To review" && !reviewed(f)) ||
+        (state === "Reviewed" && reviewed(f))),
+  );
+  async function change(f: FeedbackItem) {
+    const done = !reviewed(f);
+    try {
+      await crm(adminKey, "reviews/" + f.id + "?done=" + done, {}, "PATCH");
+      setOverrides((v) => ({ ...v, [f.id]: done }));
+      setError("");
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
   return (
     <div className="tab-pane-container">
+      <div className="crm-flex">
+        <select value={state} aria-label="Review status" onChange={(e) => setState(e.target.value)}>
+          {["All ratings", "To review", "Not helpful", "Reviewed"].map((x) => (
+            <option key={x}>{x}</option>
+          ))}
+        </select>
+        <label>
+          Feedback date · IST <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        </label>
+        <small>Latest {feedback.length} ratings</small>
+        {error && <p role="alert">{error}</p>}
+      </div>
       <div className="admin-table-card">
         <div className="card-headline-row">
           <h3 className="card-headline">Student feedback</h3>
-          <span className="card-headline-meta">{feedback.length} {feedback.length === 1 ? "rating" : "ratings"}</span>
+          <span className="card-headline-meta">
+            {rows.length} {rows.length === 1 ? "rating" : "ratings"}
+          </span>
         </div>
-        {feedback.length === 0 ? (
+        {rows.length === 0 ? (
           <div className="admin-empty-state">
             <p>No feedback yet. Ratings students give to answers appear here.</p>
           </div>
@@ -62,14 +112,24 @@ export function FeedbackTab({ feedback }: FeedbackTabProps) {
                 </tr>
               </thead>
               <tbody>
-                {feedback.map((f) => (
+                {rows.map((f) => (
                   <tr key={f.id}>
                     <td data-label="Rating" className="fb-col-rating">
                       {f.rating === 1 ? (
-                        <span className="rating-tag rating-pos"><Thumb /> Helpful</span>
+                        <span className="rating-tag rating-pos">
+                          <Thumb /> Helpful
+                        </span>
                       ) : (
-                        <span className="rating-tag rating-neg"><Thumb down /> Not helpful</span>
+                        <span className="rating-tag rating-neg">
+                          <Thumb down /> Not helpful
+                        </span>
                       )}
+                      <button className="crm-quiet" onClick={() => change(f)}>
+                        {reviewed(f) ? "Reopen" : "Mark reviewed"}
+                      </button>
+                      <button className="crm-quiet" onClick={() => onChat(f.conversation_id)}>
+                        Open chat
+                      </button>
                     </td>
                     <td data-label="Question" className="fb-col-q">
                       {f.question || <span className="cell-muted">—</span>}
@@ -77,7 +137,9 @@ export function FeedbackTab({ feedback }: FeedbackTabProps) {
                     <td data-label="Answer" className="fb-col-a">
                       {f.answer ? <AnswerCell text={f.answer} /> : <span className="cell-muted">—</span>}
                     </td>
-                    <td data-label="Comment" className="fb-col-comment">{f.comment || <span className="cell-muted">—</span>}</td>
+                    <td data-label="Comment" className="fb-col-comment">
+                      {f.comment || <span className="cell-muted">—</span>}
+                    </td>
                     <td data-label="Date" className="col-date">
                       <time dateTime={f.created_at} className="lead-captured">
                         <span>{formatAdminDate(f.created_at)}</span>

@@ -217,6 +217,11 @@ async def test_parallel_postprocess_and_batched_commit():
     committed = []
 
     class FakeSession:
+        async def scalar(self, statement):
+            # The logger checks that cleanup hasn't removed this thread before writing the turn.
+            assert "FOR UPDATE" in str(statement)
+            return fake_conv.id
+
         def add(self, obj):
             added.append(obj)
 

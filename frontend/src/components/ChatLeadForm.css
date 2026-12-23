@@ -1,293 +1,255 @@
+/* The name and mobile-number forms: plain, official and the same in the widget and on the full page.
+   One accent (SR University blue), one focus ring, 48px controls, a visible label on every field. */
 .chat-lead-form {
+  --lead-surface: #fff;
+  --lead-line: var(--o-line-strong, #cfd3da);
+  --lead-field: #fff;
+  --lead-text: var(--o-text, #0f0f11);
+  --lead-muted: #4b5563;
+  --lead-brand: var(--o-brand, #194f90);
+  --lead-brand-dark: var(--o-brand-dark, #123c6e);
+  --lead-tint: var(--o-tint, #eff8ff);
+  --lead-error: #b42318;
+
+  box-sizing: border-box;
   width: min(100% - 32px, 520px);
   margin: 8px auto 16px;
-  padding: 16px;
-  border: 1px solid rgba(96, 165, 250, 0.3);
+  padding: 18px;
+  border: 1px solid #d7e3f2;
   border-radius: 14px;
-  background: rgba(30, 64, 175, 0.18);
-  color: var(--o-tint, #e0f2fe);
-}
-
-.chat-lead-form-heading {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin-bottom: 14px;
-}
-
-.chat-lead-form-icon {
-  font-size: 1.25rem;
-  line-height: 1;
-}
-
-.chat-lead-form h2 {
-  margin: 0;
-  font-size: 0.95rem;
-  color: var(--o-surface, #f8fafc);
-}
-
-.chat-lead-form p {
-  margin: 4px 0 0;
-  font-size: 0.76rem;
-  line-height: 1.4;
-  color: var(--o-tint-border, #bfdbfe);
+  background: var(--lead-surface);
+  color: var(--lead-text);
+  box-shadow: 0 1px 2px rgba(18, 60, 110, 0.05), 0 6px 20px rgba(18, 60, 110, 0.07);
 }
 
 .chat-lead-form form {
   display: grid;
+  gap: 12px;
+}
+
+.chat-lead-form-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.chat-lead-form-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--lead-tint);
+  color: var(--lead-brand);
+}
+
+.chat-lead-form h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: -0.005em;
+  color: var(--lead-text);
+  overflow-wrap: anywhere;
+}
+
+.chat-lead-form p {
+  margin: 2px 0 0;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--lead-muted);
+  text-wrap: pretty;
+}
+
+/* The field and its button share a line where both fit, and stack where they do not (long words, small phones). */
+.chat-lead-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
   gap: 10px;
+}
+
+.chat-lead-form-row label {
+  flex: 999 1 170px;
+  min-width: 0;
+}
+
+.chat-lead-form-row button {
+  flex: 1 0 auto;      /* its own width beside the field, the whole line under it */
+  max-width: 100%;
 }
 
 .chat-lead-form label {
   display: grid;
-  gap: 5px;
-  font-size: 0.74rem;
+  gap: 6px;
+  font-size: 0.82rem;
   font-weight: 600;
-  color: var(--o-tint, #dbeafe);
+  line-height: 1.3;
+  color: var(--lead-text);
 }
 
-.chat-lead-form input {
-  width: 100%;
+.chat-lead-form input:not([type="checkbox"]) {
   box-sizing: border-box;
-  padding: 9px 11px;
-  border: 1px solid rgba(191, 219, 254, 0.35);
-  border-radius: 8px;
-  background: rgba(15, 23, 42, 0.45);
-  color: var(--o-surface, #f8fafc);
+  width: 100%;
+  height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--lead-line);
+  border-radius: 10px;
+  background: var(--lead-field);
+  color: var(--lead-text);
   font: inherit;
+  font-size: 1rem;   /* 16px: a smaller field makes iPhones zoom the page */
+  font-weight: 500;
   outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.chat-lead-form input:not([type="checkbox"]):hover {
+  border-color: #9fb3cc;
+}
+
+.chat-lead-form input:not([type="checkbox"]):focus {
+  border-color: var(--lead-brand);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(25, 79, 144, 0.16);
+}
+
+.chat-lead-form input[aria-invalid="true"]:not([type="checkbox"]) {
+  border-color: var(--lead-error);
+}
+
+.chat-lead-form input[aria-invalid="true"]:not([type="checkbox"]):focus {
+  box-shadow: 0 0 0 3px rgba(180, 35, 24, 0.14);
+}
+
+.chat-lead-form input::placeholder {
+  color: var(--o-faint, #6b6c78);
+  font-weight: 400;
 }
 
 .chat-lead-form .chat-lead-opt-in {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: 10px;
   font-weight: 400;
-  line-height: 1.4;
+  line-height: 1.45;
+  color: var(--lead-muted);
   cursor: pointer;
 }
 
-.chat-lead-form .chat-lead-opt-in input {
+.chat-lead-opt-in input {
   flex: none;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--lead-brand);
+}
+
+.chat-lead-form .chat-lead-form-error {
   margin: 0;
-  padding: 0;
-}
-
-.chat-lead-form input:focus {
-  border-color: var(--o-action-light, #93c5fd);
-  box-shadow: 0 0 0 3px rgba(147, 197, 253, 0.18);
-}
-
-.chat-lead-form input::placeholder {
-  color: var(--o-faint, #93a4bf);
-}
-
-.chat-lead-form-error {
-  color: #fecaca !important;
+  font-weight: 500;
+  color: var(--lead-error);
 }
 
 .chat-lead-form-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  margin-top: 2px;
+  gap: 8px;
 }
 
-.chat-lead-form-actions button {
+.chat-lead-form button {
+  min-height: 48px;
   border: 0;
-  border-radius: 8px;
-  padding: 9px 14px;
-  background: var(--o-action, #2563eb);
-  color: #fff;
+  border-radius: 10px;
   font: inherit;
-  font-size: 0.78rem;
-  font-weight: 700;
+  font-size: 0.94rem;
+  font-weight: 600;
+  line-height: 1.25;
   cursor: pointer;
+  transition: background-color 0.15s;
 }
 
-.chat-lead-form-actions button:disabled {
-  opacity: 0.65;
+.chat-lead-submit-btn {
+  padding: 8px 22px;
+  background: var(--lead-brand);
+  color: #fff;
+}
+
+.chat-lead-submit-btn:hover:not(:disabled) {
+  background: var(--lead-brand-dark);
+}
+
+.chat-lead-back-btn {
+  padding: 8px 14px;
+  background: transparent;
+  color: var(--lead-brand);
+}
+
+.chat-lead-back-btn:hover:not(:disabled) {
+  background: var(--lead-tint);
+}
+
+.chat-lead-form button:focus-visible {
+  outline: 3px solid rgba(25, 79, 144, 0.45);
+  outline-offset: 2px;
+}
+
+.chat-lead-form button:disabled {
+  opacity: 0.6;
   cursor: wait;
 }
 
-.chat-lead-form-actions .chat-lead-form-skip {
-  padding-inline: 4px;
-  background: transparent;
-  color: var(--o-tint-border, #bfdbfe);
-  text-decoration: underline;
-  font-weight: 500;
-}
-
-[data-theme="light"] .chat-lead-form {
-  border-color: var(--o-line, #e2e8f0);
-  background: var(--o-surface, #f8fafc);
-  color: var(--o-text, #0f172a);
-  box-shadow: 0 4px 16px rgba(0, 50, 110, 0.08);
-}
-
-[data-theme="light"] .chat-lead-form h2 {
-  color: var(--o-text, #0a1b3a);
-  font-weight: 700;
-}
-
-[data-theme="light"] .chat-lead-form p,
-[data-theme="light"] .chat-lead-form label {
-  color: var(--o-text-2, #334155);
-}
-
-[data-theme="light"] .chat-lead-form input {
-  border: 1.5px solid var(--o-line-strong, #cbd5e1);
-  background: #ffffff;
-  color: var(--o-text, #0f172a);
-}
-
-[data-theme="light"] .chat-lead-form input:focus {
-  border-color: var(--o-brand, #0055a4);
-  box-shadow: 0 0 0 3px rgba(0, 85, 164, 0.15);
+/* The full page has its own, brighter blue for buttons. */
+html[data-layout="page"] .chat-lead-form {
+  --lead-brand: var(--page-blue);
+  --lead-brand-dark: #1147a8;
 }
 
 /* The chat around it stays light, so the dark form needs a solid background of its own. */
-[data-theme="dark"] .chat-lead-form {
+html[data-theme="dark"] .chat-lead-form {
+  --lead-surface: #13273f;
+  --lead-line: #56708f;
+  --lead-field: #0d1b2c;
+  --lead-text: #fff;
+  --lead-muted: #c7d5e6;
+  --lead-brand: #2f6fbd;
+  --lead-brand-dark: #255a9b;
+  --lead-tint: #1d3a5c;
+  --lead-error: #fecaca;
+
   border-color: #2f4a68;
-  background: #13273f;
-  color: #e6eef8;
 }
 
-[data-theme="dark"] .chat-lead-form h2 {
-  color: #fff;
-}
-
-[data-theme="dark"] .chat-lead-form p,
-[data-theme="dark"] .chat-lead-form label,
-[data-theme="dark"] .chat-lead-form .chat-lead-form-skip {
-  color: #c7d5e6 !important;
-}
-
-[data-theme="dark"] .chat-lead-form svg {
+[data-theme="dark"] .chat-lead-form-icon,
+[data-theme="dark"] .chat-lead-back-btn {
   color: #9fd0ff;
-}
-
-[data-theme="dark"] .chat-lead-form input {
-  border-color: #56708f;
-  background: #0d1b2c;
-  color: #fff;
 }
 
 [data-theme="dark"] .chat-lead-form input::placeholder {
   color: #a9bbd0;
 }
 
-.chat-lead-tagline {
-  color: var(--o-brand, #0055a4) !important;
-  font-weight: 600 !important;
-  font-size: 0.78rem !important;
-  line-height: 1.4 !important;
-  margin-top: 4px !important;
-}
-
-.chat-lead-submit-btn {
-  background: linear-gradient(135deg, var(--o-brand, #0055a4) 0%, var(--o-action, #2979e2) 100%) !important;
-  color: #ffffff !important;
-  border: none !important;
-  border-radius: 8px !important;
-  padding: 9px 18px !important;
-  font-size: 0.82rem !important;
-  font-weight: 700 !important;
-  cursor: pointer !important;
-  transition: all 0.15s ease !important;
-  box-shadow: 0 4px 12px rgba(0, 85, 164, 0.3) !important;
-}
-
-.chat-lead-submit-btn:hover:not(:disabled) {
-  background: linear-gradient(135deg, var(--o-brand-dark, #004382) 0%, var(--o-action-dark, #1c66c9) 100%) !important;
-  transform: translateY(-1px) !important;
-}
-
-.chat-lead-back-btn {
-  background: transparent !important;
-  border: none !important;
-  color: #cbd5e1 !important;
-  font-size: 0.76rem !important;
-  font-weight: 600 !important;
-  cursor: pointer !important;
-  text-decoration: underline !important;
-  padding: 6px 10px !important;
-}
-
-[data-theme="light"] .chat-lead-back-btn {
-  color: var(--o-muted, #64748b) !important;
-}
-
-[data-theme="light"] .chat-lead-back-btn:hover {
-  color: var(--o-brand, #0055a4) !important;
-}
-
-[data-theme="light"] .chat-lead-form-error {
-  color: #dc2626 !important;
-}
-
 @media (max-width: 480px) {
   .chat-lead-form {
     width: calc(100% - 20px);
-    padding: 14px;
+    padding: 16px;
   }
 }
 
-/* The name question stands where the message box was, so it is in view under an answer of any length. */
+/* The name question stands where the message box was, in the same column, so it is in view under an answer of any length. */
 .chat-lead-form.chat-lead-name {
-  box-sizing: border-box;
-  width: min(100%, 620px);
-  margin: 0 auto 4px;
-  padding: 8px 10px;
+  width: 100%;
+  margin: 0;
   max-height: 43dvh;
   overflow-y: auto;
 }
 
-.chat-lead-name form {
-  grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
-  align-items: center;
-  gap: 6px 8px;
-}
-
-.chat-lead-name .chat-lead-form-heading {
-  grid-column: 1 / -1;
-  margin: 0;
-  align-items: center;
-  gap: 6px;
-}
-
-.chat-lead-name h2 {
-  font-size: 0.85rem;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
-
-.chat-lead-name .chat-lead-form-actions {
-  display: contents;
-}
-
-.chat-lead-name .chat-lead-form-heading p {
-  margin: 0;
-  font-size: 0.8rem;
-  line-height: 1.35;
-}
-
-.chat-lead-name .chat-lead-submit-btn {
-  grid-area: 2 / 2;
-  padding-inline: 10px !important;
-  min-height: 44px;
-  max-width: 36vw;
-  overflow-wrap: anywhere;
-}
-
-.chat-lead-name input {
-  min-width: 0;
-  font-size: 16px;
-  font-weight: 400;
-}
-
-.chat-lead-name .chat-lead-form-error {
-  grid-column: 1 / -1;
+/* In the widget the white footer is the panel already: a second box inside it only adds lines. */
+.sru-widget-footer .chat-lead-form.chat-lead-name {
+  padding: 6px 4px 8px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }

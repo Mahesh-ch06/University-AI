@@ -9,11 +9,11 @@ import {
   fetchAdminFeedback,
   fetchAdminConversations,
   fetchAdminConversationDetail,
-  deleteAdminConversation,
+
   promoteExemplar,
   downloadAllConversations,
   fetchAdminLeads,
-  fetchAdminLeadStats,
+
   updateLeadStatus,
   exportAdminLeads,
   DEFAULT_LEAD_HOSTEL_FILTERS,
@@ -24,7 +24,7 @@ import {
   type AdminConversationDetail,
   type AdminMessageDetail,
   type ProspectiveLeadItem,
-  type LeadStats,
+
   type LeadHostelFilters,
 } from "../services/api";
 import MarkdownContent from "../components/MarkdownContent";
@@ -40,6 +40,10 @@ import "../components/admin/AdminShell.css";
 import "./AdminMobile.css";
 import "./AdminPage.css";
 import "./AdminChats.css";
+import { Admissions, Dates, type Navigate } from "../components/admin/Admissions";
+import { DataControls, ExportDialog } from "../components/admin/DataControls";
+import { crm, isoDay, period, type Span, type Permissions } from "../services/crm";
+import "../components/admin/Admissions.css";
 import { safeSession } from "../utils/safeStorage";
 
 interface Props {
@@ -55,12 +59,12 @@ function initials(name?: string | null): string {
 function chatWhen(iso: string): string {
   const d = new Date(iso);
   const now = new Date();
-  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const day = (x:Date)=>Date.parse(isoDay(0,x.getTime()));
   const diff = Math.round((day(now) - day(d)) / 86400000);
-  if (diff === 0) return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  if (diff === 0) return d.toLocaleTimeString("en-IN", {timeZone:"Asia/Kolkata", hour: "numeric", minute: "2-digit" });
   if (diff === 1) return "Yesterday";
-  if (diff < 7) return d.toLocaleDateString([], { weekday: "short" });
-  return d.toLocaleDateString([], { day: "numeric", month: "short" });
+  if (diff < 7) return d.toLocaleDateString("en-IN", {timeZone:"Asia/Kolkata", weekday: "short" });
+  return d.toLocaleDateString("en-IN", {timeZone:"Asia/Kolkata", day: "numeric", month: "short" });
 }
 function prettyPhone(p?: string | null): string {
   const d = (p || "").replace(/\D/g, "").slice(-10);
@@ -159,33 +163,20 @@ function NavIcon({ d }: { d: string }) {
 }
 
 
-/** The phone tab strip fades at an edge only while more tabs are hidden past it, so it reads as scrollable. */
-function markTabEdges(nav: HTMLElement) {
-  const max = nav.scrollWidth - nav.clientWidth;
-  nav.dataset.moreLeft = String(nav.scrollLeft > 4);
-  nav.dataset.moreRight = String(max - nav.scrollLeft > 4);
-}
-
 export default function AdminPage({ onBackToChat }: Props) {
   const [adminKey, setAdminKey] = useState<string>(
     () => safeSession.getItem("university_ai_admin_key") || ""
   );
-  const [activeTab, setActiveTab] = useState<"leads" | "follow-ups" | "chats" | "overview" | "documents" | "feedback" | "agent" | "media">("leads");
-  // Phones and tablets: centre the open section in the tab strip once, when it changes. Scrolling it only to the
-  // nearest edge left its end under the strip's edge fade, and doing it on every render undid the admin's own scrolling.
-  const mobileTabsRef = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    const nav = mobileTabsRef.current;
-    if (!nav) return;
-    const active = nav.querySelector<HTMLElement>(".admin-tab-btn.active");
-    if (active && nav.scrollWidth > nav.clientWidth) {
-      const n = nav.getBoundingClientRect();
-      const a = active.getBoundingClientRect();
-      nav.scrollLeft += a.left + a.width / 2 - (n.left + n.width / 2);
-    }
-    markTabEdges(nav);
-  }, [activeTab, adminKey]);
-
+  const [activeTab, setActiveTab] = useState<"leads" | "follow-ups" | "chats" | "overview" | "documents" | "feedback" | "agent" | "media" | "sources" | "cleanup">("overview");
+  const [chatRange,setChatRange]=useState<Span>(()=>period());
+  const [target,setTarget]=useState("");
+  const [exporting,setExporting]=useState<"students"|"chats"|null>(null);
+  const [permissions,setPermissions]=useState<Permissions>({actor:"Staff",private:false,cleanup:false});
+  const [more,setMore]=useState(false);
+  const [todayQueue,setTodayQueue]=useState(false);
+  const chatSequence=useRef(0);
+  const leadSequence=useRef(0);
+  const detailSequence=useRef(0);
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
   const [feedback, setFeedback] = useState<FeedbackItem[]>([]);
@@ -211,12 +202,12 @@ export default function AdminPage({ onBackToChat }: Props) {
   // Leads State
   const [leads, setLeads] = useState<ProspectiveLeadItem[]>([]);
   const [leadsTotal, setLeadsTotal] = useState<number>(0);
-  const [leadStats, setLeadStats] = useState<LeadStats | null>(null);
+
   const [leadSearch, setLeadSearch] = useState<string>("");
   const [leadProgramFilter, setLeadProgramFilter] = useState<string>("all");
   const [leadSourceFilter, setLeadSourceFilter] = useState<string>("all");
   const [leadStatusFilter, setLeadStatusFilter] = useState<string>("all");
-  const [leadHostelFilters, setLeadHostelFilters] = useState<LeadHostelFilters>(DEFAULT_LEAD_HOSTEL_FILTERS);
+  const [leadHostelFilters, setLeadHostelFilters] = useState<LeadHostelFilters>(()=>({...DEFAULT_LEAD_HOSTEL_FILTERS,...period()}));
   const [leadsRefreshedAt, setLeadsRefreshedAt] = useState<number>(0);
   const [leadPage, setLeadPage] = useState<number>(1);
   const [leadPageSize] = useState<number>(50);
@@ -224,11 +215,7 @@ export default function AdminPage({ onBackToChat }: Props) {
   const [updatingLeadId, setUpdatingLeadId] = useState<string | null>(null);
 
   const matchedLead = selectedConvDetail
-    ? leads.find(
-        (l) =>
-          l.conversation_id === selectedConvDetail.id ||
-          (l.phone && selectedConvDetail.title?.includes(l.phone.replace(/\D/g, "").slice(-6)))
-      )
+    ? leads.find(l=>l.conversation_id===selectedConvDetail.id)
     : null;
 
   const filteredMessages = selectedConvDetail
@@ -254,53 +241,55 @@ export default function AdminPage({ onBackToChat }: Props) {
 
   const detailScrollRef = useRef<HTMLDivElement>(null);
 
-  const loadData = useCallback(async (key: string) => {
+  const loadSequence=useRef(0);
+  const loadData = useCallback(async (key:string, tab:string="documents")=>{
+    const seq=++loadSequence.current;
     setIsLoading(true);
-    setError(null);
     try {
-      const [statsData, docsData, feedbackData, convsData, leadStatsData, leadsData] = await Promise.all([
-        fetchAdminStats(key),
-        fetchAdminDocuments(key),
-        fetchAdminFeedback(key),
-        fetchAdminConversations(key, { page: 1, pageSize: 50 }),
-        fetchAdminLeadStats(key).catch(() => null),
-        fetchAdminLeads(key, { page: 1, pageSize: 50 }).catch(() => ({ total: 0, items: [] })),
-      ]);
-      setStats(statsData);
-      setDocuments(docsData.documents);
-      setFeedback(feedbackData.items);
-      setConversations(convsData.conversations);
-      setConversationsTotal(convsData.total);
-      if (leadStatsData) setLeadStats(leadStatsData);
-      if (leadsData) {
-        setLeads(leadsData.items || (leadsData as any).leads || []);
-        setLeadsTotal(leadsData.total);
+      if(tab==="feedback"){
+        const result=await fetchAdminFeedback(key);
+        if(seq===loadSequence.current)setFeedback(result.items);
       }
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to load admin data");
-      setAdminKey("");
-      safeSession.removeItem("university_ai_admin_key");
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+      if(tab==="documents"){
+        const [docs,summary]=await Promise.all([fetchAdminDocuments(key),fetchAdminStats(key)]);
+        if(seq===loadSequence.current){setDocuments(docs.documents);setStats(summary)}
+      }
+    }catch(err){if(seq===loadSequence.current)setActionNotice({type:"error",text:(err as Error).message})}
+    finally{if(seq===loadSequence.current)setIsLoading(false)}
+  },[]);
+  useEffect(()=>{
+    if(!adminKey||(activeTab!=="documents"&&activeTab!=="feedback"))return;
+    const timer=window.setTimeout(()=>void loadData(adminKey,activeTab),0);
+    return ()=>clearTimeout(timer);
+  },[activeTab,adminKey,loadData]);
+  useEffect(()=>{
+    const timer=setInterval(()=>{
+      const shift=<T extends Span,>(r:T)=>r.preset&&["Today","Yesterday","Last 7 days","Last 30 days"].includes(r.preset)
+        &&r.dateTo!==period(r.preset).dateTo?{...r,...period(r.preset)}:r;
+      setChatRange(r=>r.active?{...shift(r)}:shift(r));
+      setLeadHostelFilters(shift);
+    },30000);
+    return ()=>clearInterval(timer)
+  },[]);
 
   const loadConversationsOnly = useCallback(
     async (key: string, page: number, size: number, search: string, filter: string) => {
+      const seq=++chatSequence.current;
       try {
         const res = await fetchAdminConversations(key, {
-          page,
+          page, range:chatRange,
           pageSize: size,
           search: search.trim() || undefined,
           feedbackFilter: filter === "all" ? undefined : filter,
         });
+        if (seq!==chatSequence.current)return;
         setConversations(res.conversations);
         setConversationsTotal(res.total);
       } catch (err: unknown) {
-        console.error("Failed to reload conversations:", err);
+        if(seq===chatSequence.current)setActionNotice({type:"error",text:(err as Error).message});
       }
     },
-    []
+    [chatRange]
   );
 
   const loadLeadsOnly = useCallback(
@@ -315,8 +304,8 @@ export default function AdminPage({ onBackToChat }: Props) {
       hostel: LeadHostelFilters = DEFAULT_LEAD_HOSTEL_FILTERS
     ) => {
       try {
-        const [leadsRes, statsRes] = await Promise.all([
-          fetchAdminLeads(key, {
+        const seq=++leadSequence.current;
+        const leadsRes = await fetchAdminLeads(key, {
             page,
             pageSize: size,
             search: search.trim() || undefined,
@@ -324,15 +313,14 @@ export default function AdminPage({ onBackToChat }: Props) {
             source: source === "all" ? undefined : source,
             status: status === "all" ? undefined : status,
             hostel,
-          }),
-          fetchAdminLeadStats(key).catch(() => null),
-        ]);
+          });
+        if(seq!==leadSequence.current)return;
         setLeads(leadsRes.items || (leadsRes as any).leads || []);
         setLeadsTotal(leadsRes.total);
-        if (statsRes) setLeadStats(statsRes);
+
         setLeadsRefreshedAt(Date.now());
       } catch (err: unknown) {
-        console.error("Failed to reload leads:", err);
+        setActionNotice({type:"error",text:(err as Error).message});
       }
     },
     []
@@ -340,6 +328,8 @@ export default function AdminPage({ onBackToChat }: Props) {
 
   const handleSelectConversation = useCallback(
     async (convId: string) => {
+      const seq=++detailSequence.current;
+      setSelectedConvDetail(null);
       setSelectedConvId(convId);
       setIsLoadingDetail(true);
       setActionNotice(null);
@@ -351,6 +341,7 @@ export default function AdminPage({ onBackToChat }: Props) {
       } catch {}
       try {
         const detail = await fetchAdminConversationDetail(adminKey, convId);
+        if(seq!==detailSequence.current)return;
         setSelectedConvDetail(detail);
         setTimeout(() => {
           if (detailScrollRef.current) {
@@ -360,7 +351,7 @@ export default function AdminPage({ onBackToChat }: Props) {
       } catch (err: unknown) {
         alert(err instanceof Error ? err.message : "Failed to load conversation details");
       } finally {
-        setIsLoadingDetail(false);
+        if(seq===detailSequence.current)setIsLoadingDetail(false);
       }
     },
     [adminKey]
@@ -370,15 +361,16 @@ export default function AdminPage({ onBackToChat }: Props) {
     if (adminKey) {
       // Cancel the initial fetch on a quick sign-out or a Strict Mode remount.
       const timer = window.setTimeout(() => {
-        loadData(adminKey);
+        crm<Permissions>(adminKey,"permissions").then(setPermissions).catch(()=>setActionNotice({type:"error",text:"Unable to check permissions. Check the server and sign in again."}));
         try {
           const params = new URLSearchParams(window.location.search);
           const tabParam = params.get("tab") as any;
-          if (tabParam && ["leads", "follow-ups", "chats", "overview", "documents", "feedback", "agent", "media"].includes(tabParam)) {
+          if (tabParam && ["leads", "follow-ups", "chats", "overview", "documents", "feedback", "agent", "media", "sources","cleanup"].includes(tabParam)) {
             setActiveTab(tabParam);
           }
           const cidParam = params.get("cid") || params.get("chat_id") || params.get("conv_id");
           if (cidParam) {
+            setActiveTab("chats");
             setSelectedConvId(cidParam);
             handleSelectConversation(cidParam);
           }
@@ -432,13 +424,13 @@ export default function AdminPage({ onBackToChat }: Props) {
     if (!adminKey) return;
     setUpdatingLeadId(leadId);
     try {
-      const updated = await updateLeadStatus(adminKey, leadId, newStatus);
+      const updated = await updateLeadStatus(adminKey, leadId, newStatus,leads.find(l=>l.id===leadId)?.status);
       setLeads((prev) => prev.map((l) => (l.id === leadId ? updated : l)));
       setActionNotice({
         text: `Status updated to "${newStatus}" for ${updated.name}`,
         type: "success",
       });
-      fetchAdminLeadStats(adminKey).then((s) => setLeadStats(s)).catch(() => {});
+      setLeadHostelFilters(f=>({...f}));
     } catch (err: any) {
       setActionNotice({
         text: err.message || "Failed to update lead status",
@@ -449,11 +441,11 @@ export default function AdminPage({ onBackToChat }: Props) {
     }
   };
 
-  const handleExportLeads = async () => {
+  const handleExportLeads = async (masked:boolean) => {
     if (!adminKey || isExportingLeads) return;
     setIsExportingLeads(true);
     try {
-      await exportAdminLeads(adminKey, {
+      await exportAdminLeads(adminKey, { masked,
         search: leadSearch.trim() || undefined,
         program: leadProgramFilter,
         source: leadSourceFilter,
@@ -464,13 +456,21 @@ export default function AdminPage({ onBackToChat }: Props) {
     } catch (err: any) {
       setActionNotice({ text: err.message || "Failed to export leads", type: "error" });
     } finally {
-      setIsExportingLeads(false);
+      setIsExportingLeads(false);setExporting(null);
     }
   };
 
   const handleLogout = () => {
     safeSession.removeItem("university_ai_admin_key");
+    safeSession.removeItem("sru_admission_view");
+    safeSession.removeItem("sru_admin_followup_filters");
     setAdminKey("");
+    ++leadSequence.current; ++chatSequence.current; ++detailSequence.current; ++loadSequence.current;
+    setIsLoading(false);setLeadSearch("");setChatSearch("");setTranscriptFilterText("");
+    setLeadHostelFilters({...DEFAULT_LEAD_HOSTEL_FILTERS,...period()});setChatRange(period());
+    setLeads([]);setFeedback([]);setTarget("");setExporting(null);
+    setPermissions({actor:"Staff",cleanup:false,private:false});
+    setSelectedConvId(null);setActiveTab("overview");setActionNotice(null);
     setStats(null);
     setDocuments([]);
     setConversations([]);
@@ -569,31 +569,18 @@ export default function AdminPage({ onBackToChat }: Props) {
     }, 3000);
   };
 
-  const handleDeleteConversation = async (convId: string) => {
-    if (!confirm("Are you sure you want to delete this conversation log?")) return;
-    try {
-      await deleteAdminConversation(adminKey, convId);
-      if (selectedConvId === convId) {
-        setSelectedConvId(null);
-        setSelectedConvDetail(null);
-      }
-      setActionNotice({ text: "Conversation deleted successfully.", type: "success" });
-      loadConversationsOnly(adminKey, currentPage, pageSize, chatSearch, feedbackFilter);
-    } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Failed to delete conversation");
-    }
-  };
+  const handleDeleteConversation = (id:string) => {navigate("cleanup");setTarget(id)};
 
-  const handleExportAllMarkdown = async () => {
+  const exportChats = async (format:"csv"|"json"|"markdown",masked:boolean) => {
     setIsExportingAll(true);
     setActionNotice(null);
     try {
-      await downloadAllConversations(adminKey, "markdown", {
+      await downloadAllConversations(adminKey, format, {masked,range:chatRange,
         search: chatSearch,
         feedbackFilter,
       });
       setActionNotice({
-        text: `Complete dataset downloaded in Markdown (.md)! Ready for AI model training / evaluation.`,
+        text: `Filtered conversations downloaded.`,
         type: "success",
       });
     } catch (err: unknown) {
@@ -602,18 +589,14 @@ export default function AdminPage({ onBackToChat }: Props) {
         type: "error",
       });
     } finally {
-      setIsExportingAll(false);
+      setIsExportingAll(false);setExporting(null);
     }
   };
 
-  const handleExportSingleJson = (conv: AdminConversationDetail) => {
-    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(conv, null, 2));
-    const downloadAnchor = document.createElement("a");
-    downloadAnchor.setAttribute("href", dataStr);
-    downloadAnchor.setAttribute("download", `chat-${conv.id.slice(0, 8)}-${Date.now()}.json`);
-    document.body.appendChild(downloadAnchor);
-    downloadAnchor.click();
-    downloadAnchor.remove();
+  const handleExportSingleJson = async (conv: AdminConversationDetail) => {
+    if(!permissions.private || !confirm("Download this whole conversation including private message text?")) return;
+    try{await downloadAllConversations(adminKey,"json",{masked:false,conversationId:conv.id})}
+    catch(error){setActionNotice({type:"error",text:(error as Error).message})}
   };
 
   const handlePrintPdf = () => {
@@ -657,54 +640,31 @@ export default function AdminPage({ onBackToChat }: Props) {
     }
   };
 
-  /**
-   * Always handles viewing a student's chat:
-   * 1. If lead.conversation_id is present, opens directly.
-   * 2. If missing, attempts matching existing conversations by phone or name.
-   * 3. If not yet loaded, searches conversations via API by phone/name and selects the first match.
-   */
-  const handleViewLeadChat = async (lead: ProspectiveLeadItem) => {
-    setActiveTab("chats");
-    if (lead.conversation_id) {
-      setSelectedConvId(lead.conversation_id);
-      handleSelectConversation(lead.conversation_id);
-      return;
+  const go:Navigate=(tab,opts={})=>{
+    if(tab==="leads"){
+      setLeadHostelFilters({...DEFAULT_LEAD_HOSTEL_FILTERS,...(opts.queue?period("All records"):opts.span||period()),
+        website:opts.website,owner:opts.owner,queue:opts.queue});
+      setLeadSearch("");setLeadPage(1);setLeadSourceFilter("all");setLeadStatusFilter(opts.owner?"new":"all");setLeadProgramFilter("all");
     }
-
-    const cleanPhone = lead.phone ? lead.phone.replace(/\D/g, "").slice(-10) : "";
-    const matchedConv = conversations.find(
-      (c) =>
-        (cleanPhone && (c.title?.includes(cleanPhone) || c.last_message_preview?.includes(cleanPhone))) ||
-        (lead.name && c.title?.toLowerCase().includes(lead.name.toLowerCase()))
-    );
-
-    if (matchedConv) {
-      setSelectedConvId(matchedConv.id);
-      handleSelectConversation(matchedConv.id);
-      return;
+    if(tab==="chats"){
+      setChatRange({...opts.span||period(),website:opts.website,active:opts.active});
+      setSelectedConvId(null);setSelectedConvDetail(null);setCurrentPage(1);setFeedbackFilter("all");setChatSearch("");
     }
-
-    // Fallback: search by phone or name
-    const searchTerm = cleanPhone || lead.name;
-    setChatSearch(searchTerm);
-    setCurrentPage(1);
-
-    try {
-      const res = await fetchAdminConversations(adminKey, {
-        page: 1,
-        pageSize,
-        search: searchTerm,
-      });
-      if (res.conversations.length > 0) {
-        setConversations(res.conversations);
-        setConversationsTotal(res.total);
-        setSelectedConvId(res.conversations[0].id);
-        handleSelectConversation(res.conversations[0].id);
-      }
-    } catch (e) {
-      console.error("Auto search on lead click failed:", e);
-    }
+    navigate(tab);
+    if(tab==="follow-ups")setTodayQueue(true);
   };
+  const handleViewLeadChat = (lead:ProspectiveLeadItem)=>{
+    if(!lead.conversation_id)return;
+    go("chats",{span:period("All records")});
+    void handleSelectConversation(lead.conversation_id);
+  };
+  function navigate(tab:typeof activeTab){
+    setMore(false);setTarget("");setActiveTab(tab);setTodayQueue(false);setActionNotice(null);
+    const url=new URL(window.location.href);
+    ["cid","chat_id","conv_id"].forEach(k=>url.searchParams.delete(k));
+    url.searchParams.set("tab",tab);
+    history.replaceState(null,"",url.toString());
+  }
 
   const totalPages = Math.max(1, Math.ceil(conversationsTotal / pageSize));
 
@@ -724,14 +684,16 @@ export default function AdminPage({ onBackToChat }: Props) {
   }
 
   const NAV: { key: typeof activeTab; label: string; icon: React.ReactNode; count?: number }[] = [
-    { key: "leads", label: "Leads", icon: <NavIcon d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />, count: leadStats?.total_leads ?? leadsTotal },
+    { key: "overview", label: "Today", icon: <NavIcon d="M3 3v18h18M7 16l4-4 3 3 5-6" /> },
+    { key: "leads", label: "Students", icon: <NavIcon d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /> },
+    { key: "chats", label: "Student chats", icon: <NavIcon d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /> },
     { key: "follow-ups", label: "Follow-ups", icon: <NavIcon d="M8 5h12v16H4V5h4M8 3h8v4H8zM8 14l3 3 5-6" /> },
-    { key: "chats", label: "Student chats", icon: <NavIcon d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />, count: conversationsTotal || conversations.length },
-    { key: "overview", label: "Overview", icon: <NavIcon d="M3 3v18h18M7 16l4-4 3 3 5-6" /> },
-    { key: "agent", label: "Agent & counsellors", icon: <NavIcon d="M12 2a3 3 0 0 0-3 3v1H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-2V5a3 3 0 0 0-3-3zM9 13h.01M15 13h.01M9 17h6" /> },
+    { key:"sources",label:"Sources & reports",icon:<NavIcon d="M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20z M2 12h20M12 2q-9 10 0 20 9-10 0-20"/> },
+    { key: "documents", label: "Knowledge base", icon: <NavIcon d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5v15zM20 22H6.5A2.5 2.5 0 0 1 4 19.5" /> },
+    { key: "feedback", label: "Feedback", icon: <NavIcon d="M14 9V5a3 3 0 0 0-6 0v4M5 9h14l-1 12H6L5 9z" /> },
     { key: "media", label: "Campus media", icon: <NavIcon d="M23 7l-7 5 7 5V7zM1 5h15v14H1z" /> },
-    { key: "documents", label: "Knowledge base", icon: <NavIcon d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5v15zM20 22H6.5A2.5 2.5 0 0 1 4 19.5" />, count: documents.length },
-    { key: "feedback", label: "Feedback", icon: <NavIcon d="M14 9V5a3 3 0 0 0-6 0v4M5 9h14l-1 12H6L5 9z" />, count: feedback.length },
+    { key: "agent", label: "Agent & counsellors", icon: <NavIcon d="M12 2a3 3 0 0 0-3 3v1H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-2V5a3 3 0 0 0-3-3zM9 13h.01M15 13h.01M9 17h6" /> },
+    { key:"cleanup",label:"Data controls",icon:<NavIcon d="M12 2 3 6v6q0 6 9 10 9-4 9-10V6Z M8 12l3 3 5-6"/> },
   ];
   const activeLabel = NAV.find((n) => n.key === activeTab)?.label || "Dashboard";
 
@@ -742,21 +704,26 @@ export default function AdminPage({ onBackToChat }: Props) {
           <img src="/sru-logo.png" alt="SR University" />
           <div>
             <div className="adm-side-name">SRU Buddy</div>
-            <div className="adm-side-sub">Admissions console</div>
+            <div className="adm-side-sub">Admissions CRM</div>
           </div>
         </div>
         <nav className="adm-side-nav">
           {NAV.map((n) => (
+            <React.Fragment key={n.key}>
+            {["overview","sources","documents"].includes(n.key)&&<span className="crm-nav-title">
+              {n.key==="overview"?"Admissions":n.key==="sources"?"Insights":"Management"}
+            </span>}
             <button key={n.key} type="button" className={`adm-side-link ${activeTab === n.key ? "active" : ""}`}
-                    aria-current={activeTab === n.key ? "page" : undefined} onClick={() => setActiveTab(n.key)}>
+                    aria-current={activeTab === n.key ? "page" : undefined} onClick={() => navigate(n.key)}>
               <span className="adm-side-icon">{n.icon}</span>
               <span className="adm-side-label">{n.label}</span>
               {typeof n.count === "number" && n.count > 0 && <span className="adm-side-count">{n.count}</span>}
             </button>
+            </React.Fragment>
           ))}
         </nav>
         <div className="adm-side-foot">
-          <span className="adm-live"><span className="adm-live-dot" /> Live</span>
+          <span className="adm-live">{permissions.actor}</span>
           <button type="button" className="adm-side-signout" onClick={handleLogout}>Sign out</button>
         </div>
       </aside>
@@ -768,27 +735,18 @@ export default function AdminPage({ onBackToChat }: Props) {
           <h1 className="adm-top-title">{activeLabel}</h1>
         </div>
         <div className="admin-header-actions">
-          <span className="adm-live adm-live--top"><span className="adm-live-dot" /> Live</span>
-          <button className="admin-btn-secondary adm-top-btn" onClick={onBackToChat}>
+          <button aria-label="Open student chat" className="admin-btn-secondary adm-top-btn" onClick={onBackToChat}>
             <NavIcon d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /> <span>Open student chat</span>
           </button>
           <button className="admin-btn-secondary adm-top-btn adm-top-signout" onClick={handleLogout}>Sign out</button>
         </div>
       </header>
 
-      {/* Phones and tablets: one scrollable row of sections (the sidebar is hidden there) */}
-      <nav className="admin-nav-bar adm-mobile-tabs" aria-label="Dashboard sections" onScroll={(e) => markTabEdges(e.currentTarget)} ref={mobileTabsRef}>
-        <div className="admin-tabs-list">
-          {NAV.map((n) => (
-            <button key={n.key} type="button" className={`admin-tab-btn ${activeTab === n.key ? "active" : ""}`}
-              aria-current={activeTab === n.key ? "page" : undefined} onClick={() => setActiveTab(n.key)}>
-              <span className="adm-tab-icon">{n.icon}</span> {n.label}
-              {typeof n.count === "number" && n.count > 0 && <span className="tab-counter">{n.count}</span>}
-            </button>
-          ))}
-        </div>
+      <nav className="crm-mobile" aria-label="Mobile navigation">
+        {NAV.slice(0,3).map(n=><button type="button" key={n.key} aria-current={activeTab===n.key?"page":undefined} onClick={()=>navigate(n.key)}>{n.icon}{n.key==="chats"?"Chats":n.label}</button>)}
+        <button type="button" aria-expanded={more} onClick={()=>setMore(!more)}>More {more?"−":"+"}</button>
+        {more&&<div>{NAV.slice(3).map(n=><button key={n.key} onClick={()=>navigate(n.key)}>{n.icon}{n.label}</button>)}</div>}
       </nav>
-
       {/* Students waiting to talk to a counsellor (v4.12.0): rings on every tab */}
       {adminKey && activeTab !== "agent" && (
         <LiveRequestBanner adminKey={adminKey} onOpen={() => setActiveTab("agent")} />
@@ -796,17 +754,20 @@ export default function AdminPage({ onBackToChat }: Props) {
 
       {/* Action Notification Toast */}
       {actionNotice && (
-        <div className={`admin-toast toast-${actionNotice.type}`}>
+        <div role="status" className={`admin-toast toast-${actionNotice.type}`}>
           <span>{actionNotice.text}</span>
-          <button className="toast-close-btn" onClick={() => setActionNotice(null)}>
+          <button aria-label="Dismiss notice" className="toast-close-btn" onClick={() => setActionNotice(null)}>
             ✕
           </button>
         </div>
       )}
 
-      {/* Main Scrollable Content */}
-      <main className="admin-main-scroll">
-        {isLoading ? (
+      {exporting&&<ExportDialog kind={exporting} total={exporting==="students"?leadsTotal:conversationsTotal}
+        period={(()=>{const r=exporting==="students"?leadHostelFilters:chatRange;return exporting==="chats"&&chatRange.active?"Active in last 5 minutes":r.dateFrom?r.dateFrom+" – "+r.dateTo:"All records"})()}
+        privateAccess={permissions.private} busy={isExportingAll||isExportingLeads} close={()=>setExporting(null)}
+        download={(fmt,masked)=>exporting==="students"?handleExportLeads(masked):exportChats(fmt,masked)}/>}
+      <main key={activeTab} className="admin-main-scroll">
+        {isLoading && (activeTab==="feedback"||activeTab==="documents") ? (
           <div className="admin-loading-state">
             <div className="admin-spinner"></div>
             <p>Loading dashboard data...</p>
@@ -816,13 +777,14 @@ export default function AdminPage({ onBackToChat }: Props) {
             {/* =========================================================================
                 TAB 1: PROSPECTIVE LEADS & ADMISSIONS CONVERSION
                 ========================================================================= */}
-            {activeTab === "follow-ups" && <FollowUps adminKey={adminKey} />}
+            {activeTab === "follow-ups" && <FollowUps adminKey={adminKey} actor={permissions.actor} initialToday={todayQueue}/>}
             {activeTab === "leads" && (
               <LeadsTab
                 adminKey={adminKey}
                 leads={leads}
                 leadsTotal={leadsTotal}
-                leadStats={leadStats}
+                actor={permissions.actor}
+                go={go}
                 leadSearch={leadSearch}
                 setLeadSearch={setLeadSearch}
                 leadProgramFilter={leadProgramFilter}
@@ -852,7 +814,7 @@ export default function AdminPage({ onBackToChat }: Props) {
                     leadHostelFilters
                   )
                 }
-                onExportLeads={handleExportLeads}
+                onExportLeads={()=>setExporting("students")}
                 onUpdateLeadStatus={handleUpdateLeadStatus}
                 onViewLeadChat={handleViewLeadChat}
                 onOpenLiveStudentChat={handleOpenLiveStudentChat}
@@ -864,7 +826,15 @@ export default function AdminPage({ onBackToChat }: Props) {
                 ========================================================================= */}
             {activeTab === "chats" && (
               <div className="tab-pane-container chats-pane">
-                {/* Search & Export Toolbar */}
+                <div className="crm-line crm-wrap">
+                  <Dates value={chatRange} onChange={r=>{setChatRange({...chatRange,...r,active:false});setCurrentPage(1);setSelectedConvId(null)}}/>
+                  <div className="crm-flex"><input type="search" aria-label="Filter chats by website" placeholder="Website" value={chatRange.website||""}
+                    onChange={e=>{setChatRange({...chatRange,website:e.target.value});setCurrentPage(1)}}/>
+                    <input type="search" aria-label="Preferred language code" placeholder="Language code" value={chatRange.language||""}
+                    onChange={e=>{setChatRange({...chatRange,language:e.target.value});setCurrentPage(1)}}/>
+                    <button className="crm-quiet" aria-pressed={!!chatRange.active} onClick={()=>{setChatRange({...period(),active:!chatRange.active});setCurrentPage(1)}}>Active · 5 min</button>
+                  </div>
+                </div>
                 <div className="admin-toolbar-card">
                   <div className="toolbar-filters">
                     <div className="admin-search-wrap">
@@ -944,10 +914,10 @@ export default function AdminPage({ onBackToChat }: Props) {
                     <button
                       className="admin-btn-primary"
                       disabled={isExportingAll || conversationsTotal === 0}
-                      onClick={handleExportAllMarkdown}
-                      title="Download ALL conversations in Markdown (.md) to train or evaluate the AI model"
+                      onClick={()=>setExporting("chats")}
+                      title="Export the filtered messages"
                     >
-                      {isExportingAll ? "Preparing…" : "Export all chats"}
+                      {isExportingAll ? "Preparing…" : "Export chats"}
                     </button>
                   </div>
                 </div>
@@ -1000,6 +970,7 @@ export default function AdminPage({ onBackToChat }: Props) {
                                   <span className="cv-preview">{plainPreview(c.last_message_preview)}</span>
                                 )}
                                 <span className="cv-tags">
+                                  {c.website&&<span className="cv-tag">{c.website}</span>}
                                   {c.student?.program && <span className="cv-tag">{c.student.program}</span>}
                                   {c.student?.marks && <span className="cv-tag">{c.student.marks}</span>}
                                   {c.student?.request && <span className="cv-tag is-req">{requestLabel(c.student.request)}</span>}
@@ -1064,14 +1035,16 @@ export default function AdminPage({ onBackToChat }: Props) {
                       </div>
                     ) : selectedConvDetail ? (
                       <div className="transcript-box">
-                            <button type="button" className="admin-mobile-back" onClick={() => setSelectedConvId(null)}>
+                            <button type="button" className="admin-mobile-back" onClick={() => {setSelectedConvId(null);navigate("chats")}}>
                               ← All chats
                             </button>
                             {/* Header: who the student is, then the actions (v4.15.1) */}
                             {(() => {
                               const st = selectedConvDetail.student || null;
                               const name = st?.name || matchedLead?.name || "";
-                              const phone = (st?.phone || matchedLead?.phone || "").replace(/\D/g, "").slice(-10);
+                              const digits = (st?.phone||"").replace(/\D/g,"");
+                              const dial=digits.length===10&&!st?.phone?.startsWith("+")?"91"+digits:digits;
+                              const source=selectedConvDetail.messages.findLast(m=>m.role==="user"&&m.metadata?.origin)?.metadata?.origin;
                               const program = st?.program || matchedLead?.program_interest || "";
                               const marks = st?.marks || matchedLead?.score || "";
                               return (
@@ -1083,13 +1056,15 @@ export default function AdminPage({ onBackToChat }: Props) {
                                         {name || "Student (name not given)"}
                                         {st?.is_parent && <span className="cv-tag">Parent</span>}
                                       </h3>
-                                      {phone.length === 10 && (
+                                      {dial.length >= 10 && dial.length<=15 && (
                                         <div className="cv-contact">
-                                          <a className="cv-contact-link" href={`tel:+91${phone}`}>Call {prettyPhone(phone)}</a>
-                                          <a className="cv-contact-link" href={`https://wa.me/91${phone}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+                                          <a className="cv-contact-link" href={`tel:+${dial}`}>Call · {digits.length===10?prettyPhone(digits):"+"+dial}</a>
+                                          <a className="cv-contact-link" href={`https://wa.me/${dial}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
                                         </div>
                                       )}
                                       <div className="cv-tags">
+                                        {source&&<span className="cv-tag">{String(source.host)} · {String(source.placement||source.surface)}</span>}
+                                        {st?.language&&<span className="cv-tag">{st.language}</span>}
                                         {program && <span className="cv-tag">{program}</span>}
                                         {marks && <span className="cv-tag">Marks {marks}</span>}
                                         {st?.scholarship_percent != null && <span className="cv-tag is-good">{st.scholarship_percent}% scholarship</span>}
@@ -1101,7 +1076,7 @@ export default function AdminPage({ onBackToChat }: Props) {
                                       <div className="cv-meta">
                                         <span title={selectedConvDetail.title}>{selectedConvDetail.title}</span>
                                         <span aria-hidden="true">·</span>
-                                        <span>{new Date(selectedConvDetail.created_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</span>
+                                        <span>{new Date(selectedConvDetail.created_at).toLocaleString("en-IN", { timeZone:"Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })}</span>
                                         <span aria-hidden="true">·</span>
                                         <span>{selectedConvDetail.messages.length} messages</span>
                                       </div>
@@ -1118,11 +1093,11 @@ export default function AdminPage({ onBackToChat }: Props) {
                                       <div className="cv-menu" role="menu">
                                         <button type="button" role="menuitem" onClick={() => handleCopyShareableChatLink(selectedConvDetail.id)}>Copy link to this chat</button>
                                         <button type="button" role="menuitem" onClick={handlePrintPdf}>Print / save as PDF</button>
-                                        <button type="button" role="menuitem" onClick={() => handleExportSingleJson(selectedConvDetail)}>Download JSON</button>
+                                        {permissions.private&&<button type="button" role="menuitem" onClick={() => handleExportSingleJson(selectedConvDetail)}>Download full JSON</button>}
                                         <button type="button" role="menuitem" onClick={() => handleCopyConvId(selectedConvDetail.id)}>
                                           {copiedChatId === selectedConvDetail.id ? "ID copied" : "Copy conversation ID"}
                                         </button>
-                                        <button type="button" role="menuitem" className="is-danger" onClick={() => handleDeleteConversation(selectedConvDetail.id)}>Delete chat</button>
+                                        <button type="button" role="menuitem" className="is-danger" onClick={() => handleDeleteConversation(selectedConvDetail.id)}>Review deletion</button>
                                       </div>
                                     </details>
                                   </div>
@@ -1176,6 +1151,8 @@ export default function AdminPage({ onBackToChat }: Props) {
                               ) : (
                                 filteredMessages.map((m) => {
                                   const isUser = m.role === "user";
+                                  const messageDay=isoDay(0,Date.parse(m.created_at));
+                                  const outside=chatRange.dateFrom&&(messageDay<chatRange.dateFrom||messageDay>chatRange.dateTo);
 
                                   if (transcriptViewMode === "student") {
                                     return (
@@ -1188,11 +1165,12 @@ export default function AdminPage({ onBackToChat }: Props) {
                                         </div>
                                         <div className="transcript-bubble-box">
                                           <div className="transcript-bubble-meta">
+                                            {outside&&<span className="cv-tag">Outside filter · {messageDay}</span>}
                                             <span className="sender-name">{isUser ? ((selectedConvDetail.student?.name || "").split(" ")[0] || "Student") : "SRU Buddy"}</span>
                                             {!isUser && <span className="bot-role-tag">AI Guide</span>}
                                             {m.model && <span className="msg-model-tag">{m.model}</span>}
                                             <span className="msg-time">
-                                              {new Date(m.created_at).toLocaleTimeString([], {
+                                              {new Date(m.created_at).toLocaleTimeString("en-IN", {timeZone:"Asia/Kolkata",
                                                 hour: "2-digit",
                                                 minute: "2-digit",
                                               })}
@@ -1290,7 +1268,7 @@ export default function AdminPage({ onBackToChat }: Props) {
                                         </span>
                                         {m.model && <span className="msg-model-tag">{m.model}</span>}
                                         <span className="msg-timestamp">
-                                          {new Date(m.created_at).toLocaleTimeString([], {
+                                          {new Date(m.created_at).toLocaleTimeString("en-IN", {timeZone:"Asia/Kolkata",
                                             hour: "2-digit",
                                             minute: "2-digit",
                                             second: "2-digit",
@@ -1381,7 +1359,12 @@ export default function AdminPage({ onBackToChat }: Props) {
             {/* =========================================================================
                 TAB 3: OVERVIEW STATS & AI TRAINING GUIDE
                 ========================================================================= */}
-            {activeTab === "overview" && stats && <OverviewTab stats={stats} adminKey={adminKey} />}
+            {activeTab==="overview"&&<Admissions mode="today" adminKey={adminKey} go={go}/>}
+            {activeTab==="sources"&&<Admissions mode="sources" adminKey={adminKey} go={go}/>}
+            {activeTab==="cleanup"&&<DataControls adminKey={adminKey} target={target} permissions={permissions}
+              clearTarget={()=>setTarget("")} onRemoved={()=>{setLeads([]);setConversations([]);setSelectedConvDetail(null);setSelectedConvId(null);setFeedback([])}}/>}
+            {activeTab==="documents"&&stats&&<details className="crm-panel crm-approved"><summary>Approved answers &amp; knowledge guide</summary>
+              <OverviewTab stats={stats} adminKey={adminKey}/></details>}
 
             {activeTab === "documents" && (
               <DocumentsTab
@@ -1403,7 +1386,7 @@ export default function AdminPage({ onBackToChat }: Props) {
             {activeTab === "agent" && adminKey && <AgentControlTab adminKey={adminKey} />}
             {activeTab === "media" && adminKey && <CampusMediaTab adminKey={adminKey} />}
 
-            {activeTab === "feedback" && <FeedbackTab feedback={feedback} />}
+            {activeTab === "feedback" && <FeedbackTab feedback={feedback} adminKey={adminKey} onChat={id=>{go("chats",{span:period("All records")});void handleSelectConversation(id)}} />}
           </>
         )}
       </main>

@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 
 class FeedbackItem(BaseModel):
+    reviewed: bool = False
     id: UUID
     session_id: str
     conversation_id: UUID
@@ -61,10 +62,13 @@ class AdminStudentSummary(BaseModel):
     scholarship_percent: float | None = None
     request: str | None = None          # "callback" / "campus_visit" when one was made
     lead_status: str | None = None
+    lead_id: UUID | None = None
+    language: str | None = None
     is_parent: bool | None = None
 
 
 class AdminConversationItem(BaseModel):
+    website: str | None = None
     id: UUID
     session_id: str
     title: str

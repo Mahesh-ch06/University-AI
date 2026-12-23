@@ -45,6 +45,7 @@ def _build_engine(database_url: str):
     return create_async_engine(
         url,
         echo=settings.APP_DEBUG,
+        hide_parameters=True,
         pool_pre_ping=True,
         pool_size=pool_size,
         max_overflow=max_overflow,

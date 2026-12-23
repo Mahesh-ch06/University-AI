@@ -9,11 +9,48 @@
  ],
  "lines": {
   "invite": {
-   "en": "By the way, what should I call you?",
-   "te-Latn": "By the way, mimmalni emani pilavali?",
-   "te": "అన్నట్టు, మిమ్మల్ని ఏమని పిలవాలి?",
-   "hi-Latn": "Waise, main aapko kis naam se bulaun?",
-   "hi": "वैसे, मैं आपको किस नाम से बुलाऊँ?"
+   "en": [
+    "By the way, what should I call you?",
+    "It’s nice talking with you. May I know your name?"
+   ],
+   "te-Latn": [
+    "By the way, mimmalni emani pilavali?",
+    "Meetho matladadam bagundi. Mee peru cheppagalara?"
+   ],
+   "te": [
+    "అన్నట్టు, మిమ్మల్ని ఏమని పిలవాలి?",
+    "మీతో మాట్లాడటం బాగుంది. మీ పేరు చెప్పగలరా?"
+   ],
+   "hi-Latn": [
+    "Waise, main aapko kis naam se bulaun?",
+    "Aapse baat karke achha laga. Aapka naam kya hai?"
+   ],
+   "hi": [
+    "वैसे, मैं आपको किस नाम से बुलाऊँ?",
+    "आपसे बात करके अच्छा लगा। आपका नाम क्या है?"
+   ]
+  },
+  "invite_about": {
+   "en": [
+    "I can tell you more about {topic}. What should I call you?",
+    "Happy to help you with {topic}. May I know your name?"
+   ],
+   "te-Latn": [
+    "{topic} gurinchi inka cheppagalanu. Mimmalni emani pilavali?",
+    "{topic} gurinchi inka matladukundam. Mee peru cheppagalara?"
+   ],
+   "te": [
+    "{topic} గురించి ఇంకా చెప్పగలను. మిమ్మల్ని ఏమని పిలవాలి?",
+    "{topic} గురించి ఇంకా మాట్లాడుకుందాం. మీ పేరు చెప్పగలరా?"
+   ],
+   "hi-Latn": [
+    "{topic} ke baare mein aur baat karte hain. Main aapko kis naam se bulaun?",
+    "{topic} ke baare mein aur bhi jaankari hai. Aapka naam kya hai?"
+   ],
+   "hi": [
+    "{topic} के बारे में और बात करते हैं। मैं आपको किस नाम से बुलाऊँ?",
+    "{topic} के बारे में और भी जानकारी है। आपका नाम क्या है?"
+   ]
   },
   "met": {
    "en": "Nice to meet you, {name}.",
@@ -43,12 +80,46 @@
    "hi-Latn": "Aage aap kya jaanna chahenge?",
    "hi": "आगे आप क्या जानना चाहेंगे?"
   },
+  "what_next_about": {
+   "en": "What else would you like to know about {topic}?",
+   "te-Latn": "{topic} gurinchi inka emi telusukovali anukuntunnaru?",
+   "te": "{topic} గురించి ఇంకా ఏమి తెలుసుకోవాలనుకుంటున్నారు?",
+   "hi-Latn": "{topic} ke baare mein aap aur kya jaanna chahenge?",
+   "hi": "{topic} के बारे में आप और क्या जानना चाहेंगे?"
+  },
   "name_first": {
-   "en": "Just your name first, please. A first name is enough, and then we can go on.",
-   "te-Latn": "Mundu mee peru cheppandi. Modati peru chaalu, tarvata munduku veldam.",
-   "te": "ముందు మీ పేరు చెప్పండి. మొదటి పేరు చాలు, తర్వాత ముందుకు వెళ్దాం.",
-   "hi-Latn": "Pehle apna naam bataiye. Sirf pehla naam kaafi hai, phir hum aage badhenge.",
-   "hi": "पहले अपना नाम बताइए। सिर्फ़ पहला नाम काफ़ी है, फिर हम आगे बढ़ेंगे।"
+   "en": [
+    "I’ll answer that in a moment.",
+    "I’ll get to that right after this."
+   ],
+   "te-Latn": "Daaniki ippude answer cheptanu.",
+   "te": "దానికి ఇప్పుడే సమాధానం చెప్తాను.",
+   "hi-Latn": "Iska jawab abhi milega.",
+   "hi": "इसका जवाब अभी मिलेगा।"
+  },
+  "name_only": {
+   "en": "Just your first name, and then we can go on.",
+   "te-Latn": "Mee modati peru cheppandi, tarvata munduku veldam.",
+   "te": "మీ మొదటి పేరు చెప్పండి, తర్వాత ముందుకు వెళ్దాం.",
+   "hi-Latn": "Bas apna pehla naam bata dijiye, phir aage badhte hain.",
+   "hi": "बस अपना पहला नाम बता दीजिए, फिर आगे बढ़ते हैं।"
+  },
+  "name_why": {
+   "en": "It’s so I can address you properly, and it is saved with this chat.",
+   "te-Latn": "Mimmalni peruto palakarinchadaniki. Adi ee chat tho save avutundi.",
+   "te": "మిమ్మల్ని పేరుతో పలకరించడానికి. అది ఈ చాట్‌తో సేవ్ అవుతుంది.",
+   "hi-Latn": "Taaki main aapse naam lekar baat kar sakun. Yeh is chat ke saath save hota hai.",
+   "hi": "ताकि मैं आपसे नाम लेकर बात कर सकूँ। यह इस चैट के साथ सेव होता है।"
+  },
+  "name_ask": {
+   "en": [
+    "What should I call you?",
+    "May I know your name?"
+   ],
+   "te-Latn": "Mimmalni emani pilavali?",
+   "te": "మిమ్మల్ని ఏమని పిలవాలి?",
+   "hi-Latn": "Main aapko kis naam se bulaun?",
+   "hi": "मैं आपको किस नाम से बुलाऊँ?"
   },
   "no_name": {
    "en": "Sure, I won’t use your name.",
@@ -205,6 +276,120 @@
    "te": "ఇప్పుడు వద్దు",
    "hi-Latn": "Abhi nahi",
    "hi": "अभी नहीं"
+  }
+ },
+ "topics": {
+  "hostel": {
+   "en": "hostel life",
+   "te-Latn": "hostel",
+   "te": "హాస్టల్",
+   "hi-Latn": "hostel",
+   "hi": "हॉस्टल"
+  },
+  "life": {
+   "en": "campus life",
+   "te-Latn": "campus life",
+   "te": "క్యాంపస్ లైఫ్",
+   "hi-Latn": "campus life",
+   "hi": "कैंपस लाइफ़"
+  },
+  "library": {
+   "en": "the library",
+   "te-Latn": "library",
+   "te": "లైబ్రరీ",
+   "hi-Latn": "library",
+   "hi": "लाइब्रेरी"
+  },
+  "campus": {
+   "en": "the campus",
+   "te-Latn": "campus",
+   "te": "క్యాంపస్",
+   "hi-Latn": "campus",
+   "hi": "कैंपस"
+  },
+  "placements": {
+   "en": "placements",
+   "te-Latn": "placements",
+   "te": "ప్లేస్‌మెంట్స్",
+   "hi-Latn": "placements",
+   "hi": "प्लेसमेंट"
+  },
+  "research": {
+   "en": "research and startups",
+   "te-Latn": "research, startups",
+   "te": "రీసెర్చ్, స్టార్టప్‌ల",
+   "hi-Latn": "research aur startups",
+   "hi": "रिसर्च और स्टार्टअप"
+  },
+  "programs": {
+   "en": "the programmes",
+   "te-Latn": "courses",
+   "te": "కోర్సుల",
+   "hi-Latn": "courses",
+   "hi": "कोर्स"
+  },
+  "scholarship": {
+   "en": "scholarships",
+   "te-Latn": "scholarships",
+   "te": "స్కాలర్‌షిప్‌ల",
+   "hi-Latn": "scholarships",
+   "hi": "स्कॉलरशिप"
+  },
+  "fee": {
+   "en": "fees and scholarships",
+   "te-Latn": "fees, scholarships",
+   "te": "ఫీజులు, స్కాలర్‌షిప్‌ల",
+   "hi-Latn": "fees aur scholarships",
+   "hi": "फ़ीस और स्कॉलरशिप"
+  },
+  "loans": {
+   "en": "education loans",
+   "te-Latn": "education loans",
+   "te": "ఎడ్యుకేషన్ లోన్ల",
+   "hi-Latn": "education loan",
+   "hi": "एजुकेशन लोन"
+  },
+  "transport": {
+   "en": "the college buses",
+   "te-Latn": "college buses",
+   "te": "కాలేజ్ బస్సుల",
+   "hi-Latn": "college bus",
+   "hi": "कॉलेज बस"
+  },
+  "admission": {
+   "en": "admissions",
+   "te-Latn": "admissions",
+   "te": "అడ్మిషన్ల",
+   "hi-Latn": "admission",
+   "hi": "एडमिशन"
+  },
+  "faculty": {
+   "en": "the faculty",
+   "te-Latn": "faculty",
+   "te": "ఫ్యాకల్టీ",
+   "hi-Latn": "faculty",
+   "hi": "फ़ैकल्टी"
+  },
+  "academics": {
+   "en": "studying at SRU",
+   "te-Latn": "SRU lo chaduvu",
+   "te": "SRU లో చదువు",
+   "hi-Latn": "SRU mein padhai",
+   "hi": "SRU में पढ़ाई"
+  },
+  "international": {
+   "en": "studying abroad",
+   "te-Latn": "abroad studies",
+   "te": "విదేశీ చదువుల",
+   "hi-Latn": "videsh mein padhai",
+   "hi": "विदेश में पढ़ाई"
+  },
+  "about": {
+   "en": "SR University",
+   "te-Latn": "SRU",
+   "te": "SRU",
+   "hi-Latn": "SRU",
+   "hi": "SRU"
   }
  }
 }

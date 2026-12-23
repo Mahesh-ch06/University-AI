@@ -13,7 +13,7 @@ async function openChat(page: Page, path: string, replies: unknown[][], invite =
       return route.fulfill({
         headers: { "Content-Type": "text/event-stream" },
         body: sseAnswer("Here are the campus highlights.", { cards: replies.shift(),
-          ...(invite && sent.length === 2 && {name_invitation: {reason: "introduction", prompt: "What can I call you?"}}) }),
+          ...(invite && sent.length === 2 && {name_invitation: {reason: "introduction", prompt: "I can tell you more about hostel life. What should I call you?"}}) }),
       });
     },
   });

@@ -2630,9 +2630,14 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
         if kwargs.get("require_contact_details") and await _name_comes_first(message, session_id, conversation_id, **kwargs):
             _TURN_TELEMETRY_RECORDED.set(False)
             _TURN_STARTED.set(started_at)
-            text, native = wording.line("name_first")
-            asks = kwargs.get("contact_action") is None           # their question is answered as soon as the name is there
-            card = {**details_forms.contact_form_card(reason="introduction"), **({"held": True} if asks else {})}
+            # A question is kept, and answered as soon as the name is there.
+            line = interaction.before_name(message, source=kwargs.get("source"), form=kwargs.get("form"),
+                                           contact_action=kwargs.get("contact_action"))
+            asks = line == "name_first"
+            text, native = wording.line(line, seed=message)
+            question, ours = wording.line("name_ask", seed=message)       # the field's own heading, so it is asked once
+            card = {**details_forms.contact_form_card(reason="introduction"), **({"held": True} if asks else {}),
+                    **({"prompt": question} if ours else {})}
             async for ev in _say(text, message, session_id, conversation_id, plain=True, localised=native, cards=[card],
                                  resume=False, telemetry={"detected_intent": "NAME_FIRST", "response_mode": "deterministic"}):
                 yield await _localized_done(ev, turn_lang, translate) if ev.get("type") == "done" else ev
@@ -2723,7 +2728,7 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                 if fee_lock["active"] and not failed:
                     # The one name question, on its own line under an answer that is already complete.
                     invitation = await interaction.settle(
-                        ev, act, original, session_id, conv, resumed=fee_lock.get("resumed_question"),
+                        ev, act, original, session_id, conv, resumed=fee_lock.get("resumed_question"), meaning=fee_lock.get("meaning"),
                         held_back=bool(update or guided_card or blocked or _TURN_GAP.get() or (view and view.temporary)
                                        or kwargs.get("reply_context") or _TONE_NOTE.get()
                                        or any(t.get("is_action") for t in ev.get("tools_used") or [])))
@@ -3327,13 +3332,15 @@ async def _run_turn(
                     yield ev
                 return
             again = conv_state.get("intro_chips") or []
-            await memory.update_conversation_state(session_id, conversation_id, intro_pending=None, intro_chips=None)
+            topic = interaction.subject_name(conv_state.get("intro_about"))
+            await memory.update_conversation_state(session_id, conversation_id, intro_pending=None, intro_chips=None, intro_about=None)
             conv_state["intro_pending"] = None
             first = _first_name(profile.get("name"))
             waiting = await _step_again(profile, conv_state, session_id, conversation_id)
             greeting, native = wording.line("met" if first else "met_quietly", english=bool(waiting),
                                             **({"name": first} if first else {}))
-            step, cards, chips = waiting or (wording.line("what_next")[0], [], again)
+            step, cards, chips = waiting or (
+                wording.line("what_next_about", topic=topic)[0] if topic else wording.line("what_next")[0], [], again)
             async for ev in _say(f"{greeting}\n\n{step}".strip(), message, session_id, conversation_id, profile=profile,
                                  plain=True, cards=cards, suggestions=chips, exact_chips=True, resume=False,
                                  localised=native and not waiting):

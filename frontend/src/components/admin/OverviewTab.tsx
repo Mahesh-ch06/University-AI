@@ -83,9 +83,8 @@ export function OverviewTab({ stats, adminKey }: OverviewTabProps) {
             not retrain the model.
           </li>
           <li>
-            <strong>Export with care.</strong> <strong>Export all chats</strong> in Student chats downloads every conversation.
-            The file contains students' personal details: store it privately and remove names and mobile numbers before
-            sharing it or using it for evaluation.
+            <strong>Export with care.</strong> Student chats downloads the selected dates and filters.
+            Message content requires a named administrator. Keep private files in approved storage.
           </li>
         </ol>
       </div>

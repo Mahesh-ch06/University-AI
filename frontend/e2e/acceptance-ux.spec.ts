@@ -6,7 +6,7 @@ import { mockApi, settle, sseAnswer } from "./mockApi";
 const SHOTS = process.env.UX_SHOTS || "";
 if (SHOTS) test.use({ deviceScaleFactor: 2, reducedMotion: "reduce" });
 
-const NAME = { name_invitation: { reason: "introduction", prompt: "What can I call you?" } };
+const NAME = { name_invitation: { reason: "introduction", prompt: "I can tell you more about hostel life. What should I call you?" } };
 const PHONE = { cards: [{ type: "contact_details_form", missing: ["phone"], reason: "fee" }] };
 const STAGE = { cards: [{"type": "counsellor_stage_selection", "title": "Have you finished Intermediate?", "subtitle": null, "board_label": "Telangana Intermediate (TSBIE)", "selected_stage": null, "options": [{"key": "1st_year", "label": "Intermediate 1st Year (11th)", "desc": "Currently in 1st year / completed 1st year exams"}, {"key": "2nd_year", "label": "Intermediate 2nd Year (12th)", "desc": "Currently in 2nd year; preliminary assessment on completed 1st year marks"}, {"key": "completed", "label": "Completed Intermediate (Passed out)", "desc": "Completed 10+2 / Intermediate with final examination score"}], "step_label": "Step 2 of 4", "program": "btech_cse"}] };
 const OFFER = { cards: [{ type: "counsellor_update", offer_id: "offer-1", missing: ["name", "phone"], phone_last4: null,
@@ -59,7 +59,7 @@ for (const [name, path] of [["widget", "/?mode=widget"], ["full page", "/"]]) {
       await expect(page.getByLabel("Mobile Number")).toHaveCount(0);
       const nameField = nameStep.getByRole("textbox");
       await reachable(nameField);
-      await reachable(nameStep.getByRole("button", { name: "Save name" }));
+      await reachable(nameStep.getByRole("button", { name: "Continue" }));
       await expect(nameStep.getByRole("button")).toHaveCount(1);        // nothing to skip it with
       await expect(box).toHaveCount(0);
       await noSideways(page);

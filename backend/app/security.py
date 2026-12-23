@@ -107,7 +107,8 @@ def admin_key_matches(provided: str | None) -> bool:
     """Constant-time comparison with the configured key. False when admin access is not configured."""
     if not provided or admin_key_problem():
         return False
-    return secrets.compare_digest(provided.encode(), (settings.ADMIN_API_KEY or "").encode())
+    from app.services.crm_work import staff
+    return secrets.compare_digest(provided.encode(), (settings.ADMIN_API_KEY or "").encode()) or staff(provided) is not None
 
 
 def startup_warnings() -> list[str]:

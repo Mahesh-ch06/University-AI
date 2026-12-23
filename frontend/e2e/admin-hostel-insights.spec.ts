@@ -47,7 +47,7 @@ test("hostel insights section, lead columns and filters", async ({ page }) => {
   });
   await page.setViewportSize({ width: 1360, height: 1000 });
   await page.addInitScript(() => sessionStorage.setItem("university_ai_admin_key", "test-admin-key"));
-  await page.goto("/#sru-ops-9f4a7c2e");
+  await page.goto("/?tab=leads#sru-ops-9f4a7c2e");
 
   // the tab opens on the leads list; the insights are one tap away
   const views = page.getByRole("tablist", { name: "Leads views" });
@@ -59,6 +59,7 @@ test("hostel insights section, lead columns and filters", async ({ page }) => {
   await expect(row.getByText("Can I taste the hostel food?")).toBeVisible();
   if (SHOTS) await page.locator(".admin-table-card").screenshot({ path: `${SHOTS}/admin-leads.png` });
 
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
   await page.getByRole("combobox", { name: "Home state" }).selectOption("Kerala");
   await page.getByRole("combobox", { name: "Hostel interest" }).selectOption("yes");
   await expect.poll(() => leadQueries.at(-1)?.get("home_state")).toBe("Kerala");
@@ -86,6 +87,7 @@ test("hostel insights section, lead columns and filters", async ({ page }) => {
   // the CSV uses the same filters
   const exportUrl = page.waitForRequest((r) => r.url().includes("/api/v1/admin/leads/export"));
   await page.getByRole("button", { name: "Export CSV" }).click();
+  await page.getByRole("button", { name: "Download CSV" }).click();
   const url = new URL((await exportUrl).url());
   expect(url.searchParams.get("home_state")).toBe("Bihar");
   expect(url.searchParams.get("hostel_interested")).toBe("true");

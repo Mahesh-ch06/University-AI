@@ -1,3 +1,4 @@
+import type {Span} from "./crm";
 import { getSessionId } from "../hooks/useSession";
 import { safeSession } from "../utils/safeStorage";
 import { fetchWithin, readOrStall, ResponseWaitTimeout, RESPONSE_WAIT_MS, STREAM_IDLE_MS, STREAM_STALLED } from "../utils/streamWatchdog";
@@ -646,6 +647,7 @@ export async function submitFeedback(
 }
 
 export interface FeedbackItem {
+  reviewed?: boolean;
   id: string;
   session_id: string;
   conversation_id: string;
@@ -710,10 +712,13 @@ export interface AdminStudentSummary {
   scholarship_percent?: number | null;
   request?: string | null;
   lead_status?: string | null;
+  lead_id?: string | null;
+  language?: string | null;
   is_parent?: boolean | null;
 }
 
 export interface AdminConversationItem {
+  website?: string;
   id: string;
   session_id: string;
   title: string;
@@ -772,6 +777,12 @@ export interface AdminConversationsResponse {
   page_size: number;
 }
 
+function adminSearchHeaders(key:string,search?:string) {
+  const headers: Record<string,string> = {"X-Admin-Key":key};
+  if (search) headers["X-CRM-Search"]=encodeURIComponent(search);
+  return headers;
+}
+
 export async function fetchAdminConversations(
   adminKey: string,
   params: {
@@ -779,16 +790,17 @@ export async function fetchAdminConversations(
     pageSize?: number;
     search?: string;
     feedbackFilter?: string;
+    range?: Span;
   } = {}
 ): Promise<AdminConversationsResponse> {
   const query = new URLSearchParams();
   if (params.page) query.set("page", String(params.page));
   if (params.pageSize) query.set("page_size", String(params.pageSize));
-  if (params.search) query.set("search", params.search);
   if (params.feedbackFilter) query.set("feedback_filter", params.feedbackFilter);
+  applySpan(query,params.range);
 
   const res = await fetch(`${API_BASE}/api/v1/admin/conversations?${query.toString()}`, {
-    headers: { "X-Admin-Key": adminKey },
+    headers: adminSearchHeaders(adminKey,params.search),
   });
   if (!res.ok) throw new Error("Failed to fetch conversations");
   return res.json();
@@ -837,18 +849,20 @@ export async function promoteExemplar(
 
 export async function downloadAllConversations(
   adminKey: string,
-  format: "markdown" | "json" = "markdown",
-  filters?: { search?: string; feedbackFilter?: string }
+  format: "markdown" | "json" | "csv" = "markdown",
+  filters?: { search?: string; feedbackFilter?: string; range?:Span; masked?:boolean; conversationId?:string }
 ): Promise<void> {
   const query = new URLSearchParams();
   query.set("format", format);
-  if (filters?.search) query.set("search", filters.search);
+  if(filters?.conversationId)query.set("conversation_id",filters.conversationId);
+  applySpan(query,filters?.range);
+  query.set("masked",String(filters?.masked!==false));
   if (filters?.feedbackFilter && filters.feedbackFilter !== "all") {
     query.set("feedback_filter", filters.feedbackFilter);
   }
 
   const res = await fetch(`${API_BASE}/api/v1/admin/conversations/export?${query.toString()}`, {
-    headers: { "X-Admin-Key": adminKey },
+    headers: adminSearchHeaders(adminKey,filters?.search),
   });
   if (!res.ok) throw new Error("Failed to export conversations dataset");
 
@@ -856,8 +870,8 @@ export async function downloadAllConversations(
   const url = window.URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  const ext = format === "json" ? "json" : "md";
-  a.download = `university_ai_student_chats_${new Date().toISOString().slice(0, 10)}.${ext}`;
+  const ext = format === "markdown" ? "md" : format;
+  a.download = `sru-buddy-chats_${filters?.range?.dateFrom||"all"}_${filters?.range?.dateTo||""}_IST.${ext}`;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -999,6 +1013,14 @@ export interface ProspectiveLeadItem {
 
 /** Lead filters added with the hostel insights (docs/74). Dates are YYYY-MM-DD (whole days, local time). */
 export interface LeadHostelFilters {
+  preset?:string;
+  owner?:string;
+  request_type?:string;
+  website?:string;
+  queue?:string;
+  placement?:string;
+  campaign?:string;
+  consent?:string;
   homeState: string; // "all", "not_provided" or a state name
   hostel: "all" | "yes" | "no";
   dateFrom: string;
@@ -1009,10 +1031,19 @@ export interface LeadHostelFilters {
 
 export const DEFAULT_LEAD_HOSTEL_FILTERS: LeadHostelFilters = { homeState: "all", hostel: "all", dateFrom: "", dateTo: "", language: "all" };
 
-function dayBound(day: string, end: boolean): string | undefined {
-  if (!day) return undefined;
-  const d = new Date(`${day}T${end ? "23:59:59.999" : "00:00:00"}`);
-  return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
+function dayBound(day:string,end:boolean):string|undefined {
+  if(!day) return;
+  const stamp=Date.parse(day+"T00:00:00+05:30");
+  return Number.isFinite(stamp)?new Date(stamp+(end?86399999:0)).toISOString():undefined;
+}
+
+function applySpan(q:URLSearchParams,span?:Span,leads=false){
+  if(!span)return;
+  if(span.dateFrom) q.set("date_from",dayBound(span.dateFrom,false)!);
+  if(span.active) q.set("date_from",new Date(Math.max(Date.parse(dayBound(span.dateFrom,false)!),Date.now()-300000)).toISOString());
+  if(span.dateTo) q.set("until",new Date(Date.parse(dayBound(span.dateTo,true)!)+1).toISOString());
+  if(span.website) q.set("website",span.website);
+  if(!leads && span.language) q.set("language",span.language);
 }
 
 function hostelFilterParams(f: LeadHostelFilters | undefined, out: URLSearchParams): URLSearchParams {
@@ -1020,10 +1051,8 @@ function hostelFilterParams(f: LeadHostelFilters | undefined, out: URLSearchPara
   if (f.homeState && f.homeState !== "all") out.set("home_state", f.homeState);
   if (f.hostel !== "all") out.set("hostel_interested", f.hostel === "yes" ? "true" : "false");
   if (f.language && f.language !== "all") out.set("preferred_language", f.language);
-  const from = dayBound(f.dateFrom, false);
-  const to = dayBound(f.dateTo, true);
-  if (from) out.set("date_from", from);
-  if (to) out.set("date_to", to);
+  applySpan(out,f,true);
+  for (const name of ["owner","queue","request_type","placement","campaign","consent"] as const) if (f[name]) out.set(name,f[name]!);
   return out;
 }
 
@@ -1112,13 +1141,12 @@ export async function fetchAdminLeads(
   const searchParams = hostelFilterParams(params.hostel, new URLSearchParams());
   if (params.page) searchParams.set("page", String(params.page));
   if (params.pageSize) searchParams.set("page_size", String(params.pageSize));
-  if (params.search) searchParams.set("search", params.search);
   if (params.program) searchParams.set("program", params.program);
   if (params.source) searchParams.set("source", params.source);
   if (params.status) searchParams.set("status", params.status);
 
   const res = await fetch(`${API_BASE}/api/v1/admin/leads?${searchParams.toString()}`, {
-    headers: { "X-Admin-Key": adminKey },
+    headers: adminSearchHeaders(adminKey,params.search),
   });
   if (!res.ok) throw new Error("Failed to load prospective leads");
   return res.json();
@@ -1135,7 +1163,7 @@ export async function fetchAdminLeadStats(adminKey: string): Promise<LeadStats> 
 export async function updateLeadStatus(
   adminKey: string,
   leadId: string,
-  status: string
+  status: string, previous?:string
 ): Promise<ProspectiveLeadItem> {
   const res = await fetch(`${API_BASE}/api/v1/admin/leads/${leadId}/status`, {
     method: "PATCH",
@@ -1143,7 +1171,7 @@ export async function updateLeadStatus(
       "Content-Type": "application/json",
       "X-Admin-Key": adminKey,
     },
-    body: JSON.stringify({ status }),
+    body: JSON.stringify({ status, previous }),
   });
   if (!res.ok) throw new Error("Failed to update lead status");
   return res.json();
@@ -1151,22 +1179,23 @@ export async function updateLeadStatus(
 
 export async function exportAdminLeads(
   adminKey: string,
-  params: { search?: string; program?: string; source?: string; status?: string; hostel?: LeadHostelFilters } = {}
+  params: { search?: string; program?: string; source?: string; status?: string; hostel?: LeadHostelFilters; masked?:boolean } = {}
 ): Promise<void> {
   const q = hostelFilterParams(params.hostel, new URLSearchParams());
-  for (const k of ["search", "program", "source", "status"] as const) {
+  q.set("masked",String(params.masked!==false));
+  for (const k of ["program", "source", "status"] as const) {
     const v = params[k];
     if (v && v !== "all") q.set(k, v);
   }
   const res = await fetch(`${API_BASE}/api/v1/admin/leads/export${q.toString() ? `?${q}` : ""}`, {
-    headers: { "X-Admin-Key": adminKey },
+    headers: adminSearchHeaders(adminKey,params.search),
   });
   if (!res.ok) throw new Error("Failed to export leads");
   const blob = await res.blob();
   const url = window.URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `sru_prospective_leads_${new Date().toISOString().split("T")[0]}.csv`;
+  a.download = `sru-buddy-leads_${params.hostel?.dateFrom||"all"}${params.hostel?.dateTo&&params.hostel.dateFrom!==params.hostel.dateTo?"_"+params.hostel.dateTo:""}_IST.csv`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -1481,8 +1510,8 @@ export interface LanguageInsightFilters {
 
 function languageInsightQuery(f: LanguageInsightFilters): string {
   const q = new URLSearchParams();
-  if (f.dateFrom) q.set("date_from", new Date(f.dateFrom + "T00:00:00").toISOString());
-  if (f.dateTo) q.set("date_to", new Date(f.dateTo + "T23:59:59").toISOString());
+  if (f.dateFrom) q.set("date_from", dayBound(f.dateFrom,false)!);
+  if (f.dateTo) q.set("date_to", dayBound(f.dateTo,true)!);
   if (f.language && f.language !== "all") q.set("language", f.language);
   if (f.homeState && f.homeState !== "all") q.set("home_state", f.homeState);
   return q.toString();

@@ -409,6 +409,16 @@ async def test_public_lead_keeps_its_page_and_the_export_shows_it(monkeypatch):
             assert res.status_code in (200, 201), res.text
             out = await client.get("/api/v1/admin/leads/export", params={"search": phone},
                                    headers={"X-Admin-Key": settings.ADMIN_API_KEY})
+            assert out.status_code == 200 and phone not in out.text and "Ravi Teja" not in out.text
+            params = {"search": phone, "masked":"false"}
+            denied = await client.get("/api/v1/admin/leads/export", params=params,
+                                      headers={"X-Admin-Key": settings.ADMIN_API_KEY})
+            assert denied.status_code == 403
+            import hashlib, json, secrets
+            key = secrets.token_urlsafe(32)
+            actor = {"role":"admin", "key_sha256":hashlib.sha256(key.encode()).hexdigest()}
+            monkeypatch.setattr(settings, "CRM_STAFF", json.dumps({"test":actor}))
+            out = await client.get("/api/v1/admin/leads/export", params=params, headers={"X-Admin-Key": key})
     except Exception as exc:
         if isinstance(exc, AssertionError):
             raise

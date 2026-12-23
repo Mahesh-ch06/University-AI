@@ -7,6 +7,7 @@ from uuid import UUID
 
 from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import selectinload
 
 from app.models.conversation import Conversation
@@ -43,12 +44,31 @@ def _parse_sources_to_dict(sources_data: dict | list | None) -> list[dict] | Non
     return None
 
 
+def _activity_filters(date_from=None, until=None):
+    cond = [Message.metadata_["superseded"].as_string().is_distinct_from("true")]
+    if date_from:
+        cond.append(Message.created_at >= date_from)
+    if until:
+        cond.append(Message.created_at < until)
+    return cond
+
+
 def _build_conversations_filter(
     search: str | None = None,
     feedback_filter: str | None = None,
+    date_from=None, until=None, website=None, language=None,
 ):
     """Build reusable filter conditions for conversations."""
     conditions = []
+    if date_from or until or website:
+        activity = select(Message.conversation_id).where(Message.role=="user",*_activity_filters(date_from,until))
+        if website:
+            activity=activity.where(func.coalesce(Message.metadata_["origin"]["host"].as_string(),"Unknown")==website)
+        conditions.append(Conversation.id.in_(activity))
+    if language:
+        from app.models.lead import ProspectiveLead
+        conditions.append(Conversation.id.in_(select(ProspectiveLead.conversation_id)
+                                              .where(ProspectiveLead.preferred_language==language)))
 
     if search and search.strip():
         term = f"%{search.strip()}%"
@@ -85,6 +105,7 @@ async def list_all_conversations(
     page_size: int = 50,
     search: str | None = None,
     feedback_filter: str | None = None,
+    date_from=None, until=None, website=None, language=None,
 ) -> AdminConversationListResponse:
     """List all conversations with fast batch metrics calculation and flexible pagination."""
     page = max(1, page)
@@ -92,7 +113,7 @@ async def list_all_conversations(
     offset = (page - 1) * page_size
 
     stmt = select(Conversation)
-    for cond in _build_conversations_filter(search, feedback_filter):
+    for cond in _build_conversations_filter(search, feedback_filter,date_from,until,website,language):
         stmt = stmt.where(cond)
 
     # Total count
@@ -100,7 +121,7 @@ async def list_all_conversations(
     total = (await db.scalar(count_stmt)) or 0
 
     # Paginated conversations
-    stmt = stmt.order_by(desc(Conversation.updated_at)).offset(offset).limit(page_size)
+    stmt = stmt.order_by(desc(Conversation.updated_at), Conversation.id).offset(offset).limit(page_size)
     result = await db.execute(stmt)
     conversations = result.scalars().all()
 
@@ -122,7 +143,7 @@ async def list_all_conversations(
             func.count(func.nullif(Message.role != "user", True)).label("user_msgs"),
             func.count(func.nullif(Message.role != "assistant", True)).label("assistant_msgs"),
         )
-        .where(Message.conversation_id.in_(conv_ids))
+        .where(Message.conversation_id.in_(conv_ids), *_activity_filters(date_from,until))
         .group_by(Message.conversation_id)
     )
     msg_res = await db.execute(msg_counts_stmt)
@@ -148,7 +169,7 @@ async def list_all_conversations(
             Message.conversation_id,
             func.max(Message.created_at).label("max_created"),
         )
-        .where(Message.conversation_id.in_(conv_ids))
+        .where(Message.conversation_id.in_(conv_ids), *_activity_filters(date_from,until))
         .group_by(Message.conversation_id)
         .subquery()
     )
@@ -165,6 +186,10 @@ async def list_all_conversations(
     except Exception as exc:  # the list still works without the student details
         logger.warning("student summaries unavailable: %s", type(exc).__name__)
         students = {}
+    sites = dict((await db.execute(select(Message.conversation_id,
+        Message.metadata_["origin"]["host"].as_string()).where(Message.conversation_id.in_(conv_ids),
+        Message.role=="user",*_activity_filters(date_from,until)).ext(distinct_on(Message.conversation_id))
+        .order_by(Message.conversation_id,Message.created_at.desc()))).all())
     conv_items: list[AdminConversationItem] = []
     for c in conversations:
         m_counts = msg_map.get(c.id)
@@ -175,6 +200,7 @@ async def list_all_conversations(
         conv_items.append(
             AdminConversationItem(
                 id=c.id,
+                website=sites.get(c.id),
                 session_id=c.session_id,
                 title=c.title or "Untitled Conversation",
                 message_count=m_counts.total_msgs if m_counts else 0,
@@ -219,7 +245,9 @@ async def student_summaries(db: AsyncSession, convs: list) -> dict:
             continue
     leads = (await db.execute(select(ProspectiveLead).where(
         ProspectiveLead.conversation_id.in_([c.id for c in convs])))).scalars().all()
-    lead_by_conv = {lead.conversation_id: lead for lead in leads}
+    from app.services.crm_work import contactable
+    lead_by_conv = {lead.conversation_id: lead for lead in sorted(leads,key=lambda row:row.created_at)}
+    suppressed = {lead.conversation_id for lead in leads if lead.status=="do_not_contact" or (lead.metadata_ or {}).get("cancelled_at")}
 
     def marks_text(p: dict) -> str | None:
         def n(v):
@@ -241,7 +269,9 @@ async def student_summaries(db: AsyncSession, convs: list) -> dict:
             prog = fees.short_name(fees.find_program(str(prog)))
         summary = AdminStudentSummary(
             name=(lead.name if lead else None) or p.get("name") or None,
-            phone=(lead.phone if lead else None) or p.get("phone") or None,
+            phone=lead.phone if lead and c.id not in suppressed and contactable(lead) else None,
+            lead_id=lead.id if lead else None,
+            language=lead.preferred_language if lead else None,
             program=prog or None,
             marks=marks_text(p),
             scholarship_percent=p.get("scholarship_percent"),

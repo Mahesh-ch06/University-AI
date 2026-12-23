@@ -135,6 +135,14 @@ async def agent_conversation_resolver(session_id: str, conversation_id: str | No
                 conv_uuid = uuid.UUID(conversation_id)
             except (ValueError, TypeError):
                 conv_uuid = None
+        if conv_uuid:
+            from app.config import settings
+            if settings.CRM_CLEANUP:
+                from app.db.session import async_session_factory
+                from sqlalchemy import text
+                async with async_session_factory() as check:
+                    if await check.scalar(text("SELECT 1 FROM crm_retired WHERE conversation_id=:id"), {"id":conv_uuid}):
+                        conv_uuid = None
         if conv_uuid and (session_id, str(conv_uuid)) in _known_conversations:
             return str(conv_uuid)
 
@@ -187,6 +195,7 @@ async def agent_turn_logger(
 ) -> None:
     """Save one agent turn (user message, assistant answer, cards, sources, and optional telemetry)."""
     try:
+        from app.config import settings
         from app.db.session import async_session_factory
         from app.services import conversation_service
         from app.sru_agent import config as agent_config
@@ -201,6 +210,15 @@ async def agent_turn_logger(
         async def _save(with_telemetry: bool) -> None:
             async with async_session_factory() as session:
                 conv_uuid = uuid.UUID(conversation_id) if conversation_id else None
+                if conv_uuid and settings.CRM_CLEANUP:
+                    from sqlalchemy import select, text
+                    from app.models.conversation import Conversation
+                    # A background answer arriving after cleanup must not recreate its conversation. Only a removed
+                    # one is dropped: a conversation whose first save failed is created below, so the turn is kept.
+                    if not await session.scalar(select(Conversation.id).where(
+                            Conversation.id == conv_uuid, Conversation.session_id == session_id).with_for_update()):
+                        if await session.scalar(text("SELECT 1 FROM crm_retired WHERE conversation_id=:id"), {"id": conv_uuid}):
+                            return
                 clean_title = (user_text or "").strip()
                 if len(clean_title) > 50:
                     clean_title = clean_title[:47].rstrip() + "..."
