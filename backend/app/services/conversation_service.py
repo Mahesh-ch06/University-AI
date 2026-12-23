@@ -118,6 +118,7 @@ async def get_conversation(
                 reply_to=(m.metadata_ or {}).get("reply_to"),
                 source=(m.metadata_ or {}).get("source"),
                 action_done=bool((m.metadata_ or {}).get("action_done")),
+                protected=(m.metadata_ or {}).get("protected"),
                 model=m.model,
                 created_at=m.created_at,
             )
@@ -165,6 +166,7 @@ async def get_shared_conversation(
                 reply_to=(m.metadata_ or {}).get("reply_to"),
                 source=(m.metadata_ or {}).get("source"),
                 action_done=bool((m.metadata_ or {}).get("action_done")),
+                protected=(m.metadata_ or {}).get("protected"),
                 model=m.model,
                 created_at=m.created_at,
             )

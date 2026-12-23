@@ -182,6 +182,8 @@ async def agent_turn_logger(
     user_message_id: str | None = None,
     user_metadata: dict | None = None,
     telemetry: dict | None = None,
+    protected: str | None = None,
+    provenance: dict | None = None,
 ) -> None:
     """Save one agent turn (user message, assistant answer, cards, sources, and optional telemetry)."""
     try:
@@ -248,6 +250,8 @@ async def agent_turn_logger(
                         "cards": cards or [],
                         "suggestions": suggestions or [],
                         **({"channel": channel} if channel else {}),
+                        # an approved answer is shown alone when the chat is opened again; its source is for staff
+                        **({"protected": protected, "provenance": provenance} if protected else {}),
                     },
                     sources=[
                         s for s in (sources or [])

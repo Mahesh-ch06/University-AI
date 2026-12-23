@@ -767,6 +767,31 @@ async def mark_turn_snapshot(session_id: str, conversation_id: str | None, **fie
         await save_turn_snapshot(session_id, conversation_id, snap)
 
 
+# ---- docs/116: one send, one answer. The page gives each send its own key and repeats it when it tries again ------
+SENT_TURN_SECONDS = 900
+
+
+def _sent_key(session_id: str, turn_key: str) -> str:
+    return f"sru:sent:{session_id}:{turn_key}"
+
+
+async def sent_turn(session_id: str, turn_key: str | None, message: str) -> dict:
+    """What is known of this send: {} for a new one, its conversation once it started, its final event when done.
+    The same key with other words is a new send."""
+    if not turn_key:
+        return {}
+    item = await _get(_sent_key(session_id, turn_key), None) or {}
+    fresh = time.time() - float(item.get("at") or 0) < SENT_TURN_SECONDS
+    return item if fresh and item.get("message") == message else {}
+
+
+async def keep_sent_turn(session_id: str, turn_key: str | None, message: str, *, conversation_id=None,
+                         event: dict | None = None) -> None:
+    if turn_key:
+        await _set(_sent_key(session_id, turn_key), {"at": time.time(), "message": message,
+                                                     "conversation_id": conversation_id, "event": event})
+
+
 async def capture_turn_state(session_id: str, conversation_id: str | None) -> dict:
     """The live profile, conversation state and history (restore_turn_snapshot puts them back): kept while an edit
     is answered, so a failed edit leaves the conversation exactly as it was."""

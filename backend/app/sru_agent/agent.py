@@ -2369,6 +2369,11 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                 for out in welcome.feed(ev):
                     yield out
             return
+        turn_key = kwargs.pop("turn_key", None)
+        if not kwargs.get("form") and not kwargs.get("contact_action") and why_sru.asks(message):
+            async for ev in _approved_reply(message, session_id, conversation_id, turn_key=turn_key, **kwargs):
+                yield ev          # not through the welcome-back line, the chips or the invitation below
+            return
         fee_lock = {"on": bool(kwargs.get("require_contact_details")), "active": bool(kwargs.get("require_contact_details"))}
         _FEE_LOCK.set(fee_lock)
         visible_prefix = ""
@@ -2500,6 +2505,57 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
         _FEE_LOCK.set(None)
         llm_loop.turn_usage.set(None)
         log.info("turn_usage elapsed_ms=%.1f counts=%s", (time.perf_counter() - started_at) * 1000, usage)
+
+
+async def _approved_reply(message: str, session_id: str, conversation_id, *, source=None, turn_id=None,
+                          turn_key=None, require_contact_details=False, **_unused):
+    """One of the six approved "Why choose SRU?" answers, exactly as approved, and nothing with it (why_sru.py).
+
+    It does not pass through the normal reply builder on purpose: that one may translate, polish, shorten, add a
+    video or a next step. Whatever was open stays open and is not mentioned; an unanswered offer or invitation from
+    the reply before is dropped, so a later "yes" cannot be read as an answer to it."""
+    started = time.perf_counter()
+    yield {"type": "start", "conversation_id": conversation_id}
+    contact, state, history = await asyncio.gather(
+        memory.get_profile(session_id), memory.get_conversation_state(session_id, conversation_id),
+        memory.get_history(session_id, conversation_id))
+    if turn_id and source == "typed":
+        import copy
+        await memory.save_turn_snapshot(session_id, conversation_id, {
+            "turn_id": str(turn_id), "profile": copy.deepcopy(contact), "state": copy.deepcopy(state),
+            "history": copy.deepcopy(history), "lead_id": contact.get("last_lead_id")})
+    number = None
+    try:
+        number, bag = why_sru.draw(contact.get(why_sru.PROFILE_KEY), turn_key or turn_id)
+        text = why_sru.text_of(number)
+        await memory.update_profile(session_id, **{why_sru.PROFILE_KEY: bag})
+    except why_sru.NotApproved:
+        log.exception("the approved why-SRU answers failed their check")
+        text = why_sru.UNAVAILABLE
+    menu = state.get("dialogue") or {}
+    changes = {"intro_pending": None, "offer": None, "campus_offer": None, "update_offer": None}
+    if menu.get("step") in ("topic_aspect", "program_aspect") or menu.get("catalogue"):
+        changes["dialogue"] = {k: v for k, v in menu.items() if k not in ("step", "catalogue")}
+    if state.get("gate_pending"):
+        changes.update(gate_pending=None, gate_asked=False, deferred_fee=state["gate_pending"])
+    if require_contact_details:
+        changes.update(details_forms.interaction(message, state, source, submission=False) or {})
+    await memory.update_conversation_state(session_id, conversation_id, **changes)
+    first_token = round((time.perf_counter() - started) * 1000, 2)
+    for piece in _chunks(text):
+        yield {"type": "token", "delta": piece}
+    await memory.append_history(session_id, message, text, conversation_id)
+    record = observability.PolicyTurnTelemetry(
+        session_id=session_id, conversation_id=conversation_id, message=message, detected_intent="WHY_SRU_APPROVED",
+        response_mode="deterministic", selected_policy_id=f"{why_sru.KIND}:{number}" if number else None,
+        first_token_ms=first_token, total_latency_ms=round((time.perf_counter() - started) * 1000, 2))
+    observability.attach_response_metadata(record, answer=text, cards=[], suggestions=[], sources=[], used=())
+    observability.record_policy_telemetry(record, persist_db=_should_persist_telemetry_db())
+    yield {"type": "done", "conversation_id": conversation_id, "answer": text, "tools_used": [],
+           "model": config.AGENT_MODEL, "sources": [], "suggestions": [], "cards": [], "flow": None,
+           "telemetry": record.to_dict(), "protected": why_sru.KIND,
+           # which approved answer was shown and where it comes from: saved for staff, never sent to the page
+           "_provenance": {**why_sru.SOURCE, "answer": number} if number else None}
 
 
 def _academic_without_price(message: str) -> bool:
@@ -3017,21 +3073,15 @@ async def _run_turn(
     # A bus destination, payment method or scheme question cannot select a
     # programme or supply a score. Resolve before writes, reply after the gate.
     focused = report = study = None
-    why_draft = None
     if not (form or reply_context or conv_state.get("pending_action") or conv_state.get("confirm_lead")
             or tools.find_phone(topic) or intents.is_callback_request(topic)):
         lang = language_turn.current()
-        if why_sru.asks(topic):
-            # The owner's six "Why choose SRU?" drafts, word for word, the next one each time (why_sru.py).
-            why_draft, why_text = why_sru.answer(session_id, profile)
-            focused = focused_answers.Reply(why_text, (why_sru.SOURCE,), chips=why_sru.CHIPS)
-        else:
-            if require_contact_details and not held and not details_forms.needs_phone(topic):
-                report = placement_answers.read(topic, conv_state)
-            if require_contact_details and not report and (not held or held == topic):
-                study = study_guidance.read(topic, conv_state, history, source=source)
-            focused = study.reply if study else report.reply if report else focused_answers.read(
-                topic, history, source=source, roman=lang.language if lang and lang.script == "Latn" else "")
+        if require_contact_details and not held and not details_forms.needs_phone(topic):
+            report = placement_answers.read(topic, conv_state)
+        if require_contact_details and not report and (not held or held == topic):
+            study = study_guidance.read(topic, conv_state, history, source=source)
+        focused = study.reply if study else report.reply if report else focused_answers.read(
+            topic, history, source=source, roman=lang.language if lang and lang.script == "Latn" else "")
     # A course-code lookup is a continuation only when it uses the current
     # programme's subject prefix. Unrelated turns must retire a stale study focus.
     if (not study and conv_state.get("study_focus") == "btech_eee" and focused
@@ -3493,18 +3543,6 @@ async def _run_turn(
 
     if focused and message == topic:
         text = focused.text
-        why_cards = []
-        if why_draft and why_sru.SOURCE in focused.sources:
-            profile = await memory.update_profile(session_id, **{why_sru.PROFILE_KEY: why_draft})
-            # The campus video that came with the "why SRU" answer before the drafts: once per conversation.
-            from app.services.card_service import get_session_shown_cards, record_session_card
-            from app.services.video_service import create_video_card, get_keyword_videos
-            scope = f"{session_id}:{conversation_id or ''}"
-            if "why_sru_video" not in get_session_shown_cards(scope):
-                videos = get_keyword_videos(message, limit=2, prefer_campus=True)
-                if card := create_video_card(videos) if videos else None:
-                    why_cards = [card]
-                    record_session_card(scope, "why_sru_video")
         # A campus answer may return before the normal programme menu cleanup.
         # Retain the level and any fee intake step that is still in progress.
         menu = conv_state.get("dialogue") or {}
@@ -3520,7 +3558,7 @@ async def _run_turn(
             await memory.update_conversation_state(session_id, conversation_id, active_topic="placements")
             if not focused.localised and not focused.chips:
                 text = placements.finish(text, message, placements.programme(message, conv_state, profile))
-        async for ev in _say(text, message, session_id, conversation_id, plain=True, resume=False, cards=why_cards,
+        async for ev in _say(text, message, session_id, conversation_id, plain=True, resume=False,
                              profile=profile, sources=focused.sources, localised=focused.localised,
                              suggestions=focused.chips, exact_chips=bool(focused.chips)):
             yield ev

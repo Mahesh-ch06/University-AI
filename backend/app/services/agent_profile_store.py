@@ -43,7 +43,9 @@ DURABLE_KEYS = ("name", "phone", "program_interest", "percent", "board", "board_
                 "preferred_language", "preferred_script", "auto_language_switch", "language_preference_updated_at",
                 "last_detected_language", "language_onboarding", "preferred_language_other",
                 # Contact opt-in, pending number and delivery receipt (sru_agent/contact_leads.py)
-                "contact_consent_at", "contact_lead_id", "contact_lead_phone")
+                "contact_consent_at", "contact_lead_id", "contact_lead_phone",
+                # which of the six approved "why SRU" answers this student has still to see (sru_agent/why_sru.py)
+                "why_sru_bag")
 _last_saved: dict[str, dict] = {}
 
 

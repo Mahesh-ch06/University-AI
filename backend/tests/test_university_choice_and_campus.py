@@ -115,7 +115,8 @@ async def turn(q, client, source="typed", sid=None):
     events = [e async for e in agent.run_agent(q, sid or uuid4().hex, "choice", client=client,
                                                source=source, require_contact_details=True)]
     done = events[-1]
-    assert done["type"] == "done" and done["sources"]
+    # an approved "why SRU" answer carries no visible source (docs/116); every other answer here must
+    assert done["type"] == "done" and (done["sources"] or done.get("protected"))
     assert "".join(e["delta"] for e in events if e["type"] == "token") == done["answer"]
     assert not any(t.get("is_action") for t in done.get("tools_used", []))
     assert all(c["type"] != "contact_details_form" for c in done["cards"])

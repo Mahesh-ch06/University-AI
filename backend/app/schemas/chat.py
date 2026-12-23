@@ -64,6 +64,8 @@ class MessageResponse(BaseModel):
     # how the student sent it ("typed" / "button") and whether it started an admissions request (not editable)
     source: str | None = None
     action_done: bool = False
+    # "why_sru": an approved answer, shown exactly as it is and with nothing under it (docs/116)
+    protected: str | None = None
     model: str | None = None
     created_at: datetime
 

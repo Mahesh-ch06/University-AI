@@ -53,15 +53,15 @@ async def test_about_sru_bullet_points_and_highlights():
 
 @pytest.mark.asyncio
 async def test_why_choose_sru_rotates_the_owner_drafts():
-    """Why SRU (owner, 22 Dec 2026): one of the six drafts word for word; asked again, the next draft, so all six
-    are shown before any repeats. The campus video comes once per conversation."""
+    """Why SRU (owner, 22 Dec 2026): one of the six drafts word for word, with nothing under it (docs/116: no video);
+    asked again, another draft, so all six are shown before any repeats."""
     from app.sru_agent import why_sru
     sid = "test_why_sess_1"
     texts = {why_sru.render(d) for d in why_sru.drafts()}
     first = [e async for e in agent.run_agent("why choose sru", sid)][-1]
     assert first["type"] == "done"
     assert first["answer"].strip() in texts
-    assert any(c.get("type") == "video_recommendations" for c in first.get("cards", []))
+    assert not first["cards"] and not first["suggestions"]
     seen = [first["answer"].strip()]
     for question in ("Why should I choose SR University?", "why only sru", "Why to choose SR University?",
                      "why sru", "why should i join sru"):
@@ -71,7 +71,7 @@ async def test_why_choose_sru_rotates_the_owner_drafts():
         seen.append(done["answer"].strip())
     assert len(set(seen)) == 6                            # all six drafts, none repeated
     again = [e async for e in agent.run_agent("why choose sru", sid, first["conversation_id"])][-1]
-    assert again["answer"].strip() == seen[0]             # the seventh ask starts the cycle again
+    assert again["answer"].strip() in set(seen) - {seen[-1]}   # a new round, never the same answer twice in a row
 
 
 @pytest.mark.asyncio
