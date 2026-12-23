@@ -4,7 +4,8 @@ The direct chat page has a new introduction and larger Quick Start controls. The
 
 ## Layout
 
-- Phones use two columns. On shorter phones the icons move beside their labels to keep the last row above the composer. The chat area scrolls if an advertisement, a longer translation or larger text needs more space.
+- Below 560 CSS pixels the blue welcome area leads into one list of full-width actions. Each row keeps the badge below its title, with at least 44 pixels of tap height. On shorter phones the English greeting fits on one line. The chat area scrolls if an advertisement, a longer translation or larger text needs more space.
+- The compact toolbar uses a single translucent surface during conversations. The scroll inset keeps the latest question below it. Reduced transparency and higher contrast settings use a solid background.
 - From 560 CSS pixels the options use three columns. At 900 pixels the menu becomes a permanent sidebar. A resize across that boundary clears the modal state so the conversation stays interactive.
 - The message box respects the safe area and the visual viewport. The language panel scrolls independently above the keyboard.
 - The mobile drawer moves focus to Close, makes the conversation behind it inert and returns focus to Menu when dismissed. The staff controls still depend on the existing staff mode.

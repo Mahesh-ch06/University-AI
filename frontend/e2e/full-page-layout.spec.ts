@@ -20,15 +20,27 @@ async function openChat(page: Page) {
 
 test.use({ hasTouch: true, reducedMotion: "reduce" });
 
-for (const [width, height] of [[320, 568], [360, 740], [375, 667], [390, 844], [768, 1024], [1024, 768], [1366, 768]]) {
+const viewports = [
+  [320, 568], [350, 625], [360, 740], [365, 786], [375, 667], [381, 701], [390, 844], [412, 915],
+  [559, 850], [560, 800], [768, 1024], [1024, 768], [1366, 768],
+];
+
+for (const [width, height] of viewports) {
   test(`full-page chat at ${width}×${height} keeps Quick Start and typing controls usable`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await openChat(page);
     const buttons = page.locator(".welcome-action-tile");
     await expect(buttons).toHaveCount(6);
     const positions = await buttons.evaluateAll(els => els.map(el => el.getBoundingClientRect().toJSON()));
-    expect(new Set(positions.map(p => p.left)).size).toBe(width < 560 ? 2 : 3);
+    expect(new Set(positions.map(p => p.left)).size).toBe(width < 560 ? 1 : 3);
     expect(positions.every(p => p.left >= 0 && p.right <= width && p.height >= 44)).toBe(true);
+    if (width < 560) {
+      expect(positions.every((p, i) => p.width >= width * 0.85 && (!i || p.top >= positions[i - 1].bottom))).toBe(true);
+      const controls = await page.locator(".sru-page-topbar button").evaluateAll(els =>
+        els.map(el => el.getBoundingClientRect().toJSON()));
+      expect(controls).toHaveLength(3);
+      expect(controls.every(p => p.width >= 44 && p.height >= 44 && p.left >= 0 && p.right <= width)).toBe(true);
+    }
     await expect(buttons.last()).toBeInViewport({ ratio: 1 });
     const input = page.getByRole("textbox", { name: "Ask SRU Buddy" });
     await expect(input).toBeInViewport({ ratio: 1 });
