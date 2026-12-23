@@ -109,5 +109,18 @@
   "admissions.total": "Pehle saal ki kul fees",
   "admissions.totalSem": "Pehle saal ki kul fees (Semester 1 + 2)",
   "admissions.afterApproval": "Manzoori milne par pehle saal ki anumaanit fees",
-  "admissions.estimate": "Manzoori ke baad har semester ki anumaanit fees"
+  "admissions.estimate": "Manzoori ke baad har semester ki anumaanit fees",
+  "chat.form_open": "Ya kuch bhi poochhein…",
+  "chat.failed": "Pichhle message ka jawab nahi mila",
+  "chat.retry": "Phir koshish karein",
+  "chat.unanswered": "Aapke pichhle message ka jawab nahi mila.",
+  "contact.saving": "Save ho raha hai…",
+  "contact.saveNumber": "Number save karein",
+  "followup.ask": "Kya counsellor iski jaankari lekar aapko call karein?",
+  "followup.review": "Bhejne se pehle apna anurodh dekh lein",
+  "followup.question": "Aapka sawaal",
+  "followup.callOn": "{last4} par khatam hone wale number par call karein",
+  "followup.change": "Doosra number dein",
+  "followup.confirm": "Anurodh bhejein",
+  "followup.none": "Call ka anurodh nahi bheja gaya."
 }

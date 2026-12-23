@@ -4,9 +4,9 @@ The full page and the embedded widget use the same chat state and calculator. Th
 
 ## Contact timing
 
-- Count typed questions and selected tiles. Ignore form submissions, technical acknowledgements and immediate duplicate inputs. Store a digest of the last counted input and the count with the conversation.
-- Offer a single name field on the second or third meaningful interaction if the profile has no name. In the usual scholarship sequence the programme selection is the third turn. Saving or skipping the name reopens the pending step. The widget and full page put the optional name field above the composer so students can see it while reading a long answer. They can keep typing, tap “Not now” or save their name. The stream carries `name_invitation` separately from general answers. The saved turn keeps it with the cards so reopening the latest reply restores the field. A new question closes it.
-- For a direct fee question, collect a mobile number before answering. For a scholarship calculation, gather the programme-specific academic inputs first. The existing fee calculator checks readiness. Store the pending inputs and use the same calculator when the student returns. A mobile prompt takes priority over a name prompt.
+- Count real exchanges: a question or choice that got an answer. Greetings, repeats, values given to a form step, refusals and form submissions do not count. The count is stored with the conversation (`interaction.py`).
+- Offer the optional name field once per chat, after two real exchanges, under a complete answer. It never appears with an open step, a question, a picker, a mobile form or a call offer, and never in place of the next step. “Not now” gets “No problem.”; the field then waits for at least three more questions. The field sits above the composer. The student can keep typing. The stream carries `name_invitation` separately, and the saved turn keeps it so reopening the latest reply restores the field.
+- For a direct fee question, collect a mobile number before answering. For a scholarship calculation, gather the programme-specific academic inputs first. The existing fee calculator checks readiness. Store the pending inputs and use the same calculator when the student returns. A mobile prompt takes priority over a name prompt, and declining it brings no name question on that turn. A fee question without a course asks for the course once the number is saved. Food prices, stipends and packages are public and never open the form.
 - The public fee requirement applies even with a legacy `optional` or `value_first` setting. A saved number must pass the existing mobile format check. This check does not establish ownership by SMS. Saving a number grants no callback consent.
 
 ## Chat API
@@ -20,9 +20,9 @@ The following paths are relative to `/api/v1/agent`. Preserve the session and co
 | Action | Behaviour |
 | --- | --- |
 | `name_saved` | Acknowledge the saved name and return to the open question. |
-| `name_skipped` | Continue without repeating the invitation. |
+| `name_skipped` | “No problem.” The open step, if any, stays as it is. |
 | `phone_saved` | Resolve the pending fee question or prepared estimate. |
-| `phone_skipped` | Keep the question available through the resume action and offer public topics. |
+| `phone_skipped` | “No problem.” Keep the question; the student can return to it in any words. |
 
 Without a saved mobile number, `POST /calculate` returns HTTP 403 with `needs_mobile_number`, and `GET /programs` omits tuition. The chat stream filters numeric disclosures, nested cards and tool output. Translated control labels retain their canonical selection values.
 
@@ -36,10 +36,10 @@ When a parent names a child, “Maa abbayi fee entha?” and “Mere bete ki fee
 
 The picker lists special concessions. It accepts the supported selections or an explicit decline. Supporting documents are checked by Admissions. Readiness alone cannot reduce the amount due. Hostel choices and the day scholar's bus preference feed the existing fee summary. Transport stays unpriced until the route is confirmed. The guided estimate opens at Semester 1 tuition only. “View payment schedule” reveals both semester payments and the first-year total. “View complete fee breakdown” opens the itemised charges and the separate projection after approval.
 
-An unanswered question can offer a counsellor update. Only confirm a request after the consented action succeeds. A declined request creates no callback.
+A detail that SR University has not confirmed can bring a call offer. It shows the exact question and opens the contact fields only after “Request a call”. Only confirm a request after the consented action succeeds. A declined request creates no callback, and no call is offered for the next five questions unless the student asks.
 
 ## Regression checks
 
-Use disposable, migrated PostgreSQL and Redis services. Run `python -m pytest -q` from `backend`. The tests in `tests/test_admissions_conversation.py` replay the exported selections with synthetic contacts and compare the totals with the calculator. Keep the original conversation out of the repository.
+Use disposable, migrated PostgreSQL and Redis services. Run `python -m pytest -q` from `backend`. The tests in `tests/test_acceptance_journeys.py`, `test_conversation_journeys.py` and `test_fee_access.py` follow the acceptance cases listed in [the conversation record](116-conversation-intelligence-dec-2026.md). The tests in `tests/test_admissions_conversation.py` replay the exported selections with synthetic contacts and compare the totals with the calculator. Keep the original conversation out of the repository.
 
 From `frontend`, run `npm run lint`, `npm test`, `npm run build`, `npm run test:e2e` and `npm run test:release`. The release suite uses the local backend and a fixed test model. It covers the mobile and desktop controls, reload, resume and callback consent.

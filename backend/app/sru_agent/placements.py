@@ -64,6 +64,15 @@ def average_statement() -> str:
     return f"SR University’s current average package across engineering disciplines is **{amount}**." if amount else ""
 
 
+def average_scope(label: str) -> str:
+    """For the model: whose average the engineering range is, when a branch without its own average was named."""
+    amount, key = fact_service.engineering_average(), fees.find_program(label or "")
+    if not amount or not key or school_packages(key)[1]:
+        return ""
+    return (f"{amount} is the average across all engineering branches. SR University hasn’t confirmed one for {label}: "
+            "if you give the range, say whose average it is.")
+
+
 def highlights(view: str) -> dict | None:
     fact = next((f for f in fact_service.retrieve("placements", aspects=["placements"])
                  if f.fact_id == PACKAGES), None)
@@ -202,7 +211,7 @@ def _branch_summary(key: str) -> str:
         if rows and (match := re.search(r"Other CSE offers highlighted for Batch ([\d/]+): ([\d.]+) LPA \(([^)]+)\)", rows[0])):
             return (f"SRU lists individual **{label}** offers of **₹{match[2]} LPA** at {match[3]} "
                     f"for the {match[1]} batches. These are individual results.")
-    return _internships(key) or f"We can’t yet confirm a separate placement figure for **{label}**."
+    return _internships(key) or f"SR University hasn’t confirmed a separate placement figure for **{label}**."
 
 
 def _missing_metrics(text: str, active: bool, program: str | None) -> str:
@@ -216,8 +225,8 @@ def _missing_metrics(text: str, active: bool, program: str | None) -> str:
         return ""
     if not set(text.split()) <= set("""
         how many student students were are has have been got actually placed hired selected job jobs number of the
-        distinct individual unique total count headcount what is was median salary package ctc and did get placement placements
-        at sr university sru overall across wide please for branch in i mean only want not offers it keep short tell me
+        distinct individual unique total count headcount what is was median salary package ctc and did get placement placements about
+        at sr university sru overall across wide please for branch in i mean meant just only want not offers it keep short tell me
         b tech cse ece eee mechanical civil engineering bba mba bca mca
     """.split()):
         return ""
@@ -235,7 +244,7 @@ def _missing_metrics(text: str, active: bool, program: str | None) -> str:
         if offers:
             return (f"SRU reports **{offers} job offers**. A student can receive more than one offer, "
                     "so I can’t confirm the number of **distinct students placed** from that total.")
-    return f"We can’t yet confirm **{metrics}**{scope}."
+    return f"SR University hasn’t confirmed **{metrics}**{scope}."
 
 
 def selection(message: str, state: dict, history: list, *, button: bool = False) -> Reply | None:
@@ -303,7 +312,7 @@ def selection(message: str, state: dict, history: list, *, button: bool = False)
                      "You’ll need to meet the drive requirements and pass the employer’s selection process.",
                      (_source(_POLICY, "Placement eligibility and selection"),))
     if key and text in ("is this on campus or off campus", "on campus or off campus"):
-        return Reply(f"We can’t yet confirm the split between on-campus and off-campus hires for {label}.", source)
+        return Reply(f"SR University hasn’t confirmed the split between on-campus and off-campus hires for {label}.", source)
     words = set(text.split())
     if key and _asks_average(words) and not words & {"overall", "engineering", "sru", "university"}:
         if key in ("mba", "bba"):
@@ -320,7 +329,7 @@ def selection(message: str, state: dict, history: list, *, button: bool = False)
         if internships := _internships(key):
             return Reply(internships + f"\n\nWould you like to see recruiters or placement training for {label}?",
                          source, chips=("Branch recruiters", "Placement training"))
-        return Reply(f"We can’t yet confirm the internship count for **{label}**.", source)
+        return Reply(f"SR University hasn’t confirmed the internship count for **{label}**.", source)
     return None
 
 

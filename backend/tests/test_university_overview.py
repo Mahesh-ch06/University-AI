@@ -207,4 +207,4 @@ async def test_why_sru_tile_gives_one_owner_draft_without_the_model(source):
     drafts = {why_sru.render(d) for d in why_sru.drafts()}
     assert first["answer"].strip() in drafts and second["answer"].strip() in drafts
     assert first["answer"] != second["answer"] and not client.prompts
-    assert first["sources"] == [why_sru.SOURCE] or why_sru.SOURCE in first["sources"]
+    assert first["protected"] == why_sru.KIND and first["_provenance"]["title"] == why_sru.SOURCE["title"]

@@ -104,6 +104,11 @@ _AMENITIES = (
 )
 
 
+def names_detail(message: str) -> bool:
+    """Whether they ask about one listed detail (rooms, Wi-Fi, laundry), not about the hostel in general."""
+    return any(re.search(pattern, message.casefold()) for pattern, _ in _AMENITIES)
+
+
 def _room_focus(text: str) -> tuple[list[dict], int]:
     groups = hostel_groups()
     for pattern, title in _AMENITIES:
@@ -192,7 +197,7 @@ def hostel_detail(message: str, active: bool, history: list | None = None) -> st
                              "clothes items can i send per a week weekly limit quota there available".split())):
             response = "SRU hostels have an **in-house laundry service**."
             if words & {"free", "included", "many", "limit", "week", "weekly", "quota"}:
-                response += " We can’t yet confirm the cost or how many items you can send each week."
+                response += " SR University hasn’t confirmed the cost or how many items you can send each week."
             return response
     meals = {"breakfast", "lunch", "snacks", "dinner"}
     if not (words & meals or "mess" in words and words & {"timings", "schedule", "times"}):
@@ -232,6 +237,10 @@ def guide_summary(guide: Guide, message: str) -> str:
     active = guide.card["groups"][guide.card["initial"]]["items"][0]
     title, detail = active["title"], active["detail"]
     if title == "Room options":
+        inside = "\n".join(f"- **{row['title']}:** {row['detail']}" for group in guide.card["groups"] for row in group["items"]
+                           if re.match("Well-Furnished|High-Speed Wi-Fi", row["title"]))
+        if inside and re.search(r"\b(?:details?|like|facilit\w*|amenit\w*|about)\b", message, re.I):
+            return f"You can choose from **{detail}**.\n\n{inside}"
         return f"You can choose from **{detail}**. Would you like to compare rooms or check the mess timings?"
     if "Security" in title and re.search("medical|emergency|ambulance", message, re.I):
         medical = next((row for group in guide.card["groups"] for row in group["items"]
@@ -242,8 +251,11 @@ def guide_summary(guide: Guide, message: str) -> str:
         parts = detail.split(", ")
         matched = [p for p in parts if any(w in p.casefold() and w in message.casefold()
                                           for w in ("hot water", "laundry", "purified", "atm"))]
-        if matched:
-            detail = ". ".join(p[:1].upper() + p[1:].rstrip(".") for p in matched) + "."
+        if matched:   # one or two of them were asked about: a sentence, not a label from the list
+            named = [re.sub(r"^and\s+", "", p).rstrip(".") for p in matched]
+            named = [("an " if n.startswith("in-house") else "a " if n.startswith("Hot water supply") else "")
+                     + (n[0].lower() + n[1:] if n[1:2].islower() else n) for n in named]
+            return "SRU hostels have " + " and ".join(f"**{n}**" for n in named) + "."
     return f"**{title}**\n\n{detail}"
 
 

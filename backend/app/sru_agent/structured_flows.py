@@ -142,8 +142,12 @@ async def run_fee_or_explore_turn(
                 ctx["profile"] = profile
             profile = await fee_coordinator.sync_intake_updates(dec["state"], session_id, profile, ctx, set_state)
             text = dec["text"]
-            if guided and not intake_in_progress and dec.get("chips") == [fee_intake.LEVEL_UG_LABEL, fee_intake.LEVEL_PG_LABEL]:
-                welcome = companion.address("Let’s check which scholarships might apply.", natural_name)
+            provisional = fee_intake.has_only_first_year_marks(message)
+            if guided and not intake_in_progress and (
+                    provisional or dec.get("chips") == [fee_intake.LEVEL_UG_LABEL, fee_intake.LEVEL_PG_LABEL]):
+                welcome = companion.address("Your first-year marks are enough for a provisional estimate. Your final marks "
+                                            "may change it." if provisional else
+                                            "Let’s check which scholarships might apply.", natural_name)
                 text = f"{welcome}\n\n{text}"
             return {
                 "outcome": "say",
@@ -164,9 +168,10 @@ async def run_fee_or_explore_turn(
                 # Hold validated inputs, never fee amounts. Resume this same decision once the profile is saved.
                 await set_state(pending_estimate={"args": fee_args, "details": dec["counsellor_details"]},
                                 gate_pending="View my scholarship", gate_asked=True)
-                from . import names
-                first = (names.usable(profile.get("name")) or "").split() if profile.get("address_by_name") is not False else []
-                return {"outcome": "say", "text": details_forms.estimate_prompt(first[0] if first else ""),
+                from . import wording
+                waiting = {"pending_estimate": True, "active_program": fee_args.get("program")}
+                return {"outcome": "say", "text": "\n\n".join((wording.line("estimate_ready", english=True)[0],
+                                                              details_forms.phone_line("", waiting, english=True)[0])),
                         "cards": [details_forms.contact_form_card(profile, reason="scholarship")],
                         "suggestions": [], "exact_chips": True, "intake_decision": dec,
                         "is_other_fee_inquiry": False, "profile": profile}

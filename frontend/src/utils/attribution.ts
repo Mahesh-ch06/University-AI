@@ -12,7 +12,7 @@
  * checks everything again (app/schemas/lead.py LeadAttribution).
  */
 import { safeSession } from "./safeStorage";
-import { mergeFirstTouch, readAttribution, type LeadAttribution } from "./attributionCore";
+import { cleanLink, mergeFirstTouch, readAttribution, type LeadAttribution } from "./attributionCore";
 
 export { cleanLink, mergeFirstTouch, readAttribution, UTM_KEYS } from "./attributionCore";
 export type { LeadAttribution } from "./attributionCore";
@@ -44,4 +44,36 @@ export function captureAttribution(): LeadAttribution | undefined {
 /** The attribution to send with a request that can save a lead (undefined when unknown). */
 export function currentAttribution(): LeadAttribution | undefined {
   return current ?? captureAttribution();
+}
+
+const visitKey = "sru_visit";
+let embeddedVisit = false;
+export function trackingAllowed() {
+  return import.meta.env.VITE_CRM_TRACKING !== "false" &&
+    !/bot\b|crawler|spider|headlesscrawler/i.test(navigator.userAgent) && !safeSession.getItem("university_ai_admin_key") &&
+    navigator.doNotTrack !== "1" && !(navigator as Navigator & {globalPrivacyControl?: boolean}).globalPrivacyControl;
+}
+
+export function updateHost(page: string, visit: string, placement: string) {
+  if (!current || !trackingAllowed()) return;
+  embeddedVisit = true;
+  const clean = cleanLink(page);
+  if(current.visit_id && current.visit_id!==visit) {
+    current=mergeFirstTouch(null,readAttribution({href:location.href,origin:location.origin,
+      search:"?mode=widget&host_page="+encodeURIComponent(clean||"")},""));
+  }
+  current = {...current, page_url: clean, visit_id: visit, placement};
+}
+
+export function refreshVisit() {
+  if (!trackingAllowed() || !current || embeddedVisit) return;
+  const now = Date.now();
+  const [id, last] = (safeSession.getItem(visitKey) || "").split("|");
+  current.visit_id = id && now - Number(last) < 1800000 ? id : crypto.randomUUID();
+  if (id && id !== current.visit_id) {
+    current = {...readAttribution(window.location,document.referrer),visit_id: current.visit_id};
+    current.landing_url = current.page_url;
+    safeSession.setItem(KEY,JSON.stringify(current));
+  }
+  safeSession.setItem(visitKey,current.visit_id + "|" + now);
 }

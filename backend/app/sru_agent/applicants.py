@@ -11,25 +11,25 @@ import copy
 import re
 from dataclasses import dataclass
 
-from . import comparisons, fees, guidance, programme_catalogue
+from . import comparisons, estimates, fees, guidance, programme_catalogue
 from .lingo.normalize import understood
 
 # Only these fields travel with the contact when the applicant changes.
 SHARED = frozenset("""
 name phone city address_by_name name_asked welcome_actions_shown is_parent language
 preferred_language preferred_script preferred_language_other language_onboarding
-auto_language_switch language_lock language_preference_updated_at last_detected_language last_active_at
+auto_language_switch language_lock language_preference_updated_at last_detected_language last_active_at no_calls
 """.split())
 COMMON_STATE = frozenset("""
-meaningful_count last_interaction intro_pending abuse_count welcome_actions_shown videos_shown video_topics name_asked campus_links_status
+meaningful_count asked_before name_waits_until unanswered intro_pending abuse_count welcome_actions_shown videos_shown video_topics name_asked campus_links_status
 language preferred_language preferred_script last_detected_language language_turn language_override
 active_response_script active_conversation_language language_detection_confidence
-suggestion_trail suggestion_visited chips_shown
+suggestion_trail suggestion_visited chips_shown place offers_quiet update_receipts
 """.split())
 # Suspended academic steps can resume. Consent to act on an older request cannot.
 PENDING = frozenset("""
 confirm_lead pending_action pending_phone pending_name pending_turns pending_visit_date
-awaiting_date_confirmation awaiting_name gate_pending gate_asked update_offer
+awaiting_date_confirmation awaiting_name gate_pending gate_asked update_offer declined_offer
 """.split())
 MAX_APPLICANTS = 8
 ROLE = {
@@ -79,6 +79,25 @@ def _owned_relations(text: str):
     for match in _RELATION.finditer(text):
         if match["owner"].casefold() not in {"a", "an", "the", "for"} or match["which"]:
             yield match
+
+
+def only_names_who(message: str) -> bool:
+    """"What about my brother?", "for my sister": who it is about, and nothing else."""
+    text = " ".join(understood(message).split())
+    whose = list(_owned_relations(text))
+    if not whose:
+        return False
+    for match in reversed(whose):
+        text = text[:match.start()] + " " + text[match.end():]
+    return not re.sub(r"(?i)\b(?:ok(?:ay)?|and|now|so|then|please|what|how|about|for|show|me|again|the|same|i|am|i['’]?m|asking|"
+                      r"estimate|result|scholarship|one|s)\b|[\W_]+", "", text)
+
+
+def only_goes_back(message: str) -> bool:
+    """"OK, back to mine": the student's own estimate again."""
+    return bool(re.fullmatch(r"(?:\W|\b(?:ok(?:ay)?|and|now|so|then|please|let['’]?s|go|come|get|what|about|show|me|again)\b)*"
+                             r"(?:back\s+to\s+(?:my\s+own|mine)|my\s+own|mine)(?:\W|\b(?:one|again|now|please|then)\b)*",
+                             " ".join(understood(message).split()), re.I))
 
 
 def names_relative(message: str) -> bool:
@@ -154,6 +173,11 @@ class Turn:
     @property
     def temporary(self):
         return self.scenario or self.aside or bool(self.clarify)
+
+    @property
+    def switched(self):
+        """This message is about someone other than the message before it."""
+        return self.person != self.original_state.get("active_applicant", "self")
 
     def history(self, items):
         if self.anonymous:
@@ -248,6 +272,10 @@ def separate_results(message: str, state: dict) -> list[str]:
     return parts if len(owners | known) <= MAX_APPLICANTS else []
 
 
+_MY_RESULT = re.compile(r"\bmy\s+(?:own\s+|actual\s+|original\s+|first\s+|earlier\s+|previous\s+)?"
+                        r"(?:estimate|estimation|results?|scholarship|quote|calculation|award)\b", re.I)
+
+
 def start(message, session, conversation, profile, state, *, source=None, form=False, switch=None, reference=None):
     """Return None for ordinary single-student turns. No model, DB or new permanent profile."""
     text = understood(message) if source == "typed" else message
@@ -257,6 +285,9 @@ def start(message, session, conversation, profile, state, *, source=None, form=F
     # A server-checked reply to a particular card inherits its owner unless the user names someone else.
     ref = (reference or {}).get("applicant")
     person, clarify = (prior, None) if form else _resolve(text, ref if ref in known else prior, known)
+    if (person == prior != "self" and not form and not ref and not clarify and _MY_RESULT.search(text)
+            and (archive.get("self") or {}).get(estimates.KEY) and estimates.read(text) == estimates.AGAIN):
+        person = "self"                  # "Go back to my estimate", said while a brother's check is open
     if person not in known and len(known) >= MAX_APPLICANTS:
         person, clarify = prior, "Which existing applicant should we continue with? You can start a new chat for another student."
     named = switch or (None if programme_catalogue.not_on_card(text) else fees.find_program(text))

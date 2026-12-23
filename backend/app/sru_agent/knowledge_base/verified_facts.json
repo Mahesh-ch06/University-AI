@@ -766,7 +766,17 @@
           "cafeteria"
         ],
         "short": "Regular UG and PG class hours are **9:00 AM to 5:00 PM**, Monday to Friday.",
-        "overview": "Regular UG and PG classes run between **9:00 AM and 5:00 PM** on weekdays."
+        "overview": "Regular UG and PG classes run between **9:00 AM and 5:00 PM** on weekdays.",
+        "places": {
+          "cafeteria": {
+            "open": "8:30 AM",
+            "close": "6:00 PM"
+          },
+          "kiosks": {
+            "open": "9:00 AM",
+            "close": "7:00 PM"
+          }
+        }
       },
       "academic_year": "2027-28",
       "last_audited": "2026-12-21"
@@ -887,7 +897,6 @@
         "priority": 3,
         "tags": [
           "canteen",
-          "cafeteria",
           "food",
           "non-veg",
           "non veg",
@@ -898,10 +907,30 @@
           "night food",
           "cravings",
           "food delivery",
-          "order food",
-          "hostel food"
+          "order food"
         ],
-        "overview": "The SRU canteen serves veg and non-veg food, including Hyderabadi chicken dum biryani, and hostel students can order from it until midnight."
+        "overview": "The SRU canteen serves veg and non-veg food, including Hyderabadi chicken dum biryani, and hostel students can order from it until midnight.",
+        "venue": "canteen",
+        "dishes": [
+          {
+            "name": "Hyderabadi chicken dum biryani",
+            "item": "biryani",
+            "kinds": [
+              "chicken"
+            ],
+            "te": "హైదరాబాదీ చికెన్ దమ్ బిర్యానీ",
+            "hi": "हैदराबादी चिकन दम बिरयानी"
+          }
+        ],
+        "serves": [
+          "veg",
+          "nonveg"
+        ],
+        "order": {
+          "who": "hostel students",
+          "until": "midnight",
+          "to": "doorstep"
+        }
       }
     },
     {

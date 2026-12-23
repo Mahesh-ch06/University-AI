@@ -4,23 +4,37 @@ from uuid import UUID
 
 from sqlalchemy import func, select, true
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.followup import FollowUp
+from app.models.followup import FollowUp, FollowUpEvent
 from app.models.lead import ProspectiveLead as Lead
 from app.models.message import Message
-from app.schemas.followup import Change, Dashboard, Filter, QueueItem, Task, TopicCount
+from app.schemas.followup import Change, Dashboard, Event, Filter, QueueItem, Task, TopicCount
 from app.schemas.lead import LeadCreate
 from app.sru_agent.followup_topics import GENERAL, TOPICS, classify
 
+ASKED = "followup"        # lead request metadata: what the confirmed offer was about (never kept on the lead itself)
+
+
+def _asked(data: LeadCreate) -> dict:
+    asked = (data.metadata or {}).get(ASKED)
+    return asked if isinstance(asked, dict) else {}
+
+
+def _short(value, size: int) -> str | None:
+    return " ".join(value.split())[:size] or None if isinstance(value, str) else None
+
 
 async def enqueue(db: AsyncSession, lead: Lead, data: LeadCreate) -> None:
+    """One task per consented question, in the same transaction as the lead: both are saved or neither is."""
     info = data.metadata or {}
     questions = info.get("update_questions")
     if (data.source != "chat_inquiry" or info.get("request_type") != "callback"
             or info.get("consent") is not True or not isinstance(questions, list)):
         return
     await db.flush()
+    asked = _asked(data) if len(questions) == 1 else {}        # the detail belongs to this one question
     for value in questions:
         if not isinstance(value, str) or not value.strip():
             continue
@@ -28,9 +42,29 @@ async def enqueue(db: AsyncSession, lead: Lead, data: LeadCreate) -> None:
         topic = info.get("followup_topic")
         if not isinstance(topic, str) or topic not in TOPICS:
             topic = classify(question)
-        await db.execute(insert(FollowUp).values(lead_id=lead.id, topic=topic, question=question)
-                         .on_conflict_do_nothing(index_elements=["lead_id", "topic", "question"],
-                                                 index_where=FollowUp.resolved_at.is_(None)))
+        detail = _short(asked.get("detail"), 500)
+        if detail and await db.scalar(select(FollowUp.id).where(
+                FollowUp.lead_id == lead.id, FollowUp.topic == topic, FollowUp.question == question,
+                FollowUp.resolved_at.is_(None), FollowUp.detail.is_distinct_from(detail)).limit(1)):
+            question = f"{question} ({detail})"[:500]       # "What about Sunday?" twice, about two different things
+        await db.execute(insert(FollowUp).values(
+            lead_id=lead.id, topic=topic, question=question, detail=detail,
+            context=_short(asked.get("context"), 300), language=_short(asked.get("language"), 24),
+            offer_id=_short(asked.get("offer_id"), 32)).on_conflict_do_nothing())
+
+
+async def lead_for_offer(db: AsyncSession, data: LeadCreate) -> Lead | None:
+    """The lead this confirmed offer already produced: the first answer was lost on the way, or it was sent twice."""
+    offer = _short(_asked(data).get("offer_id"), 32)
+    if not offer:
+        return None
+    return await db.scalar(select(Lead).join(FollowUp, FollowUp.lead_id == Lead.id).where(FollowUp.offer_id == offer))
+
+
+async def withdraw(db: AsyncSession, lead_id: UUID) -> None:
+    """The student no longer wants a call. The queue hides the tasks; their history says why."""
+    tasks = await db.scalars(select(FollowUp.id).where(FollowUp.lead_id == lead_id, FollowUp.resolved_at.is_(None)))
+    db.add_all([FollowUpEvent(task_id=task, action="withdrawn", note="The student asked not to be called.") for task in tasks])
 
 
 def _eligible():
@@ -52,46 +86,78 @@ def _stages():
 
 
 async def _topics(db: AsyncSession, since: datetime) -> list[TopicCount]:
-    label = Message.metadata_["gap_topic"].astext
-    allowed = TOPICS - {GENERAL}
-    offers = dict((await db.execute(select(label, func.count()).where(
-        Message.role == "user", Message.created_at >= since, label.in_(allowed),
-        Message.metadata_["superseded"].astext.is_distinct_from("true")).group_by(label))).all())
-    requests = dict((await db.execute(select(FollowUp.topic, func.count()).join(Lead).where(
-        _eligible(), FollowUp.created_at >= since, FollowUp.topic.in_(allowed)).group_by(FollowUp.topic))).all())
-    return [TopicCount(topic=t, offers=offers.get(t, 0), requests=requests.get(t, 0))
-            for t in sorted(offers.keys() | requests.keys(), key=lambda t: (-offers.get(t, 0), -requests.get(t, 0), t))]
+    """Unanswered questions, offers that were shown, confirmed requests and students reached, counted apart.
+
+    A gap comes from an anonymous chat and is only ever a number here. Before Dec 2026 a gap was stored only when
+    its offer was shown, so a message counts as both unless it says that the offer was held back."""
+    label, allowed = Message.metadata_["gap_topic"].astext, TOPICS - {GENERAL}
+    shown = Message.metadata_["offer_held"].astext.is_distinct_from("true")
+    asked = {topic: (gaps, offers) for topic, gaps, offers in (await db.execute(
+        select(label, func.count(), func.count().filter(shown)).where(
+            Message.role == "user", Message.created_at >= since, label.in_(allowed),
+            Message.metadata_["superseded"].astext.is_distinct_from("true")).group_by(label))).all()}
+    wanted = {topic: (requests, reached) for topic, requests, reached in (await db.execute(
+        select(FollowUp.topic, func.count(), func.count(FollowUp.reached_at)).join(Lead).where(
+            _eligible(), FollowUp.created_at >= since, FollowUp.topic.in_(allowed)).group_by(FollowUp.topic))).all()}
+    rows = [TopicCount(topic=t, gaps=asked.get(t, (0, 0))[0], offers=asked.get(t, (0, 0))[1],
+                       requests=wanted.get(t, (0, 0))[0], reached=wanted.get(t, (0, 0))[1]) for t in asked.keys() | wanted.keys()]
+    return sorted(rows, key=lambda row: (-row.gaps, -row.requests, row.topic))
 
 
-async def dashboard(db: AsyncSession, status: Filter, owner: str | None, page: int, size: int) -> Dashboard:
+async def dashboard(db: AsyncSession, status: Filter, owner: str | None, page: int, size: int,
+                    topic: str | None = None, min_days: int = 0, *, today: bool = False) -> Dashboard:
     now = datetime.now(timezone.utc)
     stages = _stages()
     scope = _eligible()
+    if today:
+        from app.services.crm_reports import bounds
+        begin, end = bounds(None, None, now)
+        scope &= (FollowUp.created_at >= begin) & (FollowUp.created_at < end)
     if owner:
         scope &= FollowUp.owner == owner
+    if topic:
+        scope &= FollowUp.topic == topic
+    if min_days:
+        scope &= FollowUp.created_at <= now - timedelta(days=min_days)
     counts = (await db.execute(select(*(func.count().filter(condition).label(key) for key, condition in stages.items()))
                                .select_from(FollowUp).join(Lead).where(scope))).mappings().one()
     owners = await db.scalars(select(FollowUp.owner).join(Lead).where(
         _eligible(), FollowUp.owner.is_not(None)).distinct().order_by(FollowUp.owner))
-    rows = await db.execute(select(FollowUp, Lead.name, Lead.phone, Lead.preferred_language).join(Lead)
-                            .where(scope, stages[status]).order_by(FollowUp.created_at, FollowUp.id)
-                            .offset((page - 1) * size).limit(size))
+    rows = (await db.execute(select(FollowUp, Lead.name, Lead.phone, Lead.preferred_language).join(Lead)
+                             .where(scope, stages[status]).order_by(FollowUp.created_at, FollowUp.id)
+                             .offset((page - 1) * size).limit(size))).all()
+    events: dict[UUID, list[Event]] = {}
+    if rows:
+        for event in await db.scalars(select(FollowUpEvent).where(FollowUpEvent.task_id.in_([r[0].id for r in rows]))
+                                      .order_by(FollowUpEvent.created_at, FollowUpEvent.id)):
+            events.setdefault(event.task_id, []).append(Event.model_validate(event))
     items = [QueueItem(**Task.model_validate(task).model_dump(), name=name,
-                       phone=phone[-4:] if task.resolved_at else phone, language=language)
+                       phone=phone[-4:] if task.resolved_at else phone, language=task.language or language,
+                       history=events.get(task.id, []))
              for task, name, phone, language in rows]
     return Dashboard(items=items, counts=dict(counts), total=counts[status], as_of=now, owners=list(owners),
-                     topics=await _topics(db, now - timedelta(days=30)))
+                     topics=await _topics(db, now - timedelta(days=30)), topic_names=sorted(TOPICS))
 
 
 class Conflict(Exception):
     """An outdated screen or attempted transition out of order."""
 
 
-def apply_action(task: FollowUp, change: Change) -> None:
-    if task.version != change.version or task.resolved_at:
+def apply_action(task: FollowUp, change: Change) -> FollowUpEvent:
+    """Make one allowed change and return its history row. Anything else is a Conflict and changes nothing."""
+    if task.version != change.version or task.resolved_at and change.action not in ("topic", "note"):
         raise Conflict
     now = datetime.now(timezone.utc)
-    if change.action == "assign" and task.owner != change.owner:
+    event = FollowUpEvent(task_id=task.id, action=change.action, staff=change.staff or change.owner or task.owner, note=change.note)
+    if change.action == "note":
+        pass                                    # private to staff: it never becomes an answer by itself
+    elif change.action == "topic":
+        if task.topic == change.topic:
+            raise Conflict
+        event.old_value, event.new_value = task.topic, change.topic
+        task.topic = change.topic               # the student's own words are never edited
+    elif change.action == "assign" and task.owner != change.owner:
+        event.old_value, event.new_value = task.owner, change.owner
         task.owner, task.assigned_at = change.owner, now
     elif not task.owner:
         raise Conflict
@@ -106,6 +172,7 @@ def apply_action(task: FollowUp, change: Change) -> None:
     else:
         raise Conflict
     task.version += 1
+    return event
 
 
 async def update(db: AsyncSession, task_id: UUID, change: Change) -> Task | None:
@@ -113,7 +180,11 @@ async def update(db: AsyncSession, task_id: UUID, change: Change) -> Task | None
                            .with_for_update().execution_options(populate_existing=True))
     if not task:
         return None
-    apply_action(task, change)
+    db.add(apply_action(task, change))
     result = Task.model_validate(task)
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError:                      # the same open question already has a task under that topic
+        await db.rollback()
+        raise Conflict from None
     return result

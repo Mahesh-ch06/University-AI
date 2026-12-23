@@ -16,7 +16,14 @@ interface Props {
   reason?: string | null;
   /** Dismiss the introduction or drop a held contact request. */
   onSkip?: () => void;
+  /** A reply is on its way: what was typed stays, and nothing is submitted until it has arrived. */
+  busy?: boolean;
+  /** What was typed so far. The form is drawn again under each new reply, and must not come back empty. */
+  typed?: TypedContact;
+  onTyped?: (typed: TypedContact) => void;
 }
+
+export interface TypedContact { phone: string; optIn: boolean }
 
 function detectProgramInterest(text?: string | null): string | undefined {
   const existing = readStudentDetails();
@@ -95,7 +102,7 @@ function detectProgramInterest(text?: string | null): string | undefined {
   return undefined;
 }
 
-export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "contact", reason, prompt, onSkip }: Props) {
+export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "contact", reason, prompt, onSkip, busy = false, typed, onTyped }: Props) {
   const { t } = useI18n();
   const saving = useRef(false);
   const existing = readStudentDetails();
@@ -106,8 +113,11 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
   const phoneOnly = profilePhone || reason === "fee" || reason === "scholarship";
   const [step, setStep] = useState<1 | 2>(phoneOnly || (mode === "contact" && initialHasName) ? 2 : 1);
   const [name, setName] = useState(initialName);
-  const [phone, setPhone] = useState("");
-  const [optIn, setOptIn] = useState(false);
+  const [phone, setPhone] = useState(() => typed?.phone || "");
+  const [optIn, setOptIn] = useState(() => typed?.optIn || false);
+  useEffect(() => {
+    onTyped?.({ phone, optIn });
+  }, [onTyped, phone, optIn]);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -124,12 +134,12 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
     e.preventDefault();
     const clean = name.trim();
     if (!clean || clean.length < 2) {
-      setError("Please enter your name.");
+      setError(t("followup.invalidName"));
       return;
     }
     if (/[0-9<>{}[\]`$\\|=;@#%^*_+]/.test(clean)) {
       // A quick hint only; the server checks every name (docs/80).
-      setError("Please enter your name using letters only.");
+      setError(t("followup.invalidName"));
       return;
     }
     setError(null);
@@ -156,8 +166,8 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
   const handleStep2Submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanN = name.trim();
-    const rawP = phone.replace(/\D/g, "").slice(0, 10);
-    const validPhone = cleanPhone(rawP);
+    // The whole pasted text is checked. An unclear number is refused, never shortened to ten digits.
+    const validPhone = cleanPhone(phone);
 
     if (!phoneOnly && (!cleanN || cleanN.length < 2)) {
       setStep(1);
@@ -166,7 +176,8 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
     }
 
     if (!validPhone) {
-      setError("Please enter a valid 10-digit mobile number.");
+      setError(t("followup.invalidPhone"));
+      phoneInputRef.current?.focus();
       return;
     }
 
@@ -237,44 +248,50 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
           {error && <p className="chat-lead-form-error" role="alert">{error}</p>}
 
           <div className="chat-lead-form-actions">
-            <button type="submit" className="chat-lead-submit-btn" disabled={isSubmitting}>
-              {isSubmitting ? "Saving..." : mode === "name" ? t("contact.saveName") : t("home_state_form.continue")}
+            <button type="submit" className="chat-lead-submit-btn" disabled={isSubmitting || busy}>
+              {isSubmitting ? t("contact.saving") : mode === "name" ? t("contact.saveName") : t("home_state_form.continue")}
             </button>
             {mode === "name" && onSkip && (
-              <button type="button" className="chat-lead-back-btn" onClick={onSkip} disabled={isSubmitting}>
+              <button type="button" className="chat-lead-back-btn" onClick={onSkip} disabled={isSubmitting || busy}>
                 {t("followup.dismiss")}
               </button>
             )}
           </div>
         </form>
       ) : (
-        <form onSubmit={handleStep2Submit} className="chat-lead-step">
+        <form onSubmit={handleStep2Submit} className="chat-lead-step" noValidate>
           <div className="chat-lead-form-heading">
             <span className="chat-lead-form-icon" aria-hidden="true">
               <PhoneIcon size={20} color="#0055a4" />
             </span>
             <div>
               <h2>{t("followup.mobile")}</h2>
+              {phoneOnly && <p>{t("contact.privacy")}</p>}
             </div>
           </div>
 
           <label>
-            {t("followup.mobile")}
+            <span className="sr-only">{t("followup.mobile")}</span>
             <input
               ref={phoneInputRef}
               type="tel"
               value={phone}
               onChange={(e) => {
-                const digits = e.target.value.replace(/\D/g, "").slice(0, 10);
-                setPhone(digits);
-                setOptIn(false);
+                setPhone(e.target.value);
+                setOptIn(false);         // agreeing to be contacted was for the number before
                 setError(null);
               }}
+              onBlur={() => {
+                // "+91 98765 43210" is shown as the ten digits that will be saved
+                const number = cleanPhone(phone);
+                if (number) setPhone(number);
+              }}
               placeholder={t("followup.digits")}
-              inputMode="numeric"
+              inputMode="tel"
               autoComplete="tel"
-              maxLength={10}
-              required
+              maxLength={40}
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? "chat-lead-phone-error" : undefined}
             />
           </label>
 
@@ -284,15 +301,15 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
             <span>{CONSENT_LINE} (Optional)</span>
           </label>
 
-          {error && <p className="chat-lead-form-error" role="alert">{error}</p>}
+          {error && <p className="chat-lead-form-error" role="alert" id="chat-lead-phone-error">{error}</p>}
 
           <div className="chat-lead-form-actions">
-            <button type="submit" className="chat-lead-submit-btn" disabled={isSubmitting}>
-              {isSubmitting ? "Saving..." : profilePhone ? "Save number" : reason === "scholarship"
+            <button type="submit" className="chat-lead-submit-btn" disabled={isSubmitting || busy}>
+              {isSubmitting ? t("contact.saving") : profilePhone ? t("contact.saveNumber") : reason === "scholarship"
                 ? t("contact.viewScholarship") : reason === "fee" ? t("contact.viewFees") : t("home_state_form.continue")}
             </button>
             {onSkip && (
-              <button type="button" className="chat-lead-back-btn" onClick={onSkip} disabled={isSubmitting}>
+              <button type="button" className="chat-lead-back-btn" onClick={onSkip} disabled={isSubmitting || busy}>
                 {t("followup.dismiss")}
               </button>
             )}

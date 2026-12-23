@@ -36,10 +36,17 @@ async def test_repeated_public_questions_offer_another_direction(chat, question)
         assert turns[0]["answer"] != turns[1]["answer"]
     for i, turn in enumerate(turns[2:], 2):
         chips = turn["suggestions"]
-        assert 1 <= len(chips) <= 4
+        assert 1 <= len(chips) <= policy.MAX_CHIPS
         assert set(chips) - set(turns[i - 1]["suggestions"])
         assert not any(policy._STRONG_PUSH.search(c) for c in chips)
-        assert any(c in chips for _, c in policy._OTHER_TOPICS if c != question)
+        # A CSE question asked again gets one clarifying question whose choices are its own (FLOW-03); every other
+        # repeat also leaves a way to another subject, and never one with nothing to do with it.
+        if "Which part should I go into" in turn["answer"]:
+            assert chips == ["Branch recruiters", "Internships", "Placement training"]
+        else:
+            assert any(c in chips for _, c in policy._OTHER_TOPICS if c != question)
+        if "placements" in question.lower():
+            assert not {"Library timings", "Hostel life", "Hostel facilities", "Student clubs"} & set(chips)
 
 
 async def test_typed_meal_followups_can_leave_the_hostel_topic(chat):

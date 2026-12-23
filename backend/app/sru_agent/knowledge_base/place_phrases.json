@@ -1,0 +1,325 @@
+{
+ "about": "Canteen answers in the student's language. The facts come from fact.campus.food; only the wording is here. Telugu and Hindi wording still needs a review by a fluent speaker (docs/116).",
+ "languages": [
+  "en",
+  "te-Latn",
+  "te",
+  "hi-Latn",
+  "hi"
+ ],
+ "lines": {
+  "nonveg": {
+   "en": "Yes. The SRU canteen serves non-veg food, including **{dish}**.",
+   "te-Latn": "Avunu, SRU canteen lo non-veg food untundi. **{dish}** kuda untundi.",
+   "te": "అవును, SRU క్యాంటీన్‌లో నాన్-వెజ్ ఫుడ్ ఉంటుంది. **{dish}** కూడా ఉంటుంది.",
+   "hi-Latn": "Haan, SRU canteen mein non-veg khana milta hai, jaise **{dish}**.",
+   "hi": "हाँ, SRU कैंटीन में नॉन-वेज खाना मिलता है, जैसे **{dish}**।"
+  },
+  "veg": {
+   "en": "Yes. The SRU canteen serves both veg and non-veg food.",
+   "te-Latn": "Avunu, SRU canteen lo veg, non-veg rendu untayi.",
+   "te": "అవును, SRU క్యాంటీన్‌లో వెజ్, నాన్-వెజ్ రెండూ ఉంటాయి.",
+   "hi-Latn": "Haan, SRU canteen mein veg aur non-veg dono milte hain.",
+   "hi": "हाँ, SRU कैंटीन में वेज और नॉन-वेज दोनों मिलते हैं।"
+  },
+  "item": {
+   "en": "Yes. The SRU canteen serves **{dish}**.",
+   "te-Latn": "Avunu, SRU canteen lo **{dish}** untundi.",
+   "te": "అవును, SRU క్యాంటీన్‌లో **{dish}** ఉంటుంది.",
+   "hi-Latn": "Haan, SRU canteen mein **{dish}** milti hai.",
+   "hi": "हाँ, SRU कैंटीन में **{dish}** मिलती है।"
+  },
+  "item_unknown": {
+   "en": "SR University hasn’t confirmed whether the canteen serves **{item}**. It does serve veg and non-veg food, including **{dish}**.",
+   "te-Latn": "Canteen lo **{item}** untundo ledo SR University inka confirm cheyyaledu. Kaani veg, non-veg food untundi, **{dish}** kuda untundi.",
+   "te": "క్యాంటీన్‌లో **{item}** ఉంటుందో లేదో SR University ఇంకా నిర్ధారించలేదు. కానీ వెజ్, నాన్-వెజ్ ఫుడ్ ఉంటుంది, **{dish}** కూడా ఉంటుంది.",
+   "hi-Latn": "Canteen mein **{item}** milta hai ya nahi, SR University ne abhi confirm nahi kiya hai. Veg aur non-veg khana milta hai, jaise **{dish}**.",
+   "hi": "कैंटीन में **{item}** मिलता है या नहीं, इसकी पुष्टि SR University ने अभी नहीं की है। वेज और नॉन-वेज खाना मिलता है, जैसे **{dish}**।"
+  },
+  "about": {
+   "en": "The SRU canteen serves veg and non-veg food, and **{dish}** is one of its well-known dishes.",
+   "te-Latn": "SRU canteen lo veg, non-veg food untundi. **{dish}** akkada famous.",
+   "te": "SRU క్యాంటీన్‌లో వెజ్, నాన్-వెజ్ ఫుడ్ ఉంటుంది. **{dish}** అక్కడ ఫేమస్.",
+   "hi-Latn": "SRU canteen mein veg aur non-veg khana milta hai. Wahan ki **{dish}** mashhoor hai.",
+   "hi": "SRU कैंटीन में वेज और नॉन-वेज खाना मिलता है। वहाँ की **{dish}** मशहूर है।"
+  },
+  "exists": {
+   "en": "Yes, SRU has a canteen. It serves veg and non-veg food, including **{dish}**.",
+   "te-Latn": "Avunu, SRU lo canteen undi. Veg, non-veg food untundi, **{dish}** kuda untundi.",
+   "te": "అవును, SRU లో క్యాంటీన్ ఉంది. వెజ్, నాన్-వెజ్ ఫుడ్ ఉంటుంది, **{dish}** కూడా ఉంటుంది.",
+   "hi-Latn": "Haan, SRU mein canteen hai. Veg aur non-veg khana milta hai, jaise **{dish}**.",
+   "hi": "हाँ, SRU में कैंटीन है। वेज और नॉन-वेज खाना मिलता है, जैसे **{dish}**।"
+  },
+  "taste": {
+   "en": "Taste is personal, so do try it when you visit the campus.",
+   "te-Latn": "Ruchi andariki okela undadu, campus ki vachinappudu meere try cheyyandi.",
+   "te": "రుచి అందరికీ ఒకేలా ఉండదు, క్యాంపస్‌కి వచ్చినప్పుడు మీరే ట్రై చేయండి.",
+   "hi-Latn": "Swaad sabka alag hota hai, campus aayein to khud try karein.",
+   "hi": "स्वाद सबका अलग होता है, कैंपस आएँ तो खुद ट्राई करें।"
+  },
+  "menu": {
+   "en": "The SRU canteen serves veg and non-veg food, including **{dish}**. SR University hasn’t confirmed the full menu.",
+   "te-Latn": "SRU canteen lo veg, non-veg food untundi, **{dish}** kuda untundi. Full menu ni SR University inka confirm cheyyaledu.",
+   "te": "SRU క్యాంటీన్‌లో వెజ్, నాన్-వెజ్ ఫుడ్ ఉంటుంది, **{dish}** కూడా ఉంటుంది. పూర్తి మెనూను SR University ఇంకా నిర్ధారించలేదు.",
+   "hi-Latn": "SRU canteen mein veg aur non-veg khana milta hai, jaise **{dish}**. Poora menu SR University ne abhi confirm nahi kiya hai.",
+   "hi": "SRU कैंटीन में वेज और नॉन-वेज खाना मिलता है, जैसे **{dish}**। पूरे मेन्यू की पुष्टि SR University ने अभी नहीं की है।"
+  },
+  "menu_day": {
+   "en": "SR University hasn’t confirmed what the canteen serves {day}. In general it has veg and non-veg food, including **{dish}**.",
+   "te-Latn": "{day} canteen lo em untundo SR University inka confirm cheyyaledu. Mamuluga veg, non-veg food untundi, **{dish}** kuda untundi.",
+   "te": "{day} క్యాంటీన్‌లో ఏమి ఉంటుందో SR University ఇంకా నిర్ధారించలేదు. మామూలుగా వెజ్, నాన్-వెజ్ ఫుడ్ ఉంటుంది, **{dish}** కూడా ఉంటుంది.",
+   "hi-Latn": "{day} canteen mein kya milta hai, SR University ne abhi confirm nahi kiya hai. Aam taur par veg aur non-veg khana milta hai, jaise **{dish}**.",
+   "hi": "{day} कैंटीन में क्या मिलता है, इसकी पुष्टि SR University ने अभी नहीं की है। आम तौर पर वेज और नॉन-वेज खाना मिलता है, जैसे **{dish}**।"
+  },
+  "item_day": {
+   "en": "The SRU canteen serves **{dish}**, but SR University hasn’t confirmed whether it’s available {day}.",
+   "te-Latn": "SRU canteen lo **{dish}** untundi. Kaani {day} untundo ledo SR University inka confirm cheyyaledu.",
+   "te": "SRU క్యాంటీన్‌లో **{dish}** ఉంటుంది. కానీ {day} ఉంటుందో లేదో SR University ఇంకా నిర్ధారించలేదు.",
+   "hi-Latn": "SRU canteen mein **{dish}** milti hai, lekin {day} milti hai ya nahi, SR University ne abhi confirm nahi kiya hai.",
+   "hi": "SRU कैंटीन में **{dish}** मिलती है, लेकिन {day} मिलती है या नहीं, इसकी पुष्टि SR University ने अभी नहीं की है।"
+  },
+  "price_item": {
+   "en": "SR University hasn’t confirmed the current price of **{item}** at the canteen.",
+   "te-Latn": "Canteen lo **{item}** price entho SR University inka confirm cheyyaledu.",
+   "te": "క్యాంటీన్‌లో **{item}** ధర ఎంతో SR University ఇంకా నిర్ధారించలేదు.",
+   "hi-Latn": "Canteen mein **{item}** ka abhi ka price SR University ne confirm nahi kiya hai.",
+   "hi": "कैंटीन में **{item}** की मौजूदा कीमत की पुष्टि SR University ने अभी नहीं की है।"
+  },
+  "price": {
+   "en": "SR University hasn’t confirmed the current prices at the canteen.",
+   "te-Latn": "Canteen lo current prices ni SR University inka confirm cheyyaledu.",
+   "te": "క్యాంటీన్‌లో ప్రస్తుత ధరలను SR University ఇంకా నిర్ధారించలేదు.",
+   "hi-Latn": "Canteen ke abhi ke prices SR University ne confirm nahi kiye hain.",
+   "hi": "कैंटीन की मौजूदा कीमतों की पुष्टि SR University ने अभी नहीं की है।"
+  },
+  "close": {
+   "en": "SR University hasn’t confirmed what time the canteen counter closes.",
+   "te-Latn": "Canteen counter eppudu close avutundo SR University inka confirm cheyyaledu.",
+   "te": "క్యాంటీన్ కౌంటర్ ఎప్పుడు మూసివేస్తారో SR University ఇంకా నిర్ధారించలేదు.",
+   "hi-Latn": "Canteen counter kitne baje band hota hai, SR University ne abhi confirm nahi kiya hai.",
+   "hi": "कैंटीन काउंटर कितने बजे बंद होता है, इसकी पुष्टि SR University ने अभी नहीं की है।"
+  },
+  "open": {
+   "en": "SR University hasn’t confirmed what time the canteen counter opens.",
+   "te-Latn": "Canteen counter eppudu open avutundo SR University inka confirm cheyyaledu.",
+   "te": "క్యాంటీన్ కౌంటర్ ఎప్పుడు తెరుస్తారో SR University ఇంకా నిర్ధారించలేదు.",
+   "hi-Latn": "Canteen counter kitne baje khulta hai, SR University ne abhi confirm nahi kiya hai.",
+   "hi": "कैंटीन काउंटर कितने बजे खुलता है, इसकी पुष्टि SR University ने अभी नहीं की है।"
+  },
+  "hours": {
+   "en": "SR University hasn’t confirmed the canteen counter’s opening hours.",
+   "te-Latn": "Canteen counter timings ni SR University inka confirm cheyyaledu.",
+   "te": "క్యాంటీన్ కౌంటర్ సమయాలను SR University ఇంకా నిర్ధారించలేదు.",
+   "hi-Latn": "Canteen counter ki timings SR University ne abhi confirm nahi ki hain.",
+   "hi": "कैंटीन काउंटर के समय की पुष्टि SR University ने अभी नहीं की है।"
+  },
+  "hours_day": {
+   "en": "SR University hasn’t confirmed the canteen counter’s hours {day}.",
+   "te-Latn": "{day} canteen counter timings ni SR University inka confirm cheyyaledu.",
+   "te": "{day} క్యాంటీన్ కౌంటర్ సమయాలను SR University ఇంకా నిర్ధారించలేదు.",
+   "hi-Latn": "{day} canteen counter ki timings SR University ne abhi confirm nahi ki hain.",
+   "hi": "{day} कैंटीन काउंटर के समय की पुष्टि SR University ने अभी नहीं की है।"
+  },
+  "where": {
+   "en": "SR University hasn’t confirmed exactly where on campus the canteen is.",
+   "te-Latn": "Canteen campus lo exact ga ekkada undo SR University inka confirm cheyyaledu.",
+   "te": "క్యాంటీన్ క్యాంపస్‌లో సరిగ్గా ఎక్కడ ఉందో SR University ఇంకా నిర్ధారించలేదు.",
+   "hi-Latn": "Canteen campus mein exactly kahan hai, SR University ne abhi confirm nahi kiya hai.",
+   "hi": "कैंटीन कैंपस में ठीक कहाँ है, इसकी पुष्टि SR University ने अभी नहीं की है।"
+  },
+  "order": {
+   "en": "Yes. **Hostel students** can order from the SRU canteen until **midnight**, and the food is delivered to their doorstep.",
+   "te-Latn": "Avunu. **Hostel students** SRU canteen nundi **midnight** varaku food order cheyyochu. Adi vaalla room daggarake deliver avutundi.",
+   "te": "అవును. **హాస్టల్ విద్యార్థులు** SRU క్యాంటీన్ నుండి **అర్ధరాత్రి** వరకు ఫుడ్ ఆర్డర్ చేయవచ్చు. అది వాళ్ల గది దగ్గరకే డెలివరీ అవుతుంది.",
+   "hi-Latn": "Haan. **Hostel students** SRU canteen se **midnight** tak khana order kar sakte hain, aur woh unke darwaze tak deliver hota hai.",
+   "hi": "हाँ। **हॉस्टल के छात्र** SRU कैंटीन से **आधी रात** तक खाना ऑर्डर कर सकते हैं, और वह उनके दरवाज़े तक पहुँचाया जाता है।"
+  },
+  "order_day_scholar": {
+   "en": "The confirmed late-night delivery is for **hostel students**. SR University hasn’t confirmed whether day scholars can order it.",
+   "te-Latn": "Confirm ayina late-night delivery **hostel students** kosam. Day scholars order cheyyocho ledo SR University inka confirm cheyyaledu.",
+   "te": "నిర్ధారించిన లేట్-నైట్ డెలివరీ **హాస్టల్ విద్యార్థుల** కోసం. డే స్కాలర్లు ఆర్డర్ చేయవచ్చో లేదో SR University ఇంకా నిర్ధారించలేదు.",
+   "hi-Latn": "Confirmed late-night delivery **hostel students** ke liye hai. Day scholars order kar sakte hain ya nahi, SR University ne abhi confirm nahi kiya hai.",
+   "hi": "पुष्टि की गई लेट-नाइट डिलीवरी **हॉस्टल के छात्रों** के लिए है। डे स्कॉलर ऑर्डर कर सकते हैं या नहीं, इसकी पुष्टि SR University ने अभी नहीं की है।"
+  },
+  "other": {
+   "en": "SR University hasn’t confirmed that detail about the canteen. What’s confirmed is that it serves veg and non-veg food, including **{dish}**.",
+   "te-Latn": "Canteen gurinchi aa vivaram SR University inka confirm cheyyaledu. Veg, non-veg food untundi ani, **{dish}** untundi ani confirm chesindi.",
+   "te": "క్యాంటీన్ గురించి ఆ వివరాన్ని SR University ఇంకా నిర్ధారించలేదు. వెజ్, నాన్-వెజ్ ఫుడ్ ఉంటుందని, **{dish}** ఉంటుందని నిర్ధారించింది.",
+   "hi-Latn": "Canteen ke baare mein yeh detail SR University ne abhi confirm nahi ki hai. Itna confirmed hai ki veg aur non-veg khana milta hai, jaise **{dish}**.",
+   "hi": "कैंटीन के बारे में इस जानकारी की पुष्टि SR University ने अभी नहीं की है। इतना तय है कि वेज और नॉन-वेज खाना मिलता है, जैसे **{dish}**।"
+  },
+  "no_record": {
+   "en": "SR University hasn’t confirmed the current details for the canteen.",
+   "te-Latn": "Canteen current details ni SR University inka confirm cheyyaledu.",
+   "te": "క్యాంటీన్ ప్రస్తుత వివరాలను SR University ఇంకా నిర్ధారించలేదు.",
+   "hi-Latn": "Canteen ki abhi ki details SR University ne confirm nahi ki hain.",
+   "hi": "कैंटीन की मौजूदा जानकारी की पुष्टि SR University ने अभी नहीं की है।"
+  },
+  "you_meant": {
+   "en": "Sorry, you meant the canteen.",
+   "te-Latn": "Sorry, meeru canteen gurinchi adigaru.",
+   "te": "క్షమించండి, మీరు క్యాంటీన్ గురించి అడిగారు.",
+   "hi-Latn": "Sorry, aap canteen ke baare mein pooch rahe the.",
+   "hi": "माफ़ कीजिए, आप कैंटीन के बारे में पूछ रहे थे।"
+  },
+  "which_place": {
+   "en": "Do you mean {first} or {second}?",
+   "te-Latn": "Meeru {first} gurinchi adugutunnara, leka {second} gurincha?",
+   "te": "మీరు {first} గురించి అడుగుతున్నారా, లేక {second} గురించా?",
+   "hi-Latn": "Aap {first} ke baare mein pooch rahe hain ya {second} ke baare mein?",
+   "hi": "आप {first} के बारे में पूछ रहे हैं या {second} के बारे में?"
+  }
+ },
+ "days": {
+  "sunday": {
+   "en": "on Sundays",
+   "te-Latn": "Sunday",
+   "te": "ఆదివారం",
+   "hi-Latn": "Sunday ko",
+   "hi": "रविवार को"
+  },
+  "monday": {
+   "en": "on Mondays",
+   "te-Latn": "Monday",
+   "te": "సోమవారం",
+   "hi-Latn": "Monday ko",
+   "hi": "सोमवार को"
+  },
+  "tuesday": {
+   "en": "on Tuesdays",
+   "te-Latn": "Tuesday",
+   "te": "మంగళవారం",
+   "hi-Latn": "Tuesday ko",
+   "hi": "मंगलवार को"
+  },
+  "wednesday": {
+   "en": "on Wednesdays",
+   "te-Latn": "Wednesday",
+   "te": "బుధవారం",
+   "hi-Latn": "Wednesday ko",
+   "hi": "बुधवार को"
+  },
+  "thursday": {
+   "en": "on Thursdays",
+   "te-Latn": "Thursday",
+   "te": "గురువారం",
+   "hi-Latn": "Thursday ko",
+   "hi": "गुरुवार को"
+  },
+  "friday": {
+   "en": "on Fridays",
+   "te-Latn": "Friday",
+   "te": "శుక్రవారం",
+   "hi-Latn": "Friday ko",
+   "hi": "शुक्रवार को"
+  },
+  "saturday": {
+   "en": "on Saturdays",
+   "te-Latn": "Saturday",
+   "te": "శనివారం",
+   "hi-Latn": "Saturday ko",
+   "hi": "शनिवार को"
+  },
+  "weekend": {
+   "en": "at weekends",
+   "te-Latn": "weekends lo",
+   "te": "వారాంతాల్లో",
+   "hi-Latn": "weekend par",
+   "hi": "वीकेंड पर"
+  },
+  "holiday": {
+   "en": "on holidays",
+   "te-Latn": "holidays lo",
+   "te": "సెలవు రోజుల్లో",
+   "hi-Latn": "chhutti ke din",
+   "hi": "छुट्टी के दिन"
+  },
+  "weekday": {
+   "en": "on weekdays",
+   "te-Latn": "weekdays lo",
+   "te": "వారం రోజుల్లో",
+   "hi-Latn": "weekdays par",
+   "hi": "कार्यदिवसों में"
+  },
+  "daily": {
+   "en": "every day",
+   "te-Latn": "roju",
+   "te": "ప్రతిరోజూ",
+   "hi-Latn": "roz",
+   "hi": "हर दिन"
+  },
+  "today": {
+   "en": "today",
+   "te-Latn": "ee roju",
+   "te": "ఈరోజు",
+   "hi-Latn": "aaj",
+   "hi": "आज"
+  },
+  "tomorrow": {
+   "en": "tomorrow",
+   "te-Latn": "repu",
+   "te": "రేపు",
+   "hi-Latn": "kal",
+   "hi": "कल"
+  },
+  "festival": {
+   "en": "on festival days",
+   "te-Latn": "festival rojullo",
+   "te": "పండుగ రోజుల్లో",
+   "hi-Latn": "tyohaar ke din",
+   "hi": "त्योहार के दिन"
+  }
+ },
+ "items": {
+  "biryani": {
+   "te": "బిర్యానీ",
+   "hi": "बिरयानी"
+  },
+  "coffee": {
+   "te": "కాఫీ",
+   "hi": "कॉफ़ी"
+  },
+  "tea": {
+   "te": "టీ",
+   "hi": "चाय"
+  }
+ },
+ "places": {
+  "canteen": {
+   "te-Latn": "canteen",
+   "te": "క్యాంటీన్",
+   "hi-Latn": "canteen",
+   "hi": "कैंटीन"
+  },
+  "cafeteria": {
+   "te-Latn": "Central Cafeteria",
+   "te": "సెంట్రల్ కెఫెటేరియా",
+   "hi-Latn": "Central Cafeteria",
+   "hi": "सेंट्रल कैफेटेरिया"
+  },
+  "kiosks": {
+   "te-Latn": "food kiosks",
+   "te": "ఫుడ్ కియోస్క్‌లు",
+   "hi-Latn": "food kiosks",
+   "hi": "फूड कियोस्क"
+  },
+  "mess": {
+   "te-Latn": "hostel mess",
+   "te": "హాస్టల్ మెస్",
+   "hi-Latn": "hostel mess",
+   "hi": "हॉस्टल मेस"
+  },
+  "library": {
+   "te-Latn": "Central Library",
+   "te": "సెంట్రల్ లైబ్రరీ",
+   "hi-Latn": "Central Library",
+   "hi": "सेंट्रल लाइब्रेरी"
+  },
+  "reading_hall": {
+   "te-Latn": "Reading Hall",
+   "te": "రీడింగ్ హాల్",
+   "hi-Latn": "Reading Hall",
+   "hi": "रीडिंग हॉल"
+  }
+ }
+}

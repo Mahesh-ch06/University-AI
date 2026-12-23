@@ -2,7 +2,7 @@
 .fu h2, .fu h3, .fu p { margin: 0 0 10px; }
 .fu .fu-line, .fu fieldset { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .fu small { font-size: 12px; margin-left: auto; color: #54677c; }
-.fu button, .fu input, .fu select { background: white; font: inherit; color: inherit; border: 1px solid #cbd6e3; border-radius: 8px; padding: 7px 11px; min-width: 0; max-width: 100%; }
+.fu button, .fu input, .fu select, .fu textarea { background: white; font: inherit; color: inherit; border: 1px solid #cbd6e3; border-radius: 8px; padding: 7px 11px; min-width: 0; max-width: 100%; }
 .fu button { cursor: pointer; font-weight: 600; }
 .fu button:disabled { cursor: default; opacity: .5; }
 .fu button:hover:enabled { border-color: #1a6197; }
@@ -10,7 +10,7 @@
 .fu .fu-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%),1fr)); gap: 10px; margin: 16px 0; }
 .fu .fu-stats button { text-align: left; font-size: 13px; }
 .fu .fu-stats b { display: block; font-size: 24px; }
-.fu-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(290px, 30%); gap: 18px; align-items: start; }
+.fu-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 30%); gap: 18px; align-items: start; }
 .fu article, .fu aside { background: white; border-radius: 12px; padding: 16px; border: 1px solid #d9e3ec; }
 .fu article { margin: 12px 0; }
 .fu .fu-question { font-size: 16px; margin: 10px 0; }
@@ -22,5 +22,29 @@
 .fu-tag.ready, .fu-tag.resolved { background: #dff6ee; color: #126047; }
 .fu table { width: 100%; font-size: 13px; border-collapse: collapse; }
 .fu td, .fu th { text-align: right; padding: 7px 3px; border-bottom: 1px solid #e4ebf2; }
+.fu th { font-size: 12px; overflow-wrap: normal; }
 .fu td:first-child, .fu th:first-child { text-align: left; }
+.fu textarea { width: 100%; resize: vertical; }
+.fu label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; min-width: 0; }
+.fu label input, .fu label select, .fu label textarea { font-weight: 400; font-size: 14px; }
+.fu .fu-me { display: flex; align-items: center; gap: 8px; }
+.fu dl { margin: 0 0 10px; display: grid; gap: 4px; }
+.fu dl div { display: grid; grid-template-columns: minmax(90px, 120px) minmax(0, 1fr); gap: 8px; }
+.fu dt { color: #54677c; font-size: 13px; }
+.fu dd { margin: 0; }
+.fu .fu-line > h2 { margin: 0; }
+.fu .fu-notice:not(:empty) { position: sticky; top: 8px; z-index: 2; box-shadow: 0 2px 10px rgb(32 51 77 / 18%); margin: 10px 0; padding: 9px 12px; border-radius: 8px; background: #edf4fc; }
+.fu .fu-alert { margin: 10px 0; padding: 9px 12px; border-radius: 8px; background: #fdecec; color: #8f1d1d; }
+.fu .fu-history { margin: 10px 0; padding-left: 18px; }
+.fu .fu-history time { color: #54677c; white-space: nowrap; }
+.fu .fu-history p { margin: 2px 0 6px; color: #20334d; white-space: pre-line; }
+.fu .fu-forms { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 14px; align-items: start; color: #20334d; }
+.fu .fu-forms form { display: grid; gap: 8px; justify-items: start; }
+.fu .fu-forms label { width: 100%; }
+.fu .fu-forms + button { margin-top: 12px; }
+.fu .fu-answers { margin-top: 28px; }
+.fu .fu-write fieldset { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 12px; padding: 16px; margin: 12px 0; background: white; border: 1px solid #d9e3ec; border-radius: 12px; }
+.fu .fu-write .wide { grid-column: 1 / -1; }
+.fu :is(button, input, select, textarea, summary, a):focus-visible { outline: 2px solid #1a6197; outline-offset: 2px; }
+@media (pointer: coarse) { .fu button, .fu input, .fu select { min-height: 44px; } .fu input, .fu select, .fu textarea, .fu label input, .fu label select, .fu label textarea { font-size: 16px; } }
 @media (max-width: 1000px) { .fu-panel { grid-template-columns: minmax(0, 1fr); } }

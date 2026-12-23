@@ -126,6 +126,24 @@ _NO_ENTRANCE = re.compile(
     r"12th|marks|percentage)\b|^\s*(?:no|nope|none|nothing|na|n/a|not\s+yet)\s*[.!]?\s*$",
     re.IGNORECASE,
 )
+# The entrance-score step: "not appeared yet", "I don't have it", "results are not out", "I didn't write it".
+_NO_SCORE_YET = re.compile(
+    r"\bnot\s+(?:yet\s+)?(?:appeared|written|wrote|attempted|out|available|released|declared|received|got)\b|\bnot\s+yet\b|"
+    r"\b(?:don['’]?t|do\s+not|didn['’]?t|did\s+not|haven['’]?t|have\s+not)\s+(?:yet\s+)?(?:have|got|get|appear\w*|writ\w*|wrote|attempt\w*|receiv\w*|know)\b|"
+    r"\bskip\b|\blater\b|\brayaledu\b|\bnahi?n?\s+(?:diya|likha|aaya)\b", re.IGNORECASE)
+# The study-status step: "not yet", "still studying", "I'm in 12th now".
+_NOT_FINISHED = re.compile(
+    r"^\W*(?:no|nope|not\s+yet|not\s+(?:completed|finished|done)(?:\s+yet)?|still\s+(?:studying|in\s+(?:inter\w*|class\s*12|12th)))\W*$",
+    re.IGNORECASE)
+
+
+def names_no_entrance(message: str) -> bool:
+    """The admission-route step answered with no exam: "just my marks", "not decided", "skip"."""
+    text = message or ""
+    return bool(_ROUTE_NOT_DECIDED.search(text) or _NO_ENTRANCE.search(text) or _NO_SCORE_YET.search(text)
+                or re.search(r"\b(?:merit|marks?|direct)\b", text, re.I) and len(text.split()) <= 6)
+
+
 # Match the complete generated option even when a programme name is long.
 STANDARD_CHIP = r"^just show (?:me )?the [\w&.() +/-]{2,100} fees?[.?! ]*$"
 _STANDARD_ONLY = re.compile(
@@ -236,18 +254,13 @@ def get_marks_acknowledgment(
     stage_label: str = "",
     variant_idx: int = 0,
 ) -> str:
-    """Acknowledge the score once, without predicting eligibility or a scholarship."""
+    """Repeat the score once so a typing slip is noticed. No praise and no prediction, whatever the score."""
     score = f"**{score_str.strip('*')}**"
     if is_projected:
         variants = [f"I’ll use {score} for a provisional estimate.",
-                    f"Thanks for sharing your current score of {score}. Your final marks may change the estimate."]
-    elif percent >= 90:
-        variants = [f"Excellent work on your {score} result!", f"Well done! You scored {score}.",
-                    f"That’s a strong result at {score}."]
-    elif percent >= 80:
-        variants = [f"Nice work! You scored {score}.", f"That’s a good result at {score}."]
+                    f"Thanks, I’ll use {score} for now. Your final marks may change the estimate."]
     else:
-        variants = [f"Thanks for sharing your marks. I’ll use {score}.", f"I’ve recorded your score of {score}."]
+        variants = [f"Thanks, I’ll use {score}.", f"I’ve noted {score}.", f"I have your score as {score}."]
     return variants[abs(int(variant_idx)) % len(variants)]
 
 
@@ -434,6 +447,22 @@ _COLLEGE_YEAR = re.compile(
     r"(?=\s+(?:of\s+|for\s+)?(?:b\.?\s?tech|bba|bca|mba|cse|engineering|tuition|fees?|cost|payable|after (?:my |the )?scholarship)\b)", re.I)
 
 
+_FIRST_YEAR_SCORE = re.compile(
+    r"\b(?:1st|first|inter(?:mediate)?\s+(?:1st|first))[ -]?(?:year|yr)(?:['’]?s)?\s+(?:inter(?:mediate)?\s+)?(?:marks?|scores?|results?|percentage|memo)\b"
+    r"|\b(?:marks?|scores?|results?|percentage|memo)\s+(?:of|from|for|in)\s+(?:my\s+)?(?:1st|first)[ -]?(?:year|yr)\b", re.I)
+_NOTHING_LATER = re.compile(r"\b(?:only|just|so far|as of now|for now|not (?:yet )?(?:come|out|got|received)|(?:awaiting|waiting))\b", re.I)
+_AT_UNIVERSITY = re.compile(r"\b(?:b\.?\s?tech student|sem(?:ester)?s?|[sc]gpa|credits?|backlogs?|supply|supplementary|promot\w*|attendance|detain\w*|"
+                            r"degree|sru student|student (?:of|at) sru|hall ticket|exam (?:fee|branch))\b", re.I)
+
+
+def has_only_first_year_marks(message: str) -> bool:
+    """"I am in second year and have only first-year marks": an Intermediate student whose final marks are still to come.
+
+    Not a university student asking about promotion or grades."""
+    text = message or ""
+    return bool(_FIRST_YEAR_SCORE.search(text) and _NOTHING_LATER.search(text) and not _AT_UNIVERSITY.search(text))
+
+
 def without_award_rates(message: str) -> str:
     """Keep the exam score in '92% in MPC with a 30% scholarship'."""
     return _AWARD_RATE.sub(" ", message)
@@ -549,7 +578,7 @@ def parse_details(message: str) -> dict:
         out["academic_stage"] = "completed"
         out["stage_label"] = "Completed Intermediate (Passed out)"
         out["is_projected"] = False
-    elif _STAGE_2ND.search(stage_text) and not (re.search(r"\b(?:completed|passed)\s+1st\s+year\b", stage_text) and not re.search(r"\b(?:in|studying|currently|in\s+the)\s*2nd\b", stage_text)):
+    elif has_only_first_year_marks(message) or _STAGE_2ND.search(stage_text) and not (re.search(r"\b(?:completed|passed)\s+1st\s+year\b", stage_text) and not re.search(r"\b(?:in|studying|currently|in\s+the)\s*2nd\b", stage_text)):
         out["academic_stage"] = "2nd_year"
         out["stage_label"] = "Intermediate 2nd Year (12th)"
         out["is_projected"] = True
@@ -884,6 +913,57 @@ def _counsellor_pg(prog_key: str, known: dict, said: dict, state: dict, intake: 
     }
 
 
+# "Sorry, 895." "It's 895, not 925." "Change 925 to 895": the words around a corrected score. A message with any
+# other word in it is about something else, and its number is left alone.
+FIX_WORDS = frozenset("""
+sorry sory srry oops oh hey no nope nah wait actually i im mean meant it its is was that thats this the my mine correct
+correction corrected change changed update make edit fix replace to from with as not instead of typo mistake mistyped
+wrong wrongly bad by please pls plz can could you should be mark marks score scored percent percentage and but rather now
+use put have got a an number entered typed gave given told enter only just bro sir madam he she his her out
+kaadu kadu kadhu ledu marchu marchandi cheyyi nahi nahin nahii nai galti galat se badlo kar karo hai tha mera meri
+కాదు సారీ మార్చండి మార్చు నా మార్కులు नहीं सॉरी गलती गलत से बदलो है मेरे अंक
+""".split())
+_FIX_CUE = re.compile(
+    r"\b(?:sor?ry|srry|oops|no|nope|nah|wait|actually|mean|meant|change|correct\w*|update|make|edit|fix|replace|not|instead|"
+    r"typo|mistake|mistyped|wrong\w*|bad|kaadu|kadh?u|nah?i+n?|nai|galti|galat|marchu|marchandi|badlo)\b|"
+    r"కాదు|సారీ|మార్చ|नहीं|सॉरी|गलत|बदलो", re.IGNORECASE)
+
+
+def corrected_score(message: str, known: dict, *, expected: bool = False) -> dict:
+    """The score that replaces the one on file: "sorry, 895", "it's 895, not 925", "change 925 to 895".
+
+    known has the marks on file (raw_marks, max_marks, percent). The total stays as it was unless the message gives
+    one. {} when the message is about anything else, when no score is on file, or when it is not clear which number is
+    the new one. expected=True: a result was just shown, so a bare "895" is a correction too."""
+    text = " ".join((message or "").replace("’", "'").split())
+    old_raw, total, old_pct = known.get("raw_marks"), known.get("max_marks"), known.get("percent")
+    if not text or len(text) > 90 or (old_raw is None and old_pct is None) or "?" in text:
+        return {}
+    words = re.findall(r"[^\s\d.,!;:()/%\"–—-]+", text.lower())
+    if any(w.replace("'", "") not in FIX_WORDS and w not in FIX_WORDS for w in words):
+        return {}
+    if not (_FIX_CUE.search(text) or expected and not words):
+        return {}
+    given = re.search(r"(\d+(?:\.\d+)?)\s*(?:/|out\s+of)\s*(\d{2,4})(?!\d)", text, re.I)
+    if given and 0 < float(given[1]) <= float(given[2]):
+        raw, full = float(given[1]), float(given[2])
+        return {"raw_marks": raw, "max_marks": full, "percent": round(raw / full * 100, 2)}
+    numbers = [float(n) for n in re.findall(r"(?<![\d.])\d{1,4}(?:\.\d+)?(?!\d|\.\d)", text)]
+    rejected = [float(n) for n in re.findall(r"\b(?:not|from|instead\s+of|replace|change)\s+(\d{1,4}(?:\.\d+)?)(?!\.?\d)", text, re.I)]
+    if len(numbers) > 1:
+        numbers = [n for n in numbers if n not in rejected and n not in (old_raw, old_pct, total)] or numbers
+    if len(set(numbers)) != 1:
+        return {}
+    value = numbers[0]
+    if old_raw is not None and total and float(total) > 100 and "%" not in text:
+        if 100 < value <= float(total):
+            return {"raw_marks": value, "max_marks": float(total), "percent": round(value / float(total) * 100, 2)}
+        return {"percent": value} if 35 <= value <= 100 and re.search(r"percent", text, re.I) else {}
+    if 0 < value <= 100:
+        return {"percent": value}
+    return {}
+
+
 _ACADEMIC_FIELDS = ("board", "board_label", "board_key", "academic_stage", "stage_label", "raw_marks", "max_marks",
                     "percent", "is_projected", "admission_route", "route_label", "eapcet_rank", "jee_percentile",
                     "ib_score", "stream", "no_entrance", "marks_confirmed", "jee_rank")
@@ -984,8 +1064,8 @@ def _decide(message: str, profile: dict, intake: dict | None, first_name: str | 
         state = {**intake, "waiting_for": "rank", "admission_route": route, "route_label": label,
                  "no_entrance": None, "asked": sorted(set(intake.get("asked", [])) | {"rank"})}
         question = ("What is your JEE Main percentile?" if route == "jee_main" else f"What is your {label} rank?")
-        chips = ["92 percentile", "85 percentile"] if route == "jee_main" else ["Rank 5000", "Rank 15000"]
-        return {"action": "ask", "text": f"Sure! {question}", "chips": chips, "cards": [], "state": state}
+        return {"action": "ask", "text": question, "chips": ["Not appeared yet", "Skip this step"], "cards": [],
+                "state": state}
     said = parse_details(message)
     from . import eligibility
     # The 10+2 subject group (MPC / BiPC / other). Acronyms are read anywhere; words like "commerce" or
@@ -1017,7 +1097,10 @@ def _decide(message: str, profile: dict, intake: dict | None, first_name: str | 
         # Only a reply to our own question continues the intake (a number, a board, "no JEE"...).
         reply_like = (bool(said.keys() - {"generic_btech"}) or number is not None
                       or intake.get("waiting_for") == "confirm_details"
-                      or (intake.get("waiting_for") == "program" and said_level(message) is not None))
+                      or (intake.get("waiting_for") == "program" and said_level(message) is not None)
+                      or (intake.get("waiting_for") == "route" and names_no_entrance(message))
+                      or (intake.get("waiting_for") == "stage" and bool(_NOT_FINISHED.search(message or "")))
+                      or (intake.get("waiting_for") == "rank" and bool(_NO_SCORE_YET.search(message or ""))))
         if intake.get("waiting_for") == "marks_max" and re.search(
             r"\b(?:1000|thousand|yes|correct|right|inter|intermediate|600|out\s+of)\b", (message or "").lower()
         ):
@@ -1160,8 +1243,12 @@ def _decide(message: str, profile: dict, intake: dict | None, first_name: str | 
                     known["jee_percentile"] = number
                 else:
                     known["eapcet_rank"] = int(number)
-            elif said.get("skip") or _ROUTE_NOT_DECIDED.search(message) or _NO_ENTRANCE.search(message):
+            elif said.get("skip") or names_no_entrance(message):
                 known["no_entrance"] = True
+        elif waiting == "route" and not said.get("admission_route") and names_no_entrance(message):
+            known.update(admission_route="not_decided", route_label="Not decided yet", no_entrance=True)
+        elif waiting == "stage" and not said.get("academic_stage") and _NOT_FINISHED.search(message or ""):
+            known.update(academic_stage="2nd_year", stage_label="Intermediate 2nd Year (12th)", is_projected=True)
         elif waiting == "ib" and number is not None and number <= 45:
             known["ib_score"] = int(number)
         elif waiting == "degree_percent":
@@ -1351,6 +1438,23 @@ def _decide(message: str, profile: dict, intake: dict | None, first_name: str | 
                 known["stage_label"] = "Completed Intermediate (Passed out)"
                 known["is_projected"] = False
                 has_stage = True
+            if not has_route and "route" not in asked and _uses_entrance(prog_key) and not profile.get("phone"):
+                # Everything came in one sentence. The one thing that can still change the result is the entrance.
+                state.update({k: known[k] for k in ("academic_stage", "stage_label", "is_projected")},
+                             waiting_for="route", asked=sorted(asked | {"route"}), ack_shown=True)
+                raw_v, max_v = known.get("raw_marks"), known.get("max_marks")
+                score = (f"{int(raw_v):,} out of {int(max_v):,}" if raw_v and max_v and float(raw_v).is_integer()
+                         else f"{_num(known['percent'])}%")
+                group = f"{known['stream']} " if known.get("stream") else ""
+                named = f"{first_name}, I’ve" if first_name else "I’ve"
+                options = [("tg_eapcet", "TG EAPCET"), ("ap_eapcet", "AP EAPCET"), ("jee_main", "JEE Main"),
+                           ("srsat", "SRSAT"), ("not_decided", "Not decided yet")]
+                return {"action": "ask", "state": state, "chips": [],
+                        "text": f"{named} got your {group}score as **{score}**. Which admission route are you considering "
+                                f"for **{fees.short_name(prog_key)}**?",
+                        "cards": [{"type": "counsellor_choice", "step_label": "Admission route", "program": prog_key,
+                                   "title": "Which admission route are you considering?", "subtitle": None,
+                                   "options": [{"key": k, "label": label, "desc": ""} for k, label in options]}]}
             if not has_route:
                 known["admission_route"] = "not_decided"
                 known["route_label"] = "Not decided yet"
@@ -1407,6 +1511,8 @@ def _decide(message: str, profile: dict, intake: dict | None, first_name: str | 
             else:
                 # v4.19.1: the study level first (UG or PG), then only that level's programmes.
                 level = said_level(message) or known.get("level_choice") or intake.get("level_choice")
+                if not level and known.get("is_projected") and known.get("academic_stage") in ("1st_year", "2nd_year"):
+                    level = "ug"             # still in Intermediate: only an undergraduate course can come next
                 if level:
                     state["level_choice"] = level
                     text = (f"Which **{'undergraduate' if level == 'ug' else 'postgraduate'}** "
@@ -1449,7 +1555,7 @@ def _decide(message: str, profile: dict, intake: dict | None, first_name: str | 
             # progress counts what is already known (marks given first: the board is "Step 3 of 4", not 1)
             n_total, n_now = len(sequence), len(sequence) - len(todo) + 1
             step_label = f"Step {n_now} of {n_total}"
-            opener = (f"Let's work out your scholarship for **{short}**{name_bit}. " if first_turn else "")
+            opener = (f"Let’s check your **{short}** scholarship. " if first_turn else "")
             if first_turn and have:
                 opener += f"I’ll use {', '.join(have)}. "
             saved = None
@@ -1525,17 +1631,11 @@ def _decide(message: str, profile: dict, intake: dict | None, first_name: str | 
             state["asked"] = sorted(asked | {"rank"})
             route_lbl = known.get("route_label") or "entrance exam"
             if "jee" in (known.get("admission_route") or ""):
-                text = (
-                    f"Got it! What is your JEE Main percentile? If you haven't received your percentile yet or "
-                    f"haven't appeared, you can skip this step and we'll calculate based on your Intermediate marks alone."
-                )
-                chips = ["85 percentile", "92 percentile", "Skip this step", "Not appeared yet"]
+                text = "What is your JEE Main percentile?"
             else:
-                text = (
-                    f"Got it! What is your {route_lbl} rank? If you haven't received your rank yet or haven't "
-                    f"appeared, you can skip this step and we'll calculate based on your Intermediate marks alone."
-                )
-                chips = ["Rank 5000", "Rank 15000", "Skip this step", "Not appeared yet"]
+                text = f"What is your {route_lbl} rank?"
+            text += " If you don’t have it yet, I can use your Intermediate marks for now."
+            chips = ["Not appeared yet", "Skip this step"]   # never made-up scores to tap
             return {"action": "ask", "text": text, "chips": chips, "cards": [], "state": state}
 
         # Asked again after an estimate: confirm the saved details first (use them, or change them).

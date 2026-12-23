@@ -46,7 +46,7 @@ _SYNONYMS = {
     "big": ["acres", "area"], "size": ["acres", "area"], "large": ["acres", "area"],
     "area": ["acres"], "spread": ["acres"], "acre": ["acres"],
     "ragging": ["anti-ragging", "discipline"], "safe": ["security", "safety"], "safety": ["security"],
-    "food": ["dining", "mess"], "mess": ["dining"], "canteen": ["dining", "cafeteria"],
+    "food": ["dining", "mess"], "mess": ["dining"],
     "documents": ["certificates", "document"], "docs": ["certificates", "documents"],
     "certificates": ["documents"], "location": ["warangal", "ananthasagar", "address"],
     "address": ["warangal", "ananthasagar"], "located": ["warangal", "ananthasagar"],

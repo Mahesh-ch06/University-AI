@@ -1304,6 +1304,9 @@
 
 /* Body / Chat Thread */
 .sru-widget-body {
+  /* Screen-reader labels inside the messages are placed absolutely. Without this they count towards the panel around
+     the chat, and focusing a field low in a long chat scrolled the whole panel, input bar included. */
+  position: relative;
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
@@ -1357,6 +1360,50 @@
 }
 
 /* "Latest" button: appears when the student has scrolled well above the newest message */
+.sru-chat-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 8px 12px;
+  border: 1px solid #fecaca;
+  border-radius: 10px;
+  background: #fef2f2;
+  color: #991b1b;
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.sru-chat-error button {
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid #991b1b;
+  border-radius: 10px;
+  background: #fff;
+  color: #991b1b;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sru-chat-error button:focus-visible {
+  outline: 2px solid #991b1b;
+  outline-offset: 2px;
+}
+
+[data-theme="dark"] .sru-chat-error {
+  border-color: #7f1d1d;
+  background: #2a1215;
+  color: #fecaca;
+}
+
+[data-theme="dark"] .sru-chat-error button {
+  border-color: #fecaca;
+  background: transparent;
+  color: #fecaca;
+}
+
 .sru-jump-latest {
   position: sticky;
   bottom: 6px;

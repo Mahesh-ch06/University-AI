@@ -295,7 +295,8 @@ def _placement_detail(text: str, roman: str) -> Reply | None:
     if has_placement_ctx and not (has_admission_or_fee or has_backlog_ctx):
         if (re.search(r"\d\s*(?:%|percent\b)", text)
                 and re.search(r"\b(?:participate|eligible|attend|sit for|enough|get placed|apply for)\b", text)
-                and not re.search(r"\b(?:attendance|crt|offers?|salary|placement rate|students placed|package)\b", text)
+                and not re.search(r"\b(?:attendance|crt|offers?|salary|placement rate|students placed|package)\b|"
+                                  r"\d\s*(?:%|percent)\s+(?:of|students?)\b", text)      # "95% of CSE" is a claim about a group
                 and (rule := _placement_rule())):
             return Reply("A percentage alone doesn’t establish placement eligibility. Check your official CGPA "
                          "or ask CSSP which conversion applies. " + rule +
@@ -507,7 +508,7 @@ def _policy_detail(text: str, previous: str) -> Reply | None:
     if (re.search(r"\b(?:salary|remuneration|pay|earn\w*|paid)\b", text)
             and re.search(r"\b(?:vice[- ]?chancellor|chancellor|registrar|dean|vc)\b", text)
             and not re.search(r"\b(?:placements?|fees?|tuition|scholarship|job|internship|and|or)\b", text)):
-        return Reply("We’re awaiting confirmation from SR University on whether the salary for that role "
+        return Reply("SR University hasn’t confirmed whether the salary for that role "
                      "is public. A counsellor can check which details the university can share.")
     if (re.search(r"\b(?:registration|application) fees?\b", text)
             and re.search(r"discount|waiver|debit card|off\b", text)
@@ -759,7 +760,8 @@ def _campus_basics(text: str, previous: str, *, typed: bool = True) -> Reply | N
     if reply := _residence_detail(q, text):
         return reply
     if q not in {"sports", "games"} and re.fullmatch(
-            r"(?:(?:which|what) )?(?:sports|games)(?: facilities)?(?: are (?:available|there)| can i play)?", q) \
+            r"(?:(?:which|what|tell me about(?: the)?|i (?:only |just )?want(?: to know(?: about)?)?) )?(?:campus |sru )?"
+            r"(?:sports|games)(?: facilities)?(?: are (?:available|there)| can i play)?", q) \
             and (facilities := campus_facts.sports_sentence()):
         return Reply(facilities, (campus_facts.SPORTS_SOURCE,) + campus,
                      chips=("Where is the gym?", "Where is the badminton court?"))
@@ -775,14 +777,15 @@ def _campus_basics(text: str, previous: str, *, typed: bool = True) -> Reply | N
         if len(lines) == 1 and (hours := re.search(r"\*\*([^*]+)\*\* \(([^)]+)\)", lines[0])):
             return Reply(f"Regular UG and PG classes run from **{hours[1]}**, {hours[2]}. "
                          "Your timetable gives the slots for your course.", campus)
-    if re.fullmatch(r"(?:where (?:can|do) (?:i|we|students) (?:eat|get (?:lunch|food|snacks))"
-                    r"|(?:what (?:are|is) (?:the )?)?(?:central )?(?:cafeteria|canteen|food kiosks?)"
-                    r"(?: (?:hours|timings?|opening hours))?"
-                    r"|(?:when|what time) (?:is|does) (?:the )?(?:central )?(?:cafeteria|canteen) (?:open|close))", q):
+    if re.fullmatch(r"where (?:can|do) (?:i|we|students) (?:eat|get (?:lunch|food|snacks))", q):
+        # One place at a time is places.py; this is the question that names none.
         lines = quick_facts._lines(_CAMPUS, "Central Cafeteria:")
         if len(lines) == 1 and (hours := re.search(r"Central Cafeteria: (.+?); Food Kiosks .+?: (.+?)\.$", lines[0])):
+            canteen = campus_facts.canteen_details().get("dishes")
             return Reply(f"The **Central Cafeteria** is open from {hours[1]}. "
-                         f"Food kiosks are open from {hours[2]}.", campus, chips=("Mess timings", "Hostel life"))
+                         f"Food kiosks are open from {hours[2]}."
+                         + (" There is also the **SRU canteen**, with veg and non-veg food." if canteen else ""),
+                         campus + ((campus_facts.FOOD_SOURCE,) if canteen else ()), chips=("Mess timings", "Hostel life"))
     if re.fullmatch(r"(?:what (?:is|are) (?:the )?)?campus (?:safety|security)(?: measures)?"
                     r"|is (?:the campus|sru|sr university|the sru campus) safe(?: for (?:girls|women|students))?"
                     r"(?:[?,.]? (?:and )?is there cctv)?|(?:is there|does sru have) cctv", q):
@@ -813,7 +816,9 @@ def _campus_basics(text: str, previous: str, *, typed: bool = True) -> Reply | N
         if named in (["gym"], ["badminton"]):
             q = "where is the " + named[0]
     sport = re.fullmatch(
-        r"(?:(?:is there|do you have|does sru have|where is|where can i (?:play|find)|can (?:i|we|students) play) )?"
+        r"(?:(?:is there|do you have|does sru have|where is|where can i (?:play|find)|can (?:i|we|students) play"
+        r"|(?:and |but )?(?:what about|only|just)|tell me (?:only |just )?about|i(?: only| just)? (?:want|need|mean|meant)"
+        r"(?: only| just)?(?: to know(?: about)?)?) )?"
         r"(?:a |an |the )?(?:campus )?(gym|gymnasium|badminton|cricket|football|basketball|volleyball|kabaddi|"
         r"table tennis|chess|carrom|tennis|kho[ -]?kho|throw ?ball)(?: (?:court|ground|facilities))?(?: available)?", q)
     if sport:
@@ -867,7 +872,7 @@ def _campus_followup(text: str, previous: str) -> Reply | None:
         if "24x7" in wifi and "rooms" in wifi:
             return Reply("Yes, the hostel rooms and common lounges have **24x7 Wi-Fi**.",
                          (_source(_HOSTEL, "Hostel Wi-Fi"),))
-    if (re.fullmatch(r"(?:is it open (?:on )?|what about |on )(?:sundays?|weekends?)(?: too| as well)?[?!. ]*", text)
+    if (re.fullmatch(r"(?:and )?(?:is it open (?:on )?|what about |on )?(?:sundays?|weekends?)(?: too| as well)?[?!. ]*", text)
             and re.search(r"\blibrary\b", previous, re.I)
             and not re.search(r"\b(?:and|or|hostel|office|reading hall)\b", previous, re.I)):
         hours = library.facts()
@@ -925,7 +930,7 @@ def _club_reply(text: str, previous: str, last_answer: str) -> Reply | None:
     if club and topic in {club[1].lower().removesuffix(" club"), *club[2].lower().split(", ")}:
         return Reply(f"Yes, SRU has a **{club[1]}**. {club[3]}", _CLUB_SOURCE, chips=(_CLUB_JOIN,))
     if topic in {"architecture", "architectural"}:
-        return Reply("We’re awaiting confirmation from SR University on whether an **Architecture Club** "
+        return Reply("SR University hasn’t confirmed whether an **Architecture Club** "
                      "is active this semester. A counsellor can check with Student Affairs.\n\n"
                      "Are you looking for architectural projects or a creative design club?",
                      _CLUB_SOURCE, chips=("Architectural projects", "Designing and Branding Club"))
@@ -1039,8 +1044,36 @@ def lab_choice(label: str) -> Reply | None:
     return None
 
 
+_RESEARCH_FACT = "fact.research.publications_patents"
+_PATENT_COUNT = re.compile(r"\bpatents?\b", re.I)
+_PATENT_WORDS = frozenset("""
+how many much what is the number count total of and so then tell me please patent patents application applications were are was
+have has had been be got get did do does sru sr university your you they there it its by at in from with to date far till now
+until granted grant approved filed file published received actually really exactly only just
+""".split())
+
+
+def _patents(text: str) -> Reply | None:
+    """Granted patents and filed applications are different counts. Answer the one asked, name the other."""
+    words = re.findall(r"[a-z]+", text)
+    asked = (_PATENT_COUNT.search(text) and re.search(r"\b(?:how many|number|count|total)\b", text) and set(words) <= _PATENT_WORDS)
+    fact = fact_service.get_fact(_RESEARCH_FACT) if asked else None
+    if not fact or not fact_service._is_active(fact):
+        return None
+    filed, granted = (re.search(p, fact.statement) for p in (r"filed ([\d,]+\+?) patents", r"([\d,]+) granted"))
+    if not (filed and granted):
+        return None
+    source = (_source(fact.fact_id, "SRU research figures"),)
+    if {"filed", "file", "application", "applications"} & set(words) and not {"granted", "grant", "approved"} & set(words):
+        return Reply(f"SRU reports **{filed[1]} patent applications** filed. Of these, it lists **{granted[1]}** as granted.", source)
+    return Reply(f"SRU reports **{granted[1]} patents granted**. That is separate from its **{filed[1]} applications** filed. "
+                 "Both are overall totals, listed without a year range.", source)
+
+
 def read(message: str, history: list, *, source: str, roman: str = "") -> Reply | None:
     text = message.strip().casefold()
+    if source in ("typed", "button") and (answer := _patents(text)):
+        return answer
     if source in ("typed", "button") and text in {"library e-resources", "library e resources"}:
         resources = (library.facts() or {}).get("eresources")
         if resources:
@@ -1130,7 +1163,7 @@ def read(message: str, history: list, *, source: str, roman: str = "") -> Reply 
                             r"chemicaleng(?:in|g)?e*ring(?:branc[he]e?)?", compact)
     if english or chemical:
         label = "MA English" if english else "B.Tech Chemical Engineering"
-        return Reply(f"We can’t yet confirm a 2027–28 intake for **{label}** at SR University.",
+        return Reply(f"SR University hasn’t confirmed a 2027–28 intake for **{label}**.",
                      (_source(_CURRICULUM, "SRU programmes for 2027–28"),),
                      chips=("View PG programmes" if english else "View UG programmes",))
     if re.fullmatch(r"(?:b\.?\s?tech\.?\s*[-–]?\s*)?(?:me|mechanical(?: engineering)?)\s*\(?"

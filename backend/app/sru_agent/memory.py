@@ -570,16 +570,29 @@ async def touch_active(session_id: str) -> None:
         log.debug("last active time not saved: %s", type(exc).__name__)
 
 
+async def drop_last_exchange(session_id: str, conversation_id: str | None = None) -> None:
+    """Forget the last question and its "I'm busy" reply: the same question is about to be asked again, once."""
+    history = list(await _raw_history(session_id, conversation_id))
+    while history and history[-1].get("role") in ("model", "assistant"):
+        history.pop()
+    if history and history[-1].get("role") == "user":
+        history.pop()
+        await _set(_history_key(session_id, conversation_id), history)
+
+
 async def replace_last_reply(session_id: str, old_text: str, new_text: str,
-                             conversation_id: str | None = None) -> bool:
+                             conversation_id: str | None = None, *, question: str | None = None) -> bool:
     """The last reply in the history, corrected after it was sent (lingo.localize.repair_script: a word typed in
-    the wrong script). Only when the last reply is exactly old_text; True when it was replaced."""
+    the wrong script). Only when the last reply is exactly old_text; True when it was replaced.
+    question: the student's whole message, when only a part of it was worked on (fee_access.split)."""
     history = await _raw_history(session_id, conversation_id)
-    for item in reversed(history):
+    for i, item in reversed(list(enumerate(history))):
         if item.get("role") in ("model", "assistant"):
             if item.get("text") != old_text:
                 return False
             item["text"] = new_text
+            if question and i and history[i - 1].get("role") == "user":
+                history[i - 1]["text"] = question
             await _set(_history_key(session_id, conversation_id), history[-MAX_HISTORY:])
             return True
     return False
@@ -767,6 +780,31 @@ async def mark_turn_snapshot(session_id: str, conversation_id: str | None, **fie
         await save_turn_snapshot(session_id, conversation_id, snap)
 
 
+# ---- docs/116: one send, one answer. The page gives each send its own key and repeats it when it tries again ------
+SENT_TURN_SECONDS = 900
+
+
+def _sent_key(session_id: str, turn_key: str) -> str:
+    return f"sru:sent:{session_id}:{turn_key}"
+
+
+async def sent_turn(session_id: str, turn_key: str | None, message: str) -> dict:
+    """What is known of this send: {} for a new one, its conversation once it started, its final event when done.
+    The same key with other words is a new send."""
+    if not turn_key:
+        return {}
+    item = await _get(_sent_key(session_id, turn_key), None) or {}
+    fresh = time.time() - float(item.get("at") or 0) < SENT_TURN_SECONDS
+    return item if fresh and item.get("message") == message else {}
+
+
+async def keep_sent_turn(session_id: str, turn_key: str | None, message: str, *, conversation_id=None,
+                         event: dict | None = None) -> None:
+    if turn_key:
+        await _set(_sent_key(session_id, turn_key), {"at": time.time(), "message": message,
+                                                     "conversation_id": conversation_id, "event": event})
+
+
 async def capture_turn_state(session_id: str, conversation_id: str | None) -> dict:
     """The live profile, conversation state and history (restore_turn_snapshot puts them back): kept while an edit
     is answered, so a failed edit leaves the conversation exactly as it was."""
@@ -891,3 +929,18 @@ async def set_faq_cache(key: str | None, value: dict) -> None:
     if not key or config.AGENT_ANSWER_CACHE_SECONDS <= 0:
         return
     await set_cached_answer(key, value)
+
+
+async def evict_conversation(session_id: str, conversation_id: str):
+    """Discard cached state for one retired thread. Session profile and other chats survive."""
+    keys = [f(session_id, conversation_id) for f in (_state_key, _history_key, _snap_key)]
+    for key in keys:
+        _hot.pop(key, None)
+        _pending_writes.pop(key, None)
+        _local.pop(key, None)
+    client = _client()
+    if client:
+        try:
+            await client.delete(*keys)
+        except Exception:
+            pass  # resolution checks the durable retirement record before using a cached id

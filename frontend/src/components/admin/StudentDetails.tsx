@@ -1,0 +1,226 @@
+import { useEffect, useState, useCallback } from "react";
+import { crm } from "../../services/crm";
+import type { ProspectiveLeadItem } from "../../services/api";
+import { Dialog } from "./DataControls";
+import { capturedFrom, requestLabel, consent } from "./leadSource";
+import { formatAdminShortDateTime } from "./adminFormat";
+
+type Work = {
+  owner: string;
+  next_action: string;
+  due_at: string;
+  country: string;
+  timezone: string;
+  hours: string;
+  version: number;
+};
+type Timeline = { work: Work; items: { kind: string; detail: string; actor: string; created_at: string }[] };
+const empty: Work = {
+  owner: "",
+  next_action: "",
+  due_at: "",
+  country: "",
+  timezone: "",
+  hours: "",
+  version: 0,
+};
+export function StudentDetails({
+  lead,
+  adminKey,
+  close,
+  chat,
+}: {
+  lead: ProspectiveLeadItem;
+  adminKey: string;
+  close: () => void;
+  chat: () => void;
+}) {
+  const [data, setData] = useState<Timeline>();
+  const [form, setForm] = useState(empty);
+  const [note, setNote] = useState("");
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [reveal, setReveal] = useState<{ phone: string; email: string }>();
+  const [clock, setClock] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setClock(Date.now()), 60000);
+    return () => clearInterval(id);
+  }, []);
+  async function showContact() {
+    if (reveal) {
+      setReveal(undefined);
+      return;
+    }
+    try {
+      setReveal(await crm(adminKey, path + "/contact", {}));
+      setError("");
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+  const [error, setError] = useState("");
+  const path = "students/" + lead.id;
+  const source = capturedFrom(lead);
+  const contact = consent(lead);
+  const show = useCallback(
+    (d: Timeline) => {
+      setData(d);
+      const w = d.work;
+      setForm({
+        version: w.version || 0,
+        owner: w.owner || "",
+        country: w.country || "",
+        hours: w.hours || "",
+        timezone: w.timezone || "",
+        next_action: contact ? w.next_action || "" : "",
+        due_at: contact && w.due_at ? new Date(Date.parse(w.due_at) + 19800000).toISOString().slice(0, 16) : "",
+      });
+    },
+    [contact],
+  );
+  useEffect(() => {
+    const ctl = new AbortController();
+    crm<Timeline>(adminKey, path, undefined, "GET", ctl.signal)
+      .then(show)
+      .catch((e) => {
+        if (!ctl.signal.aborted) setError(e.message);
+      });
+    return () => ctl.abort();
+  }, [adminKey, path, show]);
+  function leave(fn: () => void) {
+    if (!saving && (!dirty || confirm("Discard unsaved changes?"))) fn();
+  }
+  async function save() {
+    setSaving(true);
+    setError("");
+    try {
+      show(
+        await crm<Timeline>(
+          adminKey,
+          path,
+          { ...form, note, due_at: form.due_at ? new Date(form.due_at + ":00+05:30").toISOString() : null },
+          "PATCH",
+        ),
+      );
+      setDirty(false);
+      setNote("");
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+  const fields = [
+    ["owner", "Lead owner"],
+    ["next_action", "Next action"],
+    ["due_at", "Due · IST"],
+    ["country", "Country"],
+    ["timezone", "Time zone · e.g. Asia/Kolkata"],
+    ["hours", "Preferred contact hours"],
+  ] as const;
+  let local = "";
+  try {
+    if (form.timezone) local = new Date(clock).toLocaleString("en-IN", { timeZone: form.timezone });
+  } catch {
+    /* invalid until complete */
+  }
+  return (
+    <Dialog title={lead.name || "Name not provided"} close={() => leave(close)}>
+      <div className="crm-stack">
+        <div className="crm-line">
+          <span>
+            {lead.program_interest || "Programme not chosen"} · {requestLabel(lead)}
+          </span>
+          <strong>{contact ? "Contact permitted" : "Do not contact"}</strong>
+        </div>
+        <div className="crm-flex">
+          {contact && (
+            <button className="crm-quiet" onClick={showContact}>
+              {reveal ? "Hide contact" : "Show contact"}
+            </button>
+          )}
+          {reveal && contact && (
+            <>
+              <a href={"tel:" + reveal.phone}>{reveal.phone}</a>
+              {reveal.email}
+            </>
+          )}
+          {lead.conversation_id && (
+            <button className="crm-quiet" onClick={() => leave(chat)}>
+              Open student chat →
+            </button>
+          )}
+        </div>
+        <div className="crm-origin">
+          <p>
+            Stage · {lead.status.replaceAll("_", " ")} ·{" "}
+            {String(
+              lead.metadata?.attribution?.placement || lead.metadata?.attribution?.channel || "Unknown channel",
+            )}
+          </p>
+          <b>{source.page?.hostname || "Unknown website"}</b>
+          <p>
+            {source.page?.pathname || "Page unavailable"} · {source.via || "No referral recorded"}
+          </p>
+          {source.landing && (
+            <small>
+              Landing page · {source.landing.hostname}
+              {source.landing.pathname}
+            </small>
+          )}
+          <p>
+            {lead.home_state} {lead.hostel_interested ? "· Hostel interested" : ""}{" "}
+            {lead.preferred_language ? "· " + lead.preferred_language : ""}
+          </p>
+        </div>
+        {data && (
+          <>
+            <div className="crm-fields">
+              {fields.map(([name, title]) => (
+                <label key={name}>
+                  {title}
+                  <input
+                    type={name === "due_at" ? "datetime-local" : "text"}
+                    maxLength={name === "next_action" ? 120 : 64}
+                    value={form[name]}
+                    disabled={saving || (!contact && (name === "next_action" || name === "due_at"))}
+                    onChange={(e) => {
+                      setDirty(true);
+                      setForm({ ...form, [name]: e.target.value });
+                    }}
+                  />
+                </label>
+              ))}
+            </div>
+            {local && <small>Student local time · {local}</small>}
+            <label>
+              Private note
+              <textarea
+                maxLength={1400}
+                rows={2}
+                value={note}
+                disabled={saving}
+                onChange={(e) => {
+                  setNote(e.target.value);
+                  setDirty(true);
+                }}
+              />
+            </label>
+            <button className="admin-btn-primary" disabled={!dirty || saving} onClick={save}>
+              {saving ? "Saving…" : "Save changes"}
+            </button>
+            <h3>Activity</h3>
+            {data.items.map((item, i) => (
+              <div className="crm-entry" key={i}>
+                <strong>{item.kind}</strong> · {item.actor}
+                <p>{item.detail}</p>
+                <small>{formatAdminShortDateTime(item.created_at)} IST</small>
+              </div>
+            ))}
+          </>
+        )}
+        {error && <p role="alert">{error}</p>}
+      </div>
+    </Dialog>
+  );
+}

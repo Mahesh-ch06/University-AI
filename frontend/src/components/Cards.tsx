@@ -1908,7 +1908,13 @@ export function WelcomeActionsCard({ card, onSelect }: { card: any; onSelect?: (
       alive = false;
     };
   }, [card.live]);
-  const items = liveItems || card.items || WELCOME_QUICK_ACTIONS;
+  const configured = liveItems || card.items || WELCOME_QUICK_ACTIONS;
+  const showAdmissions = card.live && !liveItems && !isWidgetSurface() && configured.length === 5 &&
+    !configured.some((item: {icon:string;title:string}) => item.icon === "phone" || /contact|admissions help/i.test(item.title));
+  const items = showAdmissions ? [...configured, {
+    id: "admissions_help", title: "Contact admissions", subtitle: "Find a way to speak to the team",
+    prompt: "How can I contact the admissions team?", icon: "phone", color: "blue"
+  }] : configured;
 
   const handleClick = (prompt: string) => {
     setSelectedState({ resetKey: card.resetKey, prompt });
@@ -1933,6 +1939,8 @@ export function WelcomeActionsCard({ card, onSelect }: { card: any; onSelect?: (
               type="button"
               data-icon={item.icon}
               className={`welcome-action-tile tile-${item.color || "blue"} ${isSelected ? "selected" : ""} ${isDimmed ? "dimmed" : ""}`}
+              data-engage={({calculate_scholarship:"scholarship",explore_programs:"programme",placements:"placement",
+                special_consideration:"fees", admissions_help:"callback"} as Record<string,string>)[item.id]}
               title={item.subtitle || undefined}
               onClick={() => handleClick(item.prompt)}
             >
@@ -1941,6 +1949,7 @@ export function WelcomeActionsCard({ card, onSelect }: { card: any; onSelect?: (
               </span>
               <span className="welcome-action-info">
                 <span className="welcome-action-title">{item.title}</span>
+                {item.subtitle && !isWidgetSurface() && <span className="sru-tile-description">{item.subtitle}</span>}
                 {item.badge && <span className={`welcome-action-badge badge-${item.color || "blue"}`}>{item.badge}</span>}
               </span>
             </button>

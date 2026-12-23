@@ -183,6 +183,41 @@ def _is_active(fact: VerifiedFact, today: Optional[date] = None) -> bool:
         return True
 
 
+_CLAUSE = re.compile(r"(?<=[.!?])\s+|\n+")
+_SMALL = frozenset("the and for with from are has have this that its their can sru university campus students student".split())
+
+
+def _content(text: str) -> set[str]:
+    return {w for w in re.findall(r"[a-z0-9]+", (text or "").casefold()) if len(w) > 2 and w not in _SMALL}
+
+
+def without_expired(text: str, today: Optional[date] = None) -> str:
+    """The same passage without the sentences that repeat an expired fact.
+
+    The handbook, its keyword index and the vector index each hold their own copy of a fact. When the university lets a
+    fact run out, the copies run out with it: a sentence is dropped when nearly all of its words are the expired fact's
+    and it isn't also stated by a fact that is still in force."""
+    if not _facts_registry:
+        _load_facts()
+    ended = [f for f in _facts_registry.values() if f.verification_status != "unverified" and not _is_active(f, today)]
+    if not ended or not text:
+        return text
+    old = [_content(c) for f in ended for c in _CLAUSE.split(f.statement) if len(_content(c)) >= 4]
+    current = [_content(f.statement) for f in _facts_registry.values() if _is_active(f, today)]
+
+    def repeats(sentence: str) -> bool:
+        words = _content(sentence)
+        return len(words) >= 4 and any(len(words & o) >= 0.7 * min(len(words), len(o)) for o in old) and not any(
+            len(words & c) >= 0.9 * len(words) for c in current)
+
+    lines = []
+    for line in text.split("\n"):
+        kept = [s for s in re.split(r"(?<=[.!?])\s+", line) if not repeats(s)]
+        if kept and any(_content(s) for s in kept) or not line.strip():
+            lines.append(" ".join(kept))
+    return "\n".join(lines).strip()
+
+
 PLACEMENT_PACKAGES = "fact.placements.packages_and_averages"
 
 

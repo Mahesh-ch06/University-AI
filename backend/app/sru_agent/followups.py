@@ -113,7 +113,7 @@ def _chips(topic: str, program: str | None, department: str | None, message: str
     if topic == "hostel":
         if re.search(r"\b(?:fee|fees|cost|price|how\s+much|rent|pay)\b", low):
             return ["AC vs Non-AC room fees", "Mess charges", "Double-sharing availability", "Hostel fee payment details"]
-        if re.search(r"\b(?:mess|food|dining|meal|canteen|eating)\b", low):
+        if re.search(r"\b(?:mess|food|dining|meal|eating)\b", low):
             return ["Does fee include mess?", "Mess timings & food", "AC vs Non-AC room fees", "Hostel in-time rules"]
         return ["AC vs Non-AC room fees", "Mess & dining facilities", "Hostel in-time rules", "Hostel room sharing options"]
 
@@ -322,7 +322,7 @@ def needs_yes_no(answer: str | None) -> bool:
     return False
 
 
-MAX_CHIPS = 4
+MAX_CHIPS = 4       # the final reply shows at most suggestion_policy.MAX_CHIPS of them
 
 
 def ensure_fixed_chips(chips: list[str] | None = None, answer: str | None = None, message: str = "") -> list[str]:

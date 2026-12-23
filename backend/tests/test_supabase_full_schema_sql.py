@@ -62,3 +62,10 @@ def test_the_sql_only_adds_and_keeps_rls_on_with_no_api_role_access():
     for line in (ln.strip() for ln in body.splitlines()):
         if line.startswith("CREATE "):
             assert "IF NOT EXISTS" in line or line.startswith(("CREATE OR REPLACE ", "CREATE EVENT TRIGGER ")), line
+
+
+def test_a_check_inside_a_table_is_added_as_a_constraint_not_as_a_column():
+    """pg_dump writes a CHECK between the columns. As "ADD COLUMN" it is a syntax error that stops the whole script."""
+    assert "ADD COLUMN IF NOT EXISTS CONSTRAINT" not in SQL
+    for name in ("reviewed_answers_dates", "reviewed_answers_status"):
+        assert f"ADD CONSTRAINT {name} CHECK" in SQL

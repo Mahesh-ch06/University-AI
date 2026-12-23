@@ -136,7 +136,7 @@ async def test_unconfirmed_invalid_mismatched_and_failed_saves(requests, monkeyp
 
     monkeypatch.setattr(tools, "_lead_saver", offline)
     retry = await turn(sid, NEXT, data)
-    assert "try again" in retry["answer"] and get_card(retry) == card
+    assert "try again" in retry["answer"] and get_card(retry) == {**card, "review": True}
     assert "will call" not in retry["answer"] and not retry["tools_used"]
     assert not (await memory.get_profile(sid)).get("last_lead_id")
 
@@ -266,7 +266,7 @@ async def test_unacknowledged_save_is_retryable(requests, monkeypatch):
     card = get_card(await turn(sid))
     data = {"offer_id": card["offer_id"], "consent": True, "name": "Asha", "phone": PHONE}
     done = await turn(sid, NEXT, data)
-    assert get_card(done) == card and "try again" in done["answer"]
+    assert get_card(done) == {**card, "review": True} and "try again" in done["answer"]
     assert not done["tools_used"] and "will call" not in done["answer"]
 
 
@@ -324,7 +324,7 @@ def test_keep_supported_detail_and_remove_inline_contact_requests():
         detail + " " + updates.MISSING)
     gap = "I can't confirm Sunday hours."
     assert updates.polish(gap + " Please provide your email, name and mobile number.") == (
-        "We’re awaiting confirmation from SR University about Sunday hours.")
+        "SR University hasn’t confirmed Sunday hours.")
     assert updates.needs_update(gap)
 
 
@@ -419,8 +419,9 @@ async def test_campus_visit_uncertainty_keeps_the_specific_question(requests, qu
 async def test_short_branch_keeps_topic_for_callback(requests):
     sid = uuid.uuid4().hex
     await memory.update_conversation_state(sid, "chat", active_topic="placements")
-    initial = await updates.offer_for({"answer": "I can’t verify a separate CSE average."}, "CSE", sid, "chat")
-    assert initial["gap_topic"] == "Placement averages"
+    done = {"answer": "I can’t verify a separate CSE average."}
+    assert await updates.offer_for(done, "CSE", sid, "chat")
+    assert done["_gap_topic"] == "Placement averages" and done["_offer_shown"] is True
     card = get_card(await turn(sid, "Call me back"))
     await turn(sid, NEXT, {"offer_id": card["offer_id"], "consent": True, "name": "Asha", "phone": PHONE})
     assert requests[0]["metadata"]["followup_topic"] == "Placement averages"
@@ -455,8 +456,7 @@ async def test_process_questions_are_never_consent(requests, message, offer):
 ])
 def test_named_gaps_keep_the_subject_without_claiming_a_saved_request(text, subject):
     reply = updates.polish(text + " Keep the receipt.")
-    connector = "on" if subject.startswith(("whether", "how")) else "about"
-    assert reply == f"We’re awaiting confirmation from SR University {connector} {subject}. Keep the receipt."
+    assert reply == f"SR University hasn’t confirmed {subject}. Keep the receipt."
     assert updates.needs_update(reply) and updates.polish(reply) == reply
 
 
@@ -465,9 +465,16 @@ def test_process_or_payment_failure_does_not_become_a_university_enquiry():
         assert updates.polish(line) == line
 
 
-def test_polished_gap_avoids_repeated_university_and_dangling_yet():
+def test_polished_gap_avoids_repeated_university_name():
     assert updates.polish("We can’t confirm whether SR University offers MBBS for 2027-28 yet.") == (
-        "We’re awaiting confirmation from SR University on whether it offers MBBS for 2027-28.")
+        "SR University hasn’t confirmed whether it offers MBBS for 2027-28 yet.")
+
+
+def test_polished_gap_never_claims_a_question_was_sent():
+    """Decision D1: no "awaiting confirmation" unless a real request was sent to the university."""
+    reply = updates.polish("Sure. I can't confirm the hostel laundry timings.")
+    assert reply == "Sure. SR University hasn’t confirmed the hostel laundry timings."
+    assert "awaiting" not in reply.lower() and updates.polish(reply) == reply
 
 
 @pytest.mark.parametrize("question", [

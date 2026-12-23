@@ -1,25 +1,39 @@
 """Unresolved university questions. An offer is distinct from a confirmed callback."""
 from __future__ import annotations
 
+import hashlib
+import logging
 import re
+import time
 from uuid import uuid4
 
-from . import case_summary, followup_topics, memory, names, tools
+from . import case_summary, followup_topics, language_turn, memory, names, tools
+
+log = logging.getLogger("sru_agent")
 
 CARD = "counsellor_update"
+OFFER_SECONDS = 2 * 3600     # an offer nobody answered is not valid for longer than this
+QUIET_QUESTIONS = 5          # after "Not now", this many questions pass before a call is offered again
 MISSING = "This information needs confirmation from SR University."
 # Only a standalone request. Questions about callbacks, visits, cancellations and
 # messages with further instructions still go through the conversation manager.
 _DIRECT = re.compile(
     r"(?:(?:please|pls|can you|could you|can someone|could someone)\s+)*"
     r"(?:(?:can i |could i |i want to )?(?:get|request) (?:a counsell?or update|an update from (?:a |the )?counsell?or)|"
-    r"(?:call|ring|phone) me(?: back)?|(?:i(?:'d like| want| need) |request )?(?:a )?call[ -]?back)"
+    r"(?:call|ring|phone) me(?: back)?|(?:i(?:'d like| want| need) |request )?(?:a |the )?call[ -]?back|"
+    r"(?:i(?:'d like| want| need) |request |get )(?:a |the )?(?:phone )?call)"
     r"(?: please| pls)?[.!?]*", re.I)
 # A request about a pending subject is an offer to submit that question.
 # Never let the model attempt an action or ask for contact details in free text.
 _PENDING_UPDATE = re.compile(
     r"(?:can i|could i|please) (?:get|request) (?:a counsell?or update|an update from a counsell?or) "
     r"(?:if|when|about|on) [^.!?@\n]{2,180} (?:is|are) (?:still )?(?:pending|unconfirmed)[.?!]*", re.I)
+_CALL_ABOUT = re.compile(
+    r"(?:(?:please|pls|can you|could you|can i|could i|i want to|i would like to|i['’]d like to)\s+)*"
+    r"(?:(?:(?:request|arrange|get|have|book|schedule|want|need)\s+|i\s+(?:want|need)\s+|i['’]d\s+like\s+)(?:me\s+)?(?:a\s+|the\s+)?"
+    r"(?:phone\s+)?call(?:[ -]?back)?(?:\s+from\s+(?:a\s+|the\s+|your\s+)?(?:counsell?or|university|admissions(?:\s+team)?|sru))?|"
+    r"(?:call|ring|phone)\s+me(?:\s+back)?)\s+"
+    r"(?:about|regarding|on|to\s+(?:discuss|know\s+about))\s+(?P<subject>[^@\n]{3,300})", re.I)
 # Keep source commentary and unearned promises off the screen even when split across tokens.
 HOLD = re.compile(r"\b(?:official|sources?|records|handbook|documents?|materials?|provided|"
                   r"evidence|context|knowledge|database|references?|available|information|website|"
@@ -93,21 +107,10 @@ def polish(text: str) -> str:
     """Remove source excuses first so a polished gap never exposes a missing source."""
     text = _clean_sources(text)
 
-    def pending(match: re.Match) -> str:
-        rest = text[match.end():match.end() + 48]
-        if re.match(r"that (?:the|this|you|we|it|your|a)\b", rest, re.I):
-            connector = ""
-        elif re.match(r"(?:whether|who|when|where|how|which|if|what)\b", rest, re.I):
-            connector = " on"
-        else:
-            connector = " about"
-        subject = "we’re" if match[1] == ", but " else "We’re"
-        return match[1] + subject + " awaiting confirmation from SR University" + connector + " "
-
-    text = _CONFIRMATION.sub(pending, text)
-    text = re.sub(r"(confirmation from SR University on (?:whether|which startups)) SR University ",
-                  r"\1 it ", text)
-    return re.sub(r"(awaiting confirmation from SR University[^!?\n]{0,180}?) yet(?=[.,])", r"\1", text)
+    # Honest wording (decision D1): say plainly that the university has not confirmed the detail.
+    # "Awaiting confirmation" would imply a question was sent to the university, which it was not.
+    text = _CONFIRMATION.sub(lambda match: match[1] + "SR University hasn’t confirmed ", text)
+    return re.sub(r"(SR University hasn’t confirmed (?:whether|if|which startups)) SR University ", r"\1 it ", text)
 
 
 def _clean_sources(text: str) -> str:
@@ -151,49 +154,132 @@ def _contact(profile: dict) -> tuple[str | None, str | None]:
     return name, tools.clean_phone(profile.get("phone"))
 
 
-def _card(offer: dict, profile: dict) -> dict:
+def _seal(offer_id: str, phone: str | None, applicant) -> str:
+    """Ties an offer to the exact number and applicant it was reviewed with. The last four digits are not enough:
+    two numbers can share them. It stays on the server."""
+    return hashlib.sha256(f"{offer_id}|{phone or ''}|{applicant or 'self'}".encode()).hexdigest()
+
+
+def _card(offer: dict, profile: dict, *, review: bool = False) -> dict:
+    """What the page shows: the exact question, the masked number and only the details that are still missing."""
     name, phone = _contact(profile)
     return {"type": CARD, "offer_id": offer["id"],
             **({"requested": True} if offer.get("requested") else {}),
-            **({"callback_only": True} if offer.get("callback_only") else {}),
+            **({"callback_only": True} if offer.get("callback_only") else {"question": offer.get("shown") or offer["question"]}),
+            **({"review": True} if review or offer.get("requested") else {}),
             "missing": [k for k, v in (("name", name), ("phone", phone)) if not v],
             "phone_last4": phone[-4:] if phone else None}
+
+
+async def _issue(session: str, conv, state: dict, profile: dict, **offer) -> dict:
+    """Keep one offer for this chat, bound to the question, the contact and the applicant as they are now."""
+    offer = {"id": uuid4().hex, **{k: v for k, v in offer.items() if v}}
+    offer["seal"] = _seal(offer["id"], _contact(profile)[1], state.get("active_applicant"))
+    offer["until"] = int(time.time()) + OFFER_SECONDS
+    await memory.update_conversation_state(session, conv, update_offer=offer, declined_offer=None)
+    return offer
+
+
+def _live(offer: dict) -> bool:
+    return bool(offer.get("id")) and not offer.get("saved") and time.time() < (offer.get("until") or float("inf"))
+
+
+def _redact(text: str) -> str:
+    """The student's own words without a phone number or an email address."""
+    return " ".join(re.sub(r"\S+@\S+", "[email]", case_summary._mask(text or "")).split())
 
 
 def needs_update(text: str) -> bool:
     return MISSING in text or bool(_UNKNOWN.search(text.replace("**", "")))
 
 
+# What a missing detail is about. "Is there a laundry?" answered with "Yes, in the hostel. SR University hasn’t confirmed
+# its schedule or prices" is answered: nobody asked about a schedule or a price.
+_DETAIL = {
+    "time": re.compile(r"\b(?:schedules?|timings?|hours?|times?|when|open\w*|clos\w*|dates?|days?|daily|sunday|saturday|weekends?|deadline)\b", re.I),
+    "price": re.compile(r"\b(?:pric\w*|costs?|fees?|charges?|rates?|how much|amounts?|free|paid|pay)\b", re.I),
+    "place": re.compile(r"\b(?:locations?|where|exact block|buildings?|floors?|address|near)\b", re.I),
+    "provider": re.compile(r"\b(?:vendors?|brands?|operators?|providers?|who runs)\b", re.I),
+}
+
+
+def only_unasked_details(question: str, answer: str) -> bool:
+    """The question itself is answered, and what is missing is another detail that the reply brought up by itself."""
+    sentences = [s for s in re.split(r"(?<=[.!?])\s+|\n+", (answer or "").replace("**", "")) if s.strip()]
+    gaps = [s for s in sentences if needs_update(s)]
+    told = [s for s in sentences if s not in gaps and not s.rstrip().endswith("?") and len(s.split()) >= 5]
+    about = {name for name, words in _DETAIL.items() for s in gaps if words.search(s)}
+    return bool(gaps and told and about) and not any(_DETAIL[name].search(question or "") for name in about)
+
+
+_FRAGMENT = re.compile(r"^(?:and |but |i mean|i meant|just |only |(?:what|how) about )|^\S+(?: \S+){0,2}[?.! ]*$", re.I)
+_MISSING = re.compile(r"hasn[’']t confirmed (?:the|an?) ((?:[^.!?\n]|\.(?=\S))*?\b(?:salary|package|rate|number|price|timings?|hours)\b"
+                      r"(?:[^.!?\n]|\.(?=\S))*)[.!?]", re.I)
+
+
+def complete_question(question: str, answer: str) -> str | None:
+    """"What about the median?" as the question that staff can answer on its own, from what the reply says is missing."""
+    missing = _MISSING.search((answer or "").replace("**", "")) if _FRAGMENT.search(question.strip()) else None
+    return f"What is the {missing[1]}?" if missing else None
+
+
+def subject_of_request(message: str) -> str | None:
+    """"Request a call about today’s canteen menu": what the call is about. None for anything else."""
+    found = _CALL_ABOUT.fullmatch(" ".join((message or "").split()))
+    if not found or _EXCLUDE.search(message):
+        return None
+    subject = found["subject"].strip(" .?!")
+    # "Call me about fees" is first a question that Buddy can answer itself, on the usual way to the fee.
+    return None if re.match(r"(?:call|ring|phone)\b", message.strip(), re.I) and re.fullmatch(
+        r"(?:the |my )?(?:fees?|scholarships?)(?: (?:details|structure))?", subject, re.I) else subject
+
+
 async def direct_offer(message: str, session: str, conv, state: dict, profile: dict) -> dict | None:
     """A request for a call still needs explicit submission. Retain a pending university question."""
     text = " ".join(message.split())
-    subject = _PENDING_UPDATE.fullmatch(text) and not _EXCLUDE.search(text)
+    about = subject_of_request(text)
+    subject = about or _PENDING_UPDATE.fullmatch(text) and not _EXCLUDE.search(text)
     from . import details_forms
     if (state.get("pending_action") or state.get("confirm_lead")
             or details_forms.refuses_contact(text) or not (subject or _DIRECT.fullmatch(text))):
         return None
-    previous = {} if subject else state.get("update_offer") or {}
-    prior = case_summary._mask(text) if subject else previous.get("question")
-    offer = {"id": uuid4().hex, "question": prior or "General admissions callback"}
-    offer["topic"] = previous.get("topic") or followup_topics.classify(offer["question"])
-    offer["requested"] = True
-    if not prior or previous.get("callback_only"):
-        offer["callback_only"] = True
-    await memory.update_conversation_state(session, conv, update_offer=offer)
+    # Their last open question, also when they said "Not now" to the offer and have changed their mind
+    previous = {} if subject else state.get("update_offer") or state.get("declined_offer") or {}
+    if not _live(previous):
+        previous = {}
+    prior = _redact(about or text)[:500] if subject else previous.get("question")
+    question = prior or "General admissions callback"
+    if profile.get("no_calls"):                       # they changed their mind and asked for a call themselves
+        profile = await memory.update_profile(session, no_calls=False)
+    offer = await _issue(session, conv, state, profile, question=question, shown=previous.get("shown"),
+                         detail=previous.get("detail"), context=previous.get("context"),
+                         topic=previous.get("topic") or followup_topics.classify(question), requested=True,
+                         callback_only=not prior or previous.get("callback_only"))
     return _card(offer, profile)
 
 
-async def offer_for(done: dict, question: str, session: str, conv, *, unresolved=False) -> dict | None:
+async def offer_for(done: dict, question: str, session: str, conv, *, unresolved: bool | str = False,
+                    requested: bool = False) -> dict | None:
+    """The optional counsellor check under an answer that left something open, or None.
+
+    unresolved: the reply left a detail open. As text, it is that detail as one complete question.
+    requested: the student asked for the call themselves, so a recent "Not now" does not hold it back.
+    done gets the topic of the open question (_gap_topic) and whether an offer was really shown (_offer_shown): a
+    question without an answer, an offer and a request are counted apart."""
     answer = done.get("answer") or ""
     state = await memory.get_conversation_state(session, conv)
-    previous = state.get("update_offer") or {}
+    previous, quiet = state.get("update_offer") or {}, int(state.get("offers_quiet") or 0)
     # The UI shows only the latest offer. Retire it on the next question, including topic switches.
-    if previous:
-        await memory.update_conversation_state(session, conv, update_offer=None)
+    changes = {**{key: None for key in ("update_offer", "declined_offer") if state.get(key)},
+               **({"offers_quiet": quiet - 1} if quiet else {})}
+    if changes:
+        await memory.update_conversation_state(session, conv, **changes)
     from . import details_forms
     if details_forms.refuses_contact(question):
         return None
     if not (unresolved or needs_update(answer)) or _EXCLUDE.search(question):
+        return None
+    if not (unresolved or requested) and only_unasked_details(question, answer):
         return None
     if any(t.get("is_action") for t in done.get("tools_used", [])):
         return None
@@ -204,8 +290,7 @@ async def offer_for(done: dict, question: str, session: str, conv, *, unresolved
         return None
     profile = await memory.get_profile(session)
     # Bind this offer to the student's actual question. The client never supplies its topic.
-    question = re.sub(r"\S+@\S+", "[email]", case_summary._mask(question))
-    question = " ".join(question.split())[:500]
+    asked = question = _redact(question)[:500]
     if not question:
         return None
     # A short refinement of the immediately preceding unresolved question needs its subject.
@@ -214,35 +299,120 @@ async def offer_for(done: dict, question: str, session: str, conv, *, unresolved
             and re.match(r"^(?:during |for (?:the year )?\d{4}\b|in \d{4}\b|and (?:for |during )|what about )",
                          question, re.I)):
         question = f"{prior[:390]} — {question[:105]}"
-    topic = followup_topics.classify(question, state.get("active_topic"), answer)
-    offer = {"id": uuid4().hex, "question": question, "topic": topic}
-    await memory.update_conversation_state(session, conv, update_offer=offer)
-    return {**_card(offer, profile), "gap_topic": topic}
+    detail = unresolved if isinstance(unresolved, str) else complete_question(question, answer)
+    topic = followup_topics.classify(detail or question, None if detail else state.get("active_topic"), answer)
+    done["_gap_topic"], done["_offer_shown"] = topic, False
+    if not requested and (quiet or profile.get("no_calls")):
+        return None
+    short = len(asked.split()) <= 6
+    turn = language_turn.current()
+    offer = await _issue(
+        session, conv, state, profile, question=asked if detail else question, detail=detail, topic=topic, requested=requested,
+        # the question as the student should check it: the complete one, or their own words in their own language
+        shown=detail if detail and (turn is None or turn.is_english or len(asked.split()) < 3) else None,
+        context=await _said_before(session, conv, asked) if short else None)
+    done["_offer_shown"] = True
+    return _card(offer, profile)
+
+
+async def _said_before(session: str, conv, asked: str) -> str | None:
+    """The student's message before a short one, so staff can read "What about Sunday?" without the whole chat."""
+    said = [_redact(h.get("text")) for h in await memory.get_history(session, conv) if h.get("role") == "user"]
+    while said and asked.casefold() in said[-1].casefold():         # this question itself, or "a call about" it
+        said.pop()
+    return said[-1][:300] if said else None
+
+
+async def decline(session: str, conv, offer_id: str | None = None) -> None:
+    """"Not now": the offer is gone, on every screen and after a reload, and the next few questions bring no new one."""
+    state = await memory.get_conversation_state(session, conv)
+    offer = state.get("update_offer") or {}
+    if offer.get("saved") or offer_id and offer_id in (state.get("update_receipts") or []):
+        return                             # already sent: only "please do not call me" withdraws a request
+    # The offer closes. Its question stays until the next one, for a student who then asks for the call after all.
+    gone = {"update_offer": None, "declined_offer": offer} if offer and (not offer_id or offer.get("id") == offer_id) else {}
+    from . import interaction
+    await memory.update_conversation_state(
+        session, conv, offers_quiet=QUIET_QUESTIONS,
+        name_waits_until=int(state.get("meaningful_count") or 0) + interaction.QUIET_AFTER_NO, **gone)
+
+
+async def review(session: str, conv) -> dict | None:
+    """A typed "yes" opens the open offer for review. It never sends it."""
+    state = await memory.get_conversation_state(session, conv)
+    offer = state.get("update_offer") or {}
+    return _card(offer, await memory.get_profile(session), review=True) if _live(offer) else None
+
+
+async def still_open(session: str, conv, cards: list[dict]) -> list[dict]:
+    """The cards of a saved message, for a chat that is opened again: an offer that was declined, sent or replaced, or
+    that has expired, is left out, and an open one shows the details as they are now."""
+    if not any(c.get("type") == CARD for c in cards if isinstance(c, dict)):
+        return cards
+    offer = (await memory.get_conversation_state(session, conv)).get("update_offer") or {}
+    current = _card(offer, await memory.get_profile(session)) if _live(offer) else {}
+    return [{**current, **({"review": True} if c.get("review") else {})} if c.get("type") == CARD else c for c in cards
+            if c.get("type") != CARD or c.get("offer_id") == current.get("offer_id")]
+
+
+async def withdraw(session: str, conv, profile: dict) -> str:
+    """"Please do not call me": no more offers, and any request that is still open is withdrawn. Returns none, done or
+    failed. The saved number stays, because it opened the student's own fee details and they did not take that back."""
+    await memory.update_conversation_state(session, conv, update_offer=None, declined_offer=None,
+                                           offers_quiet=QUIET_QUESTIONS)
+    result = await tools.tool_cancel_contact_request({"reason": "Student asked not to be called"},
+                                                     {"session_id": session, "profile": profile})
+    await memory.update_profile(session, no_calls=True)
+    return {"nothing_to_cancel": "none", "cancelled": "done"}.get(result.get("status"), "failed")
+
+
+ALREADY = "Your question is already with the admissions team. No additional call was requested."
 
 
 async def submit(data: dict, session: str, conv) -> tuple[str, list, list]:
     """Only a deliberate form submission can create this request, never a model turn or a bare 'yes'."""
     state = await memory.get_conversation_state(session, conv)
-    offer = state.get("update_offer") or {}
-    if not data.get("offer_id") or offer.get("id") != data["offer_id"] or data.get("consent") is not True:
-        return "This request is no longer active. Please ask your question again for a new follow-up option.", [], []
-    if offer.get("saved"):
-        return "Your question is already with the admissions team. No additional call was requested.", [], []
+    offer, wanted = state.get("update_offer") or {}, data.get("offer_id")
+    receipts = state.get("update_receipts") or []
+    if wanted and wanted in receipts:                    # sent twice, or the first answer never arrived
+        return ALREADY, [], []
     profile = await memory.get_profile(session)
-    name, phone = _contact(profile)
-    card = _card(offer, profile)
+    if not wanted or offer.get("id") != wanted or data.get("consent") is not True or not _live(offer):
+        # Consent for one question is never used for another one. The newer offer, if any, is shown for its own review.
+        current = [_card(offer, profile)] if _live(offer) else []
+        return ("That request is no longer active, so nothing was sent. "
+                + ("This is the question you can send now." if current else "Please ask your question again if you would still like a call.")), current, []
+    saved_name, saved_phone = _contact(profile)
+    if offer.get("seal") and offer["seal"] != _seal(offer["id"], saved_phone, state.get("active_applicant")):
+        keep = {k: v for k, v in offer.items() if k not in ("id", "seal", "until")}
+        fresh = await _issue(session, conv, state, profile, **keep)
+        return ("Your saved details have changed, so nothing was sent. Please check them before you confirm.",
+                [_card(fresh, profile, review=True)], [])
+    card = _card(offer, profile, review=True)
     if card["phone_last4"] != data.get("phone_last4"):
         return "Your saved number has changed. Please review it before requesting a call.", [card], []
-    name = name or names.storable(data.get("name"))
-    phone = phone or tools.clean_phone(data.get("phone"))
+    typed_name, typed_phone = names.storable(data.get("name")), tools.clean_phone(data.get("phone"))
+    if data.get("phone") and not typed_phone:            # an unclear number is never replaced by the saved one
+        return "Please check your 10-digit mobile number. Your request hasn’t been sent.", [card], []
+    name, phone = typed_name or saved_name, typed_phone or saved_phone
     if len(name or "") < 2 or tools.is_placeholder_name(name) or not phone:
         return "Please check your name and 10-digit mobile number. Your request hasn’t been sent.", [card], []
+    turn = language_turn.current()
     ctx = {"session_id": session, "conversation_id": conv, "profile": profile, "conv_state": state,
-           "history": [], "lead_confirmed": True, "followup_topic": offer.get("topic")}
-    result = await tools.save_question_callback(name, phone, offer["question"], ctx)
+           "history": [], "lead_confirmed": True, "followup_topic": offer.get("topic"),
+           "followup": {"offer_id": offer["id"], "detail": offer.get("detail"), "context": offer.get("context"),
+                        "language": turn.language if turn else None}}
+    try:
+        result = await tools.save_question_callback(name, phone, offer["question"], ctx)
+    except Exception:
+        log.exception("callback request not confirmed")
+        result = {}
     if result.get("status") != "saved" or not result.get("reference"):
-        return "I couldn’t save your request just now. Please try again.", [card], []
-    await memory.update_conversation_state(session, conv, update_offer={"id": offer["id"], "saved": True})
+        return "I couldn’t save your request, so nothing was sent. Your details are still here. Please try again.", [card], []
+    await memory.update_conversation_state(session, conv, update_offer={"id": offer["id"], "saved": True},
+                                           update_receipts=[*receipts, offer["id"]][-10:])
+    if profile.get("no_calls"):
+        await memory.update_profile(session, no_calls=False)
     if offer.get("callback_only"):
         message = ("**SR University Admissions** has received your request. "
                    f"A counsellor will call you on the number ending in **{phone[-4:]}**.")

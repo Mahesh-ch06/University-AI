@@ -135,6 +135,14 @@ async def agent_conversation_resolver(session_id: str, conversation_id: str | No
                 conv_uuid = uuid.UUID(conversation_id)
             except (ValueError, TypeError):
                 conv_uuid = None
+        if conv_uuid:
+            from app.config import settings
+            if settings.CRM_CLEANUP:
+                from app.db.session import async_session_factory
+                from sqlalchemy import text
+                async with async_session_factory() as check:
+                    if await check.scalar(text("SELECT 1 FROM crm_retired WHERE conversation_id=:id"), {"id":conv_uuid}):
+                        conv_uuid = None
         if conv_uuid and (session_id, str(conv_uuid)) in _known_conversations:
             return str(conv_uuid)
 
@@ -182,6 +190,8 @@ async def agent_turn_logger(
     user_message_id: str | None = None,
     user_metadata: dict | None = None,
     telemetry: dict | None = None,
+    protected: str | None = None,
+    provenance: dict | None = None,
 ) -> None:
     """Save one agent turn (user message, assistant answer, cards, sources, and optional telemetry)."""
     try:
@@ -199,6 +209,13 @@ async def agent_turn_logger(
         async def _save(with_telemetry: bool) -> None:
             async with async_session_factory() as session:
                 conv_uuid = uuid.UUID(conversation_id) if conversation_id else None
+                if conv_uuid:
+                    from sqlalchemy import select
+                    from app.models.conversation import Conversation
+                    # A background answer arriving after cleanup must not recreate its conversation.
+                    if not await session.scalar(select(Conversation.id).where(
+                            Conversation.id==conv_uuid, Conversation.session_id==session_id).with_for_update()):
+                        return
                 clean_title = (user_text or "").strip()
                 if len(clean_title) > 50:
                     clean_title = clean_title[:47].rstrip() + "..."
@@ -248,6 +265,8 @@ async def agent_turn_logger(
                         "cards": cards or [],
                         "suggestions": suggestions or [],
                         **({"channel": channel} if channel else {}),
+                        # an approved answer is shown alone when the chat is opened again; its source is for staff
+                        **({"protected": protected, "provenance": provenance} if protected else {}),
                     },
                     sources=[
                         s for s in (sources or [])
@@ -287,6 +306,9 @@ def wire_agent_callbacks() -> None:
     agent_tools.set_lead_canceller(agent_lead_canceller)
     agent_tools.set_lead_updater(agent_profile_store.update_lead_contact)
     agent_hostel.set_lead_syncer(agent_hostel_syncer)
+    from app.services import reviewed_answer_service
+    from app.sru_agent import reviewed
+    reviewed.set_loader(reviewed_answer_service.approved)
     from app.sru_agent import language_turn
     language_turn.set_event_recorder(agent_language_event_recorder)
     language_turn.set_lead_syncer(agent_language_syncer)

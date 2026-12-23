@@ -91,7 +91,7 @@ test.describe("SRU Buddy Dec 2026 Audit Regressions", () => {
     await expect(page.locator(".welcome-action-tile.dimmed")).toHaveCount(0);
   });
 
-  test("stale form prompt is surgically stripped, 5-turn cooldown suppresses and expires, and callback_only bypasses", async ({ page }) => {
+  test("stale form prompt is surgically stripped, every offer the server sends is shown, and a declined one stays away", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     let turn = 0;
     await mockApi(page, {
@@ -152,7 +152,7 @@ test.describe("SRU Buddy Dec 2026 Audit Regressions", () => {
     await page.goto("/?mode=widget");
     const input = page.getByRole("textbox", { name: /Ask anything|Ask SRU Buddy/ }).filter({ visible: true }).first();
 
-    // Turn 1: contact_details_form dismissal preserves university info, strips "in the form below", and starts 5-turn cooldown
+    // Turn 1: contact_details_form dismissal preserves university info and strips "in the form below"
     await input.fill("B.Tech CSE fees");
     await input.press("Enter");
     await expect(page.getByText(/B\.Tech CSE is a four-year programme/)).toBeVisible();
@@ -161,31 +161,21 @@ test.describe("SRU Buddy Dec 2026 Audit Regressions", () => {
     await expect(page.getByText(/B\.Tech CSE is a four-year programme/)).toBeVisible();
     await expect(page.getByText(/in the form below/i)).toHaveCount(0);
 
-    // Turn 2 (cooldown active: 5 -> 4): unsolicited counsellor_update is suppressed
+    // The server decides when a call may be offered again (backend/tests/test_callback_offers.py). An offer it sends
+    // belongs to the reply above it, so the page never hides one by its own count.
+    const offer = page.locator(".buddy-update");
     await input.fill("Question 2");
     await input.press("Enter");
     await expect(page.getByText("Turn 2 answer.")).toBeVisible();
-    await expect(page.getByRole("form", { name: "Counsellor follow-up" })).toHaveCount(0);
+    await expect(offer).toHaveCount(1);
+    await offer.getByRole("button", { name: "Not now" }).click();
+    await expect(offer).toHaveCount(0);
+    await expect(page.getByText("No call was requested.")).toBeVisible();
 
-    // Turn 3 (cooldown active: 4 -> 3, explicit callback_only: true): bypasses cooldown!
     await input.fill("Please call me back");
     await input.press("Enter");
     await expect(page.getByText("Sure, leave your number for a callback.")).toBeVisible();
-    await expect(page.getByRole("form", { name: "Counsellor follow-up" })).toBeVisible();
-
-    // Turns 4, 5, 6 (decrement remaining cooldown: 3 -> 2 -> 1 -> 0)
-    for (const n of [4, 5, 6]) {
-      await input.fill(`Question ${n}`);
-      await input.press("Enter");
-      await expect(page.getByText("Turn " + n + " answer.")).toBeVisible();
-      await expect(page.getByRole("form", { name: "Counsellor follow-up" })).toHaveCount(0);
-    }
-
-    // Turn 7 (cooldown expired = 0): unsolicited counsellor_update is allowed again!
-    await input.fill("Question 7");
-    await input.press("Enter");
-    await expect(page.getByText("Turn 7 answer.")).toBeVisible();
-    await expect(page.getByRole("form", { name: "Counsellor follow-up" }).last()).toBeVisible();
+    await expect(offer).toHaveCount(1);
   });
 
   test("placement backlog query renders grounded placement reply and chips without admission forms", async ({ page }) => {

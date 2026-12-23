@@ -36,12 +36,12 @@ Use the existing knowledge, tools and flows, add no new information, and prove e
     eligibility, marks, rank, seats, a visit), the reply itself offers it, an admissions step is open (the fee
     check), or the reply carries a fee or scholarship card. A question about a programme may get its fee,
     scholarships and eligibility; applying waits for the student. "None of these apply" is not an application.
-  * At most 4 chips, and none is fine.
+  * At most 3 chips (4 before 23 Dec 2026, docs/116), and none is fine. An empty row is never filled up.
 
   When the answer ends by offering choices ("…: programmes, campus life or placements?"), those choices become the
   chips. Answer options (boards, programmes, Yes / No) keep the light check: an unasked "Apply now" is still dropped.
   The admin setting (`questions_only` / `always`) still applies after the check. The busy reply (model unreachable)
-  keeps its fixed buttons: they are the student's way forward until the model is back.
+  has one button, **Try again**.
 * **Videos** (`video_service.py`, `flow_helpers._with_topic_videos`, `agent.py`):
   * The keyword video picker runs only for an explicit request. Explicit cues are matched as whole words: videos,
     YouTube, campus or hostel tour, "show me the labs".

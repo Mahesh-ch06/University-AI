@@ -6,7 +6,8 @@ from datetime import datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile, status
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
+from app.services import crm_work, crm_exports
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.deps import (
@@ -42,7 +43,7 @@ from app.schemas.common import ErrorResponse
 from app.schemas.document import DocumentListResponse, DocumentResponse
 from app.schemas.finance import FinanceCatalog
 from app.schemas import followup
-from app.services import followup_service
+from app.services import followup_service, reviewed_answer_service
 from app.schemas.lead import (
     HostelInsightsResponse,
     LanguageInsightsResponse,
@@ -416,6 +417,7 @@ async def list_admin_feedback(
     result = await db.execute(stmt)
     items = result.scalars().all()
 
+    reviewed = set((await db.scalars(text("SELECT feedback_id FROM crm_reviews"))).all())
     feedback_items = []
     for f in items:
         stmt_msg = select(Message).where(Message.id == f.message_id)
@@ -442,6 +444,7 @@ async def list_admin_feedback(
         feedback_items.append(
             FeedbackItem(
                 id=f.id,
+                reviewed=f.id in reviewed,
                 session_id=f.session_id,
                 conversation_id=f.conversation_id,
                 message_id=f.message_id,
@@ -459,6 +462,13 @@ async def list_admin_feedback(
     )
 
 
+def _admin_search(request: Request, search: str | None = Query(None)) -> str | None:
+    """Keep new clients' searches out of request URLs. Preserve existing API query support."""
+    from urllib.parse import unquote
+    encoded = request.headers.get("x-crm-search")
+    return unquote(encoded) if encoded else search
+
+
 @router.get(
     "/conversations",
     response_model=AdminConversationListResponse,
@@ -466,8 +476,12 @@ async def list_admin_feedback(
 async def list_conversations(
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=1000),
-    search: str | None = Query(None),
+    search: str | None = Depends(_admin_search),
     feedback_filter: str | None = Query(None),
+    date_from: datetime | None = Query(None),
+    until: datetime | None = Query(None),
+    website: str | None = Query(None, max_length=253),
+    language: str | None = Query(None, max_length=16),
     db: AsyncSession = Depends(get_db),
     _admin: str = Depends(verify_admin_key),
 ) -> AdminConversationListResponse:
@@ -477,7 +491,7 @@ async def list_conversations(
         page=page,
         page_size=page_size,
         search=search,
-        feedback_filter=feedback_filter,
+        feedback_filter=feedback_filter, date_from=date_from, until=until, website=website, language=language,
     )
 
 
@@ -485,37 +499,19 @@ async def list_conversations(
     "/conversations/export",
 )
 async def export_all_conversations(
-    format: str = Query("markdown", pattern="^(markdown|json)$"),
-    search: str | None = Query(None),
+    format: str = Query("markdown", pattern="^(markdown|json|csv)$"),
+    masked: bool = True,
+    conversation_id: UUID | None = None,
+    search: str | None = Depends(_admin_search),
     feedback_filter: str | None = Query(None),
+    date_from: datetime | None = Query(None),
+    until: datetime | None = Query(None),
+    website: str | None = Query(None, max_length=253),
+    language: str | None = Query(None, max_length=16),
     db: AsyncSession = Depends(get_db),
     _admin: str = Depends(verify_admin_key),
 ) -> Response:
-    """Export ALL student conversations into a single Markdown or JSON file for AI training and evaluation."""
-    from datetime import datetime, timezone
-
-    timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
-    if format == "json":
-        content = await admin_service.export_all_conversations_json(
-            db=db, search=search, feedback_filter=feedback_filter
-        )
-        media_type = "application/json"
-        filename = f"university_ai_conversations_{timestamp}.json"
-    else:
-        content = await admin_service.export_all_conversations_markdown(
-            db=db, search=search, feedback_filter=feedback_filter
-        )
-        media_type = "text/markdown"
-        filename = f"university_ai_conversations_{timestamp}.md"
-
-    return Response(
-        content=content,
-        media_type=media_type,
-        headers={
-            "Content-Disposition": f'attachment; filename="{filename}"',
-        },
-    )
-
+    return await crm_exports.chats(db,_admin,format,masked,search,feedback_filter,date_from,until,website,language,conversation_id)
 
 
 @router.get(
@@ -543,10 +539,7 @@ async def delete_conversation(
     db: AsyncSession = Depends(get_db),
     _admin: str = Depends(verify_admin_key),
 ) -> None:
-    """Delete a conversation and all its messages."""
-    deleted = await admin_service.delete_conversation_by_admin(db, conversation_id)
-    if not deleted:
-        raise HTTPException(404, "Conversation not found")
+    raise HTTPException(409, "Use Data controls to preview and verify this deletion.")
 
 
 @router.post(
@@ -633,11 +626,12 @@ async def list_evaluations(
 # ---- Prospective Leads & Admissions Inquiries ----
 
 @router.get("/follow-ups", response_model=followup.Dashboard, dependencies=[Depends(verify_admin_key)])
-async def follow_ups(response: Response, status: followup.Filter = "open",
+async def follow_ups(response: Response, status: followup.Filter = "open", today: bool = False,
                      owner: str | None = Query(None, max_length=64), page: int = Query(1, ge=1, le=1_000_000),
-                     size: int = Query(10, ge=1, le=50), db: AsyncSession = Depends(get_db)):
+                     size: int = Query(10, ge=1, le=50), topic: str | None = Query(None, max_length=64),
+                     min_days: int = Query(0, ge=0, le=365), db: AsyncSession = Depends(get_db)):
     response.headers["Cache-Control"] = "no-store"
-    return await followup_service.dashboard(db, status, owner, page, size)
+    return await followup_service.dashboard(db, status, owner, page, size, topic, min_days, today=today)
 
 
 @router.patch("/follow-ups/{task_id}", response_model=followup.Task, dependencies=[Depends(verify_admin_key)])
@@ -653,11 +647,41 @@ async def record_follow_up(task_id: UUID, change: followup.Change, response: Res
     return task
 
 
+@router.get("/reviewed-answers", response_model=list[followup.ReviewedAnswerItem], dependencies=[Depends(verify_admin_key)])
+async def reviewed_answers(response: Response, db: AsyncSession = Depends(get_db)):
+    response.headers["Cache-Control"] = "no-store"
+    return await reviewed_answer_service.listing(db)
+
+
+@router.post("/reviewed-answers", response_model=followup.ReviewedAnswerItem, status_code=201,
+             dependencies=[Depends(verify_admin_key)])
+async def draft_reviewed_answer(draft: followup.AnswerDraft, response: Response, db: AsyncSession = Depends(get_db)):
+    response.headers["Cache-Control"] = "no-store"
+    item = await reviewed_answer_service.create(db, draft)
+    if item is None:
+        raise HTTPException(404, "This request is no longer available.")
+    return item
+
+
+@router.patch("/reviewed-answers/{answer_id}", response_model=followup.ReviewedAnswerItem,
+              dependencies=[Depends(verify_admin_key)])
+async def change_reviewed_answer(answer_id: UUID, change: followup.AnswerChange, response: Response,
+                                 db: AsyncSession = Depends(get_db)):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        item = await reviewed_answer_service.change(db, answer_id, change)
+    except followup_service.Conflict:
+        raise HTTPException(409, "This answer changed or has expired. Review it before you continue.") from None
+    if item is None:
+        raise HTTPException(404, "This answer is no longer available.")
+    return item
+
+
 @router.get("/leads", response_model=LeadListResponse)
 async def list_leads(
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=200),
-    search: str | None = Query(None),
+    search: str | None = Depends(_admin_search),
     program: str | None = Query(None),
     source: str | None = Query(None),
     status: str | None = Query(None),
@@ -666,12 +690,22 @@ async def list_leads(
     date_from: datetime | None = Query(None),
     date_to: datetime | None = Query(None),
     preferred_language: str | None = Query(None, max_length=16, description="A language code, 'not_selected' or 'all'"),
+    website: str | None = Query(None, max_length=253),
+    owner: str | None = Query(None, max_length=64),
+    queue: str | None = Query(None, pattern="^(due|overdue)$"),
+    placement: str | None = Query(None, max_length=64),
+    campaign: str | None = Query(None, max_length=150),
+    consent: str | None = Query(None, pattern="^(permitted|blocked)$"),
+    request_type: str | None = Query(None, max_length=50),
+    until: datetime | None = Query(None),
     db: AsyncSession = Depends(get_db),
     _admin: str = Depends(verify_admin_key),
 ) -> LeadListResponse:
     """List prospective student leads with filtering, search, and pagination."""
     total, leads = await lead_service.list_leads(
         db=db,
+        website=website, owner=owner, queue=queue, request_type=request_type, until=until,
+        placement=placement, campaign=campaign, consent=consent,
         page=page,
         page_size=page_size,
         search=search,
@@ -708,7 +742,7 @@ async def update_lead_status(
     _admin: str = Depends(verify_admin_key),
 ) -> LeadResponse:
     """Update admissions status of a prospective lead."""
-    updated = await lead_service.update_lead_status(db, lead_id, payload.status)
+    updated = await lead_service.update_lead_status(db, lead_id, payload.status, payload.previous, crm_work.actor(_admin))
     if not updated:
         raise HTTPException(status_code=404, detail="Lead not found")
     return LeadResponse.model_validate(updated)
@@ -779,7 +813,7 @@ def _csv_cell(value) -> str:
 
 @router.get("/leads/export")
 async def export_leads(
-    search: str | None = Query(None),
+    search: str | None = Depends(_admin_search),
     program: str | None = Query(None),
     source: str | None = Query(None),
     status: str | None = Query(None),
@@ -788,82 +822,22 @@ async def export_leads(
     date_from: datetime | None = Query(None),
     date_to: datetime | None = Query(None),
     preferred_language: str | None = Query(None, max_length=16),
+    website: str | None = Query(None, max_length=253),
+    owner: str | None = Query(None, max_length=64),
+    queue: str | None = Query(None, pattern="^(due|overdue)$"),
+    placement: str | None = Query(None, max_length=64),
+    campaign: str | None = Query(None, max_length=150),
+    consent: str | None = Query(None, pattern="^(permitted|blocked)$"),
+    request_type: str | None = Query(None, max_length=50),
+    until: datetime | None = Query(None),
+    masked: bool = True,
     db: AsyncSession = Depends(get_db),
     _admin: str = Depends(verify_admin_key),
 ):
-    """Export prospective leads as CSV for university admissions CRM matching (the leads list's filters apply)."""
-    import csv
-    import io
-
-    _, leads = await lead_service.list_leads(
-        db=db, page=1, page_size=10000, search=search, program=program, source=source, status=status,
-        home_state=home_state, hostel_interested=hostel_interested, date_from=date_from, date_to=date_to,
-        preferred_language=preferred_language)
-    output = io.StringIO()
-    writer = csv.writer(output)
-    writer.writerow([
-        "ID",
-        "Name",
-        "Phone",
-        "Email",
-        "Program Interest",
-        "Score",
-        "Exam Type",
-        "Source",
-        "Status",
-        "Created At",
-        "Home State",
-        "Hostel Interested",
-        "Hostel Interest At",
-        "State Captured At",
-        "Preferred Language (chosen)",
-        "Preferred Script (chosen)",
-        "Last Detected Language (automatic)",
-        "Language Preference Updated At",
-        # where the lead came from (Dec 2026; empty for older leads): see app/schemas/lead.py LeadAttribution
-        "Request Type",
-        "Captured On Page",
-        "Landing Page",
-        "Referrer",
-        "UTM Source",
-        "UTM Medium",
-        "UTM Campaign",
-        "UTM Term",
-        "UTM Content",
-        "Channel",
-    ])
-    for l in leads:
-        meta = l.metadata_ if isinstance(l.metadata_, dict) else {}
-        where = meta.get("attribution") if isinstance(meta.get("attribution"), dict) else {}
-        writer.writerow([_csv_cell(v) for v in (
-            str(l.id),
-            l.name,
-            l.phone,
-            l.email or "",
-            l.program_interest or "",
-            l.score or "",
-            l.exam_type or "",
-            l.source,
-            l.status,
-            l.created_at.isoformat() if l.created_at else "",
-            l.home_state or "",
-            "Yes" if l.hostel_interested else "No",
-            l.hostel_interest_at.isoformat() if l.hostel_interest_at else "",
-            l.state_captured_at.isoformat() if l.state_captured_at else "",
-            l.preferred_language or "",
-            l.preferred_script or "",
-            l.last_detected_language or "",
-            l.language_preference_updated_at.isoformat() if l.language_preference_updated_at else "",
-            meta.get("request_type") or "",
-            *(where.get(k) or "" for k in ("page_url", "landing_url", "referrer", "utm_source", "utm_medium",
-                                            "utm_campaign", "utm_term", "utm_content", "channel")),
-        )])
-
-    return Response(
-        content=output.getvalue(),
-        media_type="text/csv",
-        headers={"Content-Disposition": "attachment; filename=sru_prospective_leads.csv"},
-    )
+    return await crm_exports.leads(db,_admin,masked,search=search,program=program,source=source,status=status,
+        home_state=home_state,hostel_interested=hostel_interested,date_from=date_from,date_to=date_to,
+        preferred_language=preferred_language,website=website,owner=owner,queue=queue,request_type=request_type,until=until,
+        placement=placement, campaign=campaign, consent=consent)
 
 
 @router.get("/telemetry")

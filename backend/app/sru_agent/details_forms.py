@@ -15,7 +15,6 @@ results need a mobile on file. A student can dismiss this request and continue w
 """
 from __future__ import annotations
 
-import hashlib
 import re
 
 CONTACT_CARD = "contact_details_form"
@@ -91,9 +90,10 @@ def requested_topic(message: str) -> str:
 def declines_number(message: str) -> bool:
     """Only a standalone refusal. A new question in the message still gets its own answer."""
     return bool(re.fullmatch(
-        r"\s*(?:i\s+)?(?:do\s*not|don['’]?t|won['’]?t|prefer not to|rather not|no)"
-        r"(?:\s+want to)?(?:\s+(?:give|provide|enter|share|add))?\s+(?:my\s+|a\s+)?"
-        r"(?:phone|mobile|contact)(?:\s+(?:number|no))?[.!\s]*", message or "", re.I))
+        r"\s*(?:sorry,?\s+)?(?:i\s+|i['’]d\s+)?(?:do\s*not|don['’]?t|won['’]?t|will not|can['’]?t|prefer not to|rather not|not|no)"
+        r"(?:\s+(?:want|like|wish|going)\s+to|\s+comfortable)?(?:\s+(?:to\s+)?(?:give|giving|provide|enter|share|sharing|add))?\s+"
+        r"(?:you\s+)?(?:my\s+|a\s+|the\s+)?(?:(?:phone|mobile|contact)(?:\s+(?:number|no))?|number)"
+        r"(?:\s+(?:now|here|please|yet))?[.!\s]*", message or "", re.I))
 
 
 # A bare number is only a price immediately after a price label and optional billing
@@ -120,57 +120,81 @@ def contains_fee_amount(text: str) -> bool:
         r"\d+(?:\.\d+)?\s*%\s*(?:(?:merit|academic|tuition|fee)\s+){0,3}"
         r"(?:scholarship|waiver|discount|concession)|"
         r"(?:scholarship|waiver|discount|concession)\s*(?:of|is|:|up to)?\s*\d+(?:\.\d+)?\s*%|"
+        # "scholarships ranging from 10% to 40%". Not "a scholarship needs 75% attendance" or "for marks above 90%".
+        r"\b(?:scholarships?|waivers?|discounts?|concessions?)\b(?:\s+(?:that|which|rang\w+|start\w*|go\w*|going|can|are|"
+        r"is|worth|of|from|between|up|to|at|merit|covering)\b){1,6}\s*\d+(?:\.\d+)?\s*%(?!\s*(?:marks|attendance|aggregate|in\b))|"
         r"\b(?:tuition|fees?|scholarship|waiver|discount|concession|charges?)\b"
         r"[^\n.!?₹]{0,36}(?:₹|\brs\.?|\binr)\s*\d)", clean, re.I))
+
+
+# Words that are about SRU's own fees by themselves. "Cost", "price" or "how much" are not: they can be about a laptop.
+_OWN_FEE = re.compile(r"\b(?:fees?|fess|feez|tuition|instal+ments?|scholar\s*ships?|concessions?|waiver|special\s+consideration|"
+                      r"kharch\w*|karch\w*|kattal\w*|kattanam|dabbu\w*|paisa|paise|shulk\w*)\b|[^\x00-\x7F₹’‘“”–—]", re.I)
+_STUDY = re.compile(r"\b(?:study\w*|course\w*|programs?|programmes?|degrees?|years?|semesters?|college|university|sru|here|"
+                    r"join\w*|admissions?|hostels?|rooms?|mess|transport\w*|bus(?:es)?|seats?|branch\w*|engineering|exams?|"
+                    r"application|enrol\w*|b\.?\s?tech|m\.?\s?tech|ug|pg)\b", re.I)
+_PLAIN_WORDS = frozenset(
+    "the and but for with per you your our are was what whats how much many does did will would can could should any about "
+    "need have has had pay paid paying payment payments payable cost costs costing costly price prices priced charge charges "
+    "expensive cheap cheaper cheapest afford affordable budget discount discounts money amount total tell know want please "
+    "give show get approx approximately around exactly full complete entire whole overall very too really quite high low less "
+    "more there that this which its son daughter his her their them students student details detail info information minimum "
+    "maximum average sir madam bro hey hello all also just actually now then kya hai enta entha kitna kitni kitne evlo".split())
+
+
+def _about_something_else(text: str) -> bool:
+    """"How much is a laptop?", "cost of living in Warangal": money, but nothing that SRU charges for."""
+    from . import fees
+    if _OWN_FEE.search(text) or _STUDY.search(text) or re.search(r"\b(?:enta|entha|kitn[aie]|evlo|evvalavu)\b", text, re.I) \
+            or fees.find_program(text):
+        return False
+    return any(w not in _PLAIN_WORDS for w in re.findall(r"[a-z]{3,}", text.casefold()))
 
 
 def needs_phone(message: str) -> bool:
     """A question about fees, scholarships or concessions: answered only once a mobile number is on file."""
     text = requested_topic(message)
-    if _FEE_WORDS.search(text):
-        return True
-    return bool(_HOW_MUCH.search(text)) and not _NOT_MONEY.search(text)
+    if _FEE_WORDS.search(text) or _HOW_MUCH.search(text) and not _NOT_MONEY.search(text):
+        return not _about_something_else(text)
+    return False
+
+
+def fee_topic(question: str, state: dict | None = None, *, article: bool = False) -> str:
+    """What the mobile form opens: "the B.Tech CSE fee details", "the hostel fee"."""
+    from . import fees
+    state, text = state or {}, question or ""
+    program = fees.find_program(text) or state.get("active_program")
+    course = f"{fees.short_name(program)} " if program else ""
+    if state.get("pending_estimate"):
+        words = f"{course}scholarship and fee breakdown"
+    elif re.search(r"\b(?:hostel|mess|rooms?)\b", text, re.I):
+        words = "hostel fee"
+    elif re.search(r"\b(?:transport\w*|bus)\b", text, re.I):
+        words = "transport fee"
+    elif re.search(r"\b(?:concessions?|considerations?)\b", text, re.I):
+        words = "concession details"
+    elif re.search(r"\bscholar\s*ships?\b|स्कॉलरशिप|छात्रवृत्ति|స్కాలర్", text, re.I) and not re.search(r"\bfees?\b", text, re.I):
+        words = f"{course}scholarship details"
+    else:
+        words = f"{course}fee details"
+    return f"the {words}" if article else words
 
 
 def fee_phone_text(profile: dict | None, bad_digits: int = 0) -> str:
-    """What the reply says above the contact form when a fee question needs the mobile number."""
+    """What the reply says above the mobile form, in English."""
     if bad_digits:
-        return (f"That number has {bad_digits} digits. Please enter your 10-digit mobile number "
-                "in the form below to continue with the fee details.")
-    return ("Please enter your 10-digit mobile number in the form below to view the fee details. "
-            "You can also choose **Not now**.")
+        wrong = ("I can see more than one number there." if bad_digits > 14 else
+                 "That doesn’t look like an Indian mobile number." if bad_digits == 10 else
+                 f"That number has {bad_digits} digits.")
+        return f"{wrong} Please enter your 10-digit mobile number in the form below to continue with the fee details."
+    return phone_line("", english=True)[0]
 
 
-def estimate_prompt(first: str = "") -> str:
-    greeting = f"{first}, your" if first else "Your"
-    return (f"{greeting} scholarship estimate is ready! 🎓\n\n"
-            "Enter your mobile number to view the scholarship and fee breakdown.")
-
-
-def introduction(program: str | None, seed: str) -> str:
-    from . import fees
-    options = (["Great choice! Before we continue, how can I address you?",
-                f"Let’s explore **{fees.short_name(program)}** together. What can I call you?",
-                "Before we check your academic details, how should I address you?"]
-               if program else ["By the way, how should I address you?",
-                                "I’d be happy to guide you. What can I call you?",
-                                "May I know your name as we explore your options?"])
-    return options[hashlib.sha256(seed.encode()).digest()[0] % len(options)]
-
-
-def interaction(message: str, state: dict, source: str | None, *, submission: bool) -> dict:
-    """Count real student turns, including tile presses. Never store another copy of their input."""
-    from . import tools
-    text = " ".join(message.casefold().split())
-    if (submission or not text or not re.search(r"\w", text)
-            or tools.clean_phone(text) or tools.find_bad_phone(text, min_digits=7) and text.isdigit()
-            or re.fullmatch(r"(?:not now|skip|later|no thanks|continue|resume)[.! ]*", text)
-            or (source == "button" and re.fullmatch(r"[\d., ]+(?:%|(?:out of|/)\s*\d+| percent)?", text))):
-        return {}
-    digest = hashlib.sha256(text.encode()).hexdigest()
-    if digest == state.get("last_interaction"):
-        return {}
-    return {"last_interaction": digest, "meaningful_count": int(state.get("meaningful_count", 0)) + 1}
+def phone_line(question: str, state: dict | None = None, *, english: bool = False) -> tuple[str, bool]:
+    """"To see the B.Tech CSE fee details, enter …", and whether it is already in the student's language."""
+    from . import wording
+    in_english = english or wording.language()[0] == "en"
+    return wording.line("phone_ask", english=english, topic=fee_topic(question, state, article=in_english))
 
 
 def safe_payload(value):
@@ -186,18 +210,19 @@ def safe_payload(value):
     return value
 
 
-def priced_payload(value) -> bool:
+def priced_payload(value, heading: str = "") -> bool:
+    """Does a card, a list or a text hold a protected price? Each figure is judged by its own label (fee_access)."""
+    from . import fee_access
     if isinstance(value, list):
-        return any(priced_payload(v) for v in value)
+        return any(priced_payload(v, heading) for v in value)
     if isinstance(value, dict):
-        return any(priced_payload(v) for v in value.values())
+        name = " ".join(str(value[k]) for k in ("label", "title", "name", "item") if isinstance(value.get(k), str))
+        return any(priced_payload(v, "" if v == name else f"{str(k).replace('_', ' ')} {name}") for k, v in value.items())
     if not isinstance(value, str):
         return False
-    # Salary ranges, stipends and incubator funding are public. Classify individual figures, not whole cards.
-    rest = re.sub(r"(?:₹|inr|rs\.?)\s*[\d,.]+(?:\s*[-–]\s*(?:₹|inr|rs\.?)?\s*[\d,.]+)?\s*"
-                  r"(?:lpa|lpm|l(?:akh)?\s*(?:/|per)\s*month|\+?\s*cr(?:ore)?s?)\b", "", value, flags=re.I)
-    return contains_fee_amount(value) or bool(re.search(
-        r"(?:₹|\b(?:inr|rs\.?)\s*)\s*\d|\d[\d,]*\s*(?:INR|rupees|रुपये|రూపాయలు|ரூபாய்)\b", rest, re.I))
+    if heading and "\n" not in value:
+        return fee_access.priced(value, heading)
+    return fee_access.withhold(value)[1]
 
 
 def is_fee_card(card) -> bool:

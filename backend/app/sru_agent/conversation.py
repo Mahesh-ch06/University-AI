@@ -31,6 +31,26 @@ _SENSITIVE = re.compile(r"\b(?:my|our|your|we|me|i|son|daughter|applicant|apply|
                         r"marks?|rank|cost|compare|vs|which is better|except|if|without|instead)\b|[%@₹\d]", re.I)
 
 
+# "Say the first part more simply", "malli cheppu", "aasan bhasha mein samjhao": about Buddy's last answer. Its words
+# name no subject of their own, so they are never searched for ("first part" once found "1st private university").
+_RESTATE = re.compile(
+    r"^(?:simpl\w*|eas(?:y|ier|ily)|short\w*|brief\w*|summar\w*|rephrase|clear(?:er|ly)|clarify|again|repeat|understand|understood|"
+    r"confus\w*|mean|means|malli|inkosari|ardham\w*|artham\w*|phir|fir|dobara|samajh\w*|samjh\w*|aasan|asaan|aasaan|saral|"
+    r"మళ్లీ|మళ్ళీ|మరోసారి|ఇంకోసారి|సులభంగా|సింపుల్‌గా|సరళంగా|అర్థం|అర్ధం|క్లుప్తంగా|फिर|दोबारा|आसान|सरल|समझ\w*|समझा\S*|संक्षेप)$", re.I)
+_RESTATE_WORDS = frozenset("""
+    say tell explain put write give show make break describe can could would will you please pls plz kindly i me my to
+    didn't didnt did not don't dont do does is are was what get got it that this these those the a an your of in with for
+    as into and but so ok okay sorry hmm still first 1st second 2nd third 3rd last final top next other whole full
+    previous above earlier part parts point points line lines sentence sentences paragraph bit section half bullet bullets
+    table row answer reply response message one two how more less much very bit little too long simply plain normal
+    everyday even basic words word language terms way once just better like im i'm
+    ga cheppu cheppandi cheppava cheppara cheppagalara naku naaku nenu kaledu kaaledu kaledhu kaale ayyela ayyetattu
+    inka konchem modati rendo rendava chivari bhagam mata lo ni idi adi se samjhao batao bataiye bataye bolo boliye kaho
+    bhasha shabdon mein me main thoda pehla pehle doosra dusra hissa wala nahi nahin aaya aya hua mujhe mujhko ko karo
+    kijiye dijiye kar ke yeh ye woh
+    చెప్పండి చెప్పు చెప్పవా చెప్పగలరా నాకు కాలేదు మొదటి రెండో చివరి భాగం భాగాన్ని లో అది ఇది ఇంకా కొంచెం మాటల్లో భాషలో అయ్యేలా
+    से बताओ बताइए बोलो कहो मुझे नहीं आया भाषा शब्दों में थोड़ा पहला पहले दूसरा हिस्सा भाग वाला को यह ये वह करो कीजिए दो
+""".split())
 _DETAILS = frozenset("girl boy girls boys women men campus building department cse bba ece mechanical "
                      "weekend hostel gymnasium transfer international engineering reimbursement".split())
 
@@ -63,12 +83,20 @@ def _topics(text: str) -> set[str]:
     return set(t for t in knowledge._tokens(understood(text[:450])) if not t.isdigit() and len(t) > 2)
 
 
+def restates(message: str) -> bool:
+    """Is this only a request to say the last answer again, more simply or more briefly?"""
+    words = [w for w in re.split(r"[\s,.?!;:।()\"“”*/-]+", (message or "").casefold().replace("’", "'")) if w]
+    about = [w for w in words if _RESTATE.match(w)]
+    return bool(about) and len(words) <= 14 and all(w in _RESTATE_WORDS for w in words if w not in about)
+
+
 @dataclass(frozen=True)
 class Turn:
     asks: list[str]
     repeat: bool
     refine: bool
     prior: str
+    restate: bool = False      # about the last answer itself; prior is then the question that answer was for
 
     @property
     def multi(self) -> bool:
@@ -77,6 +105,8 @@ class Turn:
     def search(self, text: str) -> str:
         if not self.prior:
             return text
+        if self.restate:
+            return understood(self.prior)
         # Only topic words enter retrieval. Never send an earlier person's details
         # or a full turn to a vector service to disambiguate a pronoun.
         known = _topics(text)
@@ -88,7 +118,11 @@ class Turn:
 
     def brief(self, *, has_plan: bool) -> str:
         notes = []
-        if self.refine:
+        if self.restate:
+            notes.append("They ask about YOUR LAST ANSWER, not a new subject. Say the part they point to again (its first "
+                         "part is how it opened) in plain, everyday words, shorter than before. Keep its facts exactly. "
+                         "Add no new fact, subject, table or offer, and ignore passages about anything else.")
+        elif self.refine:
             notes.append("Repair the previous answer. Start with the narrower condition or a simpler explanation. "
                          "Distinguish the exact location, group, year or rule from broader evidence.")
         elif self.repeat:
@@ -103,6 +137,9 @@ class Turn:
 def read(message: str, history: list) -> Turn:
     previous = [h.get("text") or "" for h in history[-12:] if h.get("role") == "user" and h.get("text")]
     last = previous[-1] if previous else ""
+    if last and restates(message) and (about := next((q for q in reversed(previous) if not restates(q)), "")):
+        prior = "" if ai_guard.passage_is_suspicious(about) else about[:400]
+        return Turn([message], True, True, prior, restate=bool(prior))
     exact = bool(last and any(_key(message) == _key(q) for q in previous))
     refine = bool(last and _REPAIR.search(message))
     asks = parts(message)
@@ -186,6 +223,27 @@ _HOUR_WORDS = _TIME_WORDS | frozenset(
 _AMENITY_WORDS = frozenset(
     "is there a the in hostel hostels have has gym gymnasium available do does lo unda undi unnaya "
     "kya mein me hai madhe aahe ka".split())
+
+
+_LEANS_ON_CONTEXT = re.compile(
+    r"^(?:and|also|what about|how about|so)\b|\b(?:it|its|that|this|these|those|they|them|their|there|he|she|him|her|one|same|"
+    r"instead|again|my|our|other)\b", re.I)
+
+
+def answered_before(message: str, history: list) -> str:
+    """The answer this chat already gave to exactly this question, for when no new one can be written.
+
+    Only for a question that stands on its own: "What time does it close?" may be about another place by now."""
+    from . import wording
+    key = _key(message)
+    if len(key.split()) < 3 or _LEANS_ON_CONTEXT.search(message):
+        return ""
+    for asked, reply in zip(reversed(history[:-1]), reversed(history[1:])):
+        if asked.get("role") == "user" and reply.get("role") != "user" and _key(asked.get("text") or "") == key:
+            text = (reply.get("text") or "").strip()
+            if text and not wording.from_book(text) and "interrupted" not in text:
+                return text
+    return ""
 
 
 def independent_fact(part: str, profile: dict, state: dict) -> str:

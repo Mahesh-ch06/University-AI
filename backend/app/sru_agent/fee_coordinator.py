@@ -136,7 +136,9 @@ def open_step(profile: dict, conv_state: dict) -> dict | None:
     intake = conv_state.get("fee_intake") or {}
     if intake.get("counsellor_mode") and intake.get("waiting_for") not in (None, "done"):
         try:
-            r = fee_intake.decide("Calculate my scholarship", profile, dict(intake))
+            # The open question has not been answered: it may be asked again even when it is asked only once.
+            open_now = {**intake, "asked": [a for a in intake.get("asked") or [] if a != intake["waiting_for"]]}
+            r = fee_intake.decide("Calculate my scholarship", profile, open_now)
         except Exception:
             r = None
         if r and r.get("action") == "ask":
@@ -168,6 +170,10 @@ def scholarship_request(message: str, *, phone_saved: bool = False) -> bool:
                  r"schedule|breakdown|hostel|loan|deadline|apply|scholarship details|slabs?|"
                  r"how (?:is|are) .{0,30}calculated)\b", text, re.I):
         return False
+    if fee_intake.has_only_first_year_marks(text) and (
+            re.search(r"\bscholar\s*ships?\b", text, re.I)
+            or not re.search(r"\?|\b(?:what|which|how|when|where|why)\b|\b(?:can|could|may|should|will|do|am) i\b", text, re.I)):
+        return True                          # a provisional estimate is possible, the final marks are still to come
     if re.search(r"स्कॉलरशिप|छात्रवृत्ति|స్కాలర్|உதவித்தொகை", text):
         return bool(re.search(r"गणना|निकाल|बताइ|లెక్క|ఎంత|கணக்கி|%", text))
     if not re.search(r"\bscholar\s*ships?\b", text, re.I):
@@ -204,6 +210,19 @@ def standard_tuition(quote: dict) -> tuple[str, dict]:
     data["snapshot_id"] = fee_journey.snapshot_id(data)
     text = f"**{data['program']} · {data['academic_year']}**\n\nSemester 1 tuition is **{amount}** before scholarships."
     return text, fee_journey.stage_card(data, 1)
+
+
+_NO_COURSE = frozenset("""a about and are at b can check college cost costs could course do does fee fees for from get
+have here how i in is it know like me much my need now of our please see show sr sru still study tell the there to
+tuition university want what will would you your""".split())
+
+
+def fee_without_a_course(message: str) -> bool:
+    """"What are the fees?", "Can I still check my fee?": a price question that names no course, person or fee item.
+
+    "Fee details" and "fee structure" have their own questions already."""
+    words = re.findall(r"\w+", (message or "").lower().replace("’", "'").replace("'s", " is"))
+    return bool({"fee", "fees", "tuition", "cost", "costs"} & set(words)) and set(words) <= _NO_COURSE
 
 
 def direct_tuition(message: str) -> bool:

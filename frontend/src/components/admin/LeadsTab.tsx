@@ -1,12 +1,20 @@
-import { DEFAULT_LEAD_HOSTEL_FILTERS, type LeadHostelFilters, type LeadStats, type ProspectiveLeadItem } from "../../services/api";
+import { StudentDetails } from "./StudentDetails";
+import { Admissions, Dates, type Navigate } from "./Admissions";
+import { period } from "../../services/crm";
+import {
+  DEFAULT_LEAD_HOSTEL_FILTERS,
+  type LeadHostelFilters,
+  type ProspectiveLeadItem,
+} from "../../services/api";
 import { HOME_STATE_NAMES } from "../../data/homeStates";
 import { HostelInsightsPanel } from "./HostelInsightsPanel";
 import { LanguageInsightsPanel } from "./LanguageInsightsPanel";
 import { LANGUAGES, SCRIPTS, languageByCode } from "../../i18n";
 import { useState } from "react";
+import { safeSession } from "../../utils/safeStorage";
 import "./LeadsTab.css";
 import { formatAdminDate, formatAdminShortDateTime, formatAdminTime } from "./adminFormat";
-import { capturedFrom, requestLabel, shortLink } from "./leadSource";
+import { capturedFrom, requestLabel, shortLink, consent } from "./leadSource";
 
 type LeadsView = "list" | "hostel" | "language";
 const STATUS_OPTIONS: [string, string][] = [
@@ -26,9 +34,10 @@ const LEAD_VIEWS: { key: LeadsView; label: string }[] = [
 
 interface LeadsTabProps {
   adminKey: string;
+  actor: string;
   leads: ProspectiveLeadItem[];
   leadsTotal: number;
-  leadStats: LeadStats | null;
+  go: Navigate;
   leadSearch: string;
   setLeadSearch: (v: string) => void;
   leadProgramFilter: string;
@@ -45,7 +54,10 @@ interface LeadsTabProps {
   leadPageSize: number;
   isExportingLeads: boolean;
   updatingLeadId: string | null;
-  formatProgramInterest: (programInterest: string | null | undefined, metadata?: Record<string, any> | null) => string;
+  formatProgramInterest: (
+    programInterest: string | null | undefined,
+    metadata?: Record<string, any> | null,
+  ) => string;
   onRefresh: () => void;
   onExportLeads: () => void;
   onUpdateLeadStatus: (leadId: string, status: string) => void;
@@ -57,12 +69,13 @@ const shortDate = formatAdminShortDateTime;
 
 export function LeadsTab({
   adminKey,
+  actor,
   leadHostelFilters = DEFAULT_LEAD_HOSTEL_FILTERS,
   setLeadHostelFilters,
   leadsRefreshedAt = 0,
   leads,
   leadsTotal,
-  leadStats,
+  go,
   leadSearch,
   setLeadSearch,
   leadProgramFilter,
@@ -89,18 +102,66 @@ export function LeadsTab({
   };
   // The list is the tab's daily work, so it opens first; the two insight panels are one tap away.
   const [view, setView] = useState<LeadsView>("list");
-  // Phones fold the filters behind one button; laptops always show them (CSS decides, this only remembers the tap).
+  // Keep the worklist visible until staff need more filters.
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const allLeads = leadStats?.total_leads ?? leadsTotal;
+  const allLeads = leadsTotal;
+  const [profile, setProfile] = useState<ProspectiveLeadItem>();
+  const [board, setBoard] = useState(false);
+  const [compact, setCompact] = useState(false);
+  const [saved, setSaved] = useState(() => !!safeSession.getItem("sru_admission_view"));
+  function saveFilters() {
+    safeSession.setItem(
+      "sru_admission_view",
+      JSON.stringify({
+        filters: leadHostelFilters,
+        program: leadProgramFilter,
+        source: leadSourceFilter,
+        status: leadStatusFilter,
+      }),
+    );
+    setSaved(true);
+  }
+  function restoreFilters() {
+    try {
+      const { filters, program, source, status } = JSON.parse(safeSession.getItem("sru_admission_view") || "");
+      setLeadHostelFilters?.({
+        ...filters,
+        ...(filters.preset && filters.preset !== "Custom" ? period(filters.preset) : {}),
+      });
+      setLeadProgramFilter(program);
+      setLeadSourceFilter(source);
+      setLeadStatusFilter(status);
+      setLeadPage(1);
+      setLeadSearch("");
+    } catch {
+      setSaved(false);
+    }
+  }
   const activeFilters =
-    [leadProgramFilter, leadSourceFilter, leadStatusFilter, leadHostelFilters.homeState, leadHostelFilters.hostel,
-      leadHostelFilters.language ?? "all"].filter((v) => v !== "all").length +
-    (leadHostelFilters.dateFrom ? 1 : 0) + (leadHostelFilters.dateTo ? 1 : 0);
+    [
+      leadProgramFilter,
+      leadSourceFilter,
+      leadStatusFilter,
+      leadHostelFilters.homeState,
+      leadHostelFilters.hostel,
+      leadHostelFilters.language ?? "all",
+    ].filter((v) => v !== "all").length +
+    [
+      leadHostelFilters.website,
+      leadHostelFilters.owner,
+      leadHostelFilters.request_type,
+      leadHostelFilters.queue,
+      leadHostelFilters.placement,
+      leadHostelFilters.campaign,
+      leadHostelFilters.consent,
+    ].filter(Boolean).length;
   const clearFilters = () => {
     setLeadProgramFilter("all");
     setLeadSourceFilter("all");
     setLeadStatusFilter("all");
-    setHostel(DEFAULT_LEAD_HOSTEL_FILTERS);
+    setLeadSearch("");
+    setLeadPage(1);
+    setLeadHostelFilters?.({ ...DEFAULT_LEAD_HOSTEL_FILTERS, ...period() });
   };
   return (
     <div className="tab-pane-container">
@@ -127,8 +188,15 @@ export function LeadsTab({
           <HostelInsightsPanel
             adminKey={adminKey}
             refreshToken={leadsRefreshedAt}
-            onFilterState={(state) => {
-              setHostel({ homeState: state, hostel: "yes" });
+            initialRange={leadHostelFilters}
+            onFilterState={(state, range) => {
+              setHostel({
+                dateFrom: range.dateFrom,
+                dateTo: range.dateTo,
+                preset: range.dateFrom ? "Custom" : "All records",
+                homeState: state,
+                hostel: "yes",
+              });
               setView("list");
             }}
           />
@@ -136,408 +204,615 @@ export function LeadsTab({
       )}
       {view === "language" && (
         <div role="tabpanel" id="lead-panel-language" aria-labelledby="lead-view-language">
-          <LanguageInsightsPanel adminKey={adminKey} refreshToken={leadsRefreshedAt} />
+          <LanguageInsightsPanel
+            initialRange={leadHostelFilters}
+            adminKey={adminKey}
+            refreshToken={leadsRefreshedAt}
+          />
         </div>
       )}
 
       {view === "list" && (
-      <div role="tabpanel" id="lead-panel-list" aria-labelledby="lead-view-list" className="tab-pane-container">
-      <div className="admin-metrics-grid lead-kpis">
-        <div className="metric-box">
-          <span className="metric-title">All leads</span>
-          <span className="metric-num num-indigo">{allLeads}</span>
-          <span className="metric-caption">Students who shared a mobile number</span>
-        </div>
-        <div className="metric-box">
-          <span className="metric-title">From the chat</span>
-          <span className="metric-num num-green">{leadStats?.chat_leads ?? 0}</span>
-          <span className="metric-caption">Lead source: chat</span>
-        </div>
-        <div className="metric-box">
-          <span className="metric-title">From the fee calculator</span>
-          <span className="metric-num num-amber">{leadStats?.calculator_leads ?? 0}</span>
-          <span className="metric-caption">Lead source: calculator</span>
-        </div>
-        <div className="metric-box">
-          <span className="metric-title">New today</span>
-          <span className="metric-num num-pink">{leadStats?.today_leads ?? 0}</span>
-          <span className="metric-caption">Leads captured today</span>
-        </div>
-      </div>
-
-      <div className="admin-toolbar-card lead-toolbar">
-        <div className="lead-toolbar-top">
-          <div className="admin-search-wrap">
-            <input
-              type="search"
-              className="admin-input-search"
-              aria-label="Search leads by name or mobile number"
-              placeholder="Search name or mobile number"
-              value={leadSearch}
-              onChange={(e) => {
-                setLeadSearch(e.target.value);
-                setLeadPage(1);
-              }}
+        <div
+          role="tabpanel"
+          id="lead-panel-list"
+          aria-labelledby="lead-view-list"
+          className="tab-pane-container"
+        >
+          {profile && (
+            <StudentDetails
+              lead={profile}
+              adminKey={adminKey}
+              close={() => setProfile(undefined)}
+              chat={() => onViewLeadChat(profile)}
             />
-            {leadSearch && (
-              <button
-                type="button"
-                className="search-clear-btn"
-                aria-label="Clear search"
-                onClick={() => {
-                  setLeadSearch("");
-                  setLeadPage(1);
-                }}
-              >
-                ✕
-              </button>
-            )}
-          </div>
-          <button
-            type="button"
-            className="admin-btn-secondary lead-filter-toggle"
-            aria-expanded={filtersOpen}
-            aria-controls="lead-filter-panel"
-            onClick={() => setFiltersOpen((v) => !v)}
-          >
-            Filters
-            {activeFilters > 0 && <span className="lead-filter-count" aria-label={`${activeFilters} active`}>{activeFilters}</span>}
-          </button>
-          <div className="toolbar-actions">
-            <button
-              type="button"
-              className="admin-btn-secondary"
-              onClick={onRefresh}
-              title="Reload the leads list"
-            >
-              Refresh
-            </button>
-            <button
-              type="button"
-              className="admin-btn-primary"
-              onClick={onExportLeads}
-              disabled={isExportingLeads}
-              title="Download the leads that match these filters"
-            >
-              {isExportingLeads ? "Exporting..." : "Export CSV"}
-            </button>
-          </div>
-        </div>
-
-        <div id="lead-filter-panel" className={`lead-filters${filtersOpen ? " is-open" : ""}`}>
-          <label className="lead-filter">
-            <span>Programme</span>
-            <select
-              className="admin-select"
-              value={leadProgramFilter}
-              onChange={(e) => {
-                setLeadProgramFilter(e.target.value);
-                setLeadPage(1);
-              }}
-            >
-              <option value="all">All programmes</option>
-              <option value="B.Tech CSE">B.Tech CSE</option>
-              <option value="B.Tech ECE">B.Tech ECE</option>
-              <option value="B.Tech AI & Data Science">B.Tech AI & Data Science</option>
-              <option value="B.Tech Mechanical">B.Tech Mechanical</option>
-              <option value="B.Tech Civil">B.Tech Civil</option>
-              <option value="B.Tech EEE">B.Tech EEE</option>
-              <option value="BBA">BBA</option>
-              <option value="MBA">MBA</option>
-            </select>
-          </label>
-
-          <label className="lead-filter">
-            <span>Lead source</span>
-            <select
-              className="admin-select"
-              value={leadSourceFilter}
-              onChange={(e) => {
-                setLeadSourceFilter(e.target.value);
-                setLeadPage(1);
-              }}
-            >
-              <option value="all">All sources</option>
-              <option value="chat_inquiry">Chat</option>
-              <option value="calculator">Fee calculator</option>
-            </select>
-          </label>
-
-          <label className="lead-filter">
-            <span>Admission status</span>
-            <select
-              className="admin-select"
-              value={leadStatusFilter}
-              onChange={(e) => {
-                setLeadStatusFilter(e.target.value);
-                setLeadPage(1);
-              }}
-            >
-              <option value="all">All statuses</option>
-              {STATUS_OPTIONS.map(([value, label]) => (
-                <option key={value} value={value}>{label}</option>
-              ))}
-            </select>
-          </label>
-
-          <label className="lead-filter">
-            <span>Home state</span>
-            <select
-              className="admin-select"
-              value={leadHostelFilters.homeState}
-              onChange={(e) => setHostel({ homeState: e.target.value })}
-            >
-              <option value="all">All states</option>
-              <option value="not_provided">Not provided</option>
-              {HOME_STATE_NAMES.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="lead-filter">
-            <span>Hostel interest</span>
-            <select
-              className="admin-select"
-              value={leadHostelFilters.hostel}
-              onChange={(e) => setHostel({ hostel: e.target.value as LeadHostelFilters["hostel"] })}
-            >
-              <option value="all">Any</option>
-              <option value="yes">Hostel interested</option>
-              <option value="no">Not hostel interested</option>
-            </select>
-          </label>
-
-          <label className="lead-filter">
-            <span>Preferred language</span>
-            <select
-              className="admin-select"
-              value={leadHostelFilters.language ?? "all"}
-              onChange={(e) => setHostel({ language: e.target.value })}
-            >
-              <option value="all">Any</option>
-              <option value="not_selected">Not selected</option>
-              {LANGUAGES.map((l) => (
-                <option key={l.code} value={l.code}>
-                  {l.name}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="lead-filter">
-            <span>Captured from</span>
-            <input
-              type="date"
-              className="admin-select"
-              value={leadHostelFilters.dateFrom}
-              max={leadHostelFilters.dateTo || undefined}
-              onChange={(e) => setHostel({ dateFrom: e.target.value })}
-            />
-          </label>
-          <label className="lead-filter">
-            <span>Captured to</span>
-            <input
-              type="date"
-              className="admin-select"
-              value={leadHostelFilters.dateTo}
-              min={leadHostelFilters.dateFrom || undefined}
-              onChange={(e) => setHostel({ dateTo: e.target.value })}
-            />
-          </label>
-          {activeFilters > 0 && (
-            <button type="button" className="admin-btn-secondary lead-clear" onClick={clearFilters}>
-              Clear filters
-            </button>
           )}
-        </div>
-      </div>
-
-      <div className="admin-table-card">
-        {leads.length === 0 ? (
-          <div className="admin-empty-state">
-            <div className="empty-icon"></div>
-            <h3>No leads found</h3>
-            <p>
-              {leadSearch || activeFilters > 0
-                ? "No leads match these filters. Clear the search or a filter to see more."
-                : "Students who share their mobile number in the chat or the fee calculator appear here."}
-            </p>
-          </div>
-        ) : (
-          <div className="admin-table-wrapper">
-            <table className="admin-clean-table lead-table">
-              <thead>
-                <tr>
-                  <th className="col-name">Student</th>
-                  <th className="col-program">Programme</th>
-                  <th className="col-source">Source</th>
-                  <th className="col-state">Home state / hostel</th>
-                  <th className="col-lang">Language</th>
-                  <th className="col-date">Captured</th>
-                  <th className="col-status">Status</th>
-                  <th className="col-actions">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {leads.map((lead) => {
-                  return (
-                    <tr key={lead.id} className="lead-row">
-                      <td className="col-name" data-label="Student">
-                        <div className="student-name-text">
-                          {lead.name || <span className="cell-muted">Name not given</span>}
-                        </div>
-                        <a href={`tel:${lead.phone}`} className="student-phone-link">
-                          {lead.phone}
-                        </a>
-                        {lead.email && <div className="student-sub-email">{lead.email}</div>}
-                        {Array.isArray(lead.metadata?.update_questions) && lead.metadata.update_questions.length > 0 && (
-                          <details className="lead-followup">
-                            <summary>University follow-up</summary>
-                            {lead.metadata.update_questions.map((q: unknown, i: number) =>
-                              typeof q === "string" ? <p key={i}>{q}</p> : null)}
-                          </details>
-                        )}
-                      </td>
-                      <td className="col-program" data-label="Programme">
-                        <span className="program-badge">
-                          {formatProgramInterest(lead.program_interest, lead.metadata)}
-                        </span>
-                        {(lead.score || lead.exam_type) && (
-                          <div className="score-cell">
-                            {lead.score && <span className="score-val">{lead.score}</span>}
-                            {lead.exam_type && <span className="exam-type-val">{lead.exam_type}</span>}
-                          </div>
-                        )}
-                      </td>
-                      <td className="col-source" data-label="Source">
-                        <span className={`source-pill source-${lead.source}`}>{requestLabel(lead)}</span>
-                      </td>
-                      <td className="col-state" data-label="Home state / hostel">
-                        <div className="lead-state-cell">
-                          <span>{lead.home_state || <span className="cell-muted">Not provided</span>}</span>
-                          {lead.state_captured_at && (
-                            <span className="lead-sub-date">State given {shortDate(lead.state_captured_at)}</span>
-                          )}
-                          <span className={`hostel-pill ${lead.hostel_interested ? "" : "is-no"}`}>
-                            {lead.hostel_interested ? "Hostel interested" : "No hostel interest"}
-                          </span>
-                          {lead.hostel_interested && lead.hostel_interest_at && (
-                            <span className="lead-sub-date">Since {shortDate(lead.hostel_interest_at)}</span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="col-lang" data-label="Language">
-                        <div className="lead-state-cell">
-                          {lead.preferred_language ? (
-                            <>
-                              <span title="Chosen by the student">
-                                {languageByCode(lead.preferred_language)?.name || lead.preferred_language}
-                                {lead.preferred_script && (
-                                  <span className="lead-sub-date">
-                                    {" "}· {lead.preferred_script === "Latn" ? "English letters" : SCRIPTS[lead.preferred_script]?.name || lead.preferred_script}
-                                  </span>
-                                )}
-                              </span>
-                              {lead.language_preference_updated_at && (
-                                <span className="lead-sub-date">Chosen {shortDate(lead.language_preference_updated_at)}</span>
-                              )}
-                            </>
-                          ) : (
-                            <span className="cell-muted">Not selected</span>
-                          )}
-                          {lead.last_detected_language && (
-                            <span className="lead-sub-date" title="Detected automatically from messages, not chosen">
-                              Detected: {languageByCode(lead.last_detected_language)?.name || lead.last_detected_language}
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="col-date" data-label="Captured">
-                        <time dateTime={lead.created_at} className="lead-captured">
-                          <span>{formatAdminDate(lead.created_at)}</span>
-                          <span className="lead-sub-date">{formatAdminTime(lead.created_at)}</span>
-                        </time>
-                        <CapturedFromCell lead={lead} />
-                      </td>
-                      <td className="col-status" data-label="Status">
-                        <select
-                          className={`status-select status-${lead.status}`}
-                          aria-label={`Admission status for ${lead.name || lead.phone}`}
-                          value={lead.status}
-                          disabled={updatingLeadId === lead.id}
-                          onChange={(e) => onUpdateLeadStatus(lead.id, e.target.value)}
-                        >
-                          {STATUS_OPTIONS.map(([value, label]) => (
-                            <option key={value} value={value}>{label}</option>
-                          ))}
-                        </select>
-                      </td>
-                      <td className="col-actions" data-label="Actions">
-                        <div className="lead-actions-flex">
-                          <button
-                            type="button"
-                            className="admin-btn-action-view"
-                            title={
-                              lead.conversation_id
-                                ? `Open conversation #${lead.conversation_id.slice(0, 8)} in Student chats`
-                                : "Search this student's chats in Student chats"
-                            }
-                            onClick={() => onViewLeadChat(lead)}
-                          >
-                            Inspect
-                          </button>
-                          {lead.conversation_id ? (
-                            <button
-                              type="button"
-                              className="admin-btn-action-student"
-                              title="Open this conversation as the student sees it (new tab)"
-                              onClick={() => onOpenLiveStudentChat(lead.conversation_id!)}
-                            >
-                              Live ↗
-                            </button>
-                          ) : null}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {leadsTotal > leadPageSize && (
-          <div className="admin-pagination-footer">
-            <span className="pagination-info">
-              Showing {Math.min((leadPage - 1) * leadPageSize + 1, leadsTotal)}–
-              {Math.min(leadPage * leadPageSize, leadsTotal)} of {leadsTotal} leads
-            </span>
-            <div className="pagination-ctrls">
-              <button
-                className="admin-btn-secondary"
-                disabled={leadPage <= 1}
-                onClick={() => setLeadPage((p) => Math.max(1, p - 1))}
-              >
-                ← Previous
+          <div className="crm-line">
+            <Dates value={leadHostelFilters} onChange={(r) => setHostel({ ...r, queue: undefined })} />
+            <div className="crm-segment">
+              <button aria-pressed={!board} onClick={() => setBoard(false)}>
+                List
               </button>
-              <span className="pagination-page-label">
-                Page {leadPage} of {Math.ceil(leadsTotal / leadPageSize)}
-              </span>
-              <button
-                className="admin-btn-secondary"
-                disabled={leadPage >= Math.ceil(leadsTotal / leadPageSize)}
-                onClick={() => setLeadPage((p) => p + 1)}
-              >
-                Next →
+              <button aria-pressed={board} onClick={() => setBoard(true)}>
+                Board
               </button>
             </div>
           </div>
-        )}
-      </div>
-      </div>
+          {leadHostelFilters.dateFrom && (
+            <details
+              className="crm-trend"
+              open={!!leadHostelFilters.preset && leadHostelFilters.preset !== "Custom"}
+            >
+              <summary>New leads by capture date · All students</summary>
+              <Admissions mode="students" range={leadHostelFilters} go={go} adminKey={adminKey} />
+            </details>
+          )}
+          <div className="crm-flex">
+            <button
+              className="crm-quiet"
+              onClick={() =>
+                go("chats", {
+                  span: {
+                    dateFrom: leadHostelFilters.dateFrom,
+                    dateTo: leadHostelFilters.dateTo,
+                    preset: leadHostelFilters.preset,
+                  },
+                  website: leadHostelFilters.website,
+                })
+              }
+            >
+              Chat activity →
+            </button>
+            {actor !== "Staff" && actor !== "Shared admin" && (
+              <button className="crm-quiet" onClick={() => setHostel({ owner: actor })}>
+                Mine
+              </button>
+            )}
+            <button
+              className="crm-quiet"
+              aria-pressed={leadHostelFilters.queue === "due"}
+              onClick={() => go("leads", { queue: "due" })}
+            >
+              Due today
+            </button>
+            <button
+              className="crm-quiet"
+              aria-pressed={leadHostelFilters.queue === "overdue"}
+              onClick={() => go("leads", { queue: "overdue" })}
+            >
+              Overdue
+            </button>
+            <button
+              className="crm-quiet"
+              aria-pressed={leadHostelFilters.owner === "unassigned"}
+              onClick={() => go("leads", { owner: "unassigned" })}
+            >
+              Unassigned today
+            </button>
+            {leadHostelFilters.website && (
+              <button className="crm-quiet" onClick={() => setHostel({ website: "" })}>
+                {leadHostelFilters.website} ×
+              </button>
+            )}
+            {leadHostelFilters.queue && (
+              <button className="crm-quiet" onClick={clearFilters}>
+                Clear queue ×
+              </button>
+            )}
+          </div>
+          <div className="admin-toolbar-card lead-toolbar">
+            <div className="crm-line crm-tools">
+              <small>
+                {leadsTotal.toLocaleString("en-IN")} matching leads ·{" "}
+                {leadsRefreshedAt
+                  ? "Updated " + shortDate(new Date(leadsRefreshedAt).toISOString()) + " IST"
+                  : "Loading"}
+              </small>
+              <div className="crm-flex">
+                <button
+                  className="crm-name"
+                  title="Keep the filters in this tab without saving the search text"
+                  onClick={saveFilters}
+                >
+                  {saved ? "Update saved filters" : "Save filters"}
+                </button>
+                {saved && (
+                  <button className="crm-name" onClick={restoreFilters}>
+                    Use saved filters
+                  </button>
+                )}
+                <button
+                  className="crm-name crm-density"
+                  aria-pressed={compact}
+                  onClick={() => setCompact(!compact)}
+                >
+                  {compact ? "Show details" : "Compact rows"}
+                </button>
+              </div>
+            </div>
+            <div className="lead-toolbar-top">
+              <div className="admin-search-wrap">
+                <input
+                  type="search"
+                  className="admin-input-search"
+                  aria-label="Search leads by name or mobile number"
+                  placeholder="Search name or mobile number"
+                  value={leadSearch}
+                  onChange={(e) => {
+                    setLeadSearch(e.target.value);
+                    setLeadPage(1);
+                  }}
+                />
+                {leadSearch && (
+                  <button
+                    type="button"
+                    className="search-clear-btn"
+                    aria-label="Clear search"
+                    onClick={() => {
+                      setLeadSearch("");
+                      setLeadPage(1);
+                    }}
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                className="admin-btn-secondary lead-filter-toggle"
+                aria-expanded={filtersOpen}
+                aria-controls="lead-filter-panel"
+                onClick={() => setFiltersOpen((v) => !v)}
+              >
+                {filtersOpen ? "Hide filters" : "Filters"}
+                {activeFilters > 0 && (
+                  <span className="lead-filter-count" aria-label={`${activeFilters} active`}>
+                    {activeFilters}
+                  </span>
+                )}
+              </button>
+              <div className="toolbar-actions">
+                <button
+                  type="button"
+                  className="admin-btn-secondary"
+                  onClick={onRefresh}
+                  title="Reload the leads list"
+                >
+                  Refresh
+                </button>
+                <button
+                  type="button"
+                  className="admin-btn-primary"
+                  onClick={onExportLeads}
+                  disabled={isExportingLeads}
+                  title="Download the leads that match these filters"
+                >
+                  {isExportingLeads ? "Exporting..." : "Export CSV"}
+                </button>
+              </div>
+            </div>
+
+            <div id="lead-filter-panel" className={`lead-filters${filtersOpen ? " is-open" : ""}`}>
+              <label className="lead-filter">
+                <span>Programme</span>
+                <select
+                  className="admin-select"
+                  value={leadProgramFilter}
+                  onChange={(e) => {
+                    setLeadProgramFilter(e.target.value);
+                    setLeadPage(1);
+                  }}
+                >
+                  <option value="all">All programmes</option>
+                  <option value="B.Tech CSE">B.Tech CSE</option>
+                  <option value="B.Tech ECE">B.Tech ECE</option>
+                  <option value="B.Tech AI & Data Science">B.Tech AI & Data Science</option>
+                  <option value="B.Tech Mechanical">B.Tech Mechanical</option>
+                  <option value="B.Tech Civil">B.Tech Civil</option>
+                  <option value="B.Tech EEE">B.Tech EEE</option>
+                  <option value="BBA">BBA</option>
+                  <option value="MBA">MBA</option>
+                </select>
+              </label>
+
+              <label className="lead-filter">
+                <span>Capture method</span>
+                <select
+                  className="admin-select"
+                  value={leadSourceFilter}
+                  onChange={(e) => {
+                    setLeadSourceFilter(e.target.value);
+                    setLeadPage(1);
+                  }}
+                >
+                  <option value="all">All sources</option>
+                  <option value="chat_inquiry">Chat</option>
+                  <option value="calculator">Fee calculator</option>
+                </select>
+              </label>
+
+              <label className="lead-filter">
+                <span>Admission status</span>
+                <select
+                  className="admin-select"
+                  value={leadStatusFilter}
+                  onChange={(e) => {
+                    setLeadStatusFilter(e.target.value);
+                    setLeadPage(1);
+                  }}
+                >
+                  <option value="all">All statuses</option>
+                  {STATUS_OPTIONS.map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="lead-filter">
+                <span>Home state</span>
+                <select
+                  className="admin-select"
+                  value={leadHostelFilters.homeState}
+                  onChange={(e) => setHostel({ homeState: e.target.value })}
+                >
+                  <option value="all">All states</option>
+                  <option value="not_provided">Not provided</option>
+                  {HOME_STATE_NAMES.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="lead-filter">
+                <span>Hostel interest</span>
+                <select
+                  className="admin-select"
+                  value={leadHostelFilters.hostel}
+                  onChange={(e) => setHostel({ hostel: e.target.value as LeadHostelFilters["hostel"] })}
+                >
+                  <option value="all">Any</option>
+                  <option value="yes">Hostel interested</option>
+                  <option value="no">Not hostel interested</option>
+                </select>
+              </label>
+
+              <label className="lead-filter">
+                <span>Preferred language</span>
+                <select
+                  className="admin-select"
+                  value={leadHostelFilters.language ?? "all"}
+                  onChange={(e) => setHostel({ language: e.target.value })}
+                >
+                  <option value="all">Any</option>
+                  <option value="not_selected">Not selected</option>
+                  {LANGUAGES.map((l) => (
+                    <option key={l.code} value={l.code}>
+                      {l.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="lead-filter">
+                <span>Website</span>
+                <input
+                  type="search"
+                  className="admin-select"
+                  placeholder="Exact domain"
+                  value={leadHostelFilters.website || ""}
+                  onChange={(e) => setHostel({ website: e.target.value })}
+                />
+              </label>
+              <label className="lead-filter">
+                <span>Lead owner</span>
+                <input
+                  type="search"
+                  className="admin-select"
+                  placeholder="Counsellor"
+                  value={leadHostelFilters.owner || ""}
+                  onChange={(e) => setHostel({ owner: e.target.value })}
+                />
+              </label>
+              <label className="lead-filter">
+                <span>Request type</span>
+                <select
+                  className="admin-select"
+                  value={leadHostelFilters.request_type || ""}
+                  onChange={(e) => setHostel({ request_type: e.target.value })}
+                >
+                  <option value="">All requests</option>
+                  <option value="callback">Callback</option>
+                  <option value="campus_visit">Campus visit</option>
+                  <option value="fee_enquiry">Fees</option>
+                  <option value="mobile_shared">Number saved</option>
+                </select>
+              </label>
+              {(["placement", "campaign"] as const).map((key) => (
+                <label className="lead-filter" key={key}>
+                  <span>{key === "placement" ? "Placement" : "Campaign"}</span>
+                  <input
+                    type="search"
+                    className="admin-select"
+                    value={leadHostelFilters[key] || ""}
+                    placeholder={"Exact " + key}
+                    onChange={(e) => setHostel({ [key]: e.target.value })}
+                  />
+                </label>
+              ))}
+              <label className="lead-filter">
+                <span>Contact permission</span>
+                <select
+                  className="admin-select"
+                  value={leadHostelFilters.consent || ""}
+                  onChange={(e) => setHostel({ consent: e.target.value })}
+                >
+                  <option value="">Any permission</option>
+                  <option value="permitted">Contact permitted</option>
+                  <option value="blocked">Do not contact</option>
+                </select>
+              </label>
+              {activeFilters > 0 && (
+                <button type="button" className="admin-btn-secondary lead-clear" onClick={clearFilters}>
+                  Clear filters
+                </button>
+              )}
+            </div>
+          </div>
+
+          {board && (
+            <small>Board shows the current page. Change a stage with the menu on a student card.</small>
+          )}
+          <div className="admin-table-card">
+            {leads.length === 0 ? (
+              <div className="admin-empty-state">
+                <div className="empty-icon"></div>
+                <h3>No leads found</h3>
+                <p>
+                  {leadSearch || activeFilters > 0
+                    ? "No leads match these filters. Clear the search or a filter to see more."
+                    : "Students who share their mobile number in the chat or the fee calculator appear here."}
+                </p>
+              </div>
+            ) : board ? (
+              <div className="crm-board" aria-label="Admissions stages on current page">
+                {STATUS_OPTIONS.map(([stage, label]) => {
+                  const rows = leads.filter(
+                    (l) =>
+                      l.status === stage ||
+                      (stage === "new" && l.status === "interested") ||
+                      (stage === "lost" && l.status === "rejected"),
+                  );
+                  return (
+                    <section key={stage}>
+                      <h3>
+                        {label} · {rows.length}
+                      </h3>
+                      {rows.map((l) => (
+                        <div key={l.id}>
+                          <button className="crm-quiet" onClick={() => setProfile(l)}>
+                            {l.name || "Name not given"}
+                          </button>
+                          <p>{l.program_interest || "Undeclared"}</p>
+                          <small>{requestLabel(l)}</small>
+                          <select
+                            aria-label="Move student to stage"
+                            value={stage}
+                            disabled={stage === "do_not_contact" || updatingLeadId === l.id}
+                            onChange={(e) => onUpdateLeadStatus(l.id, e.target.value)}
+                          >
+                            {STATUS_OPTIONS.map(([k, n]) => (
+                              <option key={k} value={k}>
+                                {n}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      ))}
+                    </section>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="admin-table-wrapper">
+                <table className={"admin-clean-table lead-table" + (compact ? " crm-compact" : "")}>
+                  <thead>
+                    <tr>
+                      <th className="col-name">Student</th>
+                      <th className="col-program">Programme</th>
+                      <th className="col-source">Request</th>
+                      <th className="col-state">Home state / hostel</th>
+                      <th className="col-lang">Language</th>
+                      <th className="col-date">Captured</th>
+                      <th className="col-status">Status</th>
+                      <th className="col-actions">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {leads.map((lead) => {
+                      return (
+                        <tr key={lead.id} className="lead-row">
+                          <td className="col-name" data-label="Student">
+                            <button className="crm-name" onClick={() => setProfile(lead)}>
+                              {lead.name || "Name not given"}
+                            </button>
+                            <span className="lead-sub-date">
+                              {consent(lead) ? "•••• " + lead.phone.slice(-4) : "Do not contact"}
+                            </span>
+                            {Array.isArray(lead.metadata?.update_questions) &&
+                              lead.metadata.update_questions.length > 0 && (
+                                <details className="lead-followup">
+                                  <summary>University follow-up</summary>
+                                  {lead.metadata.update_questions.map((q: unknown, i: number) =>
+                                    typeof q === "string" ? <p key={i}>{q}</p> : null,
+                                  )}
+                                </details>
+                              )}
+                          </td>
+                          <td className="col-program" data-label="Programme">
+                            <span className="program-badge">
+                              {formatProgramInterest(lead.program_interest, lead.metadata)}
+                            </span>
+                            {(lead.score || lead.exam_type) && (
+                              <div className="score-cell">
+                                {lead.score && <span className="score-val">{lead.score}</span>}
+                                {lead.exam_type && <span className="exam-type-val">{lead.exam_type}</span>}
+                              </div>
+                            )}
+                          </td>
+                          <td className="col-source" data-label="Request">
+                            <span className={`source-pill source-${lead.source}`}>{requestLabel(lead)}</span>
+                          </td>
+                          <td className="col-state" data-label="Home state / hostel">
+                            <div className="lead-state-cell">
+                              <span>{lead.home_state || <span className="cell-muted">Not provided</span>}</span>
+                              {lead.state_captured_at && (
+                                <span className="lead-sub-date">
+                                  State given {shortDate(lead.state_captured_at)}
+                                </span>
+                              )}
+                              <span className={`hostel-pill ${lead.hostel_interested ? "" : "is-no"}`}>
+                                {lead.hostel_interested ? "Hostel interested" : "No hostel interest"}
+                              </span>
+                              {lead.hostel_interested && lead.hostel_interest_at && (
+                                <span className="lead-sub-date">
+                                  Since {shortDate(lead.hostel_interest_at)}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="col-lang" data-label="Language">
+                            <div className="lead-state-cell">
+                              {lead.preferred_language ? (
+                                <>
+                                  <span title="Chosen by the student">
+                                    {languageByCode(lead.preferred_language)?.name || lead.preferred_language}
+                                    {lead.preferred_script && (
+                                      <span className="lead-sub-date">
+                                        {" "}
+                                        ·{" "}
+                                        {lead.preferred_script === "Latn"
+                                          ? "English letters"
+                                          : SCRIPTS[lead.preferred_script]?.name || lead.preferred_script}
+                                      </span>
+                                    )}
+                                  </span>
+                                  {lead.language_preference_updated_at && (
+                                    <span className="lead-sub-date">
+                                      Chosen {shortDate(lead.language_preference_updated_at)}
+                                    </span>
+                                  )}
+                                </>
+                              ) : (
+                                <span className="cell-muted">Not selected</span>
+                              )}
+                              {lead.last_detected_language && (
+                                <span
+                                  className="lead-sub-date"
+                                  title="Detected automatically from messages, not chosen"
+                                >
+                                  Detected:{" "}
+                                  {languageByCode(lead.last_detected_language)?.name ||
+                                    lead.last_detected_language}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="col-date" data-label="Captured">
+                            <time dateTime={lead.created_at} className="lead-captured">
+                              <span>{formatAdminDate(lead.created_at)}</span>
+                              <span className="lead-sub-date">{formatAdminTime(lead.created_at)}</span>
+                            </time>
+                            <CapturedFromCell lead={lead} />
+                          </td>
+                          <td className="col-status" data-label="Status">
+                            <select
+                              className={`status-select status-${lead.status}`}
+                              aria-label={`Admission status for ${lead.name || lead.phone}`}
+                              value={
+                                lead.status === "interested"
+                                  ? "new"
+                                  : lead.status === "rejected"
+                                    ? "lost"
+                                    : lead.status
+                              }
+                              disabled={updatingLeadId === lead.id || lead.status === "do_not_contact"}
+                              onChange={(e) => onUpdateLeadStatus(lead.id, e.target.value)}
+                            >
+                              {STATUS_OPTIONS.map(([value, label]) => (
+                                <option key={value} value={value}>
+                                  {label}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                          <td className="col-actions" data-label="Actions">
+                            <div className="lead-actions-flex">
+                              <button
+                                type="button"
+                                className="admin-btn-action-view"
+                                title="Open student details"
+                                onClick={() => setProfile(lead)}
+                              >
+                                Details
+                              </button>
+                              {lead.conversation_id && (
+                                <button className="crm-quiet" onClick={() => onViewLeadChat(lead)}>
+                                  Chat
+                                </button>
+                              )}
+                              {lead.conversation_id ? (
+                                <button
+                                  type="button"
+                                  className="admin-btn-action-student"
+                                  title="Open this conversation as the student sees it (new tab)"
+                                  onClick={() => onOpenLiveStudentChat(lead.conversation_id!)}
+                                >
+                                  Live ↗
+                                </button>
+                              ) : null}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {leadsTotal > leadPageSize && (
+              <div className="admin-pagination-footer">
+                <span className="pagination-info">
+                  Showing {Math.min((leadPage - 1) * leadPageSize + 1, leadsTotal)}–
+                  {Math.min(leadPage * leadPageSize, leadsTotal)} of {leadsTotal} leads
+                </span>
+                <div className="pagination-ctrls">
+                  <button
+                    className="admin-btn-secondary"
+                    disabled={leadPage <= 1}
+                    onClick={() => setLeadPage((p) => Math.max(1, p - 1))}
+                  >
+                    ← Previous
+                  </button>
+                  <span className="pagination-page-label">
+                    Page {leadPage} of {Math.ceil(leadsTotal / leadPageSize)}
+                  </span>
+                  <button
+                    className="admin-btn-secondary"
+                    disabled={leadPage >= Math.ceil(leadsTotal / leadPageSize)}
+                    onClick={() => setLeadPage((p) => p + 1)}
+                  >
+                    Next →
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );
@@ -550,8 +825,15 @@ function CapturedFromCell({ lead }: { lead: ProspectiveLeadItem }) {
   return (
     <div className="lead-origin">
       {page && (
-        <a href={page.href} target="_blank" rel="noopener noreferrer" className="lead-origin-link" title={page.href}>
-          {shortLink(page)}
+        <a
+          href={page.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="lead-origin-link"
+          title={page.href}
+          aria-label={shortLink(page, 128)}
+        >
+          {page.hostname}
         </a>
       )}
       {landing && (

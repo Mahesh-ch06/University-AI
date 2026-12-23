@@ -47,3 +47,6 @@ pytest-asyncio==1.5.0
 
 # AI Agent & Function Calling (Official Google GenAI SDK for SRU Buddy tool execution)
 google-genai==3.9.0
+
+# Fresh authenticator-app verification for restricted data cleanup.
+pyotp==2.9.0

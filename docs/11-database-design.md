@@ -1,5 +1,7 @@
 # Database Design
 
+See the [CRM tables, migration order and retention rules](118-admissions-crm.md#database-upgrade).
+
 ## Core tables
 
 ### users
@@ -140,9 +142,22 @@ The profile is the source of truth; the browser keeps a copy only for the first 
 
 The same schema for the Supabase SQL Editor: `supabase/adaptive_language.sql` (idempotent, additive only).
 
-### Supabase SQL Editor: the complete schema (15 Dec 2026)
+### Staff follow-up history and reviewed answers (migration `p6q7r8s9t012`, docs/108 and 116)
 
-`supabase/full_schema.sql` is the whole schema at the Alembic head (16 migrations, 15 tables plus `alembic_version`),
+Only adds, so the version before it also runs on this schema. Do not downgrade for a rollback: it would delete the history.
+
+* `counsellor_followups`: `detail VARCHAR(500)` (what is not confirmed), `context VARCHAR(300)` (what came before the
+  question), `language VARCHAR(24)`, `offer_id VARCHAR(32)` with a unique index: one offer gives one request.
+* `counsellor_followup_events`: one row per staff change (`task_id`, `action`, `staff`, `old_value`, `new_value`, `note`,
+  `created_at`). Deleted with its request.
+* `reviewed_answers`: `topic`, `question`, `answer`, `source`, `scope`, `owner`, `effective_from`, `expires_on`, `status`
+  (`draft`, `approved`, `withdrawn`), `version`, and who created, approved and withdrew it and when. `task_id` is
+  optional and becomes empty when the request is deleted.
+* Row Level Security is on for both new tables, with no policies.
+
+### Supabase SQL Editor: the complete schema (updated 23 Dec 2026)
+
+`supabase/full_schema.sql` is the whole schema at the Alembic head (17 migrations, 18 tables plus `alembic_version`),
 for running by hand in the Supabase SQL Editor. It is generated, not hand-written:
 `backend/scripts/make_supabase_schema_sql.py` turns a `pg_dump --schema-only` of a database built with
 `alembic upgrade head` into additive, re-runnable SQL (the steps are in that script's docstring).

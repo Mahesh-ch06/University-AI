@@ -13,6 +13,9 @@ import { API_BASE, sessionHeader } from "../services/api";
 import { isFreshSession } from "../hooks/useSession";
 import { safeLocal } from "./safeStorage";
 import { currentAttribution } from "./attribution";
+import { cleanPhone } from "./phone";
+
+export { cleanPhone };
 
 export interface StudentDetails {
   name: string;
@@ -24,11 +27,6 @@ export interface StudentDetails {
 const STORAGE_KEY = "sru_student_lead";
 export const PROFILE_EVENT = "sru-profile-changed";
 const profileSyncs = new Map<string, Promise<void>>();
-
-export function cleanPhone(raw: string): string | null {
-  const digits = (raw || "").replace(/\D/g, "").replace(/^(?:91|0)(?=[6-9]\d{9}$)/, "");
-  return /^[6-9]\d{9}$/.test(digits) ? digits : null;
-}
 
 export function readStudentDetails(): StudentDetails | null {
   try {

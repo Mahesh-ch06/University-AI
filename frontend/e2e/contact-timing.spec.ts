@@ -110,7 +110,7 @@ test("a fee question asks the mobile number first; Not now closes the form and n
   await expect(page.getByText(GATE)).toBeVisible();
   const form = page.getByRole("region", { name: "Student details" });
   await expect(form.getByRole("heading", { name: "Mobile number" })).toBeVisible();
-  await expect(chat.box).toBeDisabled();
+  await expect(chat.box).toBeEnabled();                                              // they may ask why it is needed first
   await form.getByRole("button", { name: "Not now" }).click();
   await expect(form).toHaveCount(0);
   await expect(chat.box).toBeEnabled();

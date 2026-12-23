@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.schemas.chat import ConversationRecoveryContext, ResetSessionRequest, ResetSessionResponse
 from app.schemas.lead import LeadAttribution
-from . import config, contact_leads, details_forms, fees, memory
+from . import config, contact_leads, counsellor_updates, details_forms, fees, memory
 from .agent import run_agent
 from app import security
 from app.security import SESSION_ID_PATTERN
@@ -46,10 +46,12 @@ async def _log_turn(session_id, conv_id, message, event, started_at, channel=Non
                 extra[k] = event[k]
         if event.get("telemetry"):
             extra["telemetry"] = event["telemetry"]
+        if event.get("protected"):
+            extra.update(protected=event["protected"], provenance=event.get("_provenance"))
         # The live invitation is separate from the answer. History restores forms from the last turn's cards.
         cards = event.get("cards") or []
-        if invitation := event.get("name_invitation"):
-            cards = [*cards, invitation]
+        if form := event.get("name_invitation") or event.get("_open_form"):
+            cards = [*cards, form]
         await _on_turn_complete(session_id, conv_id, message, event["answer"], event["tools_used"],
                                 cards=cards, suggestions=event.get("suggestions") or [],
                                 started_at=started_at, sources=event.get("sources") or [], **extra)
@@ -185,6 +187,9 @@ class AgentRequest(BaseModel):
     # message (its id; the message text is the corrected text).
     reply_to: Optional[str] = Field(default=None, pattern=r"^[0-9a-fA-F-]{36}$")
     edit_of: Optional[str] = Field(default=None, pattern=r"^[0-9a-fA-F-]{36}$")
+    # One key per send, made by the page and repeated when it tries the same send again (a dropped connection, a
+    # double tap): the answer that was already given is returned, never a second one (docs/116).
+    turn_key: Optional[str] = Field(default=None, min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
     # Dec 2026: the page the student is on (the website page around the widget), the landing page, the referring
     # site and campaign tags. Kept only on a lead saved in this turn (callback, visit, shared number).
     attribution: Optional[LeadAttribution] = None
@@ -206,6 +211,13 @@ class FeeRequest(BaseModel):
 
 def _sse(event: dict) -> str:
     return "data: " + json.dumps(event, ensure_ascii=False) + "\n\n"
+
+
+def _replay(event: dict):
+    """The answer this send already got, once more: the same words, cards and message ids."""
+    yield _sse({"type": "start", "conversation_id": event.get("conversation_id")})
+    yield _sse({"type": "token", "delta": event.get("answer") or ""})
+    yield _sse({**event, "replayed": True})
 
 
 SSE_KEEPALIVE = ": keep-alive\n\n"   # an SSE comment: browsers and the widget's parser ignore it
@@ -265,6 +277,13 @@ async def agent_stream(req: AgentRequest, request: Request = None):
     async def events():
         if await _client_disconnected(request):
             return
+        # An edit restores the turn before it, so it is never answered from what was kept.
+        turn_key = None if req.edit_of else req.turn_key
+        sent = await memory.sent_turn(req.session_id, turn_key, req.message)
+        if sent.get("event"):
+            for chunk in _replay(sent["event"]):
+                yield chunk
+            return
         # Per student, per IP (minute and day) and the server's daily budget: rotating session IDs
         # cannot buy unlimited AI calls (app/security.py). Called without an HTTP request (tests,
         # internal use) only the per-student limit applies.
@@ -285,25 +304,38 @@ async def agent_stream(req: AgentRequest, request: Request = None):
                 or req.form or req.home_state or req.edit_of or req.reply_to):
             yield _sse({"type": "error", "detail": "Please use the follow-up form for this question."})
             return
-        conv_id = req.conversation_id
+        # A first message sent again must not open a second conversation.
+        conv_id = req.conversation_id or sent.get("conversation_id")
         if _conversation_resolver:
             try:
-                resolved = await _conversation_resolver(req.session_id, req.conversation_id, req.message)
+                resolved = await _conversation_resolver(req.session_id, conv_id, req.message)
                 if resolved:
                     conv_id = str(resolved)
             except Exception:
                 pass  # Fall back to req.conversation_id
+        if turn_key and not sent:
+            await memory.keep_sent_turn(req.session_id, turn_key, req.message, conversation_id=conv_id)
 
         # The contact profile is shared across this session's tabs. Serialize its read-modify-write too.
         lock_key = req.session_id
         async with _conv_lock(lock_key), memory.turn_reads():
             if await _client_disconnected(request):
                 return
+            # The first try may have finished while this one waited for its turn.
+            sent = await memory.sent_turn(req.session_id, turn_key, req.message)
+            if sent.get("event"):
+                for chunk in _replay(sent["event"]):
+                    yield chunk
+                return
 
             # v4.17.1: message ids known before the turn (Reply / Edit refer to them); reply and edit checked here
             from app.services import message_actions
             user_message_id, message_id = str(uuid.uuid4()), str(uuid.uuid4())
             user_metadata: dict = {"source": req.source}
+            if req.attribution and req.attribution.visit_id:
+                from app.services.crm_tracking import dimensions
+                if origin := dimensions(req.attribution):
+                    user_metadata["origin"] = origin
             reply_ctx = None
             edit_undo: dict | None = None   # what to put back if the edited answer is never completed
             try:
@@ -347,6 +379,7 @@ async def agent_stream(req: AgentRequest, request: Request = None):
                     source=req.source,
                     reply_context=reply_ctx,
                     turn_id=user_message_id,
+                    **({"turn_key": turn_key} if turn_key else {}),
                 ):
                     # Before the answer is complete a gone client stops the turn; a completed turn ("done") is always
                     # saved below, even if the student already left: its callback, profile and state are applied
@@ -384,6 +417,8 @@ async def agent_stream(req: AgentRequest, request: Request = None):
                         user_metadata.update(event.pop("_applicant_scope", {}))
                         if topic := event.pop("_gap_topic", None):
                             user_metadata["gap_topic"] = topic
+                            user_metadata["offer_held"] = not event.get("_offer_shown")
+                        event.pop("_offer_shown", None)
                         event.update(message_id=message_id, user_message_id=user_message_id, user_metadata=user_metadata)
                         # a turn that completed an external action (callback / visit request) cannot be edited later
                         try:
@@ -403,6 +438,11 @@ async def agent_stream(req: AgentRequest, request: Request = None):
                         # 1.5 seconds). In order per conversation, and a reopened chat still shows it.
                         _save_turn_later(req.session_id, conv_id, req.message, event, started_at,
                                          req.channel if req.channel in ("web", "widget") else None)
+                    if event["type"] == "done":
+                        # what staff count is saved with the message and is not for the page
+                        event = {k: v for k, v in event.items() if k not in ("_provenance", "_open_form")}
+                        event["user_metadata"] = {k: v for k, v in user_metadata.items() if k not in ("gap_topic", "offer_held")}
+                        await memory.keep_sent_turn(req.session_id, turn_key, req.message, conversation_id=conv_id, event=event)
                         if await _client_disconnected(request):
                             return
                     yield _sse(event)
@@ -420,6 +460,19 @@ async def agent_stream(req: AgentRequest, request: Request = None):
     return StreamingResponse(_with_keepalive(events(), config.AGENT_SSE_KEEPALIVE_SECONDS),
                              media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+class OfferDeclined(BaseModel):
+    session_id: str = Field(min_length=16, max_length=64, pattern=SESSION_ID_PATTERN)
+    conversation_id: str = Field(min_length=1, max_length=64)
+    offer_id: str = Field(pattern=r"^[0-9a-f]{32}$")
+
+
+@router.post("/callback-offer/decline", status_code=204)
+async def decline_callback_offer(req: OfferDeclined) -> None:
+    """"Not now" on the card. Kept with the chat, so the offer stays away after a reload and on the other page too."""
+    async with _conv_lock(req.session_id), memory.turn_reads():
+        await counsellor_updates.decline(req.session_id, req.conversation_id, req.offer_id)
 
 
 async def fee_profile(response: Response, x_session_id: str | None = Header(None)) -> dict:

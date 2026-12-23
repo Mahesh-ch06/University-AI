@@ -52,6 +52,21 @@ def part_asked(message: str | None) -> str | None:
     return found[0] if len(found) == 1 else None
 
 
+def confirmed(message: str | None) -> str | None:
+    """A charge that is the same for every student, straight from the fee card, for when the model cannot reply."""
+    from . import config, fees
+    part = part_asked(message)
+    if part == "hostel" and not re.search(r"\b(?:wi-?fi|food|facilit\w*|warden|rules?|timings?|why|refund\w*)\b", message or "", re.I):
+        rooms = [f"- **{fees.HOSTEL_LABELS.get(k, k)}:** {fees.inr(v)} a year" for k, v in fees.hostel_per_year().items()]
+        if rooms:
+            meals = " The fee includes meals." if "meal" in str(fees.load_data()["hostel"].get("includes")) else ""
+            return (f"These are the **hostel fees for {config.ADMISSION_YEAR}**, the same for boys and girls:\n\n"
+                    + "\n".join(rooms) + f"\n\nHostel is optional.{meals} One-time hostel charges are separate.")
+    if part == "bus" and (note := fees.load_data()["charges"].get("bus", {}).get("note")):
+        return f"The university bus is separate from tuition. {note}"
+    return None
+
+
 def scope_note(part: str) -> str:
     """The note the model gets with the fee data when only one part was asked."""
     what = _SCOPE.get(part, "that part of the fee")

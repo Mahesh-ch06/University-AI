@@ -35,7 +35,7 @@ html[data-surface="widget"] {
   --o-text: #0F0F11;
   --o-text-2: #3A3B45;
   --o-muted: #5D5E6C;
-  --o-faint: #8B8C97;
+  --o-faint: #6B6C78;   /* the lightest grey that is still readable for words (5.2:1 on white; #8B8C97 was 3.3:1) */
   --o-line-strong: #CFD3DA;
   --o-line: #E4E6EB;
   --o-surface-2: #F2F3F6;
@@ -483,7 +483,7 @@ html[data-surface="widget"] .sru-widget-body .sru-typing-tool-label {
 }
 
 html[data-surface="widget"] .sru-widget-body .action-icon-btn {
-  color: #8B8C97 !important;
+  color: var(--o-faint) !important;
   border-radius: 4px !important;
 }
 
@@ -557,7 +557,7 @@ html[data-surface="widget"] .welcome-action-icon-box:is(.icon-box-blue, .icon-bo
 
 html[data-surface="widget"] .welcome-actions-grid .welcome-action-tile .welcome-action-badge {
   background: none;
-  color: #297DE5;
+  color: #1C6DD0;   /* 5:1 on the tile, also while it is pressed; #297DE5 was 4.1:1 */
   padding: 0;
   border-radius: 0;
   font-weight: 600;
@@ -848,13 +848,13 @@ html[data-surface="widget"] .chat-lead-form input {
 }
 
 html[data-surface="widget"] .chat-lead-submit-btn {
-  background: #297DE5 !important;
+  background: #1C6DD0 !important;   /* white words at 5.1:1 (#297DE5: 4.1:1) */
   border-radius: 6px !important;
   box-shadow: none !important;
 }
 
 html[data-surface="widget"] .chat-lead-submit-btn:hover:not(:disabled) {
-  background: #1F6BCB !important;
+  background: #1858A8 !important;
   transform: none !important;
 }
 

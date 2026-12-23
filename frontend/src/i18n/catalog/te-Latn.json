@@ -110,5 +110,18 @@
   "admissions.total": "Modati samvatsaram mottham fee",
   "admissions.totalSem": "Modati samvatsaram mottham fee (Semester 1 + 2)",
   "admissions.afterApproval": "Aamodam labhiste modati samvatsaram anchana fee",
-  "admissions.estimate": "Aamodam tarvata semester vaareega anchana fee"
+  "admissions.estimate": "Aamodam tarvata semester vaareega anchana fee",
+  "chat.form_open": "Leda emaina adagandi…",
+  "chat.failed": "Chivari message ki samadhanam raaledu",
+  "chat.retry": "Malli prayatninchandi",
+  "chat.unanswered": "Mee chivari message ki samadhanam raaledu.",
+  "contact.saving": "Save avutondi…",
+  "contact.saveNumber": "Number save cheyandi",
+  "followup.ask": "Counsellor deenni kanukkoni meeku call cheyyala?",
+  "followup.review": "Pampe mundu mee request choosukondi",
+  "followup.question": "Mee prashna",
+  "followup.callOn": "Chivarlo {last4} unna number ki call cheyandi",
+  "followup.change": "Vere number ivvandi",
+  "followup.confirm": "Request pampandi",
+  "followup.none": "Call request pampaledu."
 }

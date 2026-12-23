@@ -79,7 +79,14 @@ _LOWEST = re.compile(
     r"|\bhow\s+(?:can|do|to)\s+(?:i\s+)?(?:pay\s+less|save\s+(?:on|money)|reduce\s+(?:my\s+)?fee)",
     re.IGNORECASE)
 ENTRANCE_CHIPS = ["Add my EAPCET rank", "Add my JEE Main percentile", "No entrance exam"]
-_CONTINUE = re.compile(r"continue\s+my\s+fee|resume\s+my\s+fee|back\s+to\s+my\s+fee", re.IGNORECASE)
+# "Continue my fee estimate", "okay, back to my estimate", "let's finish the scholarship check".
+_CONTINUE = re.compile(
+    r"\b(?:continue|resume|finish|complete|(?:back|return)\s+to)\s+(?:with\s+)?(?:my|the|that|our)\s+"
+    r"(?:(?:b\.?\s?tech|cse|ece|eee|mba|bba|own)\s+)*(?:(?:fees?|scholarships?|tuition)(?:\s+(?:estimate|check|calculation|quote|details))?|"
+    r"estimate|quote|calculation|assessment|scholarship\s+check)\b|"
+    # "Resume fee estimate", "continue assessment". Not "complete fee details", which asks for the whole fee.
+    r"\b(?:continue|resume|(?:back|return)\s+to)\s+(?:with\s+)?(?:(?:fees?|scholarship|tuition)\s+)?"
+    r"(?:estimate|quote|calculation|assessment|check)\b", re.IGNORECASE)
 
 
 def _pick(options: list[str], seed: str) -> str:
@@ -564,10 +571,10 @@ def next_step(state: dict, profile: dict, lead: str = "", seed: str = "") -> dic
                                "scholarship than board marks, and I'll use whichever is better.",
                         ENTRANCE_CHIPS)
     if not state.get("concession_decided"):
-        ask = _pick(["SR University’s Special Consideration scheme may reduce your fees further. "
-                     "Select any categories that apply to you.",
-                     "You may also qualify for a Special Consideration concession. "
-                     "Choose the categories that apply, or select **None of these apply**."], seed)
+        ask = _pick(["**Special Consideration** is a yearly fee concession for students in certain categories. Choose any "
+                     "that apply to you, or select **None of these apply**. SRU checks the documents before approving one.",
+                     "SRU has yearly **Special Consideration** concessions for certain categories, approved after a document "
+                     "check. Choose any that apply to you, or select **None of these apply**."], seed)
         chips = [c for c in _concession_chips() if c != SHOW_FEE or not state.get("guided_summary")]
         return _ask(state, "concession", lead + ask, chips, [_concession_card(program, profile, state)])
     if not program:
@@ -679,6 +686,20 @@ _SCHOLARSHIP_DETAILS_Q = re.compile(
     r"\bhow\s+(?:was|is|did)\s+(?:my\s+|the\s+)?scholarship\b.{0,25}\b(?:calculated|worked?|decided|applied)\b|"
     r"\bexplain\s+(?:my\s+|the\s+)?scholarship\b", re.IGNORECASE)
 _ADDITIONAL_Q = re.compile(r"\b(?:check\s+)?additional\s+(?:eligibility|concessions?|discounts?)\b", re.IGNORECASE)
+
+
+_RESULT_WORDS = frozenset(
+    "open view show see get give send display prepare me my i the a an of to for it this that its please can could you now again "
+    "ok okay and then want need would like have full complete whole entire detailed total final fee fees breakdown break up down "
+    "details chart summary estimate payment schedule plan semester wise".split())
+
+
+def asks_for_result(message: str, state: dict | None) -> bool:
+    """"Open the complete fee breakdown", typed while the student's estimate is open: the whole message asks for a view of
+    that estimate, so it does what the button does. Any other word ("hostel", a course, "why") makes it a question."""
+    words = re.findall(r"[^\W_]+", (message or "").casefold())
+    return bool(state and state.get("program") and state.get("active") and words and set(words) <= _RESULT_WORDS
+                and (_BREAKDOWN_Q.search(message) or _SCHEDULE_Q.search(message)))
 
 
 def stage_card(data: dict, stage: int) -> dict:
@@ -912,9 +933,7 @@ def _decide(message: str, state: dict | None, profile: dict, ctx: dict) -> dict 
     if _SPECIAL.search(msg) and not picked:
         st = st if active else new_state(resolve_program(compat_ctx_prog), "special_consideration")
         st.update(concession_decided=False)
-        lead = ("Your special consideration can be evaluated for an additional fee concession. Let's collect the "
-                "relevant details before working out your final payable fee.")
-        return next_step(st, profile, lead, seed)
+        return next_step(st, profile, "", seed)
 
     if _LOWEST.search(msg) and not picked and not re.search(r"\b(?:hostel|mess|bus|transport)\b", msg, re.IGNORECASE):
         if not active:
@@ -925,7 +944,7 @@ def _decide(message: str, state: dict | None, profile: dict, ctx: dict) -> dict 
         elif fees.find_program(msg):
             _set_program(st, fees.find_program(msg), msg)
         st.update(goal="lowest", final_shown=False)
-        lead = "Sure! I'll work out the lowest fee you can get. Here's my plan, and I'll run each check myself."
+        lead = "I'll work out the lowest fee you can get. Here's my plan, and I'll run each check myself."
         return next_step(st, profile, lead, seed)
 
     if picked and (aw0 == "concession"
@@ -980,6 +999,8 @@ def _decide(message: str, state: dict | None, profile: dict, ctx: dict) -> dict 
         wants_final = True          # "yes" to "shall I prepare your complete fee chart?"
     if wants_final:
         if active and st.get("guided_summary") and st.get("awaiting") and not st.get("final_shown"):
+            if _BREAKDOWN_Q.search(msg):
+                st["chart_wanted"] = True       # asked for early: it opens by itself after the last detail
             return next_step(st, profile, "Let’s finish your estimate with the remaining details.", seed)
         if active and st.get("awaiting") == "concession":
             st["concession_decided"] = True     # "show my final fee" instead of picking a category
@@ -995,7 +1016,7 @@ def _decide(message: str, state: dict | None, profile: dict, ctx: dict) -> dict 
             st["want_final"] = True
             ask_lvl = said_lvl or active_level
             prog_chips = ["MBA", "MCA", "M.Tech", "M.Sc"] if ask_lvl == "pg" else PROGRAM_CHIPS
-            return _ask(st, "program", "Sure! Which programme should the fee summary be for?", prog_chips)
+            return _ask(st, "program", "Which programme should the fee summary be for?", prog_chips)
         chart_request = (ctx.get("offer") == "fee_chart" and _YES.match(msg)) or re.search(
             r"\b(?:fee\s+chart|prepare)\b", msg, re.IGNORECASE)
         missing_marks = not has_marks(profile, program=st.get("program")) and st.get("scholarship") != "no"
@@ -1008,7 +1029,7 @@ def _decide(message: str, state: dict | None, profile: dict, ctx: dict) -> dict 
             need = (["your Intermediate marks (for the merit scholarship)"] if missing_marks else []) + \
                 (["any special concession that applies to you"] if not st.get("concession_decided") else []) + \
                 (["your hostel choice"] if not st.get("hostel") else [])
-            lead = _pick(["Sure! To make your fee chart exact, I need a few details first: ",
+            lead = _pick(["To make your fee chart exact, I need a few details first: ",
                           "Happy to. A couple of quick details first, so the chart shows your real fee: ",
                           "Let's build it. First I'll need "], seed) + ", then ".join(need) + "."
             return next_step(st, profile, lead, seed)
@@ -1221,7 +1242,7 @@ def _about_my_evaluation(msg: str, st: dict | None, profile: dict, ctx: dict, se
             r"\b(?:i\s+(?:have|got)|yes,?\s+i\s+have)\s+(?:the\s+|my\s+|a\s+)?(?:proof|documents?|certificate)",
             msg, re.IGNORECASE):
         st["proof"] = "ready"
-        lead = f"Great, noted: your proof for **{conc['label']}** is ready."
+        lead = f"Noted: your proof for **{conc['label']}** is ready."
         if st.get("final_shown"):
             return final(st, profile, lead)
         return next_step(st, profile, lead, seed)

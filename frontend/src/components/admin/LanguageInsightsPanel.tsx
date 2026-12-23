@@ -13,17 +13,9 @@ import "./LanguageInsights.css";
    Explicit choices (what students picked) and automatic detection (what their messages looked like) are always
    shown apart. Language is never used to infer anything else about a student. */
 
-function isoDay(d: Date): string {
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
+import {period} from "../../services/crm";
+function lastDays(n:number){ return period("Last "+n+" days") }
 
-function lastDays(n: number) {
-  const to = new Date();
-  const from = new Date();
-  from.setDate(to.getDate() - (n - 1));
-  return { dateFrom: isoDay(from), dateTo: isoDay(to) };
-}
 
 const SERIES = ["var(--li-series-1)", "var(--li-series-2)", "var(--li-series-3)", "var(--li-series-4)"];
 
@@ -175,8 +167,8 @@ function Trend({ data }: { data: LanguageInsights["trend"] }) {
   );
 }
 
-export function LanguageInsightsPanel({ adminKey, refreshToken }: { adminKey: string; refreshToken: number }) {
-  const [filters, setFilters] = useState<LanguageInsightFilters>({ ...lastDays(30), language: "all", homeState: "all" });
+export function LanguageInsightsPanel({ adminKey, refreshToken, initialRange }: { adminKey: string; refreshToken: number; initialRange:{dateFrom:string;dateTo:string} }) {
+  const [filters, setFilters] = useState<LanguageInsightFilters>({ dateFrom:initialRange.dateFrom,dateTo:initialRange.dateTo, language: "all", homeState: "all" });
   const [data, setData] = useState<LanguageInsights | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -207,6 +199,8 @@ export function LanguageInsightsPanel({ adminKey, refreshToken }: { adminKey: st
   }, [adminKey, filters, key]);
 
   const quick = [
+    { label: "Today", range: period() },
+    { label: "Yesterday", range: period("Yesterday") },
     { label: "7 days", range: lastDays(7) },
     { label: "30 days", range: lastDays(30) },
     { label: "All time", range: { dateFrom: "", dateTo: "" } },

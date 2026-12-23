@@ -20,13 +20,18 @@ dump = Path(dump_path).read_text(encoding="utf-8")
 
 tables = {}            # name -> [column definition lines]
 order = []
+checks = []
 for m in re.finditer(r"CREATE TABLE public\.(\w+) \(\n(.*?)\n\);", dump, re.DOTALL):
     name, body = m.group(1), m.group(2)
     cols = [c.strip().rstrip(",") for c in body.split("\n") if c.strip()]
-    tables[name] = cols
+    for col in cols:
+        if col.startswith("CONSTRAINT "):
+            _, identifier, expression = col.split(" ", 2)
+            checks.append((name, identifier, expression))
+    tables[name] = [col for col in cols if not col.startswith("CONSTRAINT ")]
     order.append(name)
 
-constraints = re.findall(r"ALTER TABLE ONLY public\.(\w+)\n    ADD CONSTRAINT (\w+) (.*?);", dump, re.DOTALL)
+constraints = checks + re.findall(r"ALTER TABLE ONLY public\.(\w+)\n    ADD CONSTRAINT (\w+) (.*?);", dump, re.DOTALL)
 indexes = re.findall(r"^CREATE (UNIQUE )?INDEX (\w+) ON (.*?);$", dump, re.MULTILINE)
 comments = re.findall(r"^(COMMENT ON COLUMN public\.\w+\.\w+ IS .*?;)$", dump, re.MULTILINE | re.DOTALL)
 
@@ -44,7 +49,7 @@ w(f"""-- SRU Buddy: the complete database schema for the Supabase SQL Editor (ge
 -- Supabase API roles (anon, authenticated) get no rights on them. The API connects as the table owner, which RLS
 -- does not restrict; the frontend never receives database credentials or the service-role key.
 --
--- Not included: the online application / CRM tables (that work is paused until the CRM API is available).
+-- Not included: external application processing. The admissions workspace is included.
 
 BEGIN;
 

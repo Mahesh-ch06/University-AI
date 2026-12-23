@@ -11,6 +11,7 @@ STREAMS = "All placement streams"
 PROFILE = "Student profile by marks"
 COMPANIES = "Branch recruiters"
 TRAINING = "Placement training"
+ENGINEERING_AVERAGE = "Engineering average package"
 _SPECIALISATION = re.compile(r"\b(ai\s*(?:and|[&/])?\s*ml|cyber\s*security|data science|vlsi)\b", re.I)
 _PLACEMENT = re.compile(r"\b(?:placements?|placement details|recruiters?|companies|employers|academic profile|"
                         r"students?|score bands|packages?|ctc|salary|placed|throughout|hiring|recruits?|hired?|hires|got jobs?|selected)\b")
@@ -21,6 +22,9 @@ _EXCLUDE = re.compile(r"\b(?:fees?|scholarships?|admission\w*|eligible|eligibili
 _TITLES = {"btech_cse": "CSE", "btech_ece": "ECE", "btech_eee": "EEE", "btech_mech": "Mechanical",
            "btech_civil": "Civil", "mtech": "M.Tech", "mca": "MCA", "mba": "MBA", "bba": "BBA",
            "bsc_agri": "B.Sc. Agriculture"}
+
+
+PROGRAMMES = frozenset(_TITLES)      # the courses with verified placement information
 
 
 @dataclass(frozen=True)
@@ -103,7 +107,7 @@ def _recruiter_summary(key: str) -> str:
     return f"SRU lists {listed} for **{scope}**, including {', '.join(names[:-1])} and {names[-1]}."
 
 
-def _outcome(key: str, focus: str | None, metric: str) -> Answer:
+def _outcome(key: str, focus: str | None, metric: str, quoted: str = "") -> Answer:
     """The academic profile is evidence of class size only. Never compute a hiring rate from it."""
     table = brochure._tables()["academic_profiles"][key]
     rows = table["rows"]
@@ -118,11 +122,22 @@ def _outcome(key: str, focus: str | None, metric: str) -> Answer:
         elif key in ("btech_cse", "btech_ece"):
             body += (f" SRU’s 2026–27 brochure lists class sizes of **{rows[label][0]:,}** in core {label} "
                      f"and **{_total(key):,}** including specialisations.")
+    sources = _pages(table["page"])
+    combined = metric == "average package" and key.startswith("btech_") and fact_service.engineering_average()
+    if combined:
+        # The combined figure is never the answer for one branch. Say it exists; the chip shows it under its own name.
+        body = (f"SR University hasn’t confirmed an **average package** for **{subject}** on its own. "
+                "It reports one combined average for all engineering branches.")
+    rate = fact_service.reported_campus_rate() if quoted and metric == "placement rate" else None
+    if rate and quoted in rate.metadata["overview"]:
+        body = (f"SR University hasn’t confirmed a **placement rate** for **{subject}**. The **{quoted}** on SRU’s placements page is a headline for the whole "
+                "university. The page doesn’t say which branches, batch or students were counted.")
+        sources += (_source(rate.fact_id, rate.source),)
     summary = _recruiter_summary(key)
-    if summary and not focus and "median" not in metric:
+    if summary and not focus and metric.endswith("students placed"):
         body += "\n\n" + summary
-    chips = ((COMPANIES,) if summary else ()) + (PROFILE, TRAINING)
-    return Answer(Reply(body, _pages(table["page"]), chips=chips), key)
+    chips = ((ENGINEERING_AVERAGE,) if combined else ()) + ((COMPANIES,) if summary else ()) + (PROFILE, TRAINING)
+    return Answer(Reply(body, sources, chips=chips[:3]), key)
 
 
 def _sru_comparison(key: str) -> str:
@@ -208,10 +223,10 @@ def branch_overview(key: str, focus: str | None = None, *, full: bool = False, r
         parts.extend([f"**Academic profile · 2026–27** · **{count:,} students**", _profile(key, focus)])
     if repeat or full or not recruiters:
         parts.append(placements.PREP_QUESTION)
-        choices = (TRAINING, STREAMS) if full else (TRAINING, PROFILE, STREAMS)
+        choices = (TRAINING, STREAMS)
     else:
         parts.append(_recruiter_question(key))
-        choices = (COMPANIES, "Internships" if internships else TRAINING, TRAINING if focus else PROFILE, STREAMS)
+        choices = (COMPANIES, "Internships" if internships else TRAINING, STREAMS)
     reply = Reply("\n\n".join(parts), _pages(*pages) + tuple(sources), chips=choices)
     return Answer(reply, key, overview=not full and not focus)
 
@@ -224,7 +239,7 @@ def _branch(key: str, intent: str, focus: str | None = None) -> Answer:
     sources = _pages(table["page"])
     if intent == "recruiters":
         if not recruiters:
-            return Answer(Reply(f"We can’t yet confirm a separate recruiter list for **{label}**.", sources), key)
+            return Answer(Reply(f"SR University hasn’t confirmed a separate recruiter list for **{label}**.", sources), key)
         text = recruiters["text"].split(" It gives no ")[0].split(" The brochure gives no ")[0]
         text += "\n\nWould you like the student profile or placement training details?"
         choices = (PROFILE, TRAINING, STREAMS)
@@ -331,6 +346,10 @@ def _combined_overview(text: str) -> bool:
 _CORE = re.compile(r"(?:how many (?:in )?|what about )?(?:cse core|core cse)(?: only)?")
 
 
+_WHICH_PART = ("You’ve seen the main **{} placement** figures. Which part should I go into: the branch recruiters, "
+               "internships or placement training?")
+
+
 def with_context(report: Answer, message: str, state: dict, history: list) -> Answer:
     """Refine only an already recognised programme answer using the last assistant turn."""
     key = report.program
@@ -346,6 +365,13 @@ def with_context(report: Answer, message: str, state: dict, history: list) -> An
     if (report.overview and state.get("placement_program") == key
             and report.reply.text.split("\n", 1)[0] in previous and placements.PREP_QUESTION not in previous):
         return branch_overview(key, repeat=True)
+    if report.overview and state.get("placement_program") == key:
+        # The same question a third time: the figures were not what they needed. Ask once, then show something new.
+        if placements.PREP_QUESTION in previous:
+            return Answer(Reply(_WHICH_PART.format(_TITLES[key]), report.reply.sources,
+                                chips=(COMPANIES, "Internships", TRAINING)), key)
+        if previous == _WHICH_PART.format(_TITLES[key]):
+            return _branch(key, "recruiters")
     return report
 
 
@@ -360,6 +386,15 @@ def read(message: str, state: dict) -> Answer | None:
     text = re.sub(r"\b(?:recurers|recruitors|recruters)\b", "recruiters", text)
     topic = state.get("active_topic")
     active = topic == "placements"
+    if re.fullmatch(r"(?:(?:show|see|explore|tell me|view) )?(?:me )?(?:the )?(?:branch ?wise placements?|"
+                    r"placements? (?:by|for (?:each|every|all)) (?:branch|branches|course|programme|stream)s?|"
+                    r"placements? branch ?wise)", text):
+        return Answer(Reply(placements.BRANCH_QUESTION, chips=tuple(placements.branch_options())))
+    if re.fullmatch(r"(?:the )?(?:combined |overall )?engineering average(?: package)?", text) and (
+            average := placements.average_statement()):
+        # The figure for all branches together, asked for by its own name, whatever branch was discussed before.
+        return Answer(Reply(average, (_source(placements.PACKAGES, "SRU yearly highs, engineering average and job offers"),),
+                            chips=(COMPANIES, STREAMS)))
     if (re.fullmatch(r"(?:what(?: s| is) |tell me )?(?:the )?(?:sru s |sru |overall |university wide )?"
                      r"(?:campus )?placement (?:rate|percentage)(?: (?:at|of|for) (?:sru|sr university))?", text)
             and (not (state.get("placement_program") or state.get("active_program"))
@@ -509,11 +544,12 @@ def read(message: str, state: dict) -> Answer | None:
     if (re.search(r"\b(?:placed|hired|placement rate|placement percentage|median|selected|got jobs?)\b", text)
             or (asking_count and re.search(r"\bplacements?\b", text)
                 and not re.search(r"\b(?:recruiters?|companies|offers?|students? in the profile)\b", text))):
-        if asking_count or re.search(r"\b(?:rate|percentage|median)\b", text):
+        quoted = re.search(r"\b\d{1,3}(?:\.\d+)?\s*%", message)
+        if asking_count or quoted or re.search(r"\b(?:rate|percentage|median)\b", text):
             if "median" in text and re.search(r"\b(?:placed|hired|selected)\b", text):
                 metric = "median salary or the number of distinct students placed"
             else:
-                metric = ("median salary" if "median" in text else "placement rate" if re.search(r"rate|percentage", text)
+                metric = ("median salary" if "median" in text else "placement rate" if quoted or re.search(r"rate|percentage", text)
                           else "number of distinct students placed")
             # A specific employer, year or pay threshold needs its own evidence.
             if not set(text.split()) <= set("""
@@ -521,15 +557,20 @@ def read(message: str, state: dict) -> Answer | None:
                 distinct unique total count headcount what is was number no percentage rate median salary placements
                 placement package for at sru university sr please in tell me i mean only not offers from and did get
                 b tech cse ece eee civil mechanical mech engineering bba mba mca agriculture b sc computer science
+                just want exactly exact figure value current currently this year true it s that all every do does be will
+                correct right really claim claims people every one
                 core ai ml cybersecurity cyber security data vlsi 2026 2027 27 batch branch department
-            """.split()):
+            """.split()) | ({re.match(r"\d+", quoted[0])[0]} if quoted else set()):
                 return None
-            return _outcome(key, focus, metric)
+            return _outcome(key, focus, metric, quoted[0].replace(" ", "") if quoted else "")
         return None
     if combined:
         return branch_overview(key, focus)
-    if re.fullmatch(rf"(?:what is the )?(?:{_BRANCH_NAME} )?(?:avg|average) (?:package|ctc|salary)"
-                    rf"(?: (?:in|for|of) {_BRANCH_NAME})?", text):
+    if (re.search(r"\b(?:avg|average|mean) ", text) and set(text.split()) <= set("""
+            what is the s are was tell me i mean meant want only just please in for of at sru sr university and on it
+            avg average package packages ctc salary placement placements figure number current usually get students
+            b tech cse cs ece eee civil mechanical mech engineering branch bba mba mca agriculture sc hons computer science
+            """.split()) and re.search(r"\b(?:packages?|ctc|salary|placements?)\b", text)):
         if average := placements._school_average(key):
             return Answer(Reply(average, (_source(placements._PRESENTATION, "SRU October 2026 admissions presentation"),),
                                 chips=(COMPANIES, TRAINING)), key)

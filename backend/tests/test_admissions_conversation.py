@@ -43,21 +43,21 @@ async def test_exported_scholarship_journey(chat, style):
     programs = await send(START[1])
     assert programs["cards"][0]["type"] == "counsellor_program_selection"
     assert not programs.get("name_invitation") and "₹" not in json.dumps(programs, ensure_ascii=False)
-    expect_form(await send(CSE), "introduction")
-    assert (await chat.state())["meaningful_count"] == 3
-    board = await send("My name is Asha") if style == "typed" else await submit(chat, "name", "Asha")
-    assert (await chat.state())["meaningful_count"] == 3
-    assert board["cards"][0]["type"] == "counsellor_board_selection" and "Asha" in board["answer"]
+    board = await send(CSE)
+    # The board is the next step. The optional name question never takes its place (docs/116).
+    assert [c["type"] for c in board["cards"]] == ["counsellor_board_selection"]
+    assert (await chat.state())["meaningful_count"] == 3 and not board.get("name_invitation")
     for msg, kind in zip(ACADEMICS, ["counsellor_stage_selection", "counsellor_marks_input",
                                      "counsellor_choice", "contact_details_form"]):
         done = await send(msg)
-        assert [c["type"] for c in done["cards"]] == [kind]
+        assert [c["type"] for c in done["cards"]] == [kind] and not done.get("name_invitation")
         assert "₹" not in json.dumps(done, ensure_ascii=False)
     expect_form(done, "scholarship")
+    # Typing marks into a field is not another exchange, and the held result counts when it is shown.
     count = (await chat.state())["meaningful_count"]
-    assert count == (6 if style == "button" else 7)
+    assert count == 5
     result = await send(PHONE) if style == "typed" else await submit(chat, "phone", PHONE)
-    assert (await chat.state())["meaningful_count"] == count
+    assert (await chat.state())["meaningful_count"] == count + 1 and not result.get("name_invitation")
     quote = fees.calculate_fee("btech_cse", percent=96, board="state_board")
     assert "Semester 1 tuition" in result["answer"] and "~~₹1,70,000~~" in result["answer"]
     assert quote["per_semester_after_scholarship"] in result["answer"]
@@ -69,7 +69,7 @@ async def test_exported_scholarship_journey(chat, style):
     for text, awaiting in ((BOTH, "proof"), ("Yes, I have it", "hostel"),
                            ("No hostel, I'm a day scholar", "transport")):
         done = await send(text)
-        assert (await chat.state())["fee_eval"]["awaiting"] == awaiting
+        assert (await chat.state())["fee_eval"]["awaiting"] == awaiting and not done.get("name_invitation")
         assert [c["type"] for c in done["cards"]] == ["counsellor_choice"]
         assert not done["suggestions"]
         if awaiting == "proof":
@@ -96,7 +96,7 @@ async def test_exported_scholarship_journey(chat, style):
     assert (await send(START[1]))["cards"][0]["type"] == "programme_catalogue"
     overview = await send("B.Tech CSE")
     assert "Duration" in overview["answer"] and "Eligibility" in overview["answer"]
-    assert not overview.get("name_invitation") and not any("fee" in c["type"] for c in overview["cards"])
+    assert not any("fee" in c["type"] for c in overview["cards"])
     assert "Career opportunities" in overview["suggestions"] and "Admission process" in overview["suggestions"]
 
 
@@ -127,9 +127,18 @@ async def test_direct_price_then_saved_phone(chat, question, key):
     assert "₹3,40,000" in explicit["answer"] and explicit["cards"][0]["type"] == "calculate_fee"
 
 
+async def complete_check(chat):
+    """Everything in one sentence: only the admission route is still missing, and it is asked once."""
+    route = await chat(COMPLETE, phone=False)
+    assert [c["step_label"] for c in route["cards"]] == ["Admission route"]
+    assert "**960 out of 1,000**" in route["answer"] and "**B.Tech CSE**" in route["answer"]
+    assert "₹" not in json.dumps(route, ensure_ascii=False)
+    return await chat("Not decided yet", phone=False, source="button")
+
+
 async def test_decline_and_resume_all_details_together(chat):
     await memory.update_profile(chat.sid, name="Asha")
-    expect_form(await chat(COMPLETE, phone=False), "scholarship")
+    expect_form(await complete_check(chat), "scholarship")
     held = (await chat.state())["pending_estimate"]
     refused = await chat("Not now", phone=False, contact_action="phone_skipped", source="button")
     assert not refused["cards"] and fee_journey.RESUME in refused["suggestions"] and "₹" not in refused["answer"]
@@ -156,11 +165,13 @@ async def test_nonblocking_name_invitation_and_deduplication(chat):
     await chat("Placements", phone=False, source="button")
     again = await chat("Placements", phone=False, source="button")
     assert not again.get("name_invitation") and (await chat.state())["meaningful_count"] == 1
-    second = await chat("Placement training", phone=False)
-    assert second["name_invitation"]["missing"] == ["name"]
+    turns = [await chat(q, phone=False) for q in ("Placement training", "How big is the campus?")]
+    invited = [t["name_invitation"] for t in turns if t.get("name_invitation")]
+    assert len(invited) == 1 and invited[0]["missing"] == ["name"] and all(t["answer"] for t in turns)
+    count = (await chat.state())["meaningful_count"]
     await chat("My name is Asha", phone=False)
     assert (await memory.get_profile(chat.sid))["name"] == "Asha"
-    assert (await chat.state())["meaningful_count"] == 2
+    assert (await chat.state())["meaningful_count"] == count
     assert not (await chat("Internships", phone=False)).get("name_invitation")
 
 
@@ -216,12 +227,12 @@ async def test_translated_option_submits_canonical_value(monkeypatch):
 
 
 async def test_short_intake_name_resumes_proof_after_result(chat):
-    expect_form(await chat(COMPLETE, phone=False), "scholarship")
+    expect_form(await complete_check(chat), "scholarship")
     result = await submit(chat, "phone", PHONE)
     assert result["cards"][0]["type"] == "get_special_concessions"
-    expect = await chat('Apply the "International-level sports achievers" concession to my fee', phone=False)
-    assert expect["cards"][0]["missing"] == ["name"]
-    proof = await submit(chat, "name", "Asha")
+    asked = await chat('Apply the "International-level sports achievers" concession to my fee', phone=False)
+    assert "supporting documents" in asked["answer"] and not asked.get("name_invitation")
+    proof = await submit(chat, "name", "Asha")      # a name given in the middle comes back to the same question
     assert "supporting documents" in proof["answer"]
     assert proof["cards"][0]["options"][0]["label"] == "Yes, I have it"
     await chat("Yes, I have it", phone=False)

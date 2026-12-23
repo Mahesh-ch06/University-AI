@@ -43,7 +43,11 @@ DURABLE_KEYS = ("name", "phone", "program_interest", "percent", "board", "board_
                 "preferred_language", "preferred_script", "auto_language_switch", "language_preference_updated_at",
                 "last_detected_language", "language_onboarding", "preferred_language_other",
                 # Contact opt-in, pending number and delivery receipt (sru_agent/contact_leads.py)
-                "contact_consent_at", "contact_lead_id", "contact_lead_phone")
+                "contact_consent_at", "contact_lead_id", "contact_lead_phone",
+                # the student asked not to be called: no callback is offered again unless they ask for one
+                "no_calls",
+                # which of the six approved "why SRU" answers this student has still to see (sru_agent/why_sru.py)
+                "why_sru_bag")
 _last_saved: dict[str, dict] = {}
 
 
@@ -155,6 +159,13 @@ async def save_conversation_state(session_id: str, conversation_id: str, state: 
     parts = [encoded[i:i + STATE_CHUNK] for i in range(0, len(encoded), STATE_CHUNK)] or [""]
     base = f"{STATE_PREFIX}{conversation_id}"
     async with async_session_factory() as db:
+        from app.config import settings
+        if settings.CRM_CLEANUP:
+            from sqlalchemy import text
+            # Take the write lock before checking the retirement marker so cleanup cannot race this save.
+            await db.execute(text("LOCK TABLE user_memories IN ROW EXCLUSIVE MODE"))
+            if await db.scalar(text("SELECT 1 FROM crm_retired WHERE conversation_id=cast(:id AS uuid)"), {"id":conversation_id}):
+                return
         rows = (await db.execute(select(UserMemory).where(
             UserMemory.session_id == session_id, UserMemory.memory_key.like(base + "%")))).scalars().all()
         existing = {row.memory_key: row for row in rows}

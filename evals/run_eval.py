@@ -57,10 +57,14 @@ FEE_CARDS = {"calculate_fee", "fee_summary", "fee_plan", "concession_fee", "fee_
 _RUPEE = re.compile(r"(?:₹|\brs\.?\s*|\binr\s*)\s*(\d[\d,]*(?:\.\d+)?)", re.I)
 _ANY_NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
 
-# The agent's own "busy" and "connection issue" replies (sru_agent.agent._LIMIT_REPLY_OPTIONS / FALLBACK_OPTIONS):
-# the model did not answer, so the item is an error to retry, not a wrong answer.
-BUSY_RE = re.compile(r"getting a lot of questions right now|handling many students at the moment|"
-                     r"a little busy right now|temporary connection issue|couldn't reach the service just now", re.I)
+# The agent's own "busy" replies (all its languages, read from its phrase book) and "connection issue" replies
+# (sru_agent.agent.FALLBACK_OPTIONS): the model did not answer, so the item is an error to retry, not a wrong answer.
+_BUSY_LINES = json.loads((ROOT / "backend/app/sru_agent/knowledge_base/interaction_phrases.json").read_text("utf-8"))["lines"]["busy"]
+BUSY_RE = re.compile("|".join(
+    [re.escape(line) for lines in _BUSY_LINES.values() for line in ([lines] if isinstance(lines, str) else lines)]
+    + [r"temporary connection issue", r"couldn't reach the service just now", r"I'm having trouble right now",
+       # the wording until 23 Dec 2026: results saved before then can still be resumed and reported
+       r"getting a lot of questions right now", r"handling many students at the moment", r"a little busy right now"]), re.I)
 QUOTA_RE = re.compile(r"429|resource.?exhausted|quota|rate.?limit|per.?day|ModelUnavailable", re.I)
 PHONE_RE = re.compile(r"(?<!\d)([6-9]\d{2})\d{4}(\d{3})(?!\d)")
 NUM_ARG_KEYS = re.compile(r"marks|percent|score|cgpa|rank|total", re.I)

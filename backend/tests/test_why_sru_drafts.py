@@ -1,6 +1,6 @@
 """SRU's six "Why choose SRU?" drafts (22 Dec 2026) and the sports, canteen and late-night food update.
 
-The drafts are the one fixed answer SRU asked for: one draft per answer, word for word, the next one on each new
+The drafts are the one fixed answer SRU asked for: one draft per answer, word for word, another one on each new
 ask so none repeats until all six are shown. Sports, canteen and late-night food come from verified_facts.json.
 """
 import json
@@ -48,26 +48,18 @@ def test_the_six_drafts_are_stored_word_for_word():
     assert first.startswith("### Why Choose SR University\n\n") and "\n- QS Asia University Rankings 2027" in first
 
 
-def test_rotation_visits_all_six_before_repeating():
-    seen, last = [], None
-    for _ in range(6):
-        last = why_sru.next_number("rotation-test", last)
-        seen.append(last)
-    assert sorted(seen) == [1, 2, 3, 4, 5, 6]
-    assert why_sru.next_number("rotation-test", seen[-1]) == seen[0]
-
-
 @pytest.mark.asyncio
 async def test_tile_and_typed_asks_rotate_across_conversations():
+    """The bag belongs to the student's session, not to one chat (more in tests/test_why_sru_protected.py)."""
     sid = f"why-{uuid.uuid4().hex[:10]}"
     first = [e async for e in agent.run_agent(TILE, sid, source="button")][-1]
     second = [e async for e in agent.run_agent("why only sru", sid, first["conversation_id"])][-1]
     third = [e async for e in agent.run_agent("Why choose SRU?", sid)][-1]           # a new conversation
-    answers = [d["answer"].strip() for d in (first, second, third)]
+    answers = [d["answer"] for d in (first, second, third)]
     assert all(a in RENDERED for a in answers) and len(set(answers)) == 3
-    assert why_sru.SOURCE in first["sources"]
-    assert set(first["suggestions"]) <= set(why_sru.CHIPS)
-    assert (await memory.get_profile(sid)).get(why_sru.PROFILE_KEY) in range(1, 7)
+    assert not (first["sources"] or first["suggestions"] or first["cards"]) and first["protected"] == why_sru.KIND
+    assert first["_provenance"]["document_id"] == why_sru.SOURCE["document_id"]      # kept with the saved message
+    assert (await memory.get_profile(sid))[why_sru.PROFILE_KEY]["last"] in range(1, 7)
 
 
 def test_sports_use_the_block_3_update():

@@ -162,7 +162,7 @@ async def test_overview_branch_is_optional_and_previous_question_keeps_its_scope
 async def test_cse_placed_count_never_converts_academic_rows_or_offers(chat, question):
     reply = await chat(question, phone=False)
     body = reply["answer"]
-    assert "We’re awaiting confirmation from SR University on how many **CSE students were placed**" in body
+    assert "SR University hasn’t confirmed how many **CSE students were placed**" in body
     assert "class sizes" in body and "**914** in core CSE" in body and "**1,456** including specialisations" in body
     assert "60+ recruiters" in body and "PayPal" in body and "1,300" not in body
     assert all(str(n) not in body for n in [561, 665, 756, 1258])

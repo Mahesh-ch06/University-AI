@@ -567,7 +567,7 @@ html[data-layout="page"] .sru-page-welcome .welcome-actions-grid.is-odd > .welco
 }
 
 .sru-page-composer:focus-within {
-  border-color: #4885de;
+  border-color: #1c6dd0;
   box-shadow: 0 0 0 3px #347eee20, 0 8px 24px #25477510;
 }
 
@@ -757,4 +757,16 @@ html[data-layout="page"] .sru-page-composer .sru-widget-voice-btn {
   .sru-page-nav, .sru-page-nav *, .sru-page-composer, .sru-page-send-btn,
   html[data-layout="page"] .sru-page-welcome .welcome-actions-grid .welcome-action-tile { transition: none !important; }
   html[data-layout="page"] .sru-page-welcome .welcome-actions-grid .welcome-action-tile:is(:hover,:active):not(:disabled) { transform: none; }
+}
+
+/* Let the page explain its options where space permits. Keep the compact widget unchanged. */
+.sru-tile-description { display: none; }
+@media (min-width: 1100px) and (min-height: 860px) {
+  html[data-layout="page"] .sru-page.is-empty .sru-tile-description {
+    display: block;
+    color: var(--page-muted);
+    font-size: 12px;
+    line-height: 1.4;
+    white-space: normal;
+  }
 }

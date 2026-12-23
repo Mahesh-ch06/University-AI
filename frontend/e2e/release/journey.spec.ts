@@ -1,6 +1,6 @@
 /*
  * Release journey (Dec 2026 audit): production-default chat settings, the real backend and fee engine, a fake model.
- *   Choose CSE, save the name, enter board and marks, then save a mobile number. Verify the scholarship,
+ *   Choose CSE, enter board and marks without an interruption, then save a mobile number. Verify the scholarship,
  *   concessions, day scholar summary, semester schedule and hostel update. Share locally and reopen the chat.
  * The exact rupee amounts are checked wherever the estimate appears: the answer, the fee card, the shared image and
  * the reopened chat. Expected amounts are the fee engine's own (e2e/fixtures/engine-btech-cse-92.json).
@@ -38,6 +38,20 @@ async function tap(page: Page, label: string | RegExp) {
   await page.getByRole("button", { name: label }).filter({ visible: true }).last().click();
 }
 
+/** Anything about a counsellor call: the question whether the student wants one, or the details it needs. */
+const callCard = (page: Page) => page.locator(".buddy-update");
+
+/** The card asks first. No name or number is requested until the student says yes. */
+async function agreeToCall(page: Page) {
+  const offer = page.getByRole("region", {name: "Would you like a counsellor to check and call you?"});
+  await expect(offer).toBeVisible();
+  await expect(offer.getByRole("textbox")).toHaveCount(0);
+  await offer.getByRole("button", {name: "Request a call"}).click();
+  const review = page.getByRole("form", {name: "Check before you send"});
+  await expect(review).toBeVisible();
+  return review;
+}
+
 async function scholarshipSteps(page: Page, number: string, formOnly: boolean, marks = "960") {
   await tap(page, /Calculate My Scholarship/i);
   await tap(page, "Undergraduate (UG)");
@@ -46,10 +60,10 @@ async function scholarshipSteps(page: Page, number: string, formOnly: boolean, m
   await programmes.getByRole("button", {name: /Computer Science.*CSE/}).first().click();
   const intro = page.getByRole("region", {name: "Your name"});
   const gate = page.getByRole("region", {name: "Student details"});
-  await expect(intro.getByLabel("Your name")).toBeInViewport();
+  // The next step follows at once: neither the name nor the number may interrupt it.
+  await expect(page.getByRole("button", {name: /Telangana Intermediate \(TSBIE\)/})).toBeVisible();
+  await expect(intro).toHaveCount(0);
   await expect(gate).toHaveCount(0);
-  await intro.getByLabel("Your name").fill("Asha");
-  await intro.getByRole("button", {name: "Save name"}).click();
   await tap(page, /Telangana Intermediate \(TSBIE\)/);
   await tap(page, /Completed Intermediate/);
   if (formOnly) {
@@ -59,6 +73,7 @@ async function scholarshipSteps(page: Page, number: string, formOnly: boolean, m
     await say(page, "12th 92%");
   }
   await expect(gate).toHaveCount(0);
+  await expect(intro).toHaveCount(0);
   await tap(page, /^MPC/);
   await expect(gate).toBeVisible();
   await expect(intro).toHaveCount(0);
@@ -183,7 +198,7 @@ for (const [marks, amount] of [["850", "₹1,27,500"], ["580", "₹1,70,000"]]) 
 }
 
 for (const mode of ["/?mode=widget", "/"]) {
-  test(`the second reply keeps the name request on screen for ${mode}`, async ({ page }) => {
+  test(`a natural pause keeps the name request on screen for ${mode}`, async ({ page }) => {
     await page.setViewportSize({width: 360, height: 630});
     await page.goto(mode);
     const intro = page.getByRole("region", {name: "Your name"});
@@ -193,12 +208,15 @@ for (const mode of ["/?mode=widget", "/"]) {
     if (mode === "/") await tap(page, "Placements at SRU");
     else await say(page, "CSE placements");
     await expect(page.locator(".message-bubble-row.assistant").last()).toContainText("₹51 LPA");
+    await expect(page.getByRole("button", {name: "Good response"})).toHaveCount(2);
+    await expect(intro).toHaveCount(0);                       // a greeting is not an exchange yet
+    await say(page, "Where is SRU located?");
     await expect(intro.getByLabel("Your name")).toBeInViewport({ratio: 0.95});
     await expect(intro.getByRole("button", { name: "Not now" })).toBeInViewport();
     await expect(page.getByRole("region", {name: "Student details"})).toHaveCount(0);
     if (mode === "/") {
       await intro.getByRole("button", {name: "Not now"}).click();
-      await expect(page.getByText(/Let’s continue/).last()).toBeVisible();
+      await expect(page.getByText("No problem.", {exact: true})).toBeVisible();
     } else {
       await page.reload();
       await expect(intro.getByLabel("Your name")).toBeInViewport();
@@ -259,19 +277,17 @@ test("missing information to confirmed counsellor request, without a fee or name
   await page.setViewportSize({ width: 360, height: 840 });
   await page.goto("/?mode=widget");
   await say(page, "Can I taste the hostel food?");
-  const form = page.getByRole("form", { name: "Counsellor follow-up" });
-  await expect(form).toBeVisible();
   await expect(page.getByText(/official sources/i)).toHaveCount(0);
+  const form = await agreeToCall(page);
+  await expect(form).toContainText("Can I taste the hostel food?");
   await form.getByLabel("Your name").fill("Asha Verma");
-  await expect(form.getByLabel("Mobile number")).toHaveCount(0);
-  await form.getByRole("button", {name: /Continue/}).click();
   await form.getByLabel("Mobile number").fill("9000012356");
-  await form.getByRole("button", { name: "Request a call" }).click();
+  await form.getByRole("button", { name: "Confirm request" }).click();
   await expect(page.getByText(/A counsellor will call you/)).toBeVisible();
   await expect(page.getByText(/9000012356/)).toHaveCount(0);
-  await expect(form).toHaveCount(0);
+  await expect(callCard(page)).toHaveCount(0);
   await say(page, "Are admissions open for MTech in 2026?");
-  await expect(form).toBeVisible();
+  await agreeToCall(page);
   await expect(form.getByRole("textbox")).toHaveCount(0);
   await expect(form).toContainText("2356");
   await form.getByRole("button", { name: "Not now" }).click();
@@ -287,17 +303,15 @@ test("a direct call request needs consent, only missing fields and no duplicate 
   });
   await page.goto("/?mode=widget");
   await say(page, "Call me back");
-  const form = page.getByRole("form", { name: "Counsellor follow-up" });
-  await expect(form).toContainText("Request a counsellor call");
-  await expect(form.getByRole("textbox")).toHaveCount(1);
-  await form.getByLabel("Your name").fill("Asha Verma");
-  await expect(form.getByLabel("Mobile number")).toHaveCount(0);
-  await form.getByRole("button", {name: /Continue/}).click();
-  await form.getByLabel("Mobile number").fill("9000012367");
-  await form.getByRole("button", { name: "Request a call" }).click();
+  // The student has just asked for the call, so the details open at once.
+  const direct = page.getByRole("form", { name: "Request a counsellor call" });
+  await direct.getByLabel("Your name").fill("Asha Verma");
+  await direct.getByLabel("Mobile number").fill("9000012367");
+  await direct.getByRole("button", { name: "Confirm request" }).click();
   await expect(page.getByText(/A counsellor will call you/)).toBeVisible();
   await expect(page.getByText(/9000012367/)).toHaveCount(0);
   await say(page, "Can I taste the hostel food?");
+  const form = await agreeToCall(page);
   await expect(form).toContainText("2367");
   await expect(form.getByRole("textbox")).toHaveCount(0);
   await form.getByRole("button", { name: "Not now" }).click();
@@ -357,39 +371,37 @@ test("scholarship renewal resumes after mobile capture and a call remains option
   await gate.getByLabel("Mobile number").fill("9000012164");
   await gate.getByRole("button", { name: /View Fee Details/ }).click();
   await expect(page.getByText(/A counsellor can check the renewal rules/)).toBeVisible();
-  const form = page.getByRole("form", { name: "Counsellor follow-up" });
+  const form = await agreeToCall(page);
   await expect(form.getByLabel("Your name")).toBeVisible();
   await expect(form.getByLabel("Mobile number")).toHaveCount(0);
   await expect(form).toContainText("2164");
   await expect(page.getByText(/9000012164/)).toHaveCount(0);
   await form.getByRole("button", { name: "Not now" }).click();
-  await expect(form).toHaveCount(0);
+  await expect(callCard(page)).toHaveCount(0);
 });
 
 test("typing the update action reopens the specific question after a decline", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 760 });
   await page.goto("/?mode=widget");
-  const form = page.getByRole("form", { name: "Counsellor follow-up" });
   await say(page, "Can I taste the hostel food?");
-  await form.getByRole("button", { name: "Not now" }).click();
-  await expect(form).toHaveCount(0);
+  await callCard(page).getByRole("button", { name: "Not now" }).click();
+  await expect(callCard(page)).toHaveCount(0);
   await say(page, "Get a counsellor update");
-  await expect(form).toContainText("Get a counsellor update");
-  await expect(form.getByRole("textbox")).toHaveCount(1);
+  const form = page.getByRole("form", { name: "Check before you send" });
+  await expect(form).toContainText("Can I taste the hostel food?");
+  await expect(form.getByRole("textbox")).toHaveCount(2);
   await expect(page.getByText(/A counsellor will call you/)).toHaveCount(0);
 });
 
 test("consented university question reaches the staff queue and is resolved", async ({ page }) => {
   await page.goto("/?mode=widget");
   await say(page, "What documents should I bring for a campus visit?");
-  const form = page.getByRole("form", { name: "Counsellor follow-up" });
+  const form = await agreeToCall(page);
   await form.getByLabel("Your name").fill("Asha Verma");
-  await expect(form.getByLabel("Mobile number")).toHaveCount(0);
-  await form.getByRole("button", {name: /Continue/}).click();
   await form.getByLabel("Mobile number").fill("9000012378");
   const submission = page.waitForRequest(req => req.method() === "POST" && req.url().endsWith("/agent/stream")
     && req.postDataJSON().counsellor_update?.consent === true);
-  await form.getByRole("button", { name: "Request a call" }).click();
+  await form.getByRole("button", { name: "Confirm request" }).click();
   await expect(page.getByText(/A counsellor will call you/).first()).toBeVisible();
   // Repeat the exact submission after the first write, as if the receipt had been lost.
   const sent = await submission;
@@ -397,7 +409,8 @@ test("consented university question reaches the staff queue and is resolved", as
   expect(new URL(sent.url()).origin).toBe(api);
   const retry = await page.request.post(sent.url(), { data: sent.postDataJSON(), maxRedirects: 0 });
   expect(retry.ok()).toBeTruthy();
-  expect(await retry.text()).toContain("No additional call was requested");
+  // The same receipt comes back, and the staff list below holds one request.
+  expect(await retry.text()).toMatch(/A counsellor will call you on the number ending in \*\*2378\*\*/);
   await page.evaluate(key => sessionStorage.setItem("university_ai_admin_key", key), process.env.SRU_RELEASE_TEST_KEY!);
   await page.goto("/?tab=follow-ups#sru-ops-9f4a7c2e");
   const panel = page.getByRole("region", { name: "Counsellor follow-ups" });
@@ -407,8 +420,12 @@ test("consented university question reaches the staff queue and is resolved", as
   const counts = panel.getByRole("row").filter({ hasText: "Campus visits" });
   await expect(counts.locator("td").nth(1)).toHaveText(/[1-9]/);
   await expect(counts.locator("td").nth(2)).toHaveText(/[1-9]/);
-  await task.getByLabel("Counsellor name").fill("Neha");
   const click = (name: string) => task.getByRole("button", { name, exact: true }).click();
+  await task.getByLabel("Counsellor name").fill("Neha");
+  await click("Assign");
+  await expect(panel.getByText("Enter your name first. It is saved with each change.")).toBeVisible();
+  await expect(task.getByText("Unassigned")).toBeVisible();           // nothing changes without a staff name
+  await panel.getByLabel("Your name").fill("Ravi");
   await click("Assign");
   await click("Await university");
   await expect(task.getByText("Awaiting university")).toBeVisible();
@@ -419,9 +436,9 @@ test("consented university question reaches the staff queue and is resolved", as
   await expect(panel.getByText("Request resolved.")).toBeVisible();
   await panel.getByLabel("Request status").selectOption("resolved");
   const closed = panel.getByRole("article").filter({ hasText: "Ending in 2378" });
-  await closed.getByText("Activity (IST)").click();
-  await expect(closed).toContainText("University replied");
-  await expect(closed).toContainText("Student reached");
+  await closed.getByText("History, notes and topic").click();
+  await expect(closed).toContainText("University replied · by Ravi");
+  await expect(closed).toContainText("Student reached · by Ravi");
 });
 
 test("CSE placements shows packages and offers before the recruiter follow-up", async ({ page }) => {
@@ -432,7 +449,7 @@ test("CSE placements shows packages and offers before the recruiter follow-up", 
     "₹51 LPA", "₹49.30 LPA", "Engineering average", "₹8–8.5 LPA"]) {
     await expect(page.getByText(text, { exact: false }).last()).toBeVisible();
   }
-  await expect(page.getByRole("form", { name: "Counsellor follow-up" })).toHaveCount(0);
+  await expect(callCard(page)).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Student details" })).toHaveCount(0);
   await tap(page, /^Branch recruiters$/);
   await expect(page.getByText(/BNP Paribas/).last()).toBeVisible();
@@ -450,10 +467,11 @@ test("branch details, academic counts and recruiter choices on a narrow widget",
   await say(page, "full placement");
   await expect(page.getByText(/48 students/).first()).toBeVisible();
   await expect(page.getByText(/Hyundai Mobis/).first()).toBeVisible();
-  await expect(page.getByRole("form", { name: "Counsellor follow-up" })).toHaveCount(0);
+  await expect(callCard(page)).toHaveCount(0);
   await tap(page, "All placement streams");
   await expect(page.getByText(/2,530 student entries/).first()).toBeVisible();
   await tap(page, "ECE placements");
+  await tap(page, "Branch recruiters");                  // three suggestions at most: the marks come one step later
   await tap(page, "Student profile by marks");
   await expect(page.getByText("VLSI", { exact: true }).last()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -473,7 +491,7 @@ test("placement overview follows the interview invitation and answers a CSE hiri
   await expect(page.getByText("60+ recruiters", {exact: true}).last()).toBeVisible();
   await expect(page.locator(".placement-guide")).toHaveCount(1);
   await expect(page.getByText(/preferred branch/i)).toHaveCount(0);
-  await expect(page.getByRole("form", {name:"Counsellor follow-up"})).toHaveCount(1);
+  await expect(callCard(page)).toHaveCount(1);
 });
 
 test("a student can leave placement training using only suggested replies", async ({ page }) => {
@@ -549,7 +567,7 @@ test.describe("touchscreen fee estimates", () => {
   }
 });
 
-test("a first-turn price waits for a phone, resumes after declining, then requests the name once", async ({ page }) => {
+test("a first-turn price waits for a phone, resumes after declining, and the name is requested once, later", async ({ page }) => {
   await page.goto("/?mode=widget");
   const phone = page.getByRole("region", {name: "Student details"});
   const intro = page.getByRole("region", {name: "Your name"});
@@ -566,14 +584,20 @@ test("a first-turn price waits for a phone, resumes after declining, then reques
   await expectTuitionOnly(page, "₹1,70,000");
   await expect(page.locator("body")).not.toContainText("₹3,40,000");
   await expect(phone).toHaveCount(0);
+  await expect(intro).toHaveCount(0);                         // the number was just given: no second personal request
+  await say(page, "How much does MBA cost?");
+  await expect(page.locator(".message-bubble-row.assistant").last()).toContainText("Semester 1 tuition");
+  await expect(intro).toHaveCount(0);                         // still quiet: the student said "Not now" earlier
+  await expect(page.getByText(/Outdated estimate/)).toHaveCount(0);        // another course's price changes nothing for CSE
+  await say(page, "What is the annual MBA tuition fee?");
+  await expect(page.locator(".message-bubble-row.assistant").last()).toContainText("Annual tuition");
+  await expect(phone).toHaveCount(0);
   await expect(intro).toBeVisible();
   await intro.getByLabel("Your name").fill("Asha");
   await intro.getByRole("button", {name: "Save name"}).click();
   await expect(page.getByText(/Nice to meet you, Asha/)).toBeVisible();
-  await say(page, "How much does MBA cost?");
-  await expect(page.locator(".message-bubble-row.assistant").last()).toContainText("Semester 1 tuition");
-  await say(page, "What is the annual MBA tuition fee?");
-  await expect(page.locator(".message-bubble-row.assistant").last()).toContainText("Annual tuition");
+  await say(page, "Where is SRU located?");
+  await expect(page.locator(".message-bubble-row.assistant").last()).toContainText("Hasanparthy");
   await expect(phone).toHaveCount(0);
   await expect(intro).toHaveCount(0);
 });
@@ -582,14 +606,19 @@ test("a held estimate survives a reload, a skipped mobile form and a topic chang
   await page.goto("/?mode=widget");
   await say(page, "Calculate my B.Tech CSE scholarship. I completed Telangana Intermediate (TSBIE) with 960/1000 in MPC.");
   const gate = page.getByRole("region", {name: "Student details"});
+  // Everything but the admission route was in that sentence, so only the route is asked, before any number.
+  await expect(page.getByText("960 out of 1,000")).toBeVisible();
+  await expect(gate).toHaveCount(0);
+  await tap(page, /Not decided yet/);
   await expect(gate.getByRole("button", {name: "View My Scholarship"})).toBeVisible();
   await page.reload();
   await gate.getByRole("button", {name: "Not now"}).click();
   const resume = page.getByRole("button", {name: /Continue my fee estimate/});
   await expect(resume.first()).toBeVisible();
   await say(page, "Tell me about placements at SRU");
-  await expect(page.getByRole("region", {name: "Your name"})).toBeVisible();
-  await page.getByRole("region", {name: "Your name"}).getByRole("button", {name: "Not now"}).click();
+  await expect(page.locator(".placement-guide")).toBeVisible();
+  await expect(page.getByRole("region", {name: "Your name"})).toHaveCount(0);     // no second request right after a "Not now"
+  await expect(gate).toHaveCount(0);
   await resume.first().click();
   await expect(page.locator("body")).not.toContainText("₹2,38,000");
   await gate.getByLabel("Mobile number").fill("9000012358");

@@ -45,12 +45,22 @@ function confirmedFee(message: FeeMessage) {
   return message.cards?.find((c: any) => FEE_CARD_TYPES.has(c?.type) && !c.data?.scenario);
 }
 
-/** Hypothetical estimates stay visible without replacing the original. */
+/** One person's fees for one course. Asking the price of another course does not make this one outdated. */
+function courseKey(card: any): string | null {
+  const course = card.data?.program || card.data?.course;
+  return course ? `${card.data?.applicant || "self"}|${course}` : null;
+}
+
+/** Each applicant's latest fee message, and also their latest one for every course ("self|MBA").
+ *  Hypothetical estimates stay visible without replacing the original. */
 export function latestFeesByApplicant(messages: FeeMessage[]) {
   const latest = new Map<string, FeeMessage>();
   for (const message of messages) {
     const card = confirmedFee(message);
-    if (card) latest.set(card.data?.applicant || "self", message);
+    if (!card) continue;
+    latest.set(card.data?.applicant || "self", message);
+    const course = courseKey(card);
+    if (course) latest.set(course, message);
   }
   return latest;
 }
@@ -58,7 +68,7 @@ export function latestFeesByApplicant(messages: FeeMessage[]) {
 export function outdatedForApplicant(message: FeeMessage, latest: Map<string, FeeMessage>): boolean {
   const card = confirmedFee(message);
   if (!card) return false;
-  const current = latest.get(card.data?.applicant || "self");
+  const current = latest.get(courseKey(card) ?? (card.data?.applicant || "self"));
   return isFeeOutdated(message, current?.id ?? null, feeSnapshotOf(current));
 }
 

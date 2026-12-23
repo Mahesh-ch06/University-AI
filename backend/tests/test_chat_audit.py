@@ -81,9 +81,9 @@ async def test_raw_score_below_minimum_after_selecting_board(chat):
 @pytest.mark.parametrize("question,must,avoid", [
     ("Do the university buses come to Karimnagar or Siddipet?", ("Karimnagar", "unconfirmed"), "highway"),
     ("Does SRU offer B.Tech CSE in Telugu medium?", ("English", "exams"), "specialisations"),
-    ("Can I pay semester fees in USD or cryptocurrency?", ("Indian rupees", "We’re awaiting confirmation from SR University"), "₹"),
+    ("Can I pay semester fees in USD or cryptocurrency?", ("Indian rupees", "SR University hasn’t confirmed"), "₹"),
     ("How much is the four year fee for lateral entry?", ("6 semesters", "3 years"), "₹"),
-    ("What if an IEP student cannot go to the US?", ("We’re awaiting confirmation from SR University", "credits", "semesters"), "automatically"),
+    ("What if an IEP student cannot go to the US?", ("SR University hasn’t confirmed", "credits", "semesters"), "automatically"),
     ("Which university awards the degree after 2+2?", ("awarding institution", "agreement"), "guaranteed"),
 ])
 async def test_specific_question_beats_earlier_fee_topic(chat, question, must, avoid):
@@ -92,7 +92,7 @@ async def test_specific_question_beats_earlier_fee_topic(chat, question, must, a
     calls = chat.model.calls
     result = await chat(question)
     assert all(s in result["answer"] for s in must) and avoid not in result["answer"]
-    missing = must[0] in {"Karimnagar", "Indian rupees", "We’re awaiting confirmation from SR University", "awarding institution"}
+    missing = must[0] in {"Karimnagar", "Indian rupees", "SR University hasn’t confirmed", "awarding institution"}
     assert [c["type"] for c in result["cards"]] == (["counsellor_update"] if missing else [])
     assert result["sources"]
     for source in result["sources"]:
@@ -151,7 +151,7 @@ async def test_iep_certificate_follow_up_is_not_a_promise(chat):
     q = "After 2+2 which university will issue the certificate?"
     first = await chat(q)
     again = await chat(q)
-    assert "We’re awaiting confirmation from SR University" in first["answer"] and "sample certificate" in again["answer"]
+    assert "SR University hasn’t confirmed" in first["answer"] and "sample certificate" in again["answer"]
     assert first["answer"] != again["answer"]
 
 

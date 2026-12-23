@@ -1,5 +1,7 @@
 # Admin Dashboard
 
+See the [admissions dashboard, filters and data controls](118-admissions-crm.md).
+
 ## Documents
 - Upload
 - Validate

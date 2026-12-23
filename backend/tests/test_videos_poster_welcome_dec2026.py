@@ -315,3 +315,12 @@ def test_the_welcome_back_panel_counts_as_the_greeting():
     ctx, profile = _run_db(body())
     assert ctx.has_resumable_conversation and ctx.offer_choice
     assert agent._returning(profile) is None
+
+
+def test_weighing_up_two_courses_gets_no_video():
+    from app.services import video_service
+    for question in ("I am comparing B.Tech CSE and AI & ML", "Which is better, CSE or ECE?",
+                     "difference between CSE and data science", "I am confused between CSE and AI"):
+        assert video_service.topic_videos(question) == (None, []), question
+    assert video_service.topic_videos("Tell me about B.Tech CSE")[1]        # the owner's course videos stay
+    assert video_service.topic_videos("Why is SRU better? Show me placements")[0] == "Placements & Careers"

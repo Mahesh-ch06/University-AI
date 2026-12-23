@@ -1,12 +1,6 @@
 import assert from "node:assert/strict";
-import {
-  FOLLOWUP_COOLDOWN_TURNS,
-  clearFollowupCooldown,
-  decrementFollowupCooldown,
-  getFollowupCooldownRemaining,
-  isFollowupSuppressed,
-  startFollowupCooldown,
-} from "../src/utils/followupCooldown.ts";
+import { forgetDismissedOffer, isOfferDismissed, rememberDismissedOffer } from "../src/utils/dismissedOffer.ts";
+import { clearPendingSend, keepPendingSend, PENDING_SEND_MS, unansweredSend } from "../src/utils/pendingSend.ts";
 import { stripObsoleteFormPrompt } from "../src/utils/stripFormPrompt.ts";
 
 function makeStore() {
@@ -24,29 +18,34 @@ function check(cond, msg) {
   passed++;
 }
 
-// 1. Cooldown lifecycle: 5 turns decrement -> expires after 5 turns
+// 1. "Not now" hides that offer in this tab. When a call may be offered again is the server's decision
+// (backend/tests/test_callback_offers.py): the page never hides an offer the reply above it talks about.
 const store = makeStore();
-check(getFollowupCooldownRemaining(store) === 0, "fresh store starts at 0 cooldown");
-check(!isFollowupSuppressed("offer-1", false, store), "fresh store does not suppress offer");
+check(!isOfferDismissed("offer-1", store), "a new offer is shown");
+rememberDismissedOffer("offer-1", store);
+check(isOfferDismissed("offer-1", store), "a declined offer stays away");
+check(!isOfferDismissed("offer-2", store), "another offer is not hidden by it");
+forgetDismissedOffer(store);
+check(!isOfferDismissed("offer-1", store), "a new chat starts clean");
 
-startFollowupCooldown(FOLLOWUP_COOLDOWN_TURNS, store);
-check(getFollowupCooldownRemaining(store) === 5, "cooldown starts at 5 turns");
-check(isFollowupSuppressed("offer-2", false, store), "non-callback offer suppressed during cooldown");
-check(!isFollowupSuppressed("offer-2", true, store), "explicit callback_only offer bypasses cooldown");
-
-for (let expected = 4; expected >= 1; expected--) {
-  const rem = decrementFollowupCooldown(store);
-  check(rem === expected, `cooldown decrements to ${expected}`);
-  check(isFollowupSuppressed(`offer-turn-${expected}`, false, store), `still suppressed at ${expected}`);
-}
-check(decrementFollowupCooldown(store) === 0, "5th turn expires cooldown to 0");
-check(!isFollowupSuppressed("offer-after", false, store), "offer allowed again after 5 turns");
-
-// 2. Clear cooldown on new session / restore
-startFollowupCooldown(5, store);
-clearFollowupCooldown(store);
-check(getFollowupCooldownRemaining(store) === 0, "clearFollowupCooldown resets counter");
-check(!isFollowupSuppressed("offer-after-reset", false, store), "offer allowed immediately after reset");
+// 2. A message that was never answered is offered again after a reload, with the same key, and only then
+const now = Date.parse("2026-12-23T10:00:00Z");
+const at = (minutes) => new Date(now + minutes * 60_000).toISOString();
+const send = { key: "key-1", text: "Where is SRU?", source: "typed", session: "s1", at: now };
+const hello = { role: "assistant", content: "Hi!", created_at: at(-9) };
+keepPendingSend(send, store);
+check(unansweredSend([hello], "s1", store, now)?.key === "key-1", "the lost message comes back with its own key");
+check(unansweredSend([hello], "s2", store, now) === null, "never in another chat");
+check(unansweredSend([hello], "s1", store, now + PENDING_SEND_MS + 1) === null, "not after the server forgot it");
+const asked = { role: "user", content: "Where is SRU?", created_at: at(0) };
+const reply = { role: "assistant", content: "In Warangal.", created_at: at(0) };
+check(unansweredSend([hello, asked, reply], "s1", store, now) === null, "the server finished it: nothing to retry");
+check(unansweredSend([hello, { ...asked, created_at: at(-30) }, reply], "s1", store, now)?.key === "key-1",
+  "the same words asked earlier are not this message");
+clearPendingSend(store, "key-2");
+check(unansweredSend([hello], "s1", store, now)?.key === "key-1", "an older reply does not clear a newer message");
+clearPendingSend(store, "key-1");
+check(unansweredSend([hello], "s1", store, now) === null, "an answered message is forgotten");
 
 // 3. Stale form prompt stripping preserves useful university info
 const fallback = "No problem — feel free to keep asking.";

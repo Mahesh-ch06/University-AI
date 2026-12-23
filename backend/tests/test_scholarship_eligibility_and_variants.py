@@ -90,14 +90,25 @@ def test_scholarship_below_50_first_year_marks_rejected():
     assert res["state"]["waiting_for"] is None
 
 
+PRAISE = ("excellent", "outstanding", "great", "impressive", "well done", "congrat", "amazing", "strong", "good")
+
+
+@pytest.mark.parametrize("score", [94.5, 85.0, 74.0, 58.0, 41.0])
+def test_marks_are_repeated_without_praise_at_every_level(score):
+    """docs/116: praise for high marks only made its absence noticeable for everyone else."""
+    for i in range(3):
+        text = fee_intake.get_marks_acknowledgment(f"{score:g}%", score, variant_idx=i)
+        assert f"**{score:g}%**" in text and not any(word in text.lower() for word in PRAISE)
+
+
 def test_outstanding_marks_acknowledgment_variants():
-    """Scores >= 90% receive outstanding acknowledgment variants praising the score without assuming eligibility."""
+    """Scores >= 90% are repeated back like any other score, without assuming eligibility."""
     v0 = fee_intake.get_marks_acknowledgment("**94.5%**", 94.5, variant_idx=0)
     v1 = fee_intake.get_marks_acknowledgment("**94.5%**", 94.5, variant_idx=1)
     v2 = fee_intake.get_marks_acknowledgment("**94.5%**", 94.5, variant_idx=2)
 
-    assert "Excellent" in v0 and "94.5%" in v0
-    # The compliment is about the marks; admission eligibility is stated separately per programme
+    assert "**94.5%**" in v0
+    # Only the marks are acknowledged; admission eligibility is stated separately per programme
     assert "eligible" not in v0.lower()
     assert all("scholarship" not in v.lower() and "waiver" not in v.lower() for v in (v0, v1, v2))
     assert v0 != v1 or v1 != v2

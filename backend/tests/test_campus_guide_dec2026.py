@@ -1,4 +1,5 @@
 """Source selection, applicant isolation, strict fee access and the public guide payload."""
+import re
 import uuid
 
 import pytest
@@ -67,12 +68,14 @@ async def test_generated_followups_keep_categories_separate_and_take_the_student
 
 @pytest.mark.asyncio
 async def test_mixed_questions_always_keep_amounts_private(monkeypatch):
-    from app.sru_agent import config
+    """Fee amounts are private. The internship stipends on the recruiters card are public (docs/116, GATE-06)."""
+    from app.sru_agent import config, details_forms
     monkeypatch.setattr(config, "FEE_CONTACT_POLICY", "strict")
     for message in ("hostel facilities and fees", "top recruiters and tuition fees"):
         events = [e async for e in agent.run_agent(message, uuid.uuid4().hex, "gate", client=Recorder(),
                                                    source="typed", require_contact_details=True)]
-        assert "₹" not in str(events)
+        assert not details_forms.priced_payload(events)
+        assert set(re.findall(r"₹[^'\"]*", str(events))) <= {"₹1.25L / month", "₹1.10L / month", "₹0.80L / month"}
         assert {"campus_guide", "contact_details_form"} <= {c["type"] for c in events[-1]["cards"]}
 
 
