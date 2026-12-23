@@ -2515,6 +2515,8 @@ def _structured_turn(source, rewritten: bool, conv_state: dict, message: str, st
         fee_journey.SCHOLARSHIP_CHIP.casefold(), fee_journey.ELIGIBILITY_CHIP.casefold(),
     }:
         return "fee_control"
+    if fee_journey.asks_for_result(message, conv_state.get(fee_journey.KEY)):
+        return "fee_control"
     answered = _answers_open_step(message, conv_state)
     if answered:
         return f"answer:{answered}"
@@ -2694,14 +2696,16 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                     update = await counsellor_updates.offer_for(
                         ev, wanted or question, session_id, conv, unresolved=_TURN_GAP.get() or bool(wanted), requested=bool(wanted))
                 ev["_choices"] = bool(ev.get("_chips_options"))
-                ev = await _checked_chips(ev, question, session_id, conv)
+                ev = await _checked_chips(ev, question, session_id, conv, call_offered=bool(update))
                 if update:
                     if not direct:
                         ev["cards"] = [*ev.get("cards", []), update]
                         yield {"type": "card", "card": update}
                     # The form itself is the next step. Do not compete with the name or state prompt.
+                    about = suggestion_policy.subject_words(question)
                     ev["suggestions"] = [c for c in ev.get("suggestions", [])
-                                         if not re.search(r"counsell?or|callback|call me", c, re.I)]
+                                         if not re.search(r"counsell?or|callback|call me", c, re.I)
+                                         and (ev["_choices"] or c == fee_journey.RESUME or suggestion_policy.subject_words(c) & about)]
                 if fee_lock["active"] and not failed:
                     # The one optional name question, on its own line under an answer that is already complete.
                     invitation = await interaction.settle(
@@ -3124,7 +3128,7 @@ async def _home_state_turn(submission: dict, message: str, session_id: str, conv
         yield ev
 
 
-async def _checked_chips(done: dict, message: str, session_id: str, conversation_id) -> dict:
+async def _checked_chips(done: dict, message: str, session_id: str, conversation_id, *, call_offered: bool = False) -> dict:
     raw, options = done.pop("_chips_raw", None), done.pop("_chips_options", False)
     if raw is None or list(raw) == list(_BUSY_CHIPS):
         return done              # the busy reply's buttons are the student's way forward while the model is down
@@ -3136,6 +3140,10 @@ async def _checked_chips(done: dict, message: str, session_id: str, conversation
                 (done.get("answer") or "").rstrip().endswith(placements.BRANCH_QUESTION)):
             raw = placements.branch_options(state.get("active_level"))[:4 - len(resume)] + resume
             options = True
+        if not options or call_offered:
+            done["answer"] = suggestion_policy.without_unearned_question(
+                str(done.get("answer") or ""), message, call_offered=call_offered,
+                admissions_open=suggestion_policy.admissions_step_open(state))
         picked = suggestion_policy.select(
             [c for c in raw if c != fee_journey.RESUME], message=message, answer=str(done.get("answer") or ""),
             options=options, shown_before=state.get("chips_shown") or (),
@@ -3339,6 +3347,10 @@ async def _run_turn(
                                      answers_step=bool(_answers_open_step(message, conv_state)))
         if full or isinstance(going_back, str):
             message = full or going_back
+            if lock is not None:
+                lock["meaning"] = message
+        elif source == "typed" and (tile := app_settings.typed_tile(message)):
+            message, source = tile, "button"
             if lock is not None:
                 lock["meaning"] = message
 
@@ -6492,6 +6504,7 @@ async def _run_turn(
                     tone_note=_TONE_NOTE.get() or None,
                     understanding_note=understanding_note, planned_asks=bool(plan and plan.asks),
                     focused=bool(overview or issue or repeated or (plan and plan.strategy in ("conversation", "unknown"))),
+                    restate=turn.restate,
                 ),  # the plan / several questions / target capture / subtle hints / reply context / tone
                 focus_program=_focus_prog_name,
                 exemplar_block=exemplar_block or None,

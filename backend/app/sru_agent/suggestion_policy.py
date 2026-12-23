@@ -151,6 +151,25 @@ def _closing_question(answer: str) -> str:
     return next((s for s in reversed(sentences) if s.rstrip().endswith("?")), "")
 
 
+_OFFERS = re.compile(r"(?:would you like|do you want|want to|shall i|should i|can i|may i|are you interested|interested in)\b", re.I)
+
+
+def without_unearned_question(answer: str, message: str, *, call_offered: bool = False, admissions_open: bool = False) -> str:
+    """The answer without a closing question that leads away from what was asked: "Would you like to explore the
+    programmes?" under a question about laptops, or any question beside a call offer, which is the next step itself."""
+    from .fee_access import says_something
+    question = _closing_question(answer)
+    at = str(answer or "").rfind(question) if question else -1       # -1 also when the question itself carries bold words
+    if at <= 0 or not says_something(answer[:at]):
+        return answer
+    if not call_offered:
+        asked = subject_words(message) | subject_words(answer[:at])
+        about_joining = asked & _PITCHES or admissions_open or admissions_now(message)
+        if not _OFFERS.match(question) or about_joining or not subject_words(question) & _PITCHES:
+            return answer
+    return answer[:at].rstrip()
+
+
 def options_from_question(answer: str) -> list[str]:
     """The choices the answer's closing question offers ("...: programmes, campus life or placements?"), as chips.
     Only short noun phrases (2+ of them); a question without listed choices gives none."""
@@ -474,3 +493,6 @@ def vary_browsing(chips: list[str], *, message: str, state: dict, options: bool,
     turn = {"topic": topic, "scope": scope, "shown": [_norm(c) for c in result],
             "tap": current if known or menu else None}
     return result, [*all_trail[-3:], turn]
+
+
+_PITCHES = subject_words("programmes programs courses eligibility fees scholarships placements admission admissions application visit")

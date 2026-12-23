@@ -64,7 +64,8 @@ _SHAPE_TEXT = {
 }
 _END_TEXT = {
     "none": "end when the answer is complete; no closing question or offer",
-    "question": "end with ONE short question about this topic only",
+    "question": "end with ONE short question only if it goes further into exactly this point, not into another part of the "
+                "subject or something already told; otherwise just end",
     "next_step": "end with ONE next step for joining (apply link or eligibility check)",
 }
 _WHO_TEXT = {

@@ -468,6 +468,7 @@ def _reply_brief(
     understanding_note: str | None = None,
     planned_asks: bool = False,
     focused: bool = False,
+    restate: bool = False,
 ) -> str | None:
     """Build prompt notes: the understanding plan (docs/90) first, then unasked-fee protection, target capture,
     comparison, compound queries, hints, reply context and the tone note (conduct.FRUSTRATED_NOTE)."""
@@ -478,7 +479,7 @@ def _reply_brief(
     ask_fee = bool(tools._EXPLICIT_FEE_ASK.search(understood(message or "")))   # "హాస్టల్ ఫీజు ఎంత" asks a fee
     no_fee_rule = (
         None
-        if (ask_fee or target_capture_brief or comp_brief)
+        if (ask_fee or target_capture_brief or comp_brief or restate)   # said again: the amounts are the answer's own
         else (
             "NO UNASKED FEE DISCLOSURE (MANDATORY): Omit fee amounts, including those in history."
         )

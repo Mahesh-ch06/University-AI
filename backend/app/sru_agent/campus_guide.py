@@ -251,8 +251,11 @@ def guide_summary(guide: Guide, message: str) -> str:
         parts = detail.split(", ")
         matched = [p for p in parts if any(w in p.casefold() and w in message.casefold()
                                           for w in ("hot water", "laundry", "purified", "atm"))]
-        if matched:
-            detail = ". ".join(p[:1].upper() + p[1:].rstrip(".") for p in matched) + "."
+        if matched:   # one or two of them were asked about: a sentence, not a label from the list
+            named = [re.sub(r"^and\s+", "", p).rstrip(".") for p in matched]
+            named = [("an " if n.startswith("in-house") else "a " if n.startswith("Hot water supply") else "")
+                     + (n[0].lower() + n[1:] if n[1:2].islower() else n) for n in named]
+            return "SRU hostels have " + " and ".join(f"**{n}**" for n in named) + "."
     return f"**{title}**\n\n{detail}"
 
 

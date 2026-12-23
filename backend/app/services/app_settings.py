@@ -411,6 +411,16 @@ def _get_redis():
         return None
 
 
+def typed_tile(message: str) -> str | None:
+    """The message of the Quick Start tile whose whole name the student typed: "Explore Campus" does what a tap on it
+    does. A one-word name is left alone, because in a conversation it can mean something else."""
+    plain = lambda text: re.sub(r"[^\w&]+", " ", text or "").strip().casefold()
+    typed = plain(message)
+    if " " not in typed:
+        return None
+    return next((t["prompt"] for t in get("welcome_tiles") or [] if t.get("enabled", True) and plain(t.get("title")) == typed), None)
+
+
 def get(name: str) -> Any:
     """The current value of one setting (from the cache; never raises)."""
     return _cache.get(name, ChatSettings.model_fields[name].get_default(call_default_factory=True))

@@ -182,7 +182,7 @@ html[data-layout="page"] body {
   gap: 8px;
   padding: 10px 10px 0;
   font-size: 11.5px;
-  color: var(--o-faint, #8b8c97);
+  color: var(--o-muted, #5d5e6c);
 }
 
 .sru-page-credit-logo {
@@ -379,7 +379,7 @@ html[data-layout="page"][data-surface="widget"] .sru-widget-body .message-bubble
 }
 
 .sru-page-composer:focus-within {
-  border-color: var(--o-action-light, #8dbbf0);
+  border-color: #1c6dd0;   /* a clear edge for keyboard users (5:1) */
   box-shadow: 0 0 0 3px rgba(41, 125, 229, 0.12), 0 6px 20px rgba(15, 15, 17, 0.06);
 }
 

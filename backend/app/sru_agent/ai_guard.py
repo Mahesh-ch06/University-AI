@@ -65,13 +65,20 @@ def passage_is_suspicious(text: str) -> bool:
 
 
 def screen_passages(passages: list[dict], where: str = "knowledge") -> list[dict]:
-    """Drop passages that carry instructions for the model. Logs the title only, never the content."""
+    """Drop passages that carry instructions for the model, and the sentences that repeat an expired fact. Every search
+    result passes here on its way to the model. Logs the title only, never the content."""
+    from . import fact_service
     kept = []
     for p in passages or []:
         if passage_is_suspicious(p.get("text", "")):
             log.warning("ai_guard: dropped a %s passage with embedded instructions (title=%r)",
                         where, str(p.get("title", ""))[:80])
             continue
+        current = fact_service.without_expired(p.get("text", ""))
+        if current != p.get("text", ""):
+            if not current:
+                continue
+            p = {**p, "text": current}
         kept.append(p)
     return kept
 

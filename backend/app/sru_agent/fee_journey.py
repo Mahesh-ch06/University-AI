@@ -688,6 +688,20 @@ _SCHOLARSHIP_DETAILS_Q = re.compile(
 _ADDITIONAL_Q = re.compile(r"\b(?:check\s+)?additional\s+(?:eligibility|concessions?|discounts?)\b", re.IGNORECASE)
 
 
+_RESULT_WORDS = frozenset(
+    "open view show see get give send display prepare me my i the a an of to for it this that its please can could you now again "
+    "ok okay and then want need would like have full complete whole entire detailed total final fee fees breakdown break up down "
+    "details chart summary estimate payment schedule plan semester wise".split())
+
+
+def asks_for_result(message: str, state: dict | None) -> bool:
+    """"Open the complete fee breakdown", typed while the student's estimate is open: the whole message asks for a view of
+    that estimate, so it does what the button does. Any other word ("hostel", a course, "why") makes it a question."""
+    words = re.findall(r"[^\W_]+", (message or "").casefold())
+    return bool(state and state.get("program") and state.get("active") and words and set(words) <= _RESULT_WORDS
+                and (_BREAKDOWN_Q.search(message) or _SCHEDULE_Q.search(message)))
+
+
 def stage_card(data: dict, stage: int) -> dict:
     """The card for one stage. Every stage carries the whole snapshot (the same numbers), plus `stage`."""
     return {"type": STAGE_CARD.get(stage, "fee_tuition"), "data": {**data, "stage": stage}}
@@ -985,6 +999,8 @@ def _decide(message: str, state: dict | None, profile: dict, ctx: dict) -> dict 
         wants_final = True          # "yes" to "shall I prepare your complete fee chart?"
     if wants_final:
         if active and st.get("guided_summary") and st.get("awaiting") and not st.get("final_shown"):
+            if _BREAKDOWN_Q.search(msg):
+                st["chart_wanted"] = True       # asked for early: it opens by itself after the last detail
             return next_step(st, profile, "Let’s finish your estimate with the remaining details.", seed)
         if active and st.get("awaiting") == "concession":
             st["concession_decided"] = True     # "show my final fee" instead of picking a category
