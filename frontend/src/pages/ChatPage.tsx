@@ -3,7 +3,7 @@ import { useChatScroll } from "../hooks/useChatScroll";
 import { ChatAdStrip } from "../components/CampusCards";
 import { UNIVERSITY_CONFIG } from "../config/university";
 import MessageBubble from "../components/MessageBubble";
-import ChatLeadForm from "../components/ChatLeadForm";
+import ChatLeadForm, { type TypedContact } from "../components/ChatLeadForm";
 import WelcomeBackPanel, { type WelcomeBackStatus } from "../components/WelcomeBackPanel";
 import { describeGap } from "../utils/timeAgo";
 import {
@@ -406,10 +406,12 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     }
   };
 
+  const [typedContact, setTypedContact] = useState<TypedContact>();   // on this page only, never stored
+  if (!showInlineLeadForm && typedContact) setTypedContact(undefined);
   const contactPrompt = showInlineLeadForm ? (
     <ChatLeadForm key={leadFormReason || "contact"} onComplete={handleLeadFormComplete} pendingQuestion={pendingQuestion}
       mode={leadFormReason === "introduction" ? "name" : "contact"} prompt={namePrompt}
-      reason={leadFormReason} onSkip={handleLeadFormSkip} busy={isLoading} />
+      reason={leadFormReason} onSkip={handleLeadFormSkip} busy={isLoading} typed={typedContact} onTyped={setTypedContact} />
   ) : phoneSaved ? (
     <div className="chat-lead-form" role="status">Mobile number saved.</div>
   ) : null;
@@ -852,7 +854,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     : connStatus === "setting_up"
       ? { text: "Setting up...", type: "setting_up" }
       : error
-        ? { text: "Setting up...", type: "setting_up" }
+        ? { text: t("chat.failed"), type: "setting_up" }
         : { text: "Connected", type: "connected" };
   // While a returning student chooses, the welcome-back panel is the greeting (no second, generic welcome
   // above it pushing the choice below the fold).
@@ -1324,6 +1326,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
         }
         const refused = (err as { code?: string }).code === "message_action";
         if (refused || (action.editOf && action.restoreOnRefusal)) {
+          clearPendingSend(safeSession, turnKey);
           resetScroll();
           // the server refused the reply / edit, or the edited answer failed before it was saved: either way the
           // server kept the original turn (Dec 2026 audit, finding 7), so the chat shows it again as it was

@@ -70,9 +70,25 @@ for (const width of [320, 360, 375, 390, 430]) {
       await page.getByRole("textbox", { name: "Ask SRU Buddy" }).fill("What is the B.Tech fee?");
       await page.getByRole("textbox", { name: "Ask SRU Buddy" }).press("Enter");
       await expect(page.getByRole("heading", { name: "Mobile number" }).first()).toBeVisible();
-      await expect(page.getByRole("textbox", { name: "Ask SRU Buddy" })).toHaveAttribute("placeholder", "Add your number above, or tap Not now");
+      await expect(page.getByRole("textbox", { name: "Ask SRU Buddy" })).toHaveAttribute("placeholder", "Or ask me anything…");
       expect(await layoutProblems(page)).toEqual([]);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/lead-form-${name}.png` });
     });
   }
 }
+
+test("a field low in a long chat never scrolls the panel around it", async ({ page }) => {
+  await openWidget(page, 360, false);
+  const box = page.getByRole("textbox", { name: "Ask SRU Buddy" });
+  for (let i = 1; i <= 4; i++) {
+    await box.fill("What is the B.Tech fee?");
+    await box.press("Enter");
+    await expect(page.locator(".message-text-bubble.user")).toHaveCount(i);
+    await expect(page.getByLabel("Mobile Number")).toBeVisible();
+  }
+  await page.getByLabel("Mobile Number").fill("123");
+  await page.getByLabel("Mobile Number").press("Enter");
+  await expect(page.getByRole("alert")).toBeVisible();
+  const panel = await page.locator(".sru-widget-container").evaluate(el => [el.scrollTop, el.scrollHeight - el.clientHeight]);
+  expect(panel).toEqual([0, 0]);
+});

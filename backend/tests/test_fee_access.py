@@ -297,3 +297,21 @@ async def test_gate09_a_wrong_number_can_be_corrected_in_the_chat(public_chat):
 
 def test_cards_and_history_are_json_safe():
     assert json.dumps(details_forms.safe_payload({"rows": [{"label": "Labs", "tuition_per_year": 1}]}))
+
+
+async def test_the_open_form_is_still_there_after_a_reload(public_chat):
+    """GATE-05, UX-07: they asked why the number is needed. The form stays, and it also comes back with the page."""
+    chat = Chat()
+    await chat.say("What are the B.Tech CSE fees?")
+    why = await chat.say("Why do you need my number?")
+    assert why.done.get("keep_form") and not why.phone_form and "_open_form" not in why.done
+    last = (await chat.reopened())[-1]
+    assert [c for c in last.cards if c["type"] == "contact_details_form"] == [details_forms.contact_form_card(reason="fee")]
+
+
+async def test_a_question_about_something_else_leaves_no_form_behind(public_chat):
+    chat = Chat()
+    await chat.say("What are the B.Tech CSE fees?")
+    other = await chat.say("When does the library open?")
+    assert not other.done.get("keep_form") and not other.phone_form
+    assert not [c for c in (await chat.reopened())[-1].cards if c["type"] == "contact_details_form"]

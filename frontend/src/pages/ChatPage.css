@@ -1304,6 +1304,9 @@
 
 /* Body / Chat Thread */
 .sru-widget-body {
+  /* Screen-reader labels inside the messages are placed absolutely. Without this they count towards the panel around
+     the chat, and focusing a field low in a long chat scrolled the whole panel, input bar included. */
+  position: relative;
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;

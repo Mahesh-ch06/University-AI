@@ -18,7 +18,12 @@ interface Props {
   onSkip?: () => void;
   /** A reply is on its way: what was typed stays, and nothing is submitted until it has arrived. */
   busy?: boolean;
+  /** What was typed so far. The form is drawn again under each new reply, and must not come back empty. */
+  typed?: TypedContact;
+  onTyped?: (typed: TypedContact) => void;
 }
+
+export interface TypedContact { phone: string; optIn: boolean }
 
 function detectProgramInterest(text?: string | null): string | undefined {
   const existing = readStudentDetails();
@@ -97,7 +102,7 @@ function detectProgramInterest(text?: string | null): string | undefined {
   return undefined;
 }
 
-export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "contact", reason, prompt, onSkip, busy = false }: Props) {
+export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "contact", reason, prompt, onSkip, busy = false, typed, onTyped }: Props) {
   const { t } = useI18n();
   const saving = useRef(false);
   const existing = readStudentDetails();
@@ -108,8 +113,11 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
   const phoneOnly = profilePhone || reason === "fee" || reason === "scholarship";
   const [step, setStep] = useState<1 | 2>(phoneOnly || (mode === "contact" && initialHasName) ? 2 : 1);
   const [name, setName] = useState(initialName);
-  const [phone, setPhone] = useState("");
-  const [optIn, setOptIn] = useState(false);
+  const [phone, setPhone] = useState(() => typed?.phone || "");
+  const [optIn, setOptIn] = useState(() => typed?.optIn || false);
+  useEffect(() => {
+    onTyped?.({ phone, optIn });
+  }, [onTyped, phone, optIn]);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 

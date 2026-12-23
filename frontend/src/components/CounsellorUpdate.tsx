@@ -30,8 +30,8 @@ export type UpdatePayload = {
   };
 };
 
-// What was typed for the open request, kept while the page is open: a request that could not be saved comes back as a
-// new card, and the student must not have to type everything again. Never written to storage.
+// The open request, kept while the page is open: a request that could not be saved comes back as a new card, and the
+// student must not have to open the review or type everything again. Never written to storage.
 let draft = { offer: "", name: "", phone: "" };
 
 /**
@@ -44,19 +44,21 @@ export function CounsellorUpdate({ card, onSelect }: {
 }) {
   const { t } = useI18n();
   const kept = draft.offer === card.offer_id ? draft : null;
+  // A number that was typed here and has been saved since is shown as the saved one.
+  const typedPhone = kept?.phone && !(card.phone_last4 && cleanPhone(kept.phone)?.endsWith(card.phone_last4)) ? kept.phone : "";
   const [dismissed, setDismissed] = useState(() => isOfferDismissed(card.offer_id, safeSession) ? "before" : "");
-  const [reviewing, setReviewing] = useState(Boolean(card.review || card.requested));
+  const [reviewing, setReviewing] = useState(Boolean(card.review || card.requested || kept));
   const [opened, setOpened] = useState(false);
-  const [changeNumber, setChangeNumber] = useState(Boolean(kept?.phone));
+  const [changeNumber, setChangeNumber] = useState(Boolean(typedPhone));
   const [name, setName] = useState(kept?.name || "");
-  const [phone, setPhone] = useState(kept?.phone || "");
+  const [phone, setPhone] = useState(typedPhone);
   const [error, setError] = useState<{ field: "name" | "phone"; text: string } | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const doneRef = useRef<HTMLParagraphElement>(null);
 
   // The student's own tap opened the review, so focus moves with it (never when the card arrives with a reply).
   useEffect(() => {
-    if (opened) formRef.current?.querySelector<HTMLElement>("input, h3")?.focus();
+    if (opened) (formRef.current?.querySelector("input") || formRef.current?.querySelector("h3"))?.focus();
   }, [opened]);
   useEffect(() => {
     if (dismissed === "now") doneRef.current?.focus();
@@ -76,6 +78,12 @@ export function CounsellorUpdate({ card, onSelect }: {
     setError(null);
   };
 
+  function open() {
+    draft = { offer: card.offer_id, name, phone };
+    setReviewing(true);
+    setOpened(true);
+  }
+
   function dismiss() {
     rememberDismissedOffer(card.offer_id, safeSession);
     draft = { offer: "", name: "", phone: "" };
@@ -87,12 +95,12 @@ export function CounsellorUpdate({ card, onSelect }: {
     event.preventDefault();
     if (!onSelect) return;
     const typedName = name.trim();
-    const typedPhone = cleanPhone(phone);
+    const number = cleanPhone(phone);
     if (needName && (typedName.length < 2 || /[0-9<>@]/.test(typedName))) {
       setError({ field: "name", text: "followup.invalidName" });
       return;
     }
-    if (needPhone && !typedPhone) {
+    if (needPhone && !number) {
       setError({ field: "phone", text: "followup.invalidPhone" });
       return;
     }
@@ -100,7 +108,7 @@ export function CounsellorUpdate({ card, onSelect }: {
     // Only this generic message appears in the chat. The details go with the offer they were reviewed for.
     onSelect("Request a counsellor update", { counsellor_update: {
       offer_id: card.offer_id, consent: true, phone_last4: card.phone_last4,
-      ...(needName && { name: typedName }), ...(needPhone && typedPhone && { phone: typedPhone }),
+      ...(needName && { name: typedName }), ...(needPhone && number && { phone: number }),
     } });
   }
 
@@ -114,7 +122,7 @@ export function CounsellorUpdate({ card, onSelect }: {
         <h3 id={title}><PhoneIcon size={17} /><span>{t("followup.ask")}</span></h3>
         {card.question && <p className="buddy-update-question">{card.question}</p>}
         <div className="buddy-update-actions">
-          <button type="button" className="primary" onClick={() => { setReviewing(true); setOpened(true); }}>
+          <button type="button" className="primary" onClick={open}>
             {t("followup.request")}
           </button>
           <button type="button" onClick={dismiss}>{t("followup.dismiss")}</button>
@@ -150,7 +158,7 @@ export function CounsellorUpdate({ card, onSelect }: {
       {needPhone && (
         <label>{t("followup.mobile")}
           <input name="phone" type="tel" inputMode="tel" autoComplete="tel" maxLength={40} placeholder={t("followup.digits")}
-            value={phone} autoFocus={changeNumber && !kept?.phone}
+            value={phone} autoFocus={changeNumber && !typedPhone}
             aria-invalid={error?.field === "phone"} aria-describedby={error?.field === "phone" ? `${title}-phone` : undefined}
             onChange={(e) => edit("phone", e.target.value)}
             onBlur={() => { const number = cleanPhone(phone); if (number && number !== phone) edit("phone", number); }} />
