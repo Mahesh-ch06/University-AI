@@ -60,6 +60,7 @@ _DISHES = (r"\b(coffee|chai|tea|milk|juices?|cool ?drinks?|soft drinks?|ice ?cre
            r"rotis?|chapathi|chapatis?|parott?as?|naan|curd rice|pulao|paneer|chicken|mutton|fish|eggs?|omelett?e?s?|kebabs?)\b")
 _NATIVE_DISHES = {"coffee": r"కాఫీ|कॉफ़?ी", "tea": r"టీ(?=\s|$)|चाय", "chicken": r"చికెన్|चिकन"}
 _CONTEXT = r"\b(?:menu|item|dish)\b"
+_ANY_FOOD = re.compile(r"\b(?:food|meals?|eating)\b", re.I)
 
 _ASPECTS = (
     # the order matters: "till what time" is about closing, "how much" about a price
@@ -275,6 +276,8 @@ def read(message: str, state: dict, history: list, *, source: str | None = "type
             asked = replace(now, venues=("canteen", "mess") if now.diet and now.aspect != "price" else ("canteen",))
         if asked is None and now.meal and now.aspect in ("hours", "open", "close"):
             asked = replace(now, venues=("mess",))           # "What time is lunch?": the one place with meal times
+        if asked is None and unavailable and now.aspect in ("quality", "about") and _ANY_FOOD.search(message):
+            asked = replace(now, venues=("canteen", "mess"))  # "How is the food at SRU?" when the model can't be reached
     if not asked:
         return None
     venues = tuple(v for v in asked.venues if v not in now.excluded)
@@ -454,6 +457,11 @@ def _mess(asked: Asked, unavailable: bool) -> _Part | None:
     if asked.diet and asked.aspect is None and not asked.day:
         return _Part("The hostel mess also serves veg and non-veg meals." if len(asked.venues) > 1 else
                      "Yes. The hostel mess serves both veg and non-veg meals.", (_source(_ACTIVITIES, "Hostel meals"),))
+    if unavailable and asked.aspect in ("quality", "about"):
+        # An opinion is not a missing fact: say what the university says about it, and offer nobody to call.
+        says = " SR University describes the meals as healthy, hygienic and nutritious." if asked.aspect == "quality" else ""
+        return _Part("The hostel mess serves four meals a day, veg and non-veg, in the 4,000-seat dining hall." + says, source,
+                     chips=("Mess timings",))
     if unavailable:
         return _Part("The hostel mess serves four meals a day, veg and non-veg, in the 4,000-seat dining hall. "
                      "SR University hasn’t confirmed that detail.", source, open=True)

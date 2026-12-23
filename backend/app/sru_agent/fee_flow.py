@@ -795,7 +795,7 @@ def process_fee_flow(
             clean_p_name = fees.clean_program_name(matched_prog["key"], specialization=spec, user_text=msg)
 
             reply_text = year_unverified_notice + fee_summary_text(
-                fee_card, f"Sure{name_part}! Here's the fee for **{clean_p_name}** ({sch['short_name']}), {saved_year}:",
+                fee_card, f"Here's the fee for **{clean_p_name}** ({sch['short_name']}), {saved_year}:",
                 "Want me to work out your scholarship from your marks, or add a hostel room?")
 
             follow_up_chips = [
@@ -897,7 +897,7 @@ def process_fee_flow(
             fee_card = build_detailed_fee_card(matched_prog, sch, saved_year, spec, user_text=msg)
             clean_p_name = fees.clean_program_name(matched_prog["key"], specialization=spec, user_text=msg)
             reply_text = fee_summary_text(
-                fee_card, f"Great choice{name_part}! Here's the fee for **{clean_p_name}** ({sch['short_name']}), {saved_year}:",
+                fee_card, f"Here's the fee for **{clean_p_name}** ({sch['short_name']}), {saved_year}:",
                 "Want me to work out your scholarship from your marks, or add a hostel room?")
             return {
                 "text": reply_text,
@@ -1046,7 +1046,7 @@ def process_fee_flow(
             prog_key = saved_prog_key or conv_state.get("active_program") or (profile.get("program_interest") if profile else None)
             if not prog_key:
                 return {
-                    "text": "Sure! Which course or degree are you considering pursuing at SR University?",
+                    "text": "Which course or degree are you considering at SR University?",
                     "cards": [build_school_selection_card()],
                     "suggestions": ["B.Tech Engineering", "MBA", "BBA", "B.Sc Agriculture"],
                     "new_state": {
@@ -1175,7 +1175,7 @@ def process_fee_flow(
         # If user wants to change school / course
         if any(k in low for k in ("change", "another", "different", "other course", "other program")):
             return {
-                "text": f"Sure{', ' + user_name if user_name else ''}! Which school or programme would you like to explore next?",
+                "text": "Which school or programme would you like to explore next?",
                 "cards": [build_school_selection_card()],
                 "suggestions": [s["display_name"] for s in SCHOOLS_DATA],
                 "new_state": {

@@ -437,8 +437,8 @@ def _food_text() -> str:
     """The food overview; the canteen and midnight lines are SRU's update of 22 Dec 2026 (campus_facts)."""
     canteen, late = campus_facts.canteen(), campus_facts.late_night()
     return ("Food at SR University:\n\n"
-            "• **Dining hall:** a 4,000-seat dining hall serving **4 meals a day**, healthy, hygienic and nutritious, "
-            "with vegetarian and non-vegetarian food\n"
+            "• **Dining hall:** a 4,000-seat dining hall serving **4 meals a day**, "
+            "vegetarian and non-vegetarian\n"
             "• **Mess timings:** Breakfast 7:30–8:30 AM · Lunch 12:00–2:00 PM · Snacks 5:00–6:00 PM · Dinner "
             "7:30–8:30 PM\n"
             + (f"• {canteen}\n" if canteen else "")
@@ -507,8 +507,9 @@ def _short(e: dict) -> str:
 _EVALUATIVE = re.compile(r"\b(good|bad|nice|great|ok|okay|fine|quality|tasty|hygien\w*|clean|worth|boring|fun|"
                          r"enjoy\w*|like|best|worst|decent|safe)\b|\bhow\s+(?:is|are|was)\b", re.I)
 _LEADS = {
-    "food": "Students eat well at SRU: the food is healthy, hygienic and nutritious, with plenty of choice.\n\n",
-    "hostel_life": "SRU's hostels are comfortable, safe and lively, a real home away from home.\n\n",
+    "food": "SR University describes its hostel meals as healthy, hygienic and nutritious. Taste is personal, so do try "
+            "the food when you visit the campus.\n\n",
+    "hostel_life": "The hostels have 24-hour security, CCTV and biometric entry.\n\n",
     "campus_life": "That depends on what you enjoy. ",
 }
 
@@ -520,8 +521,6 @@ def answer(key: str, message: str = "", interest: str | None = None) -> Answer:
     if lead and key == "campus_life" and not re.search(r"\bboring\b", message or "", re.I):
         lead = None
     if lead:
-        if key != "campus_life" and re.match(r"\s*(?:is|are|does|do|will|can|was)\b", message or "", re.I):
-            lead = "Yes! " + lead
         ans.text = lead + ans.text
     return ans
 
@@ -628,8 +627,7 @@ def _answer(key: str, message: str = "", interest: str | None = None) -> Answer:
             return Answer(late + "\n\n" + (canteen + "\n\n" if canteen else "") + "Would you like the mess timings?",
                           ["Mess timings", "Hostel life"], [])
         if re.search(r"non-?\s?veg|chicken|egg|biryani|vegetarian|\bveg\b", low):
-            return Answer("Yes. The dining hall serves **vegetarian and non-vegetarian** food, with 4 meals a day "
-                          "(healthy, hygienic and nutritious)." + (f" {canteen}" if canteen else
+            return Answer("Yes. The dining hall serves **vegetarian and non-vegetarian** food, with 4 meals a day." + (f" {canteen}" if canteen else
                           " The cafeteria and kiosks serve snacks.") + "\n\nWould you like "
                           "the mess timings?", ["Mess timings", "Hostel life"], [], ["rpRekBrnGYs"])
         if re.search(r"north\s+indian|south\s+indian|roti|chapati", low):
@@ -654,7 +652,7 @@ def _answer(key: str, message: str = "", interest: str | None = None) -> Answer:
                               "timings?", ["Mess timings", "Talk to a counsellor"], [])
             return Answer(f"I can’t confirm the hostel policy on {phrase} yet. "
                           "Residents get 4 meals a day in the 4,000-seat dining hall, "
-                          "vegetarian and non-vegetarian, healthy and hygienic, plus the Central Cafeteria (8:30 AM–6:00 PM) "
+                          "vegetarian and non-vegetarian, plus the Central Cafeteria (8:30 AM–6:00 PM) "
                           "and food kiosks (9:00 AM–7:00 PM).\n\nWould you like the mess timings?",
                           ["Mess timings", "Talk to a counsellor"], [])
         if re.search(r"canteen|cafeteria|cafe|kiosk|food\s+court|snack", low):

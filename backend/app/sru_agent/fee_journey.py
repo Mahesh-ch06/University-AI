@@ -927,7 +927,7 @@ def _decide(message: str, state: dict | None, profile: dict, ctx: dict) -> dict 
         elif fees.find_program(msg):
             _set_program(st, fees.find_program(msg), msg)
         st.update(goal="lowest", final_shown=False)
-        lead = "Sure! I'll work out the lowest fee you can get. Here's my plan, and I'll run each check myself."
+        lead = "I'll work out the lowest fee you can get. Here's my plan, and I'll run each check myself."
         return next_step(st, profile, lead, seed)
 
     if picked and (aw0 == "concession"
@@ -997,7 +997,7 @@ def _decide(message: str, state: dict | None, profile: dict, ctx: dict) -> dict 
             st["want_final"] = True
             ask_lvl = said_lvl or active_level
             prog_chips = ["MBA", "MCA", "M.Tech", "M.Sc"] if ask_lvl == "pg" else PROGRAM_CHIPS
-            return _ask(st, "program", "Sure! Which programme should the fee summary be for?", prog_chips)
+            return _ask(st, "program", "Which programme should the fee summary be for?", prog_chips)
         chart_request = (ctx.get("offer") == "fee_chart" and _YES.match(msg)) or re.search(
             r"\b(?:fee\s+chart|prepare)\b", msg, re.IGNORECASE)
         missing_marks = not has_marks(profile, program=st.get("program")) and st.get("scholarship") != "no"
@@ -1010,7 +1010,7 @@ def _decide(message: str, state: dict | None, profile: dict, ctx: dict) -> dict 
             need = (["your Intermediate marks (for the merit scholarship)"] if missing_marks else []) + \
                 (["any special concession that applies to you"] if not st.get("concession_decided") else []) + \
                 (["your hostel choice"] if not st.get("hostel") else [])
-            lead = _pick(["Sure! To make your fee chart exact, I need a few details first: ",
+            lead = _pick(["To make your fee chart exact, I need a few details first: ",
                           "Happy to. A couple of quick details first, so the chart shows your real fee: ",
                           "Let's build it. First I'll need "], seed) + ", then ".join(need) + "."
             return next_step(st, profile, lead, seed)
@@ -1223,7 +1223,7 @@ def _about_my_evaluation(msg: str, st: dict | None, profile: dict, ctx: dict, se
             r"\b(?:i\s+(?:have|got)|yes,?\s+i\s+have)\s+(?:the\s+|my\s+|a\s+)?(?:proof|documents?|certificate)",
             msg, re.IGNORECASE):
         st["proof"] = "ready"
-        lead = f"Great, noted: your proof for **{conc['label']}** is ready."
+        lead = f"Noted: your proof for **{conc['label']}** is ready."
         if st.get("final_shown"):
             return final(st, profile, lead)
         return next_step(st, profile, lead, seed)

@@ -309,7 +309,7 @@ def process_affordability_flow(
         prog_name = calc.get("program", "your course")
 
         text = (
-            f"Great news{', ' + user_name if user_name else ''}! Based on your {detected_percent}% score, "
+            f"{user_name + ', based' if user_name else 'Based'} on your {detected_percent}% score, "
             f"you qualify for a **{sch_pct}% Merit Scholarship** on **{prog_name}**, saving **{saving}/year** on tuition!\n\n"
             f"**Could a special concession lower it further?** Tell me if any of these applies to you "
             f"(each is approved once your proof is verified):\n\n"

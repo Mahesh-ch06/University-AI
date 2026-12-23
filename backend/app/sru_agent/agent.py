@@ -200,7 +200,7 @@ async def _counsellor_connect(message, session_id, conversation_id, profile, ctx
     name = str(profile.get("name") or "").strip()
     if not phone or len(name) < 2:
         await memory.update_conversation_state(session_id, conversation_id, pending_action="callback", pending_turns=0)
-        async for ev in _say("Sure! To connect you with a counsellor, please fill in your full name and 10-digit mobile "
+        async for ev in _say("To connect you with a counsellor, please fill in your full name and 10-digit mobile "
                              "number in the form below.", message, session_id, conversation_id, resume=False,
                              cards=[details_forms.contact_form_card(profile, reason="callback")]):
             yield ev
@@ -760,7 +760,7 @@ async def _say(text, message, session_id, conversation_id, used=(), cards=(), su
                 lead_p = (_vary([f"Yes, SR University offers **{sp}**.", f"Yes, we do have **{sp}**.",
                                  f"Yes! **{sp}** is offered at SR University."], session_id, message)
                           if _DO_YOU_HAVE.search(message or "") else
-                          _vary([f"Got it, **{sp}**.", f"Great, **{sp}**.", f"**{sp}**, noted."], session_id, message))
+                          _vary([f"Got it, **{sp}**.", f"All right, **{sp}**.", f"**{sp}**, noted."], session_id, message))
                 text = f"{lead_p}\n\n" + text
             else:
                 text = _vary(["To work out your exact fee I still need this one detail.",
@@ -3341,7 +3341,7 @@ async def _run_turn(
             phone_cards = []
         else:
             text = ("Enter your new 10-digit mobile number below." if saved else
-                    "Sure! Enter your 10-digit mobile number below to save it to your profile.")
+                    "Enter your 10-digit mobile number below to save it to your profile.")
             phone_cards = [details_forms.contact_form_card(profile, reason="profile_phone")]
         async for ev in _say(text, message, session_id, conversation_id, cards=phone_cards, plain=True,
                              resume=False, profile=profile,
@@ -5193,7 +5193,7 @@ async def _run_turn(
         if intent == "JOIN_SRU_QUERY":
             flow_card = fee_flow.build_school_selection_card()
             async for ev in _reply(
-                "That's great! Which course or degree are you interested in pursuing at SR University?\n\n"
+                "Which course or degree are you interested in pursuing at SR University?\n\n"
                 "We offer diverse undergraduate and postgraduate programs across Engineering, Management, "
                 "Agriculture, Computer Applications, and Sciences. Choose an academic area below or tell me your preferred course:",
                 message,
@@ -5296,7 +5296,7 @@ async def _run_turn(
             program = fees.find_program(message) or last.get("program") or active_program
             if not program:
                 await set_state(offer="fee_chart_program")
-                async for ev in _say("Sure! Which programme should the fee chart be for?", message, session_id,
+                async for ev in _say("Which programme should the fee chart be for?", message, session_id,
                                      conversation_id, suggestions=["B.Tech CSE", "B.Tech ECE", "B.Tech AI & Robotics", "BBA"],
                                      exact_chips=True):
                     yield ev

@@ -297,3 +297,11 @@ async def test_an_expired_record_says_nothing_about_the_menu(monkeypatch):
     ("Can a day scholar get a midnight delivery?", "Can day scholars order late-night delivery from the canteen?")])
 async def test_the_missing_detail_is_one_complete_question(question, detail):
     assert _read(question).gap == detail
+
+
+@pytest.mark.parametrize("question", ["How is the food at SRU?", "Is the hostel food good?"])
+async def test_an_opinion_about_food_is_not_a_missing_fact(public_chat, question):
+    """With the model down: what the university says about the food, and nobody is offered a call about a matter of taste."""
+    shown = await Chat().say(question)
+    assert "SR University describes the meals as healthy, hygienic and nutritious" in shown.text
+    assert "hasn’t confirmed" not in shown.text and not shown.offer

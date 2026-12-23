@@ -94,7 +94,8 @@ def test_clubs_one_group_and_a_club_that_is_not_listed():
 
 def test_food_and_hostel_life_use_the_verified_facts():
     food = campus_life.answer("food", "is food good in hostel").text
-    assert food.startswith("Yes!") and "4,000-seat" in food and "7:30–8:30 AM" in food
+    # Dec 2026 (docs/116): the university's description is given as its own, never as Buddy's verdict ("Yes! Students eat well")
+    assert food.startswith("SR University describes") and "4,000-seat" in food and "7:30–8:30 AM" in food
     hostel = campus_life.answer("hostel_life", "how is hostel life").text
     assert not hostel.startswith("Yes") and "8:30 PM" in hostel and "Lumina" in hostel
 

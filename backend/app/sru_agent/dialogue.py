@@ -33,7 +33,7 @@ from . import config, eligibility, fee_intake, fees
 TOPICS = {
     "hostel": {
         "words": r"hostels?|hostals?|hostles?|accommodation|accomodation|residen(?:ce|tial)(?:\s+life)?",
-        "question": "Sure! What would you like to know about the hostel?",
+        "question": "What would you like to know about the hostel?",
         "aspects": [
             ("Room facilities", r"room|facilit|amenit|\bac\b|non[\s-]?ac|wi-?fi|sharing", "What are the hostel room facilities?"),
             ("Hostel fees", r"fee|cost|price|charge|how\s+much", "What are the hostel fees?"),
@@ -44,7 +44,7 @@ TOPICS = {
     },
     "placements": {
         "words": r"placements?|placments?|placemnts?|placement\s+(?:cell|details)",
-        "question": "Sure! What would you like to know about placements at SR University?",
+        "question": "What would you like to know about placements at SR University?",
         "aspects": [
             ("Packages & record", r"package|record|salary|lpa|highest|average|stat", "What is SR University's placement record: highest and average packages?"),
             ("Top recruiters", r"recruit|compan|employer|hiring", "Which companies recruit at SR University?"),
@@ -54,7 +54,7 @@ TOPICS = {
     },
     "admissions": {
         "words": r"admissions?(?:\s+details)?",
-        "question": "Sure! What would you like to know about admissions?",
+        "question": "What would you like to know about admissions?",
         "aspects": [
             ("Check my eligibility", r"eligib|qualif|marks|check", "__journey_eligibility__"),
             ("Admission process", r"process|apply|application|procedure|steps", "__journey_process__"),
@@ -64,7 +64,7 @@ TOPICS = {
     },
     "scholarships": {
         "words": r"scholarships?|scholorships?|scolarships?|scholership?s?|merit\s+scholarships?",
-        "question": "Sure! What would you like to know about scholarships?",
+        "question": "What would you like to know about scholarships?",
         "aspects": [
             ("Merit scholarship slabs", r"slab|merit|criteria|how\s+much|percent|table", f"What are the merit scholarship slabs for {config.ADMISSION_YEAR}?"),
             ("Calculate my scholarship", r"calculat|my\s+scholar|estimate|check", "Calculate my scholarship"),
@@ -73,7 +73,7 @@ TOPICS = {
     },
     "transport": {
         "words": r"transport(?:ation)?|tranport|bus(?:es)?|college\s+bus",
-        "question": "Sure! What would you like to know about transport?",
+        "question": "What would you like to know about transport?",
         "aspects": [
             ("Transport fee", r"fee|cost|price|charge|how\s+much", "What is the transport fee?"),
             ("Bus routes", r"route|area|cover|stop|pick", "Which areas do the SR University buses cover?"),
@@ -82,7 +82,7 @@ TOPICS = {
     },
     "campus": {
         "words": r"campus(?:\s+facilities)?|facilities|infrastructure",
-        "question": "Sure! Which campus facilities would you like to know about?",
+        "question": "Which campus facilities would you like to know about?",
         "aspects": [
             ("Labs", r"lab", "What labs and research facilities does SR University have?"),
             ("Hostel", r"hostel|accommodation", "__topic_hostel__"),
@@ -93,7 +93,7 @@ TOPICS = {
     },
     "faculty": {
         "words": r"faculty|professors?|teachers?|lecturers?",
-        "question": "Sure! Which department's faculty would you like to know about?",
+        "question": "Which department's faculty would you like to know about?",
         "aspects": [
             ("Computer Science & AI", r"\bcse\b|computer|\bai\b|data", "Who are the faculty in the CSE department?"),
             ("ECE / EEE", r"\bece\b|\beee\b|electronic|electrical", "Who are the faculty in the ECE department?"),
@@ -104,7 +104,7 @@ TOPICS = {
     },
     "labs": {
         "words": r"labs?|laborator(?:y|ies)",
-        "question": "Sure! Which area's labs would you like to know about?",
+        "question": "Which area's labs would you like to know about?",
         "aspects": [
             ("AI & Computer Science", r"\bai\b|comput|\bcse\b|data|software", "What AI and computer science labs does SR University have?"),
             ("Robotics & IoT", r"robot|iot|drone|embedded", "What robotics and IoT labs does SR University have?"),
@@ -114,7 +114,7 @@ TOPICS = {
     },
     "internships": {
         "words": r"internships?",
-        "question": "Sure! What would you like to know about internships?",
+        "question": "What would you like to know about internships?",
         "aspects": [
             ("Internship opportunities", r"opportunit|available|where|compan", "What internship opportunities do SR University students get?"),
             ("Stipends", r"stipend|paid|salary|money", "Do SR University students get paid internships?"),
@@ -123,7 +123,7 @@ TOPICS = {
     },
     "research": {
         "words": r"research(?:\s+opportunities)?",
-        "question": "Sure! What would you like to know about research at SR University?",
+        "question": "What would you like to know about research at SR University?",
         "aspects": [
             ("Research centres", r"cent(?:re|er)|lab|facilit", "What research centres does SR University have?"),
             ("Ph.D. programmes", r"ph\.?\s?d|doctor", "Tell me about Ph.D. programmes at SR University."),
@@ -133,7 +133,7 @@ TOPICS = {
     },
     "student_life": {
         "words": r"student\s+life|campus\s+life|clubs?|college\s+life",
-        "question": "Sure! What part of student life would you like to know about?",
+        "question": "What part of student life would you like to know about?",
         "aspects": [
             ("Clubs & activities", r"club|activit|societ", "What clubs and student activities are there at SR University?"),
             ("Events & fests", r"event|fest|cultural|technical", "What events and fests happen at SR University?"),
@@ -143,7 +143,7 @@ TOPICS = {
     },
     "events": {
         "words": r"events?|fests?|festivals?",
-        "question": "Sure! Which kind of events would you like to know about?",
+        "question": "Which kind of events would you like to know about?",
         "aspects": [
             ("Technical fests & hackathons", r"(?<![.\w])tech(?!\s*(?:cse|ece|eee|mech|civil|fee))|hackathon|coding", "What technical fests and hackathons happen at SR University?"),
             ("Cultural events", r"cultur|dance|music", "What cultural events happen at SR University?"),
@@ -152,7 +152,7 @@ TOPICS = {
     },
     "departments": {
         "words": r"departments?|schools?",
-        "question": "Sure! Which school or department would you like to know about?",
+        "question": "Which school or department would you like to know about?",
         "aspects": [
             ("Computer Science & AI", r"comput|\bcse\b|\bai\b", "__program_btech_cse__"),
             ("Engineering", r"engineer|ece|eee|mech|civil", "__degree_btech__"),
@@ -341,16 +341,16 @@ def _ask_program(intent: str, state: dict, name: str | None = None) -> dict:
             text = (f"That's great{name_bit}! I'd be glad to guide you through joining, step by step. "
                     f"Which postgraduate programme are you interested in joining at SR University?")
         else:
-            text = f"Sure{name_bit}! Which postgraduate programme are you looking for?"
+            text = f"Which postgraduate programme are you looking for?"
         return _ask(text, ["MBA", "MCA", "M.Tech", "M.Sc"], state)
     if state.get("goal") == "fees":
-        text = (f"Sure, I can help you with that{name_bit}! Which programme are you interested in? "
+        text = ("Which programme are you interested in? "
                 f"Are you looking for B.Tech or another course?")
     elif intent == "join":
         text = (f"That's great{name_bit}! I'd be glad to guide you through joining, step by step. "
                 f"Which programme or course are you interested in joining at SR University?")
     else:
-        text = f"Sure{name_bit}! Which programme would you like to explore?"
+        text = f"Which programme would you like to explore?"
     return _ask(text, ["B.Tech", "BBA", "MBA", "B.Sc Agriculture"], state)
 
 
@@ -406,7 +406,7 @@ def program_overview(key: str, *, include_prices: bool = True) -> str:
     return "\n".join(lines)
 
 
-def _ask_goal(key: str, state: dict, name_first: str = "Great! ") -> dict:
+def _ask_goal(key: str, state: dict, name_first: str = "") -> dict:
     state.update(step="goal", intent="join", program=key)
     p = short_name(key)
     if _ABOUT_Q.search(_MESSAGE.get() or "") and program_overview(key):
@@ -437,7 +437,7 @@ def _named(key: str) -> str:
     return p
 
 
-def _ask_aspect(key: str, state: dict, lead: str = "Sure! ", overview: bool = False,
+def _ask_aspect(key: str, state: dict, lead: str = "", overview: bool = False,
                 *, include_prices: bool = True) -> dict:
     """What to explore about one programme. With ``overview`` (or an "about" question) its key facts from the fee
     circular come first: a programme picked from the programme list gets them whether it was tapped or typed."""
@@ -496,9 +496,9 @@ def _process_text(key: str | None) -> str:
 
 def _marks_question(key: str) -> str:
     if fees.load_data()["programs"][key].get("level") == "pg":
-        return (f"Sure! To check your {short_name(key)} eligibility, what percentage did you score (or expect) in your "
+        return (f"To check your {short_name(key)} eligibility, what percentage did you score (or expect) in your "
                 f"bachelor's degree?")
-    return (f"Sure! What were your Intermediate (10+2) marks? A percentage like 78%, or marks with the total like "
+    return (f"What were your Intermediate (10+2) marks? A percentage like 78%, or marks with the total like "
             f"850 out of 1000.")
 
 
@@ -672,7 +672,7 @@ def _eligibility_step(key: str, message: str, state: dict, profile: dict, first_
             step_lbl = f"Step 1 of {n_total}"
             card = build_counsellor_board_card()
             card.update(title="Which board did you study under?", subtitle=None, step_label=step_lbl, program=key)
-            opener = (f"Sure! Let's check your **{p_short}** eligibility with a few quick questions about your "
+            opener = (f"Let's check your **{p_short}** eligibility with a few quick questions about your "
                       f"studies. ") if first_time else ""
             return {**_ask(f"{opener}{step_lbl}: which board did you study under?", saved_chips, state, cards=[card]),
                     **({"profile_updates": prof_updates} if prof_updates else {})}
@@ -1279,7 +1279,7 @@ def _decide(message: str, conv_state: dict, profile: dict, name: str | None = No
 
     if _INTEREST_ONLY.match(message or ""):
         state.update(step="interest", intent="explore")
-        return _ask("That's great! What are you interested in exploring at SR University: admissions, a particular "
+        return _ask("What are you interested in exploring at SR University: admissions, a particular "
                     "programme, scholarships, campus life, or something else?",
                     ["Admissions", "Programmes", "Scholarships", "Campus life"], state)
 

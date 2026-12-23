@@ -977,8 +977,7 @@ def _library(message: str) -> QuickAnswer | None:
     area = _num(r"plinth area of\s*([\d,]+ sq\. metres)", line("plinth area of"))
     size = f"It covers about **{area}** with a reading hall, reference section and digital library. " if area else ""
     return QuickAnswer(f"The library is open **{wk}** on weekdays and **{we}** on Saturdays, Sundays and holidays"
-                       + (f"; the Reading Hall stays open **{hall}**. " if hall else ". ") + size +
-                       "A good spot for focused study!", ["Library e-resources", "Wi-Fi", "Campus tour"])
+                       + (f"; the Reading Hall stays open **{hall}**. " if hall else ". ") + size.rstrip(), ["Library e-resources", "Wi-Fi", "Campus tour"])
 
 
 def _campus_size(message: str) -> QuickAnswer | None:
