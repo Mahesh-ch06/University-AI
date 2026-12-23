@@ -91,9 +91,10 @@ def requested_topic(message: str) -> str:
 def declines_number(message: str) -> bool:
     """Only a standalone refusal. A new question in the message still gets its own answer."""
     return bool(re.fullmatch(
-        r"\s*(?:i\s+)?(?:do\s*not|don['’]?t|won['’]?t|prefer not to|rather not|no)"
-        r"(?:\s+want to)?(?:\s+(?:give|provide|enter|share|add))?\s+(?:my\s+|a\s+)?"
-        r"(?:phone|mobile|contact)(?:\s+(?:number|no))?[.!\s]*", message or "", re.I))
+        r"\s*(?:sorry,?\s+)?(?:i\s+|i['’]d\s+)?(?:do\s*not|don['’]?t|won['’]?t|will not|can['’]?t|prefer not to|rather not|not|no)"
+        r"(?:\s+(?:want|like|wish|going)\s+to|\s+comfortable)?(?:\s+(?:to\s+)?(?:give|giving|provide|enter|share|sharing|add))?\s+"
+        r"(?:you\s+)?(?:my\s+|a\s+|the\s+)?(?:(?:phone|mobile|contact)(?:\s+(?:number|no))?|number)"
+        r"(?:\s+(?:now|here|please|yet))?[.!\s]*", message or "", re.I))
 
 
 # A bare number is only a price immediately after a price label and optional billing

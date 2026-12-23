@@ -1,0 +1,315 @@
+"""What kind of turn this is, and what may follow the answer (docs/116).
+
+A person at an enquiry desk answers first. They ask your name once, after a little conversation, and never while you
+are filling in a form, correcting them, upset, saying no or leaving. This module is that one rule. read() says what
+kind of turn it is before the answer is written; settle() counts the turn once the answer is ready and says whether
+the one optional name question fits under it. Typed messages, buttons and forms go through the same two calls.
+
+It decides nothing about facts, fees or permissions.
+"""
+from __future__ import annotations
+
+import hashlib
+import re
+from dataclasses import dataclass
+
+from . import details_forms, fees, home_states, intents, memory, names, tools, wording
+
+ASK = "ask"                  # a question, or a choice the student made: a real exchange
+STEP = "step"                # the answer to a form or question that was waiting
+SOCIAL = "social"            # hi, how are you, haha
+CLOSING = "closing"          # thanks, that's all
+DECLINE = "decline"          # not now, no call please
+CORRECTION = "correction"    # I meant the canteen; sorry, 895
+UPSET = "upset"              # I already told you
+PURPOSE = "purpose"          # why do you need my number?
+NAMING = "naming"            # my name is Asha; don't use my name
+
+TRY_AGAIN = "Try again"      # the one button under "I'm busy": it asks the same question again
+INVITE_AFTER = 2             # real exchanges before the name question (a third when the answer ends with a question)
+QUIET_AFTER_NO = 3           # after a refusal, the name question waits for the third exchange that follows
+_REMEMBERED = 24             # how many past questions are kept (as digests) to recognise a repeat
+
+
+@dataclass(frozen=True)
+class Turn:
+    kind: str = ASK
+    step_open: bool = False      # a form or a question was waiting when the turn began
+    counts: bool = True          # a new question or choice, not a repeat or a value typed into a field
+
+
+# A turn that was answered before it could be read (an identity question, abuse, an injection attempt).
+UNREAD = Turn(SOCIAL, False, False)
+
+
+# ---- reading the message ----------------------------------------------------------------------------------------
+_THANKS = (r"(?:(?:many\s+)?thanks?(?:\s+(?:a\s+(?:lot|ton)|so\s+much|very\s+much))?|"
+           r"thank\s*(?:you|u)(?:\s+(?:so|very)\s+much)?|thx|tq|ty|dhan[yi]a?va+d\w*|shukriy\w*|"
+           r"ధన్యవాదాలు|ధన్యవాదములు|థాంక్స్|థ్యాంక్స్|థాంక్యూ|धन्यवाद|शुक्रिया|थैंक्स|थैंक्यू)")
+_BYE = (r"(?:bye+(?:\s*bye+)?|good\s*bye|see\s+(?:you|u|ya)(?:\s+(?:later|soon))?|good\s+night|take\s+care|"
+        r"talk\s+(?:to\s+you\s+)?later|phir\s+milenge|బై|बाय|फिर\s+मिलेंगे)")
+_QUESTION_NOUN = r"(?:question|doubt|quer(?:y|ie)|sandeham|sawal|सवाल|సందేహం)s?"
+_DONE = (rf"(?:that(?:['’]?s|\s+is|\s+was|\s+will\s+be)\s+(?:all|it|enough|everything|(?:all|what)\s+i\s+(?:needed|wanted))|"
+         rf"that\s+(?:answers?|answered|solves?|solved|clears?|cleared|helps?|helped|will\s+do)"
+         rf"(?:\s+(?:it|me|that|(?:all\s+)?my\s+{_QUESTION_NOUN}))?(?:\s+a\s+lot)?|"
+         rf"(?:all\s+)?(?:my\s+)?{_QUESTION_NOUN}\s+(?:is|are|was|were|got|have\s+been)\s+(?:answered|cleared|clear|solved)|"
+         rf"(?:my\s+)?{_QUESTION_NOUN}\s+(?:clear\s+ayindi|teerindi|clear\s+ho\s+gaya|తీరింది)|"
+         rf"nothing\s+(?:else|more)|no\s+(?:more|other|further)\s+{_QUESTION_NOUN}|i(?:['’]?m|\s+am)\s+(?:done|all\s+set)|"
+         rf"i\s+(?:got|have)\s+(?:my\s+answer|(?:all|what|everything)\s+i\s+(?:needed|wanted|need))|"
+         r"ant(?:h)?e(?:y)?|inka\s+(?:y?emi|y?em|y?eemi)\s+(?:ledu|vaddu|akkarledu)|inkemi\s+(?:ledu|vaddu)|chalu|saripoyindi|"
+         r"bas(?:\s+itna)?(?:\s+hi)?|aur\s+kuch\s+nahi?n?|itna\s+hi(?:\s+tha)?|"
+         r"అంతే|ఇంకేమీ\s+(?:లేదు|వద్దు)|ఇంకేం\s+(?:లేదు|వద్దు)|చాలు|సరిపోయింది|"
+         r"बस(?:\s+इतना)?(?:\s+ही)?|और\s+कुछ\s+नहीं|इतना\s+ही)")
+# Words that say nothing by themselves around a goodbye
+_AROUND = (r"(?:ok(?:ay)?|k|alright|all\s+right|great|good|perfect|nice|cool|super|got\s+it|understood|no|yes|yeah|fine|"
+           r"for\s+(?:now|today)|now|today|then|it\s+was\s+helpful|very\s+helpful|really\s+helpful|helpful|really|"
+           r"sru\s*buddy|buddy|bro|sir|ma['’]?am|madam|andi|garu|anna|akka|ji|have\s+a\s+(?:nice|good|great)\s+day|"
+           r"అండి|సరే|ठीक\s+है|जी)")
+_CLOSING = re.compile(rf"(?:(?:{_THANKS}|{_BYE}|{_DONE}|{_AROUND})[\s,.!;:~🙏😊👍🙂❤️-]*)+", re.I)
+_LEAVES = re.compile(rf"(?<!\w)(?:{_BYE}|{_DONE})(?!\w)", re.I)
+_THANKED = re.compile(rf"(?<!\w)(?:{_THANKS}|{_BYE})(?!\w)|\bfor\s+(?:now|today)\b", re.I)
+
+_NOT_NOW = re.compile(
+    r"\s*(?:(?:no|ok(?:ay)?)[\s,.]+)?(?:not\s+now|not\s+(?:right\s+now|today|interested)|skip(?:\s+(?:it|this|that|for\s+now))?|"
+    r"(?:may\s*be\s+)?later|no\s+thanks?|no\s+thank\s*(?:you|u)|leave\s+it|(?:ippudu|ipudu)\s+vaddu|vaddu(?:\s+andi)?|"
+    r"abhi\s+nahi?n?|nahi?n?\s+chahiye|ఇప్పుడు\s+వద్దు|వద్దు|अभी\s+नहीं|नहीं\s+चाहिए)[\s,.!]*(?:thanks?|please|andi)?[\s.!]*", re.I)
+
+_CORRECTS = re.compile(
+    r"^\s*(?:(?:oh|oops|no+|sorry|wait|arey?|hey)[\s,.!-]+)*"
+    r"(?:i\s+(?:actually\s+)?(?:mean|meant)\b|actually\b|correction\b|my\s+(?:mistake|bad)\b|sorry[\s,.!-]+\S|"
+    r"not\s+(?:the\s+)?\w+\s*(?:,|\bbut\b)\s*(?:the\s+)?\w+|no[,.]\s*(?:not\s+)?(?:the\s+)?[a-z]+|wrong\b|"
+    r"that(?:['’]?s|\s+is)\s+(?:wrong|not\s+(?:right|correct|what))\b)", re.I)
+
+_TOLD_AGAIN = re.compile(
+    r"\bi(?:['’]?ve|\s+have)?\s+(?:already|just)\s+(?:told|gave|given|said|shared|mentioned|entered|typed|answered)\b|"
+    r"\b(?:already|just)\s+(?:told|gave|given|said|shared|answered)\s+(?:you|u|it|that)\b|"
+    r"\bi\s+told\s+(?:you|u)\b(?=.{0,40}\b(?:already|before|earlier)\b)|"
+    r"\bwhy\s+(?:are|r|do|did|you|u)\b.{0,20}\bask\w*\b.{0,30}\b(?:again|repeatedly|same|twice|every\s*time)\b|"
+    r"\b(?:stop|don['’]?t)\s+(?:ask\w*|repeat\w*)\b.{0,25}\b(?:again|same|repeat\w*)\b|"
+    r"\b(?:you|u)\s+(?:already|just)\s+asked\b|\bhow\s+many\s+times\b(?=.{0,20}\b(?:i|you|u|tell|say|ask|repeat)\b)|"
+    r"\bsame\s+question\s+again\b|"
+    r"\b(?:already|mundu(?:e|ga|gane)?|inthaku\s*mundu|indaka)\s+cheppa\w*|\bcheppa(?:nu|m|nuga)\s+(?:kada|ga)\b|"
+    r"\bmalli\s+(?:enduku\s+)?adug\w*|\benni\s+sar(?:lu|lo)\b|"
+    r"\bpehle\s+(?:hi|bhi|se)\s+bata\w*|\bbata\s*(?:diya|chuk[ai])\b|\b(?:dobara|phir\s+se|baar\s+baar)\s+(?:ky[ou]n?\s+)?poo?[ck]h\w*|"
+    r"\bkitni\s+ba+r\b|"
+    r"(?:ఇప్పటికే|ముందే|ఇందాకే)\s+చెప్ప\w*|చెప్పాను\s+(?:కదా|గా)|మళ్[ళల]ీ\s+(?:ఎందుకు\s+)?అడుగు\w*|ఎన్ని\s*సార్లు|"
+    r"(?:पहले\s+(?:ही|भी)|अभी)\s+बता\w*|बता\s+(?:दिया|चुका|चुकी)|(?:दोबारा|फिर\s+से|बार\s+बार)\s+(?:क्यों\s+|क्यूँ\s+)?पूछ\S*|कितनी\s+बार", re.I)
+_ANGRY = re.compile(
+    r"\b(?:you(?:['’]?re|\s+are)?\s+not\s+(?:answering|listening|helping|understanding)|you\s+(?:didn['’]?t|did\s+not|don['’]?t)\s+"
+    r"(?:answer|understand|listen|help)|that(?:['’]?s|\s+is)\s+not\s+what\s+i\s+asked|not\s+what\s+i\s+(?:asked|wanted)|"
+    r"i\s+didn['’]?t\s+ask\s+(?:for\s+)?(?:that|this)|answer\s+my\s+question|this\s+is\s+(?:frustrating|annoying))\b", re.I)
+
+_NUMBER = r"(?:(?:mobile|phone|contact|whats\s*app)\s*(?:number|no\b|details)?|\bnumber\b(?!\s+of)|మొబైల్|ఫోన్|నంబర్|నెంబర్|मोबाइल|फ़ोन|फोन|नंबर)"
+_WHY_NUMBER = re.compile(
+    rf"\b(?:why|what\s+for|purpose|reason|enduku|deniki|ky[ou]n?|kisliye)\b.{{0,40}}{_NUMBER}|"
+    rf"{_NUMBER}.{{0,25}}\b(?:why|enduku|deniki|ky[ou]n?|kisliye|for\s+what)\b|"
+    rf"\bwhat\s+(?:will|do|would)\s+(?:you|u|they|sru)\s+do\s+with\b.{{0,15}}{_NUMBER}|"
+    rf"\b(?:is|do\s+i|should\s+i|must\s+i|is\s+it)\b.{{0,40}}{_NUMBER}.{{0,30}}\b(?:mandatory|compulsory|necessary|required|safe|private|must)\b|"
+    rf"\b(?:is\s+it\s+)?(?:mandatory|compulsory|necessary|required|safe)\b.{{0,30}}{_NUMBER}|"
+    rf"\b(?:do\s+i\s+(?:have|need)\s+to|must\s+i)\s+(?:give|share|enter|provide|add)\b.{{0,15}}{_NUMBER}|"
+    rf"{_NUMBER}.{{0,20}}(?:ఎందుకు|क्यों|क्यूँ)|(?:ఎందుకు|क्यों|क्यूँ).{{0,20}}{_NUMBER}", re.I)
+_WILL_CALL = re.compile(
+    r"\bwill\s+(?:someone|somebody|anyone|anybody|you|u|they|sru|the\s+(?:university|team|college)|a\s+counsell?or)\s+"
+    r"(?:keep\s+)?(?:call|phone|ring|contact|disturb|spam|message)\w*\s+me\b|"
+    r"\bwill\s+i\s+(?:get|receive)\s+(?:any\s+|a\s+|spam\s+|too\s+many\s+)*calls?\b|\bcall\s+chest(?:ara|unnara)\b|\bcall\s+karenge\s+ky?a\b", re.I)
+
+_USE_NAME = r"(?:call(?:ing)?|us(?:e|ing)|say(?:ing)?|mention(?:ing)?|address(?:ing)?|repeat(?:ing)?|tak(?:e|ing))"
+_NO_NAME = re.compile(
+    rf"\b(?:stop|do\s*n['’]?t|do\s+not|no\s+need\s+to|avoid|never)\s+{_USE_NAME}\s+(?:me\s+)?(?:(?:by|with)\s+)?my\s+name\b|"
+    r"\bnaa\s+peru\s+(?:vaad\w*|cheppa\w*|v?oddu|vaddu)\b|\bmera\s+naam\s+(?:mat|na)\s+\w+|"
+    r"నా\s+పేరు\s+(?:వాడ\w*|వద్దు)|मेरा\s+नाम\s+(?:मत|न)\s+\S+", re.I)
+_NO_CALL = re.compile(
+    r"\b(?:no|not?\s+need(?:\s+(?:of|for))?|don['’]?t\s+(?:want|need)|do\s+not\s+(?:want|need))\s+(?:any\s+|a\s+|the\s+)?(?:phone\s+)?"
+    r"(?:calls?|call\s*backs?)\b|\b(?:don['’]?t|do\s+not|never)\s+(?:call|phone|ring|contact)(?:\s+me)?\b|"
+    r"\bcall\s+(?:vaddu|v?oddu|cheyy?a(?:ku|vaddu|kandi)|mat\s+kar\w*|nahi?n?\s+chahiye)\b|"
+    r"కాల్\s+(?:వద్దు|చేయ(?:కండి|వద్దు))|कॉल\s+(?:मत\s+\S+|नहीं\s+चाहिए)", re.I)
+_POLITE = re.compile(r"\b(?:no|ok(?:ay)?|please|pls|plz|thanks?|thank\s+you|sir|madam|andi|ji|just|me|now)\b|[\s,.!?]+", re.I)
+
+# What a student may say they already told us, and where it is kept.
+_DETAILS = (
+    ("score", re.compile(r"\b(?:marks?|score|percent\w*|result)\b|మార్కు|अंक|मार्क्स", re.I)),
+    ("board", re.compile(r"\bboard\b|బోర్డు|बोर्ड", re.I)),
+    ("stream", re.compile(r"\b(?:stream|group|mpc|bipc|mec|cec|subjects?)\b|గ్రూప్", re.I)),
+    ("course", re.compile(r"\b(?:course|branch|program(?:me)?|department)\b|కోర్సు|कोर्स", re.I)),
+    ("rank", re.compile(r"\b(?:rank|percentile|eapcet|eamcet|jee)\b", re.I)),
+    ("phone", re.compile(_NUMBER, re.I)),
+    ("name", re.compile(r"\bname\b|\bperu\b|\bnaam\b|పేరు|नाम", re.I)),
+)
+
+
+def _plain(message: str | None) -> str:
+    return " ".join((message or "").replace("’", "'").split())
+
+
+def closes(message: str) -> bool:
+    """Only a thank-you or a goodbye: "thanks, that's all", "ok bye", "ధన్యవాదాలు"."""
+    text = _plain(message)
+    return bool(text and len(text) <= 120 and _CLOSING.fullmatch(text) and (_LEAVES.search(text) or _THANKED.search(text)))
+
+
+def leaves(message: str) -> bool:
+    """The conversation is over, not just "thanks"."""
+    return closes(message) and bool(_LEAVES.search(_plain(message)))
+
+
+def not_now(message: str) -> bool:
+    """"Not now", "skip", "later", "vaddu": a refusal and nothing else."""
+    return bool(_NOT_NOW.fullmatch(_plain(message)))
+
+
+def refuses_a_call(message: str) -> bool:
+    return bool(_NO_CALL.search(_plain(message)))
+
+
+def declines(message: str) -> bool:
+    """A refusal and nothing else. "No call please, just tell me what you know" also asks for something."""
+    text = _plain(message)
+    return not_now(text) or details_forms.declines_number(text) or bool(
+        _NO_CALL.search(text) and not _POLITE.sub("", _NO_CALL.sub("", text)))
+
+
+def asks_why_number(message: str) -> bool:
+    return bool(_WHY_NUMBER.search(_plain(message)) or _WILL_CALL.search(_plain(message)))
+
+
+def told_already(message: str) -> bool:
+    """"I already told you", "why are you asking again?"."""
+    return bool(_TOLD_AGAIN.search(_plain(message)))
+
+
+def is_upset(message: str) -> bool:
+    return told_already(message) or bool(_ANGRY.search(_plain(message)))
+
+
+def rejects_name_use(message: str) -> bool:
+    return bool(_NO_NAME.search(_plain(message)))
+
+
+def corrects(message: str) -> bool:
+    text = _plain(message)
+    return bool(_CORRECTS.search(text) or re.search(
+        r"\b(?:change|update|correct|replace)\b.{0,30}\bto\b|\bit(?:'s|\s+is)\s+\S+,?\s+not\s+\S+|\binstead\s+of\b", text, re.I)
+        and re.search(r"\d", text))
+
+
+def names_a_detail(message: str) -> str | None:
+    """Which detail the student says they already gave: score, board, stream, course, rank, phone or name."""
+    return next((key for key, words in _DETAILS if words.search(_plain(message))), None)
+
+
+def name_given(message: str, *, answers_step: bool = False) -> str | None:
+    """The name in a reply to the optional name question, or None when the reply is about anything else. A course
+    ("ECE"), a relative ("I am asking for my daughter") or a new question is never saved as a name."""
+    text = _plain(message)
+    if not text or answers_step or len(text.split()) > 6 or "?" in text or fees.find_program(text) or fees.unqualified_aiml(text) \
+            or home_states.normalize(text):
+        return None
+    from . import applicants
+    if (applicants.names_relative(text) or details_forms.needs_phone(text) or corrects(text) or closes(text) or declines(text)
+            or intents.small_talk(text) or re.match(r"(?:what|where|when|which|how|why|who|is|are|can|do|does|tell|show|give|i\s+want)\b", text, re.I)
+            or re.search(r"\b(?:placement|training|internship|curriculum|syllabus|rank|hostel|marks?|board|canteen|library|sports?|"
+                         r"clubs?|labs?|bus|transport|campus|admission|course|branch|faculty|state|other|details)s?\b", text, re.I)):
+        return None
+    found = intents.extract_name(text, bare_ok=len(text.split()) <= 3)
+    return names.usable(found) if found else None
+
+
+def asks_again(message: str, waiting: dict | None) -> bool:
+    """"Try again", or the same words once more, after "I'm busy": the question that is still waiting."""
+    question = _plain((waiting or {}).get("question")).casefold()
+    text = _plain(message).casefold()
+    return bool(question and text) and (text == question or text.strip(" .!") == TRY_AGAIN.casefold())
+
+
+# ---- what is open ------------------------------------------------------------------------------------------------
+def step_waiting(state: dict) -> str | None:
+    """The question or form that is waiting for this student's answer."""
+    intake, evaluation, dialogue = (state.get(k) or {} for k in ("fee_intake", "fee_eval", "dialogue"))
+    if state.get("gate_pending"):
+        return "phone"
+    if state.get("pending_action") or state.get("confirm_lead"):
+        return "action"
+    if intake.get("counsellor_mode") and intake.get("waiting_for") not in (None, "done"):
+        return str(intake["waiting_for"])
+    if evaluation.get("active") and evaluation.get("awaiting") and not evaluation.get("final_shown"):
+        return str(evaluation["awaiting"])
+    if state.get("direct_fee_program"):
+        return "program"
+    step = dialogue.get("step")
+    return step if step in ("program", "branch", "explore_level") else None
+
+
+def _digest(message: str) -> str:
+    text = re.sub(r"[^\w%]+", " ", _plain(message).casefold(), flags=re.UNICODE).strip()
+    return hashlib.sha256(text.encode()).hexdigest()[:16] if text else ""
+
+
+def read(message: str, *, state: dict, source: str | None, form: dict | None = None, contact_action: str | None = None,
+         answers_step: bool = False, corrected: bool = False, frustrated: bool = False) -> Turn:
+    """What kind of turn this is. state is the conversation as it was before the message."""
+    open_step = bool(step_waiting(state))
+    if contact_action:
+        kind = {"phone_skipped": DECLINE, "name_skipped": DECLINE, "name_saved": NAMING}.get(contact_action, STEP)
+        return Turn(kind, open_step, False)
+    if form:
+        return Turn(STEP, open_step, False)
+    text = _plain(message)
+    if not text or not re.search(r"\w", text):
+        return Turn(SOCIAL, open_step, False)
+    invited = bool(state.get("intro_pending") or state.get("offer") or state.get("update_offer") or open_step)
+    if declines(text) and (invited or not closes(text)):
+        return Turn(DECLINE, open_step, False)
+    if closes(text):
+        return Turn(CLOSING, open_step, False)
+    if source != "button":
+        if asks_why_number(text):
+            return Turn(PURPOSE, open_step, False)
+        if rejects_name_use(text) or state.get("intro_pending") and name_given(text, answers_step=answers_step):
+            return Turn(NAMING, open_step, False)
+        if frustrated or is_upset(text):
+            return Turn(UPSET, open_step, False)
+        if corrected or corrects(text):
+            return Turn(CORRECTION, open_step, False)
+    if answers_step or tools.clean_phone(text) or tools.find_bad_phone(text, min_digits=7) and text.isdigit() \
+            or re.fullmatch(r"[\d., ]+(?:%|(?:out of|/)\s*\d+| ?percent)?", text, re.I):
+        return Turn(STEP, open_step, False)
+    if source != "button" and intents.small_talk(text):
+        return Turn(SOCIAL, open_step, False)
+    if re.fullmatch(r"\W*(?:continue|resume)\b.{0,40}", text, re.I) or text.casefold() == TRY_AGAIN.casefold():
+        return Turn(STEP, open_step, False)
+    return Turn(ASK, open_step, True)
+
+
+# ---- after the answer ---------------------------------------------------------------------------------------------
+async def settle(done: dict, turn: Turn, message: str, session_id: str, conversation_id, *, held_back: bool = False,
+                 resumed: str | None = None) -> dict | None:
+    """Count this turn, now that its answer is ready, and return the optional name question when it fits here.
+
+    A real exchange is a new question or choice, or the answer that completes a check. Greetings, repeats, values
+    typed into a field, refusals, corrections and failed answers are not. The question is asked once per chat."""
+    state = await memory.get_conversation_state(session_id, conversation_id)
+    count, asked = int(state.get("meaningful_count") or 0), list(state.get("asked_before") or [])
+    waiting = step_waiting(state)
+    finished = turn.kind == STEP and turn.step_open and not waiting
+    mark = _digest(resumed or message) if turn.kind == ASK else _digest(f"finished {resumed or message}")
+    new = bool((turn.counts or finished) and mark and mark not in asked and done.get("answer"))
+    changes = {}
+    if new:
+        count += 1
+        changes.update(meaningful_count=count, asked_before=[*asked, mark][-_REMEMBERED:])
+    if turn.kind == DECLINE:
+        changes["name_waits_until"] = count + QUIET_AFTER_NO
+    invitation = None
+    question = str(done.get("answer") or "").rstrip(" *_)").endswith("?")
+    if (new and not held_back and not waiting and not state.get("name_asked") and count >= INVITE_AFTER
+            and count >= int(state.get("name_waits_until") or 0)
+            and not (question and (done.get("_choices") or count <= INVITE_AFTER))
+            and not any(str(c.get("type") or "").startswith(("contact_details_form", "counsellor_", "home_state"))
+                        for c in done.get("cards") or [])
+            and not (await memory.get_profile(session_id)).get("name")):
+        prompt, _native = wording.line("invite")
+        invitation = {**details_forms.contact_form_card(reason="introduction"), "prompt": prompt}
+        changes.update(name_asked=True, intro_pending="general")
+    if changes:
+        await memory.update_conversation_state(session_id, conversation_id, **changes)
+    return invitation
