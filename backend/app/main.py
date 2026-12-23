@@ -137,7 +137,7 @@ async def lifespan(fastapi_app: FastAPI):
     logger.info("LLM Provider: %s (%s)", settings.LLM_PROVIDER, settings.LLM_MODEL)
     _log_buddy_settings()
     logger.info("Embedding Model: %s", settings.EMBEDDING_MODEL)
-    if settings.admin_key_is_default():
+    if not settings.CRM_EMAIL_AUTH and settings.admin_key_is_default():
         logger.error(
             "ADMIN_API_KEY is still the built-in default. The admin panel (leads, phone numbers, "
             "documents) is %s. Set ADMIN_API_KEY to a long random value in the server environment.",
@@ -306,7 +306,12 @@ def _origin_allowed(origin: str) -> bool:
 async def security_headers(request: Request, call_next):
     """Basic protection headers on every API response."""
     started = time.perf_counter()
-    response = await call_next(request)
+    if (settings.CRM_EMAIL_AUTH and security.is_production()
+            and request.url.path.startswith(("/api/v1/crm-auth/", "/api/v1/admin/"))
+            and request.url.scheme != "https"):
+        response = JSONResponse(status_code=403, content={"detail": "Use HTTPS for staff access."})
+    else:
+        response = await call_next(request)
     elapsed_ms = (time.perf_counter() - started) * 1000
     content_type = response.headers.get("content-type", "")
     if not content_type.startswith("text/event-stream"):
@@ -477,6 +482,7 @@ async def readiness_check(request: Request) -> HealthResponse:
 from app.api.v1.chat import router as chat_router
 from app.api.v1.admin import router as admin_router
 from app.api.v1.crm import router as crm_router
+from app.api.v1.staff import router as staff_router
 from app.api.v1.lead import router as lead_router
 from app.api.v1.finance import router as finance_router
 from app.api.v1.memory import router as memory_router
@@ -509,6 +515,7 @@ wire_agent_callbacks()
 app.include_router(chat_router)
 app.include_router(admin_router)
 app.include_router(crm_router)
+app.include_router(staff_router)
 app.include_router(lead_router)
 app.include_router(finance_router)
 app.include_router(memory_router)

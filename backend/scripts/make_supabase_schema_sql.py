@@ -141,6 +141,16 @@ if "counsellor_followups" in tables:
     migration = Path(__file__).resolve().parents[1] / "alembic/versions/o5p6q7r8s901_counsellor_followups.py"
     w(runpy.run_path(str(migration))["BACKFILL"])
 
+if "crm_roles" in tables:
+    migration = Path(__file__).resolve().parents[1] / "alembic/versions/r8s9t0u1v234_staff_access.py"
+    staff = runpy.run_path(str(migration))
+    seed = "INSERT INTO public.crm_roles" + staff["DDL"].split("INSERT INTO public.crm_roles",1)[1].split(";",1)[0]
+    w(seed + " ON CONFLICT DO NOTHING;")
+    for table in staff["TABLES"]:
+        w(f"REVOKE ALL ON public.{table} FROM PUBLIC;")
+        for role in ("anon","authenticated"):
+            w(f"DO $$ BEGIN IF EXISTS(SELECT FROM pg_roles WHERE rolname='{role}') THEN REVOKE ALL ON public.{table} FROM {role}; END IF; END $$;")
+
 w(f"""-- 8. Schema version marker: the API reads it at start-up and then has nothing left to apply
 DO $$
 BEGIN

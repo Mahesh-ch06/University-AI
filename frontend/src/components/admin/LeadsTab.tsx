@@ -59,7 +59,8 @@ interface LeadsTabProps {
     metadata?: Record<string, any> | null,
   ) => string;
   onRefresh: () => void;
-  onExportLeads: () => void;
+  onExportLeads?: () => void;
+  showReport?: boolean;
   onUpdateLeadStatus: (leadId: string, status: string) => void;
   onViewLeadChat: (lead: ProspectiveLeadItem) => void;
   onOpenLiveStudentChat: (convId: string) => void;
@@ -91,7 +92,7 @@ export function LeadsTab({
   updatingLeadId,
   formatProgramInterest,
   onRefresh,
-  onExportLeads,
+  onExportLeads, showReport=true,
   onUpdateLeadStatus,
   onViewLeadChat,
   onOpenLiveStudentChat,
@@ -244,7 +245,7 @@ export function LeadsTab({
               open={!!leadHostelFilters.preset && leadHostelFilters.preset !== "Custom"}
             >
               <summary>New leads by capture date · All students</summary>
-              <Admissions mode="students" range={leadHostelFilters} go={go} adminKey={adminKey} />
+              {showReport&&<Admissions mode="students" range={leadHostelFilters} go={go} adminKey={adminKey} />}
             </details>
           )}
           <div className="crm-flex">
@@ -383,7 +384,7 @@ export function LeadsTab({
                 <button
                   type="button"
                   className="admin-btn-primary"
-                  onClick={onExportLeads}
+                  style={!onExportLeads?{display:"none"}:undefined} onClick={onExportLeads}
                   disabled={isExportingLeads}
                   title="Download the leads that match these filters"
                 >

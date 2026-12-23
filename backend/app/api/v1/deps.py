@@ -65,6 +65,18 @@ async def verify_admin_key(
     if isinstance(request, str):  # direct call from code / tests
         x_admin_key, request = request, None
 
+    if settings.CRM_EMAIL_AUTH:
+        from app.services import staff_access
+        if request is None:
+            raise HTTPException(403,"A verified staff request is required.")
+        route = request.scope.get("endpoint")
+        try:
+            who = await staff_access.authenticate(x_admin_key, getattr(route, "__name__", ""))
+        except HTTPException:
+            security.audit(request, "staff_access", "denied")
+            raise
+        security.audit(request, "staff_access", "allowed")
+        return who
     problem = security.admin_key_problem()
     if problem:
         if request is not None:

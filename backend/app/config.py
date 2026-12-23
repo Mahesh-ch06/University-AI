@@ -64,6 +64,16 @@ class Settings(BaseSettings):
     RAG_RERANK: bool = False
 
     # ---- Admin ----
+    CRM_EMAIL_AUTH: bool = False
+    CRM_OWNER_EMAIL: str = Field(default="", repr=False)
+    CRM_SECURITY_KEY: str = Field(default="", repr=False)
+    CRM_LOGIN_URL: str = ""
+    CRM_SUPABASE_URL: str = ""
+    CRM_SUPABASE_SECRET_KEY: str = Field(default="", repr=False)
+    RESEND_API_KEY: str = Field(default="", repr=False)
+    RESEND_FROM_EMAIL: str = ""
+    RESEND_INVITE_TEMPLATE_ID: str = ""
+    RESEND_RESET_TEMPLATE_ID: str = ""
     CRM_TRACKING: bool = True
     CRM_HOSTS: str = "srubuddy.in,www.srubuddy.in,srubuddy.onrender.com,sru.edu.in,*.sru.edu.in"
     CRM_STAFF: str = Field(default="", repr=False)

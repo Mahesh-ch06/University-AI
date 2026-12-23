@@ -46,6 +46,10 @@ Set `VITE_API_BASE_URL` to the public backend origin before building the fronten
 
 ## Administrator access and deletion
 
+**Email access** follows the [staff setup and migration guide](119-crm-staff-access.md). With `CRM_EMAIL_AUTH=true`, both legacy methods are disabled. Only a Super Admin can perform cleanup, with a fresh authenticator code and `CRM_CLEANUP=true`. Use the preview and confirmation procedure in steps 4 and 5 below.
+
+### Legacy key access
+
 Keep a strong server-side `ADMIN_API_KEY`. Existing shared sign-in remains usable. Use separate keys for individual staff. Named keys grant the existing admin dashboard access, including existing administrative endpoints, so issue them only to trusted operators. The `staff` role limits the additional private export and cleanup capabilities. It does not provide read-only access to the legacy admin API.
 
 1. On a trusted private machine, generate an independent random sign-in key per person with `secrets.token_urlsafe(32)`. Give it to that person through a secure channel. Store only `hashlib.sha256(key.encode()).hexdigest()` in the registry. For deletion administrators, generate a separate `pyotp.random_base32()` seed. Add it to their authenticator as a time-based 6-digit code with a 30-second interval. The Python dependency PyOTP implements this verification. Keep clocks synchronized.

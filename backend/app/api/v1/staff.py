@@ -1,0 +1,122 @@
+"""Staff entry points. All management routes are covered by the same role guard as legacy handlers."""
+
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app import security
+from app.api.v1.deps import verify_admin_key
+from app.config import settings
+from app.db.session import get_db
+from app.schemas.staff import (
+    Activate,
+    AssignedNote,
+    Email,
+    LinkInfo,
+    Login,
+    SessionInfo,
+    StaffChange,
+    Ticket,
+)
+from app.services import staff_access as access
+from app.services import staff_delivery
+from app.services import staff_management as management
+
+router = APIRouter(prefix="/api/v1", tags=["Staff access"])
+DB = Annotated[AsyncSession, Depends(get_db)]
+
+
+async def require_staff(key: Annotated[str, Depends(verify_admin_key)]):
+    if not isinstance(key, access.Principal):
+        raise HTTPException(403, "Email authentication required.")
+    return key
+
+
+Staff = Annotated[access.Principal, Depends(require_staff)]
+
+
+@router.get("/crm-auth/mode")
+async def mode() -> dict[str, bool]:
+    return {"email": settings.CRM_EMAIL_AUTH}
+
+
+@router.post("/crm-auth/login")
+async def login(request: Request, data: Login, db: DB) -> SessionInfo:
+    return await access.login(db, data, security.ip_bucket(request))
+
+
+@router.post("/crm-auth/request", status_code=202)
+async def request_link(
+    request: Request, data: Email, db: DB, tasks: BackgroundTasks
+) -> dict[str, str]:
+    access.enabled()
+    if not staff_delivery.email_ready() or not staff_delivery.provider_ready():
+        raise HTTPException(503, "The email service has not been configured.")
+    await access.throttle(
+        db, "request_link", security.ip_bucket(request), data.email, 3
+    )
+    tasks.add_task(access.request_link, data.email)
+    return {"status": "requested"}
+
+
+@router.post("/crm-auth/link")
+async def check_link(request: Request, data: Ticket, db: DB) -> LinkInfo:
+    member = await access.lookup(db, data.token, security.ip_bucket(request))
+    return LinkInfo(
+        kind=member.kind,
+        secret=access.decrypt(member.enrollment) if member.enrollment else None,
+    )
+
+
+@router.post("/crm-auth/activate", status_code=204)
+async def activate(request: Request, data: Activate, db: DB):
+    await access.activate(db, data, security.ip_bucket(request))
+
+
+@router.post("/admin/crm/session/logout", status_code=204)
+async def sign_out(db: DB, who: Staff, everywhere: bool = False):
+    await access.signout(db, who, everywhere)
+
+
+@router.get("/admin/crm/session/log")
+async def user_log(db: DB, who: Staff) -> list[dict]:
+    return await management.log(db, who)
+
+
+@router.get("/admin/crm/access")
+async def access_panel(db: DB, who: Staff) -> dict:
+    return await management.panel(db, who)
+
+
+@router.post("/admin/crm/access")
+async def manage_access(
+    db: DB, who: Staff, data: StaffChange, request: Request
+) -> dict[str, str]:
+    try:
+        return await management.manage(db, who, data, security.ip_bucket(request))
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(409, "Role or account already exists.") from None
+
+
+@router.get("/admin/crm/directory")
+async def directory(db: DB, who: Staff) -> list[dict]:
+    return await management.directory(db)
+
+
+@router.get("/admin/crm/assigned")
+async def assigned(db: DB, who: Staff) -> list[dict]:
+    return await management.assigned(db, who)
+
+
+@router.get("/admin/crm/assigned/{lead_id}")
+async def assigned_detail(db: DB, who: Staff, lead_id: UUID) -> dict:
+    return await management.task(db, who, lead_id)
+
+
+@router.post("/admin/crm/assigned/{lead_id}")
+async def assigned_note(db: DB, who: Staff, lead_id: UUID, data: AssignedNote) -> dict:
+    return await management.task(db, who, lead_id, data.note)

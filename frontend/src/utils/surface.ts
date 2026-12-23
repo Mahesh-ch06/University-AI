@@ -23,7 +23,7 @@ const ADMIN_SECRET_SLUG = ((import.meta.env.VITE_ADMIN_PATH as string | undefine
 
 export function isAdminRoute(): boolean {
   try {
-    const hash = window.location.hash.replace(/^#\/?/, "").trim().toLowerCase();
+    const hash = window.location.hash.split("?")[0].replace(/^#\/?/, "").trim().toLowerCase();
     const searchParams = new URLSearchParams(window.location.search);
     const querySlug = (searchParams.get("admin") || searchParams.get("admin_key") || "").trim().toLowerCase();
     const target = ADMIN_SECRET_SLUG.toLowerCase();

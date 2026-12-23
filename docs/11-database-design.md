@@ -1,5 +1,7 @@
 # Database Design
 
+[Staff schema and migration from q7r8s9t0u123](119-crm-staff-access.md#database-upgrade)
+
 See the [CRM tables, migration order and retention rules](118-admissions-crm.md#database-upgrade).
 
 ## Core tables

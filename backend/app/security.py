@@ -105,7 +105,7 @@ def admin_key_is_weak() -> bool:
 
 def admin_key_matches(provided: str | None) -> bool:
     """Constant-time comparison with the configured key. False when admin access is not configured."""
-    if not provided or admin_key_problem():
+    if settings.CRM_EMAIL_AUTH or not provided or admin_key_problem():
         return False
     from app.services.crm_work import staff
     return secrets.compare_digest(provided.encode(), (settings.ADMIN_API_KEY or "").encode()) or staff(provided) is not None
@@ -116,7 +116,18 @@ def startup_warnings() -> list[str]:
     warnings = []
     if is_production():
         problem = admin_key_problem()
-        if problem:
+        if settings.CRM_EMAIL_AUTH:
+            from app.services.staff_delivery import email_ready, provider_ready
+            from app.schemas.staff import Email
+            try:
+                Email(email=settings.CRM_OWNER_EMAIL)
+            except ValueError:
+                warnings.append("Check CRM_OWNER_EMAIL before setting up the primary owner.")
+            if len(settings.CRM_SECURITY_KEY) < 32:
+                warnings.append("CRM_SECURITY_KEY is missing or too short. Staff access is locked.")
+            if not email_ready() or not provider_ready():
+                warnings.append("Check Supabase Auth, CRM_LOGIN_URL and Resend configuration for staff access.")
+        elif problem:
             warnings.append(f"ADMIN_API_KEY is {problem}: the admin dashboard is locked until a strong key is set.")
         elif admin_key_is_weak():
             warnings.append(f"ADMIN_API_KEY is shorter than {MIN_ADMIN_KEY_LENGTH} characters: replace it with a "

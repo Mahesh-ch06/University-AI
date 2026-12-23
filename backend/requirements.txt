@@ -50,3 +50,8 @@ google-genai==3.9.0
 
 # Fresh authenticator-app verification for restricted data cleanup.
 pyotp==2.9.0
+
+# Server-only transactional mail, email validation and encryption of TOTP seeds.
+resend==2.61.1
+email-validator==2.4.0
+cryptography==51.0.1

@@ -1,0 +1,230 @@
+.staff-login.al-page {
+  overflow: auto;
+  height: 100dvh;
+}
+.staff-login .al-brand {
+  background: linear-gradient(150deg, #102b50 20%, #174e87);
+  gap: 32px;
+}
+.staff-login .al-main {
+  background: #f3f7fc;
+  min-height: min-content;
+  padding-top: 74px;
+  justify-content: safe center;
+}
+.staff-login .al-card {
+  max-width: 440px;
+  margin: auto;
+}
+.staff-login .al-brand .staff-eyebrow {
+  color: #acdbff;
+}
+.staff-eyebrow {
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 1.3px;
+  color: #1364ae;
+}
+.staff-form,
+.staff-panel {
+  display: grid;
+  gap: 16px;
+  color: #142b47;
+  line-height: 1.45;
+  min-width: 0;
+}
+.staff-form :is(p, h2),
+.staff-panel :is(h2, h3, p) {
+  margin: 0;
+}
+.staff-form p,
+.staff-panel small,
+.staff-panel p {
+  color: #526781;
+  font-size: 13px;
+}
+.staff-form label,
+.staff-panel label {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  min-width: 0;
+}
+.staff-form :is(input, select),
+.staff-panel :is(input, select, textarea) {
+  font: inherit;
+  font-weight: 400;
+  width: 100%;
+  color: #102d51;
+  background: white;
+  padding: 11px;
+  border: 1px solid #cbd9eb;
+  box-sizing: border-box;
+  border-radius: 8px;
+  min-width: 0;
+}
+.staff-form :is(input, select):focus-visible,
+.staff-panel :is(input, select, textarea):focus-visible {
+  outline: 2px solid #2d73ca;
+  outline-offset: 2px;
+}
+.staff-form .al-submit {
+  margin: 0;
+  min-height: 46px;
+}
+.staff-link {
+  font: inherit;
+  font-size: 13px;
+  color: #0058ac;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  font-weight: 650;
+}
+.staff-inset {
+  background: #eaf4ff;
+  border-radius: 10px;
+  padding: 14px;
+  display: grid;
+  gap: 7px;
+  overflow-wrap: anywhere;
+}
+.staff-inset code {
+  font-size: 14px;
+  letter-spacing: 1px;
+  user-select: all;
+}
+.staff-panel .staff-tabs,
+.staff-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.staff-panel button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #d6e3f1;
+  background: #fff;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: #164875;
+  padding: 8px 13px;
+  cursor: pointer;
+  min-height: 36px;
+}
+.staff-panel button[aria-pressed="true"],
+.staff-panel .staff-primary {
+  color: white;
+  background: #095fb3;
+  border-color: #095fb3;
+}
+.staff-panel button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.staff-panel button:hover {
+  box-shadow: 0 0 0 2px #b8dafb;
+}
+.staff-panel .staff-alert {
+  color: #a12f2f;
+}
+.staff-filters {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 2fr 1fr 1fr;
+}
+.staff-member {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(160px, 1.3fr) minmax(130px, 1fr) minmax(120px, 0.9fr) minmax(130px, 1fr);
+  padding: 16px 0;
+  border-top: 1px solid #e1e9f1;
+  align-items: center;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.staff-member small {
+  display: block;
+}
+.staff-status {
+  font-size: 12px;
+  border-radius: 5px;
+  width: fit-content;
+  background: #eef3fb;
+  color: #415b7c;
+  padding: 3px 8px;
+  display: inline-block;
+}
+.staff-status.active,
+.staff-status.accepted {
+  background: #dbf6ed;
+  color: #087155;
+}
+.staff-status.failed,
+.staff-status.suspended {
+  background: #fce5de;
+  color: #9c3124;
+}
+.staff-status.pending {
+  background: #fff3d9;
+  color: #7e4a11;
+}
+.staff-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 12px;
+}
+.staff-metrics b {
+  font-size: 24px;
+  display: block;
+}
+.staff-panel .staff-check {
+  display: flex;
+  align-items: center;
+  font-weight: 500;
+  gap: 6px;
+}
+.staff-check input {
+  width: auto;
+  min-height: auto;
+}
+.staff-panel article {
+  overflow-wrap: anywhere;
+}
+.staff-panel .staff-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+@media (max-width: 800px) {
+  .staff-member {
+    grid-template-columns: 1fr 1fr;
+  }
+  .staff-filters {
+    grid-template-columns: 1fr 1fr;
+  }
+  .staff-filters input {
+    grid-column: 1/-1;
+  }
+  .staff-login .al-card {
+    padding: 22px;
+  }
+  .staff-panel button {
+    min-height: 42px;
+  }
+}
+@media (max-width: 440px) {
+  .staff-member {
+    grid-template-columns: 1fr;
+  }
+  .staff-login .al-main {
+    padding: 62px 14px 20px;
+  }
+}
