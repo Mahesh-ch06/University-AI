@@ -108,6 +108,9 @@ and used. Both started, answered and kept the saved chats; the new version then 
 the same migrations as the new version. B does not know the two newest ones: it logs one warning (“alembic upgrade at
 startup did not run”) and carries on.
 
+The steps were rehearsed on the test backend the same day: back in 66 seconds, forward in 49, and `/live` answered every
+check in between. Automatic deploys were switched off first (step 1) and on again afterwards.
+
 ## Test site (created 23 Dec 2026)
 
 Owner's request: a separate address to try a version before it is approved for `main`.
