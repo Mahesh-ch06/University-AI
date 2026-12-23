@@ -9,6 +9,17 @@ import { mockApi, sseAnswer } from "./mockApi";
 
 test.use({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 760 } });
 
+test("the tiger appears on the launcher and widget header while messages keep the SRU logo", async ({ page }) => {
+  await mockApi(page);
+  await page.goto("/widget-demo.html");
+  const launcher = page.locator(".launcher");
+  await expect(launcher.locator("img")).toHaveAttribute("src", /\/sru-buddy-tiger\.webp$/);
+  await launcher.click();
+  const widget = page.frameLocator("#sru-buddy-panel iframe");
+  await expect(widget.locator(".sru-widget-avatar-img")).toHaveAttribute("src", "/sru-buddy-tiger.webp");
+  await expect(widget.locator(".assistant-avatar-img").first()).toHaveAttribute("src", "/sru-logo.png");
+});
+
 for (const path of ["/?mode=widget", "/"]) {
   test(`new chat shows the short multilingual greeting on ${path}`, async ({ page }) => {
     await mockApi(page);
@@ -17,6 +28,8 @@ for (const path of ["/?mode=widget", "/"]) {
       // The site itself is the full-page chat (docs/112): no landing page or launcher to open first.
       await expect(page.getByRole("button", { name: /register now|get guidance/i })).toHaveCount(0);
       await expect(page.locator(".sru-page")).toBeVisible();
+      await expect(page.locator(".sru-page-brand-logo")).toHaveAttribute("src", "/sru-logo.png");
+      await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", "/sru-favicon.png");
       await expect(page.getByRole("dialog")).toHaveCount(0);
       await expect(page.getByRole("textbox", { name: "Ask SRU Buddy" })).toBeEnabled();
     }

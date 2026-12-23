@@ -149,11 +149,11 @@
     ".register-btn:focus-visible{outline:2px solid #0F0F11;outline-offset:2px}" +
     ".launcher{position:relative;border:0;background:none;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}" +
     ".launcher .dot{position:relative;width:62px;height:62px;border-radius:50%;background:" + color + ";border:3px solid #fff;display:flex;align-items:center;" +
-    "justify-content:center;box-shadow:0 4px 14px rgba(15,15,17,.22);transition:transform .15s ease;padding:8px;" +
+    "justify-content:center;box-shadow:0 4px 14px rgba(15,15,17,.22);transition:transform .15s ease;" +
     "animation:sruPulse 2.4s ease-out 1s 3}" +
     "@keyframes sruPulse{0%{box-shadow:0 0 0 0 " + tint(0.45) + ",0 4px 14px rgba(15,15,17,.22)}70%{box-shadow:0 0 0 12px " + tint(0) + ",0 4px 14px rgba(15,15,17,.22)}100%{box-shadow:0 0 0 0 " + tint(0) + ",0 4px 14px rgba(15,15,17,.22)}}" +
     ".launcher:hover .dot{transform:scale(1.05)}.launcher:active .dot{transform:scale(.96)}" +
-    ".launcher .dot img{width:38px;height:auto;max-height:24px;object-fit:contain;display:block}" +
+    ".launcher .dot img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}" +
     // The close (x) drawn with two bars, shown instead of the logo while the chat is open.
     ".launcher .x{display:none;position:relative;width:22px;height:22px}" +
     ".launcher .x::before,.launcher .x::after{content:'';position:absolute;left:10px;top:1px;width:2.5px;height:20px;border-radius:2px;background:#fff}" +
@@ -218,8 +218,8 @@
   dotSpan.className = "dot";
 
   var logoImg = document.createElement("img");
-  logoImg.alt = "SRU";
-  logoImg.src = base + "/sru-logo-white.png";
+  logoImg.alt = "";
+  logoImg.src = base + "/sru-buddy-tiger.webp";
 
   dotSpan.appendChild(logoImg);
   var closeIcon = document.createElement("span");
