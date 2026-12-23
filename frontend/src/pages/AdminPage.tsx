@@ -776,15 +776,18 @@ export default function AdminPage({ onBackToChat }: Props) {
         </div>
       </header>
 
-      <nav className="crm-mobile" aria-label="Mobile navigation">
+      <nav className="crm-mobile" data-compact={NAV.length <= 3 || undefined} aria-label="Mobile navigation">
         {NAV.slice(0,3).map(n=><button type="button" key={n.key} aria-current={activeTab===n.key?"page":undefined} onClick={()=>navigate(n.key)}>{n.icon}{n.key==="chats"?"Chats":n.label}</button>)}
-        {NAV.length>3&&<button type="button" aria-expanded={more} onClick={()=>setMore(!more)}>More {more?"−":"+"}</button>}
-        {more&&<div>{NAV.slice(3).map(n=><button key={n.key} onClick={()=>navigate(n.key)}>{n.icon}{n.label}</button>)}</div>}
+        <button type="button" aria-expanded={more} className={NAV.slice(3).some(n=>n.key===activeTab)?"on":undefined}
+          onClick={()=>setMore(!more)}><NavIcon d="M4 6h16M4 12h16M4 18h16"/>More {more?"−":"+"}</button>
+        {more&&<div>{NAV.slice(3).map(n=><button type="button" key={n.key} aria-current={activeTab===n.key?"page":undefined} onClick={()=>navigate(n.key)}>{n.icon}{n.label}</button>)}</div>}
       </nav>
+      {allowed("agent", permissions) && <>
       {/* Students waiting to talk to a counsellor (v4.12.0): rings on every tab */}
-      {adminKey && allowed("agent",permissions) && activeTab !== "agent" && (
-        <LiveRequestBanner adminKey={adminKey} onOpen={() => setActiveTab("agent")} />
+      {adminKey && activeTab !== "agent" && (
+        <LiveRequestBanner adminKey={adminKey} onOpen={() => navigate("agent")} />
       )}
+      </>}
 
       {/* Action Notification Toast */}
       {actionNotice && (

@@ -88,6 +88,10 @@ def test_role_whitelist_denies_unknown_actions_and_sensitive_routes():
                 mfa_encrypted="",
             ),
         )
+        assert who.permits("sites")
+        who.grants = {"assigned"}
+        assert not who.permits("sites")
+        who.grants = access.PERMISSIONS
         for route in (
             "new_route",
             "access_panel",

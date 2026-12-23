@@ -46,6 +46,7 @@ ALLOWED.update(
         "sign_out": "account",
         "user_log": "account",
         "get_admin_stats": "stats",
+        "sites": "website_filter",
         "export_leads": "students",
         "export_language_insights": "students",
         "export_all_conversations": "chats",
@@ -85,6 +86,8 @@ class Principal(str):
             return False
         if self.superuser or need == "account":
             return True
+        if need == "website_filter":
+            return bool(self.grants & {"students", "chats"})
         if need == "stats":
             return bool(self.grants & {"knowledge", "feedback"})
         if route in EXPORTS and "exports" not in self.grants:

@@ -88,6 +88,11 @@ test("assigned accounts only see their roster and keep the session in memory", a
   expect(
     await page.evaluate(() => JSON.stringify([sessionStorage, localStorage])),
   ).not.toContain(session);
+  await page.setViewportSize({ width: 390, height: 800 });
+  const mobile = page.getByRole("navigation", { name: "Mobile navigation" });
+  await expect(mobile.getByText("My students")).toBeVisible();
+  await expect(mobile.getByText(/More/)).toBeHidden();
+  await page.setViewportSize({ width: 1280, height: 800 });
   await nav.getByRole("button", { name: "Sign out" }).click();
   await expect.poll(() => signedOut).toBeTruthy();
   await expect(page.getByLabel("Email address")).toBeVisible();

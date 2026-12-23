@@ -228,3 +228,14 @@
     padding: 62px 14px 20px;
   }
 }
+
+/* A short role menu fits directly in the mobile bar without an overflow menu. */
+.adm-shell .crm-mobile[data-compact] {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+}
+.adm-shell .crm-mobile[data-compact] > button[aria-expanded],
+.adm-shell .crm-mobile[data-compact] > div {
+  display: none;
+}
