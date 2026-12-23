@@ -535,6 +535,16 @@ html[data-layout="page"] .sru-page-welcome .welcome-actions-grid .welcome-action
   transform: scale(.98);
 }
 
+html[data-layout="page"] .sru-page-welcome .welcome-actions-grid.is-odd > .welcome-action-tile:last-child {
+  flex-direction: row;
+  align-items: center;
+  min-height: 74px;
+  padding-right: 36px;
+}
+.sru-page-welcome .welcome-actions-grid.is-odd > .welcome-action-tile:last-child::after {
+  top: calc(50% - 4px);
+}
+
 /* Composer with a stable 44px target for each action. */
 .sru-page-composer-wrap {
   flex: none;
@@ -603,50 +613,13 @@ html[data-layout="page"] .sru-page-composer .sru-widget-voice-btn {
 .sru-page-composer-wrap.is-typing { padding-block: 6px; }
 .sru-page-composer-wrap.is-typing .sru-page-disclaimer { display: none; }
 
-/* A single glass toolbar for the compact layout. The language control is the only pill. */
-@media (max-width: 899.98px) {
-  .sru-page-topbar {
-    position: relative;
-    z-index: 20;
-    padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right));
-    gap: 4px;
-    border: 0;
-    box-shadow: inset 0 -1px #1e50861a;
-    background: #f5f9ff;
-  }
-  .sru-page-topbar .sru-page-icon-btn svg { width: 23px; height: 23px; }
-  .sru-page-lang-btn { isolation: isolate; border-radius: 24px; }
-  .sru-page-lang-btn::before { z-index: -1; background: #ffffff8c; }
-
-  /* Reserve the same inset for sent questions and keyboard focus when history moves under the header. */
-  .sru-page:not(.is-empty) .sru-page-topbar { position: absolute; inset: 0 0 auto; }
-  html[data-layout="page"] .sru-page:not(.is-empty) .sru-widget-body {
-    padding-top: calc(var(--page-top) + 8px) !important;
-    scroll-padding-top: calc(var(--page-top) + 8px);
-  }
-
-  @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-    .sru-page-topbar {
-      background: #f5f9ffcc;
-      -webkit-backdrop-filter: saturate(155%) blur(18px);
-      backdrop-filter: saturate(155%) blur(18px);
-    }
-  }
-  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-    .sru-page-topbar {
-      background: #eef5ff;
-      -webkit-backdrop-filter: none;
-      backdrop-filter: none;
-    }
-  }
-}
-
 @media (max-width: 359px) {
   html[data-layout="page"] { --page-gutter: 12px; }
   .sru-page-topbar { gap: 2px; }
   .sru-page-topbar-actions { gap: 0; }
   .sru-page-lang-btn { padding: 0 7px; gap: 4px; }
   .sru-page-title-name { font-size: 16px; }
+  .sru-page-welcome .welcome-actions-card-wrapper .welcome-actions-grid { gap: 8px; }
 }
 
 /* Compact phones and landscape: keep whole words and all actions in the scroll region. */
@@ -668,165 +641,42 @@ html[data-layout="page"] .sru-page-composer .sru-widget-voice-btn {
   .sru-page-composer-wrap { padding-block: 6px max(6px, env(safe-area-inset-bottom)); }
 }
 
-/* On phones, the greeting and navigation share a single sky. Only the welcome view uses the blue toolbar. */
-@media (max-width: 559px) {
-  html[data-layout="page"] {
-    --page-gutter: clamp(13px, 4.7vw, 22px);
-    --page-sky: linear-gradient(100deg, #103f9c, #1857c6 56%, #2266d2);
-    --page-room: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-  }
-
-  .sru-page.is-empty .sru-page-main { background: #f5f7fb; }
-  .sru-page.is-empty .sru-page-topbar {
-    background: linear-gradient(#ffffff0f, transparent), var(--page-sky);
-    box-shadow: inset 0 -1px #ffffff26;
-    color: white;
-  }
-  .sru-page.is-empty .sru-page-topbar :is(button, .sru-page-status) { color: inherit; }
-  .sru-page.is-empty .sru-page-status.is-connected::before { background: #59f0b2; }
-  .sru-page.is-empty .sru-page-lang-btn::before {
-    border-color: #ffffff59;
-    background: linear-gradient(#ffffff29, #ffffff12);
-    box-shadow: inset 0 1px #ffffff16;
-  }
-  .sru-page.is-empty .sru-page-topbar button:focus-visible { outline-color: white; }
-  .sru-page.is-empty .sru-page-topbar button:is(:hover, :active, [aria-expanded="true"]) { background: #ffffff1c; }
-
-  html[data-layout="page"] .sru-page.is-empty .sru-widget-body { padding-block: 0 !important; }
-  .sru-page-intro {
-    --intro-gap: clamp(10px, calc(var(--page-room) * .055 - 26px), 26px);
-    margin: 0 calc(-1 * var(--page-inset)) var(--intro-gap);
-    padding: var(--intro-gap) var(--page-inset) calc(var(--intro-gap) + 4px);
-    overflow: hidden;
-    border-radius: 0 0 26px 26px;
-    background: radial-gradient(ellipse 72% 90% at 100% 60%, #68c7ff52, transparent), var(--page-sky);
-  }
-  .sru-page-intro::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: radial-gradient(ellipse 80% 120% at 108% 120%,
-      #ffffff08 58%, #ffffff1c 58.4%, #ffffff03 59%, #ffffff05 69%, #ffffff17 69.5%, transparent 70%);
-  }
-  .sru-page-intro::after {
-    width: min(45%, calc(var(--page-room) * .21), 190px);
-    aspect-ratio: 270/164;
-    top: max(0px, calc(var(--intro-gap) - 16px));
-    right: 2%;
-    background-image: url("/buddy-flight-light.svg");
-  }
-  .sru-page-intro h1 {
-    color: white;
-    font-size: clamp(18px, calc(var(--page-room) * .03 - 2px), 25px);
-    font-weight: 550;
-    letter-spacing: -.02em;
-  }
-  .sru-page-intro h1 span {
-    margin-top: 2px;
-    color: inherit;
-    font-size: clamp(26px, min(8.8vw, calc(var(--page-room) * .04)), 40px);
-    font-weight: 800;
-    letter-spacing: -.04em;
-  }
-  .sru-page-intro p {
-    margin-top: clamp(7px, calc(var(--page-room) * .035 - 16px), 15px);
-    font-size: clamp(14px, calc(var(--page-room) * .018), 16px);
-    color: #f4f8ff;
-    line-height: 1.45;
-  }
-  .sru-page-intro .sru-page-languages {
-    margin-top: 4px;
-    font-size: 13.5px;
-    color: #edf5ff;
-  }
-
-  /* Full-width rows give admin titles and their badges a shared left edge. */
-  html[data-layout="page"] .sru-page-welcome .welcome-actions-heading {
-    font-size: clamp(16px, 2.2dvh, 19px);
-    letter-spacing: -.03em;
-    margin-bottom: clamp(8px, 1.35dvh, 14px);
-  }
-  .sru-page-welcome .welcome-actions-heading svg { display: none; }
-  .sru-page-welcome .welcome-actions-card-wrapper .welcome-actions-grid {
-    --topic-icon: clamp(32px, 4.8dvh, 42px);
-    --topic-gap: clamp(10px, 3.2vw, 15px);
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-    background: white;
-    border: 1px solid #e5ebf3;
-    border-radius: 20px;
-    box-shadow: 0 3px 16px #172f5606;
-  }
+@media (max-width: 559px) and (max-height: 725px) {
+  .sru-page-welcome .welcome-actions-card-wrapper .welcome-actions-grid { gap: 9px; }
   html[data-layout="page"] .sru-page-welcome .welcome-actions-grid .welcome-action-tile {
     flex-direction: row;
     align-items: center;
-    min-height: clamp(44px, calc(var(--page-room) * .083 - 4px), 78px);
-    gap: var(--topic-gap);
-    padding: 4px 32px 4px var(--topic-gap);
-    background: transparent;
-    box-shadow: none;
-    border: 0;
-    border-radius: 0;
+    min-height: 78px;
+    padding: 9px;
   }
-  .sru-page-welcome .welcome-action-tile:not(:last-child)::before {
-    content: "";
-    position: absolute;
-    bottom: 0;
-    left: calc(2 * var(--topic-gap) + var(--topic-icon));
-    right: var(--topic-gap);
-    height: 1px;
-    background: #e9eef4;
-  }
-  .sru-page-welcome .welcome-action-tile::after { top: calc(50% - 4px); right: 19px; }
+  .sru-page-welcome .welcome-action-tile::after { display: none; }
+  .sru-page-welcome .welcome-actions-grid .welcome-action-tile .welcome-action-title { font-size: 13.5px; }
+  .sru-page-welcome .welcome-actions-grid .welcome-action-tile .welcome-action-info { flex: 1 1 auto; }
   html[data-layout="page"] .sru-page-welcome .welcome-action-tile .welcome-action-icon-box {
-    width: var(--topic-icon);
-    height: var(--topic-icon);
-    border-radius: 30%;
+    width: 28px;
+    height: 28px;
   }
-  .sru-page-welcome .welcome-actions-grid .welcome-action-tile .welcome-action-info { gap: 2px; min-width: 0; }
-  .sru-page-welcome .welcome-actions-grid .welcome-action-tile .welcome-action-title {
-    font: 650 clamp(14px, 4vw, 16px)/1.28 var(--o-font);
-    letter-spacing: -.02em;
-    text-wrap: pretty;
-    overflow-wrap: anywhere;
+  .sru-page-welcome .welcome-actions-grid .welcome-action-tile .welcome-action-icon-box svg {
+    width: 17px;
+    height: 17px;
   }
-  html[data-layout="page"] .sru-page-welcome .welcome-actions-grid .welcome-action-tile .welcome-action-badge {
-    font-size: clamp(12px, 1.6dvh, 13.5px);
-    margin-top: 0;
-  }
-  .sru-page.is-empty .sru-page-composer-wrap { background: #f5f7fb; }
-  .sru-page-composer { border-radius: 30px; }
-  .sru-page-composer:not(:focus-within) {
-    border-color: #dbe4f2;
-    box-shadow: 0 4px 20px #13377110;
-  }
-  .sru-page-send-btn:disabled { background: #dceaff; color: #3869ae; }
-  html[data-layout="page"] .sru-page-welcome .welcome-actions-grid .welcome-action-tile:first-child { border-radius: 19px 19px 0 0; }
-  html[data-layout="page"] .sru-page-welcome .welcome-actions-grid .welcome-action-tile:last-child {
-    border-bottom-left-radius: 19px;
-    border-bottom-right-radius: 19px;
-  }
-}
-
-@media (max-width: 559px) and (max-height: 700px) {
-  .sru-page-intro h1:not(.sru-page-translated) { font-size: min(6.5vw, 27px); max-width: 76%; font-weight: 750; }
-  .sru-page-intro h1 span { font: inherit; display: inline; }
-  .sru-page-intro::after { width: min(25%, 100px); }
 }
 
 @media (max-width: 559px) and (max-height: 620px) {
-  html[data-layout="page"] { --page-top: max(54px, calc(44px + env(safe-area-inset-top))); }
+  html[data-layout="page"] { --page-top: calc(54px + env(safe-area-inset-top)); }
+  html[data-layout="page"] .sru-page.is-empty .sru-widget-body { padding-block: 8px !important; }
   .sru-page-composer { padding-block: 4px; }
   .sru-page-composer-col { gap: 4px; }
-  .sru-page-intro { --intro-gap: 7px; border-radius: 0 0 18px 18px; }
-  .sru-page-intro p { font-size: 13px; margin-top: 6px; }
-  .sru-page-intro .sru-page-languages { font-size: 12.5px; margin-top: 2px; }
-  html[data-layout="page"] .sru-page-welcome .welcome-actions-heading { margin-bottom: 6px; }
-}
-
-/* The home indicator already provides bottom spacing on edge-to-edge phones. */
-@media (max-width: 559px) and (min-height: 761px) {
-  .sru-page-composer-wrap { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  .sru-page-intro { margin-bottom: 10px; }
+  .sru-page-intro p { margin-top: 5px; line-height: 1.4; }
+  html[data-layout="page"] .sru-page-welcome .welcome-actions-heading { font-size: 15px; margin-bottom: 8px; }
+  html[data-layout="page"] .sru-page-welcome .welcome-actions-grid .welcome-action-tile {
+    min-height: 66px;
+    padding: 6px;
+    gap: 5px;
+  }
+  .sru-page-welcome .welcome-actions-grid .welcome-action-tile .welcome-action-title { font-size: 13px; }
+  html[data-layout="page"] .sru-page-welcome .welcome-actions-grid .welcome-action-tile .welcome-action-badge { font-size: 12px; }
 }
 
 @media (min-width: 560px) {
@@ -838,8 +688,8 @@ html[data-layout="page"] .sru-page-composer .sru-widget-voice-btn {
   .sru-page-welcome .welcome-actions-card-wrapper .welcome-actions-grid { grid-template-columns: repeat(3, minmax(0,1fr)); }
   html[data-layout="page"] .sru-page-welcome .welcome-actions-grid.is-odd > .welcome-action-tile:last-child {
     grid-column: auto;
-    min-height: 74px;
-    padding-right: 36px;
+    flex-direction: column;
+    align-items: flex-start;
   }
   .sru-page-welcome .welcome-actions-grid.is-odd > .welcome-action-tile:last-child::after { top: 23px; }
   .sru-page-composer { padding: 10px 10px 10px 22px; }
@@ -895,9 +745,6 @@ html[data-layout="page"] .sru-page-composer .sru-widget-voice-btn {
   .sru-page-icon-btn:hover, .sru-page-nav-item:hover { color: var(--page-blue); background: var(--page-hover); }
   .sru-page-lang-btn:hover::before { border-color: #6699df; }
   .sru-page-new-chat:hover, .sru-page-send-btn:hover:not(:disabled) { background: #10459f; }
-}
-
-@media (min-width: 560px) and (hover: hover) {
   html[data-layout="page"] .sru-page-welcome .welcome-actions-grid .welcome-action-tile:hover:not(:disabled) {
     border-color: #8ab4f2;
     box-shadow: 0 6px 18px #15457c12;

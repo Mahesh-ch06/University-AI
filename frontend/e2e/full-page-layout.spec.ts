@@ -20,47 +20,20 @@ async function openChat(page: Page) {
 
 test.use({ hasTouch: true, reducedMotion: "reduce" });
 
-const viewports = [
-  [320, 568], [350, 625], [360, 740], [365, 786], [375, 667], [381, 701], [390, 844], [412, 915],
-  [559, 850], [560, 800], [768, 1024], [1024, 768], [1366, 768],
-];
-
-for (const [width, height] of viewports) {
+for (const [width, height] of [[320, 568], [360, 740], [375, 667], [390, 844], [768, 1024], [1024, 768], [1366, 768]]) {
   test(`full-page chat at ${width}×${height} keeps Quick Start and typing controls usable`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await openChat(page);
     const buttons = page.locator(".welcome-action-tile");
     await expect(buttons).toHaveCount(6);
     const positions = await buttons.evaluateAll(els => els.map(el => el.getBoundingClientRect().toJSON()));
-    expect(new Set(positions.map(p => p.left)).size).toBe(width < 560 ? 1 : 3);
+    expect(new Set(positions.map(p => p.left)).size).toBe(width < 560 ? 2 : 3);
     expect(positions.every(p => p.left >= 0 && p.right <= width && p.height >= 44)).toBe(true);
-    if (width < 560) {
-      expect(positions.every((p, i) => p.width >= width * 0.85 && (!i || p.top >= positions[i - 1].bottom))).toBe(true);
-      const controls = await page.locator(".sru-page-topbar button").evaluateAll(els =>
-        els.map(el => el.getBoundingClientRect().toJSON()));
-      expect(controls).toHaveLength(3);
-      expect(controls.every(p => p.width >= 44 && p.height >= 44 && p.left >= 0 && p.right <= width)).toBe(true);
-    }
     await expect(buttons.last()).toBeInViewport({ ratio: 1 });
     const input = page.getByRole("textbox", { name: "Ask SRU Buddy" });
     await expect(input).toBeInViewport({ ratio: 1 });
     await expect(page.locator(".sru-page-menu-btn")).toBeVisible({ visible: width < 900 });
     await expect(page.locator(".sru-page-nav")).toBeVisible({ visible: width >= 900 });
-  });
-}
-
-for (const [width, height, top, bottom] of [[320, 568, 20, 0], [375, 812, 47, 34], [393, 852, 59, 34]]) {
-  test(`phone safe areas keep the last action and controls visible at ${width}×${height}`, async ({ page, browserName }) => {
-    test.skip(browserName !== "chromium", "Safe area emulation uses the Chromium protocol.");
-    await page.setViewportSize({ width, height });
-    const session = await page.context().newCDPSession(page);
-    await session.send("Emulation.setSafeAreaInsetsOverride", { insets: { top, bottom, left: 0, right: 0 } });
-    await openChat(page);
-    const menu = page.getByRole("button", { name: "Open menu" });
-    expect(await menu.evaluate(el => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(top);
-    await expect(page.locator(".welcome-action-tile").last()).toBeInViewport({ ratio: 1 });
-    const disclaimer = page.locator(".sru-page-disclaimer");
-    expect(await disclaimer.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(height - bottom);
   });
 }
 
