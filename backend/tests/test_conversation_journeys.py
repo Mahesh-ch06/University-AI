@@ -386,3 +386,43 @@ async def test_GATE_04_the_skipped_estimate_can_be_picked_up_in_any_words(public
 @pytest.mark.parametrize("words", ["complete fee details", "Show the complete fee structure", "full fee estimate for CSE"])
 async def test_a_request_for_the_whole_fee_is_not_a_request_to_continue(words):
     assert not fee_journey._CONTINUE.search(words)
+
+
+@pytest.mark.parametrize("message", [
+    "I am in second year and have only first-year marks",
+    "I have only first year marks. Can I get scholarship?",
+    "My 2nd year results are not out, just first year marks 440/470",
+])
+async def test_FLOW_07_first_year_marks_start_a_provisional_estimate(public_chat, message):
+    """Final marks still to come: say an estimate is possible, and never offer a postgraduate course."""
+    chat = Chat()
+    first = await chat.say(message)
+    assert "first-year marks are enough for a provisional estimate" in first.text
+    assert "Postgraduate" not in first.text and not any("Postgraduate" in str(o) for o in first.options)
+    assert not first.phone_form
+    again = await chat.say("Continue assessment")
+    assert "undergraduate" in again.text and "?" in again.text
+
+
+async def test_FLOW_07_a_university_student_is_not_sent_to_the_scholarship_check(public_chat):
+    from app.sru_agent import fee_coordinator, fee_intake
+    for message in ("I am a B.Tech student in second year and have only first year semester marks",
+                    "I got only first year results of my degree, when is the next sem exam?"):
+        assert not fee_intake.has_only_first_year_marks(message)
+        assert not fee_coordinator.scholarship_request(message)
+    assert not fee_coordinator.scholarship_request("I have only first year marks, can I apply now?")
+
+
+async def test_every_interest_a_student_names_is_heard(public_chat):
+    """23 Dec 2026, live check: "drawing and biology" was answered with design alone, and a line about their parents."""
+    one = await Chat().say("I love drawing")
+    assert "B.Des" in one.text and "parents" not in one.text and "counsellor" not in one.text
+    public_chat.answers.append("Biology leads to B.Sc. (Hons.) Agriculture, and drawing to B.Des.")
+    both = await Chat().say("I love drawing and biology, no maths at all. Is there anything for me?")
+    assert "Agriculture" in both.text and "B.Des" in both.text
+
+
+def test_the_engineering_average_is_not_given_as_the_average_of_a_branch():
+    from app.sru_agent import placements
+    assert "all engineering branches" in placements.average_scope("B.Tech CSE") and "B.Tech CSE" in placements.average_scope("B.Tech CSE")
+    assert placements.average_scope("B.Tech ECE") == ""          # has its own figure

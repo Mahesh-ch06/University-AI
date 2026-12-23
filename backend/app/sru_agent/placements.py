@@ -64,6 +64,15 @@ def average_statement() -> str:
     return f"SR University’s current average package across engineering disciplines is **{amount}**." if amount else ""
 
 
+def average_scope(label: str) -> str:
+    """For the model: whose average the engineering range is, when a branch without its own average was named."""
+    amount, key = fact_service.engineering_average(), fees.find_program(label or "")
+    if not amount or not key or school_packages(key)[1]:
+        return ""
+    return (f"{amount} is the average across all engineering branches. SR University hasn’t confirmed one for {label}: "
+            "if you give the range, say whose average it is.")
+
+
 def highlights(view: str) -> dict | None:
     fact = next((f for f in fact_service.retrieve("placements", aspects=["placements"])
                  if f.fact_id == PACKAGES), None)

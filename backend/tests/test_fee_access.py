@@ -315,3 +315,31 @@ async def test_a_question_about_something_else_leaves_no_form_behind(public_chat
     other = await chat.say("When does the library open?")
     assert not other.done.get("keep_form") and not other.phone_form
     assert not [c for c in (await chat.reopened())[-1].cards if c["type"] == "contact_details_form"]
+
+
+async def test_GATE_07_the_form_is_the_only_thing_to_answer(public_chat):
+    """A public answer keeps its facts but not its own "Would you like ...?" when the number form comes under it."""
+    chat = Chat()
+    public_chat.answers.append("The top internship stipend was **₹1.25 lakh per month**.\n\n"
+                               "Would you like to see how SRU helps you prepare for interviews?")
+    shown = await chat.say("Compare the internship stipend and my tuition for CSE")
+    assert shown.phone_form and "₹1.25 lakh per month" in shown.text
+    assert "?" not in shown.text and "?" not in shown.streamed
+    assert CSE_YEAR not in shown.everything and CSE_SEMESTER not in shown.everything
+
+
+def test_a_closing_question_is_dropped_only_after_an_answer():
+    drop = fee_access.without_closing_question
+    assert drop("SRU has paid internships.\n\nWould you like to see them?") == "SRU has paid internships."
+    assert drop("Which campus do you mean?") == "Which campus do you mean?"
+    assert drop("A.\n\n- one?\n- two?") == "A.\n\n- one?\n- two?"
+
+
+@pytest.mark.parametrize("text,waits", [
+    ("Merit scholarships range from 10% to 40%.", True), ("Scholarships between 10% and 25% are given on marks.", True),
+    ("Tuition can be offset through merit scholarships ranging from 10% to 40%.", True),
+    ("Keeping a scholarship needs 75% attendance.", False), ("Scholarships for marks above 90% depend on the board.", False),
+])
+def test_a_scholarship_range_waits_like_a_single_rate(text, waits):
+    """23 Dec 2026, live check: "merit scholarships ranging from 10% to 40%" was shown before a number was saved."""
+    assert fee_access.withhold(text) == (("", True) if waits else (text, False))

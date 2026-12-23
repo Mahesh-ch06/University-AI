@@ -142,8 +142,12 @@ async def run_fee_or_explore_turn(
                 ctx["profile"] = profile
             profile = await fee_coordinator.sync_intake_updates(dec["state"], session_id, profile, ctx, set_state)
             text = dec["text"]
-            if guided and not intake_in_progress and dec.get("chips") == [fee_intake.LEVEL_UG_LABEL, fee_intake.LEVEL_PG_LABEL]:
-                welcome = companion.address("Let’s check which scholarships might apply.", natural_name)
+            provisional = fee_intake.has_only_first_year_marks(message)
+            if guided and not intake_in_progress and (
+                    provisional or dec.get("chips") == [fee_intake.LEVEL_UG_LABEL, fee_intake.LEVEL_PG_LABEL]):
+                welcome = companion.address("Your first-year marks are enough for a provisional estimate. Your final marks "
+                                            "may change it." if provisional else
+                                            "Let’s check which scholarships might apply.", natural_name)
                 text = f"{welcome}\n\n{text}"
             return {
                 "outcome": "say",

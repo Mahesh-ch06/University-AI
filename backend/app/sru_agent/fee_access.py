@@ -202,6 +202,12 @@ def says_something(text: str) -> bool:
     return len(re.findall(r"\w+", " ".join(told))) >= 5
 
 
+def without_closing_question(text: str) -> str:
+    """The answer without a last "Would you like ...?" of its own. A reply that is only a question stays."""
+    body, _, last = text.rstrip().rpartition("\n\n")
+    return body.rstrip() if body.strip() and last.rstrip(" *").endswith("?") and "\n" not in last else text
+
+
 def ready(shown: str, buffered: str) -> int:
     """How many characters of buffered can be shown now: whole sentences and lines, up to the first protected one."""
     last = max((m.end() for m in re.finditer(r"[.!?।](?:\*\*)?\s+(?=\S)|\n", buffered)), default=0)

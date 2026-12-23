@@ -446,6 +446,9 @@ async def test_a_typed_request_for_a_call_keeps_the_open_question(public_chat, w
     await chat.say(SUNDAY)
     shown = await chat.say(words)
     assert shown.offer and "canteen" in shown.offer["question"].lower() and not shown.done.get("retry")
+    tapped = Chat()
+    await tapped.say(SUNDAY)
+    assert (await tapped.tap(words)).offer["question"] == shown.offer["question"]
     alone = await Chat().say(words)
     assert alone.offer and alone.offer["callback_only"] and "Nothing" not in alone.text
 
@@ -461,3 +464,12 @@ async def test_a_call_about_something_names_it(public_chat, words, about):
 async def test_other_sentences_with_call_me_open_no_request(public_chat, words):
     shown = await Chat().say(words)
     assert not (shown.offer or {}).get("requested")
+
+
+@pytest.mark.parametrize("question,offered", [("Is there a laundry in the hostel?", False), ("When is the hostel laundry open?", True)])
+async def test_a_detail_nobody_asked_about_is_not_a_reason_to_offer_a_call(public_chat, question, offered):
+    """23 Dec 2026, live check: the laundry question was answered, and a call was offered for its "vendor pricing"."""
+    public_chat.answers.append("The hostels have an in-house laundry service for residents. "
+                               "SR University hasn’t confirmed its opening hours or schedule.")
+    shown = await Chat().say(question)
+    assert "laundry service" in shown.text and bool(shown.offer) is offered

@@ -120,6 +120,9 @@ def contains_fee_amount(text: str) -> bool:
         r"\d+(?:\.\d+)?\s*%\s*(?:(?:merit|academic|tuition|fee)\s+){0,3}"
         r"(?:scholarship|waiver|discount|concession)|"
         r"(?:scholarship|waiver|discount|concession)\s*(?:of|is|:|up to)?\s*\d+(?:\.\d+)?\s*%|"
+        # "scholarships ranging from 10% to 40%". Not "a scholarship needs 75% attendance" or "for marks above 90%".
+        r"\b(?:scholarships?|waivers?|discounts?|concessions?)\b(?:\s+(?:that|which|rang\w+|start\w*|go\w*|going|can|are|"
+        r"is|worth|of|from|between|up|to|at|merit|covering)\b){1,6}\s*\d+(?:\.\d+)?\s*%(?!\s*(?:marks|attendance|aggregate|in\b))|"
         r"\b(?:tuition|fees?|scholarship|waiver|discount|concession|charges?)\b"
         r"[^\n.!?₹]{0,36}(?:₹|\brs\.?|\binr)\s*\d)", clean, re.I))
 

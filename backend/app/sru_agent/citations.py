@@ -43,7 +43,9 @@ _TOOL_REF = r"[a-z][a-z0-9]*(?:_[a-z0-9]+)+"          # a tool or status name: s
 # 15 Dec: the model also copies a fact's status after its id ("[fact.campus.life | verified]"): a status word inside
 # the brackets is part of the marker.
 _STATUS = r"(?:verified|unverified|confirmed|reported|university\s+reported)"
-_ANY_ID = rf"(?:{_ID}|{_FACT_ID}|{_FILE_REF}|{_TOOL_REF}|{_STATUS})"
+# 23 Dec: a handbook record number ("[Pdce6, HST-003]") reached a student: one unknown id kept the whole tag visible.
+_RECORD = r"[A-Z]{2,5}-\d{3}"
+_ANY_ID = rf"(?:{_ID}|{_FACT_ID}|{_FILE_REF}|{_TOOL_REF}|{_RECORD}|{_STATUS})"
 # "(?!\()": the text of a markdown link ("[apply_online](https://...)") is never a marker.
 _ANY_MARKER = re.compile(rf"[ \t]?\[(?:source:\s*)?({_ANY_ID}(?:\s*[,;|]\s*(?:source:\s*)?{_ANY_ID})*)\](?!\()",
                          re.IGNORECASE)
@@ -53,7 +55,7 @@ _MARKER = _ANY_MARKER
 # Treat the whole bounded header as one reference, retaining only its id for
 # claim matching. Keep links and ordinary square brackets intact.
 _FACT_HEADER = re.compile(
-    rf"\[({_FACT_ID})[ \t]*\|[^\[\]\n|]{{1,80}}\|[ \t]*source:[^\[\]\n]{{1,400}}\](?!\()", re.I)
+    rf"\[({_FACT_ID})[ \t]*\|[^\[\]\n]{{1,500}}\](?!\()", re.I)
 _FACT_TAIL = re.compile(rf"{_FACT_ID}[ \t]*(?:\|[^\[\]\n]{{0,510}})?", re.I)
 # What may follow an unfinished "[" at the end of the live text ("[P3f", "[fact.rank", "[12_strengths_fa",
 # "[Pa3f1, P"): ids separated by , ; | with an optional "source:" before each. It is held back until it closes.

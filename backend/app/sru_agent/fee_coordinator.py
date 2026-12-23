@@ -170,6 +170,10 @@ def scholarship_request(message: str, *, phone_saved: bool = False) -> bool:
                  r"schedule|breakdown|hostel|loan|deadline|apply|scholarship details|slabs?|"
                  r"how (?:is|are) .{0,30}calculated)\b", text, re.I):
         return False
+    if fee_intake.has_only_first_year_marks(text) and (
+            re.search(r"\bscholar\s*ships?\b", text, re.I)
+            or not re.search(r"\?|\b(?:what|which|how|when|where|why)\b|\b(?:can|could|may|should|will|do|am) i\b", text, re.I)):
+        return True                          # a provisional estimate is possible, the final marks are still to come
     if re.search(r"स्कॉलरशिप|छात्रवृत्ति|స్కాలర్|உதவித்தொகை", text):
         return bool(re.search(r"गणना|निकाल|बताइ|లెక్క|ఎంత|கணக்கி|%", text))
     if not re.search(r"\bscholar\s*ships?\b", text, re.I):

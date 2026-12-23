@@ -607,10 +607,14 @@ _NO_VIDEO_Q = re.compile(
     r"admission\s+process|documents?|refund|loan|callback|call\s+me|counsell?or|phone|number|marks?|percent\w*|rank|"
     r"percentile|safe(?:ty)?|security|ragging|curfew|timings?|in-?time|near|nearest|distance|reach|airport|railway|"
     r"station|bus\s+stand|located|location|address|map|route)\b|\d", re.IGNORECASE)
+# Weighing one course against another: the comparison is the help, a video on one of them interrupts it (Dec 2026).
+_WEIGHING_UP = re.compile(r"\b(?:compar\w*|differen(?:ce|t|ces)|versus|vs|better|confus\w*|(?:un)?decided|choose\s+between|"
+                          r"which\s+(?:one|is\s+best|should\s+i))\b", re.IGNORECASE)
 
 
 PLACEMENTS_TOPIC = "Placements & Careers"
 TESTIMONIALS_TOPIC = "Testimonials & Reviews"
+COMPUTING_TOPIC = "CS, AI & Technology"
 _RANK_AND_NUMBERS = re.compile(r"\brank\w*|\d[\d,.\-–]*", re.IGNORECASE)
 # In a placement question numbers and percentages are the topic ("highest package in 2025", "51 LPA", "placement
 # percentage"), not the student's marks (16 Dec 2026).
@@ -630,6 +634,8 @@ def no_video_question(text: str) -> bool:
         text = _RANK_AND_NUMBERS.sub(" ", text)
     elif topic == PLACEMENTS_TOPIC and not _STUDENT_SCORE.search(text):
         text = _PLACEMENT_NUMBERS.sub(" ", text)
+    elif topic == COMPUTING_TOPIC and _WEIGHING_UP.search(text):
+        return True
     return bool(_NO_VIDEO_Q.search(text))
 
 

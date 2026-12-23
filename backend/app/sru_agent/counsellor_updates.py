@@ -193,6 +193,25 @@ def needs_update(text: str) -> bool:
     return MISSING in text or bool(_UNKNOWN.search(text.replace("**", "")))
 
 
+# What a missing detail is about. "Is there a laundry?" answered with "Yes, in the hostel. SR University hasn’t confirmed
+# its schedule or prices" is answered: nobody asked about a schedule or a price.
+_DETAIL = {
+    "time": re.compile(r"\b(?:schedules?|timings?|hours?|times?|when|open\w*|clos\w*|dates?|days?|daily|sunday|saturday|weekends?|deadline)\b", re.I),
+    "price": re.compile(r"\b(?:pric\w*|costs?|fees?|charges?|rates?|how much|amounts?|free|paid|pay)\b", re.I),
+    "place": re.compile(r"\b(?:locations?|where|exact block|buildings?|floors?|address|near)\b", re.I),
+    "provider": re.compile(r"\b(?:vendors?|brands?|operators?|providers?|who runs)\b", re.I),
+}
+
+
+def only_unasked_details(question: str, answer: str) -> bool:
+    """The question itself is answered, and what is missing is another detail that the reply brought up by itself."""
+    sentences = [s for s in re.split(r"(?<=[.!?])\s+|\n+", (answer or "").replace("**", "")) if s.strip()]
+    gaps = [s for s in sentences if needs_update(s)]
+    told = [s for s in sentences if s not in gaps and not s.rstrip().endswith("?") and len(s.split()) >= 5]
+    about = {name for name, words in _DETAIL.items() for s in gaps if words.search(s)}
+    return bool(gaps and told and about) and not any(_DETAIL[name].search(question or "") for name in about)
+
+
 def subject_of_request(message: str) -> str | None:
     """"Request a call about today’s canteen menu": what the call is about. None for anything else."""
     found = _CALL_ABOUT.fullmatch(" ".join((message or "").split()))
@@ -246,6 +265,8 @@ async def offer_for(done: dict, question: str, session: str, conv, *, unresolved
     if details_forms.refuses_contact(question):
         return None
     if not (unresolved or needs_update(answer)) or _EXCLUDE.search(question):
+        return None
+    if not (unresolved or requested) and only_unasked_details(question, answer):
         return None
     if any(t.get("is_action") for t in done.get("tools_used", [])):
         return None

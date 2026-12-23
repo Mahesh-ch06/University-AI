@@ -2651,7 +2651,7 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                     # A scholarship percentage and its label can arrive in separate
                     # chunks. Only send the numeric tail after the final policy check.
                     delta = ev.get("delta") or ""
-                    if holding_numbers or re.search(r"[\d₹%]", delta):
+                    if holding_numbers or fee_lock.get("held_question") or re.search(r"[\d₹%]", delta):
                         holding_numbers = True
                         waiting_text += delta
                         shown = fee_access.ready(visible_prefix, waiting_text)
@@ -2892,7 +2892,7 @@ async def _fee_locked(ev: dict, message: str, session_id: str, conversation_id, 
                                        english=not _TURN_LOCALIZED.get())
     keep = bool(held and public.strip())
     if keep:
-        text = f"{public}\n\n{text}"
+        text = f"{fee_access.without_closing_question(public)}\n\n{text}"      # the form is the one thing to answer
     try:
         if isinstance(ev.get("answer"), str):
             await memory.replace_last_reply(session_id, ev["answer"], text, conversation_id, question=asked)
@@ -3822,7 +3822,7 @@ async def _run_turn(
         return
 
     # A standalone callback request only opens a consent form. It needs no generated answer.
-    if source == "typed" and not (form or reply_context or (view and view.temporary)):
+    if source in ("typed", "button") and not (form or reply_context or (view and view.temporary)):
         callback = await counsellor_updates.direct_offer(message, session_id, conversation_id, conv_state, profile)
         if callback:
             line = ("Please confirm where our admissions counsellor can reach you."
@@ -6447,6 +6447,8 @@ async def _run_turn(
             notes.append(load_prompt("placement_reply_v1"))
             if placement_program:
                 notes.append(f"The current applicant has already chosen {placement_program}.")
+                if scope := placements.average_scope(placement_program):
+                    notes.append(scope)
         if is_compare_q or (model_first and is_compare_pair):
             notes.append("Compare only the named options. Start with how they fit the student’s priorities. "
                          "Do not rank hiring volume without comparable figures for both branches and the same batch.")
@@ -7051,7 +7053,7 @@ async def _run_turn(
         return
     if cite.get("contradicted"):
         log.info("unsupported cited detail withheld: %s", [r[2] for r in cite["contradicted"]][:3])
-        final = guidance.conflict_reply(scoped_query, cite, passages, repeated=repeated)
+        final = guidance.conflict_reply(scoped_query, cite, passages, repeated=repeated, english=reply_lang.is_english)
         turn_telemetry.verification_failures += 1
     elif legacy and (not final or not cite.get("sources")):
         final = guidance.helpful_gap(scoped_query, passages or "", repeated=repeated)

@@ -170,6 +170,8 @@ def options_from_question(answer: str) -> list[str]:
     # "...timings, membership rules, or our digital database access?": a button never starts with "our"/"your"
     parts = [re.sub(r"^(?:and\s+|or\s+)?(?:the|about|our|your|its|their)\s+", "",
                     re.sub(r"^(?:and|or)\s+", "", p, flags=re.I), flags=re.I) for p in parts]
+    # "... or dining arrangements instead?": the button is the subject, not how the question was put
+    parts = [re.sub(r"\s+(?:instead|first|next|now|today|as well|too)$", "", p, flags=re.I) for p in parts]
     if len(parts) < 2 or len(parts) > 4:
         return []
     if any(len(p.split()) > 4 or len(p) > 32 or _VERB_START.match(p) or _PREP_START.match(p) or "?" in p

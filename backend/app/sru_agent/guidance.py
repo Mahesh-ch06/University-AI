@@ -222,9 +222,11 @@ def missing_parts(asks: list[str], answer: str) -> list[int]:
     return missing if len(missing) < len(asks) else []
 
 
-def conflict_reply(query: str, cite: dict, passages: str, *, repeated=False) -> str:
+def conflict_reply(query: str, cite: dict, passages: str, *, repeated=False, english=True) -> str:
     """Keep only supported sentences. Give one concrete way to resolve the missing piece."""
     kept = " ".join(cite.get("supported_claims") or [])
+    if kept and not english:
+        return kept                      # the unsupported sentence is gone; an English note does not belong under it
     issue = " ".join(row[0] for row in cite.get("contradicted") or [])
     if re.search(r"\blibrary\b", issue, re.I) and re.search(r"open|clos|hours?|sunday|weekend", issue, re.I):
         gap = ("I can’t confirm the library hours for that visit. Check the day’s closing time with the "

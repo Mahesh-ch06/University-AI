@@ -342,3 +342,22 @@ def test_reported_header_supports_a_claim_without_exposing_the_internal_label():
     result = response_builder.answer_citations("SRU reports 1,300+ job offers " + header + ".", [], block)
     assert result["answer"] == "SRU reports 1,300+ job offers."
     assert result["supported"] == 1 and result["sources"]
+
+
+@pytest.mark.parametrize("tag", ["[HST-003]", "[Pdce6, HST-003]", "[HST-003; LAB-012]", "[source: HST-003]"])
+def test_a_record_number_is_never_shown(tag):
+    """23 Dec 2026, live check: "Girls Hostel Warden, Ms. ... [Pdce6, HST-003]" reached the page."""
+    assert citations.strip_markers(f"The warden lives in the block {tag}.") == "The warden lives in the block."
+    assert citations.strip_markers("Read rule [IV-2] and [note 3].") == "Read rule [IV-2] and [note 3]."
+
+
+def test_a_fact_tag_with_any_words_in_it_is_never_shown():
+    shown = citations.strip_markers("1,300+ job offers [fact.placements.packages_and_averages | as stated by SRU]. See [the page](https://sru.edu.in).")
+    assert shown == "1,300+ job offers. See [the page](https://sru.edu.in)."
+
+
+def test_a_reply_in_another_language_gets_no_english_note():
+    cite = {"supported_claims": ["CSE placements bagunnayi."], "contradicted": [("Average ₹12 LPA", "P1", "x")]}
+    from app.sru_agent import guidance
+    assert guidance.conflict_reply("CSE placements ela untayi?", cite, "", english=False) == "CSE placements bagunnayi."
+    assert guidance.conflict_reply("CSE placements?", cite, "") != "CSE placements bagunnayi."

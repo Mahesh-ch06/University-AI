@@ -447,6 +447,22 @@ _COLLEGE_YEAR = re.compile(
     r"(?=\s+(?:of\s+|for\s+)?(?:b\.?\s?tech|bba|bca|mba|cse|engineering|tuition|fees?|cost|payable|after (?:my |the )?scholarship)\b)", re.I)
 
 
+_FIRST_YEAR_SCORE = re.compile(
+    r"\b(?:1st|first|inter(?:mediate)?\s+(?:1st|first))[ -]?(?:year|yr)(?:['’]?s)?\s+(?:inter(?:mediate)?\s+)?(?:marks?|scores?|results?|percentage|memo)\b"
+    r"|\b(?:marks?|scores?|results?|percentage|memo)\s+(?:of|from|for|in)\s+(?:my\s+)?(?:1st|first)[ -]?(?:year|yr)\b", re.I)
+_NOTHING_LATER = re.compile(r"\b(?:only|just|so far|as of now|for now|not (?:yet )?(?:come|out|got|received)|(?:awaiting|waiting))\b", re.I)
+_AT_UNIVERSITY = re.compile(r"\b(?:b\.?\s?tech student|sem(?:ester)?s?|[sc]gpa|credits?|backlogs?|supply|supplementary|promot\w*|attendance|detain\w*|"
+                            r"degree|sru student|student (?:of|at) sru|hall ticket|exam (?:fee|branch))\b", re.I)
+
+
+def has_only_first_year_marks(message: str) -> bool:
+    """"I am in second year and have only first-year marks": an Intermediate student whose final marks are still to come.
+
+    Not a university student asking about promotion or grades."""
+    text = message or ""
+    return bool(_FIRST_YEAR_SCORE.search(text) and _NOTHING_LATER.search(text) and not _AT_UNIVERSITY.search(text))
+
+
 def without_award_rates(message: str) -> str:
     """Keep the exam score in '92% in MPC with a 30% scholarship'."""
     return _AWARD_RATE.sub(" ", message)
@@ -562,7 +578,7 @@ def parse_details(message: str) -> dict:
         out["academic_stage"] = "completed"
         out["stage_label"] = "Completed Intermediate (Passed out)"
         out["is_projected"] = False
-    elif _STAGE_2ND.search(stage_text) and not (re.search(r"\b(?:completed|passed)\s+1st\s+year\b", stage_text) and not re.search(r"\b(?:in|studying|currently|in\s+the)\s*2nd\b", stage_text)):
+    elif has_only_first_year_marks(message) or _STAGE_2ND.search(stage_text) and not (re.search(r"\b(?:completed|passed)\s+1st\s+year\b", stage_text) and not re.search(r"\b(?:in|studying|currently|in\s+the)\s*2nd\b", stage_text)):
         out["academic_stage"] = "2nd_year"
         out["stage_label"] = "Intermediate 2nd Year (12th)"
         out["is_projected"] = True
@@ -1495,6 +1511,8 @@ def _decide(message: str, profile: dict, intake: dict | None, first_name: str | 
             else:
                 # v4.19.1: the study level first (UG or PG), then only that level's programmes.
                 level = said_level(message) or known.get("level_choice") or intake.get("level_choice")
+                if not level and known.get("is_projected") and known.get("academic_stage") in ("1st_year", "2nd_year"):
+                    level = "ug"             # still in Intermediate: only an undergraduate course can come next
                 if level:
                     state["level_choice"] = level
                     text = (f"Which **{'undergraduate' if level == 'ug' else 'postgraduate'}** "
