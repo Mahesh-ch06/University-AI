@@ -460,8 +460,9 @@ def _mess(asked: Asked, unavailable: bool) -> _Part | None:
         if asked.meal:
             text = f"{asked.meal.title()} in the hostel mess is from **{_span(served[asked.meal.title()])}**."
             return _Part(text + change.replace("they change", "that changes"), source, chips=("Hostel life",), open=bool(change))
-        text = "\n".join(f"{meal} {span}" for meal, span in served.items())
-        return _Part(text + (f"\n\nThese are the usual hostel mess timings.{change}" if change else ""), source, chips=("Hostel life",),
+        meals = "\n".join(f"- **{meal}:** {span}" for meal, span in served.items())
+        return _Part(f"The hostel mess serves four meals a day. These are the usual timings:\n\n{meals}" + (f"\n\n{change.strip()}" if change else ""),
+                     source, chips=("Hostel life",),
                      open=bool(change))
     if asked.day and asked.day != "daily" and len(served) == 4 and asked.aspect in ("menu", None) and not asked.item:
         # "The mess menu on Diwali": which day is what matters, and nobody has published it.

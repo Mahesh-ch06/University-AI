@@ -1,0 +1,374 @@
+{
+ "about": "The question after an answer (docs/116). 'subjects' are read in order: the first whose 'when' matches the student's message gives the questions to try, in order. 'questions' lists the buttons; every button must have a checked answer (tests/test_next_question.py). 'unless' skips a question that asks what the student just asked about. No facts here.",
+ "languages": [
+  "en",
+  "te-Latn",
+  "te",
+  "hi-Latn",
+  "hi"
+ ],
+ "quiet": "\\b(?:ragging|harass\\w*|abus\\w*|assault|safety|safe|secur\\w*|medical|doctor|hospital|ambulance|emergency|sick|ill|complain\\w*|grievance|police|refund\\w*|withdraw\\w*|cancel\\w*|suicid\\w*|depress\\w*|died?|death|debarred|detain\\w*|fees?|scholarships?|loans?|concessions?|counsell?ors?|call\\s+me|callback)\\b|ర్యాగింగ్|रैगिंग",
+ "subjects": [
+  {
+   "when": "\\b(?:canteen|cafeteria|kiosk|biryani|snacks?\\s+(?:shop|counter)|food\\s+court|midnight\\s+food)\\b|క్యాంటీన్|కాంటీన్|कैंटीन|बिरयानी|బిర్యానీ",
+   "ask": [
+    "food",
+    "stay",
+    "after_class"
+   ]
+  },
+  {
+   "when": "\\b(?:mess|breakfast|lunch|dinner)\\b|మెస్|मेस",
+   "ask": [
+    "stay",
+    "late_food",
+    "after_class"
+   ]
+  },
+  {
+   "when": "\\bgym\\w*\\b|జిమ్|जिम",
+   "ask": [
+    "sport_too",
+    "which_sport",
+    "enjoy"
+   ]
+  },
+  {
+   "when": "\\b(?:sports?|cricket|football|volleyball|badminton|tennis|kabaddi|kho[\\s-]*kho|basketball|chess|carrom|throwball|play(?:ground)?)\\b|స్పోర్ట్స్|खेल",
+   "ask": [
+    "which_sport",
+    "enjoy",
+    "events"
+   ]
+  },
+  {
+   "when": "\\b(?:clubs?|hobb(?:y|ies))\\b|క్లబ్|क्लब",
+   "ask": [
+    "enjoy",
+    "events",
+    "stay_or_travel"
+   ]
+  },
+  {
+   "when": "\\b(?:events?|fests?|sparkrill)\\b|ఈవెంట్|इवेंट",
+   "ask": [
+    "enjoy",
+    "stay_or_travel"
+   ]
+  },
+  {
+   "when": "\\b(?:library|reading\\s+(?:hall|room)|books?)\\b|లైబ్రరీ|लाइब्रेरी",
+   "ask": [
+    "study_place",
+    "after_class",
+    "stay_or_travel"
+   ]
+  },
+  {
+   "when": "\\bhostels?\\b|హాస్టల్|हॉस्टल",
+   "ask": [
+    "stay",
+    "late_food",
+    "after_class"
+   ]
+  },
+  {
+   "when": "\\b(?:srix|start-?ups?|incubat\\w*)\\b",
+   "ask": [
+    "idea",
+    "get_ready"
+   ]
+  },
+  {
+   "when": "\\b(?:placements?|packages?|lpa|recruiters?|compan(?:y|ies)|internships?)\\b|ప్లేస్‌?మెంట్|प्लेसमेंट",
+   "ask": [
+    "which_branch",
+    "get_ready"
+   ]
+  },
+  {
+   "when": "\\b(?:rank\\w*|nirf|naac|nba|qs|accredit\\w*|ugc|recogni[sz]ed|awards?)\\b",
+   "ask": [
+    "matters",
+    "get_ready"
+   ]
+  },
+  {
+   "when": "\\b(?:attendance|condonation)\\b",
+   "ask": [
+    "exams"
+   ]
+  },
+  {
+   "when": "\\b(?:exams?|grad(?:es?|ing)|cgpa|credits?)\\b",
+   "ask": [
+    "attendance"
+   ]
+  },
+  {
+   "when": "\\b(?:apply|application|admission\\s+process|admissions?)\\b",
+   "ask": [
+    "picked"
+   ]
+  },
+  {
+   "when": "\\b(?:courses?|programmes?|programs?|branch(?:es)?|mpc|bipc|mec|cec)\\b",
+   "ask": [
+    "which_course"
+   ]
+  },
+  {
+   "when": "\\b(?:campus|located|location|address|reach|airport|railway|far|distance|wi-?fi|atm|park(?:ing)?|bus(?:es)?|transport|acres|big)\\b|క్యాంపస్|ఎక్కడ|कैंपस|कहाँ",
+   "ask": [
+    "stay_or_travel",
+    "after_class",
+    "events"
+   ]
+  }
+ ],
+ "questions": {
+  "stay": {
+   "chips": [
+    "Hostel room options",
+    "Hostel life"
+   ],
+   "unless": "\\brooms?\\b|sharing"
+  },
+  "late_food": {
+   "chips": [
+    "Midnight canteen",
+    "Canteen menu"
+   ],
+   "unless": "canteen|biryani|midnight|night"
+  },
+  "food": {
+   "chips": [
+    "Midnight canteen",
+    "Mess timings"
+   ],
+   "unless": "midnight|night"
+  },
+  "after_class": {
+   "chips": [
+    "Sports facilities",
+    "Student clubs"
+   ],
+   "unless": "sport|club"
+  },
+  "sport_too": {
+   "chips": [
+    "Sports facilities",
+    "Annual Sports Day"
+   ],
+   "unless": "sport|cricket|football|volleyball|badminton|tennis|kabaddi|kho|chess|carrom|basketball|throwball"
+  },
+  "which_sport": {
+   "chips": [
+    "Indoor sports",
+    "Outdoor sports"
+   ]
+  },
+  "enjoy": {
+   "chips": [
+    "Tech clubs",
+    "Culture & creativity clubs",
+    "Sports & wellbeing clubs"
+   ]
+  },
+  "events": {
+   "chips": [
+    "Campus events"
+   ],
+   "unless": "\\bevents?\\b|\\bfests?\\b"
+  },
+  "study_place": {
+   "chips": [
+    "Library e-resources",
+    "Reading Hall timings"
+   ]
+  },
+  "stay_or_travel": {
+   "chips": [
+    "Hostel life",
+    "Transport"
+   ],
+   "unless": "hostel|\\bbus(?:es)?\\b|transport"
+  },
+  "which_branch": {
+   "chips": [
+    "CSE placements",
+    "ECE placements",
+    "Mechanical placements"
+   ],
+   "unless": "\\b(?:cse|ece|eee|mech\\w*|civil|mba|bba|bca|mca|agri\\w*|ai|branch\\w*|streams?)\\b"
+  },
+  "get_ready": {
+   "chips": [
+    "Placement training",
+    "Internships"
+   ],
+   "unless": "intern|training|interview"
+  },
+  "idea": {
+   "chips": [
+    "SRiX funding",
+    "SRiX jobs and internships"
+   ]
+  },
+  "matters": {
+   "chips": [
+    "Placements at SRU",
+    "Campus life"
+   ]
+  },
+  "exams": {
+   "chips": [
+    "Exam pattern"
+   ],
+   "unless": "exam|grad"
+  },
+  "attendance": {
+   "chips": [
+    "Attendance rule"
+   ],
+   "unless": "attendance"
+  },
+  "picked": {
+   "chips": [
+    "Explore UG & PG programmes",
+    "Check my eligibility"
+   ]
+  },
+  "which_course": {
+   "chips": []
+  }
+ },
+ "lines": {
+  "stay": {
+   "en": "Are you planning to stay in the hostel? I can show you the room options or what hostel life is like.",
+   "te-Latn": "Meeru hostel lo undali anukuntunnara? Room options leda hostel life gurinchi cheppagalanu.",
+   "te": "మీరు హాస్టల్‌లో ఉండాలనుకుంటున్నారా? రూమ్ ఆప్షన్లు లేదా హాస్టల్ లైఫ్ గురించి చెప్పగలను.",
+   "hi-Latn": "Kya aap hostel mein rehne ka soch rahe hain? Main room options ya hostel life ke baare mein bata sakta hoon.",
+   "hi": "क्या आप हॉस्टल में रहने का सोच रहे हैं? मैं कमरों के विकल्प या हॉस्टल लाइफ़ के बारे में बता सकता हूँ।"
+  },
+  "late_food": {
+   "en": "Do you get hungry late in the evening? I can tell you about night orders or what the canteen serves.",
+   "te-Latn": "Raatri aakali vestunda? Night orders leda canteen lo emi dorukutundo cheppagalanu.",
+   "te": "రాత్రి ఆకలి వేస్తుందా? నైట్ ఆర్డర్లు లేదా క్యాంటీన్‌లో ఏమి దొరుకుతుందో చెప్పగలను.",
+   "hi-Latn": "Raat ko bhookh lagti hai? Main night orders ya canteen mein kya milta hai, bata sakta hoon.",
+   "hi": "रात को भूख लगती है? मैं नाइट ऑर्डर या कैंटीन में क्या मिलता है, बता सकता हूँ।"
+  },
+  "food": {
+   "en": "Would you like to know about late-night orders, or when the hostel mess is open?",
+   "te-Latn": "Late-night orders gurinchi telusukovala, leda hostel mess timings kavala?",
+   "te": "రాత్రి ఆలస్యంగా ఇచ్చే ఆర్డర్ల గురించి తెలుసుకోవాలా, లేదా హాస్టల్ మెస్ టైమింగ్స్ కావాలా?",
+   "hi-Latn": "Aap late-night orders ke baare mein jaanna chahenge, ya hostel mess ki timings?",
+   "hi": "आप देर रात के ऑर्डर के बारे में जानना चाहेंगे, या हॉस्टल मेस की टाइमिंग?"
+  },
+  "after_class": {
+   "en": "What do you like doing after classes: playing a sport or joining a club?",
+   "te-Latn": "Classes tarvata meeku emi ishtam: sports aadadama, leda club lo cheradama?",
+   "te": "క్లాసుల తర్వాత మీకు ఏది ఇష్టం: స్పోర్ట్స్ ఆడటమా, లేదా క్లబ్‌లో చేరడమా?",
+   "hi-Latn": "Classes ke baad aapko kya pasand hai: khelna ya kisi club mein shaamil hona?",
+   "hi": "क्लास के बाद आपको क्या पसंद है: खेलना या किसी क्लब में शामिल होना?"
+  },
+  "sport_too": {
+   "en": "Do you play a sport as well? I can show you what you can play here.",
+   "te-Latn": "Meeru edaina sport kuda aadatara? Ikkada emi aadavaccho chupistanu.",
+   "te": "మీరు ఏదైనా స్పోర్ట్ కూడా ఆడతారా? ఇక్కడ ఏమి ఆడవచ్చో చూపిస్తాను.",
+   "hi-Latn": "Kya aap koi sport bhi khelte hain? Yahan kya khel sakte hain, main dikha sakta hoon.",
+   "hi": "क्या आप कोई खेल भी खेलते हैं? यहाँ क्या खेल सकते हैं, मैं दिखा सकता हूँ।"
+  },
+  "which_sport": {
+   "en": "Which sport do you play? I can tell you more about the indoor or outdoor ones.",
+   "te-Latn": "Meeru e sport aadatharu? Indoor leda outdoor sports gurinchi inka cheppagalanu.",
+   "te": "మీరు ఏ స్పోర్ట్ ఆడతారు? ఇండోర్ లేదా అవుట్‌డోర్ స్పోర్ట్స్ గురించి ఇంకా చెప్పగలను.",
+   "hi-Latn": "Aap kaun sa sport khelte hain? Main indoor ya outdoor sports ke baare mein aur bata sakta hoon.",
+   "hi": "आप कौन सा खेल खेलते हैं? मैं इनडोर या आउटडोर खेलों के बारे में और बता सकता हूँ।"
+  },
+  "enjoy": {
+   "en": "What do you enjoy most: technology, music and dance, or sports? I can suggest a club for you.",
+   "te-Latn": "Meeku ekkuva emi ishtam: technology, music and dance, leda sports? Meeku saripoye club cheppagalanu.",
+   "te": "మీకు ఎక్కువ ఏది ఇష్టం: టెక్నాలజీ, మ్యూజిక్ అండ్ డ్యాన్స్, లేదా స్పోర్ట్స్? మీకు సరిపోయే క్లబ్ చెప్పగలను.",
+   "hi-Latn": "Aapko sabse zyada kya pasand hai: technology, music aur dance, ya sports? Main aapke liye club suggest kar sakta hoon.",
+   "hi": "आपको सबसे ज़्यादा क्या पसंद है: टेक्नोलॉजी, म्यूज़िक और डांस, या खेल? मैं आपके लिए क्लब सुझा सकता हूँ।"
+  },
+  "events": {
+   "en": "Do you enjoy fests and competitions? I can show you the main events of the year.",
+   "te-Latn": "Meeku fests, competitions ishtama? Ee year lo main events chupistanu.",
+   "te": "మీకు ఫెస్ట్‌లు, పోటీలు ఇష్టమా? ఏడాదిలో ముఖ్యమైన ఈవెంట్లు చూపిస్తాను.",
+   "hi-Latn": "Kya aapko fests aur competitions pasand hain? Main saal ke main events dikha sakta hoon.",
+   "hi": "क्या आपको फ़ेस्ट और प्रतियोगिताएँ पसंद हैं? मैं साल के मुख्य इवेंट दिखा सकता हूँ।"
+  },
+  "study_place": {
+   "en": "Do you usually study from books or online? I can show you the online journals or when the Reading Hall is open.",
+   "te-Latn": "Meeru books tho chaduvutara, leda online lo na? Online journals leda Reading Hall timings cheppagalanu.",
+   "te": "మీరు పుస్తకాలతో చదువుతారా, లేదా ఆన్‌లైన్‌లోనా? ఆన్‌లైన్ జర్నల్స్ లేదా రీడింగ్ హాల్ టైమింగ్స్ చెప్పగలను.",
+   "hi-Latn": "Aap books se padhte hain ya online? Main online journals ya Reading Hall ki timings bata sakta hoon.",
+   "hi": "आप किताबों से पढ़ते हैं या ऑनलाइन? मैं ऑनलाइन जर्नल या रीडिंग हॉल की टाइमिंग बता सकता हूँ।"
+  },
+  "stay_or_travel": {
+   "en": "Will you be staying in the hostel or travelling from home every day? I can help you plan either.",
+   "te-Latn": "Meeru hostel lo untara, leda roju inti nunchi vastara? Rendintlo edainaa plan cheyadaniki help chestanu.",
+   "te": "మీరు హాస్టల్‌లో ఉంటారా, లేదా రోజూ ఇంటి నుంచి వస్తారా? ఏది అయినా ప్లాన్ చేయడానికి సహాయం చేస్తాను.",
+   "hi-Latn": "Aap hostel mein rahenge ya roz ghar se aayenge? Main dono mein se kisi ki bhi planning mein madad kar sakta hoon.",
+   "hi": "आप हॉस्टल में रहेंगे या रोज़ घर से आएँगे? मैं दोनों में से किसी की भी योजना में मदद कर सकता हूँ।"
+  },
+  "which_branch": {
+   "en": "Which branch are you thinking about? I can show you its placements.",
+   "te-Latn": "Meeru e branch gurinchi aalochistunnaru? Daani placements chupistanu.",
+   "te": "మీరు ఏ బ్రాంచ్ గురించి ఆలోచిస్తున్నారు? దాని ప్లేస్‌మెంట్స్ చూపిస్తాను.",
+   "hi-Latn": "Aap kis branch ke baare mein soch rahe hain? Main uske placements dikha sakta hoon.",
+   "hi": "आप किस ब्रांच के बारे में सोच रहे हैं? मैं उसके प्लेसमेंट दिखा सकता हूँ।"
+  },
+  "get_ready": {
+   "en": "Would you like to see how SRU gets you ready for interviews, or the internships?",
+   "te-Latn": "Interviews ki SRU ela prepare chestundo chudala, leda internships gurinchi cheppala?",
+   "te": "ఇంటర్వ్యూలకు SRU ఎలా సిద్ధం చేస్తుందో చూడాలా, లేదా ఇంటర్న్‌షిప్‌ల గురించి చెప్పాలా?",
+   "hi-Latn": "Aap dekhna chahenge ki SRU interviews ki taiyari kaise karata hai, ya internships ke baare mein?",
+   "hi": "आप देखना चाहेंगे कि SRU इंटरव्यू की तैयारी कैसे कराता है, या इंटर्नशिप के बारे में?"
+  },
+  "idea": {
+   "en": "Do you have a startup idea in mind? I can tell you about the funding, or the jobs and internships there.",
+   "te-Latn": "Mee daggara startup idea unda? Funding leda akkada jobs, internships gurinchi cheppagalanu.",
+   "te": "మీ దగ్గర స్టార్టప్ ఐడియా ఉందా? ఫండింగ్ లేదా అక్కడి ఉద్యోగాలు, ఇంటర్న్‌షిప్‌ల గురించి చెప్పగలను.",
+   "hi-Latn": "Kya aapke paas koi startup idea hai? Main funding ya wahan ke jobs aur internships ke baare mein bata sakta hoon.",
+   "hi": "क्या आपके पास कोई स्टार्टअप आइडिया है? मैं फ़ंडिंग या वहाँ की नौकरियों और इंटर्नशिप के बारे में बता सकता हूँ।"
+  },
+  "matters": {
+   "en": "What matters most to you in a university: placements or campus life?",
+   "te-Latn": "University lo meeku ekkuva mukhyam emiti: placements aa, leda campus life aa?",
+   "te": "యూనివర్సిటీలో మీకు ఎక్కువ ముఖ్యం ఏది: ప్లేస్‌మెంట్స్ లేదా క్యాంపస్ లైఫ్?",
+   "hi-Latn": "University mein aapke liye sabse zaroori kya hai: placements ya campus life?",
+   "hi": "यूनिवर्सिटी में आपके लिए सबसे ज़रूरी क्या है: प्लेसमेंट या कैंपस लाइफ़?"
+  },
+  "exams": {
+   "en": "Shall I explain how exams and grades work too?",
+   "te-Latn": "Exams, grades ela untayo kuda cheppala?",
+   "te": "పరీక్షలు, గ్రేడ్‌లు ఎలా ఉంటాయో కూడా చెప్పాలా?",
+   "hi-Latn": "Kya main exams aur grades ke baare mein bhi bataun?",
+   "hi": "क्या मैं परीक्षा और ग्रेड के बारे में भी बताऊँ?"
+  },
+  "attendance": {
+   "en": "Would you like to know how much attendance you need as well?",
+   "te-Latn": "Entha attendance kavalo kuda cheppala?",
+   "te": "ఎంత అటెండెన్స్ కావాలో కూడా చెప్పాలా?",
+   "hi-Latn": "Kya aap yeh bhi jaanna chahenge ki kitni attendance chahiye?",
+   "hi": "क्या आप यह भी जानना चाहेंगे कि कितनी अटेंडेंस चाहिए?"
+  },
+  "picked": {
+   "en": "Have you picked a course yet, or would you like help choosing one?",
+   "te-Latn": "Meeru course select chesukunnara, leda choose cheyadaniki help kavala?",
+   "te": "మీరు కోర్సు ఎంచుకున్నారా, లేదా ఎంచుకోవడానికి సహాయం కావాలా?",
+   "hi-Latn": "Kya aapne course chun liya hai, ya chunne mein madad chahiye?",
+   "hi": "क्या आपने कोर्स चुन लिया है, या चुनने में मदद चाहिए?"
+  },
+  "which_course": {
+   "en": "Which of these interests you most? Tell me, and I’ll help you explore it.",
+   "te-Latn": "Veetilo meeku edi ekkuva nachindi? Cheppandi, daani gurinchi vivarangaa chuddam.",
+   "te": "వీటిలో మీకు ఏది ఎక్కువ నచ్చింది? చెప్పండి, దాని గురించి వివరంగా చూద్దాం.",
+   "hi-Latn": "Inmein se aapko sabse zyada kya pasand aaya? Bataiye, uske baare mein aur dekhte hain.",
+   "hi": "इनमें से आपको सबसे ज़्यादा क्या पसंद आया? बताइए, उसके बारे में और देखते हैं।"
+  }
+ }
+}

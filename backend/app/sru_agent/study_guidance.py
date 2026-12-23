@@ -109,7 +109,7 @@ def _engineering(q: str, area: str) -> Guide | None:
         if not catalogue[1]:
             programmes = [p["name"].split(" (")[0] for k, p in
                           fees.load_data()["programs"].items() if k.startswith("btech_")]
-            return Guide("engineering", Reply("**B.Tech options for 2027–28**\n\n- " + "\n- ".join(programmes)
+            return Guide("engineering", Reply("These are the **B.Tech options for 2027–28**:\n\n- " + "\n- ".join(programmes)
                          + "\n\nWhich branch interests you?", (_policy(),),
                          chips=("B.Tech CSE", "B.Tech ECE", "B.Tech Mechanical")))
         key = "btech_ece" if catalogue[1] == "ece" else _CSE

@@ -39,7 +39,7 @@ from app.services import card_service, video_service
 from .lingo import registry as lingo_registry, localize as lingo_localize, normalize as lingo_normalize, quality as lingo_quality
 from . import university_overview
 from . import companion, places, placement_answers, study_guidance, conversation, focused_answers, guidance, merit, social_suggestions, counsellor_updates, why_sru
-from . import estimates, fee_access, interaction, open_question, reviewed, wording
+from . import estimates, fee_access, interaction, next_question, open_question, reviewed, wording
 from . import campus_life, citations, conduct, programme_catalogue, education_loans, language, names, language_turn, compound, library, fact_service, fee_coordinator, fee_journey, fee_plan, llm_loop, observability, policy_engine, policy_models, policy_service, postprocess, semantic_router, structured_flows, suggestion_policy, tool_runner, understanding
 from .llm_loop import (
     GeminiAgentProvider,
@@ -2559,10 +2559,14 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
     applicants.close()
     started_at = time.perf_counter()
     usage = {"completed_calls": 0, "unmetered_calls": 0}
-    waiting = {}
+    waiting, passed = {}, False
     if message and not any(kwargs.get(k) for k in ("home_state", "counsellor_update", "form", "contact_action", "reply_context")):
         try:   # "Try again", or the same question sent again, after "I'm busy": the question itself is asked, once
-            waiting = (await memory.get_conversation_state(session_id, conversation_id)).get("unanswered") or {}
+            before = await memory.get_conversation_state(session_id, conversation_id)
+            waiting = before.get("unanswered") or {}
+            if picked := next_question.taken(message, before):         # "yes" to "Are you planning to stay in the hostel?"
+                message, kwargs["source"] = picked, "button"
+            passed = next_question.refused(message, before)
             if interaction.asks_again(message, waiting):
                 message = waiting["question"]
                 kwargs.update(source=waiting.get("source") or "typed", reply_context=waiting.get("reply_context"))
@@ -2640,6 +2644,15 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                     **({"prompt": question} if ours else {})}
             async for ev in _say(text, message, session_id, conversation_id, plain=True, localised=native, cards=[card],
                                  resume=False, telemetry={"detected_intent": "NAME_FIRST", "response_mode": "deterministic"}):
+                yield await _localized_done(ev, turn_lang, translate) if ev.get("type") == "done" else ev
+            return
+        if passed:
+            _TURN_TELEMETRY_RECORDED.set(False)
+            _TURN_STARTED.set(started_at)
+            await memory.update_conversation_state(session_id, conversation_id, next_open=None)
+            (fine, native), (ask, _) = wording.line("skipped"), wording.line("what_next")
+            async for ev in _say(f"{fine} {ask}", message, session_id, conversation_id, plain=True, localised=native, resume=False,
+                                 telemetry={"detected_intent": "NEXT_QUESTION_NO", "response_mode": "deterministic"}):
                 yield await _localized_done(ev, turn_lang, translate) if ev.get("type") == "done" else ev
             return
         if not kwargs.get("form") and not kwargs.get("contact_action") and why_sru.asks(message):
@@ -2757,6 +2770,11 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                 if not _TURN_LOCALIZED.get():
                     ev = await _language_checked(ev, turn_lang, translate, session_id, conv)
                 ev = await _script_repaired(ev, turn_lang, translate, session_id, conv)
+                if fee_lock["active"]:
+                    ev = await _with_next_question(
+                        ev, original, fee_lock.get("meaning"), session_id, conv,
+                        quiet=bool(failed or update or guided_card or blocked or extra or act.kind != interaction.ASK
+                                   or _TONE_NOTE.get() or _CALL_NOTE.get() or (view and view.temporary) or kwargs.get("form")))
                 if view:
                     ev["_applicant_scope"] = {"applicant": view.person, "scenario": bool(view.scenario or view.clarify)}
                     for card in ev.get("cards") or []:
@@ -3116,6 +3134,25 @@ async def _script_repaired(ev: dict, res, translate, session_id: str, conversati
             log.info("reply script repaired (%s)", res.language)
     except Exception:
         log.exception("script repair skipped")
+    return ev
+
+
+async def _with_next_question(ev: dict, message: str, meaning: str | None, session_id: str, conversation_id, *, quiet: bool) -> dict:
+    """The answer with one question about the student after it, and the buttons that answer that question."""
+    try:
+        said = str(ev.get("answer") or "")
+        state = await memory.get_conversation_state(session_id, conversation_id)
+        busy = quiet or interaction.step_waiting(state) or state.get("confirm_lead") or any(
+            re.match(r"contact_details_form|counsellor_|home_state|fee_|calculate_fee|get_special_concessions", str(c.get("type") or ""))
+            for c in ev.get("cards") or [])
+        question, changes = next_question.follow(message, meaning, said, state, seed=str(conversation_id or session_id), quiet=bool(busy))
+        if question:
+            ev["answer"] = f"{said}\n\n{question['text']}"
+            ev["suggestions"] = question["chips"] or ev.get("suggestions") or []
+            await memory.replace_last_reply(session_id, said, ev["answer"], conversation_id)
+        await memory.update_conversation_state(session_id, conversation_id, **changes)
+    except Exception:
+        log.exception("next question skipped")
     return ev
 
 
