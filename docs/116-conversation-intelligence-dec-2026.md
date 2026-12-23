@@ -10,16 +10,27 @@ Not merged and not deployed. All checks used made-up students, disposable databa
 
 | What a student saw | Root cause | What changed |
 | --- | --- | --- |
-| “CSE” in a scholarship check got “What can I call you?” | The name question counted turns and could replace the open step. | `interaction.py` decides once, after the answer is complete. The name is offered after two real exchanges, never on top of a step, a question, a picker or a contact form, and once per chat. |
+| “CSE” in a scholarship check got “What can I call you?” | The name question counted turns and could replace the open step. | `interaction.py` decides once, after the answer is complete. The name is asked after two real exchanges, never on top of a step, a question, a picker or a contact form. |
 | A biryani or coffee price opened the mobile form | Any question with a price word was treated as a fee question. | Protected amounts are tuition, scholarship, hostel and transport prices from the calculator’s own list. Food prices, stipends and packages are public. |
 | A question about the canteen got a hostel answer and a counsellor card | Place and subject were matched separately, by keyword. | `places.py` finds the place first (canteen, cafeteria, kiosk, mess, delivery, library, reading hall, sports), then what is asked about it. A place that is excluded stays out, and a follow-up keeps the same place. |
 | “How much?”, “On Sundays?”, “yes”, “the canteen, not the hostel” started again or hit a busy reply | Each turn was read alone. The question Buddy had just asked was not stored. | `open_question.py` stores what Buddy last asked. `followups.py` completes a short reply from it. |
 | Leaving an estimate to ask something else lost the estimate | The step was closed by any other topic. | The step is kept silently. “Back to my estimate” in any wording returns to the same step. |
-| “Not now” was followed by the next request | Every form had its own rule. | A refusal gets “No problem.” and no other request on that turn. The name then waits for three more questions, a call offer for five. |
+| “Not now” was followed by the next request | Every form had its own rule. | A refusal gets “No problem.” and no other request on that turn. A call offer then waits for five more questions. |
 | A call was offered with nothing missing, with the fields already open | The offer depended on a phrase in the reply. | An offer needs a stated gap or a request. It shows the exact question first; the fields open only after “Request a call”. One offer gives one receipt, also after a retry or a lost connection. |
 | The fourth “CSE placements” brought hostel and library buttons | Empty button rows were filled from a fixed list. | No filling. At most three suggestions, from the neighbouring subject only. Form and catalogue options are kept in full. |
 | “Why choose SRU?” came with a video, buttons and a name question | The approved answer went through the general reply path. | A protected path shows one approved answer and nothing else, on every route, on retry and on reload. |
 | “Please tap Retry” without a button; different replies for tap, type and history | The page and the server each had their own rules. | “Try again” is the only button under a technical failure, and it sends the same question once. Typed, tapped, quoted and spoken text take the same path. |
+
+## Changes the owner asked for after the first review (23 Dec 2026)
+
+These replace what the specification says for the same point.
+
+| Owner’s decision | Specification cases it changes | What Buddy does now |
+| --- | --- | --- |
+| The gym is beside Block 1; all other sports are beside Block 3. | SCOPE-05, TALK-11 | One place in the data (`verified_facts.json`), both handbooks and the search index. |
+| No call for a small question such as the quality of the biryani. | Call offers in SCOPE and TALK food cases | Food, meals, laundry, gym, sports, library, clubs, events, Wi-Fi and parking bring no call offer. The missing detail is still counted for the staff (Admin, Follow-ups). A student who asks for a call gets one. |
+| The name is compulsory once Buddy asks for it. | NAME-02, NAME-04, NAME-06, TALK-06, UX-01 (“optional name”) | The name field takes the place of the message box, without “Not now”. Details in `docs/113-admissions-conversation.md`. |
+| The chat page of pull request 208. | – | Merged into this branch: `docs/117-mobile-chat-layout.md`. |
 
 `why_sru_drafts.json` is byte for byte the approved file (SHA-256 `062711b07033f105f1471b5da9b52812090393301224d089eebc13798f33917f`). `why_sru_approved.json` holds the checksums of the six answers; a damaged file is refused by a test and never shown.
 
@@ -125,9 +136,9 @@ These tests described the old behaviour. None was removed or skipped.
 | NAME-01 | P1 | Hi / Where is SRU located? | `test_conversation_journeys` NAME 01 a greeting is not an exchange | server, page replay | – | Pass |
 | NAME-02 | P1 | Where is SRU located? / How big is the campus? / What clubs are available? | `test_conversation_journeys` TALK 06 NAME 02 the name is asked once and under an answer | server, page replay | – | Pass |
 | NAME-03 | P1 | Tap Explore Programmes / Tap Undergraduate / Choose B.Tech CSE | `test_conversation_journeys` NAME 03 real selections count and the branch stays | server, page replay | – | Pass |
-| NAME-04 | P0 | Tap Calculate My Scholarship / Choose B.Tech CSE / Skip the optional name if shown | `test_conversation_journeys` NAME 04 a skipped name leaves the board question | server, page replay | – | Pass |
+| NAME-04 | P0 | Tap Calculate My Scholarship / Choose B.Tech CSE / Skip the optional name if shown | `test_conversation_journeys` NAME 04 the name never replaces the board question | server, page replay | – | Pass |
 | NAME-05 | P1 | Save the name Ananya / Ask about the course / Ask a short factual question | `test_conversation_journeys` NAME 05 a saved name is used once not in every reply | server, page replay | live sample | Pass |
-| NAME-06 | P0 | Tap Not now on the name invitation / Ask three questions / Reload | `test_conversation_journeys` NAME 06 a refused name is not asked again even after a reload | server, page replay | – | Pass |
+| NAME-06 | P0 | Tap Not now on the name invitation / Ask three questions / Reload | `test_conversation_journeys` NAME 06 nothing else is answered until the name is there | server, page replay | – | Pass |
 | NAME-07 | P0 | What is the average package? / How much is the fee for CSE? / Tap Not now on mobile form | `test_conversation_journeys` NAME 07 no personal question on the turn that refuses the number | server, page replay | – | Pass |
 | NAME-08 | P1 | Repeat the same question / Double tap the same button / Retry after an interrupted send | `test_conversation_journeys` NAME 08 repeats and retries do not count | server, page replay | stand-in only | Pass |
 | NAME-09 | P1 | Where is SRU? / How big is the campus? / What is the highest package? | `test_conversation_journeys` NAME 09 a known name is never asked for | server, page replay | – | Pass |
@@ -236,8 +247,8 @@ Replies recorded from the server of each version. In these examples the AI is do
 | Calculate my scholarship → CSE | “Before we check your academic details, how should I address you?” with a name form | “Which education board did you study under?” with the boards |
 | (in an estimate) Before that, do they serve non-veg in the canteen? | “I’m a little busy right now…” and four fee buttons | “Yes. The SRU canteen serves non-veg food, including Hyderabadi chicken dum biryani.” |
 | Okay, back to my estimate. | “I’m a little busy right now…” | “Back to your B.Tech CSE estimate.” and the step that was open |
-| What is the price of biryani at the canteen? | “Please enter your 10-digit mobile number…” | “SR University hasn’t confirmed the current price of biryani at the canteen.” and an optional call |
-| Not now → Tell me about campus sports → I only want badminton facilities. | Busy reply and fee buttons | “The badminton court is beside the SRiX Block.” |
+| What is the price of biryani at the canteen? | “Please enter your 10-digit mobile number…” | “SR University hasn’t confirmed the current price of biryani at the canteen.” with no call offer |
+| Not now → Tell me about campus sports → I only want badminton facilities. | Busy reply and fee buttons | “The badminton court is beside Block 3.” |
 | I completed Telangana Intermediate MPC with 925/1000… | Mobile form at once | “I’ve got your MPC score as 925 out of 1,000. Which admission route…?” |
 | Why should I choose SR University? | Approved answer plus a video card | The approved answer alone |
 
@@ -258,7 +269,7 @@ Replies recorded from the server of each version. In these examples the AI is do
 1. When the AI is unavailable, the current rule (since v4.17.0) is an honest “Try again” and never a keyword answer. The specification also asks for a “scoped verified answer if possible”. Buddy now does that for the subjects it can answer without the AI. Should more subjects be added?
 2. Is the free Gemini quota enough for a public demonstration, and should the smaller model be tried first?
 3. The approved drafts say 8,900+ publications; other records say 9,300+. Which is right? The drafts were not touched.
-4. Canteen opening hours, prices, full menu and days; hostel laundry cost; whether a laptop is required; the exact place of the gym.
+4. Canteen opening hours, prices, full menu and days; hostel laundry cost; whether a laptop is required.
 5. Who approves reviewed answers, and how quickly will staff call back? Buddy promises no time.
 
 ## Rollout

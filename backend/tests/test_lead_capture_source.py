@@ -19,6 +19,13 @@ async def _allowed(*_args, **_kwargs) -> bool:
     return True
 
 
+@pytest.fixture(autouse=True)
+def _the_real_lead_saver(monkeypatch):
+    """Other test files clear the shared saver after using their own; these tests save to the test database."""
+    from app.services.agent_bridge import agent_lead_saver
+    monkeypatch.setattr(tools, "_lead_saver", agent_lead_saver)
+
+
 async def _fresh_pool():
     from app.db.session import engine
     await engine.dispose(close=False)      # each test runs in its own event loop

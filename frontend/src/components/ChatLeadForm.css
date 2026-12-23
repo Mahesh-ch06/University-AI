@@ -235,7 +235,7 @@
   }
 }
 
-/* Keep the optional name prompt in view, even when the answer spans several screens. */
+/* The name question stands where the message box was, so it is in view under an answer of any length. */
 .chat-lead-form.chat-lead-name {
   box-sizing: border-box;
   width: min(100%, 620px);
@@ -252,6 +252,7 @@
 }
 
 .chat-lead-name .chat-lead-form-heading {
+  grid-column: 1 / -1;
   margin: 0;
   align-items: center;
   gap: 6px;
@@ -267,14 +268,16 @@
   display: contents;
 }
 
-.chat-lead-name .chat-lead-back-btn {
-  grid-area: 1 / 2;
+.chat-lead-name .chat-lead-form-heading p {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.35;
 }
 
 .chat-lead-name .chat-lead-submit-btn {
   grid-area: 2 / 2;
   padding-inline: 10px !important;
-  min-height: 40px;
+  min-height: 44px;
   max-width: 36vw;
   overflow-wrap: anywhere;
 }

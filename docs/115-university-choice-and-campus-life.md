@@ -15,8 +15,8 @@ On 22 December 2026 SRU sent a second Word file, *Why choose 1.docx*, with six f
 
 `fact.campus.sports` and `fact.campus.food` in `verified_facts.json` hold SRU's update; `backend/app/sru_agent/campus_facts.py` reads them for the fixed replies in `campus_life.py`, `study_guidance.py`, `focused_answers.py` and `responses.py`, so a correction is made once, in the data. Handbooks 01 and 15 carry the same text for retrieval.
 
-- Sports: "The facilities include a wide range of indoor and outdoor sports such as Cricket, Football, Basketball, Volleyball, Tennis, Badminton, Kho-Kho, Kabaddi, Throwball, Table Tennis, Chess and Carrom." The sports area, with the indoor sports and the gym, is beside Block 3. The 2023 handbook line "gymnasium located in sheds behind Block-1" is removed. The gym's place in the Block 3 sports area is an assumption awaiting SRU's confirmation.
-- Canteen: veg and non-veg food, with many items including Hyderabadi chicken dum biryani. A fuller canteen draft from SRU will follow.
+- Sports: "The facilities include a wide range of indoor and outdoor sports such as Cricket, Football, Basketball, Volleyball, Tennis, Badminton, Kho-Kho, Kabaddi, Throwball, Table Tennis, Chess and Carrom." The gym is beside Block 1. All other sports, including running, kho-kho and badminton, are beside Block 3 (SRU, 23 Dec 2026). This replaces the earlier badminton court beside the SRiX Block and the assumed gym beside Block 3.
+- Canteen: veg and non-veg food, with many items including Hyderabadi chicken dum biryani. A question about its quality is answered plainly and brings no call offer. A fuller canteen draft from SRU will follow.
 - Hostel students can order from the SRU canteen until midnight, delivered to their doorstep. Only a question about night food or delivery mentions it. A day scholar is told that it is for hostel students.
 - Since 23 December 2026 `places.py` finds the place first and then what is asked about it, so a canteen question never gets the hostel menu or the cafeteria hours. A dish on the list is not a promise for every day. Canteen hours, prices, open days and the full menu are not confirmed, and the reply says so. The wording is in `knowledge_base/place_phrases.json` in five languages.
 
@@ -45,7 +45,7 @@ A student who asks only about campus life gets campus information. A facilities 
 
 ## Verification
 
-The English overview checks preserve the exact club count even if a draft adds “over” or a plus sign. They also reject a shared location for the gym and badminton court, and any reply that puts the gym or sports area at Block 1 or the badminton court at Block 3. The sports area is beside Block 3 (SRU, 22 Dec 2026) and the badminton court beside the SRiX Block. If a draft mixes them up, the chat sends the sourced answer before displaying any text.
+The English overview checks preserve the exact club count even if a draft adds “over” or a plus sign. They also reject any reply that puts the gym at Block 3, or the sports area or the badminton court at Block 1 or the SRiX Block. If a draft mixes them up, the chat sends the sourced answer before displaying any text.
 
 In the application log, `reason=overview_evidence` and `reason=overview_verification` mean a draft was replaced with a sourced answer. The completed generation still contributes its rounds and token counts. `reason=local_overview` identifies local operation. `reason=model_unavailable` identifies provider recovery, while `reason=busy_reply` identifies an actual busy notice. A plain form or price can have zero model rounds without a failure. Check the HTTP status on the provider warning to distinguish 429 from 503. These counts describe generation. The separate turn usage log includes planning and translation calls.
 

@@ -13,13 +13,22 @@ throwaway database is fine: only the vector index is committed. Usage, from back
     alembic upgrade head
     python scripts/rebuild_handbook_index.py
     git add chroma_data/chroma.sqlite3 chroma_data/handbook.sha256
+
+When only GitHub holds the key: run the "Live model eval" workflow with subset "handbook-index". It runs this script
+with --print-vectors, which writes each new vector to the job log (vectors of the public handbook text, nothing else).
+Then, with that log saved to a file and no key at all, from backend/:
+    python scripts/rebuild_handbook_index.py --vectors job.log
 """
 from __future__ import annotations
 
+import argparse
 import asyncio
+import base64
+import hashlib
 import os
 import re
 import shutil
+import struct
 import sys
 import tempfile
 from pathlib import Path
@@ -103,7 +112,68 @@ def make_self_contained(index_dir: Path) -> str | None:
         shutil.rmtree(clean, ignore_errors=True)
 
 
-async def main() -> int:
+_PIECE = 3900           # characters of one vector on one log line; longer lines are cut by log viewers
+_VECTOR = re.compile(r"\bVECTOR ([0-9a-f]{64}) (\d+)/(\d+) ([A-Za-z0-9+/=]+)")
+
+
+def vector_lines(text: str, vector: list[float]) -> list[str]:
+    """One vector as log lines: the text's hash and the numbers as Chroma keeps them (32-bit)."""
+    packed = base64.b64encode(struct.pack(f"<{len(vector)}f", *vector)).decode()
+    pieces = [packed[i:i + _PIECE] for i in range(0, len(packed), _PIECE)]
+    key = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    return [f"VECTOR {key} {i}/{len(pieces)} {piece}" for i, piece in enumerate(pieces, 1)]
+
+
+def read_vectors(log: str) -> dict[str, list[float]]:
+    """The vectors in a saved job log. One that is not whole is left out."""
+    parts: dict[str, dict[int, str]] = {}
+    totals: dict[str, int] = {}
+    for key, i, total, piece in _VECTOR.findall(log):
+        parts.setdefault(key, {})[int(i)] = piece
+        totals[key] = int(total)
+    whole = {}
+    for key, found in parts.items():
+        if set(found) == set(range(1, totals[key] + 1)):
+            raw = base64.b64decode("".join(found[i] for i in sorted(found)))
+            whole[key] = list(struct.unpack(f"<{len(raw) // 4}f", raw))
+    return whole
+
+
+def use_recorded(vectors: dict[str, list[float]]) -> None:
+    """Embed handbook text from recorded vectors only; a text without one stops the rebuild instead of calling Gemini."""
+    from app.providers.embedding_gemini import GeminiEmbeddingProvider
+
+    async def embed(self, texts):
+        return [vectors[hashlib.sha256(text.encode("utf-8")).hexdigest()] for text in texts]
+
+    GeminiEmbeddingProvider.embed = embed
+
+
+def print_vectors() -> None:
+    from app.providers.embedding_gemini import GeminiEmbeddingProvider
+
+    original = GeminiEmbeddingProvider.embed
+
+    async def embed(self, texts):
+        made = await original(self, texts)
+        for text, vector in zip(texts, made, strict=True):
+            print("\n".join(vector_lines(text, vector)), flush=True)
+        return made
+
+    GeminiEmbeddingProvider.embed = embed
+
+
+async def main(argv: list[str] | None = None) -> int:
+    options = argparse.ArgumentParser(description="Bring the committed handbook index up to date.")
+    options.add_argument("--print-vectors", action="store_true", help="also write each new vector to the output")
+    options.add_argument("--vectors", type=Path, help="take the vectors from this saved output; no key is used")
+    args = options.parse_args(argv or [])
+    if args.vectors:
+        os.environ["GEMINI_API_KEY"] = "recorded-vectors-only"       # before the settings are read; never sent anywhere
+        use_recorded(read_vectors(args.vectors.read_text(encoding="utf-8", errors="replace")))
+    elif args.print_vectors:
+        print_vectors()
+
     from app.config import settings
     from app.db.chroma import get_chroma_client, persist_dir, run_chroma
     from app.services import auto_seed
@@ -139,4 +209,4 @@ async def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(asyncio.run(main()))
+    raise SystemExit(asyncio.run(main(sys.argv[1:])))

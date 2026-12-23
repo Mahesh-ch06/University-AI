@@ -5,17 +5,20 @@ import { UserIcon, PhoneIcon } from "./Icons";
 import "./ChatLeadForm.css";
 import { useI18n } from "../i18n";
 import { safeSession } from "../utils/safeStorage";
+import { finePointer } from "../utils/finePointer";
 
 interface Props {
   onComplete: () => void;
   pendingQuestion?: string | null;
   prompt?: string | null;
-  /** The optional introduction never advances to a phone field. */
+  /** "name": Buddy's one question about the name. It never advances to a phone field and cannot be skipped. */
   mode?: "name" | "contact";
   /** Why the server asked ("fee": a fee question waits for the number). */
   reason?: string | null;
-  /** Dismiss the introduction or drop a held contact request. */
+  /** Drop a held contact request. */
   onSkip?: () => void;
+  /** A sentence in the name field that is no name ("my name is Asha", a call for help): the chat reads it instead. */
+  onSentence?: (text: string) => void;
   /** A reply is on its way: what was typed stays, and nothing is submitted until it has arrived. */
   busy?: boolean;
   /** What was typed so far. The form is drawn again under each new reply, and must not come back empty. */
@@ -102,7 +105,7 @@ function detectProgramInterest(text?: string | null): string | undefined {
   return undefined;
 }
 
-export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "contact", reason, prompt, onSkip, busy = false, typed, onTyped }: Props) {
+export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "contact", reason, prompt, onSkip, onSentence, busy = false, typed, onTyped }: Props) {
   const { t } = useI18n();
   const saving = useRef(false);
   const existing = readStudentDetails();
@@ -124,8 +127,12 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
   const nameInputRef = useRef<HTMLInputElement>(null);
   const phoneInputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    // An invitation after a reply must not steal the composer focus or open a mobile keyboard.
-    if (mode === "name") return;
+    // The name field stands where the message box was, so it takes the focus. On a phone that would open the keyboard
+    // over the answer: there the student taps it.
+    if (mode === "name") {
+      if (finePointer()) nameInputRef.current?.focus({ preventScroll: true });
+      return;
+    }
     if (step === 1) nameInputRef.current?.focus();
     else phoneInputRef.current?.focus();
   }, [mode, step]);
@@ -150,7 +157,9 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
     try {
       await saveStudentDetails(getSessionId(), { name: clean }, true, { requireConfirmation: true });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Please enter your name.");
+      const refused = err instanceof Error ? err.message : "Please enter your name.";
+      if (onSentence && refused.startsWith("Please enter") && clean.split(/\s+/).length > 2) onSentence(clean);
+      else setError(refused);
       return;
     } finally {
       saving.current = false;
@@ -225,6 +234,7 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
             </span>
             <div>
               <h2>{prompt || (mode === "name" ? t("followup.name") : t("contact.address"))}</h2>
+              {mode === "name" && <p>{t("contact.nameFirst")}</p>}
             </div>
           </div>
 
@@ -239,7 +249,7 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
                 setError(null);
               }}
               maxLength={80}
-              placeholder={t("followup.fullName")}
+              placeholder={t(mode === "name" ? "followup.name" : "followup.fullName")}
               autoComplete="name"
               required
             />
@@ -251,11 +261,6 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
             <button type="submit" className="chat-lead-submit-btn" disabled={isSubmitting || busy}>
               {isSubmitting ? t("contact.saving") : mode === "name" ? t("contact.saveName") : t("home_state_form.continue")}
             </button>
-            {mode === "name" && onSkip && (
-              <button type="button" className="chat-lead-back-btn" onClick={onSkip} disabled={isSubmitting || busy}>
-                {t("followup.dismiss")}
-              </button>
-            )}
           </div>
         </form>
       ) : (

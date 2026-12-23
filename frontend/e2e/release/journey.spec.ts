@@ -212,18 +212,19 @@ for (const mode of ["/?mode=widget", "/"]) {
     await expect(intro).toHaveCount(0);                       // a greeting is not an exchange yet
     await say(page, "Where is SRU located?");
     await expect(intro.getByLabel("Your name")).toBeInViewport({ratio: 0.95});
-    await expect(intro.getByRole("button", { name: "Not now" })).toBeInViewport();
+    // Nothing goes on without a name (SRU, 23 Dec 2026): no skip and no message box, also after a reload.
+    await expect(intro.getByRole("button")).toHaveCount(1);
     await expect(page.getByRole("region", {name: "Student details"})).toHaveCount(0);
-    if (mode === "/") {
-      await intro.getByRole("button", {name: "Not now"}).click();
-      await expect(page.getByText("No problem.", {exact: true})).toBeVisible();
-    } else {
-      await page.reload();
-      await expect(intro.getByLabel("Your name")).toBeInViewport();
-      await intro.getByLabel("Your name").fill("Asha");
-      await intro.getByRole("button", {name: "Save name"}).click();
-      await expect(page.getByText(/Nice to meet you, Asha/)).toBeVisible();
-    }
+    await expect(page.getByRole("textbox", {name: "Ask SRU Buddy"})).toHaveCount(0);
+    await page.reload();
+    await expect(intro.getByLabel("Your name")).toBeInViewport();
+    await expect(page.getByRole("textbox", {name: "Ask SRU Buddy"})).toHaveCount(0);
+    await intro.getByLabel("Your name").fill("Where is the gym?");      // a question is no name
+    await intro.getByRole("button", {name: "Save name"}).click();
+    await expect(page.getByText(/Just your name first/)).toBeVisible();
+    await intro.getByLabel("Your name").fill("Asha");
+    await intro.getByRole("button", {name: "Save name"}).click();
+    await expect(page.locator(".message-bubble-row.assistant").last()).toContainText("Block 1");   // and now it is answered
     await say(page, "Placement training");
     await expect(page.locator(".message-bubble-row.assistant").last()).toContainText("CSSP");
     await expect(intro).toHaveCount(0);

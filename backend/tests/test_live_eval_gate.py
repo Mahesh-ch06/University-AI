@@ -385,13 +385,18 @@ def test_actions_runs_the_extended_review_only_as_a_separate_manual_suite():
 
     workflow = yaml.load((ROOT / ".github/workflows/live-eval.yml").read_text(), Loader=yaml.BaseLoader)
     choice = workflow["on"]["workflow_dispatch"]["inputs"]["subset"]
-    assert choice["default"] == "pr" and choice["options"] == ["pr", "all", "extended"]
+    assert choice["default"] == "pr" and choice["options"] == [
+        "pr", "all", "extended", "students-1", "students-2", "students-3", "students-4", "handbook-index"]
     jobs = workflow["jobs"]
     golden, extended = jobs["live-eval"], jobs["extended"]
     assert golden["name"] == "Live model eval (golden subset)"
     assert golden["needs"] == extended["needs"] == "key-check"
     assert golden["if"] == ("needs.key-check.outputs.has_key == 'true' && "
-                            "(github.event_name == 'pull_request' || inputs.subset != 'extended')")
+                            "(github.event_name == 'pull_request' || inputs.subset == 'pr' || inputs.subset == 'all')")
+    for name, subset in (("students", "startsWith(inputs.subset, 'students-')"), ("handbook-index", "inputs.subset == 'handbook-index'")):
+        assert jobs[name]["if"] == (f"github.event_name == 'workflow_dispatch' && {subset} "
+                                    "&& needs.key-check.outputs.has_key == 'true'")
+        assert jobs[name]["concurrency"]["group"] == golden["concurrency"]["group"]
     assert extended["if"] == ("github.event_name == 'workflow_dispatch' && inputs.subset == 'extended' "
                               "&& needs.key-check.outputs.has_key == 'true'")
     assert golden["concurrency"]["group"] == extended["concurrency"]["group"]

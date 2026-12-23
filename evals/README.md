@@ -10,3 +10,14 @@ Real-model evaluation tooling. Nothing here ships to production or runs on Rende
   upgrading promptfoo.
 
 The golden question set, the resumable runner and the promptfoo config are added by the P0-1 pull request.
+
+## 500 student questions (23 Dec 2026)
+
+`student_questions.txt` holds about 500 made-up questions in 120 short chats: admissions, fees, scholarships, hostel, food, sports,
+placements, clubs, feelings, off-topic and misuse, in English, Telugu, Hindi and Tamil, in both scripts. `student_questions.py` asks
+them one after another through the same path as the website and prints each question, the answer, the time, the number of AI calls and
+simple flags (busy reply, repeated answer, wrong place, empty answer, expected fact missing). A flag is a hint for the reader and
+not a score: a person reads the answers.
+
+It runs in GitHub with the evaluation key, in four parts that must run one after another: **Actions → Live eval → Run workflow**,
+options `students-1` to `students-4`. When the free quota ends, the part stops and is reported as incomplete.
