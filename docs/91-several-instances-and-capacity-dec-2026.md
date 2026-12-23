@@ -75,6 +75,39 @@ deploys off) was created on 22 Dec 2026 to time the same trips from Europe: `SEL
 0.24 s, Redis `PING` median 127 ms. It is suspended and serves no traffic. Moving there is a separate decision: the
 frontend's backend address would change, and Redis would be further away.
 
+## Rollback of the live site (plan of 23 Dec 2026)
+
+Owner's rule: when the owner says “rollback”, the live site goes back at once and no work is lost.
+
+**Versions to go back to.** Both parts go back together, because the page and the server belong to one version.
+
+| Point | Backend `University-AI` | Site `srubuddy` |
+|---|---|---|
+| A: live before pull request 209 (23 Dec, evening) | `dep-dclvnv142hec739hoq90` (`58d7c8a`) | `dep-dclvnv142hec739hoq60` (`58d7c8a`) |
+| B: live before pull requests 208 and 210 (23 Dec, morning) | `dep-dclbr2t9el5s73etsro0` (`d962f3e`) | `dep-dcln79ff3r2c73cbsdrg` (`ce68f9f`) |
+
+**Steps**
+
+1. Switch off automatic deploys on both services. Otherwise the next push to `main` publishes the new version again.
+2. Roll both services back to the same point: Render, the service, Deploys, the version above, **Rollback**; or
+   `POST /v1/services/{service}/rollback` with `{"deployId": "…"}`. If Render no longer keeps that build, deploy its
+   commit instead: `POST /v1/services/{service}/deploys` with `{"commitId": "…"}`.
+3. Check `/live`, the page, and one harmless question such as the mess timings.
+
+**What a rollback does not touch**
+
+- Student chats, leads and call requests. The database stays as it is, and **no migration is undone**.
+- The code. Nothing is reverted, deleted or force-pushed: `main` and `feat/conversation-intelligence` keep every commit,
+  and the test site keeps the new version, so work goes on there.
+- Keys and settings.
+
+**Forward again:** switch automatic deploys back on and deploy the latest `main`.
+
+**Checked on 23 Dec 2026.** Versions A and B were each started on a database that the new version had already migrated
+and used. Both started, answered and kept the saved chats; the new version then ran on the same database again. A has
+the same migrations as the new version. B does not know the two newest ones: it logs one warning (“alembic upgrade at
+startup did not run”) and carries on.
+
 ## Test site (created 23 Dec 2026)
 
 Owner's request: a separate address to try a version before it is approved for `main`.

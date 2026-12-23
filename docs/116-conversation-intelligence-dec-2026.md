@@ -56,7 +56,7 @@ No new library, service or paid resource.
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Backend | `python -m pytest -q` in `backend` | 5,527 passed, 0 failed, 11 skipped (CRM database tests need `CRM_TEST_DATABASE_URL`, which CI sets; one handbook copy) |
+| Backend | `python -m pytest -q` in `backend` | 5,529 passed, 0 failed, 11 skipped (CRM database tests need `CRM_TEST_DATABASE_URL`, which CI sets; one handbook copy) |
 | Browser, server replaced by a fake | `npm run test:e2e` in `frontend` | 219 passed |
 | Browser with the real server, PostgreSQL and Redis, stand-in AI | `npm run test:release` | 22 passed |
 | Page replay of 102 case conversations, 310 turns, 390 px wide | one-off script, not in the repository | No page error, no sideways scroll, no two forms at once, one reply per turn, no amount before a number is saved. Three conversations show a menu with four or six choices, which is intended. |
@@ -285,7 +285,7 @@ Merging to `main` deploys the server and runs the migration, so it needs the own
 
 ## Rollback
 
-Redeploy the previous version in Render, or revert the merge. **Leave the migration in place:** the previous version works with it, and removing it would delete the staff history and reviewed answers. No setting, key or student record has to be changed back.
+Versions, steps and what was checked: `docs/91-several-instances-and-capacity-dec-2026.md`, “Rollback of the live site”. **Leave the migrations in place:** the previous versions work with them, and removing them would delete the staff history and reviewed answers. No setting, key, commit or student record has to be changed back.
 
 ## Also in this branch
 

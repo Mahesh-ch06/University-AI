@@ -99,6 +99,15 @@ async def _client_disconnected(request: Request | None) -> bool:
         return False
 
 
+async def turns_saved(session_id: str, conv_id: str | None = None, wait: float = 3.0) -> None:
+    """Wait, briefly, for the turns of this chat that are still being saved. A turn is saved after the student has
+    the answer, so a page reopened in the same instant would otherwise be shown the chat without its last answer."""
+    end = time.monotonic() + wait
+    while time.monotonic() < end and any(
+            turns and (key == conv_id or turns[0][0] == session_id) for key, turns in list(_turn_queues.items())):
+        await asyncio.sleep(0.02)
+
+
 def _save_turn_later(session_id, conv_id, message, event, started_at, channel=None):
     key = conv_id or session_id
     queue = _turn_queues.setdefault(key, [])
@@ -758,6 +767,7 @@ async def counsellor_connect_status(
 async def get_recovery_context(session_id: str = Depends(get_session_id)):
     """Retrieve structured recovery context for returning students."""
     from app.services import recovery_service
+    await turns_saved(session_id)
     return await recovery_service.get_recovery_context(session_id)
 
 
