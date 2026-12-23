@@ -38,6 +38,14 @@ async function tap(page: Page, label: string | RegExp) {
   await page.getByRole("button", { name: label }).filter({ visible: true }).last().click();
 }
 
+/** Two answers in, the name is asked for and nothing else goes on without it (SRU, 23 Dec 2026). */
+async function giveName(page: Page) {
+  const intro = page.getByRole("region", { name: "Your name" });
+  await intro.getByLabel("Your name").fill("Asha Verma");
+  await intro.getByRole("button", { name: "Save name" }).click();
+  await expect(intro).toHaveCount(0);
+}
+
 /** Anything about a counsellor call: the question whether the student wants one, or the details it needs. */
 const callCard = (page: Page) => page.locator(".buddy-update");
 
@@ -277,10 +285,10 @@ test("a voluntary mobile save goes to the profile once and is recognised on the 
 test("missing information to confirmed counsellor request, without a fee or name prompt", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 840 });
   await page.goto("/?mode=widget");
-  await say(page, "Can I taste the hostel food?");
+  await say(page, "What is the median salary for ECE?");
   await expect(page.getByText(/official sources/i)).toHaveCount(0);
   const form = await agreeToCall(page);
-  await expect(form).toContainText("Can I taste the hostel food?");
+  await expect(form).toContainText("What is the median salary for ECE?");
   await form.getByLabel("Your name").fill("Asha Verma");
   await form.getByLabel("Mobile number").fill("9000012356");
   await form.getByRole("button", { name: "Confirm request" }).click();
@@ -311,7 +319,7 @@ test("a direct call request needs consent, only missing fields and no duplicate 
   await direct.getByRole("button", { name: "Confirm request" }).click();
   await expect(page.getByText(/A counsellor will call you/)).toBeVisible();
   await expect(page.getByText(/9000012367/)).toHaveCount(0);
-  await say(page, "Can I taste the hostel food?");
+  await say(page, "What is the median salary for ECE?");
   const form = await agreeToCall(page);
   await expect(form).toContainText("2367");
   await expect(form.getByRole("textbox")).toHaveCount(0);
@@ -328,6 +336,7 @@ test("anonymous programme overview stays public and the next placement tap remem
   await expect(page.getByRole("region", { name: "Student details" })).toHaveCount(0);
   await tap(page, /^B\.Tech ECE placements$/);
   await expect(page.getByText(/October 2026 presentation/).last()).toBeVisible();
+  await giveName(page);                                   // the buttons under the answer work again afterwards
   await tap(page, /^Internships$/);
   await expect(page.getByText(/115 internships/).last()).toBeVisible();
   await say(page, "How many students were actually placed? I mean ECE only, not job offers.");
@@ -384,12 +393,12 @@ test("scholarship renewal resumes after mobile capture and a call remains option
 test("typing the update action reopens the specific question after a decline", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 760 });
   await page.goto("/?mode=widget");
-  await say(page, "Can I taste the hostel food?");
+  await say(page, "What is the median salary for ECE?");
   await callCard(page).getByRole("button", { name: "Not now" }).click();
   await expect(callCard(page)).toHaveCount(0);
   await say(page, "Get a counsellor update");
   const form = page.getByRole("form", { name: "Check before you send" });
-  await expect(form).toContainText("Can I taste the hostel food?");
+  await expect(form).toContainText("What is the median salary for ECE?");
   await expect(form.getByRole("textbox")).toHaveCount(2);
   await expect(page.getByText(/A counsellor will call you/)).toHaveCount(0);
 });
@@ -465,6 +474,7 @@ test("branch details, academic counts and recruiter choices on a narrow widget",
   await tap(page, "Mechanical branch");
   await tap(page, "Internships");
   await expect(page.getByText(/153 internships/).first()).toBeVisible();
+  await giveName(page);
   await say(page, "full placement");
   await expect(page.getByText(/48 students/).first()).toBeVisible();
   await expect(page.getByText(/Hyundai Mobis/).first()).toBeVisible();
@@ -502,6 +512,7 @@ test("a student can leave placement training using only suggested replies", asyn
   await tap(page, /^Placement training$/i);
   await tap(page, /^Technical skills$/i);
   await expect(page.getByText(/RDBMS/).last()).toBeVisible();
+  await giveName(page);
   await expect(page.getByRole("button", { name: "Corporate skills", exact: true }).last()).toBeVisible();
   await tap(page, /^Explore UG & PG programmes$/i);
   await expect(page.getByText(/26 programmes/).last()).toBeVisible();

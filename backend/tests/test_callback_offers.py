@@ -569,3 +569,9 @@ def test_admissions_questions_are_not_taken_for_everyday_ones():
         assert classify(question) not in EVERYDAY, question
     for question in ("Is there a gym inside the girls' hostel?", "Is non veg served every day in the hostel?", "hostel wifi speed?"):
         assert classify(question) in EVERYDAY, question
+
+
+async def test_the_laundry_price_is_answered_without_a_number_or_a_call(public_chat):
+    shown = await Chat().say("What are the hostel laundry charges?")
+    assert "in-house laundry service" in shown.text and "hasn’t confirmed what it costs" in shown.text
+    assert not shown.cards

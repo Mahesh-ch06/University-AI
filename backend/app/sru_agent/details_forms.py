@@ -151,9 +151,30 @@ def _about_something_else(text: str) -> bool:
     return any(w not in _PLAIN_WORDS for w in re.findall(r"[a-z]{3,}", text.casefold()))
 
 
+# Small services SRU has no published price for. They are not on the fee card, so there is nothing to unlock.
+_SERVICE = r"(?:laundry|washing\s+machines?|gym(?:nasium)?|fitness\s+cent(?:er|re)|library)"
+_PRICE = r"(?:fees?|charges?|costs?|prices?|rates?|membership)"
+_SERVICE_PRICE = re.compile(
+    rf"\b(?:hostel\s+)?{_SERVICE}(?:\s+(?:service|membership|card|monthly|usage))?\s+{_PRICE}\b|"
+    rf"\b{_PRICE}\s+(?:for|of|to\s+use)\s+(?:using\s+)?(?:the\s+)?(?:hostel\s+)?{_SERVICE}\b", re.I)
+_CARD_SUBJECT = re.compile(r"\b(?:fees?|fess|feez|tuition|instal+ments?|scholar\s*ships?|concessions?|waiver|rent|mess|"
+                           r"transport\w*|bus(?:es)?)\b", re.I)
+
+
+def _only_a_small_service(text: str) -> bool:
+    """"Hostel laundry charges?", "gym fees?". Not "hostel fee and laundry charges"."""
+    from . import fees
+    if not re.search(rf"\b{_SERVICE}\b", text, re.I):
+        return False
+    rest = _SERVICE_PRICE.sub(" ", text)
+    return not (_CARD_SUBJECT.search(rest) or fees.find_program(rest))
+
+
 def needs_phone(message: str) -> bool:
     """A question about fees, scholarships or concessions: answered only once a mobile number is on file."""
     text = requested_topic(message)
+    if _only_a_small_service(text):
+        return False
     if _FEE_WORDS.search(text) or _HOW_MUCH.search(text) and not _NOT_MONEY.search(text):
         return not _about_something_else(text)
     return False

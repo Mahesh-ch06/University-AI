@@ -117,6 +117,22 @@ def test_other_prices_do_not_open_the_form(message):
     assert not details_forms.needs_phone(message)
 
 
+@pytest.mark.parametrize("message", [
+    "What are the hostel laundry charges?", "How much does laundry cost in the hostel?", "gym fees?", "laundry charges",
+    "What is the fee for the gym?", "What is the library membership fee?", "library fee entha?",
+])
+def test_a_small_service_has_no_price_to_unlock(message):
+    assert not details_forms.needs_phone(message)
+
+
+@pytest.mark.parametrize("message", [
+    "hostel fee and laundry charges", "Does the hostel fee include laundry?", "CSE fee and gym fee", "How much is the mess fee?",
+    "What is the hostel fee?", "gym fee and bus fee",
+])
+def test_a_fee_card_price_next_to_a_small_service_still_opens_the_form(message):
+    assert details_forms.needs_phone(message)
+
+
 # ------------------------------------------------------------------------------------------------ whole chats
 async def test_gate01_only_the_number_with_its_purpose(public_chat):
     chat = Chat()
