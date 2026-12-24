@@ -7,16 +7,16 @@
       "fact_id": "fact.rankings.the_2027_research",
       "category": "rankings",
       "academic_year": "2027-28",
-      "statement": "Times Higher Education (THE) World University Rankings 2027 places SR University in the 801–1000 band globally and 7th among private universities in India (also 801–1000 in the 2026 edition). THE ranks SR University #6 in India in Research Quality.",
-      "source": "Times Higher Education World University Rankings 2027 as printed on the SR University Official Fee Structure & Merit Scholarship fee card 2027-28 (rankings section); THE profile page (801–1000 in 2026 and 2027); Research Quality from the admissions presentation, 30 Oct 2026",
+      "statement": "Times Higher Education (THE) World University Rankings 2027. Global ranking: 801–1000 band worldwide, the same band as in the 2026 edition. National category ranking: 7th among state private universities in India, as reported by SR University (THE's own page for SR University shows the worldwide band, not this place). Separately, SR University reports that THE places it 6th in India for Research Quality.",
+      "source": "Times Higher Education profile page of SR University (801–1000 band in 2026 and 2027); national category rank as reported by SR University; Research Quality from the admissions presentation, 30 Oct 2026",
       "verification_status": "verified",
       "valid_from": "2025-10-01",
       "valid_until": "2027-10-31",
-      "last_audited": "2026-12-21",
+      "last_audited": "2026-12-24",
       "metadata": {
         "the_rank_private_india": 7,
         "the_rank_research_quality": 6,
-        "short": "**THE World University Rankings 2027:** 801–1000 globally and **#7 among private universities in India**; **#6 in India for Research Quality**",
+        "short": "**THE World University Rankings 2027:** Global ranking: 801–1000 band worldwide. National category ranking: 7th among state private universities in India, as reported by SR University.",
         "tags": [
           "the",
           "times higher education",
@@ -27,12 +27,46 @@
           "rank",
           "ranking",
           "ranked",
-          "top 1000"
+          "top 1000",
+          "worldwide",
+          "international",
+          "7th"
         ],
         "aspect": "rankings",
         "priority": 9,
+        "wording_note": "THE's own page (checked 24 Dec 2026) shows the band only. The admissions page and the fee card print 7th among \"private universities\"; \"state private universities\" is the wording the university gave on 24 Dec 2026.",
         "legacy_id_note": "Research Quality edition: the presentation labels it 2026, handbook 14 labels it 2027; the year is therefore not stated in answers.",
-        "overview": "Times Higher Education placed SRU in the **801–1000 band** worldwide in 2027. SRU reports 7th place among private universities in India in that edition."
+        "overview": "Times Higher Education placed SRU in the **801–1000 band** worldwide in 2027. Within India, SRU reports 7th place among State Private Universities in that ranking.",
+        "ranks": [
+          {
+            "key": "the_world",
+            "body": "Times Higher Education (THE) World University Rankings 2027",
+            "brief": "THE World University Rankings 2027",
+            "rows": [
+              {
+                "label": "Global ranking",
+                "value": "801–1000 band worldwide"
+              },
+              {
+                "label": "National category ranking",
+                "value": "7th among state private universities in India",
+                "by_sru": true
+              }
+            ]
+          },
+          {
+            "key": "the_research_quality",
+            "body": "Times Higher Education (THE) Research Quality",
+            "brief": "THE Research Quality",
+            "rows": [
+              {
+                "label": "National ranking, Research Quality",
+                "value": "6th in India",
+                "by_sru": true
+              }
+            ]
+          }
+        ]
       }
     },
     {
@@ -76,17 +110,17 @@
       "fact_id": "fact.rankings.nirf_engineering_2025",
       "category": "rankings",
       "academic_year": "2027-28",
-      "statement": "NIRF 2025 ranked SR University 91st in India in the Engineering category, marking 4 consecutive years in India's Top 100 engineering institutions, and placed it in the 101-150 rank band in the University category.",
+      "statement": "National Institutional Ranking Framework (NIRF) 2025. It ranks institutions in India only. National ranking, Engineering category: 91st in India, the fourth year in a row in the Top 100. National ranking, University category: 101–150 band in India.",
       "source": "National Institutional Ranking Framework (NIRF) 2025, Ministry of Education, Govt of India; University-category band as printed on the SR University Official Fee Structure & Merit Scholarship fee card 2027-28 (12 Dec 2026)",
       "verification_status": "verified",
       "valid_from": "2025-06-01",
       "valid_until": "2027-06-30",
-      "last_audited": "2026-11-23",
+      "last_audited": "2026-12-24",
       "metadata": {
         "nirf_engineering_rank": 91,
         "nirf_university_band": "101-150",
         "consecutive_years_top_100": 4,
-        "short": "**NIRF 2025:** **91st in India in Engineering** — Top 100 for four years in a row (98 → 98 → 91); **101-150 band in the University category**",
+        "short": "**NIRF 2025:** National ranking, Engineering category: 91st in India, in the Top 100 for four years in a row (98 → 98 → 91). National ranking, University category: 101–150 band.",
         "tags": [
           "nirf",
           "national",
@@ -103,23 +137,40 @@
         "aspect": "rankings",
         "priority": 9,
         "validity_note": "NIRF 2025 is the latest edition found for SRU (checked 2026-11-23); replace when the next edition is confirmed.",
-        "overview": "NIRF 2025 ranked SRU 91st in Engineering and placed it in the 101–150 band in the University category."
+        "overview": "NIRF 2025 ranked SRU 91st in Engineering and placed it in the 101–150 band in the University category.",
+        "ranks": [
+          {
+            "key": "nirf",
+            "body": "National Institutional Ranking Framework (NIRF) 2025",
+            "brief": "NIRF 2025",
+            "rows": [
+              {
+                "label": "National ranking, Engineering category",
+                "value": "91st in India"
+              },
+              {
+                "label": "National ranking, University category",
+                "value": "101–150 band in India"
+              }
+            ]
+          }
+        ]
       }
     },
     {
       "fact_id": "fact.rankings.qs_asia_2027",
       "category": "rankings",
       "academic_year": "2027-28",
-      "statement": "SR University debuted in the QS World University Rankings: Asia 2027 in the 701–710 band, in 19th position among State Private Universities in India, on its first appearance.",
+      "statement": "QS World University Rankings: Asia 2027, SR University's first appearance in it. Asia ranking: 701–710 band in Asia (this is an Asian ranking, not a world ranking). National category ranking: 19th among State Private Universities in India, as reported by SR University.",
       "source": "SR University Official Fee Structure & Merit Scholarship fee card, Academic Year 2027-28 (rankings section); Telangana Today, 5 Nov 2026; \"Significant Achievements of SR University in 2025-26\", approved by the SR University owner on 15 Dec 2026 (data/handbook/20_rankings_achievements_and_founder_2025_26.md)",
       "verification_status": "verified",
       "valid_from": "2026-11-01",
       "valid_until": "2027-11-01",
-      "last_audited": "2026-12-21",
+      "last_audited": "2026-12-24",
       "metadata": {
         "qs_private_rank_india": 19,
         "qs_asia_band": "701-710",
-        "short": "**QS Asia University Rankings 2027:** debut in the **701–710 band** — **19th among State Private Universities in India**",
+        "short": "**QS World University Rankings: Asia 2027:** Asia ranking: 701–710 band in Asia. National category ranking: 19th among State Private Universities in India, as reported by SR University.",
         "tags": [
           "2027",
           "701",
@@ -141,7 +192,25 @@
         "reported_claims": [
           "ahead of nearly 60% of ranked Asian institutions (Chancellor, Telangana Today) - not used in answers"
         ],
-        "overview": "SRU debuted in the **701–710 band** in QS Asia 2027. SRU reports 19th among State Private Universities in India."
+        "overview": "SRU debuted in the **701–710 band** in QS Asia 2027. Within India, SRU reports 19th place among State Private Universities in that ranking.",
+        "ranks": [
+          {
+            "key": "qs_asia",
+            "body": "QS World University Rankings: Asia 2027",
+            "brief": "QS World University Rankings: Asia 2027",
+            "rows": [
+              {
+                "label": "Asia ranking",
+                "value": "701–710 band in Asia"
+              },
+              {
+                "label": "National category ranking",
+                "value": "19th among state private universities in India",
+                "by_sru": true
+              }
+            ]
+          }
+        ]
       }
     },
     {
@@ -576,13 +645,13 @@
     {
       "fact_id": "fact.rankings.sustainability",
       "category": "rankings",
-      "statement": "SR University ranks 24th in India (global band 401–600) in the THE Sustainability Impact Ratings 2026, and 16th in India (540th globally) in the UI GreenMetric World University Rankings 2026.",
+      "statement": "THE Sustainability Impact Ratings 2026, as reported by SR University. Global ranking: 401–600 band worldwide. National ranking: 24th among Indian institutions. UI GreenMetric World University Rankings 2026, as reported by SR University. Global ranking: 540th worldwide. National ranking: 16th among Indian institutions.",
       "source": "SR University admissions presentation, 30 Oct 2026 (data/handbook/10_admissions_presentation_oct2026.md) (THE Sustainability Impact Ratings 2026); handbook 01_campus_life_and_facilities.md (UI GreenMetric 2026)",
       "verification_status": "verified",
       "valid_from": "2026-06-01",
       "valid_until": "2027-10-31",
       "metadata": {
-        "short": "**Sustainability:** 24th in India in THE Sustainability Impact Ratings 2026; **16th in India** in UI GreenMetric 2026",
+        "short": "**UI GreenMetric World University Rankings 2026 (as reported by SR University):** Global ranking: 540th worldwide. National ranking: 16th among Indian institutions.",
         "tags": [
           "sustainability",
           "green",
@@ -592,13 +661,34 @@
           "eco",
           "campus",
           "rank",
-          "ranking"
+          "ranking",
+          "ui",
+          "green metric"
         ],
         "aspect": "rankings",
-        "priority": 5
+        "priority": 5,
+        "ranks": [
+          {
+            "key": "greenmetric",
+            "body": "UI GreenMetric World University Rankings 2026",
+            "brief": "UI GreenMetric World University Rankings 2026",
+            "rows": [
+              {
+                "label": "Global ranking",
+                "value": "540th worldwide",
+                "by_sru": true
+              },
+              {
+                "label": "National ranking",
+                "value": "16th among Indian institutions",
+                "by_sru": true
+              }
+            ]
+          }
+        ]
       },
       "academic_year": "2027-28",
-      "last_audited": "2026-11-23"
+      "last_audited": "2026-12-24"
     },
     {
       "fact_id": "fact.international.collaborations",
@@ -1706,12 +1796,12 @@
       "fact_id": "fact.rankings.the_asia_and_subjects_2026",
       "category": "rankings",
       "academic_year": "2027-28",
-      "statement": "In the Times Higher Education (THE) World University Rankings Asia 2026, SR University is in the 351–400 band. In the THE Subject Rankings 2026 it is in the 601–800 band globally for Computer Science (21st among Indian universities) and in the 601–800 band globally for Engineering (18th among Indian universities).",
+      "statement": "As reported by SR University: Times Higher Education (THE) Asia University Rankings 2026. Asia ranking: 351–400 band in Asia. THE World University Rankings by Subject 2026. Global ranking, Computer Science: 601–800 band worldwide. National ranking, Computer Science: 21st among Indian universities. Global ranking, Engineering: 601–800 band worldwide. National ranking, Engineering: 18th among Indian universities.",
       "source": "\"Significant Achievements of SR University in 2025-26\", approved by the SR University owner on 15 Dec 2026 (data/handbook/20_rankings_achievements_and_founder_2025_26.md); THE Asia 2026 band also in the admissions presentation, 30 Oct 2026 (data/handbook/09_verified_sru_facts.md)",
       "verification_status": "university_reported",
       "valid_from": "2025-10-01",
       "valid_until": "2027-10-31",
-      "last_audited": "2026-12-15",
+      "last_audited": "2026-12-24",
       "metadata": {
         "the_asia_band_2026": "351-400",
         "the_subject_cs_2026": {
@@ -1722,7 +1812,7 @@
           "global_band": "601-800",
           "india_rank": 18
         },
-        "short": "**THE Asia 2026:** 351–400 band; **THE Subject Rankings 2026:** Computer Science 601–800 globally (**21st in India**), Engineering 601–800 globally (**18th in India**) (as reported by SRU)",
+        "short": "**THE World University Rankings by Subject 2026 (as reported by SR University):** Computer Science: 601–800 band worldwide; 21st among Indian universities. Engineering: 601–800 band worldwide; 18th among Indian universities.",
         "tags": [
           "the",
           "times higher education",
@@ -1744,21 +1834,62 @@
           "800"
         ],
         "aspect": "rankings",
-        "priority": 8
+        "priority": 8,
+        "ranks": [
+          {
+            "key": "the_asia",
+            "body": "Times Higher Education (THE) Asia University Rankings 2026",
+            "brief": "THE Asia University Rankings 2026",
+            "rows": [
+              {
+                "label": "Asia ranking",
+                "value": "351–400 band in Asia",
+                "by_sru": true
+              }
+            ]
+          },
+          {
+            "key": "the_subjects",
+            "body": "Times Higher Education (THE) World University Rankings by Subject 2026",
+            "brief": "THE World University Rankings by Subject 2026",
+            "rows": [
+              {
+                "label": "Global ranking, Computer Science",
+                "value": "601–800 band worldwide",
+                "by_sru": true
+              },
+              {
+                "label": "National ranking, Computer Science",
+                "value": "21st among Indian universities",
+                "by_sru": true
+              },
+              {
+                "label": "Global ranking, Engineering",
+                "value": "601–800 band worldwide",
+                "by_sru": true
+              },
+              {
+                "label": "National ranking, Engineering",
+                "value": "18th among Indian universities",
+                "by_sru": true
+              }
+            ]
+          }
+        ]
       }
     },
     {
       "fact_id": "fact.rankings.the_impact_sdg_2026",
       "category": "rankings",
       "academic_year": "2027-28",
-      "statement": "In the THE Sustainability Impact Ratings 2026 (contributions to the UN Sustainable Development Goals), SR University is in the 401–600 band globally and 24th among Indian institutions. Its best goal is Responsible Consumption and Production (SDG 12): 2nd in India and 76th globally. Other goals: Decent Work and Economic Growth (SDG 8) 7th in India (401–600 globally); Climate Action (SDG 13) and Life on Land (SDG 15) 12th in India (201–300); Affordable and Clean Energy (SDG 7) 13th in India (101–200); Reducing Inequalities (SDG 10) 17th in India (401–600); Industry, Innovation and Infrastructure (SDG 9) 23rd in India (301–400); Clean Water and Sanitation (SDG 6) 25th in India (201–300); Partnerships for the Goals (SDG 17) 34th in India (401–600); Quality Education (SDG 4) 39th in India (601–800); Gender Equality (SDG 5) 42nd in India (601–800); Good Health and Well-Being (SDG 3) 63rd in India (801–1000).",
+      "statement": "THE Sustainability Impact Ratings 2026 (contributions to the UN Sustainable Development Goals), as reported by SR University. Global ranking: 401–600 band worldwide. National ranking: 24th among Indian institutions. Its best goal is Responsible Consumption and Production (SDG 12): 2nd in India and 76th globally. Other goals: Decent Work and Economic Growth (SDG 8) 7th in India (401–600 globally); Climate Action (SDG 13) and Life on Land (SDG 15) 12th in India (201–300); Affordable and Clean Energy (SDG 7) 13th in India (101–200); Reducing Inequalities (SDG 10) 17th in India (401–600); Industry, Innovation and Infrastructure (SDG 9) 23rd in India (301–400); Clean Water and Sanitation (SDG 6) 25th in India (201–300); Partnerships for the Goals (SDG 17) 34th in India (401–600); Quality Education (SDG 4) 39th in India (601–800); Gender Equality (SDG 5) 42nd in India (601–800); Good Health and Well-Being (SDG 3) 63rd in India (801–1000).",
       "source": "\"Significant Achievements of SR University in 2025-26\", approved by the SR University owner on 15 Dec 2026 (data/handbook/20_rankings_achievements_and_founder_2025_26.md) (SDG numbers follow the UN numbering)",
       "verification_status": "university_reported",
       "valid_from": "2026-06-01",
       "valid_until": "2027-10-31",
-      "last_audited": "2026-12-15",
+      "last_audited": "2026-12-24",
       "metadata": {
-        "short": "**THE Impact Ratings 2026:** 401–600 globally, **24th in India**; **2nd in India and 76th globally for Responsible Consumption and Production (SDG 12)** (as reported by SRU)",
+        "short": "**THE Sustainability Impact Ratings 2026 (as reported by SR University):** Global ranking: 401–600 band worldwide. National ranking: 24th among Indian institutions. Best goal, Responsible Consumption and Production (SDG 12): 76th worldwide; 2nd in India.",
         "tags": [
           "sdg",
           "sdgs",
@@ -1785,7 +1916,26 @@
           "un"
         ],
         "aspect": "rankings",
-        "priority": 6
+        "priority": 6,
+        "ranks": [
+          {
+            "key": "the_impact",
+            "body": "Times Higher Education (THE) Sustainability Impact Ratings 2026",
+            "brief": "THE Sustainability Impact Ratings 2026",
+            "rows": [
+              {
+                "label": "Global ranking",
+                "value": "401–600 band worldwide",
+                "by_sru": true
+              },
+              {
+                "label": "National ranking",
+                "value": "24th among Indian institutions",
+                "by_sru": true
+              }
+            ]
+          }
+        ]
       }
     },
     {

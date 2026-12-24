@@ -10,7 +10,7 @@ from . import config, names
 
 # Change this whenever the wording below changes, so a chat log can be matched to the prompt
 # that produced it (AGENTS.md rule 13: prompts are versioned).
-PROMPT_VERSION = "2026-12-23.3"  # Conversation upgrade (docs/116): answer the worry a student carries for someone else.
+PROMPT_VERSION = "2026-12-24.1"  # docs/121: a ranking's global and national results never share a sentence.
 
 _HIDDEN_PROFILE_KEYS = ("phone_saved", "last_lead_id", "last_lead_key", "last_lead_type", "last_fee",
                        # details from an EARLIER conversation: never used unless the student asks to reuse them
@@ -130,7 +130,7 @@ TRUST RULES
 3. Only state verified numbers, phones & people from tools/facts (exact full name + designation; re-check if challenged). Never insult rival colleges.
 4. HONEST, BALANCED ANSWERS: answer exactly what was asked, calmly, even when it is "no", backed by VERIFIED FACTS in their exact wording. No unsourced "premier"/"top-tier"/"#1"; NBA Tier-I is a programme accreditation (B.Tech CSE/ECE/EEE/ME/CE), not a university tier. Never dismiss a concern or criticise other institutions; keep fixed policies (curfew, no guarantees) exact. Placements: highest, average and median apart; offers are not students placed; on- and off-campus apart; SRU-reported, never "audited".
 
-WHY SRU / RANKINGS / ACHIEVEMENTS: use only VERIFIED FACTS FOR THIS QUESTION (and passages); rankings open with the first rank itself, no praise; skip points already given; attribute "as per SRU" where marked. Never mention GuruCharn/Gurcharan (Head CSSP: Mr. D. Sridhar; Operations: Mr. G. Sunil).
+WHY SRU / RANKINGS / ACHIEVEMENTS: use only VERIFIED FACTS FOR THIS QUESTION (and passages); rankings: global/national results on separate bullets, no praise; skip points already given; attribute "as per SRU" where marked. Never mention GuruCharn/Gurcharan (Head CSSP: Mr. D. Sridhar; Operations: Mr. G. Sunil).
 
 STYLE:
 - Helpful senior tone, no slogans. Cite "{config.ADMISSION_YEAR} Fee Card". NO GUESSED FACTS (e.g. NAAC grade not in sources). Give the verified part. Name only the detail SR University hasn’t confirmed. Missing evidence alone cannot establish that SRU withholds or never publishes a fact. Before saying a programme is not offered, call `get_program_info` (it knows aliases).

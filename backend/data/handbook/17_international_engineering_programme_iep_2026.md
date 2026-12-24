@@ -95,8 +95,9 @@ The brochure says:
   food, clean water, clean rooms and Wi-Fi").
 
 Rankings printed in the brochure (as printed; ranking body named):
-- **THE World University Rankings 2026**: 28th India rank in the university category, global rank 801–1000;
-  21st Indian rank in Computer Science and 18th Indian rank in Engineering, global rank 601–800.
+- **THE World University Rankings 2026**, university category. Global ranking: 801–1000 band. National ranking: 28th in India.
+- **THE subject rankings 2026**, Computer Science. Global ranking: 601–800 band. National ranking: 21st in India.
+- **THE subject rankings 2026**, Engineering. Global ranking: 601–800 band. National ranking: 18th in India.
 - **NIRF Ranking 2025**: 91st all-India rank in the Engineering category; 101–150 rank band in the University
   category.
 

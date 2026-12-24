@@ -95,7 +95,9 @@ ASPECT_WORDS: Dict[str, tuple] = {
                  "tier 3", "tier-3", "other college", "other universit", "better than", "worth joining",
                  # 15 Dec 2026 (owner's 2025-26 list): subject, Asia, SDG and green rankings
                  "sdg", "sustainable development", "impact rating", "greenmetric", "green metric", "subject ranking",
-                 "achievement"),
+                 "achievement",
+                 # "rank" as it is written in Telugu, Hindi, Marathi, Tamil, Kannada, Malayalam and Bengali letters
+                 "ర్యాంక", "రాంక", "रैंक", "रँक", "ரேங்க", "ರ್ಯಾಂಕ", "റാങ്ക", "র‍্যাঙ্ক", "র্যাঙ্ক"),
     "accreditation": ("accredit", "nba", "icar", "ugc", "naac", "recogni", "approved", "valid degree",
                       "legit", "fake"),
     "placements": ("placement", "package", "lpa", "salary", "job", "recruit", "compan", "hire", "job offer", "offers",
@@ -333,9 +335,23 @@ def format_facts_for_prompt(facts: List[VerifiedFact], *, lead_with_rank: bool =
 
 # 14 Dec 2026 chat: "SR University holds top national and global rankings, including the 91st rank..." turned SRU's
 # own description into a claim (AGENTS.md rule 22). Sent with the ranking facts, not in the static prompt.
-RANKINGS_RULE = ("RANKINGS: open with the specific ranks and bands exactly as listed (ranking name, year, category, "
-                 "rank or band). Never sum them up as 'top', 'leading' or 'top national and global' rankings; SRU's "
-                 "own description of itself stays attributed ('SRU describes itself as...').")
+# 24 Dec 2026: "World University Rankings 2027: 7th ..." was read as 7th in the world, so a national place is never
+# written beside the ranking's name or in one sentence with a global band (docs/121).
+RANKINGS_RULE = ("RANKINGS: for each ranking write its full name and year, then every result on its own bullet: global (or "
+                 "Asia) first, national after it, in this form: 'According to the <ranking name and year>:' (with several "
+                 "rankings, each name as a '### ' heading instead) / '- **Global ranking:** <band> worldwide.' "
+                 "(an Asian ranking: '- **Asia ranking:** <band> in Asia.') / "
+                 "'- **National category ranking:** <place> among <exact category> "
+                 "in India, as reported by SR University.' Keep the exact category and 'as reported by SR University' where "
+                 "the facts have them. Never put a national place next to the ranking's name or in one sentence with a "
+                 "global or Asia band, never put two rankings in one sentence, and never give a place without saying in which "
+                 "area and category. A place 'as reported by SR University' is SR University's statement: asked who gave "
+                 "it, say that. Asked for a rank within a state or a city, say first: 'I don’t have a rank for SR University within "
+                 "<place>.' Give no rank of another university that is not in the facts, and join 'only' or 'first' to nothing "
+                 "but what the facts say it of. If the student "
+                 "takes a national place for a world rank, correct it first. Give only the rankings the question is about. "
+                 "Never sum them up as 'top', 'leading' or 'top national and global' rankings; SRU's own description of "
+                 "itself stays attributed ('SRU describes itself as...').")
 
 
 # Preload on import

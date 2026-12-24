@@ -6,7 +6,8 @@ name: Live model eval
 # GEMINI_EVAL_API_KEY uses the Gemini API quota of its Google project. Keep it separate from production.
 # Only workflow_dispatch with subset=extended runs the 150-answer review, without repeating golden questions.
 # students-1 to students-4 ask the synthetic questions in evals/student_questions.txt and print the answers to be read.
-# students-again asks only the chats that had a faulty answer before; students-owner only the university's corrections of 24 Dec 2026, students-canteen only the questions about food on campus.
+# students-again asks only the chats that had a faulty answer before; students-owner only the university's corrections of 24 Dec 2026, students-canteen only the questions about food on campus,
+# students-ranking only those about rankings.
 # handbook-index prints the vectors of changed handbook text, so the index can be rebuilt without copying the key.
 # The [strict QA] title marker raises the golden threshold to 100% without starting another suite.
 # Pull requests from forks never receive secrets: this job does not run for them.
@@ -43,9 +44,9 @@ on:
   workflow_dispatch:
     inputs:
       subset:
-        description: "pr (50 golden), all (full golden), extended (150 generated answers), students-1 to 4 (about 500 questions in four parts, answers printed), students-again (only the chats that went wrong before), students-owner (the university's corrections), students-canteen (food on campus) or handbook-index (vectors for changed handbook text)"
+        description: "pr (50 golden), all (full golden), extended (150 generated answers), students-1 to 4 (about 500 questions in four parts, answers printed), students-again (only the chats that went wrong before), students-owner (the university's corrections), students-canteen (food on campus), students-ranking (rankings) or handbook-index (vectors for changed handbook text)"
         type: choice
-        options: [pr, all, extended, students-1, students-2, students-3, students-4, students-again, students-owner, students-canteen, handbook-index]
+        options: [pr, all, extended, students-1, students-2, students-3, students-4, students-again, students-owner, students-canteen, students-ranking, handbook-index]
         default: "pr"
 
 permissions:
@@ -305,7 +306,7 @@ jobs:
           SUBSET: ${{ inputs.subset }}
         run: |
           case "$SUBSET" in
-            students-again|students-owner|students-canteen) set -- "--${SUBSET#students-}" ;;
+            students-again|students-owner|students-canteen|students-ranking) set -- "--${SUBSET#students-}" ;;
             *) set -- --part "${SUBSET#students-}/4" ;;
           esac
           python -u evals/student_questions.py "$@"

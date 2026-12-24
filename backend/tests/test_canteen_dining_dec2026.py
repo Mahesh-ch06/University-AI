@@ -402,6 +402,8 @@ def test_the_cafeteria_does_not_get_the_canteens_menu():
     (dining.Meal(("canteen",), ("payment",)), "I don't know whether the canteen accepts UPI, so ask at the counter.", None),
     (dining.Meal(("canteen",), ("seats",)), "The seating capacity of the canteen is not specified.", "wording"),
     (dining.Meal(("canteen",), ("allergy",)), "You can choose from salads and soups, but ask the dining staff about ingredients since menus vary.", "not asked"),
+    (dining.Meal(("canteen",), ("allergy",)), "You can choose from traditional Indian meals and fresh fruit juices, but you should ask the dining staff about the sugar content.", "health"),
+    (dining.Meal(("canteen",), ("allergy",)), "Please ask the dining staff about the ingredients and preparation of any dish before you order.", None),
     (dining.Meal(("canteen",), ("item",), item="paneer dishes"), "Whether paneer is on the menu depends on the day, so ask at the counter.", None),
     (dining.Meal(("mess",), ("mess",)), "The mess serves Indian, Chinese and Western food with salads, soups and desserts.", None),
     (dining.Meal(("canteen",), ("allergy",)), "The Central Cafeteria offers snacks and fruit juices, so ask the staff there about ingredients.", "menu of"),

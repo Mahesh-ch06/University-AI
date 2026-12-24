@@ -21,21 +21,23 @@ also the Chancellor of SR University.
 
 ## 2. QS World University Rankings: Asia 2027
 
-* SR University debuted in the QS Asia University Rankings 2027 in the **701-710 rank band**.
-* **19th position among State Private Universities in India**.
+* Asia ranking: SR University debuted in the QS Asia University Rankings 2027 in the **701-710 rank band** in Asia.
+* National category ranking: **19th position among State Private Universities in India**, as reported by SR University.
 
 ## 3. Times Higher Education (THE) rankings
 
-* **THE World University Rankings 2027**: **801-1000 band globally** and **7th among private universities in India**.
+* **THE World University Rankings 2027**:
+  * Global ranking: **801-1000 band globally**.
+  * National category ranking: **7th among State Private Universities in India**, as reported by SR University.
 * **THE World University Rankings Asia 2026**: **351-400 band**.
 * **THE Subject Rankings 2026**:
-  * **Computer Science**: **601-800 band globally** and **21st among Indian universities**.
-  * **Engineering**: **601-800 band globally** and **18th among Indian universities**.
+  * **Computer Science**. Global ranking: **601-800 band globally**. National ranking: **21st among Indian universities**.
+  * **Engineering**. Global ranking: **601-800 band globally**. National ranking: **18th among Indian universities**.
 
 ## 4. THE Sustainability Impact Ratings 2026
 
-Ranked in the **401-600 band globally** and **24th among Indian institutions** for contributions to the United
-Nations Sustainable Development Goals (SDGs).
+For contributions to the United Nations Sustainable Development Goals (SDGs). Global ranking: **401-600 band globally**.
+National ranking: **24th among Indian institutions**.
 
 Ranks for individual Sustainable Development Goals (rank in India; global rank or band):
 

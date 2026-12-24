@@ -422,7 +422,7 @@ CAMPUS_TOUR_CARD = {
     "spots": [
         {
             "name": "Largest Lush Green Campus & Top Rankings",
-            "desc": "170-acre vast lush green, master-planned campus for next-generation innovators; NIRF 2025: 91st in Engineering (top 100 for 4 years) and 101-150 in the University category; QS Asia 2027: 19th among private universities in India; THE 2027: 7th among private universities in India and 6th in Research Quality.",
+            "desc": "170-acre vast lush green, master-planned campus for next-generation innovators; NIRF 2025, India: 91st in Engineering (top 100 for 4 years) and 101-150 band in the University category. THE World University Rankings 2027: 801-1000 band worldwide; within India, 7th among state private universities, as reported by SR University. QS Asia 2027: 701-710 band in Asia; within India, 19th among state private universities, as reported by SR University.",
             "icon": "🌿",
         },
         {

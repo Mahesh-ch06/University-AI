@@ -99,7 +99,7 @@ _ASSAMESE_LETTERS = re.compile(r"[ৰৱ]")
 _ROMAN_WORDS: dict[str, str] = {
     "te": """cheppu cheppandi cheppara chepandi chepu cheppava cheppandii chepthanu cheptanu chepthara enti emiti em emi
           entra ela elaga undi unnayi unnaya unnara unnadi unnav unnaru unte untundi untadi untaya kavali kaavali kavala
-          ledu leda ledhu ledha naku naaku meeru miru meru meeku miku nenu memu manam maaku ekkada akkada ikkada enduku
+          ledu leda ledhu ledha naku naaku meeru miru meru meeku miku nenu memu manam maaku ekkada akkada ikkada enduku enno
           endhuku eppudu eppudo epudu avutayi avuthayi avthayi avtayi entha enni avtundi avuthundi avutundi avvali cheyali cheyyali chesthe chestha chesanu chesi chestara
           kosam gurinchi inka kuda kooda telusukovali telusu teliyadu telusa avvadaniki kavadaniki chadavali chaduvu
           chaduvutunna istara isthara istaru vastundi vasthundi vastaya vasthaya baagundi bagundi garu emaina edaina
@@ -132,7 +132,7 @@ _ROMAN_WORDS: dict[str, str] = {
           sigutte sigatta alli nalli banni namaskara illva illa barutte baratte hogi""",
     "ml": """enthu engane ethra evide undo undu venam venda parayu paranju ningal njan enikku ningalkku aano aanu
           cheyyam cheyyanam kittumo kittum sheri kollam nalla valare padikkan ethrayanu alle ille poyi varum thanne
-          enthanu enganeya ethrayaanu undallo pattumo pattum eppo ippo ippol venamengilum maattam maattaam enno
+          enthanu enganeya ethrayaanu undallo pattumo pattum eppo ippo ippol venamengilum maattam maattaam
           aayi parayaam parayam kazhiyum ningalude ente njangal pinne""",
     "bn": """kemon koto kothay keno ache achhe achen nei chai lagbe hobe korbo korte ami apni amar apnar bolun bolo
           jabe jodi kintu ekhane shekhane onek bhalo dhonnobad pabo porashona bhorti kivabe kibhabe notun ekta boro

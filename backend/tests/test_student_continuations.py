@@ -81,8 +81,8 @@ async def test_do_not_invent_a_club_or_shift_to_a_different_club(chat):
 
 async def test_category_specific_rankings_are_scannable_and_grounded(chat):
     data = await chat("What are SRU rankings?", phone=False)
-    assert data["answer"].count("\n- **") == 4
-    assert all(x in data["answer"] for x in ("NIRF", "QS Asia", "Times Higher Education", "Engineering"))
+    assert data["answer"].count("\n- **") == 6          # global, Asia and national results on their own lines (docs/121)
+    assert all(x in data["answer"] for x in ("NIRF", "QS World University Rankings: Asia 2027", "Times Higher Education", "Engineering"))
     assert data["sources"] and chat.model.calls == 0
     assert focused_answers.read("What is my EAPCET rank?", [], source="typed") is None
 
