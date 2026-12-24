@@ -55,15 +55,21 @@ def _browser(session: str) -> str:
 
 def message_sites(scope: str) -> str:
     """CTEs ending in `sited`: every message of the conversations in `scope` (SQL that selects conversation ids), with
-    its website `host`, the saved page it belongs to (`o`, null when none is known) and the kind of page (`place`)."""
+    its website `host`, the saved page it belongs to (`o`, null when none is known) and the kind of page (`place`).
+
+    For speed (docs/120): `metadata` is a json text that can hold whole cards, so it is read once per message, not once
+    per value. `homes`, `browsers` and `sited` are MATERIALIZED: PostgreSQL cannot estimate the rows of these steps,
+    and without the word it repeated the search for a browser's address for every single message."""
     return f"""
 spoken AS (
  SELECT m.id, m.conversation_id AS conv, c.session_id AS sid, m.created_at AS ts, m.role,
-        coalesce(m.metadata->>'superseded','') = 'true' AS superseded,
-        CASE WHEN m.role='user' THEN m.metadata->'origin'->>'visit_id' END AS visit,
-        CASE WHEN m.role='user' THEN {_known("m.metadata")} END AS page,
-        CASE WHEN m.role='assistant' THEN m.metadata->>'channel' END AS channel
+        coalesce(saved.superseded,'') = 'true' AS superseded,
+        CASE WHEN m.role='user' THEN saved.origin->>'visit_id' END AS visit,
+        CASE WHEN m.role='user' AND saved.origin->>'host' <> 'Unknown' THEN saved.origin END AS page,
+        CASE WHEN m.role='assistant' THEN saved.channel END AS channel
  FROM messages m JOIN conversations c ON c.id=m.conversation_id
+ LEFT JOIN LATERAL json_to_record(CASE WHEN json_typeof(m.metadata)='object' THEN m.metadata END)
+   AS saved(superseded text, origin json, channel text) ON true
  WHERE m.conversation_id IN ({scope})
 ), parted AS (
  SELECT *, count(page) OVER (PARTITION BY conv ORDER BY ts, role DESC, id) AS part,
@@ -74,14 +80,14 @@ spoken AS (
         coalesce(first_value(page) OVER (PARTITION BY conv, part ORDER BY ts, role DESC, id),
                  first_value(page) OVER (PARTITION BY conv ORDER BY page IS NULL, ts, id)) AS o
  FROM parted
-), homes AS (
+), homes AS MATERIALIZED (
  SELECT DISTINCT ON (conversation_id) conversation_id, {page_host("metadata")} AS home
  FROM prospective_leads WHERE conversation_id IS NOT NULL AND {page_host("metadata")} IS NOT NULL
  ORDER BY conversation_id, created_at
-), browsers AS (
+), browsers AS MATERIALIZED (
  SELECT sid AS browser, {_browser("sid")} AS address
  FROM (SELECT DISTINCT sid FROM placed WHERE place='web' AND o IS NULL) unnamed
-), sited AS (
+), sited AS MATERIALIZED (
  SELECT placed.*, coalesce(o->>'host', home, CASE WHEN place='web' THEN address END,
                            {_kind("place")}, {missing("ts")}) AS host
  FROM placed LEFT JOIN homes ON homes.conversation_id=placed.conv LEFT JOIN browsers ON browser=placed.sid
@@ -106,9 +112,10 @@ def conversations_from(start, until) -> str:
     :site, and :since / :until when that end of the period is given)."""
     period = "".join([" AND {t} >= :since" if start else "", " AND {t} < :until" if until else ""])
     spoke = period.format(t="created_at") if period else ""
-    return f"""conversations.id IN (WITH {message_sites(
+    # ARRAY: worked out once for the whole list. As a plain IN the planner started again for every conversation.
+    return f"""conversations.id = ANY(ARRAY(WITH {message_sites(
         "SELECT conversation_id FROM messages WHERE role='user'" + spoke)}
-      SELECT conv FROM sited WHERE role='user' AND NOT superseded AND host=:site{period.format(t="ts")})"""
+      SELECT DISTINCT conv FROM sited WHERE role='user' AND NOT superseded AND host=:site{period.format(t="ts")}))"""
 
 
 # Newest first: the website shown on each chat of the list.

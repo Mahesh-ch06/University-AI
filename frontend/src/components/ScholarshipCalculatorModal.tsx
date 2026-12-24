@@ -162,6 +162,7 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
 
   // What the student chose and typed
   const [selectedProgramId, setSelectedProgramId] = useState<string>(initialProgram || "btech_cse");
+  const [programChosen, setProgramChosen] = useState(Boolean(initialProgram)); // the first one shown is not a choice
   const [specialisation, setSpecialisation] = useState("");
   const [selectedExamKey, setSelectedExamKey] = useState<string>("state_board");
   const [enteredScore, setEnteredScore] = useState<string>("");
@@ -287,6 +288,7 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
   const handleProgramChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const next = config.programs.find((p) => p.id === e.target.value);
     setSelectedProgramId(e.target.value);
+    setProgramChosen(true);
     setSpecialisation("");
     if (next && !next.exams.some((x) => x.key === selectedExamKey)) setSelectedExamKey(next.exams[0].key);
     setValidationError(null);
@@ -339,17 +341,21 @@ function Calculator({ onClose, onAskBuddy, config, initialProgram }: Props & { c
       const receipt = await createLead({
         name: cleanName,
         phone: number,
-        program_interest: selectedName,
-        score: parsed.display || "Direct Inquiry",
-        exam_type: exam.label,
+        // Staff see this as the student's own words: nothing the student did not choose or enter.
+        program_interest: programChosen || specSelected ? selectedName : undefined,
+        score: hasScore ? parsed.display : undefined,
+        exam_type: hasScore ? exam.label : undefined,
         source: "scholarship_calculator_callback",
         conversation_id: activeConv || undefined,
         metadata: {
           consent_given: true,
           request_type: "callback",
-          calculated_discount: Math.round(estimate.savingYear / 2),
-          scholarship_percent: pct,
-          payable_sem: estimate.netSem,
+          ...(hasScore && {
+            calculated_program: selectedName,
+            calculated_discount: Math.round(estimate.savingYear / 2),
+            scholarship_percent: pct,
+            payable_sem: estimate.netSem,
+          }),
           admission_year: year,
         },
       });

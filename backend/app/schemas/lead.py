@@ -277,6 +277,8 @@ class LeadResponse(BaseModel):
     metadata: dict | None = Field(None, validation_alias=AliasChoices("metadata_", "metadata"))
     # Lists only: the website the lead came from, or why none is known (services/crm_sources.py)
     website: str | None = None
+    # Lists only: the student asked about this programme and did not choose one yet
+    program_asked: bool = False
     home_state: str | None = None
     hostel_interested: bool = False
     hostel_interest_at: datetime | None = None

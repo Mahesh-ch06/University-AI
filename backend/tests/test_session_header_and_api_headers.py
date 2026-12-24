@@ -7,6 +7,7 @@ browser history. The routes still accept ``?session_id=`` so a page that loaded 
 from __future__ import annotations
 
 import uuid
+from unittest.mock import AsyncMock
 
 import pytest
 from fastapi.testclient import TestClient
@@ -31,7 +32,7 @@ def api(monkeypatch):
     seen: list[str] = []
 
     async def no_db():
-        yield None
+        yield AsyncMock()
 
     async def fake_profile(session_id):
         seen.append(session_id)

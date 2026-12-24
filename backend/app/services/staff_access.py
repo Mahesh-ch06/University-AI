@@ -13,7 +13,7 @@ from fastapi import HTTPException
 from sqlalchemy import text
 
 from app.config import settings
-from app.db.session import async_session_factory
+from app.db.session import async_session_factory, only_reading
 from app.services import mail_catalog, mail_versions
 from app.services import staff_delivery as delivery
 
@@ -173,6 +173,7 @@ async def authenticate(key, route):
     if not re.fullmatch(r"crm1_[A-Za-z0-9_-]{43}", key):
         raise HTTPException(401, "Please sign in with your email.")
     async with async_session_factory() as db:
+        await only_reading(db)      # every staff request starts here: one trip to the database, not three
         row = (
             await db.execute(
                 text("""SELECT u.*,r.permissions FROM crm_users u JOIN crm_roles r ON r.name=u.role

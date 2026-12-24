@@ -1,4 +1,6 @@
-import { useState, useEffect, useCallback, type FormEvent } from "react";
+import { useState, useEffect, type FormEvent } from "react";
+import { LoadError, RefreshButton, Skeleton } from "./Refresh";
+import { changedRows, foundText, useFresh } from "./useFresh";
 import { crm, type Permissions } from "../../services/crm";
 import { Dialog } from "./DataControls";
 import MailLibrary from "./MailLibrary";
@@ -160,8 +162,8 @@ export function MySecurity({ adminKey, identity, logout }: Props) {
 }
 
 export function StaffPanel({ adminKey, identity, logout }: Props) {
-  const [data, setData] = useState<Panel>();
-  const [checkedAt, setCheckedAt] = useState(() => Date.now());
+  const view = useFresh("access", (signal) => crm<Panel>(adminKey, "access", undefined, "GET", signal));
+  const { data, at: checkedAt, reload: refresh } = view;
   const [section, setSection] = useState(tabs[0]);
   const [query, setQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
@@ -175,19 +177,6 @@ export function StaffPanel({ adminKey, identity, logout }: Props) {
   const [custom, setCustom] = useState<Role>();
   const [code, setCode] = useState("");
   const [grants, setGrants] = useState<string[]>([]);
-  const refresh = useCallback(
-    () =>
-      crm<Panel>(adminKey, "access")
-        .then((response) => {
-          setCheckedAt(Date.now());
-          setData(response);
-        })
-        .catch((e) => setError(e.message)),
-    [adminKey],
-  );
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
   function open(next: Action, member?: Account, role?: Role) {
     setAction(next);
     setTarget(member);
@@ -239,8 +228,9 @@ export function StaffPanel({ adminKey, identity, logout }: Props) {
   }
   if (!data)
     return (
-      <div className="crm-panel" role="status">
-        {error || "Loading staff access…"}
+      <div className="crm-panel">
+        <LoadError view={view} />
+        {view.waiting && <Skeleton label="Loading staff access…" tiles={4} rows={5} />}
       </div>
     );
   const users = data.users.filter(
@@ -273,12 +263,13 @@ export function StaffPanel({ adminKey, identity, logout }: Props) {
           <h2>Staff access</h2>
         </div>
         <div className="staff-actions">
-          <button onClick={() => void refresh()}>Refresh</button>
+          <RefreshButton view={view} className="" />
           <button className="staff-primary" onClick={() => open("invite")}>
             + Invite staff
           </button>
         </div>
       </div>
+      <LoadError view={view} />
       <div className="staff-metrics">
         {metrics.map(([title, value]) => (
           <div className="crm-panel" key={title}>
@@ -304,7 +295,7 @@ export function StaffPanel({ adminKey, identity, logout }: Props) {
         </p>
       )}
       {!action && error && <p role="alert">{error}</p>}
-      <div className="crm-panel staff-panel">
+      <div className="crm-panel staff-panel crm-renew" data-phase={view.phase || undefined}>
         {section === tabs[5] && (
           <MailLibrary
             adminKey={adminKey}
@@ -714,22 +705,14 @@ export function StaffPanel({ adminKey, identity, logout }: Props) {
 }
 
 export function MyStudents({ adminKey }: { adminKey: string }) {
-  const [items, setItems] = useState<Task[]>([]);
+  const view = useFresh("assigned", (signal) => crm<Task[]>(adminKey, "assigned", undefined, "GET", signal));
+  const items = view.data || [];
+  const fresh = changedRows(view.data, view.before);
   const [open, setOpen] = useState<Task>();
   const [details, setDetails] = useState<Details>();
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const load = useCallback(
-    () =>
-      crm<Task[]>(adminKey, "assigned")
-        .then(setItems)
-        .catch((e) => setError(e.message)),
-    [adminKey],
-  );
-  useEffect(() => {
-    void load();
-  }, [load]);
   async function show(task: Task, save = false) {
     if (busy) return;
     setBusy(true);
@@ -754,13 +737,15 @@ export function MyStudents({ adminKey }: { adminKey: string }) {
   return (
     <div className="staff-panel crm-panel">
       <div className="staff-row">
-        <h2>My students · {items.length}</h2>
-        <button onClick={() => void load()}>Refresh</button>
+        <h2>My students{view.data && " · " + items.length}</h2>
+        <RefreshButton view={view} found={foundText(fresh.size)} className="" />
       </div>
+      <LoadError view={view} />
+      {view.waiting && <Skeleton label="Loading your students…" />}
       {error && !open && <p role="alert">{error}</p>}
-      {!items.length && <p>There are no students assigned to you yet.</p>}
+      {view.data && !items.length && <p>There are no students assigned to you yet.</p>}
       {items.map((u) => (
-        <div key={u.id} className="staff-member">
+        <div key={u.id} className={"staff-member" + (view.phase === "done" && fresh.has(u.id) ? " crm-new" : "")}>
           <b>{u.name || "Student"}</b>
           <span>
             {u.program_interest} · {u.status}

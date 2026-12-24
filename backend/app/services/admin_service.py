@@ -7,9 +7,10 @@ from uuid import UUID
 
 from sqlalchemy import desc, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import aliased, selectinload
 
 from app.models.conversation import Conversation
+from app.models.document import Document
 from app.models.feedback import Feedback
 from app.models.message import Message
 from app.providers.embedding_base import EmbeddingProvider
@@ -20,6 +21,7 @@ from app.schemas.admin import (
     AdminConversationListResponse,
     AdminMessageDetail,
     AdminMessageFeedback,
+    FeedbackItem,
 )
 from app.services import crm_sources
 from app.services.exemplar_service import ExemplarService
@@ -51,6 +53,26 @@ def _activity_filters(date_from=None, until=None):
     if until:
         cond.append(Message.created_at < until)
     return cond
+
+
+# The numbers, the last message and the website of each chat on one page of the list.
+CHAT_NUMBERS = f"""WITH {crm_sources.message_sites("SELECT unnest(cast(:ids AS uuid[]))")},
+counted AS (
+ SELECT * FROM sited WHERE NOT superseded
+  AND (cast(:since AS timestamptz) IS NULL OR ts >= :since) AND (cast(:until AS timestamptz) IS NULL OR ts < :until)
+), site AS (
+ SELECT DISTINCT ON (conv) conv, host FROM counted WHERE role='user' ORDER BY conv, ts DESC
+), total AS (
+ SELECT conv, count(*) AS messages, count(*) FILTER(WHERE role='user') AS asked,
+        count(*) FILTER(WHERE role='assistant') AS answered, (array_agg(id ORDER BY ts DESC))[1] AS last
+ FROM counted GROUP BY conv
+)
+SELECT chat.id, site.host, coalesce(total.messages,0) AS messages, coalesce(asked,0) AS asked,
+ coalesce(answered,0) AS answered, left(spoken.content,121) AS last_message,
+ (SELECT count(*) FROM feedback WHERE conversation_id=chat.id AND rating=1) AS liked,
+ (SELECT count(*) FROM feedback WHERE conversation_id=chat.id AND rating=-1) AS disliked
+FROM unnest(cast(:ids AS uuid[])) AS chat(id) LEFT JOIN total ON total.conv=chat.id LEFT JOIN site ON site.conv=chat.id
+LEFT JOIN messages spoken ON spoken.id=total.last"""
 
 
 def _build_conversations_filter(
@@ -113,113 +135,48 @@ async def list_all_conversations(
     page_size = min(max(1, page_size), 1000)
     offset = (page - 1) * page_size
 
+    # Each question to the database is a trip of about 0.1 s, so the page and its total come together, and so do all
+    # the numbers of its chats (docs/120).
     stmt = select(Conversation)
     for cond in _build_conversations_filter(search, feedback_filter,date_from,until,website,language):
         stmt = stmt.where(cond)
+    found = (await db.execute(
+        stmt.add_columns(func.count().over())
+        .order_by(desc(Conversation.updated_at), Conversation.id).offset(offset).limit(page_size))).all()
+    if not found:                                # a page after the last one still knows how many there are
+        total = (await db.scalar(select(func.count()).select_from(stmt.subquery())) or 0) if page > 1 else 0
+        return AdminConversationListResponse(conversations=[], total=total, page=page, page_size=page_size)
+    conversations, total = [row[0] for row in found], found[0][1]
 
-    # Total count
-    count_stmt = select(func.count()).select_from(stmt.subquery())
-    total = (await db.scalar(count_stmt)) or 0
-
-    # Paginated conversations
-    stmt = stmt.order_by(desc(Conversation.updated_at), Conversation.id).offset(offset).limit(page_size)
-    result = await db.execute(stmt)
-    conversations = result.scalars().all()
-
-    if not conversations:
-        return AdminConversationListResponse(
-            conversations=[],
-            total=total,
-            page=page,
-            page_size=page_size,
-        )
-
-    conv_ids = [c.id for c in conversations]
-
-    # Batch message counts
-    msg_counts_stmt = (
-        select(
-            Message.conversation_id,
-            func.count(Message.id).label("total_msgs"),
-            func.count(func.nullif(Message.role != "user", True)).label("user_msgs"),
-            func.count(func.nullif(Message.role != "assistant", True)).label("assistant_msgs"),
-        )
-        .where(Message.conversation_id.in_(conv_ids), *_activity_filters(date_from,until))
-        .group_by(Message.conversation_id)
-    )
-    msg_res = await db.execute(msg_counts_stmt)
-    msg_map = {row.conversation_id: row for row in msg_res}
-
-    # Batch feedback counts
-    fb_counts_stmt = (
-        select(
-            Feedback.conversation_id,
-            func.count(func.nullif(Feedback.rating != 1, True)).label("pos_fb"),
-            func.count(func.nullif(Feedback.rating != -1, True)).label("neg_fb"),
-        )
-        .where(Feedback.conversation_id.in_(conv_ids))
-        .group_by(Feedback.conversation_id)
-    )
-    fb_res = await db.execute(fb_counts_stmt)
-    fb_map = {row.conversation_id: row for row in fb_res}
-
-    # Batch last messages
-    # Subquery for latest message id per conversation
-    latest_msg_subq = (
-        select(
-            Message.conversation_id,
-            func.max(Message.created_at).label("max_created"),
-        )
-        .where(Message.conversation_id.in_(conv_ids), *_activity_filters(date_from,until))
-        .group_by(Message.conversation_id)
-        .subquery()
-    )
-    latest_msg_stmt = select(Message.conversation_id, Message.content).join(
-        latest_msg_subq,
-        (Message.conversation_id == latest_msg_subq.c.conversation_id)
-        & (Message.created_at == latest_msg_subq.c.max_created),
-    )
-    latest_res = await db.execute(latest_msg_stmt)
-    latest_map = {row.conversation_id: row.content for row in latest_res}
-
+    details = {row.id: row for row in await db.execute(
+        text(CHAT_NUMBERS), {"ids": [c.id for c in conversations], "since": date_from, "until": until})}
     try:
-        students = await student_summaries(db, list(conversations))
+        students = await student_summaries(db, conversations)
     except Exception as exc:  # the list still works without the student details
         logger.warning("student summaries unavailable: %s", type(exc).__name__)
         students = {}
-    sites = dict((await db.execute(text(crm_sources.CHAT_SITES),
-                                   {"ids": conv_ids, "since": date_from, "until": until})).all())
-    conv_items: list[AdminConversationItem] = []
+    items = []
     for c in conversations:
-        m_counts = msg_map.get(c.id)
-        f_counts = fb_map.get(c.id)
-        last_msg = latest_map.get(c.id)
-        preview = (last_msg[:120] + "...") if last_msg and len(last_msg) > 120 else last_msg
-
-        conv_items.append(
+        chat = details[c.id]
+        last = chat.last_message
+        items.append(
             AdminConversationItem(
                 id=c.id,
-                website=sites.get(c.id),
+                website=chat.host,
                 session_id=c.session_id,
                 title=c.title or "Untitled Conversation",
-                message_count=m_counts.total_msgs if m_counts else 0,
-                user_message_count=m_counts.user_msgs if m_counts else 0,
-                assistant_message_count=m_counts.assistant_msgs if m_counts else 0,
-                positive_feedback_count=f_counts.pos_fb if f_counts else 0,
-                negative_feedback_count=f_counts.neg_fb if f_counts else 0,
+                message_count=chat.messages,
+                user_message_count=chat.asked,
+                assistant_message_count=chat.answered,
+                positive_feedback_count=chat.liked,
+                negative_feedback_count=chat.disliked,
                 created_at=c.created_at,
                 updated_at=c.updated_at,
-                last_message_preview=preview,
+                last_message_preview=(last[:120] + "...") if last and len(last) > 120 else last,
                 student=students.get(c.id),
             )
         )
-
-    return AdminConversationListResponse(
-        conversations=conv_items,
-        total=total,
-        page=page,
-        page_size=page_size,
-    )
+    return AdminConversationListResponse(conversations=items, total=total, page=page, page_size=page_size)
 
 
 async def student_summaries(db: AsyncSession, convs: list) -> dict:
@@ -522,3 +479,37 @@ async def export_all_conversations_json(
         })
 
     return json.dumps(output, indent=2)
+
+
+async def totals(db: AsyncSession) -> dict[str, int]:
+    """The six totals of the Settings page, in one trip to the database."""
+    def number(column, *when):
+        return select(func.count(column)).where(*when).scalar_subquery()
+
+    row = (await db.execute(select(
+        number(Document.id).label("total_documents"),
+        number(Document.id, Document.status == "active").label("active_documents"),
+        number(Conversation.id).label("total_conversations"),
+        number(Message.id).label("total_messages"),
+        number(Feedback.id, Feedback.rating == 1).label("positive_feedback"),
+        number(Feedback.id, Feedback.rating == -1).label("negative_feedback"),
+    ))).mappings().one()
+    return dict(row)
+
+
+async def recent_feedback(db: AsyncSession, limit: int) -> list[FeedbackItem]:
+    """The latest ratings, each with the answer and the question before it: one trip, not two for every rating."""
+    asked = aliased(Message)
+    question = (select(asked.content)
+                .where(asked.conversation_id == Message.conversation_id, asked.role == "user",
+                       asked.created_at <= Message.created_at)
+                .order_by(asked.created_at.desc()).limit(1).correlate(Message).scalar_subquery())
+    rows = await db.execute(
+        select(Feedback, Message.content, question,
+               text("EXISTS (SELECT FROM crm_reviews WHERE feedback_id=feedback.id)"))
+        .outerjoin(Message, Message.id == Feedback.message_id)
+        .order_by(Feedback.created_at.desc()).limit(limit))
+    return [FeedbackItem(id=f.id, reviewed=reviewed, session_id=f.session_id, conversation_id=f.conversation_id,
+                         message_id=f.message_id, rating=f.rating, comment=f.comment, question=question, answer=answer,
+                         created_at=f.created_at)
+            for f, answer, question, reviewed in rows]
