@@ -256,14 +256,24 @@ def about_money(message: str, state: dict, history: list, *, waiting: str | None
 
 
 _FROM_A_PLACE = re.compile(r"^\W*(?:from\s+(?P<a>[a-z][a-z ]{2,24}?)|(?P<b>[a-z][a-z ]{2,24}?)\s+(?:nundi|nunchi|nunci|se|side))\W*$", re.I)
+_COMES_TO = re.compile(r"^\W*(?:does|do|will|can)\s+(?:it|they|that|this|the\s+bus(?:es)?)\s+(?:also\s+)?(?:come|go|stop|reach|run|pass|cover)"
+                       r"(?:\s+(?:to|at|near|from|through|via|by|till|until|up\s+to))?\s+(?:the\s+)?(?P<c>[a-z][a-z ]{2,30}?)"
+                       r"(?:\s+(?:(?:railway|bus)\s+)?(?:station|stand|stop|junction))?(?:\s+(?:also|too))?\W*$", re.I)
 _BUS = re.compile(r"\b(?:bus(?:es)?|transport|shuttle)\b|బస్|बस", re.I)
 
 
 def about_the_bus(message: str, history: list) -> str | None:
-    """"From Hanamkonda?" right after a question about the bus asks for that bus, not for the distance."""
-    place = _FROM_A_PLACE.match(message or "")
-    last = next((h.get("text") or "" for h in reversed(history or []) if h.get("role") == "user"), "")
-    return f"Is there a bus from {(place['a'] or place['b']).strip().title()}?" if place and _BUS.search(last) else None
+    """"From Hanamkonda?" or "Does it come to Kazipet station?" while the bus is the subject asks for that bus, not for
+    the distance. "What time does it start?" in between changes nothing."""
+    place = _FROM_A_PLACE.match(message or "") or _COMES_TO.match(message or "")
+    said = [h.get("text") or "" for h in history or [] if h.get("role") == "user"][-3:]
+    while said and not _BUS.search(said[-1]) and re.search(r"\b(?:it|that|they)\b", said[-1], re.I):
+        said.pop()
+    if not place or not said or not _BUS.search(said[-1]):
+        return None
+    town = next(v for v in place.groupdict().values() if v).strip()
+    return None if re.search(r"\b(?:campus|college|university|hostel|sru|gate|home|house|my|our)\b", town, re.I) else (
+        f"Is there a bus from {town.title()}?")
 
 
 def exploring(message: str, state: dict) -> str | None:

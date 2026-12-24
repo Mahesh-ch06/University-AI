@@ -31,9 +31,11 @@ CITE_RULE = ("Each passage has an id. After a sentence that uses a passage, add 
              "after a sentence the passage does not say (the student never sees the ids). A tool result has no id: "
              "write no tag or bracket after its sentences.")
 # 23 Dec 2026 (500 real questions): with no passage about it, the model described how colleges usually work as if it
-# were an SRU rule (no bus refund, an entrance exam called SRUEEE, parent-teacher meetings, a pet ban).
-UNSTATED_RULE = ("When a rule, refund, document, exam, duty or service is in no passage, fact or tool result, say SR "
+# were an SRU rule (an entrance exam called SRUEEE, parent-teacher meetings, a pet ban, the month admissions open).
+UNSTATED_RULE = ("When a rule, date, refund, document, exam, duty or service is in no passage, fact or tool result, say SR "
                  "University hasn’t confirmed it and who can. Never describe what colleges usually do as SRU's practice. "
+                 "The months of a semester are not the dates admissions open or close. You have read no online reviews: never "
+                 "guess why one is good or bad; say so, and give a verified fact about what worries the student. "
                  "Totals of the SR group (185 institutions, 5 lakh alumni) are the group's, not the university's.")
 # Legacy transcript marker only. Never append this to a new answer.
 INSUFFICIENT_NOTE = ("I couldn't verify this in SR University's official sources, so please confirm it with the "
@@ -43,7 +45,8 @@ INSUFFICIENT_NOTE = ("I couldn't verify this in SR University's official sources
 # CITE_RULE onto a real id such as "P4253"), "[fee_policy_2027_28.json]" (the fee data file) and tool names such as
 # "[find_faculty]" or "[need_marks]". All of these are ids too: never shown, never a source on their own.
 _ID = r"P[0-9a-f]{4,6}"
-_FACT_ID = r"f(?:act)?(?:\.[a-z0-9_]+)+"     # 12 Dec: the model also shortens "fact." to "f." ("[f.campus.life]")
+# 12 Dec: the model also shortens "fact." to "f." ("[f.campus.life]"). 23 Dec: it writes "Pfact.", like a passage id.
+_FACT_ID = r"P?f(?:act)?(?:\.[a-z0-9_]+)+"
 _FILE_REF = r"[a-z0-9][a-z0-9_.-]*\.(?:md|json|txt|csv|ya?ml|docx?|pdf)"
 _TOOL_REF = r"[a-z][a-z0-9]*(?:_[a-z0-9]+)+"          # a tool or status name: snake_case with at least one "_"
 # 15 Dec: the model also copies a fact's status after its id ("[fact.campus.life | verified]"): a status word inside
@@ -132,14 +135,16 @@ def claims(text: str) -> list[tuple[str, list[str]]]:
     return out
 
 
-_LEANS_BACK = re.compile(r"\W*(?:this|that|these|those|it|they|such|so|therefore|hence|which)\b", re.I)
+# Also "While meeting this minimum ...", when the sentence that gave the minimum is gone.
+_LEANS_BACK = re.compile(r"\W*(?:(?:this|that|these|those|it|they|such|so|therefore|hence|which)\b|"
+                         r"(?:while|since|as|because|although|though|with|by|after|once|if)\b[^.,;]{0,30}\b(?:this|these|those)\b)", re.I)
 _ONLY_A_LABEL = re.compile(r"[\s>*•+_-]*(?:\d{1,2}[.)])?\s*(?:\*\*[^*\n]{1,60}\*\*)?\s*:?\s*")
 
 
 def without(text: str, wrong: set[str], supported: set[str] = frozenset()) -> str:
     """The reply without these sentences, in the layout it was written in (lists, tables, paragraphs). A sentence that
     leans on a removed one ("This is the highest in ...") goes with it unless it is supported on its own."""
-    from .fee_access import without_orphans
+    from .fee_access import renumbered, without_orphans
     out = []
     for line in _FACT_HEADER.sub(r"[\1]", text or "").split("\n"):
         mark = _LIST_MARK.match(line)[0]
@@ -157,7 +162,7 @@ def without(text: str, wrong: set[str], supported: set[str] = frozenset()) -> st
         out.append(mark + rest if cut else line)
     clean = "\n".join(without_orphans(out))
     clean = re.sub(r"(?m)^\|.*\|\n\|[\s:|-]+\|(?:\n(?!\|)|\Z)", "", clean)       # a table with no row left
-    return re.sub(r"\n{3,}", "\n\n", strip_markers(clean)).strip()
+    return renumbered(re.sub(r"\n{3,}", "\n\n", strip_markers(clean)).strip())
 
 
 # ---- support ---------------------------------------------------------------------------------------------------
@@ -422,6 +427,8 @@ def select(answer_with_markers: str, candidates: list[dict], limit: int = 4, sai
 
 def _untyped(i: str) -> str:
     """"pa4253" -> "p4253": the model sometimes copies the "a" of the example id "Pa3f1" onto a real id."""
+    if i.startswith("pf") and "." in i:                          # "pfact.rankings.icar" -> "fact.rankings.icar"
+        return i[1:]
     return "p" + i[2:] if len(i) == 6 and i.startswith("pa") else i
 
 

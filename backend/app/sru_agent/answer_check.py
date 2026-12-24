@@ -382,12 +382,15 @@ def check(text: str, *, fee_result: dict | None = None, sources: list | None = N
     verified = set(_fee_data_amounts()) | turn_verified
     unknown = sorted(a for a in _amounts(out) if a not in verified)
     if unknown:
+        from .fee_access import renumbered, says_something
         problems.append("unverified amounts: " + ", ".join(fees.inr(a) for a in unknown[:5]))
         kept, _ = _drop_uncalculated_fee_sentences(out, verified)
-        kept = _EMPTY_ITEM.sub("", kept).strip()
-        # Nobody asked for a price: the amount goes, and the answer does not end in a question about it.
-        from .fee_access import says_something
-        gap = "" if says_something(kept) and not _ASKS_PRICE.search(said or "price") else exact or _fee_gap(out)
+        kept = renumbered(_EMPTY_ITEM.sub("", kept).strip())
+        # The amount goes. The answer ends in a question about it only when a price was asked for and none is left:
+        # not under a list of courses, and not under "merit scholarships run from 10% to 40%".
+        asked = _ASKS_PRICE.search(said or "price")
+        answered = says_something(kept) and (not asked or not exact and bool(_amounts(kept) or re.search(r"\d\s?%", kept)))
+        gap = "" if answered or not asked and len(kept.split()) > 2 else exact or _fee_gap(out)
         out = "\n\n".join(filter(None, (kept, gap)))
     return out, problems
 

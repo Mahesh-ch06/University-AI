@@ -10,13 +10,14 @@ import re
 from dataclasses import dataclass
 from urllib.parse import quote
 
-from . import campus_facts, campus_life, config, conversation, education_loans, eligibility, fact_service, fee_intake, fee_journey, fees, guidance, library, programme_catalogue, quick_facts
+from . import campus_facts, campus_life, config, conversation, education_loans, eligibility, fact_service, fee_intake, fee_journey, fees, guidance, library, programme_catalogue, quick_facts, wording
 
 _CAMPUS = "01_campus_life_and_facilities.md"
 _HOSTEL = "04_hostels_rules_and_discipline_code.md"
 CAREER_POLICY = "05_career_and_placement_policy.md"
 _CURRICULUM = "06_curricula_and_course_structures.md"
 _VERIFIED = "09_verified_sru_facts.md"
+_PLACES = "place_phrases"
 _VISITS = "12_strengths_faculty_and_visits_nov2026.md"
 _ACTIVITIES = "15_events_clubs_and_student_life_nov2026.md"
 _ACADEMIC = "02_academic_regulations_and_examinations.md"
@@ -128,8 +129,10 @@ def _routes(asked: str = "", *, overview: bool = False) -> Reply:
     if here and len(here) > len(re.findall(r"\b(?:or|and)\b|,", spelled)):
         # "Is there a bus from Karimnagar?": yes, for that town, instead of the whole list. With a town beside it that
         # is not listed ("Karimnagar or Siddipet"), the whole list says so.
-        return Reply(f"Yes, an SRU bus covers **{' and '.join(here)}**, **{days}**. The transport office can give you the "
-                     "closest boarding point and the return time.", (_source(_CAMPUS, "Campus transport routes"),))
+        same = days == wording.line("weekdays", english=True, book=_PLACES)[0]   # only these days have a translation
+        text, native = wording.line("bus_from", book=_PLACES, towns=", ".join(here), english=not same,
+                                    days=wording.line("weekdays", book=_PLACES)[0] if same else days)
+        return Reply(text, (_source(_CAMPUS, "Campus transport routes"),), native)
     next_step = ("Ask the transport office for the closest boarding point and return time." if overview else
                  "For any other town, service is unconfirmed. Ask the transport office for the closest "
                  "boarding point and return time before planning your commute.")

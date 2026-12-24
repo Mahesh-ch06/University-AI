@@ -287,6 +287,12 @@ def search(question: str, k: int = 4, min_score: float = 0.0) -> list:
             for s, c in scored[:k] if s >= min_score]
 
 
+def rare_words(question: str, most: int = 20) -> set[str]:
+    """The words of a question that only a few handbook passages have: what it is really about."""
+    _ensure_loaded()
+    return {w for w in _tokens(question) if len(w) >= 3 and not w.isdigit() and 0 < _doc_freq.get(w, 0) <= most}
+
+
 def size() -> int:
     _ensure_loaded()
     return len(_chunks)

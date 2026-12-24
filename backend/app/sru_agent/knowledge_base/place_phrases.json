@@ -8,6 +8,20 @@
   "hi"
  ],
  "lines": {
+  "bus_from": {
+   "en": "Yes, an SRU bus covers **{towns}**, **{days}**. The transport office can give you the closest boarding point and the return time.",
+   "te-Latn": "Avunu, **{towns}** nunchi SRU bus undi, **{days}**. Daggarlo unna boarding point, return time kosam transport office ni adagandi.",
+   "te": "అవును, **{towns}** నుంచి SRU బస్సు ఉంది, **{days}**. దగ్గరలోని బోర్డింగ్ పాయింట్, తిరుగు ప్రయాణ సమయం కోసం ట్రాన్స్‌పోర్ట్ ఆఫీసును అడగండి.",
+   "hi-Latn": "Haan, **{towns}** se SRU ki bus hai, **{days}**. Paas ka boarding point aur wapsi ka samay transport office se pooch lijiye.",
+   "hi": "हाँ, **{towns}** से SRU की बस है, **{days}**। पास का बोर्डिंग पॉइंट और वापसी का समय ट्रांसपोर्ट ऑफिस से पूछ लीजिए।"
+  },
+  "weekdays": {
+   "en": "Monday through Friday",
+   "te-Latn": "Monday nunchi Friday varaku",
+   "te": "సోమవారం నుంచి శుక్రవారం వరకు",
+   "hi-Latn": "Monday se Friday tak",
+   "hi": "सोमवार से शुक्रवार तक"
+  },
   "nonveg": {
    "en": "Yes. The SRU canteen serves non-veg food, including **{dish}**.",
    "te-Latn": "Avunu, SRU canteen lo non-veg food untundi. **{dish}** kuda untundi.",

@@ -241,6 +241,16 @@ def _asked_about(query: str, claims: str) -> set[str]:
     return {kind for kind, words in _ASKED.items() if re.search(words, query, re.I) and re.search(words, claims, re.I)}
 
 
+def _placement_record() -> str:
+    """One line with the published highest packages, year by year, or nothing."""
+    from . import placements
+    years = (placements.highlights("years") or {}).get("years") or []
+    if not years:
+        return ""
+    return "SRU’s reported highest packages, internships included: " + ", ".join(
+        f"**{row['package']}** ({row['company']}, {row['year']})" for row in years) + "."
+
+
 def conflict_reply(query: str, cite: dict, passages: str, *, repeated=False, english=True) -> str:
     """The reply without its wrong sentences. The missing piece is named only when the student asked about it."""
     from .fee_access import says_something
@@ -259,6 +269,8 @@ def conflict_reply(query: str, cite: dict, passages: str, *, repeated=False, eng
     elif "scholarship" in asked:
         # The fee card has every band, so nothing is unconfirmed: the marks decide which one applies.
         gap = "Your board, final marks and programme decide the merit band. Tell me your marks and I’ll check it on the fee card."
+    elif asked == {"pay"} and kept and (record := _placement_record()):
+        gap = record                     # a wrong package is replaced by the ones SRU has published
     elif "deadline" in asked:
         gap = ("I can’t confirm the deadline. Check the dated notice for your programme and intake before "
                "planning around it.")
@@ -275,8 +287,8 @@ def helpful_gap(query: str, passages: str, *, repeated: bool = False) -> str:
             return ("I still can't verify that detail. Are you checking whether you can take part, "
                     "what it costs, or when you need to decide?")
         if re.search(r"\b(?:eligible|can (?:my|a|i|we|they|she|he)|allow\w*|permission)\b", query, re.I):
-            return ("I can't confirm whether that's allowed. The useful distinction is whether the rule "
-                    "covers your programme and batch, and whether you need prior approval.")
+            return ("I can't confirm whether that's allowed. Please ask the university office before you plan "
+                    "around it.")
         if re.search(r"\b(?:cost|price|fee|charge|payment|deposit)\w*\b", query, re.I):
             return ("I can't verify the amount. Before paying, ask for an itemised quote that separates "
                     "one-time charges from recurring costs and lists what is refundable.")

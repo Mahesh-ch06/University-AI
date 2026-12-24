@@ -10,8 +10,10 @@ from app.sru_agent import (
     answer_check,
     citations,
     counsellor_format,
+    counsellor_updates,
     details_forms,
     fee_access,
+    fee_intake,
     fees,
     focused_answers,
     guidance,
@@ -224,3 +226,119 @@ async def test_the_step_itself_has_no_button_back_to_it(public_chat):  # noqa: F
             "_chips_raw": [fee_journey.RESUME], "_chips_options": False}
     done = await agent._checked_chips(done, "how", "answer-faults", None)
     assert fee_journey.RESUME not in json.dumps(done, ensure_ascii=False)
+
+
+# ---- the second reading of the answers (24 Dec 2026) ----------------------------------------------------------------------
+
+def test_lists_keep_counting_and_an_empty_note_goes():
+    text = "Do this:\n\n1. Register online.\n2. Fill in your details.\n3. Pay ₹999 [P1a2b].\n4. Submit the form.\n\n> [!NOTE]\n> It closes on 3 May."
+    left = citations.without(text, {"Pay ₹999.", "It closes on 3 May."})
+    assert "3. Submit the form." in left and "4." not in left and "[!NOTE]" not in left
+    assert fee_access.renumbered("1. a\n2. b\n\nText\n\n1. c\n2. d") == "1. a\n2. b\n\nText\n\n1. c\n2. d"
+
+
+@pytest.mark.parametrize("sentence, expected", [
+    ("The provided passages do not mention pets.", "SR University hasn’t confirmed anything about pets."),
+    ("The handbook does not specify the closing time.", "SR University hasn’t confirmed the closing time."),
+    ("The available documents don't state whether guests may stay.", "SR University hasn’t confirmed whether guests may stay."),
+])
+def test_what_is_missing_is_named(sentence, expected):
+    assert counsellor_updates.polish(sentence) == expected
+
+
+def test_a_note_stays_a_note_when_its_sentence_is_replaced():
+    text = "Apply on the portal.\n\n> [!NOTE]\n> The available sources do not specify a date. You can check it with the Admissions Office."
+    assert "> [!NOTE]\n> SR University hasn’t confirmed a date. You can" in counsellor_updates.polish(text)
+
+
+def test_a_nameless_gap_under_a_complete_answer_goes_for_one_question_only():
+    text = "The hostel has separate blocks for boys and girls. This information is not in the provided sources."
+    alone = counsellor_updates.polish(text, "Are the hostels separate?", single=True)
+    assert alone == "The hostel has separate blocks for boys and girls."
+    assert counsellor_updates.needs_update(counsellor_updates.polish(text, "Are the hostels separate, and is there a pool?", single=False))
+    whole = counsellor_updates.polish("This information is not in the provided sources.", "Can I do an internship abroad?", single=True)
+    assert whole == "SR University hasn’t confirmed whether you can do an internship abroad."
+
+
+def test_the_fee_card_is_named_once():
+    text = "The four-year tuition is **₹14,99,000** as per 2027-28 fees, as per Admissions Office."
+    assert postprocess.said_once(text) == "The four-year tuition is **₹14,99,000** as per the Admissions Office’s 2027-28 fees."
+
+
+@pytest.mark.parametrize("message", ["my father cannot afford high fees, I got 870 marks", "it is too costly for us, I have 82%"])
+def test_marks_in_a_worry_are_not_a_price(message):
+    assert fee_access.worries_about_cost(message)
+    assert not fee_access.worries_about_cost(message + ", is it 3 lakh?")
+
+
+@pytest.mark.parametrize("message, basis", [
+    ("How is the scholarship decided?", True), ("On what basis is the scholarship given at SRU?", True), ("scholarship criteria", True),
+    ("How is my scholarship calculated?", False), ("How much scholarship will I get?", False), ("How is the hostel?", False),
+])
+def test_the_basis_of_a_scholarship_is_not_an_amount(message, basis):
+    assert fee_access.asks_how_scholarships_are_decided(message) is basis
+
+
+@one_loop
+async def test_how_a_scholarship_is_decided_needs_no_number(public_chat):  # noqa: F811
+    shown = await Chat().say("How is the scholarship decided?")
+    assert not shown.phone_form and "JEE Main percentile" in shown.text and "TG EAPCET rank" in shown.text
+    assert not re.search(r"\d", shown.text)
+
+
+@one_loop
+async def test_a_misspelt_scholarship_question_keeps_its_figures_back(public_chat):  # noqa: F811
+    public_chat.answers = ["Merit scholarships run from 10% to 40% of tuition."]
+    shown = await Chat().say("scolarship detials")
+    assert shown.phone_form and "40%" not in shown.text
+
+
+@one_loop
+async def test_giving_the_name_does_not_end_the_subject(public_chat):  # noqa: F811
+    chat = Chat(gives_name=True)
+    await chat.say("Is biryani available in the canteen?")
+    await chat.say("Which biryani?")
+    shown = await chat.say("What is the price?")
+    assert not shown.phone_form and "biryani" in shown.text and "canteen" in shown.text
+
+
+def test_only_the_name_turn_is_left_out():
+    met = wording.line("met", name="Asha", english=True)[0]
+    history = [{"role": "user", "text": "What is the bus timing?"}, {"role": "model", "text": "It runs on weekdays."},
+               {"role": "user", "text": "Name saved"}, {"role": "model", "text": f"{met}\n\nWhat next?"}]
+    assert [h["text"] for h in wording.without_introductions(history)] == ["What is the bus timing?", "It runs on weekdays."]
+    kept = [{"role": "user", "text": "I am Asha. How are placements?"}, {"role": "model", "text": f"{met}\n\nThey are ..."}]
+    assert wording.without_introductions(kept) == kept
+
+
+@pytest.mark.parametrize("message, town", [
+    ("Does it come to Kazipet station?", "Kazipet"), ("will the bus stop at Karimnagar bus stand", "Karimnagar"),
+    ("Does it come to the campus?", None), ("Does it cost more?", None),
+])
+def test_where_the_bus_goes_is_asked_about_the_bus(message, town):
+    history = [{"role": "user", "text": "Is there a bus from Hanamkonda?"}, {"role": "model", "text": "Yes."},
+               {"role": "user", "text": "What time does it start?"}, {"role": "model", "text": "Ask the office."}]
+    assert open_question.about_the_bus(message, history) == (f"Is there a bus from {town}?" if town else None)
+    assert open_question.about_the_bus(message, history[:0]) is None
+
+
+def test_the_model_is_told_not_to_guess_admission_dates_or_reviews():
+    assert "are not the dates admissions open or close" in citations.UNSTATED_RULE
+    assert "never guess why one is good or bad" in citations.UNSTATED_RULE
+
+
+def test_scores_given_earlier_need_no_source():
+    history = [{"role": "user", "text": "I finished intermediate with 870 marks in MPC, is the fee 2,50,000?"}]
+    own = fee_intake.own_scores(history).split()
+    assert "870" in own and "87" in own and "250000" not in own
+
+
+def test_the_question_itself_is_searched_when_the_chat_was_about_placements():
+    from types import SimpleNamespace
+    from app.sru_agent import handbook_context, knowledge
+    question = "What is IEP?"
+    placements = "[placements] SRU's highest package is 51 LPA with 3,500 internships."
+    found = handbook_context.recover_for_turn(question, placements, None, SimpleNamespace(repeat=False, multi=False, asks=[question]))
+    assert found.startswith(placements) and "3 years of study in India + 1 year in the USA" in found
+    query = handbook_context._contextual_query("Are internships compulsory?", active_topic="placements")
+    assert any("full-semester industry internship" in hit["text"].lower() for hit in knowledge.search(query, k=3))

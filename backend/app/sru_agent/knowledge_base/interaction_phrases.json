@@ -186,6 +186,9 @@
   "concessions": {
    "en": "**Special Consideration** is a yearly concession on the fee for students in certain categories:\n\n{groups}\n\nSRU checks the supporting documents and decides each case."
   },
+  "scholarship_basis": {
+   "en": "SRU’s merit scholarship is a percentage off the standard tuition fee. What counts is your {scores}: the score that gives you the most is used, and scholarships are not added together.\n\nWould you like me to check yours? I only need your marks or rank."
+  },
   "cost_worry": {
    "en": "It makes sense to settle the cost before you choose. These are the kinds of support you can check{course}:\n\n{options}\n\nWould you like to start with the scholarship? I only need your marks for that."
   },

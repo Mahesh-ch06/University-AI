@@ -83,7 +83,8 @@ Owner's rule: when the owner says “rollback”, the live site goes back at onc
 
 | Point | Backend `University-AI` | Site `srubuddy` |
 |---|---|---|
-| A: live before pull request 209 (23 Dec, evening) | `dep-dclvnv142hec739hoq90` (`58d7c8a`) | `dep-dclvnv142hec739hoq60` (`58d7c8a`) |
+| A: live before pull request 209 (24 Dec; same chat as A0, plus the address for trying a version) | `dep-dcm8elbl550s73c00r9g` (`5c591a2`) | `dep-dcm8elbl550s73c00rqg` (`5c591a2`) |
+| A0: live before pull request 211 (23 Dec, evening) | `dep-dclvnv142hec739hoq90` (`58d7c8a`) | `dep-dclvnv142hec739hoq60` (`58d7c8a`) |
 | B: live before pull requests 208 and 210 (23 Dec, morning) | `dep-dclbr2t9el5s73etsro0` (`d962f3e`) | `dep-dcln79ff3r2c73cbsdrg` (`ce68f9f`) |
 
 **Steps**
@@ -98,7 +99,7 @@ Owner's rule: when the owner says “rollback”, the live site goes back at onc
 
 - Student chats, leads and call requests. The database stays as it is, and **no migration is undone**.
 - The code. Nothing is reverted, deleted or force-pushed: `main` and `feat/conversation-intelligence` keep every commit,
-  and the test site keeps the new version, so work goes on there.
+  and `srubuddy.in/testing=1` (docs/119) can still show the new version, so work goes on there.
 - Keys and settings.
 
 **Forward again:** switch automatic deploys back on and deploy the latest `main`.
@@ -111,32 +112,17 @@ startup did not run”) and carries on.
 The steps were rehearsed on the test backend the same day: back in 66 seconds, forward in 49, and `/live` answered every
 check in between. Automatic deploys were switched off first (step 1) and on again afterwards.
 
-## Test site (created 23 Dec 2026)
+## Test site (created 23 Dec, deleted 24 Dec 2026)
 
-Owner's request: a separate address to try a version before it is approved for `main`.
-
-| Part | Render service | Plan |
-|---|---|---|
-| Site | `srubuddy-test` (https://srubuddy-test.onrender.com; widget: `/widget-demo.html`) | static, free |
-| Backend | `srubuddy-test-api` | free web service, Singapore |
-| Database | `srubuddy-test-db` (PostgreSQL 17) | free; Render deletes it on 22 Jan 2027 |
-
-- All three are separate from production. No production value was copied: the database and the admin key were made for
-  it, `REDIS_URL` is empty (one process, memory in the server) and `GEMINI_API_KEY` is added by the owner. Until it
-  is, questions that need the model answer with the "couldn't reach the service" message.
-- Both services build from `feat/conversation-intelligence` on every push to it. Nothing there changes `main`.
-- Leads and call requests stay in the test database and reach nobody. Usage tracking is off (`CRM_TRACKING=false`,
-  `VITE_CRM_TRACKING=false`), search engines are told not to index it (`X-Robots-Tag: noindex`), and the daily limit is
-  1,500 AI turns.
-- The free backend sleeps after 15 minutes without a request; the next one waits about a minute.
-- A Gemini key of the same Google project as production shares production's free quota.
-- To remove it: delete the three services in the Render dashboard.
+The separate test site, backend and database (`srubuddy-test`, `srubuddy-test-api`, `srubuddy-test-db`) were deleted at the
+owner's request. A version is now tried on the live address itself, at `srubuddy.in/testing=1`, with nothing extra to run or
+pay for: see `docs/119-testing-version.md`.
 
 ## Staging (created and deleted 12 Dec 2026)
 
 A staging backend (`University-AI-staging`) and site (`srubuddy-staging`) were created, then **deleted** the same day
 at the owner's request. Staging needs its own database, Redis and Gemini key; the keys added to it were copies of
-production's, so it was never started. The test site above replaces it.
+production's, so it was never started. `srubuddy.in/testing=1` (docs/119) replaces it.
 
 ## What was unsafe with several instances, and the fix
 

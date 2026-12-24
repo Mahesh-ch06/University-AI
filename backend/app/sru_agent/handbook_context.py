@@ -39,6 +39,9 @@ def _contextual_query(
             return message + " general campus placements minimum CGPA active backlogs"
         if terms & averages:
             return message + " current average package graduating engineering disciplines"
+    if "internship" in terms and terms & {"compulsory", "mandatory", "required", "necessary", "optional"}:
+        # A question about the degree, not about placement figures: the semester plans say where an internship counts.
+        return message + " curriculum semester credits full-semester industry internship"
     words = low.split()
 
     if len(words) > 7 and not re.search(r"\b(?:it|this|that|these|those)\b", low):
@@ -344,7 +347,8 @@ def recover_for_turn(message, passages, plan, turn):
         needs.extend(plan.additional)
     elif turn.multi:
         needs.extend(understood(part) for part in turn.asks[:6])
-    elif turn.repeat or card_budget.focused(message):
+    elif turn.repeat or card_budget.focused(message) or knowledge.rare_words(message) - set(knowledge._tokens(passages)):
+        # "What is IEP?" in a chat about placements: the search was widened with that topic and found only placements.
         needs.append(message)
     if not needs:
         return passages

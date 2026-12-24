@@ -260,7 +260,22 @@ Faults found by reading, with what Buddy does now (`tests/test_answer_faults.py`
 | A worry about cost got the mobile number form | The kinds of support, without amounts. |
 | “Is SRU number one in India?” opened with what SRU is not | The verified ranks first, then plainly that it is not first overall. |
 | Telugu in English letters taken for Tamil or English | More everyday words, and words with case endings. |
-| Rules that no source states (bus refunds, an entrance exam, a pet ban) described from how colleges usually work | The model is told, beside the passages of each question, to call such a thing unconfirmed. This is an instruction and not a guarantee. |
+| Rules that no source states (an entrance exam, a pet ban) described from how colleges usually work | The model is told, beside the passages of each question, to call such a thing unconfirmed. This is an instruction and not a guarantee. |
+
+### The same faults asked again (24 Dec 2026)
+
+144 of the questions were asked again on the corrected version: all answered, 101 by Gemini (half within 2.0 s, 95% within 4.2 s). The faults above were gone. Reading the answers showed further ones, corrected after that run:
+
+| Fault in the real answers | Now |
+| --- | --- |
+| After the name was given, “How much?” about the canteen biryani got the mobile number form | The turn that only gives a name does not end the subject. |
+| “How is the scholarship decided?” asked for a mobile number | What it is decided on, without amounts. Amounts still need the number. |
+| A long introduction with marks and a worry about cost got the mobile number form | The model answers the whole message. Amounts stay locked. |
+| “Does it come to Kazipet station?” after a bus question was not read as a bus question | The bus for that town. |
+| A numbered list lost a step and counted 1, 2, 4; an empty note stayed behind | The list counts on and the empty note goes. |
+| “This information needs confirmation” did not say which information | The missing detail is named. Under a complete answer to one question it is left out. |
+| “What is IEP?” and “Are internships compulsory?” after placement questions were answered from the placement page | The question itself is searched too. |
+| The months of a semester given as the date admissions open; guesses about why online reviews are bad | The model is told not to. This is an instruction and not a guarantee. |
 
 ### The chat button and the keyboard (23 Dec 2026)
 

@@ -185,6 +185,31 @@ def _public_clauses(sentence: str) -> str:
     return text and text[0].upper() + text[1:] + "."
 
 
+_NUMBERED = re.compile(r"^(\s*)(\d{1,2})([.)])(\s+)")
+
+
+def renumbered(text: str) -> str:
+    """"1. 2. 4." counts 1, 2, 3 again, and a "[!NOTE]" with nothing in it is gone."""
+    out, last, step = [], {}, None
+    lines = (text or "").split("\n")
+    for n, line in enumerate(lines):
+        if re.fullmatch(r"\s*>\s*\[!\w+\]\s*", line):
+            below = next((x for x in lines[n + 1:n + 2]), "")
+            if not re.sub(r"^\s*>\s*", "", below).strip():
+                continue
+        found = _NUMBERED.match(line)
+        if found:
+            indent, number = len(found[1]), int(found[2])
+            before = last.get(indent)
+            step = before + 1 if before is not None and number > before + 1 else number
+            last = {k: v for k, v in last.items() if k < indent} | {indent: step}
+            line = f"{found[1]}{step}{found[3]}{found[4]}{line[found.end():]}" if step != number else line
+        elif line.strip() and not line.startswith((" ", "\t")) and not re.match(r"[-*•>|]", line):
+            last = {}
+        out.append(line)
+    return "\n".join(out)
+
+
 def without_orphans(lines: list[str]) -> list[str]:
     """Drop "The fees are:" when nothing is left below it."""
     kept: list[str] = []
@@ -326,7 +351,8 @@ _WORRY = re.compile(r"\b(?:can\s?not|can['’]?t|could\s?n['’]?t|unable\s+to|n
                     r"\b(?:not|isn['’]?t)\s+(?:be\s+)?(?:too|very|so|that)\s+(?:costly|expensive)\b|"
                     r"\b(?:poor|low[- ]income|middle[- ]class)\s+family\b|\bfinancial(?:ly)?\s+(?:problems?|weak|difficult\w*|issues?)\b", re.I)
 _FIGURE = re.compile(r"\b(?:how\s+much|what\s+(?:is|are)\s+the\s+(?:\w+\s+){0,3}(?:fees?|tuition|cost)|calculate|estimate|breakdown|"
-                     r"structure|total|exact|amount|per\s+(?:year|semester))\b|₹|\d", re.I)
+                     r"structure|total|exact|amount|per\s+(?:year|semester))\b|₹|\b(?:rs\.?|inr)\s*\d|\d,\d{2,3}|"
+                     r"\b\d+(?:\.\d+)?\s*(?:lakhs?|lacs?|k|rupees|rs)\b", re.I)
 
 
 def worries_about_cost(message: str) -> bool:
@@ -338,6 +364,19 @@ _CONCESSIONS = re.compile(
     r"^\W*(?:(?:what|which)\s+(?:are\s+the\s+|is\s+(?:the\s+)?|kinds?\s+of\s+|types?\s+of\s+)?|tell\s+me\s+(?:more\s+)?about\s+(?:the\s+)?|explain\s+(?:the\s+)?|"
     r"show\s+(?:me\s+)?(?:the\s+)?)?(?:special\s+)?(?:category\s+)?(?:considerations?|concessions?)"
     r"(?:\s+categor(?:y|ies))?(?:\s+(?:are|is)\s+(?:there|available|offered))?(?:\s+(?:at|in|by)\s+(?:sru|sr\s+university))?\W*$", re.I)
+
+
+_BASIS = re.compile(
+    r"^\W*(?:(?:so\s+)?(?:how|on\s+what\s+basis|based\s+on\s+what)\s+(?:is|are|do|does|did|will|can)\s+(?:the\s+|they\s+|you\s+|sru\s+|i\s+get\s+(?:a\s+|the\s+)?)?"
+    r"(?:(?:decide|give|calculate|award)\s+(?:the\s+)?)?(?:merit\s+)?scholarships?(?:\s+(?:is|are|be))?"
+    r"(?:\s+(?:decided|calculated|given|awarded|determined|worked\s+out|fixed|based|work|works))?|"
+    r"what\s+(?:is|are)\s+the\s+(?:basis|criteria|criterion|rules?)\s+(?:for|of)\s+(?:the\s+|getting\s+(?:a\s+|the\s+)?)?(?:merit\s+)?scholarships?|"
+    r"(?:merit\s+)?scholarships?\s+(?:criteria|basis|rules?))(?:\s+(?:at|in|by)\s+(?:sru|sr\s+university))?\W*$", re.I)
+
+
+def asks_how_scholarships_are_decided(message: str) -> bool:
+    """The basis, not an amount: "How is the scholarship decided?". "How is my scholarship calculated?" is personal."""
+    return bool(_BASIS.match(message or ""))
 
 
 def asks_about_concessions(message: str) -> bool:

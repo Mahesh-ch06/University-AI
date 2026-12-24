@@ -104,14 +104,67 @@ _CONFIRMATION = re.compile(
     r"(?!your (?:identity|password|OTP|request|booking|payment)\b)(?=\S)", re.I)
 
 
-def polish(text: str) -> str:
-    """Remove source excuses first so a polished gap never exposes a missing source."""
+def polish(text: str, question: str = "", *, single: bool = False) -> str:
+    """Remove source excuses first so a polished gap never exposes a missing source.
+
+    question: what the student asked; it names a gap that the reply leaves nameless. single: it is one question, so a
+    nameless gap under a complete answer says nothing and goes."""
     text = _clean_sources(text)
+    if question and MISSING in text:
+        text = _named_gap(text, question, single=single)
 
     # Honest wording (decision D1): say plainly that the university has not confirmed the detail.
     # "Awaiting confirmation" would imply a question was sent to the university, which it was not.
     text = _CONFIRMATION.sub(lambda match: match[1] + "SR University hasn’t confirmed ", text)
     return re.sub(r"(SR University hasn’t confirmed (?:whether|if|which startups)) SR University ", r"\1 it ", text)
+
+
+_LEAD = re.compile(r"\s*(?:>\s*)?(?:(?:[-*•]|\d{1,2}[.)])\s+)?")
+_NOT_MENTIONED = re.compile(
+    r"\b(?:do|does|did)(?: not|n['’]t) (?:explicitly |specifically |currently |yet )*"
+    r"(?:mention|specify|state|list|include|cover|provide|give|contain|confirm|indicate|address|show|say)\s+(?P<what>[^.!?\n]{3,140})", re.I)
+_ABOUT_IT = re.compile(r"^(?:any |an? |the |more |further )?(?:specific |exact |explicit |detailed |official )*"
+                       r"(?:information|details?|data|mention|references?|update)\s+(?:about|on|of|regarding|for|concerning)\s+", re.I)
+_THEIRS = {"i": "you", "we": "you", "me": "you", "us": "you", "my": "your", "our": "your", "myself": "yourself", "am": "are"}
+
+
+def _named(sentence: str) -> str:
+    """"The passages do not mention pets" as what the university has not confirmed: pets."""
+    found = _NOT_MENTIONED.search(re.sub(r"[*_]", "", sentence))
+    what = found["what"].strip(" ,;:") if found else ""
+    if not what or _SOURCE.search(what) or re.match(r"(?:it|this|that|them|these|those|so)\b(?!\s+\w+\s+\w)", what, re.I):
+        return MISSING
+    about = _ABOUT_IT.sub("", what)
+    if about == what and any(words.search(what) for words in _DETAIL.values()) or about == what and re.match(r"(?:whether|if|how|when|where|what|which|who|the|its|your|any|an?)\b", what, re.I):
+        return f"SR University hasn’t confirmed {what}."
+    return f"SR University hasn’t confirmed anything about {about}."
+
+
+def _asked_whether(question: str) -> str | None:
+    """"Can I do an internship abroad?" as "whether you can do an internship abroad"."""
+    q = " ".join((question or "").split())
+    m = re.fullmatch(r"(?:and |but |so |then )?(?P<aux>can|could|may|should|must|will|do|is|are)\s+(?P<who>i|we|there|students?|parents?|"
+                     r"(?:my|our)\s+\w+)\s+(?P<rest>[^?.!\n]{3,90})\??", q, re.I)
+    if not m or len(q.split()) > 14:
+        return None
+    turned = " ".join(_THEIRS.get(w.lower(), w) for w in f"{m['who']} | {m['rest']}".split())
+    who, rest = (part.strip() for part in turned.split("|", 1))
+    aux = m["aux"].lower()
+    if aux == "do" and who.split()[0] not in ("you", "students", "parents"):
+        return None
+    return f"whether {who.lower()} {rest}" if aux == "do" else f"whether {who.lower()} {aux} {rest}"
+
+
+def _named_gap(text: str, question: str, *, single: bool) -> str:
+    from .fee_access import says_something
+    rest = text.replace(MISSING, "")
+    if single and says_something(re.sub(r"[^.!?\n]*\b(?:contact|confirm|verify|check|ask|call)\b[^!?\n]*", "", rest)):
+        lines = text.split("\n")
+        kept = [ln.replace(MISSING, "").rstrip() if MISSING in ln else ln for ln in lines]
+        kept = [ln for ln, was in zip(kept, lines) if ln == was or _LEAD.sub("", ln, count=1).strip()]
+        return "\n".join(kept).strip()
+    whether = _asked_whether(question)
+    return text.replace(MISSING, f"SR University hasn’t confirmed {whether}.", 1) if whether else text
 
 
 def _clean_sources(text: str) -> str:
@@ -139,7 +192,8 @@ def _clean_sources(text: str) -> str:
     remove = set(replace + asks)
     has_gap = any(needs_update(parts[i]) for i in range(0, len(parts), 2) if i not in remove)
     if replace and not has_gap:
-        parts[replace[0]] = MISSING
+        # In its place in the layout: a note stays a note, a list item an item.
+        parts[replace[0]] = _LEAD.match(parts[replace[0]])[0].lstrip("\n") + _named(parts[replace[0]])
         remove.remove(replace[0])
     for i in remove:
         parts[i] = ""

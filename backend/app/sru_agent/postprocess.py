@@ -141,6 +141,12 @@ _SIGNS = {r"\geq": "≥", r"\ge": "≥", r"\leq": "≤", r"\le": "≤", r"\times
           r"\approx": "≈", r"\pm": "±", r"\%": "%", r"\$": "$", r"\cdot": "·"}
 
 
+def said_once(text: str) -> str:
+    """"as per 2027-28 fees, as per Admissions Office" -> "as per the Admissions Office’s 2027-28 fees"."""
+    return re.sub(r"\bas per (?:the )?(\*{0,2}\d{4}-\d{2}\*{0,2}) (fees?|fee card),? as per (?:the )?Admissions Office\b",
+                  r"as per the Admissions Office’s \1 \2", text or "", flags=re.I)
+
+
 def plain_signs(text: str) -> str:
     """"CGPA $\\ge 3.50$" -> "CGPA ≥ 3.50": the chat shows text, not formulas. Dollar prices are left alone."""
     def plain(m: re.Match) -> str:

@@ -303,9 +303,7 @@ async def test_timeout_keeps_checked_facts_without_releasing_an_unearned_promise
 
 
 @pytest.mark.parametrize("text", [
-    "The provided context doesn't say which batches qualify.",
     "No mention of this in the official website.",
-    "The **official sources** do not include the date.",
     "We are escalating your query. Our admissions counsellor will contact you soon.",
     "We’ll email you when we have the answer.",
     "Your enquiry is being forwarded to the department.",
@@ -313,16 +311,26 @@ async def test_timeout_keeps_checked_facts_without_releasing_an_unearned_promise
     "I’m escalating your question.",
     "The official source does not have this.",
     "I will send you an email.",
-    "The available information doesn't specify the start date. Please share your email address.",
 ])
 def test_unconfirmed_handoff_and_missing_source_variants(text):
     assert updates.polish(text) == updates.MISSING
 
 
+@pytest.mark.parametrize("text, missing", [
+    ("The provided context doesn't say which batches qualify.", "which batches qualify"),
+    ("The **official sources** do not include the date.", "the date"),
+    ("The available information doesn't specify the start date. Please share your email address.", "the start date"),
+])
+def test_a_missing_source_is_never_mentioned_and_the_detail_is_named(text, missing):
+    """24 Dec 2026: a reply says which detail the university has not confirmed, instead of "This information"."""
+    assert updates.polish(text) == f"SR University hasn’t confirmed {missing}."
+    assert updates.needs_update(updates.polish(text))
+
+
 def test_keep_supported_detail_and_remove_inline_contact_requests():
     detail = "SRU offers hostel accommodation."
     assert updates.polish(detail[:-1] + ", but the provided documents don't mention weekend timings.") == (
-        detail + " " + updates.MISSING)
+        detail + " SR University hasn’t confirmed weekend timings.")
     gap = "I can't confirm Sunday hours."
     assert updates.polish(gap + " Please provide your email, name and mobile number.") == (
         "SR University hasn’t confirmed Sunday hours.")
