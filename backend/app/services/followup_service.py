@@ -2,8 +2,8 @@
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
-from sqlalchemy import func, select, true
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import func, literal, select, true, union_all
+from sqlalchemy.dialects.postgresql import aggregate_order_by, insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -92,13 +92,14 @@ async def _topics(db: AsyncSession, since: datetime) -> list[TopicCount]:
     its offer was shown, so a message counts as both unless it says that the offer was held back."""
     label, allowed = Message.metadata_["gap_topic"].astext, TOPICS - {GENERAL}
     shown = Message.metadata_["offer_held"].astext.is_distinct_from("true")
-    asked = {topic: (gaps, offers) for topic, gaps, offers in (await db.execute(
-        select(label, func.count(), func.count().filter(shown)).where(
-            Message.role == "user", Message.created_at >= since, label.in_(allowed),
-            Message.metadata_["superseded"].astext.is_distinct_from("true")).group_by(label))).all()}
-    wanted = {topic: (requests, reached) for topic, requests, reached in (await db.execute(
-        select(FollowUp.topic, func.count(), func.count(FollowUp.reached_at)).join(Lead).where(
-            _eligible(), FollowUp.created_at >= since, FollowUp.topic.in_(allowed)).group_by(FollowUp.topic))).all()}
+    asked, wanted = {}, {}
+    for kind, topic, one, two in await db.execute(union_all(
+            select(literal("asked"), label, func.count(), func.count().filter(shown)).where(
+                Message.role == "user", Message.created_at >= since, label.in_(allowed),
+                Message.metadata_["superseded"].astext.is_distinct_from("true")).group_by(label),
+            select(literal("wanted"), FollowUp.topic, func.count(), func.count(FollowUp.reached_at)).join(Lead).where(
+                _eligible(), FollowUp.created_at >= since, FollowUp.topic.in_(allowed)).group_by(FollowUp.topic))):
+        (asked if kind == "asked" else wanted)[topic] = (one, two)
     rows = [TopicCount(topic=t, gaps=asked.get(t, (0, 0))[0], offers=asked.get(t, (0, 0))[1],
                        requests=wanted.get(t, (0, 0))[0], reached=wanted.get(t, (0, 0))[1]) for t in asked.keys() | wanted.keys()]
     return sorted(rows, key=lambda row: (-row.gaps, -row.requests, row.topic))
@@ -119,23 +120,25 @@ async def dashboard(db: AsyncSession, status: Filter, owner: str | None, page: i
         scope &= FollowUp.topic == topic
     if min_days:
         scope &= FollowUp.created_at <= now - timedelta(days=min_days)
-    counts = (await db.execute(select(*(func.count().filter(condition).label(key) for key, condition in stages.items()))
-                               .select_from(FollowUp).join(Lead).where(scope))).mappings().one()
-    owners = await db.scalars(select(FollowUp.owner).join(Lead).where(
-        _eligible(), FollowUp.owner.is_not(None)).distinct().order_by(FollowUp.owner))
-    rows = (await db.execute(select(FollowUp, Lead.name, Lead.phone, Lead.preferred_language).join(Lead)
+    # Three questions to the database, each a trip of about 0.1 s: the numbers, this page and the topics.
+    everyone = (select(func.array_agg(FollowUp.owner.distinct())).join(Lead)
+                .where(_eligible(), FollowUp.owner.is_not(None)).scalar_subquery())
+    counts = dict((await db.execute(
+        select(everyone.label("owners"), *(func.count().filter(condition).label(key) for key, condition in stages.items()))
+        .select_from(FollowUp).join(Lead).where(scope))).mappings().one())
+    owners = sorted(counts.pop("owners") or [])
+    said = (select(func.json_agg(aggregate_order_by(
+                func.json_build_object(*(part for name in Event.model_fields for part in (
+                    literal(name), getattr(FollowUpEvent, name)))), FollowUpEvent.created_at, FollowUpEvent.id)))
+            .where(FollowUpEvent.task_id == FollowUp.id).correlate(FollowUp).scalar_subquery())
+    rows = (await db.execute(select(FollowUp, Lead.name, Lead.phone, Lead.preferred_language, said).join(Lead)
                              .where(scope, stages[status]).order_by(FollowUp.created_at, FollowUp.id)
                              .offset((page - 1) * size).limit(size))).all()
-    events: dict[UUID, list[Event]] = {}
-    if rows:
-        for event in await db.scalars(select(FollowUpEvent).where(FollowUpEvent.task_id.in_([r[0].id for r in rows]))
-                                      .order_by(FollowUpEvent.created_at, FollowUpEvent.id)):
-            events.setdefault(event.task_id, []).append(Event.model_validate(event))
     items = [QueueItem(**Task.model_validate(task).model_dump(), name=name,
                        phone=phone[-4:] if task.resolved_at else phone, language=task.language or language,
-                       history=events.get(task.id, []))
-             for task, name, phone, language in rows]
-    return Dashboard(items=items, counts=dict(counts), total=counts[status], as_of=now, owners=list(owners),
+                       history=[Event.model_validate(event) for event in history or []])
+             for task, name, phone, language, history in rows]
+    return Dashboard(items=items, counts=counts, total=counts[status], as_of=now, owners=owners,
                      topics=await _topics(db, now - timedelta(days=30)), topic_names=sorted(TOPICS))
 
 

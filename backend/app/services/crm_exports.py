@@ -63,7 +63,7 @@ async def leads(db, key, masked, **filters):
     await _guard(db, key, masked, "export_leads")
     statement = (
         lead_service.lead_query(db, **filters)
-        .add_columns(literal_column(LEAD_SITE))
+        .add_columns(literal_column(LEAD_SITE), *lead_service.program_columns())
         .order_by(ProspectiveLead.created_at.desc(), ProspectiveLead.id)
     )
     rows = await db.stream(statement.execution_options(yield_per=500))
@@ -106,14 +106,17 @@ async def _lead_csv(rows, masked):
             "Channel",
             "Placement",
             "Website",  # the same website or label as on the dashboard
+            "Programme Asked About",  # named in the chat, not chosen
         ]
     )
     yield output.getvalue()
-    async for l, website in rows:
+    async for l, website, profile, words in rows:
         output.seek(0)
         output.truncate()
         meta = l.metadata_ if isinstance(l.metadata_, dict) else {}
         where = meta.get("attribution") if isinstance(meta.get("attribution"), dict) else {}
+        program, asked = lead_service.shown_program(l, profile, words)
+        score, exam = lead_service.given_score(l)
         writer.writerow(
             [
                 _csv_cell(v)
@@ -122,9 +125,9 @@ async def _lead_csv(rows, masked):
                     "" if masked else l.name,
                     "" if masked else l.phone,
                     "" if masked else (l.email or ""),
-                    l.program_interest or "",
-                    "" if masked else (l.score or ""),
-                    l.exam_type or "",
+                    "" if asked else program,
+                    "" if masked else (score or ""),
+                    exam or "",
                     l.source,
                     l.status,
                     l.created_at.astimezone(IST).isoformat() if l.created_at else "",
@@ -153,6 +156,7 @@ async def _lead_csv(rows, masked):
                         )
                     ),
                     website,
+                    program if asked else "",
                 )
             ]
         )

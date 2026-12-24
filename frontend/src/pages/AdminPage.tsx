@@ -18,10 +18,6 @@ import {
   updateLeadStatus,
   exportAdminLeads,
   DEFAULT_LEAD_HOSTEL_FILTERS,
-  type AdminStats,
-  type DocumentItem,
-  type FeedbackItem,
-  type AdminConversationItem,
   type AdminConversationDetail,
   type AdminMessageDetail,
   type ProspectiveLeadItem,
@@ -46,6 +42,9 @@ import { Admissions, Dates, type Navigate } from "../components/admin/Admissions
 import { DataControls, ExportDialog } from "../components/admin/DataControls";
 import { crm, signedOut, isoDay, period, readable, sentence, type Span, type Permissions } from "../services/crm";
 import { SitePicker } from "../components/admin/SitePicker";
+import { LoadError, RefreshButton, Skeleton } from "../components/admin/Refresh";
+import { changedRows, foundText, useFresh, useSettled } from "../components/admin/useFresh";
+import { forgetAll } from "../utils/recent";
 import { formatAdminDate, formatAdminShortDateTime, formatAdminTime, plainDay, plainPreview } from "../components/admin/adminFormat";
 import { LANGUAGES, languageByCode } from "../i18n";
 import "../components/admin/Admissions.css";
@@ -80,78 +79,6 @@ function prettyPhone(p?: string | null): string {
 }
 function requestLabel(r?: string | null): string {
   return r === "campus_visit" ? "Visit request" : r === "callback" ? "Callback requested" : r ? "Request" : "";
-}
-
-const PROGRAM_LABEL_MAP: Record<string, string> = {
-  btech_cse: "B.Tech CSE",
-  btech_ai_robotics: "B.Tech AI & Robotics",
-  btech_ece: "B.Tech ECE",
-  btech_eee: "B.Tech EEE",
-  btech_mech: "B.Tech Mechanical",
-  btech_civil: "B.Tech Civil",
-  btech_biotech: "B.Tech Biotechnology",
-  btech_food_tech: "B.Tech Food Technology",
-  btech_engg_physics: "B.Tech Engineering Physics",
-  btech_iep: "B.Tech IEP (International)",
-  bsc_agri: "B.Sc Agriculture",
-  bdes: "B.Des (Design)",
-  bba: "BBA",
-  bsc_hospitality: "B.Sc Hospitality",
-  bba_specialised: "BBA (Specialised)",
-  bca: "BCA",
-  bsc_cs: "B.Sc Computer Science",
-  bsc_maths_ai: "B.Sc Mathematics & AI",
-  bcom: "B.Com",
-  bsc_physics: "B.Sc Physics",
-  bsc_chemistry: "B.Sc Chemistry",
-  mba: "MBA",
-  mba_agri: "MBA Agri Business",
-  mca: "MCA",
-  mtech: "M.Tech",
-  msc: "M.Sc",
-};
-
-/** Formats program interest into clean, professional titles and resolves missing or raw slug values */
-function formatProgramInterest(raw?: string | null, meta?: any): string {
-  const val = (raw || "").trim();
-  const lower = val.toLowerCase();
-
-  // If known slug
-  if (PROGRAM_LABEL_MAP[lower]) {
-    return PROGRAM_LABEL_MAP[lower];
-  }
-
-  // If already a valid specific name and not an unhelpful placeholder
-  if (val && !["not specified", "unknown", "none", "null", "undefined", ""].includes(lower)) {
-    // If it has parenthesized specialisations (e.g. "B.Tech CSE (AIML, Data Science...)"), shorten to primary
-    if (val.includes(" (") && val.startsWith("B.Tech")) {
-      return val.split(" (")[0];
-    }
-    return val;
-  }
-
-  // Attempt resolution from metadata (pending_question, query, program)
-  const metaQ = meta?.pending_question || meta?.query || meta?.program_interest || meta?.program || "";
-  const q = String(metaQ).toLowerCase();
-  if (q) {
-    if (q.includes("ai & robotics") || q.includes("ai and robotics")) return "B.Tech in AI and Robotics";
-    if (q.includes("agri")) return "B.Sc Agriculture";
-    if (q.includes("ece") || q.includes("electronics")) return "B.Tech ECE";
-    if (q.includes("eee") || q.includes("electrical")) return "B.Tech EEE";
-    if (q.includes("mech")) return "B.Tech Mechanical";
-    if (q.includes("civil")) return "B.Tech Civil";
-    if (q.includes("biotech")) return "B.Tech Biotechnology";
-    if (q.includes("food tech")) return "B.Tech Food Technology";
-    if (q.includes("mba")) return "MBA";
-    if (q.includes("bba")) return "BBA";
-    if (q.includes("bca")) return "BCA";
-    if (q.includes("mca")) return "MCA";
-    if (q.includes("design") || q.includes("bdes")) return "B.Des";
-    if (q.includes("bcom") || q.includes("commerce")) return "B.Com";
-    if (q.includes("cse") || q.includes("computer") || q.includes("software") || q.includes("data science") || q.includes("aiml")) return "B.Tech CSE";
-  }
-
-  return "";
 }
 
 function NavIcon({ d }: { d: string }) {
@@ -197,19 +124,9 @@ export default function AdminPage({ onBackToChat }: Props) {
   const [permissions,setPermissions]=useState<Permissions>(resumed?.identity||{actor:"Staff",private:false,cleanup:false});
   const [more,setMore]=useState(false);
   const [todayQueue,setTodayQueue]=useState(false);
-  const chatSequence=useRef(0);
-  const leadSequence=useRef(0);
-  const detailSequence=useRef(0);
-  const [stats, setStats] = useState<AdminStats | null>(null);
-  const [documents, setDocuments] = useState<DocumentItem[]>([]);
-  const [feedback, setFeedback] = useState<FeedbackItem[]>([]);
 
   // Conversations (Audit) state
-  const [conversations, setConversations] = useState<AdminConversationItem[]>([]);
-  const [conversationsTotal, setConversationsTotal] = useState<number>(0);
   const [selectedConvId, setSelectedConvId] = useState<string | null>(null);
-  const [selectedConvDetail, setSelectedConvDetail] = useState<AdminConversationDetail | null>(null);
-  const [isLoadingDetail, setIsLoadingDetail] = useState<boolean>(false);
   const [chatSearch, setChatSearch] = useState<string>("");
   const [feedbackFilter, setFeedbackFilter] = useState<string>("all");
   const [currentPage, setCurrentPage] = useState<number>(1);
@@ -223,19 +140,52 @@ export default function AdminPage({ onBackToChat }: Props) {
   const [copiedTranscript, setCopiedTranscript] = useState<boolean>(false);
 
   // Leads State
-  const [leads, setLeads] = useState<ProspectiveLeadItem[]>([]);
-  const [leadsTotal, setLeadsTotal] = useState<number>(0);
-
   const [leadSearch, setLeadSearch] = useState<string>("");
   const [leadProgramFilter, setLeadProgramFilter] = useState<string>("all");
   const [leadSourceFilter, setLeadSourceFilter] = useState<string>("all");
   const [leadStatusFilter, setLeadStatusFilter] = useState<string>("all");
   const [leadHostelFilters, setLeadHostelFilters] = useState<LeadHostelFilters>(()=>({...DEFAULT_LEAD_HOSTEL_FILTERS,...period()}));
-  const [leadsRefreshedAt, setLeadsRefreshedAt] = useState<number>(0);
   const [leadPage, setLeadPage] = useState<number>(1);
   const [leadPageSize] = useState<number>(50);
   const [isExportingLeads, setIsExportingLeads] = useState<boolean>(false);
   const [updatingLeadId, setUpdatingLeadId] = useState<string | null>(null);
+
+  // What each tab shows. The last answer stays in this page's memory, so a tab opens with it at once while the
+  // newest data is on its way (docs/120).
+  const chatQuery = { page: currentPage, pageSize, search: useSettled(chatSearch).trim() || undefined,
+    feedbackFilter: feedbackFilter === "all" ? undefined : feedbackFilter, range: chatRange };
+  const chatView = useFresh(adminKey && activeTab === "chats" ? "chats" + JSON.stringify(chatQuery) : null,
+    (signal) => fetchAdminConversations(adminKey, chatQuery, signal), { every: chatRange.active ? 30000 : 0 });
+  const chatPage = chatView.data || chatView.last;
+  const conversations = chatPage?.conversations || [];
+  const conversationsTotal = chatPage?.total || 0;
+  const detailView = useFresh(adminKey && activeTab === "chats" && selectedConvId ? "chat " + selectedConvId : null,
+    (signal) => fetchAdminConversationDetail(adminKey, selectedConvId || "", signal));
+  const selectedConvDetail = detailView.data || null;
+  const leadQuery = { page: leadPage, pageSize: leadPageSize, search: useSettled(leadSearch).trim() || undefined,
+    program: leadProgramFilter === "all" ? undefined : leadProgramFilter,
+    source: leadSourceFilter === "all" ? undefined : leadSourceFilter,
+    status: leadStatusFilter === "all" ? undefined : leadStatusFilter, hostel: leadHostelFilters };
+  const leadView = useFresh(adminKey && activeTab === "leads" ? "leads" + JSON.stringify(leadQuery) : null,
+    (signal) => fetchAdminLeads(adminKey, leadQuery, signal));
+  const feedbackView = useFresh(adminKey && activeTab === "feedback" ? "feedback" : null,
+    (signal) => fetchAdminFeedback(adminKey, signal));
+  const documentView = useFresh(adminKey && activeTab === "documents" ? "documents" : null, async (signal) => {
+    const [kept, stats] = await Promise.all([fetchAdminDocuments(adminKey, signal), fetchAdminStats(adminKey, signal)]);
+    return { documents: kept.documents, stats };
+  });
+  const leads = (leadView.data || leadView.last)?.items || [];
+  const leadsTotal = (leadView.data || leadView.last)?.total || 0;
+  // Signing out, or another person signing in, leaves nothing behind on this page.
+  const clearViews = [chatView, detailView, leadView, feedbackView, documentView].map((v) => v.clear);
+  const clearAll = useRef(() => {});
+  useEffect(() => {
+    clearAll.current = () => {
+      forgetAll();
+      clearViews.forEach((clear) => clear());
+    };
+  });
+  useEffect(() => () => clearAll.current(), [adminKey]);
 
   const matchedLead = selectedConvDetail
     ? leads.find(l=>l.conversation_id===selectedConvDetail.id)
@@ -251,7 +201,6 @@ export default function AdminPage({ onBackToChat }: Props) {
   const [promotingMessageId, setPromotingMessageId] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<{ text: string; type: "success" | "error" } | null>(null);
 
-  const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
   // Upload Form state
@@ -264,97 +213,19 @@ export default function AdminPage({ onBackToChat }: Props) {
 
   const detailScrollRef = useRef<HTMLDivElement>(null);
 
-  const loadSequence=useRef(0);
-  const loadData = useCallback(async (key:string, tab:string="documents")=>{
-    const seq=++loadSequence.current;
-    setIsLoading(true);
-    try {
-      if(tab==="feedback"){
-        const result=await fetchAdminFeedback(key);
-        if(seq===loadSequence.current)setFeedback(result.items);
-      }
-      if(tab==="documents"){
-        const [docs,summary]=await Promise.all([fetchAdminDocuments(key),fetchAdminStats(key)]);
-        if(seq===loadSequence.current){setDocuments(docs.documents);setStats(summary)}
-      }
-    }catch(err){if(seq===loadSequence.current)setActionNotice({type:"error",text:readable(err)})}
-    finally{if(seq===loadSequence.current)setIsLoading(false)}
-  },[]);
-  useEffect(()=>{
-    if(!adminKey||(activeTab!=="documents"&&activeTab!=="feedback"))return;
-    const timer=window.setTimeout(()=>void loadData(adminKey,activeTab),0);
-    return ()=>clearTimeout(timer);
-  },[activeTab,adminKey,loadData]);
   useEffect(()=>{
     const timer=setInterval(()=>{
       const shift=<T extends Span,>(r:T)=>r.preset&&["Today","Yesterday","Last 7 days","Last 30 days"].includes(r.preset)
         &&r.dateTo!==period(r.preset).dateTo?{...r,...period(r.preset)}:r;
-      setChatRange(r=>r.active?{...shift(r)}:shift(r));
+      setChatRange(shift);
       setLeadHostelFilters(shift);
     },30000);
     return ()=>clearInterval(timer)
   },[]);
 
-  const loadConversationsOnly = useCallback(
-    async (key: string, page: number, size: number, search: string, filter: string) => {
-      const seq=++chatSequence.current;
-      try {
-        const res = await fetchAdminConversations(key, {
-          page, range:chatRange,
-          pageSize: size,
-          search: search.trim() || undefined,
-          feedbackFilter: filter === "all" ? undefined : filter,
-        });
-        if (seq!==chatSequence.current)return;
-        setConversations(res.conversations);
-        setConversationsTotal(res.total);
-      } catch (err: unknown) {
-        if(seq===chatSequence.current)setActionNotice({type:"error",text:readable(err)});
-      }
-    },
-    [chatRange]
-  );
-
-  const loadLeadsOnly = useCallback(
-    async (
-      key: string,
-      page: number,
-      size: number,
-      search: string,
-      program: string,
-      source: string,
-      status: string,
-      hostel: LeadHostelFilters = DEFAULT_LEAD_HOSTEL_FILTERS
-    ) => {
-      try {
-        const seq=++leadSequence.current;
-        const leadsRes = await fetchAdminLeads(key, {
-            page,
-            pageSize: size,
-            search: search.trim() || undefined,
-            program: program === "all" ? undefined : program,
-            source: source === "all" ? undefined : source,
-            status: status === "all" ? undefined : status,
-            hostel,
-          });
-        if(seq!==leadSequence.current)return;
-        setLeads(leadsRes.items || (leadsRes as any).leads || []);
-        setLeadsTotal(leadsRes.total);
-
-        setLeadsRefreshedAt(Date.now());
-      } catch (err: unknown) {
-        setActionNotice({type:"error",text:readable(err)});
-      }
-    },
-    []
-  );
-
   const handleSelectConversation = useCallback(
-    async (convId: string) => {
-      const seq=++detailSequence.current;
-      setSelectedConvDetail(null);
+    (convId: string) => {
       setSelectedConvId(convId);
-      setIsLoadingDetail(true);
       setActionNotice(null);
       try {
         const url = new URL(window.location.href);
@@ -362,23 +233,12 @@ export default function AdminPage({ onBackToChat }: Props) {
         url.searchParams.set("cid", convId);
         window.history.replaceState(null, "", url.toString());
       } catch {}
-      try {
-        const detail = await fetchAdminConversationDetail(adminKey, convId);
-        if(seq!==detailSequence.current)return;
-        setSelectedConvDetail(detail);
-        setTimeout(() => {
-          if (detailScrollRef.current) {
-            detailScrollRef.current.scrollTop = 0;
-          }
-        }, 50);
-      } catch (err: unknown) {
-        if(seq===detailSequence.current)setActionNotice({type:"error",text:readable(err)});
-      } finally {
-        if(seq===detailSequence.current)setIsLoadingDetail(false);
-      }
     },
-    [adminKey]
+    []
   );
+  useEffect(() => {
+    if (detailScrollRef.current) detailScrollRef.current.scrollTop = 0;
+  }, [selectedConvDetail?.id]);
 
   useEffect(() => {
     if (adminKey) {
@@ -391,7 +251,7 @@ export default function AdminPage({ onBackToChat }: Props) {
         if(adminKey.startsWith("crm1_")){
           const cid=linkedChat.current;
           linkedChat.current="";
-          if(cid)void handleSelectConversation(cid);
+          if(cid)handleSelectConversation(cid);
           return;
         }
         try {
@@ -410,59 +270,21 @@ export default function AdminPage({ onBackToChat }: Props) {
       }, 0);
       return () => window.clearTimeout(timer);
     }
-  }, [adminKey, loadData, handleSelectConversation]);
-
-  // Refetch conversations when page, pageSize, filters or search change
-  useEffect(() => {
-    if (adminKey && activeTab === "chats") {
-      const timer = setTimeout(() => {
-        loadConversationsOnly(adminKey, currentPage, pageSize, chatSearch, feedbackFilter);
-      }, 250);
-      return () => clearTimeout(timer);
-    }
-  }, [adminKey, activeTab, currentPage, pageSize, chatSearch, feedbackFilter, loadConversationsOnly]);
-
-  // Refetch leads when lead filters change
-  useEffect(() => {
-    if (adminKey && activeTab === "leads") {
-      const timer = setTimeout(() => {
-        loadLeadsOnly(
-          adminKey,
-          leadPage,
-          leadPageSize,
-          leadSearch,
-          leadProgramFilter,
-          leadSourceFilter,
-          leadStatusFilter,
-          leadHostelFilters
-        );
-      }, 250);
-      return () => clearTimeout(timer);
-    }
-  }, [
-    adminKey,
-    activeTab,
-    leadPage,
-    leadPageSize,
-    leadSearch,
-    leadProgramFilter,
-    leadSourceFilter,
-    leadStatusFilter,
-    leadHostelFilters,
-    loadLeadsOnly,
-  ]);
+  }, [adminKey, handleSelectConversation]);
 
   const handleUpdateLeadStatus = async (leadId: string, newStatus: string) => {
     if (!adminKey) return;
     setUpdatingLeadId(leadId);
     try {
       const updated = await updateLeadStatus(adminKey, leadId, newStatus,leads.find(l=>l.id===leadId)?.status);
-      setLeads((prev) => prev.map((l) => (l.id === leadId ? { ...updated, website: l.website } : l)));
+      leadView.change((page) => ({ ...page, items: page.items.map((l) => l.id !== leadId ? l :
+        { ...updated, website: l.website, program_interest: l.program_interest, program_asked: l.program_asked,
+          score: l.score, exam_type: l.exam_type }) }));
       setActionNotice({
         text: `${updated.name || "The student"} is now in ${sentence(newStatus)}.`,
         type: "success",
       });
-      setLeadHostelFilters(f=>({...f}));
+      void leadView.reload();
     } catch (err: any) {
       setActionNotice({
         text: readable(err),
@@ -500,16 +322,11 @@ export default function AdminPage({ onBackToChat }: Props) {
     safeSession.removeItem("sru_admission_view");
     safeSession.removeItem("sru_admin_followup_filters");
     setAdminKey("");
-    ++leadSequence.current; ++chatSequence.current; ++detailSequence.current; ++loadSequence.current;
-    setIsLoading(false);setLeadSearch("");setChatSearch("");setTranscriptFilterText("");
+    setLeadSearch("");setChatSearch("");setTranscriptFilterText("");
     setLeadHostelFilters({...DEFAULT_LEAD_HOSTEL_FILTERS,...period()});setChatRange(period());
-    setLeads([]);setFeedback([]);setTarget("");setExporting(null);
+    setTarget("");setExporting(null);
     setPermissions({actor:"Staff",cleanup:false,private:false});
     setSelectedConvId(null);setActiveTab("overview");setActionNotice(null);
-    setStats(null);
-    setDocuments([]);
-    setConversations([]);
-    setSelectedConvDetail(null);
   };
 
   useEffect(()=>{
@@ -547,7 +364,7 @@ export default function AdminPage({ onBackToChat }: Props) {
       setUploadTitle("");
       setUploadDept("");
       setUploadFile(null);
-      loadData(adminKey);
+      void documentView.reload();
     } catch (err: unknown) {
       setUploadSuccess(null);
       setActionNotice({type:"error",text:readable(err)});
@@ -560,7 +377,7 @@ export default function AdminPage({ onBackToChat }: Props) {
     if (!confirm("Stop using this document? SRU Buddy will no longer quote it.")) return;
     try {
       await deactivateDocument(adminKey, docId);
-      loadData(adminKey);
+      void documentView.reload();
     } catch (err: unknown) {
       setActionNotice({type:"error",text:readable(err)});
     }
@@ -698,7 +515,7 @@ export default function AdminPage({ onBackToChat }: Props) {
     }
     if(tab==="chats"){
       setChatRange({...opts.span||period(),website:opts.website,active:opts.active});
-      setSelectedConvId(null);setSelectedConvDetail(null);setCurrentPage(1);setFeedbackFilter("all");setChatSearch("");
+      setSelectedConvId(null);setCurrentPage(1);setFeedbackFilter("all");setChatSearch("");
     }
     navigate(tab);
     if(tab==="follow-ups")setTodayQueue(true);
@@ -706,7 +523,7 @@ export default function AdminPage({ onBackToChat }: Props) {
   const handleViewLeadChat = (lead:ProspectiveLeadItem)=>{
     if(!lead.conversation_id||!allowed("chats",permissions))return;
     go("chats",{span:period("All records")});
-    void handleSelectConversation(lead.conversation_id);
+    handleSelectConversation(lead.conversation_id);
   };
   function navigate(tab:typeof activeTab){
     setMore(false);setTarget("");setActiveTab(tab);setTodayQueue(false);setActionNotice(null);
@@ -716,6 +533,7 @@ export default function AdminPage({ onBackToChat }: Props) {
     history.replaceState(null,"",url.toString());
   }
 
+  const freshChats = changedRows(chatView.data?.conversations, chatView.before?.conversations);
   const totalPages = Math.max(1, Math.ceil(conversationsTotal / pageSize));
 
   // Authentication Box
@@ -831,12 +649,6 @@ export default function AdminPage({ onBackToChat }: Props) {
         privateAccess={permissions.private} busy={isExportingAll||isExportingLeads} close={()=>setExporting(null)}
         download={(fmt,masked)=>exporting==="students"?handleExportLeads(masked):exportChats(fmt,masked)}/>}
       <main key={activeTab} className="admin-main-scroll">
-        {isLoading && (activeTab==="feedback"||activeTab==="documents") ? (
-          <div className="admin-loading-state">
-            <div className="admin-spinner"></div>
-            <p>Loading dashboard data...</p>
-          </div>
-        ) : (
           <>
             {/* =========================================================================
                 TAB 1: PROSPECTIVE LEADS & ADMISSIONS CONVERSION
@@ -845,8 +657,7 @@ export default function AdminPage({ onBackToChat }: Props) {
             {activeTab === "leads" && (
               <LeadsTab
                 adminKey={adminKey}
-                leads={leads}
-                leadsTotal={leadsTotal}
+                list={leadView}
                 actor={permissions.actor}
                 go={go}
                 leadSearch={leadSearch}
@@ -859,25 +670,11 @@ export default function AdminPage({ onBackToChat }: Props) {
                 setLeadStatusFilter={setLeadStatusFilter}
                 leadHostelFilters={leadHostelFilters}
                 setLeadHostelFilters={setLeadHostelFilters}
-                leadsRefreshedAt={leadsRefreshedAt}
                 leadPage={leadPage}
                 setLeadPage={setLeadPage}
                 leadPageSize={leadPageSize}
                 isExportingLeads={isExportingLeads}
                 updatingLeadId={updatingLeadId}
-                formatProgramInterest={formatProgramInterest}
-                onRefresh={() =>
-                  loadLeadsOnly(
-                    adminKey,
-                    leadPage,
-                    leadPageSize,
-                    leadSearch,
-                    leadProgramFilter,
-                    leadSourceFilter,
-                    leadStatusFilter,
-                    leadHostelFilters
-                  )
-                }
                 onExportLeads={(!permissions.role||permissions.permissions?.includes("exports"))?()=>setExporting("students"):undefined} showReport={allowed("overview",permissions)}
                 onUpdateLeadStatus={handleUpdateLeadStatus}
                 onViewLeadChat={handleViewLeadChat}
@@ -998,30 +795,30 @@ export default function AdminPage({ onBackToChat }: Props) {
                   <div className="chat-audit-sidebar">
                     <div className="sidebar-head">
                       <span>Conversations ({conversations.length} of {conversationsTotal})</span>
-                      <button
-                        className="btn-link-action"
-                        onClick={() =>
-                          loadConversationsOnly(adminKey, currentPage, pageSize, chatSearch, feedbackFilter)
-                        }
-                        title="Refresh conversations list"
-                      >
-                        ↻ Refresh
-                      </button>
+                      <RefreshButton
+                        view={{ ...chatView, refresh: () => Promise.all([chatView.refresh(), detailView.reload()]) }}
+                        found={foundText(freshChats.size)}
+                      />
                     </div>
 
-                    {conversations.length === 0 ? (
+                    <LoadError view={chatView} />
+                    {!chatPage ? (
+                      chatView.waiting && <Skeleton rows={8} label="Loading chats…" />
+                    ) : conversations.length === 0 ? (
                       <div className="sidebar-empty">
                         <p>No chats match these filters.</p>
                       </div>
                     ) : (
-                      <div className="sidebar-scroll-list">
+                      <div className="sidebar-scroll-list crm-renew" data-phase={chatView.phase || undefined}
+                        data-old={chatView.data ? undefined : ""}>
                         {conversations.map((c) => {
                           const isSelected = selectedConvId === c.id;
                           return (
                             <button
                               type="button"
                               key={c.id}
-                              className={`conv-list-item cv-item ${isSelected ? "selected" : ""}`}
+                              className={`conv-list-item cv-item ${isSelected ? "selected" : ""} ${
+                                chatView.phase === "done" && freshChats.has(c.id) ? "crm-new" : ""}`}
                               aria-current={isSelected ? "true" : undefined}
                               onClick={() => handleSelectConversation(c.id)}
                             >
@@ -1100,11 +897,9 @@ export default function AdminPage({ onBackToChat }: Props) {
 
                   {/* Right Column: Full Conversation Transcript */}
                   <div className="chat-audit-content">
-                    {isLoadingDetail ? (
-                      <div className="admin-loading-state">
-                        <div className="admin-spinner"></div>
-                        <p>Loading full conversation thread...</p>
-                      </div>
+                    <LoadError view={detailView} />
+                    {detailView.waiting ? (
+                      <Skeleton rows={7} label="Loading this chat…" />
                     ) : selectedConvDetail ? (
                       <div className="transcript-box">
                             <button type="button" className="admin-mobile-back" onClick={() => {setSelectedConvId(null);navigate("chats")}}>
@@ -1435,13 +1230,13 @@ export default function AdminPage({ onBackToChat }: Props) {
             {activeTab==="overview"&&<Admissions mode="today" adminKey={adminKey} go={go}/>}
             {activeTab==="sources"&&<Admissions mode="sources" adminKey={adminKey} go={go}/>}
             {activeTab==="cleanup"&&<DataControls adminKey={adminKey} target={target} permissions={permissions}
-              clearTarget={()=>setTarget("")} onRemoved={()=>{setLeads([]);setConversations([]);setSelectedConvDetail(null);setSelectedConvId(null);setFeedback([])}}/>}
-            {activeTab==="documents"&&stats&&<details className="crm-panel crm-approved"><summary>Approved answers &amp; knowledge guide</summary>
-              <OverviewTab stats={stats} adminKey={adminKey}/></details>}
+              clearTarget={()=>setTarget("")} onRemoved={()=>{setSelectedConvId(null);clearAll.current()}}/>}
+            {activeTab==="documents"&&documentView.data&&<details className="crm-panel crm-approved"><summary>Approved answers &amp; knowledge guide</summary>
+              <OverviewTab stats={documentView.data.stats} adminKey={adminKey}/></details>}
 
             {activeTab === "documents" && (
               <DocumentsTab
-                documents={documents}
+                view={documentView}
                 uploadSuccess={uploadSuccess}
                 uploadTitle={uploadTitle}
                 setUploadTitle={setUploadTitle}
@@ -1459,9 +1254,8 @@ export default function AdminPage({ onBackToChat }: Props) {
             {activeTab === "agent" && adminKey && <AgentControlTab adminKey={adminKey} />}
             {activeTab === "media" && adminKey && <CampusMediaTab adminKey={adminKey} />}
 
-            {activeTab === "feedback" && <FeedbackTab feedback={feedback} adminKey={adminKey} onChat={id=>{go("chats",{span:period("All records")});void handleSelectConversation(id)}} />}
+            {activeTab === "feedback" && <FeedbackTab view={feedbackView} adminKey={adminKey} onChat={id=>{go("chats",{span:period("All records")});handleSelectConversation(id)}} />}
           </>
-        )}
       </main>
       </div>
     </div>

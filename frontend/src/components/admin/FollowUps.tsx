@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { loadQueue, record, type Action, type Dashboard, type FollowUp, type FollowUpEvent } from "../../services/followUps";
 import { safeLocal, safeSession } from "../../utils/safeStorage";
 import ReviewedAnswers from "./ReviewedAnswers";
+import { RefreshButton, Skeleton } from "./Refresh";
+import { changedRows, foundText, useFresh } from "./useFresh";
 import "./FollowUps.css";
 
 const labels = {
@@ -66,8 +68,8 @@ function past(task: FollowUp): FollowUpEvent[] {
 type Change = { action: Action; owner?: string; topic?: string; note?: string };
 type Save = (task: FollowUp, change: Change) => void;
 
-function RequestRow({ task, now, save, busy, topics, me, expanded, onAnswer }: {
-  task: FollowUp; now: string; save: Save; busy: boolean; topics: string[]; me: string; expanded: boolean; onAnswer: (task: FollowUp) => void;
+function RequestRow({ isNew, task, now, save, busy, topics, me, expanded, onAnswer }: {
+  isNew: boolean; task: FollowUp; now: string; save: Save; busy: boolean; topics: string[]; me: string; expanded: boolean; onAnswer: (task: FollowUp) => void;
 }) {
   const [owner, setOwner] = useState(task.owner || me);
   const [note, setNote] = useState("");
@@ -77,7 +79,7 @@ function RequestRow({ task, now, save, busy, topics, me, expanded, onAnswer }: {
     : task.waiting_at ? "waiting" : task.owner ? "assigned" : "unassigned";
   const events = past(task);
   const submit = (change: Change) => (e: FormEvent) => { e.preventDefault(); save(task, change); };
-  return <article>
+  return <article className={isNew ? "crm-new" : undefined}>
     <div className="fu-line"><strong>{task.topic}</strong><span className={"fu-tag " + stage}>{labels[stage]}</span>
       <small>{task.resolved_at ? "Resolved in " : "Open for "}{age(task.created_at, task.resolved_at || now)}</small>
     </div>
@@ -137,11 +139,8 @@ function RequestRow({ task, now, save, busy, topics, me, expanded, onAnswer }: {
 export default function FollowUps({ adminKey, initialToday=false, actor }: { adminKey: string; initialToday?:boolean; actor:string }) {
   const [today,setToday]=useState(initialToday);
   const [filters,setFilters] = useState(()=>initialToday ? noFilters : readFilters());
-  const [data, setData] = useState<Dashboard>();
-  const [failed, setFailed] = useState(false);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
-  const [revision, setRevision] = useState(0);
   const [me, setMe] = useState(() => safeLocal.getItem(savedName) || "");
   const [answerFor, setAnswerFor] = useState<FollowUp>();
   const [expanded, setExpanded] = useState("");       // stays open so the saved note can be read
@@ -149,35 +148,19 @@ export default function FollowUps({ adminKey, initialToday=false, actor }: { adm
   const { status, owner, topic, min_days, page } = filters;
   const query = new URLSearchParams({ status, owner, page: String(page), size: "10", ...(today && { today: "true" }), ...(topic && { topic }), ...(min_days !== "0" && { min_days }) }).toString();
 
-  useEffect(() => {
-    const controller = new AbortController();
-    const { signal } = controller;
-    let timer: number;
-    async function reload() {
-      try {
-        const result = await loadQueue(adminKey, query, signal);
-        if (!signal.aborted) {
-          setData(result);
-          setFailed(false);
-          if (page > 1 && !result.items.length) setFilters(f => ({ ...f, page: 1 }));
-        }
-      } catch {
-        if (!signal.aborted) setFailed(true);
-      } finally {
-        if (!signal.aborted) timer = window.setTimeout(reload, 60000);
-      }
-    }
-    void reload();
-    return () => { controller.abort(); window.clearTimeout(timer); };
-  }, [query, adminKey, revision, page]);
-
+  const view = useFresh<Dashboard>("follow-ups?" + query, async (signal) => {
+    const found = await loadQueue(adminKey, query, signal);
+    if (page > 1 && !found.items.length && !signal.aborted) setFilters(f => ({ ...f, page: 1 }));
+    return found;
+  }, { every: 60000 });
+  const { data } = view;
+  const failed = !!view.error;
+  const fresh = changedRows(data?.items, view.before?.items);
   function filter(change: Partial<Filters>) {
     const next = { ...filters, page: 1, ...change };
     setFilters(next);
     safeSession.setItem(savedFilters, JSON.stringify(next));
     setNotice("");
-    setData(undefined);          // the old rows do not match the new filters
-    setRevision(n=>n+1);
   }
   function named() {
     if (/\p{L}/u.test(me)) return me.trim();
@@ -197,14 +180,13 @@ export default function FollowUps({ adminKey, initialToday=false, actor }: { adm
       setNotice(err instanceof Error && !(err instanceof TypeError) ? err.message : "Couldn’t reach the server. Nothing was saved. Try again.");
     } finally {
       setBusy(false);
-      setRevision(n => n + 1);
+      void view.reload();
     }
   }
   const filtered = Boolean(owner || topic || min_days !== "0");
   return <section className="fu" aria-label="Counsellor follow-ups">
     <div className="fu-line"><h2>Callback queue</h2>
-      {data && <small>Updated {date.format(new Date(data.as_of))} IST</small>}
-      <button disabled={busy} onClick={() => setRevision(n => n + 1)}>Refresh queue</button></div>
+      <RefreshButton view={view} label="Refresh queue" found={foundText(fresh.size)} className="" disabled={busy} /></div>
     <div className="fu-line fu-top">
       <div className="crm-segment">
         <button aria-pressed={today} onClick={()=>{if(!today){setToday(true);filter({ min_days:"0" })}}}>Today · IST</button>
@@ -221,7 +203,7 @@ export default function FollowUps({ adminKey, initialToday=false, actor }: { adm
       Refresh the queue to try again.</p>}
     {data && <div className="fu-stats">{counts.map(k => <button key={k} aria-pressed={status === k}
       onClick={() => filter({ status: k })}>{labels[k]}<b>{data.counts[k]}</b></button>)}</div>}
-    <div className="fu-panel">
+    <div className="fu-panel crm-renew" data-phase={view.phase || undefined}>
       <div>
         <div className="fu-line fu-filters">
           <select aria-label="Request status" value={status} onChange={e => filter({ status: e.target.value })}>
@@ -242,9 +224,9 @@ export default function FollowUps({ adminKey, initialToday=false, actor }: { adm
           {data && <small>{data.total} {data.total === 1 ? "question" : "questions"} · oldest first</small>}
         </div>
         <datalist id="fu-staff">{data?.owners.map(o => <option key={o}>{o}</option>)}</datalist>
-        {!data && !failed && <p>Loading requests…</p>}
+        {view.waiting && <Skeleton label="Loading requests…" />}
         {data && !data.items.length && <p>No requests match these filters.</p>}
-        {data?.items.map(t => <RequestRow key={t.id + ":" + t.version} task={t} now={data.as_of} save={save} busy={busy}
+        {data?.items.map(t => <RequestRow key={t.id + ":" + t.version} isNew={view.phase === "done" && fresh.has(t.id)} task={t} now={data.as_of} save={save} busy={busy}
           topics={data.topic_names || []} me={me} expanded={expanded === t.id} onAnswer={setAnswerFor} />)}
         {data && data.total > 10 && <div className="fu-line">
           <button disabled={page === 1} onClick={() => filter({ page: page - 1 })}>Previous</button>

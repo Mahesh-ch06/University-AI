@@ -91,3 +91,7 @@ export function noContactLabel(l:LeadLike & {status:string}){
   const asked=["consent","consent_given"].some(k=>k in m);
   return l.status==="do_not_contact"||"cancelled_at" in m||asked?"Do not contact":"No permission saved";
 }
+
+/** The programme the student chose, or the one they only asked about (the server tells the two apart). */
+export const programme = (lead: { program_interest?: string | null; program_asked?: boolean }) =>
+  lead.program_interest && lead.program_asked ? "Asked about " + lead.program_interest : lead.program_interest || "";

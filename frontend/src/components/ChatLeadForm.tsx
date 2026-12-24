@@ -28,83 +28,6 @@ interface Props {
 
 export interface TypedContact { phone: string; optIn: boolean }
 
-function detectProgramInterest(text?: string | null): string | undefined {
-  const existing = readStudentDetails();
-  if (
-    existing?.program_interest &&
-    !["not specified", "unknown", "none", "null", "undefined"].includes(existing.program_interest.toLowerCase())
-  ) {
-    return existing.program_interest;
-  }
-  const q = (text || "").toLowerCase().trim();
-  if (!q) return undefined;
-
-  if (q.includes("ai & robotics") || q.includes("ai and robotics") || q.includes("artificial intelligence and robotics")) {
-    return "B.Tech in AI and Robotics";
-  }
-  if (q.includes("ece") || q.includes("electronics") || q.includes("communication") || q.includes("vlsi")) {
-    return "B.Tech ECE";
-  }
-  if (q.includes("eee") || q.includes("electrical") || q.includes("electric vehicle")) {
-    return "B.Tech EEE";
-  }
-  if (q.includes("mech") || q.includes("mechanical") || q.includes("smart manufacturing")) {
-    return "B.Tech Mechanical";
-  }
-  if (q.includes("civil") || q.includes("construction") || q.includes("structural")) {
-    return "B.Tech Civil";
-  }
-  if (q.includes("biotech") || q.includes("biotechnology")) {
-    return "B.Tech Biotechnology";
-  }
-  if (q.includes("food tech") || q.includes("food technology")) {
-    return "B.Tech Food Technology";
-  }
-  if (q.includes("agri") || q.includes("agriculture") || q.includes("icar") || q.includes("farming")) {
-    return "B.Sc Agriculture";
-  }
-  if (q.includes("mba") || q.includes("business administration") || q.includes("management")) {
-    return "MBA";
-  }
-  if (q.includes("bba")) {
-    return "BBA";
-  }
-  if (q.includes("bca") || q.includes("computer application")) {
-    return "BCA";
-  }
-  if (q.includes("mca")) {
-    return "MCA";
-  }
-  if (q.includes("mtech") || q.includes("m.tech")) {
-    return "M.Tech";
-  }
-  if (q.includes("msc") || q.includes("m.sc")) {
-    return "M.Sc";
-  }
-  if (q.includes("bdes") || q.includes("design") || q.includes("fashion") || q.includes("interior")) {
-    return "B.Des";
-  }
-  if (q.includes("bcom") || q.includes("commerce") || q.includes("accounting")) {
-    return "B.Com";
-  }
-  if (
-    q.includes("cse") ||
-    q.includes("computer science") ||
-    q.includes("software engineering") ||
-    q.includes("data science") ||
-    q.includes("aiml") ||
-    q.includes("ai & ml") ||
-    q.includes("ai and ml") ||
-    q.includes("cyber security") ||
-    q.includes("cybersecurity") ||
-    q.includes("cyber") ||
-    q.includes("quantum")
-  ) {
-    return "B.Tech CSE";
-  }
-  return undefined;
-}
-
 export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "contact", reason, prompt, onSkip, onSentence, busy = false, typed, onTyped }: Props) {
   const { t } = useI18n();
   const saving = useRef(false);
@@ -196,13 +119,11 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
     setIsSubmitting(true);
 
     try {
-      const detectedProgram = detectProgramInterest(pendingQuestion);
       const activeConv = safeSession.getItem("sru_active_conv_id");
       // Fee access and permission to contact the student are independent choices.
       await saveStudentDetails(getSessionId(), {
         ...(phoneOnly ? {} : { name: cleanN }),
-        phone: validPhone,
-        program_interest: phoneOnly ? undefined : detectedProgram,
+        phone: validPhone,     // the server knows the programme the student chose; none is guessed from the question
       }, true, {
         requireConfirmation: true,
         lead: optIn ? {

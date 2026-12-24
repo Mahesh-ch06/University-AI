@@ -62,8 +62,9 @@ test("hostel insights section, lead columns and filters", async ({ page }) => {
   await page.getByRole("button", { name: "Filters", exact: true }).click();
   await page.getByRole("combobox", { name: "Home state" }).selectOption("Kerala");
   await page.getByRole("combobox", { name: "Hostel interest" }).selectOption("yes");
-  await expect.poll(() => leadQueries.at(-1)?.get("home_state")).toBe("Kerala");
-  expect(leadQueries.at(-1)?.get("hostel_interested")).toBe("true");
+  // each choice is asked at once; the last question carries both
+  await expect.poll(() => leadQueries.at(-1)?.get("hostel_interested")).toBe("true");
+  expect(leadQueries.at(-1)?.get("home_state")).toBe("Kerala");
 
   await views.getByRole("tab", { name: "Hostel & regions" }).click();
   const panel = page.getByRole("region", { name: "Hostel Interest & Regional Insights" });

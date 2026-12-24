@@ -659,16 +659,18 @@ export interface FeedbackItem {
   created_at: string;
 }
 
-export async function fetchAdminStats(adminKey: string): Promise<AdminStats> {
+export async function fetchAdminStats(adminKey: string, signal?: AbortSignal): Promise<AdminStats> {
   const res = await fetch(`${API_BASE}/api/v1/admin/stats`, {
+    signal,
     headers: { "X-Admin-Key": adminKey },
   });
   if (!res.ok) throw new Error("Invalid admin key or server error");
   return res.json();
 }
 
-export async function fetchAdminDocuments(adminKey: string): Promise<{ documents: DocumentItem[]; total: number }> {
+export async function fetchAdminDocuments(adminKey: string, signal?: AbortSignal): Promise<{ documents: DocumentItem[]; total: number }> {
   const res = await fetch(`${API_BASE}/api/v1/admin/documents`, {
+    signal,
     headers: { "X-Admin-Key": adminKey },
   });
   if (!res.ok) throw new Error("Failed to fetch documents");
@@ -696,8 +698,9 @@ export async function deactivateDocument(adminKey: string, documentId: string): 
   if (!res.ok) throw new Error("Failed to deactivate document");
 }
 
-export async function fetchAdminFeedback(adminKey: string): Promise<{ items: FeedbackItem[]; total: number }> {
+export async function fetchAdminFeedback(adminKey: string, signal?: AbortSignal): Promise<{ items: FeedbackItem[]; total: number }> {
   const res = await fetch(`${API_BASE}/api/v1/admin/feedback`, {
+    signal,
     headers: { "X-Admin-Key": adminKey },
   });
   if (!res.ok) throw new Error("Failed to fetch feedback");
@@ -793,7 +796,8 @@ export async function fetchAdminConversations(
     search?: string;
     feedbackFilter?: string;
     range?: Span;
-  } = {}
+  } = {},
+  signal?: AbortSignal,
 ): Promise<AdminConversationsResponse> {
   const query = new URLSearchParams();
   if (params.page) query.set("page", String(params.page));
@@ -802,6 +806,7 @@ export async function fetchAdminConversations(
   applySpan(query,params.range);
 
   const res = await fetch(`${API_BASE}/api/v1/admin/conversations?${query.toString()}`, {
+    signal,
     headers: adminSearchHeaders(adminKey,params.search),
   });
   if (!res.ok) throw new Error("Failed to fetch conversations");
@@ -810,9 +815,11 @@ export async function fetchAdminConversations(
 
 export async function fetchAdminConversationDetail(
   adminKey: string,
-  conversationId: string
+  conversationId: string,
+  signal?: AbortSignal,
 ): Promise<AdminConversationDetail> {
   const res = await fetch(`${API_BASE}/api/v1/admin/conversations/${conversationId}`, {
+    signal,
     headers: { "X-Admin-Key": adminKey },
   });
   if (!res.ok) throw new Error("Failed to fetch conversation details");
@@ -1003,6 +1010,8 @@ export interface ProspectiveLeadItem {
   metadata?: any;
   /** Lists only: the website the lead came from, or why none is known. */
   website?: string | null;
+  /** Lists only: the programme was only asked about in the chat; the student has not chosen one. */
+  program_asked?: boolean;
   // hostel interest and regional personalization (docs/74)
   home_state?: string | null;
   hostel_interested?: boolean;
@@ -1073,20 +1082,20 @@ export interface HostelInsights {
 
 export async function fetchHostelInsights(
   adminKey: string,
-  range: { dateFrom: string; dateTo: string }
+  range: { dateFrom: string; dateTo: string },
+  signal?: AbortSignal,
 ): Promise<HostelInsights> {
   const q = new URLSearchParams();
   const from = dayBound(range.dateFrom, false);
   const to = dayBound(range.dateTo, true);
   if (from) q.set("date_from", from);
   if (to) q.set("date_to", to);
-  return adminJson<HostelInsights>(adminKey, `/leads/hostel-insights${q.toString() ? `?${q}` : ""}`);
+  return adminJson<HostelInsights>(adminKey, `/leads/hostel-insights${q.toString() ? `?${q}` : ""}`, { signal });
 }
 
 export interface LeadListResponse {
   total: number;
   items: ProspectiveLeadItem[];
-  leads?: ProspectiveLeadItem[];
 }
 
 export interface LeadStats {
@@ -1140,7 +1149,8 @@ export async function fetchAdminLeads(
     source?: string;
     status?: string;
     hostel?: LeadHostelFilters;
-  } = {}
+  } = {},
+  signal?: AbortSignal,
 ): Promise<LeadListResponse> {
   const searchParams = hostelFilterParams(params.hostel, new URLSearchParams());
   if (params.page) searchParams.set("page", String(params.page));
@@ -1150,6 +1160,7 @@ export async function fetchAdminLeads(
   if (params.status) searchParams.set("status", params.status);
 
   const res = await fetch(`${API_BASE}/api/v1/admin/leads?${searchParams.toString()}`, {
+    signal,
     headers: adminSearchHeaders(adminKey,params.search),
   });
   if (!res.ok) throw new Error("Failed to load prospective leads");
@@ -1521,8 +1532,9 @@ function languageInsightQuery(f: LanguageInsightFilters): string {
   return q.toString();
 }
 
-export async function fetchLanguageInsights(adminKey: string, f: LanguageInsightFilters): Promise<LanguageInsights> {
+export async function fetchLanguageInsights(adminKey: string, f: LanguageInsightFilters, signal?: AbortSignal): Promise<LanguageInsights> {
   const res = await fetch(`${API_BASE}/api/v1/admin/language-insights?${languageInsightQuery(f)}`, {
+    signal,
     headers: { "X-Admin-Key": adminKey },
   });
   if (!res.ok) throw new Error(res.status === 401 || res.status === 403 ? "Not authorised" : "Could not load language insights");

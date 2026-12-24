@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import security
-from app.api.v1.deps import verify_admin_key
+from app.api.v1.deps import read_db, verify_admin_key
 from app.config import settings
 from app.db.session import get_db
 from app.schemas.staff import (
@@ -32,6 +32,7 @@ from app.services import staff_management as management
 
 router = APIRouter(prefix="/api/v1", tags=["Staff access"])
 DB = Annotated[AsyncSession, Depends(get_db)]
+Reading = Annotated[AsyncSession, Depends(read_db)]
 
 
 async def require_staff(key: Annotated[str, Depends(verify_admin_key)]):
@@ -86,22 +87,22 @@ async def sign_out(db: DB, who: Staff, everywhere: bool = False):
 
 
 @router.get("/admin/crm/session/log")
-async def user_log(db: DB, who: Staff) -> list[dict]:
+async def user_log(db: Reading, who: Staff) -> list[dict]:
     return await management.log(db, who)
 
 
 @router.get("/admin/crm/access")
-async def access_panel(db: DB, who: Staff) -> dict:
+async def access_panel(db: Reading, who: Staff) -> dict:
     return await management.panel(db, who)
 
 
 @router.get("/admin/crm/mail")
-async def mail_library(who: Staff, db: DB) -> MailLibrary:
+async def mail_library(who: Staff, db: Reading) -> MailLibrary:
     return await mail_versions.library(db)
 
 
 @router.get("/admin/crm/mail/{key}/history")
-async def mail_history(key: str, who: Staff, db: DB) -> list[MailRevision]:
+async def mail_history(key: str, who: Staff, db: Reading) -> list[MailRevision]:
     return await mail_versions.history(db, key)
 
 
@@ -132,12 +133,12 @@ async def manage_access(
 
 
 @router.get("/admin/crm/directory")
-async def directory(db: DB, who: Staff) -> list[dict]:
+async def directory(db: Reading, who: Staff) -> list[dict]:
     return await management.directory(db)
 
 
 @router.get("/admin/crm/assigned")
-async def assigned(db: DB, who: Staff) -> list[dict]:
+async def assigned(db: Reading, who: Staff) -> list[dict]:
     return await management.assigned(db, who)
 
 

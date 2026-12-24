@@ -17,7 +17,7 @@ import uuid
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import DateTime, cast, delete, func, literal, null, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.language import LanguagePreferenceEvent
@@ -166,24 +166,30 @@ async def insights(db: AsyncSession, *, date_from: datetime | None = None, date_
             stmt = stmt.where(TurnTelemetry.created_at <= date_to)
         return stmt
 
-    detected = Counter({code: int(n) for code, n in (await db.execute(ranged(
-        select(TurnTelemetry.detected_language, func.count(func.distinct(TurnTelemetry.session_id)))
-        .where(TurnTelemetry.detected_language.is_not(None))
-        .group_by(TurnTelemetry.detected_language)))).all()})
-    reply_turns = Counter({code: int(n) for code, n in (await db.execute(ranged(
-        select(TurnTelemetry.response_language, func.count())
-        .where(TurnTelemetry.response_language.is_not(None))
-        .group_by(TurnTelemetry.response_language)))).all()})
-    day = func.date_trunc("day", TurnTelemetry.created_at)
-    tq = select(day, TurnTelemetry.response_language, func.count()).where(
-        TurnTelemetry.response_language.is_not(None))
+    spoken, day = TurnTelemetry.response_language, func.date_trunc("day", TurnTelemetry.created_at)
+    nothing = null()
+    trend_rows = select(literal("trend"), spoken, day, func.count()).where(spoken.is_not(None))
     if language and language != "all":
-        tq = tq.where(TurnTelemetry.response_language == language)
-    trend: dict[str, Counter] = defaultdict(Counter)
-    for when, code, n in (await db.execute(ranged(tq).group_by(day, TurnTelemetry.response_language))).all():
-        trend[when.date().isoformat()][code] += int(n)
-    active_sessions = {sid for (sid,) in (await db.execute(ranged(
-        select(TurnTelemetry.session_id).where(TurnTelemetry.session_id.is_not(None)).distinct()))).all()}
+        trend_rows = trend_rows.where(spoken == language)
+    detected, reply_turns, trend, active_sessions = Counter(), Counter(), defaultdict(Counter), set()
+    # One trip to the database for the four answers.
+    for kind, value, when, n in await db.execute(union_all(
+            ranged(select(literal("detected"), TurnTelemetry.detected_language, cast(nothing, DateTime(timezone=True)),
+                          func.count(func.distinct(TurnTelemetry.session_id)))
+                   .where(TurnTelemetry.detected_language.is_not(None))).group_by(TurnTelemetry.detected_language),
+            ranged(select(literal("reply"), spoken, cast(nothing, DateTime(timezone=True)), func.count())
+                   .where(spoken.is_not(None))).group_by(spoken),
+            ranged(trend_rows).group_by(day, spoken),
+            ranged(select(literal("session"), TurnTelemetry.session_id, cast(nothing, DateTime(timezone=True)), literal(1))
+                   .where(TurnTelemetry.session_id.is_not(None)).distinct()))):
+        if kind == "detected":
+            detected[value] = n
+        elif kind == "reply":
+            reply_turns[value] = n
+        elif kind == "trend":
+            trend[when.date().isoformat()][value] += n
+        else:
+            active_sessions.add(value)
     # every session that chatted in the range, with or without an explicit choice
     with_choice_ever = {sid for sid, p in profiles.items() if registry.get(p.get("preferred_language"))}
     without = len(active_sessions - with_choice_ever)

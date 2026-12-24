@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import security
-from app.api.v1.deps import verify_admin_key
+from app.api.v1.deps import read_db, verify_admin_key
 from app.config import settings
 from app.db.session import get_db
 from app.schemas.crm import (
@@ -26,6 +26,7 @@ from app.sru_agent import memory
 
 StaffKey = Annotated[str, Depends(verify_admin_key)]
 Database = Annotated[AsyncSession, Depends(get_db)]
+Reading = Annotated[AsyncSession, Depends(read_db)]
 
 router = APIRouter(prefix="/api/v1", tags=["Admissions CRM"])
 
@@ -52,7 +53,7 @@ async def collect(batch: Batch, request: Request):
 @router.get("/admin/crm/report")
 async def report(
     response: Response,
-    db: Database,
+    db: Reading,
     key: StaffKey,
     start: date | None = None,
     end: date | None = None,
@@ -64,7 +65,7 @@ async def report(
 
 
 @router.get("/admin/crm/sites")
-async def sites(db: Database, _key: StaffKey) -> list[str]:
+async def sites(db: Reading, _key: StaffKey) -> list[str]:
     """The websites staff can filter by."""
     return await crm_reports.sites(db)
 
@@ -81,7 +82,7 @@ async def permissions(key: StaffKey) -> dict:
 
 
 @router.get("/admin/crm/students/{lead_id}")
-async def student(lead_id: UUID, db: Database, key: StaffKey) -> Timeline:
+async def student(lead_id: UUID, db: Reading, key: StaffKey) -> Timeline:
     return await crm_work.history(db, lead_id)
 
 

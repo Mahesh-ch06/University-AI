@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 import {
   crm,
   downloadCSV,
@@ -12,6 +12,8 @@ import {
 } from "../../services/crm";
 import { formatAdminShortDateTime } from "./adminFormat";
 import { useLiveRequests } from "./useLiveRequests";
+import { LoadError, RefreshButton, Skeleton } from "./Refresh";
+import { useFresh } from "./useFresh";
 
 const paths = {
   open: "M3 5h18v14H3z M3 9h18 M7 7h.1",
@@ -325,48 +327,18 @@ export function Admissions({
   const [group, setGroup] = useState("host");
   const [host, setHost] = useState("");
   const [detail, setDetail] = useState(-1);
-  const [tick, setTick] = useState(0);
-  const [failure, setFailure] = useState("");
-  const [result, setResult] = useState<{ query: string; data: Report }>();
   const query = "report?" + new URLSearchParams({ start: dateFrom, end: dateTo, group, host }).toString();
-  const report = result?.query === query ? result.data : null;
+  // Every 30 seconds while the page is looked at. The numbers before a new choice stay, faded, until its own arrive.
+  const view = useFresh(dateFrom && dateTo ? query : null,
+    (signal) => crm<Report>(adminKey, query, undefined, "GET", signal), { every: 30000 });
+  const report = view.data || null;
   const [limit, setLimit] = useState(10);
-  const sequence = useRef(0);
+  // Midnight in India: "today" is the new day.
   useEffect(() => {
-    if (!dateFrom || !dateTo) return;
-    let pending = false;
-    const controller = new AbortController();
-    const fetchReport = () => {
-      if (document.hidden || pending) return;
-      const seq = ++sequence.current;
-      if (today && dateFrom !== isoDay()) {
-        setSelected(period());
-        return;
-      }
-      pending = true;
-      crm<Report>(adminKey, query, undefined, "GET", controller.signal)
-        .then((data) => {
-          if (!controller.signal.aborted && sequence.current === seq) {
-            setResult({ query, data });
-            setFailure("");
-          }
-        })
-        .catch((e) => {
-          if (!controller.signal.aborted) setFailure(e.message);
-        })
-        .finally(() => {
-          pending = false;
-        });
-    };
-    fetchReport();
-    const timer = window.setInterval(fetchReport, 30000);
-    document.addEventListener("visibilitychange", fetchReport);
-    return () => {
-      clearInterval(timer);
-      controller.abort();
-      document.removeEventListener("visibilitychange", fetchReport);
-    };
-  }, [adminKey, query, tick, dateFrom, dateTo, today]);
+    if (!today) return;
+    const timer = window.setInterval(() => setSelected((s) => (s.dateFrom === isoDay() ? s : period())), 30000);
+    return () => clearInterval(timer);
+  }, [today]);
 
   if (!dateFrom || !dateTo) return null;
   const totals = report?.total;
@@ -437,9 +409,7 @@ export function Admissions({
           {today ? (
             <div>
               <h2>Admissions overview</h2>
-              <small>
-                {report ? "Updated " + formatAdminShortDateTime(report.as_of) + " IST" : "Today · IST"}
-              </small>
+              <small>Today · IST</small>
             </div>
           ) : (
             <Dates
@@ -452,12 +422,10 @@ export function Admissions({
             />
           )}
           <div className="crm-flex">
-            <button className="crm-quiet" onClick={() => setTick((i) => i + 1)}>
-              Refresh
-            </button>
+            <RefreshButton view={view} />
             <button
               className="admin-btn-primary"
-              disabled={!report || !!failure}
+              disabled={!report || !!view.error}
               onClick={() => report && exportReport(report)}
             >
               <Icon name="save" />
@@ -466,26 +434,14 @@ export function Admissions({
           </div>
         </div>
       )}
-      {failure && (
-        <div className="crm-panel" role="alert">
-          {report ? "Showing previous results. " : ""}
-          {failure}{" "}
-          <button className="crm-quiet" onClick={() => setTick((i) => i + 1)}>
-            Retry
-          </button>
-        </div>
-      )}
-      {!report && !failure && (
-        <div role="status" className="crm-panel">
-          Loading activity…
-        </div>
-      )}
+      <LoadError view={view} />
+      {view.waiting && <Skeleton label="Loading activity…" tiles={student ? 0 : 5} rows={student ? 3 : 6} />}
       {report &&
         totals &&
         (student ? (
           <Chart report={report} leads />
         ) : (
-          <>
+          <div className="crm-stack crm-renew" data-phase={view.phase || undefined}>
             {!today && (
               <div className="crm-flex">
                 <label>
@@ -515,7 +471,6 @@ export function Admissions({
                     {host} ×
                   </button>
                 )}
-                <small>Updated {formatAdminShortDateTime(report.as_of)} IST</small>
               </div>
             )}
             <div className="crm-kpis">
@@ -722,7 +677,7 @@ export function Admissions({
                 ))}
               </section>
             )}
-          </>
+          </div>
         ))}
     </div>
   );

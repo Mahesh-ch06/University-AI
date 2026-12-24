@@ -14,7 +14,9 @@ import "./LanguageInsights.css";
    Explicit choices (what students picked) and automatic detection (what their messages looked like) are always
    shown apart. Language is never used to infer anything else about a student. */
 
-import { period, readable } from "../../services/crm";
+import { period } from "../../services/crm";
+import { LoadError, RefreshButton, Skeleton } from "./Refresh";
+import { useFresh } from "./useFresh";
 function lastDays(n:number){ return period("Last "+n+" days") }
 
 
@@ -168,37 +170,13 @@ function Trend({ data }: { data: LanguageInsights["trend"] }) {
   );
 }
 
-export function LanguageInsightsPanel({ adminKey, refreshToken, initialRange }: { adminKey: string; refreshToken: number; initialRange:{dateFrom:string;dateTo:string} }) {
+export function LanguageInsightsPanel({ adminKey, initialRange }: { adminKey: string; initialRange:{dateFrom:string;dateTo:string} }) {
   const [filters, setFilters] = useState<LanguageInsightFilters>({ dateFrom:initialRange.dateFrom,dateTo:initialRange.dateTo, language: "all", homeState: "all" });
-  const [data, setData] = useState<LanguageInsights | null>(null);
+  const view = useFresh<LanguageInsights>("language" + JSON.stringify(filters), (signal) => fetchLanguageInsights(adminKey, filters, signal));
+  const data = view.data || null;
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [exporting, setExporting] = useState(false);
-  const [retry, setRetry] = useState(0);
-  const [loadedKey, setLoadedKey] = useState("");
-  const key = `${JSON.stringify(filters)}|${refreshToken}|${retry}`;
-  const loading = Boolean(adminKey) && loadedKey !== key;
-
-  useEffect(() => {
-    if (!adminKey) return;
-    let alive = true;
-    fetchLanguageInsights(adminKey, filters)
-      .then((d) => {
-        if (!alive) return;
-        setData(d);
-        setError(null);
-      })
-      .catch((err: unknown) => {
-        if (alive) setError(readable(err));
-      })
-      .finally(() => {
-        if (alive) setLoadedKey(key);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [adminKey, filters, key]);
-
   const quick = [
     { label: "Today", range: period() },
     { label: "Yesterday", range: period("Yesterday") },
@@ -243,6 +221,7 @@ export function LanguageInsightsPanel({ adminKey, refreshToken, initialRange }: 
             preferred language; never to judge anything else about them.
           </p>
         </div>
+        <RefreshButton view={view} className="hi-chip" />
         <button type="button" className="hi-chip" onClick={doExport} disabled={exporting || !data}
           aria-label="Export language insights as CSV">
           {exporting ? "Exporting…" : "Export CSV"}
@@ -278,14 +257,11 @@ export function LanguageInsightsPanel({ adminKey, refreshToken, initialRange }: 
             {HOME_STATE_NAMES.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
         </label>
-        {loading && <span className="li-loading" aria-live="polite">Loading…</span>}
       </div>
 
-      {error && (
-        <div className="hi-error" role="alert">
-          {error} <button type="button" className="hi-chip" onClick={() => setRetry((n) => n + 1)}>Retry</button>
-        </div>
-      )}
+      <LoadError view={view} />
+      {error && <div className="hi-error" role="alert">{error}</div>}
+      {view.waiting && <Skeleton label="Loading language insights…" tiles={4} rows={4} />}
 
       {data && (
         <>
