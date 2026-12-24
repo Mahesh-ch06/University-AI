@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, replace
 
-from . import campus_facts, fact_service, library, quick_facts, wording
+from . import campus_facts, fact_service, library, quick_facts, standing, wording
 from .focused_answers import Reply, _source
 from .focused_answers import read as _direct
 
@@ -159,6 +159,7 @@ def parse(message: str) -> Asked:
     order = {v: i for i, v in enumerate((*_FOOD, *_STUDY))}
     venues = tuple(sorted(venues, key=order.get))
     nonveg, biryani = bool(take(_NONVEG)), bool(re.search(_BIRYANI, text))
+    which = biryani and re.search(rf"\b(?:which|what)(?:\s+(?:kinds?|types?|variet(?:y|ies))(?:\s+of)?)?\s+(?:{_BIRYANI})", text)
     item = None
     if biryani:
         kinds = [k for k in re.findall(_KIND, text) if k not in ("dum", "hyderabadi")]
@@ -182,6 +183,8 @@ def parse(message: str) -> Asked:
     for name, pattern in _ASPECTS:
         if take(pattern) and aspect is None:
             aspect = name
+    if which and aspect in (None, "menu"):
+        aspect = "which"
     if night and not aspect:
         aspect = "order"
     if venues == ("canteen",) and not (aspect or item or nonveg or veg or day or meal):
@@ -202,14 +205,15 @@ _ASIDE = re.compile(r"\W*(?:no|not now|ok(?:ay)?|thanks?|thank you|hmm+|nice|goo
 
 
 def _still_open(saved: dict | None, history: list) -> Asked | None:
-    """The last place question, while the student is still on it: it was their previous message, or the one before a
-    short "okay" or "not now"."""
+    """The last place question, while the student is still on it: it was their previous message, or everything since
+    was a short "okay" or another question that names no other subject."""
     if not isinstance(saved, dict):
         return None
-    said = [h.get("text") or "" for h in history or [] if h.get("role") == "user"][-2:]
+    said = [h.get("text") or "" for h in history or [] if h.get("role") == "user"][-5:]
     while said and said[-1] != saved.get("said"):
         last = said.pop()
-        if len(last.split()) > 4 or not _ASIDE.match(last):
+        same = parse(last)                  # "How is the quality?", "Is it open on Sunday?": still about that place
+        if not (len(last.split()) <= 4 and _ASIDE.match(last) or same.says_something and not (same.venues or same.unknown)):
             return None
     return _restore(saved) if said else None
 
@@ -300,6 +304,8 @@ def read(message: str, state: dict, history: list, *, source: str | None = "type
     if _MEANT.search(message) and "canteen" in venues and _last_answer(history) and not _last_answer(history).rstrip().endswith("?"):
         lead, _ = wording.line("you_meant", book=BOOK, english=not native)
         text = f"{lead} {text}"
+    if any(p.unnamed for p in parts):
+        text += "\n\n" + standing.missing(message, english=not native)[0]          # what is confirmed, then what is not
     sources = tuple({s["document_id"]: s for p in parts for s in p.sources}.values())
     chips = tuple(dict.fromkeys(c for p in parts for c in p.chips))[:3]
     return Answer(Reply(text, sources, native, chips), asked, _gap(asked, text) if any(p.open for p in parts) else None)
@@ -323,7 +329,7 @@ def known(question: str, state: dict) -> Reply | None:
 def _names_food(now: Asked, message: str) -> bool:
     """A food question that names no place: "Do you offer non-veg?", "Can a day scholar get a midnight delivery?"."""
     if now.item or now.diet:
-        return now.aspect in (None, "price", "about")
+        return now.aspect in (None, "price", "about", "which") or bool(now.item) and now.aspect == "quality"
     return now.aspect == "order" and bool(now.night or now.who) and bool(
         re.search(r"\b(?:deliver|order|food|eat|snacks?|meal)", message, re.I))
 
@@ -343,6 +349,7 @@ class _Part:
     localised: bool = False
     chips: tuple[str, ...] = ()
     open: bool = False               # a detail in it is not confirmed
+    unnamed: bool = False            # the detail that was asked for is not named in it yet
 
 
 def _about(venue: str, asked: Asked, unavailable: bool, roman: str) -> _Part | None:
@@ -386,11 +393,15 @@ def _canteen(asked: Asked) -> _Part:
     if asked.aspect == "where":
         return say("where", open=True)
     if asked.aspect == "other":
-        return say("other", open=True, dish=dish)
+        return replace(say("other", open=True, dish=dish), unnamed=True)
     if item:
         if not named and asked.item != "chicken":
             return say("item_unknown", open=True, item=item, dish=dish)
         shown = (named or first).get(lang) or (named or first)["name"]
+        if asked.aspect == "which" and not day:                 # "Which biryani?"
+            return say("which_item", dish=shown)
+        if asked.aspect == "quality" and not day:               # "How is the biryani?" is not a yes or no question
+            return replace(say("about", dish=shown), text=f"{say('about', dish=shown).text} {say('taste').text}")
         return say("item_day", open=True, dish=shown, day=day) if day else say("item", dish=shown)
     if day:
         return say("menu_day", open=True, day=day, dish=dish)
@@ -436,8 +447,9 @@ def _served_hours(venue: str, asked: Asked) -> _Part | None:
         return _Part(span, source)
     what = {"price": f"the {asked.item + ' price' if asked.item else 'current prices'} at {short}",
             "where": f"exactly where {short} {'is' if one else 'are'}",
-            "menu": f"the menu at {short}", "quality": f"details about the food at {short}",
-            "other": f"that detail about {short}"}.get(asked.aspect or "")
+            "menu": f"the menu at {short}", "quality": f"details about the food at {short}"}.get(asked.aspect or "")
+    if asked.aspect == "other":
+        return _Part(span, source, open=True, unnamed=True)
     what = what or f"whether {short} serve{'s' if one else ''} {asked.item or {'nonveg': 'non-veg food'}.get(asked.diet, 'veg food')}"
     return _Part(f"SR University hasn’t confirmed {what}. {span.replace('**', '')}", source, open=True)
 
@@ -458,8 +470,9 @@ def _mess(asked: Asked, unavailable: bool) -> _Part | None:
         if asked.meal:
             text = f"{asked.meal.title()} in the hostel mess is from **{_span(served[asked.meal.title()])}**."
             return _Part(text + change.replace("they change", "that changes"), source, chips=("Hostel life",), open=bool(change))
-        text = "\n".join(f"{meal} {span}" for meal, span in served.items())
-        return _Part(text + (f"\n\nThese are the usual hostel mess timings.{change}" if change else ""), source, chips=("Hostel life",),
+        meals = "\n".join(f"- **{meal}:** {span}" for meal, span in served.items())
+        return _Part(f"The hostel mess serves four meals a day. These are the usual timings:\n\n{meals}" + (f"\n\n{change.strip()}" if change else ""),
+                     source, chips=("Hostel life",),
                      open=bool(change))
     if asked.day and asked.day != "daily" and len(served) == 4 and asked.aspect in ("menu", None) and not asked.item:
         # "The mess menu on Diwali": which day is what matters, and nobody has published it.
@@ -476,8 +489,8 @@ def _mess(asked: Asked, unavailable: bool) -> _Part | None:
         return _Part("The hostel mess serves four meals a day, veg and non-veg, in the 4,000-seat dining hall." + says, source,
                      chips=("Mess timings",))
     if unavailable:
-        return _Part("The hostel mess serves four meals a day, veg and non-veg, in the 4,000-seat dining hall. "
-                     "SR University hasn’t confirmed that detail.", source, open=True)
+        return _Part("The hostel mess serves four meals a day, veg and non-veg, in the 4,000-seat dining hall.",
+                     source, open=True, unnamed=True)
     return None
 
 
@@ -518,7 +531,7 @@ def _library(venue: str, asked: Asked, unavailable: bool, roman: str) -> _Part |
     if not unavailable:
         return None                  # "Tell me about the library": the library card with the model's own few lines
     if asked.aspect in ("other", "where"):
-        what = "that detail" if asked.aspect == "other" else "exactly where on campus the library is"
+        what = "the rest of your question" if asked.aspect == "other" else "exactly where on campus the library is"
         return _Part(f"I can’t check {what} right now. The Central Library is open **{week}** on weekdays and **{end}** on Saturdays, "
                      "Sundays and holidays.", source, chips=("Library e-resources",))
     return _Part(f"SRU’s Central Library has **{facts['volumes']} books** on open shelves, so you can browse and pick them yourself. "

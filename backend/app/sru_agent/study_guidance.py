@@ -109,7 +109,7 @@ def _engineering(q: str, area: str) -> Guide | None:
         if not catalogue[1]:
             programmes = [p["name"].split(" (")[0] for k, p in
                           fees.load_data()["programs"].items() if k.startswith("btech_")]
-            return Guide("engineering", Reply("**B.Tech options for 2027–28**\n\n- " + "\n- ".join(programmes)
+            return Guide("engineering", Reply("These are the **B.Tech options for 2027–28**:\n\n- " + "\n- ".join(programmes)
                          + "\n\nWhich branch interests you?", (_policy(),),
                          chips=("B.Tech CSE", "B.Tech ECE", "B.Tech Mechanical")))
         key = "btech_ece" if catalogue[1] == "ece" else _CSE
@@ -320,8 +320,8 @@ def _research(q: str, area: str) -> Guide | None:
 
 def _campus(q: str, state: dict) -> Guide | None:
     if re.fullmatch(r"(?:campus )?sports(?: and (?:fitness|firness))?(?: facilities)?", q) \
-            and (facilities := campus_facts.sports_sentence()):   # SRU's list and the sports area beside Block 3
-        return Guide("campus", Reply(facilities + " For fitness there’s a **gym** and a **400 m running track**. "
+            and (facilities := campus_facts.sports_sentence()):   # SRU's list, and where the sports area and the gym are
+        return Guide("campus", Reply(facilities + " There’s also a **400 m running track**. "
                      "Do you prefer indoor or outdoor activities?",
                      (campus_facts.SPORTS_SOURCE, _CAMPUS), chips=("Indoor sports", "Outdoor sports")))
     if q in {"indoor sports", "outdoor sports"}:

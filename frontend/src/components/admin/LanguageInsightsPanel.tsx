@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { plainDay } from "./adminFormat";
 import {
   exportLanguageInsights,
   fetchLanguageInsights,
@@ -13,7 +14,7 @@ import "./LanguageInsights.css";
    Explicit choices (what students picked) and automatic detection (what their messages looked like) are always
    shown apart. Language is never used to infer anything else about a student. */
 
-import {period} from "../../services/crm";
+import { period, readable } from "../../services/crm";
 function lastDays(n:number){ return period("Last "+n+" days") }
 
 
@@ -141,8 +142,8 @@ function Trend({ data }: { data: LanguageInsights["trend"] }) {
               <circle key={s} cx={x(points.length - 1)} cy={y(points[points.length - 1].row[s])}
                 r={3} fill={SERIES[i]} className="li-dot" />
             ))}
-            <text x={L} y={H - 4} className="li-axis">{points[0].date}</text>
-            {points.length > 1 && <text x={W - R} y={H - 4} className="li-axis" textAnchor="end">{points[points.length - 1].date}</text>}
+            <text x={L} y={H - 4} className="li-axis">{plainDay(points[0].date)}</text>
+            {points.length > 1 && <text x={W - R} y={H - 4} className="li-axis" textAnchor="end">{plainDay(points[points.length - 1].date)}</text>}
             {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} className="li-cross" />}
             {hover !== null && series.map((s, i) => (
               <circle key={s} cx={x(hover)} cy={y(points[hover].row[s])} r={4} fill={SERIES[i]} className="li-dot" />
@@ -188,7 +189,7 @@ export function LanguageInsightsPanel({ adminKey, refreshToken, initialRange }: 
         setError(null);
       })
       .catch((err: unknown) => {
-        if (alive) setError(err instanceof Error ? err.message : "Could not load language insights");
+        if (alive) setError(readable(err));
       })
       .finally(() => {
         if (alive) setLoadedKey(key);

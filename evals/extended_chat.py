@@ -333,11 +333,14 @@ async def run(args: argparse.Namespace | None = None):
                 sid, cid = str(uuid.uuid4()), str(uuid.uuid4())
                 if group in {"fees", "scholarships", "concessions", "residence"}:
                     await memory.update_profile(sid, phone="9000000001", name="Test Student")
+                done = {}
                 for question in turns:
                     if not await wait_for_capacity(llm_loop._runtime):
                         return interrupted(counts, completed, args.target, "Daily provider quota reached")
                     if deadline is not None and time.monotonic() >= deadline:
                         return interrupted(counts, completed, args.target, "Time limit reached")
+                    if done.get("name_invitation"):      # the chat waits for the name, so the student gives one
+                        await memory.update_profile(sid, name="Test Student")
                     responses.clear()
                     calls = 0
                     start = time.monotonic()

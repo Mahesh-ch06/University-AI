@@ -575,7 +575,7 @@ def _component_only_result(args: dict, ctx: dict) -> dict | None:
         "bus_fee_note": fees.transport_fee_notice(),
         "note": "The student has not chosen a programme. Answer ONLY the charge they asked about (hostel or bus), "
                 "quoting these figures exactly; do not state any tuition or programme fee and do not assume a "
-                "programme. Transport fees are confirmed at admission and never included in an estimate.",
+                "programme. Transport fees are confirmed at the time of joining and never included in an estimate.",
     }
 
 
@@ -1693,6 +1693,14 @@ NEEDS_MOBILE = {
 }
 
 
+NO_PRICE_ASKED = {
+    "status": "not_needed",
+    "note": ("The student did not ask for a price. Answer what they said, without any amount, scholarship percentage or "
+             "estimate. Do not ask for a mobile number and do not mention a form. When cost worries them, name the kinds of "
+             "support: a merit scholarship, Special Consideration and an education loan from a bank."),
+}
+
+
 def phone_needed_for_fees(ctx: dict | None) -> bool:
     """True while the chat's contact rule applies (ctx['fee_needs_phone'], set by the agent's contact gate) and no
     valid mobile number is on file. Direct tool calls (tests, scripts) have no such flag."""
@@ -1707,6 +1715,8 @@ async def run_tool(name: str, args: dict, ctx: dict) -> dict:
                                                      "start_guided_check", "share_fee_estimate"}:
         return {"status": "preview_only", "note": "This is a temporary enquiry. No action was taken."}
     if name in _PHONE_FIRST_TOOLS and phone_needed_for_fees(ctx):
+        if ctx.get("no_price_asked"):
+            return dict(NO_PRICE_ASKED)
         ctx["fee_phone_asked"] = True
         return dict(NEEDS_MOBILE)
     try:

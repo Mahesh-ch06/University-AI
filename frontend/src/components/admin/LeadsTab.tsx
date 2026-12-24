@@ -1,6 +1,7 @@
 import { StudentDetails } from "./StudentDetails";
 import { Admissions, Dates, type Navigate } from "./Admissions";
-import { period } from "../../services/crm";
+import { SitePicker } from "./SitePicker";
+import { period, SITE_NOTES } from "../../services/crm";
 import {
   DEFAULT_LEAD_HOSTEL_FILTERS,
   type LeadHostelFilters,
@@ -14,7 +15,7 @@ import { useState } from "react";
 import { safeSession } from "../../utils/safeStorage";
 import "./LeadsTab.css";
 import { formatAdminDate, formatAdminShortDateTime, formatAdminTime } from "./adminFormat";
-import { capturedFrom, requestLabel, shortLink, consent } from "./leadSource";
+import { capturedFrom, requestLabel, shortLink, consent, noContactLabel } from "./leadSource";
 
 type LeadsView = "list" | "hostel" | "language";
 const STATUS_OPTIONS: [string, string][] = [
@@ -500,12 +501,10 @@ export function LeadsTab({
 
               <label className="lead-filter">
                 <span>Website</span>
-                <input
-                  type="search"
-                  className="admin-select"
-                  placeholder="Exact domain"
+                <SitePicker
+                  adminKey={adminKey}
                   value={leadHostelFilters.website || ""}
-                  onChange={(e) => setHostel({ website: e.target.value })}
+                  onChange={(website) => setHostel({ website })}
                 />
               </label>
               <label className="lead-filter">
@@ -553,7 +552,7 @@ export function LeadsTab({
                 >
                   <option value="">Any permission</option>
                   <option value="permitted">Contact permitted</option>
-                  <option value="blocked">Do not contact</option>
+                  <option value="blocked">No permission</option>
                 </select>
               </label>
               {activeFilters > 0 && (
@@ -570,7 +569,6 @@ export function LeadsTab({
           <div className="admin-table-card">
             {leads.length === 0 ? (
               <div className="admin-empty-state">
-                <div className="empty-icon"></div>
                 <h3>No leads found</h3>
                 <p>
                   {leadSearch || activeFilters > 0
@@ -597,7 +595,7 @@ export function LeadsTab({
                           <button className="crm-quiet" onClick={() => setProfile(l)}>
                             {l.name || "Name not given"}
                           </button>
-                          <p>{l.program_interest || "Undeclared"}</p>
+                          <p>{formatProgramInterest(l.program_interest, l.metadata) || "Programme not given"}</p>
                           <small>{requestLabel(l)}</small>
                           <select
                             aria-label="Move student to stage"
@@ -641,7 +639,7 @@ export function LeadsTab({
                               {lead.name || "Name not given"}
                             </button>
                             <span className="lead-sub-date">
-                              {consent(lead) ? "•••• " + lead.phone.slice(-4) : "Do not contact"}
+                              {consent(lead) ? "•••• " + lead.phone.slice(-4) : noContactLabel(lead)}
                             </span>
                             {Array.isArray(lead.metadata?.update_questions) &&
                               lead.metadata.update_questions.length > 0 && (
@@ -654,9 +652,13 @@ export function LeadsTab({
                               )}
                           </td>
                           <td className="col-program" data-label="Programme">
-                            <span className="program-badge">
-                              {formatProgramInterest(lead.program_interest, lead.metadata)}
-                            </span>
+                            {formatProgramInterest(lead.program_interest, lead.metadata) ? (
+                              <span className="program-badge">
+                                {formatProgramInterest(lead.program_interest, lead.metadata)}
+                              </span>
+                            ) : (
+                              <span className="cell-muted">Not given</span>
+                            )}
                             {(lead.score || lead.exam_type) && (
                               <div className="score-cell">
                                 {lead.score && <span className="score-val">{lead.score}</span>}
@@ -675,9 +677,11 @@ export function LeadsTab({
                                   State given {shortDate(lead.state_captured_at)}
                                 </span>
                               )}
-                              <span className={`hostel-pill ${lead.hostel_interested ? "" : "is-no"}`}>
-                                {lead.hostel_interested ? "Hostel interested" : "No hostel interest"}
-                              </span>
+                              {lead.hostel_interested ? (
+                                <span className="hostel-pill">Hostel interested</span>
+                              ) : (
+                                <span className="lead-sub-date">Hostel not mentioned</span>
+                              )}
                               {lead.hostel_interested && lead.hostel_interest_at && (
                                 <span className="lead-sub-date">
                                   Since {shortDate(lead.hostel_interest_at)}
@@ -768,7 +772,7 @@ export function LeadsTab({
                               {lead.conversation_id ? (
                                 <button
                                   type="button"
-                                  className="admin-btn-action-student"
+                                  className="crm-quiet"
                                   title="Open this conversation as the student sees it (new tab)"
                                   onClick={() => onOpenLiveStudentChat(lead.conversation_id!)}
                                 >
@@ -822,9 +826,12 @@ export function LeadsTab({
 /** Where the lead came from (Dec 2026): the page (a link staff can open) and what sent the student there. */
 function CapturedFromCell({ lead }: { lead: ProspectiveLeadItem }) {
   const { page, landing, via } = capturedFrom(lead);
-  if (!page && !via) return <span className="lead-sub-date lead-origin-unknown">Source page not recorded</span>;
+  const site = page ? null : lead.website;
+  if (!page && !via && !site)
+    return <span className="lead-sub-date lead-origin-unknown">Source page not recorded</span>;
   return (
     <div className="lead-origin">
+      {site && <span title={SITE_NOTES[site]}>{site}</span>}
       {page && (
         <a
           href={page.href}
@@ -842,7 +849,7 @@ function CapturedFromCell({ lead }: { lead: ProspectiveLeadItem }) {
           Landed on {shortLink(landing, 32)}
         </span>
       )}
-      {via && <span className="lead-sub-date lead-origin-via">{via}</span>}
+      {via && !(site && via in SITE_NOTES) && <span className="lead-sub-date lead-origin-via">{via}</span>}
     </div>
   );
 }

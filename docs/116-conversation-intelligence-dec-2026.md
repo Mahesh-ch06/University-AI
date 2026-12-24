@@ -10,20 +10,80 @@ Not merged and not deployed. All checks used made-up students, disposable databa
 
 | What a student saw | Root cause | What changed |
 | --- | --- | --- |
-| “CSE” in a scholarship check got “What can I call you?” | The name question counted turns and could replace the open step. | `interaction.py` decides once, after the answer is complete. The name is offered after two real exchanges, never on top of a step, a question, a picker or a contact form, and once per chat. |
+| “CSE” in a scholarship check got “What can I call you?” | The name question counted turns and could replace the open step. | `interaction.py` decides once, after the answer is complete. The name is asked after two real exchanges, never on top of a step, a question, a picker or a contact form. |
 | A biryani or coffee price opened the mobile form | Any question with a price word was treated as a fee question. | Protected amounts are tuition, scholarship, hostel and transport prices from the calculator’s own list. Food prices, stipends and packages are public. |
 | A question about the canteen got a hostel answer and a counsellor card | Place and subject were matched separately, by keyword. | `places.py` finds the place first (canteen, cafeteria, kiosk, mess, delivery, library, reading hall, sports), then what is asked about it. A place that is excluded stays out, and a follow-up keeps the same place. |
 | “How much?”, “On Sundays?”, “yes”, “the canteen, not the hostel” started again or hit a busy reply | Each turn was read alone. The question Buddy had just asked was not stored. | `open_question.py` stores what Buddy last asked. `followups.py` completes a short reply from it. |
 | Leaving an estimate to ask something else lost the estimate | The step was closed by any other topic. | The step is kept silently. “Back to my estimate” in any wording returns to the same step. |
-| “Not now” was followed by the next request | Every form had its own rule. | A refusal gets “No problem.” and no other request on that turn. The name then waits for three more questions, a call offer for five. |
+| “Not now” was followed by the next request | Every form had its own rule. | A refusal gets “No problem.” and no other request on that turn. A call offer then waits for five more questions. |
 | A call was offered with nothing missing, with the fields already open | The offer depended on a phrase in the reply. | An offer needs a stated gap or a request. It shows the exact question first; the fields open only after “Request a call”. One offer gives one receipt, also after a retry or a lost connection. |
 | The fourth “CSE placements” brought hostel and library buttons | Empty button rows were filled from a fixed list. | No filling. At most three suggestions, from the neighbouring subject only. Form and catalogue options are kept in full. |
 | “Why choose SRU?” came with a video, buttons and a name question | The approved answer went through the general reply path. | A protected path shows one approved answer and nothing else, on every route, on retry and on reload. |
 | “Please tap Retry” without a button; different replies for tap, type and history | The page and the server each had their own rules. | “Try again” is the only button under a technical failure, and it sends the same question once. Typed, tapped, quoted and spoken text take the same path. |
 
+## Changes the owner asked for after the first review (23 Dec 2026)
+
+These replace what the specification says for the same point.
+
+| Owner’s decision | Specification cases it changes | What Buddy does now |
+| --- | --- | --- |
+| The gym is beside Block 1; all other sports are beside Block 3. | SCOPE-05, TALK-11 | One place in the data (`verified_facts.json`), both handbooks and the search index. |
+| No call for a small question such as the quality of the biryani. | Call offers in SCOPE and TALK food cases | Food, meals, laundry, gym, sports, library, clubs, events, Wi-Fi and parking bring no call offer. The missing detail is still counted for the staff (Admin, Follow-ups). A student who asks for a call gets one. |
+| The name is compulsory once Buddy asks for it. | NAME-02, NAME-04, NAME-06, TALK-06, UX-01 (“optional name”) | The name field takes the place of the message box, without “Not now”. Details in `docs/113-admissions-conversation.md`. |
+| Quick answers must feel like a conversation, not a notice (“make it interactive”). | “Let a complete answer stand” for small facts about the hostel, sports, clubs, library, campus, placements, rankings and admission steps | A short answer ends with one question about the student and buttons that answer it (`next_question.py`, wording in `next_questions.json` in five languages and scripts). “Yes” takes the first choice, “no” is accepted. Each question comes once per chat, and after two that were passed over the next answer stands alone. Nothing is added after a canteen answer (the specification’s own example), the approved “Why choose SRU?” answers, fees, complaints, safety, health, closings, or beside a form, a call offer or the name question. On trial on the test site (docs/91); not on `main`. |
+| The chat page of pull request 208. | – | Merged into this branch: `docs/117-mobile-chat-layout.md`. |
+
+### Answer corrections of 24 December 2026 (v4.22.0-beta.1)
+
+The owner’s wording, in English, Telugu and Hindi (own script and Roman letters), is in `knowledge_base/standing_answers.json` and `interaction_phrases.json`; `standing.py` decides when it is used. Other languages get the English text through the usual translation step.
+
+| Subject | What Buddy does now | Where |
+| --- | --- | --- |
+| Admissions | Open for 2027–28. No closing date is given. A course the student already named is not asked again. An opening month from the AI is replaced by this answer. The answer stops when `fact.admissions.status` is withdrawn or runs out on 31 October 2027; record a closing date there when one is announced. | `standing.py`, `answer_check.py`, `verified_facts.json` |
+| Online reviews | The concern is taken seriously, no reason is guessed, and one question asks what worries the student. A review about one subject (“the faculty don’t come to class”) is neither defended nor agreed with: Buddy offers what is confirmed about that subject. “Why would they write that?” and “How do I know what is real?” get no guess, only a campus visit and current students. | `standing.py`, `citations.UNSTATED_RULE` |
+| Missing information | What is known comes first. The missing point is named, with the office that can confirm it. The sentence “This information needs confirmation” is only an internal marker and is replaced before a reply leaves. | `counsellor_updates.name_missing`, `standing.office` |
+| Money worries | Scholarships, special concessions and bank loans, then one question. A known course and known marks are used. “87%” or “yes” goes on to the scholarship check. The rule on mobile numbers before an amount is unchanged. | `agent._support_options`, `fee_access.worries_about_cost`, `open_question.about_support` |
+| Bus | No departure, arrival or return time and no fee, in any source or answer. Times written by the AI are removed from bus sentences. The place is asked only when the student asks about the bus. A question about the bus fee no longer asks for a mobile number, because there is no amount to protect. | `standing.py`, `answer_check._without_bus_times`, `verified_facts.json`, handbooks 01, 08 and 09 |
+
+**Passage headings in answers.** The AI sometimes copied a whole heading (“[10. Sports & Recreation Facilities | id: P1ab7]”). Only the bare id was recognised. Every bracket that carries an id, and every numbered heading in brackets, is now removed, also while the answer is still being written. Links stay. `main` has the same fault until this branch is merged.
+
+**Found by asking the real AI 53 questions about these corrections, and fixed**
+
+| Question | Before | Now |
+| --- | --- | --- |
+| “Has the admission process begun?”, “by which month should I apply?”, “eppudu varaku apply cheyyachu?” | The steps of the process, or “the last date varies by course and seats” | The answers above. The old FAQ entry with the varying last date is out of the search index, and `auto_seed` removes it if it comes back. |
+| “Will seats be over soon?” | “Seats fill progressively” | The AI is told never to say how fast seats fill. |
+| “How many buses are there?” | The general bus answer | Says that the number is not confirmed, and who can tell. |
+| “How will I come daily from Hanamkonda?” | The distance | The bus from that town. “How far is it?” still gives the distance. |
+| “How much is it?” right after the bus answer | The whole answer again | Only the point that was asked. |
+| “What is the bank account number for the fee?” | The mobile form | The SRAAP fee portal (University FAQ). No account number or UPI ID is given; the Admissions Office has it. |
+| “Is there a dress code for MBA?” | A description of the MBA | The dress code. A course is described only when the question is whether it exists. |
+| “We can’t pay this much”, then “B.Tech CSE” | The course menu | Goes on with the support: the marks. |
+| “I want AI & ML, but my parents are worried about money” | Only “Which programme?” | The support options first, then that question. |
+| “Is there a swimming pool? And what does it cost?” right after a bus answer | The bus answer | Not read as a bus question: only a question made of ride words is one. |
+| “Is there a bus from Khammam?” | “For any other town, service is unconfirmed” | The confirmed towns, then “I don’t have a confirmed bus from **Khammam** yet” and who can tell. The town is not asked for again. |
+| “They open only in May, is that true?” after the admissions answer | The same answer again | A shorter line: open right now, no need to wait. |
+| A bus answer | Followed by “What do you like doing after classes?” | Stands on its own. |
+| A list whose last item had no confirmed detail | Ended in an empty bullet | The bullet goes with it. |
+| The closing date, asked in Hindi | The answer and a call offer | The answer alone, as in English and Telugu. |
+| “Too costly for me”, “budget is a problem”, “people say it is a scam”, “is it late to apply” | Not understood as a worry, a review or the admissions status | The answers above. |
+
+**Found by reading 144 more real answers after that, and fixed**
+
+| Question | Before | Now |
+| --- | --- | --- |
+| “elgibility for agri”, or eligibility, placements and applying in one message | The true minimum was taken out, because the AI named a page with other figures as its source. The rest began with “Meeting this minimum” | The admission rule in the code also backs up a sentence about eligibility. A wrong minimum is still taken out. |
+| An answer with a source mark after the full stop | The mark counted for the next sentence, so the wrong one could be taken out | It belongs to the sentence before it. |
+| A sentence that pointed at one that was taken out (“the email address above”) | Stayed on its own | Goes with it, also across a line break. |
+| “What do I do this week?” | A list that began at 2 after a fee line was taken out | Counts from 1. |
+| “delete my data” | Half an answer | Says where to write, in five languages. |
+| “What if I use the bus for only one semester?” | The general bus answer | Answered from the university’s own rule for a part of the year. |
+
+Tests: `backend/tests/test_owner_corrections_dec2026.py`.
+
 `why_sru_drafts.json` is byte for byte the approved file (SHA-256 `062711b07033f105f1471b5da9b52812090393301224d089eebc13798f33917f`). `why_sru_approved.json` holds the checksums of the six answers; a damaged file is refused by a test and never shown.
 
-`FEE_CONTACT_POLICY` stays `strict`. The three AI time limits, the model order and the keys are unchanged. The system prompt is version `2026-12-23.2`.
+`FEE_CONTACT_POLICY` stays `strict`. The three AI time limits, the model order and the keys are unchanged. The system prompt is version `2026-12-23.3`.
 
 ## Where to look in the code
 
@@ -44,9 +104,9 @@ No new library, service or paid resource.
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Backend | `python -m pytest -q` in `backend` | 5,384 passed, 0 failed, 2 skipped (one handbook copy; `bs4` not installed here) |
-| Browser, server replaced by a fake | `npm run test:e2e` in `frontend` | 199 passed |
-| Browser with the real server, PostgreSQL and Redis, stand-in AI | `npm run test:release` | 22 passed |
+| Backend | `python -m pytest -q` in `backend` | 5,589 passed, 0 failed, 2 skipped (one handbook copy; one needs `bs4`, which the app does not use). With `CRM_TEST_DATABASE_URL` set, as in CI |
+| Browser, server replaced by a fake | `npm run test:e2e` in `frontend` | 220 passed |
+| Browser with the real server, PostgreSQL and Redis, stand-in AI | `npm run test:release` | 37 passed: 22 student journeys, 13 on source tracking, 2 on the chat button’s keyboard |
 | Page replay of 102 case conversations, 310 turns, 390 px wide | one-off script, not in the repository | No page error, no sideways scroll, no two forms at once, one reply per turn, no amount before a number is saved. Three conversations show a menu with four or six choices, which is intended. |
 | Frontend unit checks, types, lint, build | `npm test`, `npx tsc -b`, `npm run lint`, `npm run build` | Clean |
 
@@ -125,9 +185,9 @@ These tests described the old behaviour. None was removed or skipped.
 | NAME-01 | P1 | Hi / Where is SRU located? | `test_conversation_journeys` NAME 01 a greeting is not an exchange | server, page replay | – | Pass |
 | NAME-02 | P1 | Where is SRU located? / How big is the campus? / What clubs are available? | `test_conversation_journeys` TALK 06 NAME 02 the name is asked once and under an answer | server, page replay | – | Pass |
 | NAME-03 | P1 | Tap Explore Programmes / Tap Undergraduate / Choose B.Tech CSE | `test_conversation_journeys` NAME 03 real selections count and the branch stays | server, page replay | – | Pass |
-| NAME-04 | P0 | Tap Calculate My Scholarship / Choose B.Tech CSE / Skip the optional name if shown | `test_conversation_journeys` NAME 04 a skipped name leaves the board question | server, page replay | – | Pass |
+| NAME-04 | P0 | Tap Calculate My Scholarship / Choose B.Tech CSE / Skip the optional name if shown | `test_conversation_journeys` NAME 04 the name never replaces the board question | server, page replay | – | Pass |
 | NAME-05 | P1 | Save the name Ananya / Ask about the course / Ask a short factual question | `test_conversation_journeys` NAME 05 a saved name is used once not in every reply | server, page replay | live sample | Pass |
-| NAME-06 | P0 | Tap Not now on the name invitation / Ask three questions / Reload | `test_conversation_journeys` NAME 06 a refused name is not asked again even after a reload | server, page replay | – | Pass |
+| NAME-06 | P0 | Tap Not now on the name invitation / Ask three questions / Reload | `test_conversation_journeys` NAME 06 nothing else is answered until the name is there | server, page replay | – | Pass |
 | NAME-07 | P0 | What is the average package? / How much is the fee for CSE? / Tap Not now on mobile form | `test_conversation_journeys` NAME 07 no personal question on the turn that refuses the number | server, page replay | – | Pass |
 | NAME-08 | P1 | Repeat the same question / Double tap the same button / Retry after an interrupted send | `test_conversation_journeys` NAME 08 repeats and retries do not count | server, page replay | stand-in only | Pass |
 | NAME-09 | P1 | Where is SRU? / How big is the campus? / What is the highest package? | `test_conversation_journeys` NAME 09 a known name is never asked for | server, page replay | – | Pass |
@@ -227,6 +287,57 @@ A difference of about 10 ms between runs is noise. Call offers rise because many
 
 Read in those answers: “Say the first part more simply” drifted to an accreditation answer. This was fixed and then answered correctly. “I am in second year and have only first-year marks” was read as a university student. This now starts a provisional estimate without the AI. A laundry answer was right and added facts nobody asked for. That comes from the smaller model and is not fixed. The laptop and Telugu questions were not repeated live after the fixes.
 
+### 517 student questions with the real model (23 Dec 2026)
+
+`evals/student_questions.py` ran on GitHub in four parts with the testing key, against the version before the fixes below. All 517 questions got an answer: 369 from Gemini (half within about 2 s, 95% within about 4.5 s), the other 148 without it. Every answer was read. No answer was empty, no page error or internal text was shown, and the gym and the sports were placed correctly. The one flag of the automatic check (“sports place”) was a false alarm and that check is corrected.
+
+Faults found by reading, with what Buddy does now (`tests/test_answer_faults.py`):
+
+| Fault in the real answers | Now |
+| --- | --- |
+| A correct answer ended with “SR University hasn’t confirmed …” or lost its layout, because one sentence of it could not be matched to its source (about 30 answers) | Only the unsupported sentence goes. The gap is named only when the student asked about it. |
+| A bare “How much?” or “per year or semester?” lost its subject, or a year or a score was taken for a price | It keeps the subject of the last question. Numbers with their own meaning are left alone. |
+| A wrong total from the model became “hasn’t confirmed that amount” although the fee was calculated in the same turn | The calculator’s own figure takes its place. |
+| “Is there a weekend MBA?” got “Yes, SRU offers MBA” | The listed programme, and that the weekend, online or part-time form isn’t confirmed. |
+| “From Hanamkonda?” after a bus question got the distance | The bus for that town. A town that is not on the listed routes is said to be unconfirmed. |
+| “Which biryani?” got “Yes. …” | “It’s Hyderabadi chicken dum biryani.” |
+| “I’ll use None%” after marks given without a board | The marks as given. |
+| “…”, “ok” after “What else would you like to know?” brought facts nobody asked for | One short line. |
+| “You already said that” got “Sorry, I missed your point” | Buddy owns the repetition. |
+| “Do you share my number?” got a promise about third parties that no source makes | Who can see the number, and where to have it removed. |
+| A worry about cost got the mobile number form | The kinds of support, without amounts. |
+| “Is SRU number one in India?” opened with what SRU is not | The verified ranks first, then plainly that it is not first overall. |
+| Telugu in English letters taken for Tamil or English | More everyday words, and words with case endings. |
+| Rules that no source states (an entrance exam, a pet ban) described from how colleges usually work | The model is told, beside the passages of each question, to call such a thing unconfirmed. This is an instruction and not a guarantee. |
+
+### The same faults asked again (24 Dec 2026)
+
+144 of the questions were asked again on the corrected version: all answered, 101 by Gemini (half within 2.0 s, 95% within 4.2 s). The faults above were gone. Reading the answers showed further ones, corrected after that run:
+
+| Fault in the real answers | Now |
+| --- | --- |
+| After the name was given, “How much?” about the canteen biryani got the mobile number form | The turn that only gives a name does not end the subject. |
+| “How is the scholarship decided?” asked for a mobile number | What it is decided on, without amounts. Amounts still need the number. |
+| A long introduction with marks and a worry about cost got the mobile number form | The model answers the whole message. Amounts stay locked. |
+| “Does it come to Kazipet station?” after a bus question was not read as a bus question | The bus for that town. |
+| A numbered list lost a step and counted 1, 2, 4; an empty note stayed behind | The list counts on and the empty note goes. |
+| “This information needs confirmation” did not say which information | The missing detail is named. Under a complete answer to one question it is left out. |
+| “What is IEP?” and “Are internships compulsory?” after placement questions were answered from the placement page | The question itself is searched too. |
+| The months of a semester given as the date admissions open; guesses about why online reviews are bad | The model is told not to. It still did both in the next run, so the answer is now also checked: a month for admissions stays only when a source gives it, and a guess about reviews is replaced by “I haven’t read those reviews, so I can’t say what is behind them.” |
+
+The same 144 questions were asked again on 24 December 2026 (GitHub run 51495960804): 144 answers, 98 of them by Gemini, half within 2.1 s and 95% within 5.2 s. Reading every answer found these faults:
+
+| Fault | Now |
+| --- | --- |
+| “When do admissions start?” → “This information needs confirmation” without saying which | “SR University hasn’t confirmed when admissions start.” The same for questions with where, which, what and how many. |
+| The same line under an answer to a statement (“He also wrote EAMCET”) | Left out: nothing was asked. |
+| “Can I get any help with money?” → “Which programme should I check?” | Answered with the scholarship and loan choices. |
+| The bus answer spoke of “the transport section” of Buddy’s own notes | It says that SR University gives two times, 5:00 PM and 5:40 PM, and that the transport office confirms it. |
+
+### The chat button and the keyboard (23 Dec 2026)
+
+Found while the source-tracking journeys ran on a busy computer. The button gave the chat the keyboard 50 ms after the press, while the chat was still loading. In 9 of 96 openings the student then saw the cursor in the box and the letters went to the website behind. The button now waits until the chat reports that it is ready, and it leaves the keyboard alone when the student is typing elsewhere on the page. Same 96 openings afterwards: 0 lost. `frontend/e2e/release/widget-keyboard.spec.ts` fails on the old button.
+
 ## Before and after
 
 Replies recorded from the server of each version. In these examples the AI is down, which shows most clearly what each version can do by itself.
@@ -236,8 +347,8 @@ Replies recorded from the server of each version. In these examples the AI is do
 | Calculate my scholarship → CSE | “Before we check your academic details, how should I address you?” with a name form | “Which education board did you study under?” with the boards |
 | (in an estimate) Before that, do they serve non-veg in the canteen? | “I’m a little busy right now…” and four fee buttons | “Yes. The SRU canteen serves non-veg food, including Hyderabadi chicken dum biryani.” |
 | Okay, back to my estimate. | “I’m a little busy right now…” | “Back to your B.Tech CSE estimate.” and the step that was open |
-| What is the price of biryani at the canteen? | “Please enter your 10-digit mobile number…” | “SR University hasn’t confirmed the current price of biryani at the canteen.” and an optional call |
-| Not now → Tell me about campus sports → I only want badminton facilities. | Busy reply and fee buttons | “The badminton court is beside the SRiX Block.” |
+| What is the price of biryani at the canteen? | “Please enter your 10-digit mobile number…” | “SR University hasn’t confirmed the current price of biryani at the canteen.” with no call offer |
+| Not now → Tell me about campus sports → I only want badminton facilities. | Busy reply and fee buttons | “The badminton court is beside Block 3.” |
 | I completed Telangana Intermediate MPC with 925/1000… | Mobile form at once | “I’ve got your MPC score as 925 out of 1,000. Which admission route…?” |
 | Why should I choose SR University? | Approved answer plus a video card | The approved answer alone |
 
@@ -258,7 +369,7 @@ Replies recorded from the server of each version. In these examples the AI is do
 1. When the AI is unavailable, the current rule (since v4.17.0) is an honest “Try again” and never a keyword answer. The specification also asks for a “scoped verified answer if possible”. Buddy now does that for the subjects it can answer without the AI. Should more subjects be added?
 2. Is the free Gemini quota enough for a public demonstration, and should the smaller model be tried first?
 3. The approved drafts say 8,900+ publications; other records say 9,300+. Which is right? The drafts were not touched.
-4. Canteen opening hours, prices, full menu and days; hostel laundry cost; whether a laptop is required; the exact place of the gym.
+4. Canteen opening hours, prices, full menu and days; hostel laundry cost; whether a laptop is required.
 5. Who approves reviewed answers, and how quickly will staff call back? Buddy promises no time.
 
 ## Rollout
@@ -273,7 +384,7 @@ Merging to `main` deploys the server and runs the migration, so it needs the own
 
 ## Rollback
 
-Redeploy the previous version in Render, or revert the merge. **Leave the migration in place:** the previous version works with it, and removing it would delete the staff history and reviewed answers. No setting, key or student record has to be changed back.
+Versions, steps and what was checked: `docs/91-several-instances-and-capacity-dec-2026.md`, “Rollback of the live site”. **Leave the migrations in place:** the previous versions work with them, and removing them would delete the staff history and reviewed answers. No setting, key, commit or student record has to be changed back.
 
 ## Also in this branch
 

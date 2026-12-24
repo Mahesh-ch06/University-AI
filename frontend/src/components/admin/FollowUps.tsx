@@ -86,13 +86,13 @@ function RequestRow({ task, now, save, busy, topics, me, expanded, onAnswer }: {
       {task.context && <div><dt>Asked after</dt><dd dir="auto">{task.context}</dd></div>}
       {task.detail && <div><dt>Not confirmed</dt><dd dir="auto">{task.detail}</dd></div>}
     </dl>}
-    <div className="fu-line"><strong>{task.name}</strong>
+    <div className="fu-line"><strong>{task.name || "Name not given"}</strong>
       {task.resolved_at ? "Ending in " + task.phone.slice(-4) : <a href={"tel:" + task.phone}>{task.phone}</a>}
       {task.language && <span>{language(task.language)}</span>}
       {task.owner && <small>Assigned to {task.owner}</small>}
     </div>
     {!task.resolved_at && <fieldset disabled={busy}>
-      <form className="fu-line" onSubmit={submit({ action: "assign", owner: owner.trim() })}>
+      <form className="fu-line fu-assign" onSubmit={submit({ action: "assign", owner: owner.trim() })}>
         <input aria-label="Counsellor name" placeholder="Counsellor name" list="fu-staff" maxLength={64}
           required value={owner} onChange={e => setOwner(e.target.value)} />
         <button disabled={!/\p{L}/u.test(owner) || owner.trim() === task.owner}>{task.owner ? "Reassign" : "Assign"}</button>
@@ -203,17 +203,18 @@ export default function FollowUps({ adminKey, initialToday=false, actor }: { adm
   const filtered = Boolean(owner || topic || min_days !== "0");
   return <section className="fu" aria-label="Counsellor follow-ups">
     <div className="fu-line"><h2>Callback queue</h2>
-      <button disabled={busy} onClick={() => setRevision(n => n + 1)}>Refresh queue</button>
-      <label className="fu-me">Your name
-        <input ref={nameRef} maxLength={64} autoComplete="name" value={me}
-          onChange={e => { setMe(e.target.value); safeLocal.setItem(savedName, e.target.value.trim()); }} /></label>
+      {data && <small>Updated {date.format(new Date(data.as_of))} IST</small>}
+      <button disabled={busy} onClick={() => setRevision(n => n + 1)}>Refresh queue</button></div>
+    <div className="fu-line fu-top">
       <div className="crm-segment">
         <button aria-pressed={today} onClick={()=>{if(!today){setToday(true);filter({ min_days:"0" })}}}>Today · IST</button>
         <button aria-pressed={!today} onClick={()=>{if(today){setToday(false);filter({})}}}>All dates</button>
       </div>
       {actor && actor!=="Staff" && actor!=="Shared admin" &&
         <button disabled={busy} onClick={()=>filter({status:"open",owner:actor})}>Mine</button>}
-      {data && <small>Updated {date.format(new Date(data.as_of))} IST</small>}
+      <label className="fu-me">Your name
+        <input ref={nameRef} maxLength={64} autoComplete="name" value={me}
+          onChange={e => { setMe(e.target.value); safeLocal.setItem(savedName, e.target.value.trim()); }} /></label>
     </div>
     <div role="status" className="fu-notice">{notice}</div>
     {failed && <p role="alert" className="fu-alert">Couldn’t load the latest requests. {data ? "This list may be out of date. " : ""}
@@ -238,7 +239,7 @@ export default function FollowUps({ adminKey, initialToday=false, actor }: { adm
             {Object.entries(ages).map(([v, text]) => <option key={v} value={v}>{text}</option>)}
           </select>
           {filtered && <button onClick={() => filter({ owner: "", topic: "", min_days: "0" })}>Clear filters</button>}
-          {data && <small>{data.total} · Oldest first</small>}
+          {data && <small>{data.total} {data.total === 1 ? "question" : "questions"} · oldest first</small>}
         </div>
         <datalist id="fu-staff">{data?.owners.map(o => <option key={o}>{o}</option>)}</datalist>
         {!data && !failed && <p>Loading requests…</p>}
@@ -252,13 +253,13 @@ export default function FollowUps({ adminKey, initialToday=false, actor }: { adm
         </div>}
       </div>
       {data && <aside><h3>Unanswered topics</h3><p>Last 30 days, all counsellors</p>
-        <table><thead><tr><th>Topic</th><th>Asked</th><th>Offers</th><th>Requests</th><th>Reached</th></tr></thead>
+        {!data.topics.length ? <p>No unanswered questions in the last 30 days.</p> : <><table><thead><tr><th>Topic</th><th>Asked</th><th>Offers</th><th>Requests</th><th>Reached</th></tr></thead>
           <tbody>{data.topics.map(t => <tr key={t.topic}><td>{t.topic}</td><td>{t.gaps ?? "–"}</td><td>{t.offers}</td>
             <td>{t.requests}</td><td>{t.reached ?? "–"}</td></tr>)}</tbody>
         </table>
         <p><strong>Asked</strong> counts questions without a confirmed answer. No student details are kept with it.
           <strong> Offers</strong> are the call offers students saw. <strong>Requests</strong> were confirmed by the student.
-          <strong> Reached</strong> is recorded by a counsellor. Plain “call me” requests are not counted here.</p>
+          <strong> Reached</strong> is recorded by a counsellor. Plain “call me” requests are not counted here.</p></>}
       </aside>}
     </div>
     <ReviewedAnswers adminKey={adminKey} topics={data?.topic_names || []} task={answerFor}

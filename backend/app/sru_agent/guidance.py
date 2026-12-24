@@ -121,7 +121,9 @@ def concern(query: str) -> Concern | None:
     if has(r"refund|withdrawal|cancell?ation"):
         return Concern("the refund that would apply", "the withdrawal date, refundable items and processing timeline in the written fee policy")
     if has(r"pickup|bus stop|route|shuttle"):
-        return Concern("the route for that stop", "the nearest pickup point, direction and current timetable with transport staff")
+        return Concern("the route for that stop", "the boarding point and schedule with the transport department (transport@sru.edu.in) at the time of joining")
+    if has(r"\bbus(?:es)?\b|transport") and has(r"when|time|timings?|schedule|start|leave|reach|return"):
+        return Concern("the bus schedule", "it with the transport department (transport@sru.edu.in) at the time of joining")
     if has(r"placement|recruiter|salary|package|median"):
         return Concern("that placement figure", "the graduating year, branch and number of eligible students behind the figure")
     if has(r"library") and has(r"access|hours|open|weekend|saturday|sunday|timing|eppudu"):
@@ -222,24 +224,70 @@ def missing_parts(asks: list[str], answer: str) -> list[int]:
     return missing if len(missing) < len(asks) else []
 
 
+# What a removed sentence was about. Its gap is named only when the question was about the same thing: a wrong year in a
+# paragraph on ECE is dropped quietly, a wrong closing time under "When does the library close?" is not.
+_ASKED = {
+    "scholarship": r"scholar\s*ship|concession|waiver|merit (?:band|slab)",
+    "deadline": r"deadline|last da(?:y|te)|clos(?:e|es|ed|ing) (?:on|date)|when .{0,30}(?:start|begin|open|clos|end)|apply (?:by|before)",
+    "hours": r"timings?|hours|(?:open|clos)\w*|what time|\b(?:sun|mon|tues|wednes|thurs|fri|satur)day|weekend|\d\s*(?:am|pm)\b",
+    "money": r"₹|\brs\.?\s?\d|\binr\b|\bfees?\b|\bcosts?\b|\bprices?\b|\bcharges?\b|how much|\bpay(?:ment)?\b|deposit",
+    "pay": r"\blpa\b|package|salar|placement|recruit|stipend",
+    "count": r"how many|number of|percentage of|\brate\b|intake|strength",
+    "marks": r"cgpa|\bmarks?\b|\brank|percentile|cut-?\s?off|eligib|qualif",
+    "permission": r"allow|permit|can (?:i|we|my|they|you|he|she)\b|prohibit|banned",
+    "place": r"\bwhere\b|locat|how far|distance|\bkm\b",
+}
+
+
+def _asked_about(query: str, claims: str) -> set[str]:
+    return {kind for kind, words in _ASKED.items() if re.search(words, query, re.I) and re.search(words, claims, re.I)}
+
+
+def _placement_record() -> str:
+    """One line with the published highest packages, year by year, or nothing."""
+    from . import placements
+    years = (placements.highlights("years") or {}).get("years") or []
+    if not years:
+        return ""
+    return "SRU’s reported highest packages, internships included: " + ", ".join(
+        f"**{row['package']}** ({row['company']}, {row['year']})" for row in years) + "."
+
+
 def conflict_reply(query: str, cite: dict, passages: str, *, repeated=False, english=True) -> str:
-    """Keep only supported sentences. Give one concrete way to resolve the missing piece."""
-    kept = " ".join(cite.get("supported_claims") or [])
+    """The reply without its wrong sentences. The missing piece is named only when the student asked about it."""
+    from .fee_access import says_something
+    kept = cite["kept"] if "kept" in cite else " ".join(cite.get("supported_claims") or [])
     if kept and not english:
         return kept                      # the unsupported sentence is gone; an English note does not belong under it
     issue = " ".join(row[0] for row in cite.get("contradicted") or [])
+    asked = _asked_about(query, issue)
+    if not says_something(kept):
+        kept = ""
+    elif not asked:
+        return kept
     if re.search(r"\blibrary\b", issue, re.I) and re.search(r"open|clos|hours?|sunday|weekend", issue, re.I):
         gap = ("I can’t confirm the library hours for that visit. Check the day’s closing time with the "
                "library desk before you travel.")
-    elif re.search(r"scholarship|merit (?:band|slab)", issue, re.I):
-        gap = ("I can’t confirm that scholarship rate. The board, final marks and programme determine "
-               "which merit band applies. I can check those against the fee card.")
-    elif re.search(r"date|deadline|last day|close[sd]? on", issue, re.I):
+    elif "scholarship" in asked:
+        # The fee card has every band, so nothing is unconfirmed: the marks decide which one applies.
+        gap = "Your board, final marks and programme decide the merit band. Tell me your marks and I’ll check it on the fee card."
+    elif asked == {"pay"} and kept and (record := _placement_record()):
+        gap = record                     # a wrong package is replaced by the ones SRU has published
+    elif "deadline" in asked and (closing := _application_deadline(query)):
+        gap = closing
+    elif "deadline" in asked:
         gap = ("I can’t confirm the deadline. Check the dated notice for your programme and intake before "
                "planning around it.")
     else:
         gap = helpful_gap(query, passages or "", repeated=repeated)
     return "\n\n".join(filter(None, (kept, gap)))
+
+
+def _application_deadline(query: str) -> str | None:
+    """"When do admissions close?" in the university's own words; None for any other deadline."""
+    from . import standing
+    line = standing.closing_line() if standing.asks_admissions(query) == "closing" else None
+    return line[0] if line else None
 
 
 def helpful_gap(query: str, passages: str, *, repeated: bool = False) -> str:
@@ -250,16 +298,19 @@ def helpful_gap(query: str, passages: str, *, repeated: bool = False) -> str:
             return ("I still can't verify that detail. Are you checking whether you can take part, "
                     "what it costs, or when you need to decide?")
         if re.search(r"\b(?:eligible|can (?:my|a|i|we|they|she|he)|allow\w*|permission)\b", query, re.I):
-            return ("I can't confirm whether that's allowed. The useful distinction is whether the rule "
-                    "covers your programme and batch, and whether you need prior approval.")
+            return ("I can't confirm whether that's allowed. Please ask the university office before you plan "
+                    "around it.")
         if re.search(r"\b(?:cost|price|fee|charge|payment|deposit)\w*\b", query, re.I):
             return ("I can't verify the amount. Before paying, ask for an itemised quote that separates "
                     "one-time charges from recurring costs and lists what is refundable.")
         if re.search(r"\b(?:where|directions?|location|nearest)\b", query, re.I):
             return ("I can't confirm the exact location. Ask campus reception for the building name, "
                     "nearest gate and a landmark before you travel.")
-        return ("I can't confirm that detail. If you're using it to choose a programme, "
-                "check the current written rule for your intake and whether any exceptions apply.")
+        gap = "I can't confirm that detail."
+        if re.search(r"\b(?:rules?|polic(?:y|ies)|regulations?|programmes?|programs?|courses?|branch|intake)\b", query, re.I):
+            gap += (" If you're using it to choose a programme, check the current written rule for your intake "
+                    "and whether any exceptions apply.")
+        return gap
 
     def source_text(prefix):
         return " ".join(block for block in re.split(r"\n\n(?=\[)", passages.casefold())

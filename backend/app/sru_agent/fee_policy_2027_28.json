@@ -684,7 +684,7 @@
       "kind": "yearly",
       "semester": 1,
       "optional": true,
-      "note": "Optional; amount will be confirmed at admission based on your route."
+      "note": "Optional; the transport department confirms the amount at the time of joining."
     },
     "hostel_registration_fee": {
       "label": "Hostel registration fee",
@@ -854,7 +854,7 @@
     "The fee card lists no application form fee and no Ph.D. fee; the Admissions Office confirms them."
   ],
   "jee_gap_note": "The fee card lists 90–94.5 percentile for 30% and 95+ for 40%; a JEE percentile between 94.5 and 95 is not covered, so no scholarship is applied for it and the Admissions Office confirms.",
-  "transport_note": "The university bus fee will be confirmed at the time of admission based on your route.",
+  "transport_note": "The university bus fee will be confirmed at the time of joining.",
   "rankings_source": "Rankings and accreditations as printed on the official 2027-28 fee card.",
   "rankings": [
     {

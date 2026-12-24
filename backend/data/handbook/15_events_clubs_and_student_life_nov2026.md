@@ -31,7 +31,7 @@ YouTube channel. Approved by the SR University admissions team on 24 November 20
   Chain, International Student Affairs Networking.
 
 ## Sports and fitness
-* The facilities include a wide range of indoor and outdoor sports such as Cricket, Football, Basketball, Volleyball, Tennis, Badminton, Kho-Kho, Kabaddi, Throwball, Table Tennis, Chess and Carrom. The sports area is beside Block 3 (SRU update, 22 Dec 2026).
+* The facilities include a wide range of indoor and outdoor sports such as Cricket, Football, Basketball, Volleyball, Tennis, Badminton, Kho-Kho, Kabaddi, Throwball, Table Tennis, Chess and Carrom. The sports area, with all of these and the running track, is beside Block 3. The gym is beside Block 1 (SRU update, 23 Dec 2026).
 * Olympic-standard gym and fitness centres; annual inter-university tournaments.
 
 ## Student support and wellness

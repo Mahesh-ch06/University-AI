@@ -8,7 +8,8 @@ bottom. It replaces the mock university landing page (top ribbon, navigation bar
 floating "Ask SRU Buddy" bar and pop-up panel.
 
 **The embeddable widget is unchanged.** `public/widget.js` still opens `/?mode=widget`, which renders exactly the same
-widget as before on sru.edu.in and other sites. The staff console (secret admin slug) is also unchanged.
+widget as before on sru.edu.in and other sites. The staff console (secret admin slug) is also unchanged; since
+24 Dec 2026 it has its own address, https://crm.srubuddy.in (docs/118).
 
 ## Layout
 

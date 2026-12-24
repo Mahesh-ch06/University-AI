@@ -422,7 +422,7 @@ SR University follows a comprehensive Credit-Based Semester System (CBSS) govern
 #### 📈 Percentage Conversion & Progression
 • **Percentage Formula**: $\\text{Percentage of Marks} = 10 \\times \\text{CGPA}$
 • **Attendance Requirement**: Minimum **75% aggregate** in each course (condonation board waiver up to 10–25% for verified medical emergencies).
-• **Progression Criteria**: To promote to 2nd year: CGPA $\\ge 3.50$ (or 40% of 1st-year credits); to 3rd & 4th year: CGPA $\\ge 4.00$ (or 50% credits)."""
+• **Progression Criteria**: To promote to 2nd year: CGPA of at least 3.50 (or 40% of 1st-year credits); to 3rd & 4th year: CGPA of at least 4.00 (or 50% credits)."""
 
 _ACADEMIC_EVALUATION_CHIPS = ["Attendance & Condonation Rules", "Honours & Minor Degrees", "B.Tech CSE Fees", "Placement Records"]
 

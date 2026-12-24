@@ -65,6 +65,16 @@ def test_the_other_process_shares_the_settings_but_not_the_memory_or_the_databas
     assert "TESTING_COMMIT" not in env             # it must not start a third version
 
 
+def test_with_email_sign_in_the_old_shared_key_opens_nothing_in_the_other_process(monkeypatch):
+    monkeypatch.setenv("ADMIN_API_KEY", "old-shared-key")
+    monkeypatch.setenv("CRM_STAFF", '{"named": "old-key"}')
+    assert tv._environment(9999)["ADMIN_API_KEY"] == "old-shared-key"
+    monkeypatch.setattr(tv.settings, "CRM_EMAIL_AUTH", True)
+    env = tv._environment(9999)
+    assert len(env["ADMIN_API_KEY"]) > 40 and env["ADMIN_API_KEY"] != "old-shared-key"
+    assert env["CRM_STAFF"] == ""
+
+
 def test_only_the_backend_is_unpacked_and_nothing_lands_outside(tmp_path):
     folder = tv.unpack(_archive(**{
         "repo-aaa/backend/requirements.txt": "x==1", "repo-aaa/prompts/p.md": "p", "repo-aaa/docs/d.md": "d",

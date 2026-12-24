@@ -98,6 +98,7 @@ class AdminConversationDetailResponse(BaseModel):
     updated_at: datetime
     messages: list[AdminMessageDetail]
     student: AdminStudentSummary | None = None
+    website: str | None = None
 
 
 class PromoteExemplarRequest(BaseModel):

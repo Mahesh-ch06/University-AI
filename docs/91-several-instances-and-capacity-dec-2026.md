@@ -75,12 +75,60 @@ deploys off) was created on 22 Dec 2026 to time the same trips from Europe: `SEL
 0.24 s, Redis `PING` median 127 ms. It is suspended and serves no traffic. Moving there is a separate decision: the
 frontend's backend address would change, and Redis would be further away.
 
+## Rollback of the live site (plan of 23 Dec 2026)
+
+Owner's rule: when the owner says “rollback”, the live site goes back at once and no work is lost.
+
+**Versions to go back to.** Both parts go back together, because the page and the server belong to one version.
+
+| Point | Backend `University-AI` | Site `srubuddy` |
+|---|---|---|
+| **A: live before pull request 209** (24 Dec; with staff accounts and emails, pull request 212) | `dep-dcmbhq142hec73e21t2g` (`9830d1d`) | `dep-dcmbaqk9v7es7383h9dg` (`9830d1d`) |
+| A1: live before pull request 212 (24 Dec, morning; same chat as A0, plus the address for trying a version) | `dep-dcm8elbl550s73c00r9g` (`5c591a2`) | `dep-dcm8elbl550s73c00rqg` (`5c591a2`) |
+| A0: live before pull request 211 (23 Dec, evening) | `dep-dclvnv142hec739hoq90` (`58d7c8a`) | `dep-dclvnv142hec739hoq60` (`58d7c8a`) |
+| B: live before pull requests 208 and 210 (23 Dec, morning) | `dep-dclbr2t9el5s73etsro0` (`d962f3e`) | `dep-dcln79ff3r2c73cbsdrg` (`ce68f9f`) |
+
+**Staff sign-in after a rollback.** A keeps the email sign-in and the staff accounts. A1, A0 and B were built before it:
+they show the old sign-in page and accept the shared `ADMIN_API_KEY` again, so that key must stay long and random. None
+of the four versions opens the dashboard at crm.srubuddy.in; use the old link on srubuddy.in until the site goes forward.
+If `CRM_LOGIN_URL` already names crm.srubuddy.in, its part after `#` still opens the dashboard there.
+
+**Steps**
+
+1. Switch off automatic deploys on both services. Otherwise the next push to `main` publishes the new version again.
+2. Roll both services back to the same point: Render, the service, Deploys, the version above, **Rollback**; or
+   `POST /v1/services/{service}/rollback` with `{"deployId": "…"}`. If Render no longer keeps that build, deploy its
+   commit instead: `POST /v1/services/{service}/deploys` with `{"commitId": "…"}`.
+3. Check `/live`, the page, and one harmless question such as the mess timings.
+
+**What a rollback does not touch**
+
+- Student chats, leads and call requests. The database stays as it is, and **no migration is undone**.
+- The code. Nothing is reverted, deleted or force-pushed: `main` and `feat/conversation-intelligence` keep every commit,
+  and `srubuddy.in/testing=1` (docs/119) can still show the new version, so work goes on there.
+- Keys and settings.
+
+**Forward again:** switch automatic deploys back on and deploy the latest `main`.
+
+**Checked on 23 Dec 2026.** Versions A0 and B were each started on a database that the new version had already migrated
+and used. Both started, answered and kept the saved chats; the new version then ran on the same database again. A has
+the same migrations as pull request 209. The older versions do not know the newest ones: they log one warning (“alembic
+upgrade at startup did not run”) and carry on.
+
+The steps were rehearsed on the test backend the same day: back in 66 seconds, forward in 49, and `/live` answered every
+check in between. Automatic deploys were switched off first (step 1) and on again afterwards.
+
+## Test site (created 23 Dec, deleted 24 Dec 2026)
+
+The separate test site, backend and database (`srubuddy-test`, `srubuddy-test-api`, `srubuddy-test-db`) were deleted at the
+owner's request. A version is now tried on the live address itself, at `srubuddy.in/testing=1`, with nothing extra to run or
+pay for: see `docs/119-testing-version.md`.
+
 ## Staging (created and deleted 12 Dec 2026)
 
 A staging backend (`University-AI-staging`) and site (`srubuddy-staging`) were created, then **deleted** the same day
 at the owner's request. Staging needs its own database, Redis and Gemini key; the keys added to it were copies of
-production's, so it was never started. Production is the only environment. To test a risky change before release,
-create a staging copy again with separate keys (see git history of this page for the settings used).
+production's, so it was never started. `srubuddy.in/testing=1` (docs/119) replaces it.
 
 ## What was unsafe with several instances, and the fix
 
@@ -145,6 +193,54 @@ Known limits (not changed here):
   remembers, so with several instances it is not offered (`test_memory_fallback_keeps_the_real_conversation_id`
   checks the one-process behaviour).
 - Two tests check one-process speed behaviour (background saves) and fail by design with `AGENT_LOCAL_CACHE=false`.
+
+## Several visitors at the same moment (24 Dec 2026)
+
+**What was wrong.** One visitor got an answer in 1.7 s on the live site. Four visitors who opened it at the same moment
+waited 8.0 to 12.7 s. The server is in Singapore, the database in London, and there are three connections for everyone
+(see above). Every question to the database takes about 0.2 s, and one visit with one question took a connection twelve
+times:
+
+- each use first tested the connection, which is three more trips;
+- the page asks for the same student's details three times at once, and each request read them again;
+- the same details were saved three or four times during one answer;
+- every page count (`/engagement`) used a connection of its own.
+
+**What changed.** No answer, table or setting changed.
+
+| Change | File |
+|---|---|
+| A connection is tested only when nobody used it for 10 seconds. A broken one is replaced before the student notices | `app/db/session.py` `_check_idle_connections` |
+| Reading opens no transaction (one trip instead of three) | `only_reading` |
+| Requests for the same student at the same moment share one read | `app/sru_agent/memory.py` `_load_profile` |
+| Saves wait for a place and always leave one connection for answers | `saving_place` |
+| Student details, chat states and new chats that wait go to the database together, in one transaction. One that cannot be saved does not cost the others | `app/db/grouped.py`, used in `app/services/agent_profile_store.py` and `agent_bridge.py` |
+| Page counts that arrive together are saved the same way. The page still hears "saved" only after it is | `app/services/crm_tracking.py` `record` |
+| A question and its answer travel together | `agent_bridge.agent_turn_logger` |
+| A server that stops finishes the saves that wait, for up to 60 seconds instead of 10. Render allows 120 | `app/main.py` |
+
+**Measured** on one computer with the same distance added to the database (0.18 s for each trip) and three connections.
+Every visitor opens the page and asks one question a second later:
+
+| At the same moment | Before: middle / slowest | After: middle / slowest |
+|---|---|---|
+| 1 | 5.4 s | 1.8 s |
+| 4 | 2.5 / 5.7 s | 0.1 / 0.1 s |
+| 10 | 12.1 / 21.4 s; in a second run 31.5 / 39.2 s | 0.1 to 0.2 / 0.2 to 1.4 s |
+| 30 | not measured | 1.0 / 3.8 s; as the first visitors after a start 7.3 to 7.5 / 10.6 to 11.1 s |
+
+The first line includes the first connection to the database after a start. The question in this measurement is answered
+without Gemini, so the time Gemini needs comes on top. Every visitor got the right answer in every run.
+
+**A stop right after a rush** (what a deploy does): the version before saved 5 of 10 chats and lost 5. The new one saved
+40 of 40 and stopped after 21 seconds.
+
+These are measurements on a test computer. The live site is measured again once this version is there. Each chat turn is
+still saved on its own and needs a connection for about 1.5 s. With two places that is about 80 turns a minute without a
+break; above that the saves fall behind, and the answers do not.
+
+**Not changed:** the distance itself. A database next to the server would remove most of it, and it is the owner's
+decision. Tests: `tests/test_database_waiting.py`.
 
 ## What limits capacity
 

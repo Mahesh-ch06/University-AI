@@ -85,6 +85,19 @@ def _no_real_understanding_call(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _agent_callbacks_are_put_back():
+    """A test that sets its own lead saver or knowledge search, or clears it, must not change it for the next test. On
+    24 Dec 2026 a contact-form test failed only when it ran after one of ten files that left the saver empty."""
+    from app.sru_agent import tools
+
+    names = ("_knowledge_search", "_lead_saver", "_lead_updater", "_lead_canceller")
+    before = {name: getattr(tools, name) for name in names}
+    yield
+    for name, value in before.items():
+        setattr(tools, name, value)
+
+
+@pytest.fixture(autouse=True)
 def _agent_memory_stays_in_the_test():
     """The live app keeps student profiles and chat context in PostgreSQL (app/main.py wires the
     hooks). Unit tests use fixed session names, so with a real database one run would find the
@@ -98,11 +111,13 @@ def _agent_memory_stays_in_the_test():
     memory.set_history_loader(None)
     memory.set_state_store(None, None)          # the conversation-state store too (v4.15.0)
     memory._state_saved.clear()
+    memory._profile_loading.clear()
     memory._local.clear()
     memory._hot.clear()
     memory._pending_writes.clear()
     _clear_test_redis()
     yield
+    memory._profile_loading.clear()
     memory._local.clear()
     memory._hot.clear()
     memory._pending_writes.clear()

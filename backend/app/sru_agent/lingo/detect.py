@@ -100,7 +100,7 @@ _ROMAN_WORDS: dict[str, str] = {
     "te": """cheppu cheppandi cheppara chepandi chepu cheppava cheppandii chepthanu cheptanu chepthara enti emiti em emi
           entra ela elaga undi unnayi unnaya unnara unnadi unnav unnaru unte untundi untadi untaya kavali kaavali kavala
           ledu leda ledhu ledha naku naaku meeru miru meru meeku miku nenu memu manam maaku ekkada akkada ikkada enduku
-          endhuku entha enni avtundi avuthundi avutundi avvali cheyali cheyyali chesthe chestha chesanu chesi chestara
+          endhuku eppudu eppudo epudu avutayi avuthayi avthayi avtayi entha enni avtundi avuthundi avutundi avvali cheyali cheyyali chesthe chestha chesanu chesi chestara
           kosam gurinchi inka kuda kooda telusukovali telusu teliyadu telusa avvadaniki kavadaniki chadavali chaduvu
           chaduvutunna istara isthara istaru vastundi vasthundi vastaya vasthaya baagundi bagundi garu emaina edaina
           ippudu appudu ayithe aithe kani kaani vachanu vachindi vachina chusi choosi chusanu oka okka lo tho nundi kada
@@ -108,7 +108,9 @@ _ROMAN_WORDS: dict[str, str] = {
           chala chaala koncham konchem tappakunda ante adi idi avunu ledandi sare saree batti matladu matladandi
           vellali vellochu evaru evari unnaya untaayi istharu ivvaru dorukutundi dorukuthunda kavalante
           untada untadha untayi vuntundi vuntadi vuntaya untunda vastey vasthe vaste chep
-          avvala avvaala vadda vaddu""",
+          avvala avvaala vadda vaddu unda undha undaa ena enaa aina ayina vachi vacchi vachhi chudocha chudochha
+          chudachu choodocha cheyali cheyyali cheyyandi cheyandi bagunda baagunda bagundha ammayilu abbayilu pillalu pillala veru
+          evaraina ekkadaina kudurutunda kudurthunda pampinchali undali undocha""",
     "hi": """kya hai hain kaise kaisa kaisi mujhe muje chahiye chaiye kitna kitni kitne batao bataiye bataye kaha kahan
           nahi nahin mera meri mere aap apka apki aapka aapki kyu kyun karna karne padhai hoga hogi milega milegi milti
           milta sakta sakte sakti raha rahi tha thi bhi lekin accha acha achha theek thik yaar bhai kab kaun kuch hum
@@ -206,8 +208,24 @@ _HINDI_AP_NEXT = frozenset({"ka", "ki", "ke", "ko", "se", "ne", "kaise", "kya", 
 
 
 _LISTED = frozenset(w for words in _ROMAN_WORDS.values() for w in words.split())
+_LISTED_IN: dict[str, dict[str, float]] = {}
+for _code, _words in _ROMAN_WORDS.items():
+    for _w in _words.split():
+        _LISTED_IN.setdefault(_w, {})[_code] = 0.35 if _w in _WEAK else 1.0
 # Names and places whose spelling matches a smoothed lexicon word ("Ali" ~ Kannada "alli"): never a language clue
 _NEVER_INDIC = frozenset({"ali", "ghana", "vic"})
+
+
+# "ammayilaku" (for the girls), "abbayilaki", "ammayiki": the everyday Telugu word with a case ending
+_TELUGU_ENDING = re.compile(r"^(.{4,}?)(?:la)?(?:ku|ki|ni|to|tho|lo|kosam)$")
+
+
+def _telugu_stem(word: str) -> dict[str, float] | None:
+    m = _TELUGU_ENDING.match(word)
+    if not m or word in _ENGLISH:
+        return None
+    hits = _IDX.get(m[1]) or {}
+    return {"te": 1.0} if hits.get("te", 0.0) >= 1.0 and len(hits) == 1 else None
 
 
 def _lookup(word: str) -> dict[str, float] | None:
@@ -216,7 +234,8 @@ def _lookup(word: str) -> dict[str, float] | None:
     "madhe", "menu" not Punjabi "mainu", "app" not Hindi "aap" (docs/75)."""
     if word in _NEVER_INDIC or (word in _ENGLISH and word not in _LISTED):
         return None
-    return _IDX.get(word) or _IDX.get(_smooth(word))
+    # A word listed as written wins over another language's smoothed spelling: "ena" is Telugu, "enna" Tamil.
+    return _LISTED_IN.get(word) or _IDX.get(word) or _telugu_stem(word) or _IDX.get(_smooth(word))
 
 
 def is_common_word(word: str, languages: tuple[str, ...] = ("te", "hi")) -> bool:
@@ -294,6 +313,9 @@ def _native(text: str, script: str) -> Detection:
     return Detection(_SCRIPT_DEFAULT.get(script, "hi"), script, 0.95, mixed)
 
 
+_ASKING_WORDS = frozenset("eppudu eppudo epudu ekkada enduku endhuku evaru avutayi avuthayi avthayi avutundi avuthundi".split())
+
+
 def detect(message: str) -> Detection:
     """The language of this message. language=None: nothing of its own (keep the conversation's language)."""
     text = (message or "").strip()
@@ -322,6 +344,10 @@ def detect(message: str) -> Detection:
                 scores[code] = scores.get(code, 0.0) + weight
         if w in _ENGLISH or (len(w) > 3 and _smooth(w) in _ENGLISH_SMOOTH):
             english += 1
+    # "admission eppudu", "last date eppudu": one word that exists in one language only decides a short question
+    asked = _ASKING_WORDS.intersection(content)
+    if asked and len(content) <= 5 and scores and max(scores, key=scores.get) == "te" and len(scores) == 1:
+        scores["te"] = max(scores["te"], 1.5)
     if not scores or max(scores.values()) < 0.7:
         # English (or a language we cannot see): sure when there are real English words
         if english >= 2 or (english >= 1 and len(content) <= 2):

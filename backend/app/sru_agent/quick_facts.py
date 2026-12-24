@@ -247,9 +247,9 @@ def _transport(message: str) -> QuickAnswer:
     from . import fact_service
     fact = fact_service.get_fact("fact.campus.transport")
     mail = ((fact.metadata or {}).get("contact_email") if fact else None) or "transport@sru.edu.in"
-    text = (fees.transport_fee_notice() + " It’s optional. The transport office can confirm "
+    text = (fees.transport_fee_notice() + " It’s optional. The transport department can confirm "
             f"routes and pickup points ({mail}).")
-    return QuickAnswer(text, ["Bus routes and timings", "Calculate my fee"])
+    return QuickAnswer(text, ["Bus routes", "Calculate my fee"])
 
 
 def _not_on_fee_card(topic: str):
@@ -374,6 +374,9 @@ def _not_on_card_answer(message: str) -> QuickAnswer | None:
     return QuickAnswer(text, chips[:2] + ["Talk to a counsellor"])
 
 
+_STUDY_MODE = re.compile(r"\b(?:weekend|part[\s-]*time|evening|night|online|distance|correspondence|executive)\b", re.I)
+
+
 def _offered_answer(message: str) -> QuickAnswer | None:
     """"Do you have agriculture?": yes, with the card's name, duration and specialisations (nothing else)."""
     from . import programme_catalogue as pc
@@ -385,6 +388,15 @@ def _offered_answer(message: str) -> QuickAnswer | None:
     progs, year = _data()["programs"], config.ADMISSION_YEAR
     key = got.keys[0]
     short = pc.chip_name(key)
+    if (mode := _STUDY_MODE.search(message or "")) and progs[key].get("duration_years"):
+        # "Is there a weekend MBA?": "Yes, SRU offers MBA" would confirm the weekend too.
+        if key == "btech_cse" and not re.search(r"\b(?:cse|computer)\b", message, re.I):
+            short = "B.Tech"                  # they asked about the degree, not about one branch
+        way = re.sub(r"[\s-]+", "-" if mode[0].lower().startswith("part") else " ", mode[0].lower())
+        return QuickAnswer(f"SR University lists **{short}** as a **{progs[key]['duration_years']}-year** programme on its {year} "
+                           f"fee card. We can’t confirm {'an' if way[0] in 'aeiou' else 'a'} **{way}** option yet. "
+                           f"You can also call the Admissions Office on {_phone()}.\n\nWould you like the eligibility for it?",
+                           [f"{short} eligibility", f"{short} fees", "Talk to a counsellor"])
     if got.spec_miss:
         spec, others = got.spec_miss
         offered = ", ".join(fees.specialisations(key)) or "none"
@@ -867,7 +879,14 @@ def _num(pattern: str, text: str) -> str | None:
     return m.group(1) if m else None
 
 
+# "Does it come to Kazipet station?" asks about the bus, not where the campus is.
+_A_RIDE = re.compile(r"\b(?:bus(?:es)?|shuttle|vans?|it|they)\b.{0,25}\b(?:comes?|goes?|go|stops?|runs?|reach(?:es)?|pick\w*|drops?|starts?)\b|"
+                     r"\b(?:pick\s*-?\s*up|bus\s+(?:stop|route)|routes?|shuttle)\b", re.I)
+
+
 def _location(message: str) -> QuickAnswer | None:
+    if _A_RIDE.search(message or ""):
+        return None
     dist = " ".join(_lines("01_campus_life_and_facilities.md", "Distance: 14 km")[:1])
     addr = " ".join(_lines("09_verified_sru_facts.md", "Main Campus:")[:1])
     town = _num(r"Main Campus:\s*([^(]+?)\s*\(", addr)
@@ -875,6 +894,17 @@ def _location(message: str) -> QuickAnswer | None:
                       _num(r"(\d+)\s*km from Warangal Railway", dist))
     if not (town and city and kzj and wgl):
         return None
+    if not re.search(r"\bwhere\b|\blocation\b|\baddress\b", message or "", re.I):
+        # A distance: the ones that were asked about, not the whole address again.
+        near = (("Hanumakonda", city, r"hanam?u?makonda|hanamkonda"), ("Kazipet Railway Station", kzj, r"kazipet"),
+                ("Warangal Railway Station", wgl, r"warangal"))
+        asked = [n for n in near if re.search(n[2], message, re.I)]
+        if not asked and re.search(r"\b(?:railway|train)\b", message, re.I):
+            asked = [near[1], near[2]]
+        if asked:
+            first, *rest = asked
+            text = f"SRU is about **{first[1]} km** from {first[0]}" + "".join(f" and **{km} km** from {name}" for name, km, _ in rest)
+            return QuickAnswer(text + ".", ["Transport", "Plan a campus visit", "Hostel life"])
     return QuickAnswer(
         f"SRU is at **{town}**, on the Warangal–Karimnagar highway. It's about **{city} km** from Hanumakonda, "
         f"**{kzj} km** from Kazipet Railway Station and **{wgl} km** from Warangal Railway Station. If you're flying "

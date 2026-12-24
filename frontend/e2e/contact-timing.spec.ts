@@ -15,6 +15,7 @@ async function open(page: Page, opts: { name?: string; phone?: string; full?: bo
     if (request.method() === "POST" && request.url().includes("/api/v1/leads")) leads.push(request.url());
   });
   let phoneOnFile = Boolean(opts.phone);
+  let named = Boolean(opts.name);
   if (opts.name || opts.phone) {
     await page.addInitScript((d) => {
       localStorage.setItem("sru_student_lead", JSON.stringify(d));
@@ -26,6 +27,10 @@ async function open(page: Page, opts: { name?: string; phone?: string; full?: bo
       puts.push(body);
       if (opts.rejectSave) return settle(route, { status: 503, json: {} });
       if (body?.phone) phoneOnFile = true;
+      if (/^my name is|^where/i.test(body?.name || "")) {
+        return settle(route, { status: 422, json: { detail: "Please enter a valid name." } });
+      }
+      if (body?.name) named = true;
       return settle(route, { json: { status: "ok", profile: { name: body?.name || opts.name || "" } } });
     },
     "/api/v1/agent/stream": async (route: Route, body: any) => {
@@ -39,6 +44,12 @@ async function open(page: Page, opts: { name?: string; phone?: string; full?: bo
             });
         return settle(route, { headers: { "Content-Type": "text/event-stream" }, body: reply });
       }
+      if (msg === "Courses before my name") {
+        return settle(route, { headers: { "Content-Type": "text/event-stream" }, body: named
+          ? sseAnswer("Here is what I found about courses.")
+          : sseAnswer("I’ll answer that in a moment.", { cards: [{ type: "contact_details_form", reason: "introduction",
+              missing: ["name"], prompt: "I can tell you more about campus life. What should I call you?", held: true }] }) });
+      }
       if (body?.contact_action) {
         const answer = body.contact_action === "phone_saved" ? FEE_ANSWER : body.contact_action === "name_saved"
           ? "Nice to meet you, Kiran!" : "You can continue exploring.";
@@ -51,7 +62,7 @@ async function open(page: Page, opts: { name?: string; phone?: string; full?: bo
         ? sseAnswer(GATE, { cards: [{ type: "contact_details_form", missing: opts.name ? ["phone"] : ["name", "phone"],
           reason: "fee" }] })
         : sseAnswer(fee ? FEE_ANSWER : `Here is what I found about ${msg.toLowerCase()}.`, sent.length === 2 && !opts.name && !fee
-          ? {name_invitation: {reason: "introduction", prompt: "What can I call you?"}} : {});
+          ? {name_invitation: {reason: "introduction", prompt: "I can tell you more about campus life. What should I call you?"}} : {});
       return settle(route, { headers: { "Content-Type": "text/event-stream" }, body: reply });
     },
   });
@@ -65,19 +76,83 @@ async function open(page: Page, opts: { name?: string; phone?: string; full?: bo
   return { box, ask, sent, puts, leads };
 }
 
-test("the name invitation follows two answers and never blocks a third question", async ({ page }) => {
-  const chat = await open(page);
-  const prompts = ["Tell me about the library", "What clubs are there?", "And sports?"];
-  for (const question of prompts) {
-    await chat.ask(question);
-    await expect(page.getByText("Here is what I found about " + question.toLowerCase() + ".")).toBeVisible();
-    await expect(page.getByRole("region", { name: "Your name" })).toHaveCount(question === prompts[1] ? 1 : 0);
+/** Two answers, then the name question (SRU, 23 Dec 2026: nothing else goes on until the student gives a name). */
+async function untilTheName(page: Page, chat: Awaited<ReturnType<typeof open>>) {
+  await chat.ask("Hostels");
+  await expect(page.getByText("Here is what I found about hostels.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Your name" })).toHaveCount(0);
+  await chat.ask("Top recruiters");
+  await expect(page.getByText("Here is what I found about top recruiters.")).toBeVisible();
+  const intro = page.getByRole("region", { name: "Your name" });
+  await expect(intro).toBeVisible();
+  return intro;
+}
+
+for (const full of [false, true]) {
+  test("after two answers nothing can be asked until the name is given, full=" + full, async ({ page }) => {
+    const chat = await open(page, { full });
+    const intro = await untilTheName(page, chat);
+    // No way past it: no message box, no voice, no skip, and the buttons of the earlier answers wait.
+    await expect(chat.box).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /voice|Send message|Not now|Skip/i })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^(Reply|Edit)/ })).toHaveCount(0);
+    for (const chip of await page.locator(".suggestion-chips-list button").all()) await expect(chip).toBeDisabled();
     await expect(page.getByLabel("Mobile Number")).toHaveCount(0);
-    await expect(page.getByRole("region", { name: "Student details" })).toHaveCount(0);
+    await intro.getByRole("button", { name: "Continue" }).click();        // empty: the form says what it needs
+    await expect(intro.getByLabel("Your Name")).toBeFocused();
+    for (const wrong of ["A", "12345"]) {
+      await intro.getByLabel("Your Name").fill(wrong);
+      await intro.getByRole("button", { name: "Continue" }).click();
+      await expect(intro.getByRole("alert")).toBeVisible();
+    }
+    expect(chat.puts).toEqual([]);
+    expect(chat.sent).toEqual(["Hostels", "Top recruiters"]);
+    await intro.getByLabel("Your Name").fill("Kiran");
+    await intro.getByLabel("Your Name").press("Enter");
+    await expect(page.getByText("Nice to meet you, Kiran!")).toBeVisible();
+    await expect(intro).toHaveCount(0);
+    await chat.ask("Courses");
+    await expect(page.getByText("Here is what I found about courses.")).toBeVisible();
+    expect(chat.sent).toEqual(["Hostels", "Top recruiters", "Name saved", "Courses"]);
+  });
+
+  test("a new chat is no way around the name question, full=" + full, async ({ page }) => {
+    const chat = await open(page, { full });
+    const intro = await untilTheName(page, chat);
+    await page.getByRole("button", { name: /new chat|reset chat/i }).filter({ visible: true }).first().click();
+    await expect(page.getByText("Here is what I found about top recruiters.")).toHaveCount(0);
+    await expect(intro).toBeVisible();
+    await expect(chat.box).toHaveCount(0);
+    await page.getByRole("button", { name: /placements/i }).filter({ visible: true }).first().click();
+    expect(chat.sent).toEqual(["Hostels", "Top recruiters"]);
+    await intro.getByLabel("Your Name").fill("Kiran");
+    await intro.getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByText("Nice to meet you, Kiran!")).toBeVisible();
     await expect(chat.box).toBeEnabled();
-  }
-  expect(chat.sent).toEqual(prompts);
-  expect(chat.puts).toEqual([]);
+  });
+}
+
+test("a question sent before the name is answered once the name is given", async ({ page }) => {
+  const chat = await open(page);
+  await chat.ask("Courses before my name");
+  const intro = page.getByRole("region", { name: "Your name" });
+  await intro.getByLabel("Your Name").fill("Kiran");
+  await intro.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("Here is what I found about courses.")).toBeVisible();
+  await expect(page.getByText("Courses before my name", { exact: true })).toHaveCount(1);
+  expect(chat.sent).toEqual(["Courses before my name", "Courses before my name"]);
+});
+
+test("a sentence in the name field goes to the chat, two wrong words do not", async ({ page }) => {
+  const chat = await open(page);
+  const intro = await untilTheName(page, chat);
+  await intro.getByLabel("Your Name").fill("Where hostel");
+  await intro.getByRole("button", { name: "Continue" }).click();
+  await expect(intro.getByRole("alert")).toContainText("valid name");
+  await intro.getByLabel("Your Name").fill("My name is Kiran");
+  await intro.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("My name is Kiran", { exact: true })).toBeVisible();
+  await expect.poll(() => chat.sent).toEqual(["Hostels", "Top recruiters", "My name is Kiran"]);
 });
 
 test("an old name prompt cannot lock the input after reload", async ({ page }) => {
@@ -156,19 +231,19 @@ test("a confirmed phone action resumes the held fee question", async ({ page }) 
 });
 
 for (const full of [false, true]) {
-  test('optional greeting saves only a name before the separate fee request, full=' + full, async ({page}) => {
+  test('the name question saves only a name before the separate fee request, full=' + full, async ({page}) => {
     await page.setViewportSize({ width: full ? 1280 : 375, height: 825 });
     const chat = await open(page, {full});
     await chat.ask("Hostels");
     await expect(page.getByText("Here is what I found about hostels.")).toBeVisible();
     await chat.ask("Top recruiters");
     const intro = page.getByRole("region", {name: "Your name"});
-    await expect(intro.getByRole("heading")).toHaveText("What can I call you?");
-    await expect(chat.box).toBeEnabled();
-    await expect(intro.getByLabel("Your Name")).not.toBeFocused();
+    await expect(intro.getByRole("heading")).toHaveText("I can tell you more about campus life. What should I call you?");
+    await expect(chat.box).toHaveCount(0);
+    await expect(intro.getByLabel("Your Name")).toBeFocused();            // a mouse or trackpad: no keyboard to open
     await expect(page.getByLabel("Mobile Number")).toHaveCount(0);
     await intro.getByLabel("Your Name").fill("Kiran Rao");
-    await intro.getByRole("button", {name: "Save name"}).click();
+    await intro.getByRole("button", {name: "Continue"}).click();
     await expect(intro).toHaveCount(0);
     await expect(page.getByText("Nice to meet you, Kiran!")).toBeVisible();
     expect(chat.sent).toEqual(["Hostels", "Top recruiters", "Name saved"]);
@@ -202,19 +277,6 @@ test("a first-turn fee request accepts a mobile alone, including on a legacy fee
   await expect(page.getByText(FEE_Q, {exact:true})).toHaveCount(1);
   expect(chat.puts.every(p => !p.name)).toBe(true);
   await expect(page.getByLabel("Your Name")).toHaveCount(0);
-});
-
-test("Not now dismisses the optional greeting for the session", async ({page}) => {
-  const chat = await open(page);
-  await chat.ask("Hostels");
-  await expect(page.getByText("Here is what I found about hostels.")).toBeVisible();
-  await chat.ask("Top recruiters");
-  const intro = page.getByRole("region", {name: "Your name"});
-  await intro.getByRole("button", {name: "Not now"}).click();
-  await chat.ask("Courses");
-  await expect(page.getByText("Here is what I found about courses.")).toBeVisible();
-  await expect(intro).toHaveCount(0);
-  expect(chat.puts).toEqual([]);
 });
 
 for (const full of [false, true]) {

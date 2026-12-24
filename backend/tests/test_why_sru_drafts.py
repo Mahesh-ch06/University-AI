@@ -69,7 +69,7 @@ def test_sports_use_the_block_3_update():
                            "Table Tennis, Chess and Carrom.")
     assert "Block 3" in text
     where = focused_answers.read("Where is the gym?", [], source="typed")
-    assert where and "Block 3" in where.text and "Block-1" not in where.text
+    assert where and "beside Block 1" in where.text and "Block 3" not in where.text      # SRU, 23 Dec 2026
     for question in ("Can I play kho kho?", "is there throwball", "Do you have carrom?"):
         reply = focused_answers.read(question, [], source="typed")
         assert reply and reply.text.startswith("Yes, SRU has"), question

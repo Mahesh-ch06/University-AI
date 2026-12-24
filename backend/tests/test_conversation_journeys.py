@@ -191,13 +191,43 @@ async def test_NAME_01_a_greeting_is_not_an_exchange(public_chat):
 
 
 async def test_TALK_06_NAME_02_the_name_is_asked_once_and_under_an_answer(public_chat):
-    chat = Chat()
+    chat = Chat(gives_name=True)
     shown = [await chat.say(q) for q in ("Where is SRU located?", "How big is the campus?", "What clubs are available?")]
     assert [s.name_asked for s in shown].count(True) == 1 and not shown[0].name_asked
     assert all(s.text and not s.phone_form for s in shown) and "170" in shown[1].text
     asked = next(s for s in shown if s.name_asked)
     assert "video_recommendations" not in asked.types
-    assert (asked.done.get("name_invitation") or {}).get("prompt") == "By the way, what should I call you?"
+    assert _prompt(asked) in wording.options("invite") + _about("the campus") + _about("campus life")
+
+
+def _prompt(shown) -> str:
+    return (shown.done.get("name_invitation") or {}).get("prompt") or ""
+
+
+def _about(topic: str) -> list[str]:
+    return [line.format(topic=topic) for line in wording.options("invite_about")]
+
+
+@pytest.mark.parametrize("question, topic", [
+    ("Where is the gym?", "the campus"), ("What clubs are available?", "campus life"), ("What are the library timings?", "the library"),
+    ("What are the mess timings?", "hostel life"), ("What is the NIRF rank?", "SR University")])
+async def test_the_name_is_asked_about_what_they_are_talking_about(public_chat, question, topic):
+    """SRU, 23 Dec 2026: "It should be an interactive way, I mean natural way of response"."""
+    chat = Chat()
+    await chat.say("Where is SRU located?")
+    asked = await chat.say(question)
+    assert _prompt(asked) in _about(topic), asked
+    met = await chat.say("Asha")
+    assert met.text == f"Nice to meet you, Asha.\n\nWhat else would you like to know about {topic}?"
+
+
+async def test_the_name_question_follows_the_students_language_and_topic(public_chat):
+    chat = Chat()
+    await chat.say("Where is SRU located?")
+    asked = await chat.say("hostel lo food ela untundi?")
+    assert _prompt(asked).startswith("Hostel gurinchi"), asked
+    met = await chat.say("Asha")
+    assert met.text.endswith("Hostel gurinchi inka emi telusukovali anukuntunnaru?")
 
 
 async def test_NAME_03_real_selections_count_and_the_branch_stays(public_chat):
@@ -208,37 +238,118 @@ async def test_NAME_03_real_selections_count_and_the_branch_stays(public_chat):
     assert "CSE placements" in shown[-1].text
 
 
-async def test_NAME_04_a_skipped_name_leaves_the_board_question(public_chat):
+async def test_NAME_04_the_name_never_replaces_the_board_question(public_chat):
     chat = Chat()
     await chat.say("Where is SRU?")
-    await chat.say("How big is the campus?")
     shown = await _to_the_board_step(chat)
-    assert "board" in shown.text and not shown.name_asked
-    skipped = await chat.tap("Not now", contact_action="name_skipped")
-    assert skipped.types.count("counsellor_board_selection") <= 1 and not skipped.phone_form
+    assert "board" in shown.text and not shown.name_asked      # an open step is finished first
     after = await chat.say("TSBIE")
-    assert "status" in after.text
+    assert "status" in after.text and not after.name_asked
 
 
 async def test_NAME_05_a_saved_name_is_used_once_not_in_every_reply(public_chat):
     chat = Chat()
-    for question in ("Where is SRU located?", "How big is the campus?", "What clubs are available?"):
-        await chat.say(question)
+    await _name_asked(chat)
     met = await chat.say("My name is Ananya")
     assert "Ananya" in met.text and not met.name_asked
     rest = [await chat.say(q) for q in ("CSE placements", "Is there wi-fi?")]
     assert not any("Ananya" in s.text or s.name_asked for s in rest)
 
 
-async def test_NAME_06_a_refused_name_is_not_asked_again_even_after_a_reload(public_chat):
+FIRST = tuple(wording.options("name_first") + wording.options("name_only") + wording.options("name_why"))
+
+
+async def _name_asked(chat: Chat):
+    """Two answers, then the name question under the last one."""
+    shown = [await chat.say(q) for q in ("Where is SRU located?", "How big is the campus?")]
+    assert not shown[0].name_asked and shown[1].name_asked and "170" in shown[1].text, shown
+    return shown[1]
+
+
+def _only_the_name(shown, *, held: bool = True):
+    assert shown.text.startswith(FIRST) and shown.name_asked and not shown.chips and not shown.phone_form, shown
+    assert len(shown.cards) == 1 and bool(shown.cards[0].get("held")) is held and shown.done["sources"] == []
+
+
+@pytest.mark.parametrize("message, fields, line", [
+    ("What clubs are available?", {}, "name_first"), ("not now", {}, "name_only"), ("skip", {}, "name_only"),
+    ("later", {}, "name_only"), ("no", {}, "name_only"), ("I don't want to tell", {}, "name_why"),
+    ("why do you need my name?", {}, "name_why"), ("What is the name of the chancellor?", {}, "name_first"),
+    ("asdf", {}, "name_first"), ("12345", {}, "name_only"), ("What are the CSE fees?", {}, "name_first"),
+    ("Call me back", {}, "name_first"), ("Hi", {}, "name_only"), ("CSE placements", {"source": "button"}, "name_first"),
+    ("Why should I choose SR University?", {"source": "button"}, "name_first")])
+async def test_NAME_06_nothing_else_is_answered_until_the_name_is_there(public_chat, message, fields, line):
+    """SRU, 23 Dec 2026: "User has to give a name, until that nobody can move forward". The reply fits what was said."""
     chat = Chat()
-    shown = [await chat.say(q) for q in ("Where is SRU located?", "How big is the campus?", "What clubs are available?")]
-    assert any(s.name_asked for s in shown)
-    no = await chat.tap("Not now", contact_action="name_skipped")
-    assert not no.phone_form
-    again = Chat(chat.session, chat.conversation)
-    later = [await again.say(q) for q in ("CSE placements", "Is there wi-fi?", "What sports are there?", "ECE placements")]
-    assert not any(s.name_asked or s.phone_form for s in later)
+    await _name_asked(chat)
+    shown = await chat.say(message, **fields)
+    _only_the_name(shown, held=line == "name_first")
+    assert shown.text in wording.options(line) and "?" not in shown.text
+    assert shown.cards[0]["prompt"] in wording.options("name_ask")        # the question stands over the field, once
+    assert not (await chat.profile()).get("name") and not public_chat.asked
+
+
+async def test_NAME_06_an_older_page_cannot_skip_the_name(public_chat):
+    chat = Chat()
+    await _name_asked(chat)
+    _only_the_name(await chat.tap("Not now", contact_action="name_skipped"), held=False)
+    _only_the_name(await chat.say("What clubs are available?"))
+
+
+async def test_NAME_06_a_reload_or_a_new_chat_is_not_a_way_around_it(public_chat):
+    chat = Chat()
+    await _name_asked(chat)
+    _only_the_name(await Chat(chat.session, chat.conversation).say("What sports are there?"))
+    new = Chat(chat.session)                                     # "New chat" in the same browser
+    _only_the_name(await new.say("What sports are there?"))
+    await new.give(name="Asha")
+    assert "cricket" in (await new.say("What sports are there?")).text.lower()      # their question, once the name is there
+    assert "ECE" in (await chat.say("ECE placements")).text
+
+
+async def test_NAME_06_a_student_in_distress_is_always_answered(public_chat):
+    chat = Chat()
+    await _name_asked(chat)
+    shown = await chat.say("I want to kill myself")
+    assert not shown.text.startswith(FIRST) and "14416" in shown.text.replace("-", ""), shown
+
+
+@pytest.mark.parametrize("said, name", [
+    ("Asha", "Asha"), ("my name is Sai Teja", "Sai Teja"), ("K. Ravi Kumar", "K Ravi Kumar"), ("call me Bunny", "Bunny"),
+    ("naa peru Lavanya", "Lavanya"), ("I am Mohammed Abdul Rahman", "Mohammed Abdul Rahman")])
+async def test_a_typed_name_opens_the_chat_again(public_chat, said, name):
+    chat = Chat()
+    await _name_asked(chat)
+    met = await chat.say(said)
+    assert (await chat.profile()).get("name") == name and name.split()[0] in met.text and not met.name_asked
+    assert "What else would you like to know about" in met.text
+    assert "ECE" in (await chat.say("ECE placements")).text
+
+
+async def test_a_name_and_a_question_in_one_message_are_both_taken(public_chat):
+    chat = Chat()
+    await _name_asked(chat)
+    shown = await chat.say("I am Mahesh. Where is the gym?")
+    assert (await chat.profile()).get("name") == "Mahesh" and "Block 1" in shown.text and not shown.name_asked
+
+
+async def test_the_answers_own_buttons_come_back_with_the_greeting(public_chat):
+    chat = Chat()
+    for step in ("Explore programs offered at SR University", "Undergraduate programmes", "Engineering"):
+        await chat.tap(step)
+    asked = await chat.tap("B.Tech CSE")
+    assert asked.name_asked and asked.chips, asked
+    await chat.give(name="Asha")
+    met = await chat.tap("Name saved", contact_action="name_saved")
+    assert "Asha" in met.text and met.chips == asked.chips[:4] and not met.name_asked
+
+
+@pytest.mark.parametrize("message, script", [("Mere liye kaun sa club accha hai?", "Iska jawab abhi milega"), ("campus lo gym ekkada undi?", "Daaniki ippude answer")])
+async def test_the_name_is_asked_again_in_the_students_language(public_chat, message, script):
+    chat = Chat()
+    await _name_asked(chat)
+    shown = await chat.say(message)
+    assert shown.text.startswith(script) and shown.name_asked, shown
 
 
 async def test_NAME_07_no_personal_question_on_the_turn_that_refuses_the_number(public_chat):
@@ -271,11 +382,12 @@ async def test_NAME_09_a_known_name_is_never_asked_for(public_chat):
 
 async def test_NAME_10_a_course_or_a_relative_is_never_a_name(public_chat):
     chat = Chat()
-    shown = [await chat.say(q) for q in ("Where is SRU?", "How big is the campus?", "What clubs are available?")]
-    assert any(s.name_asked for s in shown)
+    await _name_asked(chat)
     for said in ("ECE", "I am asking for my daughter", "Actually I mean EEE"):
-        last = await chat.say(said)
+        _only_the_name(await chat.say(said))
         assert not (await chat.profile()).get("name"), said
+    await chat.give(name="Ravi")
+    last = await chat.say("Actually I mean EEE")
     assert "EEE" in last.text and "ECE" not in last.text.replace("EEE", "")
 
 

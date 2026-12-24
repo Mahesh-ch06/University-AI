@@ -47,7 +47,8 @@ def line(key: str, *, seed: str = "", english: bool = False, book: str = PHRASES
     native = native and lang in entry
     if isinstance(text, list):
         text = text[hashlib.sha256(seed.encode()).digest()[0] % len(text)]
-    return (text.format(**values) if values else text), native
+    text = text.format(**values) if values else text
+    return text[:1].upper() + text[1:], native
 
 
 def options(key: str, book: str = PHRASES) -> list[str]:
@@ -56,11 +57,41 @@ def options(key: str, book: str = PHRASES) -> list[str]:
     return list(text) if isinstance(text, list) else [text]
 
 
+def about(topic: str) -> str | None:
+    """What a conversation is about ("hostel life"), as it stands inside a sentence of this turn's language."""
+    names = _phrases(PHRASES)["topics"].get(topic)
+    return (names.get(language()[0]) or names["en"]) if names else None
+
+
 def from_book(text: str, book: str = PHRASES) -> bool:
     """Whether a reply is one of this book's own lines, in any language: words about the chat ("I’m busy", "enter your
     number", "no problem"), never an answer to a question about the university."""
     start = (text or "").strip()
     return bool(start) and any(shape.match(start) for shape in _shapes(book))
+
+
+def without_introductions(history: list) -> list:
+    """The messages without the turn that only gave a name ("Name saved", "Rahul": "Nice to meet you, Rahul."). The
+    question before it is still the student's last question."""
+    greetings = [w for key in ("met", "met_quietly") for entry in book(PHRASES)["lines"][key].values()
+                 for w in ([entry] if isinstance(entry, str) else entry)]
+    greeted = re.compile("|".join(".{1,80}?".join(re.escape(p) for p in re.split(r"\{\w+\}", w)) for w in greetings))
+    kept: list = []
+    for item in history or []:
+        said = (kept[-1].get("text") or "") if kept and kept[-1].get("role") == "user" else ""
+        if (item.get("role") in ("model", "assistant") and said and len(said.split()) <= 5 and "?" not in said
+                and greeted.match((item.get("text") or "").strip())):
+            kept.pop()
+            continue
+        kept.append(item)
+    return kept
+
+
+def ends_with(text: str, *keys: str) -> bool:
+    """Whether a reply closes with one of these lines of ours, in any language."""
+    last = (text or "").strip().rsplit("\n", 1)[-1].strip()
+    lines = [w for key in keys for entry in book(PHRASES)["lines"][key].values() for w in ([entry] if isinstance(entry, str) else entry)]
+    return any(re.fullmatch(".{1,200}?".join(re.escape(p) for p in re.split(r"\{\w+\}", w)), last, re.S) for w in lines)
 
 
 @lru_cache(maxsize=4)

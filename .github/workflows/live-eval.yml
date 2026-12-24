@@ -5,6 +5,9 @@ name: Live model eval
 #
 # GEMINI_EVAL_API_KEY uses the Gemini API quota of its Google project. Keep it separate from production.
 # Only workflow_dispatch with subset=extended runs the 150-answer review, without repeating golden questions.
+# students-1 to students-4 ask the synthetic questions in evals/student_questions.txt and print the answers to be read.
+# students-again asks only the chats that had a faulty answer before; students-owner only the university's corrections of 24 Dec 2026.
+# handbook-index prints the vectors of changed handbook text, so the index can be rebuilt without copying the key.
 # The [strict QA] title marker raises the golden threshold to 100% without starting another suite.
 # Pull requests from forks never receive secrets: this job does not run for them.
 # No key means skipped. A quota stop or a timeout is incomplete and fails the check.
@@ -40,9 +43,9 @@ on:
   workflow_dispatch:
     inputs:
       subset:
-        description: "Run one suite: pr (50 golden), all (full golden) or extended (150 generated answers)"
+        description: "pr (50 golden), all (full golden), extended (150 generated answers), students-1 to 4 (about 500 questions in four parts, answers printed), students-again (only the chats that went wrong before), students-owner (the university's corrections) or handbook-index (vectors for changed handbook text)"
         type: choice
-        options: [pr, all, extended]
+        options: [pr, all, extended, students-1, students-2, students-3, students-4, students-again, students-owner, handbook-index]
         default: "pr"
 
 permissions:
@@ -73,7 +76,7 @@ jobs:
     name: Live model eval (golden subset)
     needs: key-check
     # Without the dedicated testing key the eval is skipped (shown grey, never green). A quota stop still FAILS.
-    if: needs.key-check.outputs.has_key == 'true' && (github.event_name == 'pull_request' || inputs.subset != 'extended')
+    if: needs.key-check.outputs.has_key == 'true' && (github.event_name == 'pull_request' || inputs.subset == 'pr' || inputs.subset == 'all')
     runs-on: ubuntu-latest
     timeout-minutes: 40
     concurrency: &testing-key
@@ -280,3 +283,46 @@ jobs:
           name: extended-review-${{ github.run_attempt }}
           path: evals/results/
           retention-days: 14
+
+  students:
+    name: Student questions
+    needs: key-check
+    if: github.event_name == 'workflow_dispatch' && startsWith(inputs.subset, 'students-') && needs.key-check.outputs.has_key == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    concurrency: *testing-key
+    services: *eval-services
+    env: *eval-env
+    steps:
+      - uses: actions/checkout@v5
+      - *database
+      - *python
+      - *dependencies
+      - *credential
+      - *migrate
+      - name: Ask the questions and print the answers
+        env:
+          SUBSET: ${{ inputs.subset }}
+        run: |
+          if [ "$SUBSET" = students-again ] || [ "$SUBSET" = students-owner ]; then set -- "--${SUBSET#students-}"; else set -- --part "${SUBSET#students-}/4"; fi
+          python -u evals/student_questions.py "$@"
+
+  handbook-index:
+    name: Vectors for changed handbook text
+    needs: key-check
+    if: github.event_name == 'workflow_dispatch' && inputs.subset == 'handbook-index' && needs.key-check.outputs.has_key == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency: *testing-key
+    services: *eval-services
+    env: *eval-env
+    steps:
+      - uses: actions/checkout@v5
+      - *database
+      - *python
+      - *dependencies
+      - *credential
+      - *migrate
+      - name: Embed the changed text and print its vectors
+        working-directory: backend
+        run: python -u scripts/rebuild_handbook_index.py --print-vectors

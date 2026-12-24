@@ -26,6 +26,25 @@ def _select_variation(options: list[str], seed_str: str) -> str:
     return options[h % len(options)]
 
 
+_WHOLE_COURSE = re.compile(r"\b(?:total|whole|entire|full|complete|all)\b.{0,20}\b(?:course|years?|fees?|cost|amount)\b|"
+                           r"\b(?:4|four|3|three|2|two)\s*-?\s*years?\b|\b(?:course|years?)\b.{0,12}\btotal\b", re.I)
+
+
+def engine_line(fee: dict | None, message: str = "") -> str:
+    """The calculator's own figure in one sentence, for a reply whose amount was wrong. "" without a finished estimate."""
+    if not fee or fee.get("status") != "ok" or not fee.get("tuition_first_year"):
+        return ""
+    share = int(fee.get("scholarship_percent") or 0)
+    state = f"after your {share}% scholarship" if share else "before any scholarship"
+    if _WHOLE_COURSE.search(message or "") and fee.get("full_course_total") and fee.get("duration_years"):
+        return (f"**{fee['program']}** comes to **{fee['full_course_total']}** over {fee['duration_years']} years for a day "
+                f"scholar, {state}. That covers tuition and the university’s other charges. Hostel is separate.")
+    yearly = fee.get("tuition_first_year_after_scholarship") if share else fee["tuition_first_year"]
+    half = fee.get("per_semester_after_scholarship")
+    return (f"**{fee['program']}** tuition is **{yearly} a year**" + (f", paid as **{half}** each semester" if half else "")
+            + f", {state}.")
+
+
 def _offline_fee_text(fee: dict) -> str:
     """Format a fallback fee summary when the LLM is unavailable."""
     elig = fee.get("admission_eligibility") or {}

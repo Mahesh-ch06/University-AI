@@ -837,27 +837,6 @@ html[data-surface="widget"] .fp-pill--pending {
   border-color: #F3D9A4;
 }
 
-/* Contact form (name, mobile number) */
-html[data-surface="widget"] .chat-lead-form {
-  border-radius: 10px;
-  box-shadow: none;
-}
-
-html[data-surface="widget"] .chat-lead-form input {
-  border-radius: 6px;
-}
-
-html[data-surface="widget"] .chat-lead-submit-btn {
-  background: #1C6DD0 !important;   /* white words at 5.1:1 (#297DE5: 4.1:1) */
-  border-radius: 6px !important;
-  box-shadow: none !important;
-}
-
-html[data-surface="widget"] .chat-lead-submit-btn:hover:not(:disabled) {
-  background: #1858A8 !important;
-  transform: none !important;
-}
-
 /* Step-by-step questions (Step 2 of 4 ...) */
 html[data-surface="widget"] .flow-badge,
 html[data-surface="widget"] .counsellor-step-badge {

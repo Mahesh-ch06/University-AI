@@ -86,6 +86,45 @@ test("Today is fixed, History uses IST, and shared credentials have no cleanup b
   await expect(page.getByRole("button", { name: "Delete permanently" })).toHaveCount(0);
 });
 
+test("a chat without a saved page is named by what is known, never as Unknown, and its number opens the list", async ({ page }) => {
+  const metric = (label: string, opened: number, chats: number, leads: number) => ({
+    label, opened, clicked: opened, leads, chats, active: 0, clicks: opened, opens: opened });
+  const listed: (string | null)[] = [];
+  await mockApi(page, {
+    "/api/v1/admin/crm/permissions": (r) =>
+      r.fulfill({ json: { actor: "Shared admin", private: false, cleanup: false } }),
+    "/api/v1/admin/live-requests": (r) => r.fulfill({ json: { requests: [] } }),
+    "/api/v1/admin/crm/sites": (r) => r.fulfill({ json: ["www.sru.edu.in", "Before tracking started"] }),
+    "/api/v1/admin/conversations": (r) => {
+      listed.push(new URL(r.request().url()).searchParams.get("website"));
+      return r.fulfill({ json: { total: 0, page: 1, page_size: 50, conversations: [] } });
+    },
+    "/api/v1/admin/crm/report": (r) => {
+      const q = new URL(r.request().url()).searchParams;
+      const start = q.get("start") + "T00:00:00+05:30",
+        end = q.get("end") + "T23:00:00+05:30";
+      return r.fulfill({ json: { start, end, total: metric("Total", 2, 16, 1), as_of: end, tracking: true,
+        tracking_since: start, series: [], actions: [], work: {}, funnel: {},
+        sources: [metric("www.sru.edu.in", 2, 2, 1), metric("Before tracking started", 0, 14, 0)] } });
+    },
+  });
+  await page.addInitScript(() => sessionStorage.setItem("university_ai_admin_key", "test-admin-key"));
+  await page.goto("/#sru-ops-9f4a7c2e");
+  const row = (label: string) => page.locator(".crm-source", { hasText: label });
+  const counts = (label: string) => row(label).locator("[data-title]");
+  await expect(counts("www.sru.edu.in")).toHaveText(["2", "2", "2", "1"]);
+  const earlier = row("Before tracking started");
+  await expect(counts("Before tracking started")).toHaveText(["—", "—", "14", "0"]); // not counted is not zero
+  await expect(earlier).toContainText("Saved before visits were tracked.");
+  await expect(page.getByText("Unknown")).toHaveCount(0);
+  await earlier.getByRole("button", { name: "14" }).click();
+  await expect.poll(() => listed.at(-1)).toBe("Before tracking started");
+  const picker = page.getByRole("combobox", { name: /website/i });
+  await expect(picker).toHaveValue("Before tracking started");
+  await picker.selectOption("");
+  await expect.poll(() => listed.at(-1)).toBeNull();
+});
+
 test("an administrator must preview the impact, type the count and enter a fresh code", async ({ page }) => {
   const calls: unknown[] = [];
   const scope = { resource: "chats", reason: "retention", before: "2025-01-01", conversation_id: null };

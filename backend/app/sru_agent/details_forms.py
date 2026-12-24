@@ -151,9 +151,30 @@ def _about_something_else(text: str) -> bool:
     return any(w not in _PLAIN_WORDS for w in re.findall(r"[a-z]{3,}", text.casefold()))
 
 
+# Small services SRU has no published price for. They are not on the fee card, so there is nothing to unlock.
+_SERVICE = r"(?:laundry|washing\s+machines?|gym(?:nasium)?|fitness\s+cent(?:er|re)|library)"
+_PRICE = r"(?:fees?|charges?|costs?|prices?|rates?|membership)"
+_SERVICE_PRICE = re.compile(
+    rf"\b(?:hostel\s+)?{_SERVICE}(?:\s+(?:service|membership|card|monthly|usage))?\s+{_PRICE}\b|"
+    rf"\b{_PRICE}\s+(?:for|of|to\s+use)\s+(?:using\s+)?(?:the\s+)?(?:hostel\s+)?{_SERVICE}\b", re.I)
+_CARD_SUBJECT = re.compile(r"\b(?:fees?|fess|feez|tuition|instal+ments?|scholar\s*ships?|concessions?|waiver|rent|mess|"
+                           r"transport\w*|bus(?:es)?)\b", re.I)
+
+
+def _only_a_small_service(text: str) -> bool:
+    """"Hostel laundry charges?", "gym fees?". Not "hostel fee and laundry charges"."""
+    from . import fees
+    if not re.search(rf"\b{_SERVICE}\b", text, re.I):
+        return False
+    rest = _SERVICE_PRICE.sub(" ", text)
+    return not (_CARD_SUBJECT.search(rest) or fees.find_program(rest))
+
+
 def needs_phone(message: str) -> bool:
     """A question about fees, scholarships or concessions: answered only once a mobile number is on file."""
     text = requested_topic(message)
+    if _only_a_small_service(text):
+        return False
     if _FEE_WORDS.search(text) or _HOW_MUCH.search(text) and not _NOT_MONEY.search(text):
         return not _about_something_else(text)
     return False
@@ -163,13 +184,15 @@ def fee_topic(question: str, state: dict | None = None, *, article: bool = False
     """What the mobile form opens: "the B.Tech CSE fee details", "the hostel fee"."""
     from . import fees
     state, text = state or {}, question or ""
-    program = fees.find_program(text) or state.get("active_program")
-    course = f"{fees.short_name(program)} " if program else ""
+    # "Which one has the lowest fee?" compares courses: it is not about the one the chat was on.
+    comparing = re.search(r"\bwhich\b.{0,40}\b(?:lowest|cheapest|least|low|less|highest|costl\w*|cheap(?:er)?)\b", text, re.I)
+    program = fees.find_program(text) or (None if comparing else state.get("active_program"))
+    course = f"{fees.short_name(program)} " if program else "course " if comparing else ""
     if state.get("pending_estimate"):
         words = f"{course}scholarship and fee breakdown"
     elif re.search(r"\b(?:hostel|mess|rooms?)\b", text, re.I):
         words = "hostel fee"
-    elif re.search(r"\b(?:transport\w*|bus)\b", text, re.I):
+    elif re.search(r"\b(?:transport\w*|bus)\b", text, re.I) and not fees.find_program(text):
         words = "transport fee"
     elif re.search(r"\b(?:concessions?|considerations?)\b", text, re.I):
         words = "concession details"
@@ -277,6 +300,24 @@ def contact_gate_text(profile: dict | None, bad_digits: int = 0, pending: bool =
 
 def asks_contact(text: str) -> bool:
     return bool(_ASKS_CONTACT.search(text or ""))
+
+
+_POINTS_AT_FORM = re.compile(
+    r"\bform\s+(?:just\s+|right\s+)?below\b|"
+    r"\b(?:fill(?:\s+(?:in|out|up))?|complete|submit|use)\b(?![^.?!\n]*\b(?:application|online|portal|official)\b)[^.?!\n]{0,30}\bform\b"
+    r"[^.?!\n]{0,60}\b(?:mobile|phone|number|details)\b", re.I)
+
+
+def without_absent_form(text: str, cards: list | None) -> str:
+    """The reply without "fill in the form below" when no form is under it. A reply that says only that stays."""
+    if not _POINTS_AT_FORM.search(text or ""):
+        return text
+    kinds = {c.get("type") or "" for c in cards or [] if isinstance(c, dict)}
+    if kinds & _ACADEMIC_CARDS or any(re.search(r"form|input|counsellor|visit|callback", kind) for kind in kinds):
+        return text
+    from . import citations, fee_access
+    kept = fee_access.renumbered(citations.without(text, {s for s, _ in citations.claims(text) if _POINTS_AT_FORM.search(s)}))
+    return kept if fee_access.says_something(kept) else text
 
 
 _USER_CONTACT_NEGATION = re.compile(

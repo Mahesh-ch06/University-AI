@@ -1,3 +1,7 @@
+/* Browsers give buttons and fields their own font (Arial); on the dashboard they use the page's. */
+.adm-shell :is(button, input, select, textarea) {
+  font-family: inherit;
+}
 /* Admissions workspace. Keep the university colour tokens shared with chat. */
 .adm-shell {
   --crm-green: #087961;
@@ -159,7 +163,8 @@
 }
 .crm-segment [aria-pressed="true"],
 .crm-quiet[aria-pressed="true"],
-.crm-mobile [aria-current="page"] {
+.crm-mobile [aria-current="page"],
+.crm-mobile > button.on {
   background: var(--primary-light);
   color: var(--primary);
 }
@@ -170,6 +175,11 @@
 .adm-shell :is(button, a, summary, select, textarea, input):focus-visible {
   outline: 3px solid var(--sru-sky);
   outline-offset: 2px;
+}
+.crm-flex label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 .crm-dialog label,
 .crm-clean label,
@@ -396,6 +406,10 @@
   height: 26px;
   background: var(--surface-2);
   color: var(--crm-sub);
+}
+.crm-site small {
+  display: block;
+  line-height: 1.4;
 }
 .crm-panel > small:last-child {
   display: block;
@@ -665,8 +679,30 @@
     color: var(--crm-sub);
   }
   .crm-source [data-title] {
-    line-height: 30px;
+    align-self: start;
+    line-height: 36px;
     white-space: nowrap;
+  }
+  .crm-source [data-title] button {
+    display: block;
+    line-height: inherit;
+  }
+  .crm-source .crm-site button {
+    min-height: 40px;
+  }
+  .crm-dates {
+    width: 100%;
+  }
+  .crm-pick {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+  .crm-pick button {
+    grid-column: 1/-1;
+  }
+  .crm-name {
+    min-height: 40px;
   }
   .crm-source [data-title]:before {
     line-height: 18px;
@@ -754,6 +790,12 @@
   }
 }
 @media (max-width: 720px) {
+  .adm-shell td.cell-none {
+    display: none;
+  }
+  .adm-shell .admin-btn-danger {
+    min-height: 38px;
+  }
   .adm-shell .crm-density {
     display: none;
   }
@@ -763,6 +805,15 @@
   .crm-dialog .crm-stack > .admin-btn-primary {
     position: sticky;
     bottom: 0;
+    z-index: 1;
+    box-shadow: 0 0 0 8px var(--surface-1);
+  }
+  /* sticks over the fields, so it is never see-through */
+  .crm-dialog .crm-stack > .admin-btn-primary:disabled {
+    opacity: 1;
+    background: var(--surface-2);
+    border-color: var(--border);
+    color: var(--text-muted);
   }
   .crm-dialog {
     max-height: 96dvh;
@@ -808,4 +859,10 @@
 }
 .adm-shell .admin-toast {
   color: var(--text-1);
+}
+.adm-shell .crm-approved {
+  margin-bottom: 18px;
+}
+.adm-shell .crm-approved[open] > summary {
+  margin-bottom: 14px;
 }

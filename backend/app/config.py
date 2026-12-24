@@ -73,7 +73,8 @@ class Settings(BaseSettings):
     RESEND_API_KEY: str = Field(default="", repr=False)
     RESEND_FROM_EMAIL: str = ""
     CRM_TRACKING: bool = True
-    CRM_HOSTS: str = "srubuddy.in,www.srubuddy.in,srubuddy.onrender.com,sru.edu.in,*.sru.edu.in"
+    CRM_HOSTS: str = ("srubuddy.in,www.srubuddy.in,srubuddy.onrender.com,university-ai-companion.vercel.app,"
+                      "sru.edu.in,*.sru.edu.in")
     CRM_STAFF: str = Field(default="", repr=False)
     CRM_CLEANUP: bool = False
     # The "Early Bird: 50% off the application fee (pay ₹550)" advertisement card. It is NOT on
@@ -88,11 +89,11 @@ class Settings(BaseSettings):
     CORS_ORIGINS: str = "http://localhost:5173"
     # Other sites allowed to call this API (regular expression). The default allows local
     # development, this project's Vercel deployments (university-ai-companion.vercel.app and its
-    # preview URLs) and sru.edu.in with its subdomains. It no longer allows every *.vercel.app site.
+    # preview URLs), srubuddy.in with www and crm (the staff console), and sru.edu.in with its subdomains. It no longer allows every *.vercel.app site.
     CORS_ORIGIN_REGEX: str = (
         r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$"
         r"|^https://university-ai-companion(-[a-z0-9-]+)?\.vercel\.app$"
-        r"|^https://(?:www\.)?srubuddy\.in$"
+        r"|^https://(?:(?:www|crm)\.)?srubuddy\.in$"
         r"|^https://([a-zA-Z0-9-]+\.)*sru\.edu\.in$"
     )
 

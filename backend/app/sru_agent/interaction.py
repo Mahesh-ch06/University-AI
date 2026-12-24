@@ -3,7 +3,8 @@
 A person at an enquiry desk answers first. They ask your name once, after a little conversation, and never while you
 are filling in a form, correcting them, upset, saying no or leaving. This module is that one rule. read() says what
 kind of turn it is before the answer is written; settle() counts the turn once the answer is ready and says whether
-the one optional name question fits under it. Typed messages, buttons and forms go through the same two calls.
+the name question fits under it. Typed messages, buttons and forms go through the same two calls. Once the name has been
+asked, the chat goes on when it is given (SRU, 23 Dec 2026): name_is_due() and brings_a_name().
 
 It decides nothing about facts, fees or permissions.
 """
@@ -13,7 +14,7 @@ import hashlib
 import re
 from dataclasses import dataclass
 
-from . import details_forms, fees, home_states, intents, memory, names, tools, wording
+from . import details_forms, fees, followups, home_states, intents, memory, names, suggestion_policy, tools, wording
 
 ASK = "ask"                  # a question, or a choice the student made: a real exchange
 STEP = "step"                # the answer to a form or question that was waiting
@@ -24,10 +25,12 @@ CORRECTION = "correction"    # I meant the canteen; sorry, 895
 UPSET = "upset"              # I already told you
 PURPOSE = "purpose"          # why do you need my number?
 NAMING = "naming"            # my name is Asha; don't use my name
+NUDGE = "nudge"              # "?", "..."
 
 TRY_AGAIN = "Try again"      # the one button under "I'm busy": it asks the same question again
 INVITE_AFTER = 2             # real exchanges before the name question (one or two more when the answer ends with an offer)
 QUIET_AFTER_NO = 3           # after a refusal, the name question waits for the third exchange that follows
+NAME_DUE = "name_due"        # profile key: the name was asked for, so a new chat cannot be used to go around it
 _REMEMBERED = 24             # how many past questions are kept (as digests) to recognise a repeat
 
 
@@ -204,6 +207,44 @@ def told_already(message: str) -> bool:
     return bool(_TOLD_AGAIN.search(_plain(message)))
 
 
+_REPEATED = re.compile(
+    r"\b(?:you|u)(?:['’]?ve|\s+have)?\s+(?:already|just)\s+(?:said|told|gave|given|answered|mentioned|explained)\b|"
+    r"\b(?:you|u)(?:['’]?re|\s+are)\s+repeating\b|\brepeating\s+(?:yourself|the\s+same)\b|"
+    r"\b(?:idi|ade)\s+(?:already\s+|malli\s+)?cheppa(?:v|ru|vu)\b|\b(?:yeh?|wahi)\s+(?:pehle|already)\s+bata\w*\b", re.I)
+_WHO_SEES = re.compile(
+    r"\b(?:do|will|would|does|are|is)\b.{0,30}\b(?:shar(?:e|ed|ing)|sell(?:ing)?|sold|giv(?:e|en|ing)|pass(?:ed|ing)?|leak(?:ed)?)\b"
+    rf".{{0,20}}{_NUMBER}|\bwho\s+(?:can\s+|will\s+|all\s+)*(?:see|sees|get|gets|use|uses|have|has)\b.{{0,15}}{_NUMBER}", re.I)
+
+
+_REMOVE_DATA = re.compile(
+    r"\b(?:delete|remove|erase|wipe)\s+(?:all\s+)?(?:of\s+)?my\s+(?:\w+\s+)?(?:data|details|info\w*|records?|chats?|history|account)\b|"
+    r"\b(?:naa|na|mera|mere|meri|apna)\s+(?:data|details|info\w*|chats?)\s+(?:ni\s+|ko\s+)?(?:delete|remove|teesey\w*|hata\w*)\b", re.I)
+
+
+def asks_to_remove_data(message: str) -> bool:
+    """"Delete my data". A call or a visit that was asked for is cancelled by its own step."""
+    return bool(_REMOVE_DATA.search(_plain(message))) and len(message.split()) <= 14
+
+
+def says_repeated(message: str) -> bool:
+    """"You already said that": the same words came twice. "I already told you" is told_already."""
+    return bool(_REPEATED.search(_plain(message)))
+
+
+def asks_who_sees_number(message: str) -> bool:
+    return bool(_WHO_SEES.search(_plain(message)))
+
+
+def only_okay(message: str) -> bool:
+    """"ok", "fine", "hmm": heard, with nothing asked or agreed to."""
+    return bool(re.fullmatch(r"(?:ok(?:ay)?|k|kk|fine|hmm+|alright|all\s+right|sare|accha|theek\s+hai|thik\s+hai)[\s.!]*", _plain(message), re.I))
+
+
+def only_a_nudge(message: str) -> bool:
+    """"?" or "...": the student is still there and has asked nothing new."""
+    return bool(re.fullmatch(r"[\s.?!,…-]+", message or ""))
+
+
 def is_upset(message: str) -> bool:
     return told_already(message) or bool(_ANGRY.search(_plain(message)))
 
@@ -239,7 +280,7 @@ def names_a_detail(message: str) -> str | None:
 
 
 def name_given(message: str, *, answers_step: bool = False) -> str | None:
-    """The name in a reply to the optional name question, or None when the reply is about anything else. A course
+    """The name in a reply to the name question, or None when the reply is about anything else. A course
     ("ECE"), a relative ("I am asking for my daughter") or a new question is never saved as a name."""
     text = _plain(message)
     if not text or answers_step or len(text.split()) > 6 or "?" in text or fees.find_program(text) or fees.unqualified_aiml(text) \
@@ -267,6 +308,34 @@ def introduces(message: str) -> str | None:
     if not found or len(found["name"].split()) > 3:
         return None
     return name_given(found["name"])
+
+
+def name_is_due(state: dict, profile: dict) -> bool:
+    """Buddy has asked for the name and doesn't have it yet."""
+    return not profile.get("name") and bool(state.get("intro_pending") or profile.get(NAME_DUE))
+
+
+def brings_a_name(message: str) -> bool:
+    """A typed reply to the name question: "Asha", "my name is Asha"."""
+    return bool(name_given(message) or introduces(message))
+
+
+_OWN_NAME = re.compile(
+    r"\b(?:my\s+(?:\w+\s+)?name|naa?\s+peru|mera\s+naam)\b|నా\s+పేరు|मेरा\s+नाम|"
+    r"\b(?:why|enduku|kyu?n|kyon)\b.{0,30}\b(?:name|peru|naam)\b|\b(?:name|peru|naam)\b.{0,15}\b(?:why|enduku|kyu?n|kyon)\b|"
+    r"పేరు\s+ఎందుకు|ఎందుకు.{0,20}పేరు|नाम\s+क्यों|क्यों.{0,20}नाम|"
+    r"^\W*(?:no[\s,.]+)?(?:i\s+)?(?:do\s*n['’]?t|do\s+not|wo\s*n['’]?t|will\s+not|can\s*n?['’]?o?t)\s+(?:(?:want|like|wish)\s+to\s+)?"
+    r"(?:tell|say|share|give|disclose)(?:\s+(?:you|it|that|this|u))*\W*$|\bnone\s+of\s+your\s+business\b|"
+    r"^\W*(?:nenu\s+)?(?:cheppanu|cheppanu\s+andi|చెప్పను)\W*$|^\W*(?:main\s+)?nahi+n?\s+bata\w*\W*$", re.I)
+
+
+def before_name(message: str, *, source: str | None, form: dict | None, contact_action: str | None) -> str:
+    """What to say to a message that comes before the name: the phrase book's key. A question is kept and answered as
+    soon as the name is there ("name_first"); "why my name?" gets its reason; "skip" and "hi" are asked again."""
+    if source != "button" and not form and not contact_action and _OWN_NAME.search(_plain(message)):
+        return "name_why"
+    kind = read(message, state={}, source=source, form=form, contact_action=contact_action).kind
+    return "name_first" if kind in (ASK, CORRECTION, PURPOSE, UPSET) and not _YES_NO.fullmatch(_plain(message)) else "name_only"
 
 
 def asks_again(message: str, waiting: dict | None) -> bool:
@@ -309,6 +378,8 @@ def read(message: str, *, state: dict, source: str | None, form: dict | None = N
     if form:
         return Turn(STEP, open_step, False)
     text = _plain(message)
+    if only_a_nudge(message):
+        return Turn(NUDGE, open_step, False)
     if not text or not re.search(r"\w", text):
         return Turn(SOCIAL, open_step, False)
     invited = bool(state.get("intro_pending") or state.get("offer") or state.get("update_offer") or open_step)
@@ -317,12 +388,12 @@ def read(message: str, *, state: dict, source: str | None, form: dict | None = N
     if closes(text):
         return Turn(CLOSING, open_step, False)
     if source != "button":
-        if asks_why_number(text):
+        if asks_why_number(text) or asks_who_sees_number(text) or asks_to_remove_data(text):
             return Turn(PURPOSE, open_step, False)
         if rejects_name_use(text) or introduces(text) or \
                 state.get("intro_pending") and name_given(text, answers_step=answers_step):
             return Turn(NAMING, open_step, False)
-        if frustrated or is_upset(text):
+        if frustrated or is_upset(text) or says_repeated(text):
             return Turn(UPSET, open_step, False)
         if corrected or corrects(text):
             return Turn(CORRECTION, open_step, False)
@@ -342,10 +413,33 @@ def read(message: str, *, state: dict, source: str | None, form: dict | None = N
 _PICK = re.compile(r"\b(?:choose|pick|select|tap)\b[^.?!\n]{0,40}\b(?:below|one|to see)\b", re.I)
 
 
+_SUBJECTS = {"visit": "campus", "tour_choice": "campus", "virtual_tour": "campus", "fee_personal": "fee",
+             "affordability": "fee", "concessions": "scholarship", "eligibility": "admission", "apply": "admission",
+             "documents": "admission", "next_gen": "programs", "compare": "programs", "career_guidance": "programs",
+             "interest_hint": "programs", "parent_concern": "admission"}
+
+
+def subject(message: str, done: dict, state: dict) -> str | None:
+    """What the student is talking about, for the name question and the line after it: a key of the phrase book's
+    topics, or a course ("course:btech_cse")."""
+    topic = suggestion_policy._browse_topic(message, None) or followups.topic_of(
+        message, done.get("tools_used"), state.get("active_topic"))
+    topic = _SUBJECTS.get(topic, topic)
+    if topic in ("programs", "default", "admission") and (course := fees.find_program(message)):
+        return f"course:{course}"
+    return topic if wording.about(topic) else None
+
+
+def subject_name(key: str | None) -> str | None:
+    if key and key.startswith("course:"):
+        return fees.short_name(key[7:])
+    return wording.about(key) if key else None
+
+
 # ---- after the answer ---------------------------------------------------------------------------------------------
 async def settle(done: dict, turn: Turn, message: str, session_id: str, conversation_id, *, held_back: bool = False,
-                 resumed: str | None = None) -> dict | None:
-    """Count this turn, now that its answer is ready, and return the optional name question when it fits here.
+                 resumed: str | None = None, meaning: str | None = None) -> dict | None:
+    """Count this turn, now that its answer is ready, and return the name question when it fits here.
 
     A real exchange is a new question or choice, or the entry that completes a check. Greetings, repeats, values
     typed into a field, refusals, corrections and failed answers are not. A question that is held for a mobile
@@ -375,9 +469,15 @@ async def settle(done: dict, turn: Turn, message: str, session_id: str, conversa
             and not any(str(c.get("type") or "").startswith(("contact_details_form", "counsellor_", "home_state"))
                         for c in done.get("cards") or [])
             and not (await memory.get_profile(session_id)).get("name")):
-        prompt, _native = wording.line("invite")
+        # Asked in passing, about what the student is already talking about
+        topic = subject(resumed or meaning or message, done, state)
+        name, seed = subject_name(topic), str(conversation_id or session_id)
+        prompt, _native = wording.line("invite_about", seed=seed, topic=name) if name else wording.line("invite", seed=seed)
         invitation = {**details_forms.contact_form_card(reason="introduction"), "prompt": prompt}
-        changes.update(name_asked=True, intro_pending="general")
+        # The answer's own buttons come back under "Nice to meet you", so the conversation goes on where it was
+        chips = [c for c in done.get("suggestions") or [] if isinstance(c, str)][:4]
+        changes.update(name_asked=True, intro_pending="general", intro_chips=chips, intro_about=topic)
+        await memory.update_profile(session_id, **{NAME_DUE: True})
     if changes:
         await memory.update_conversation_state(session_id, conversation_id, **changes)
     return invitation

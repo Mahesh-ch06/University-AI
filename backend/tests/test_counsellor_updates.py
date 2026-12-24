@@ -9,7 +9,7 @@ from app.sru_agent.router import AgentRequest
 from app.schemas.lead import LeadCreate
 from app.models.lead import ProspectiveLead
 
-QUESTION = "Can I taste the hostel food?"
+QUESTION = "What is the median salary for ECE?"
 NEXT = "Request a counsellor update"
 PHONE = "9876543210"
 
@@ -72,10 +72,11 @@ async def test_new_question_after_mobile_capture_replaces_pending_topic(requests
     sid = uuid.uuid4().hex
     await turn(sid, "What minimum CGPA do I need to keep my scholarship in the second year?")
     await memory.update_profile(sid, phone=PHONE)
-    result = await turn(sid, QUESTION)
+    other = "Can parents stay in the campus guest house?"
+    result = await turn(sid, other)
     assert get_card(result)["missing"] == ["name"]
     state = await memory.get_conversation_state(sid, "chat")
-    assert not state.get("gate_pending") and state["update_offer"]["question"] == QUESTION
+    assert not state.get("gate_pending") and state["update_offer"]["question"] == other
     assert not requests
 
 
@@ -205,7 +206,8 @@ async def test_model_cannot_promise_unsaved_handoff_or_leak_disclaimers(requests
               source="typed", require_contact_details=True, client=Recorder([reply]))]
     result = events[-1]
     assert result["type"] == "done" and get_card(result)["missing"] == ["name", "phone"]
-    assert "ask Admissions" in result["answer"] and updates.MISSING in result["answer"]
+    assert "ask Admissions" in result["answer"]
+    assert "SR University hasn’t confirmed how you get university updates." in result["answer"]
     history = await memory.get_history(sid, conv)
     visible = "".join(e.get("delta", "") for e in events) + result["answer"] + str(history)
     assert not any(term in visible for term in ("official so", "escalated", "email soon"))
@@ -271,7 +273,7 @@ async def test_unacknowledged_save_is_retryable(requests, monkeypatch):
 
 
 def test_hostel_question_does_not_assign_a_programme():
-    meta = {"request_type": "callback", "update_questions": [QUESTION]}
+    meta = {"request_type": "callback", "update_questions": ["Can I taste the hostel food?"]}
     assert lead_service.resolve_clean_program(None, meta) == "General enquiry"
     assert lead_service.resolve_clean_program("btech_ece", meta) == "B.Tech ECE"
 
@@ -293,7 +295,8 @@ async def test_timeout_keeps_checked_facts_without_releasing_an_unearned_promise
     events = [e async for e in agent.run_agent("How do I get university updates?", sid, "partial",
               client=object(), source="typed", require_contact_details=True)]
     done = events[-1]
-    assert "check the admission portal" in done["answer"] and updates.MISSING in done["answer"]
+    assert "check the admission portal" in done["answer"] and updates.MISSING not in done["answer"]
+    assert "don’t have a confirmed answer to “How do I get university updates” yet" in done["answer"]
     assert done["telemetry"]["fallback_reason"] == "stream_interrupted"
     assert get_card(done)["missing"] == ["name", "phone"]
     visible = "".join(e.get("delta", "") for e in events) + done["answer"]
@@ -302,9 +305,7 @@ async def test_timeout_keeps_checked_facts_without_releasing_an_unearned_promise
 
 
 @pytest.mark.parametrize("text", [
-    "The provided context doesn't say which batches qualify.",
     "No mention of this in the official website.",
-    "The **official sources** do not include the date.",
     "We are escalating your query. Our admissions counsellor will contact you soon.",
     "We’ll email you when we have the answer.",
     "Your enquiry is being forwarded to the department.",
@@ -312,16 +313,26 @@ async def test_timeout_keeps_checked_facts_without_releasing_an_unearned_promise
     "I’m escalating your question.",
     "The official source does not have this.",
     "I will send you an email.",
-    "The available information doesn't specify the start date. Please share your email address.",
 ])
 def test_unconfirmed_handoff_and_missing_source_variants(text):
     assert updates.polish(text) == updates.MISSING
 
 
+@pytest.mark.parametrize("text, missing", [
+    ("The provided context doesn't say which batches qualify.", "which batches qualify"),
+    ("The **official sources** do not include the date.", "the date"),
+    ("The available information doesn't specify the start date. Please share your email address.", "the start date"),
+])
+def test_a_missing_source_is_never_mentioned_and_the_detail_is_named(text, missing):
+    """24 Dec 2026: a reply says which detail the university has not confirmed, instead of "This information"."""
+    assert updates.polish(text) == f"SR University hasn’t confirmed {missing}."
+    assert updates.needs_update(updates.polish(text))
+
+
 def test_keep_supported_detail_and_remove_inline_contact_requests():
     detail = "SRU offers hostel accommodation."
     assert updates.polish(detail[:-1] + ", but the provided documents don't mention weekend timings.") == (
-        detail + " " + updates.MISSING)
+        detail + " SR University hasn’t confirmed weekend timings.")
     gap = "I can't confirm Sunday hours."
     assert updates.polish(gap + " Please provide your email, name and mobile number.") == (
         "SR University hasn’t confirmed Sunday hours.")

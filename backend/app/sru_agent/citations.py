@@ -16,7 +16,8 @@ Now:
   * a sentence the model tagged with a passage that does not support it is still supported when this turn's tool
     result or fee card (data the code computed, which has no id) does (13 Dec 2026, hostel fees);
   * when the model cites a source for a claim that the source contradicts (the opposite statement, another
-    amount / date / day) the reply keeps supported claims and explains the gap without publishing the conflicting assertion;
+    amount / date / day) and nothing else read this turn supports it, that sentence is removed. The rest of the reply
+    keeps its layout (`without`), and guidance.conflict_reply names the gap only when the student asked about it;
   * the model may also cite a verified fact by its id ("[fact.rankings.the_2027_research]") or a handbook file
     ("[12_strengths_faculty_and_visits_nov2026.md]"): those count as citations and are never shown to the student.
 """
@@ -29,6 +30,19 @@ CITE_RULE = ("Each passage has an id. After a sentence that uses a passage, add 
              "\"... on Sunday evenings [Pa3f1].\" Keep the ids when you answer in Telugu or Hindi. Never put an id "
              "after a sentence the passage does not say (the student never sees the ids). A tool result has no id: "
              "write no tag or bracket after its sentences.")
+# 23 Dec 2026 (500 real questions): with no passage about it, the model described how colleges usually work as if it
+# were an SRU rule (an entrance exam called SRUEEE, parent-teacher meetings, a pet ban, the month admissions open).
+UNSTATED_RULE = ("When a rule, date, refund, document, exam, duty or service is in no passage, fact or tool result, name it, say SR "
+                 "University hasn’t confirmed it and who can. Never describe what colleges usually do as SRU's practice. "
+                 "The months of a semester are not the dates admissions open or close. You have read no online reviews: never "
+                 "guess why one is good or bad; say so, and give a verified fact about what worries the student. "
+                 "Never say another university is weaker or has less of something unless a passage says it. "
+                 "Take a bad experience or review seriously: say you understand the concern, never dismiss it. "
+                 "To a student worried about money, name the merit scholarships, special category concessions and education loans "
+                 "through banks (subject to approval), without amounts. "
+                 "Never give a bus time or bus fee, not even an estimate: the transport department confirms the schedule and "
+                 "charges at the time of joining. Never say how fast seats fill. Never copy a passage heading or its id into the answer. "
+                 "Totals of the SR group (185 institutions, 5 lakh alumni) are the group's, not the university's.")
 # Legacy transcript marker only. Never append this to a new answer.
 INSUFFICIENT_NOTE = ("I couldn't verify this in SR University's official sources, so please confirm it with the "
                      "Admissions Office (833 100 3030).")
@@ -37,7 +51,8 @@ INSUFFICIENT_NOTE = ("I couldn't verify this in SR University's official sources
 # CITE_RULE onto a real id such as "P4253"), "[fee_policy_2027_28.json]" (the fee data file) and tool names such as
 # "[find_faculty]" or "[need_marks]". All of these are ids too: never shown, never a source on their own.
 _ID = r"P[0-9a-f]{4,6}"
-_FACT_ID = r"f(?:act)?(?:\.[a-z0-9_]+)+"     # 12 Dec: the model also shortens "fact." to "f." ("[f.campus.life]")
+# 12 Dec: the model also shortens "fact." to "f." ("[f.campus.life]"). 23 Dec: it writes "Pfact.", like a passage id.
+_FACT_ID = r"P?f(?:act)?(?:\.[a-z0-9_]+)+"
 _FILE_REF = r"[a-z0-9][a-z0-9_.-]*\.(?:md|json|txt|csv|ya?ml|docx?|pdf)"
 _TOOL_REF = r"[a-z][a-z0-9]*(?:_[a-z0-9]+)+"          # a tool or status name: snake_case with at least one "_"
 # 15 Dec: the model also copies a fact's status after its id ("[fact.campus.life | verified]"): a status word inside
@@ -82,8 +97,29 @@ _WORDED_TAG = re.compile(
     r"check|calculation|calculator|lookup)\](?!\()", re.IGNORECASE)
 
 
+# 23 Dec 2026: "... beside Block 3 [10]." A passage's position in the list, never a word of the answer.
+_NUMBERED_TAG = re.compile(r"(?<=[\w)%*.!?])[ \t]?\[\d{1,2}(?:\s*,\s*\d{1,2})*\](?!\()(?=[\s.,;:!?*]|$)")
+
+
+# 24 Dec 2026: the model copies the whole heading of a passage, "[10. Sports & Recreation Facilities | id: P1ab7]", or only
+# its title, "[10. Sports & Recreation Facilities]". Any bracket that names an id is a reference; so is a numbered title.
+_PASSAGE_HEADER = re.compile(rf"\[[^\[\]\n]{{1,300}}?[|,;][ \t]*(?:(?:source|id)[ \t]*:[ \t]*)?({_ID})[ \t]*\](?!\()", re.I)
+_OTHER_BRACKETS = re.compile(rf"[(\[【]\s*(?:(?:source|passage|id)\s*:?\s*)+({_ID})\s*[)\]】]|【\s*({_ID})\s*】", re.I)
+_TITLE_TAG = re.compile(r"[ \t]?\[(?:\d{1,2}(?:\.\d{1,2})*\.?[ \t]+[A-Z][^\[\]\n|]{2,120}|[^\[\]\n|]{2,160}\|[ \t]*(?:source|id)[ \t]*:[^\[\]\n]{0,200})\](?!\()")
+
+
+def _short_tags(text: str) -> str:
+    """Every way of writing a reference as its id alone: "[P1ab7]"."""
+    text = _FACT_HEADER.sub(r"[\1]", text or "")
+    return _OTHER_BRACKETS.sub(lambda m: f"[{m[1] or m[2]}]", _PASSAGE_HEADER.sub(r"[\1]", text))
+
+
 def strip_markers(text: str) -> str:
-    return _WORDED_TAG.sub("", _ANY_MARKER.sub("", _FACT_HEADER.sub(r"[\1]", text or "")))
+    return _NUMBERED_TAG.sub("", _WORDED_TAG.sub("", _TITLE_TAG.sub("", _ANY_MARKER.sub("", _short_tags(text)))))
+
+
+# "[10. Sports & Recr", "[Transport | source: 01_cam": a copied heading that is still being written.
+_HEADER_TAIL = re.compile(r"(?:\d[^\[\]\n]{0,400}|[^\[\]\n|]{1,160}\|[^\[\]\n]{0,300})?")
 
 
 def safe_stream_cut(text: str, limit: int) -> int:
@@ -91,24 +127,31 @@ def safe_stream_cut(text: str, limit: int) -> int:
     head = text[:limit]
     # Only the last "[" can open a tail that runs to the end ("[" is not an id character), so check just that one.
     start = head.rfind("[", max(0, limit - 512))
-    if start >= 0 and (_FACT_TAIL.fullmatch(head, start + 1) or
+    if start >= 0 and (_FACT_TAIL.fullmatch(head, start + 1) or _HEADER_TAIL.fullmatch(head, start + 1) or
                        (limit - start <= 160 and _OPEN_BRACKET_TAIL.fullmatch(head, start + 1))):
         return start
     return limit
 
 
 # ---- claims ---------------------------------------------------------------------------------------------------
-_SENTENCE_END = re.compile(r"(?<=[.!?।])\s+|\n+")
+# Not after an initial, a title or a degree: "J.P. Morgan", "Dr. Rao", "B.Sc. (Hons.) Agriculture".
+_WITHIN_LINE = re.compile(r"(?<=[.!?।])(?<!\b[A-Z]\.)(?<!\bDr\.)(?<!\bMr\.)(?<!\bMs\.)(?<!\bProf\.)(?<!\bRs\.)(?<!\.Sc\.)(?<!\.Com\.)(?<!\.Des\.)(?<!\bNo\.)(?<!\bHons\.)\s+(?!\()")
+_SENTENCE_END = re.compile(_WITHIN_LINE.pattern + r"|\n+")
+_LIST_MARK = re.compile(r"^[ \t]*(?:>[ \t]*)*(?:(?:[-*•+]|\d{1,2}[.)])[ \t]+)?", re.M)
 
 
 def claims(text: str) -> list[tuple[str, list[str]]]:
     """(sentence without markers, the passage ids it names) for each sentence; a marker placed right after the
     sentence's full stop ("... evenings. [Pa3f1]") belongs to that sentence."""
     out: list[tuple[str, list[str]]] = []
-    for raw in _SENTENCE_END.split(_FACT_HEADER.sub(r"[\1]", text or "")):
+    for raw in _SENTENCE_END.split(_LIST_MARK.sub("", _short_tags(text))):
         raw = raw.strip()
         if not raw:
             continue
+        if out and (first := re.match(rf"(?:{_MARKER.pattern}\s*)+(?=\S)", raw, _MARKER.flags)):
+            # "... marks. [Pa3f1] Meeting this ...": the id closes the sentence before it, not the one after it
+            out[-1][1].extend(i.lower() for i in re.findall(_ANY_ID, first[0], re.IGNORECASE))
+            raw = raw[first.end():]
         ids = [i.lower() for m in _MARKER.finditer(raw) for i in re.findall(_ANY_ID, m.group(1), re.IGNORECASE)]
         clean = strip_markers(raw).strip()
         if not clean and ids and out:               # a marker alone on its "sentence": the previous one's
@@ -117,6 +160,45 @@ def claims(text: str) -> list[tuple[str, list[str]]]:
         if clean:
             out.append((clean, ids))
     return out
+
+
+# Also "While meeting this minimum ...", when the sentence that gave the minimum is gone.
+_LEANS_BACK = re.compile(r"\W*(?:(?:this|that|these|those|it|they|such|so|therefore|hence|which)\b|"
+                         r"(?:while|since|as|because|although|though|with|by|after|once|if)\b[^.,;]{0,30}\b(?:this|these|those)\b|"
+                         r"\w+ing\s+(?:this|these|those)\b)|"
+                         r"[^.!?\n]{0,200}\b(?:address|e-?mail|number|link|steps?|details?|figures?|minimum)\s+(?:\w+\s+)?above\b", re.I)
+# The same over a line break: a new line that only says "it" or "they" can still stand on its own.
+_POINTS_BACK = re.compile(r"\W*(?:this|these|those|such)\b|\W*\w+ing\s+(?:this|these|those)\b|[^.!?\n]{0,200}\b\w+\s+above\b", re.I)
+_ONLY_A_LABEL = re.compile(r"[\s>*•+_-]*(?:\d{1,2}[.)])?\s*(?:\*\*[^*\n]{1,60}\*\*)?\s*:?\s*")
+
+
+def without(text: str, wrong: set[str], supported: set[str] = frozenset()) -> str:
+    """The reply without these sentences, in the layout it was written in (lists, tables, paragraphs). A sentence that
+    leans on a removed one ("This is the highest in ...") goes with it unless it is supported on its own."""
+    from .fee_access import renumbered, without_orphans
+    out, last = [], False
+    for line in _short_tags(text).split("\n"):
+        mark = _LIST_MARK.match(line)[0]
+        kept, cut, new_line = [], False, True
+        if not re.search(r"\w", re.sub(r"\[!\w+\]", "", line)):      # a blank line or a "[!NOTE]": the next one can still lean back
+            out.append(line)
+            continue
+        for piece in _WITHIN_LINE.split(line[len(mark):]):
+            clean = strip_markers(piece).strip()
+            if clean in wrong or last and (not clean or clean not in supported and (
+                    _POINTS_BACK if new_line else _LEANS_BACK).match(clean)):
+                cut, last, new_line = True, True, False
+                continue
+            last = new_line = False
+            kept.append(piece)
+        rest = " ".join(kept)
+        if cut and (line.lstrip().startswith("|") or _ONLY_A_LABEL.fullmatch(strip_markers(rest))):
+            continue
+        out.append(mark + rest if cut else line)
+        last = last and not kept
+    clean = "\n".join(without_orphans(out))
+    clean = re.sub(r"(?m)^\|.*\|\n\|[\s:|-]+\|(?:\n(?!\|)|\Z)", "", clean)       # a table with no row left
+    return renumbered(re.sub(r"\n{3,}", "\n\n", strip_markers(clean)).strip()).strip()
 
 
 # ---- support ---------------------------------------------------------------------------------------------------
@@ -179,6 +261,27 @@ def _days(text: str) -> set[str]:
     return {v for k, v in _WEEKDAYS.items() if k in low}
 
 
+_WEEK = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+_DAY_RANGE = re.compile(r"\b(mon|tue|wed|thu|fri|sat|sun)[a-z]*\s*(?:to|through|till|until|-|–|—)\s*(mon|tue|wed|thu|fri|sat|sun)", re.I)
+_CLOSED = re.compile(r"\b(?:not|no|never|cannot|clos(?:e|es|ed)|unavailable|except)\b|n['’]t\b", re.I)
+
+
+def _running_days(text: str) -> set[str]:
+    """Every day of a stated range: "Monday through Friday" includes Wednesday. Empty without a range."""
+    days: set[str] = set()
+    for first, last in _DAY_RANGE.findall(text or ""):
+        a, b = _WEEK.index(first.lower()), _WEEK.index(last.lower())
+        days |= {_WEEK[i % 7] for i in range(a, (b if b >= a else b + 7) + 1)}
+    return days
+
+
+def _day_off(claim: str, sentence: str) -> bool:
+    """"There is no bus on Saturday" follows from "Buses run Monday through Friday"."""
+    running = _running_days(sentence)
+    said = re.sub(r"^\W*(?:no|yes)\s*[,.:;–-]", "", claim, flags=re.I)
+    return bool(running and _days(claim) - running and len(_CLOSED.findall(said)) % 2 and not _CLOSED.search(sentence))
+
+
 def _polarity(text: str) -> dict[str, set[bool]]:
     """concept -> the values stated (True: open / available / allowed; both: the text says both)."""
     low = (text or "").lower()
@@ -224,6 +327,8 @@ def _passage_sentences(passage: str) -> list[str]:
             if p.strip() and not _TABLE_RULE.match(p.strip())]
 
 
+# "10+2" is the name of a school stage and the university's own numbers are in every reply: neither needs a passage.
+_NOT_A_FIGURE = re.compile(r"\b10\s*\+\s*2\b|(?:\+?91[\s-]?)?\b833\s?100\s?[34]0[34]0\b")
 _WINDOW = 8          # neighbouring lines read together for a claim with several figures
 
 
@@ -240,6 +345,7 @@ def supports(claim: str, passage: str, given: set[str] | None = None, whole: boo
     whole: the passage is data the code built for this turn (a tool result or a fee card), read as one unit."""
     if not claim or not passage:
         return False, "empty"
+    claim = _NOT_A_FIGURE.sub(" ", claim)
     numbers, days, polarity = _numbers(claim) - set(given or ()), _days(claim), _polarity(claim)
     words, latin = _words(claim), _latin(claim)
     need = 1 if len(words) <= 3 else 2
@@ -253,17 +359,17 @@ def supports(claim: str, passage: str, given: set[str] | None = None, whole: boo
                if len(numbers) > 1 and not whole else [])
     passage_words = _words(passage) if windows else set()
     for k, sent in enumerate(sentences + windows):
-        reason = ""
+        reason, off = "", False
         topic = _words(sent) | (passage_words if k >= len(sentences) else set())
         have = _numbers(sent)
         if any(not _number_found(n, have) for n in numbers):
             reason = "amount/date/time not in the source"
-        elif days and not days <= _days(sent):
+        elif days and not days <= _days(sent) | _running_days(sent) and not (off := _day_off(claim, sent)):
             reason = "different day"
         else:
             sp = _polarity(sent)
             for concept, said in polarity.items():
-                if concept in sp and len(said) == 1 and len(sp[concept]) == 1 and said != sp[concept]:
+                if not off and concept in sp and len(said) == 1 and len(sp[concept]) == 1 and said != sp[concept]:
                     reason = "the source says the opposite"
                     break
             if not reason and latin and len(words & topic) < need:
@@ -298,6 +404,7 @@ def select(answer_with_markers: str, candidates: list[dict], limit: int = 4, sai
     rejected: list[tuple[str, str, str]] = []
     contradicted: list[tuple[str, str, str]] = []
     supported_claims: list[str] = []
+    wrong: set[str] = set()
     for sentence, ids in parts:
         # an id the model mistyped ("Pa4253" for "P4253") still names its passage; a tool name or a data file
         # names none, and the sentence is then matched like a sentence without an id
@@ -320,10 +427,12 @@ def select(answer_with_markers: str, candidates: list[dict], limit: int = 4, sai
         if named and not hit:
             # A tool result or a card the code built has no id (CITE_RULE), so a sentence whose figures come from it
             # can still carry a passage id by mistake (13 Dec 2026: the hostel fees from the fee card, tagged with
-            # the handbook's hostel page). The data the code computed this turn backs it up.
-            for cand in candidates:
-                if cand.get("tool") and cand not in named and supports(sentence, cand.get("text", ""), given,
-                                                                        whole=True)[0]:
+            # the handbook's hostel page). The data the code computed this turn backs it up. So does another passage
+            # read this turn that says the same thing: the sentence is true and only its id is wrong (23 Dec 2026).
+            for cand in sorted(candidates, key=lambda c: not c.get("tool")):
+                same = cand.get("tool") or len(_words(sentence) & _words(cand.get("text", ""))) >= 3
+                if same and cand not in named and supports(sentence, cand.get("text", ""), given,
+                                                            whole=bool(cand.get("tool")))[0]:
                     hit = True
                     if cand not in chosen:
                         chosen.append(cand)
@@ -331,7 +440,10 @@ def select(answer_with_markers: str, candidates: list[dict], limit: int = 4, sai
         rejected.extend(misses)
         if named and not hit:
             # the model named a source for this sentence and none of the named sources supports it
-            contradicted.extend(m for m in misses if m[2] in _CONTRADICTIONS)
+            conflicts = [m for m in misses if m[2] in _CONTRADICTIONS]
+            contradicted.extend(conflicts)
+            if conflicts:
+                wrong.add(sentence)
         if hit:
             supported_claims.append(sentence)
     sources, seen = [], set()
@@ -345,11 +457,14 @@ def select(answer_with_markers: str, candidates: list[dict], limit: int = 4, sai
             break
     return {"answer": strip_markers(answer_with_markers).strip(), "sources": sources, "supported": len(supported_claims),
             "supported_claims": supported_claims,
+            **({"kept": without(answer_with_markers, wrong, set(supported_claims))} if wrong else {}),
             "rejected": rejected, "marked": marked, "contradicted": contradicted}
 
 
 def _untyped(i: str) -> str:
     """"pa4253" -> "p4253": the model sometimes copies the "a" of the example id "Pa3f1" onto a real id."""
+    if i.startswith("pf") and "." in i:                          # "pfact.rankings.icar" -> "fact.rankings.icar"
+        return i[1:]
     return "p" + i[2:] if len(i) == 6 and i.startswith("pa") else i
 
 

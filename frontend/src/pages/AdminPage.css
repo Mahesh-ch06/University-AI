@@ -359,8 +359,9 @@
   border: 1px solid var(--border);
   color: var(--text-2);
   padding: 6px 12px;
+  min-height: 34px;
   border-radius: 999px;
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 500;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -746,7 +747,8 @@
   font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
-  padding: 0;
+  padding: 0 4px;
+  min-height: 32px;
 }
 
 .btn-link-action:hover {
@@ -1335,7 +1337,7 @@
   color: #047857;
 }
 
-.pill-inactive, .pill-deactivated {
+.pill-inactive, .pill-deactivated, .pill-archived {
   background: var(--surface-3);
   color: var(--text-2);
 }
@@ -1345,7 +1347,7 @@
   color: #92400e;
 }
 
-.pill-error {
+.pill-error, .pill-failed {
   background: rgba(239, 68, 68, 0.12);
   color: #b91c1c;
 }
@@ -1370,7 +1372,9 @@
 
 /* Feedback table: text columns wrap at a readable width; multi-line rows align to the top */
 .admin-clean-table.fb-table tbody td { vertical-align: top; }
-.fb-table .fb-col-rating { min-width: 120px; }
+.fb-table .fb-col-rating { min-width: 132px; }
+.fb-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.fb-filters { gap: 10px 16px; }
 .rating-tag svg { flex: 0 0 14px; width: 14px; height: 14px; }
 .fb-table .fb-col-q { min-width: 200px; max-width: 300px; }
 .fb-table .fb-col-a { min-width: 280px; max-width: 460px; }

@@ -81,6 +81,7 @@ _FALSE_PROMISE = re.compile(
 _GENERIC = re.compile(
     r"\b(?:i|we) (?:still )?(?:can['’]t|cannot|couldn['’]t) (?:verify|confirm) "
     r"(?:that detail|this detail|this information|that information|this|it)(?: yet)?\.", re.I)
+_ABOUT_A_CALL = re.compile(r"\bcall\s?back\b|\bcounsell?or update\b", re.I)
 _EXCLUDE = re.compile(
     r"\b(?:don['’]t|do not|never|no) (?:want (?:a )?|need (?:a )?)?(?:call|callback|contact|updates?|counsell?or)"
     r"\b|\b(?:my password|my otp|reset my|cancel (?:the |my )?(?:callback|request))\b", re.I)
@@ -103,14 +104,119 @@ _CONFIRMATION = re.compile(
     r"(?!your (?:identity|password|OTP|request|booking|payment)\b)(?=\S)", re.I)
 
 
-def polish(text: str) -> str:
-    """Remove source excuses first so a polished gap never exposes a missing source."""
+def polish(text: str, question: str = "", *, single: bool = False) -> str:
+    """Remove source excuses first so a polished gap never exposes a missing source.
+
+    question: what the student asked; it names a gap that the reply leaves nameless. single: it is one question, so a
+    nameless gap under a complete answer says nothing and goes."""
     text = _clean_sources(text)
+    if question and MISSING in text:
+        text = _named_gap(text, question, single=single)
 
     # Honest wording (decision D1): say plainly that the university has not confirmed the detail.
     # "Awaiting confirmation" would imply a question was sent to the university, which it was not.
     text = _CONFIRMATION.sub(lambda match: match[1] + "SR University hasn’t confirmed ", text)
     return re.sub(r"(SR University hasn’t confirmed (?:whether|if|which startups)) SR University ", r"\1 it ", text)
+
+
+_LEAD = re.compile(r"\s*(?:>\s*)?(?:(?:[-*•]|\d{1,2}[.)])\s+)?")
+_NOT_MENTIONED = re.compile(
+    r"\b(?:do|does|did)(?: not|n['’]t) (?:explicitly |specifically |currently |yet )*"
+    r"(?:mention|specify|state|list|include|cover|provide|give|contain|confirm|indicate|address|show|say)\s+(?P<what>[^.!?\n]{3,140})", re.I)
+_ABOUT_IT = re.compile(r"^(?:any |an? |the |more |further )?(?:specific |exact |explicit |detailed |official )*"
+                       r"(?:information|details?|data|mention|references?|update)\s+(?:about|on|of|regarding|for|concerning)\s+", re.I)
+_THEIRS = {"i": "you", "we": "you", "me": "you", "us": "you", "my": "your", "our": "your", "myself": "yourself", "am": "are"}
+
+
+def _named(sentence: str) -> str:
+    """"The passages do not mention pets" as what the university has not confirmed: pets."""
+    found = _NOT_MENTIONED.search(re.sub(r"[*_]", "", sentence))
+    what = found["what"].strip(" ,;:") if found else ""
+    if not what or _SOURCE.search(what) or re.match(r"(?:it|this|that|them|these|those|so)\b(?!\s+\w+\s+\w)", what, re.I):
+        return MISSING
+    about = _ABOUT_IT.sub("", what)
+    a_detail = any(words.search(what) for words in _DETAIL.values())
+    if about == what and (a_detail or re.match(r"(?:whether|if|how|when|where|what|which|who|the|its|your|any|an?)\b", what, re.I)):
+        return f"SR University hasn’t confirmed {what}."
+    return f"SR University hasn’t confirmed anything about {about}."
+
+
+_DOES = re.compile(
+    r"(?:and |but |so |then )?(?:do|does)\s+(?P<who>(?!(?:i|we|you|it|they|this|that|he|she)\b)[\w&.'’-]+(?:\s+[\w&.'’-]+){0,3}?)\s+"
+    r"(?P<verb>come|visit|recruit|hire|offer|have|accept|allow|provide|give|include|cover|need|require|support|run|open|close|start|"
+    r"end|work|help|charge|count|matter|teach|conduct|take|issue|pay)\b(?P<rest>[^?.!,\n]{0,80})\??", re.I)
+_SRU = re.compile(r"(?:the\s+)?(?:sru|sr\s+university|university|college)", re.I)
+
+
+def _asked_does(q: str) -> str | None:
+    """"Does Google come for placements?" as "whether Google comes for placements"."""
+    m = _DOES.fullmatch(q)
+    if not m or len(q.split()) > 14:
+        return None
+    who, verb = m["who"], m["verb"].lower()
+    if q.lower().split("do", 1)[1].startswith("es"):
+        verb = {"have": "has"}.get(verb) or verb + ("es" if re.search(r"(?:ch|sh|ss|o)$", verb) else "s")
+    who = "it" if _SRU.fullmatch(who) else who
+    return f"whether {who} {verb}{' '.join(('', *(_THEIRS.get(w.lower(), w) for w in m['rest'].split())))}"
+
+
+def _asked_whether(question: str) -> str | None:
+    """"Can I do an internship abroad?" as "whether you can do an internship abroad"."""
+    q = " ".join((question or "").split())
+    if does := _asked_does(q):
+        return does
+    m = re.fullmatch(r"(?:and |but |so |then )?(?P<aux>can|could|may|should|must|will|do|is|are)\s+(?P<who>i|we|there|students?|parents?|"
+                     r"(?:my|our)\s+\w+)\s+(?P<rest>[^?.!\n]{3,90})\??", q, re.I)
+    if not m or len(q.split()) > 14:
+        return None
+    turned = " ".join(_THEIRS.get(w.lower(), w) for w in f"{m['who']} | {m['rest']}".split())
+    who, rest = (part.strip() for part in turned.split("|", 1))
+    aux = m["aux"].lower()
+    if aux == "do" and who.split()[0] not in ("you", "students", "parents"):
+        return None
+    return f"whether {who.lower()} {rest}" if aux == "do" else f"whether {who.lower()} {aux} {rest}"
+
+
+_WH = r"(?P<wh>when|where|how(?:\s+(?:many|much|long|often|far)(?:\s+\w+)?)?|(?:which|what)\s+\w+)"
+_ASKED_WH = re.compile(rf"(?:and |but |so |then )?{_WH}\s+(?:do|(?P<aux>can|could|will|should|must|may))\s+"
+                       r"(?P<who>i|we|(?:the\s+|my\s+|our\s+)?[a-z]+s|(?:my|our)\s+\w+)\s+(?P<rest>[^?.!,\n]{2,80})\??", re.I)
+_ASKED_THE = re.compile(r"(?:and |but |so |then )?(?P<wh>what|which|when|where|who)\s+(?P<be>is|are)\s+(?P<rest>the\s+[^?.!,\n]{3,70})\??", re.I)
+_ASKS = re.compile(r"\?|\b(?:who|what|when|where|which|why|how|is|are|do|does|did|can|could|will|would|should|tell|give|show|explain|share|"
+                   r"list|need|want|compare|about|details?)\b", re.I)
+
+
+def _asked_what(question: str) -> str | None:
+    """"When do admissions start?" as "when admissions start", "What is the last date?" as "the last date"."""
+    q = " ".join((question or "").split())
+    if len(q.split()) > 14:
+        return None
+    theirs = lambda words: " ".join(_THEIRS.get(w.lower(), w) for w in words.split())  # noqa: E731
+    if m := _ASKED_WH.fullmatch(q):
+        return " ".join(filter(None, (m["wh"].lower(), theirs(m["who"]).lower(), (m["aux"] or "").lower(), theirs(m["rest"]))))
+    if m := _ASKED_THE.fullmatch(q):
+        rest = theirs(m["rest"][0].lower() + m["rest"][1:])
+        return rest if m["wh"].lower() in ("what", "which") else f"{m['wh'].lower()} {rest} {m['be'].lower()}"
+    return None
+
+
+def _named_gap(text: str, question: str, *, single: bool) -> str:
+    from .fee_access import says_something
+    asks = bool(_ASKS.search(question))
+    rest = text.replace(MISSING, "")
+    if (single or not asks) and says_something(re.sub(r"[^.!?\n]*\b(?:contact|confirm|verify|check|ask|call)\b[^!?\n]*", "", rest)):
+        lines = text.split("\n")
+        kept = [ln.replace(MISSING, "") if MISSING in ln else ln for ln in lines]
+        kept = [ln.rstrip() if ln != was else ln for ln, was in zip(kept, lines) if ln == was or _LEAD.sub("", ln, count=1).strip()]
+        return "\n".join(kept).strip()
+    whether = _asked_whether(question) or (_asked_what(question) if single else None)
+    return text.replace(MISSING, f"SR University hasn’t confirmed {whether}.", 1) if whether else text
+
+
+def name_missing(text: str, question: str) -> str:
+    """The last step of a reply: the bare gap sentence becomes one that says what is missing and who can confirm it."""
+    from . import standing
+    line, _ = standing.missing(question)
+    return text.replace(MISSING, line, 1).replace(MISSING, "").strip()
 
 
 def _clean_sources(text: str) -> str:
@@ -138,7 +244,8 @@ def _clean_sources(text: str) -> str:
     remove = set(replace + asks)
     has_gap = any(needs_update(parts[i]) for i in range(0, len(parts), 2) if i not in remove)
     if replace and not has_gap:
-        parts[replace[0]] = MISSING
+        # In its place in the layout: a note stays a note, a list item an item.
+        parts[replace[0]] = _LEAD.match(parts[replace[0]])[0].lstrip("\n") + _named(parts[replace[0]])
         remove.remove(replace[0])
     for i in remove:
         parts[i] = ""
@@ -171,12 +278,14 @@ def _card(offer: dict, profile: dict, *, review: bool = False) -> dict:
             "phone_last4": phone[-4:] if phone else None}
 
 
-async def _issue(session: str, conv, state: dict, profile: dict, **offer) -> dict:
-    """Keep one offer for this chat, bound to the question, the contact and the applicant as they are now."""
+async def _issue(session: str, conv, state: dict, profile: dict, *, silent: bool = False, **offer) -> dict:
+    """Keep one offer for this chat, bound to the question, the contact and the applicant as they are now.
+    silent: nothing is shown. The question is only kept for a student who then asks for a call themselves."""
     offer = {"id": uuid4().hex, **{k: v for k, v in offer.items() if v}}
     offer["seal"] = _seal(offer["id"], _contact(profile)[1], state.get("active_applicant"))
     offer["until"] = int(time.time()) + OFFER_SECONDS
-    await memory.update_conversation_state(session, conv, update_offer=offer, declined_offer=None)
+    kept, gone = ("declined_offer", "update_offer") if silent else ("update_offer", "declined_offer")
+    await memory.update_conversation_state(session, conv, **{kept: offer, gone: None})
     return offer
 
 
@@ -261,6 +370,7 @@ async def direct_offer(message: str, session: str, conv, state: dict, profile: d
 async def offer_for(done: dict, question: str, session: str, conv, *, unresolved: bool | str = False,
                     requested: bool = False) -> dict | None:
     """The optional counsellor check under an answer that left something open, or None.
+    An everyday detail (food, laundry, the gym) brings no offer of its own: followup_topics.EVERYDAY.
 
     unresolved: the reply left a detail open. As text, it is that detail as one complete question.
     requested: the student asked for the call themselves, so a recent "Not now" does not hold it back.
@@ -301,18 +411,21 @@ async def offer_for(done: dict, question: str, session: str, conv, *, unresolved
         question = f"{prior[:390]} — {question[:105]}"
     detail = unresolved if isinstance(unresolved, str) else complete_question(question, answer)
     topic = followup_topics.classify(detail or question, None if detail else state.get("active_topic"), answer)
+    short = len(asked.split()) <= 6
+    if topic == followup_topics.OTHER and short and (said := followup_topics.classify(answer)) in followup_topics.EVERYDAY:
+        topic = said                                   # "How do I join it?" is about the club the answer names
     done["_gap_topic"], done["_offer_shown"] = topic, False
     if not requested and (quiet or profile.get("no_calls")):
         return None
-    short = len(asked.split()) <= 6
     turn = language_turn.current()
+    silent = topic in followup_topics.EVERYDAY and not requested and not _ABOUT_A_CALL.search(question)
     offer = await _issue(
-        session, conv, state, profile, question=asked if detail else question, detail=detail, topic=topic, requested=requested,
+        session, conv, state, profile, silent=silent, question=asked if detail else question, detail=detail, topic=topic, requested=requested,
         # the question as the student should check it: the complete one, or their own words in their own language
         shown=detail if detail and (turn is None or turn.is_english or len(asked.split()) < 3) else None,
         context=await _said_before(session, conv, asked) if short else None)
-    done["_offer_shown"] = True
-    return _card(offer, profile)
+    done["_offer_shown"] = not silent
+    return None if silent else _card(offer, profile)
 
 
 async def _said_before(session: str, conv, asked: str) -> str | None:

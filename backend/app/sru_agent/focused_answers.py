@@ -10,13 +10,14 @@ import re
 from dataclasses import dataclass
 from urllib.parse import quote
 
-from . import campus_facts, campus_life, config, conversation, education_loans, eligibility, fact_service, fee_intake, fee_journey, fees, guidance, library, programme_catalogue, quick_facts
+from . import campus_facts, campus_life, config, conversation, education_loans, eligibility, fact_service, fee_intake, fee_journey, fees, guidance, library, programme_catalogue, quick_facts, wording
 
 _CAMPUS = "01_campus_life_and_facilities.md"
 _HOSTEL = "04_hostels_rules_and_discipline_code.md"
 CAREER_POLICY = "05_career_and_placement_policy.md"
 _CURRICULUM = "06_curricula_and_course_structures.md"
 _VERIFIED = "09_verified_sru_facts.md"
+_PLACES = "place_phrases"
 _VISITS = "12_strengths_faculty_and_visits_nov2026.md"
 _ACTIVITIES = "15_events_clubs_and_student_life_nov2026.md"
 _ACADEMIC = "02_academic_regulations_and_examinations.md"
@@ -36,6 +37,7 @@ class Reply:
     sources: tuple[dict, ...] = ()
     localised: bool = False
     chips: tuple[str, ...] = ()
+    agreed: str = ""          # what "yes" to the question at its end stands for
 
 
 def _source(document: str, title: str) -> dict:
@@ -99,32 +101,30 @@ def _scheme() -> Reply:
                  "admission route on your allotment letter with the scheme portal and your bank.")
 
 
-def _evening_departure() -> Reply:
-    """The approved transport record flags two different evening departure times."""
-    fact = fact_service.get_fact("fact.campus.transport")
-    if fact and fact.verification_status == "verified" and fact_service._is_active(fact):
-        meta = fact.metadata or {}
-        conflict = meta.get("conflict") or ""
-        times = re.findall(r"\b\d{1,2}:\d{2} PM\b", conflict)
-        if "evening departure" in conflict and len(set(times)) == 2 and len(times) == 2:
-            contact = f" at **{meta['contact_email']}**" if meta.get("contact_email") else ""
-            return Reply(f"SRU lists two different evening bus departure times, **{times[0]}** and **{times[1]}**. "
-                         f"Please confirm your route’s return time with the transport office{contact} before travelling.",
-                         (_source(fact.fact_id, "Campus bus departure times"),))
-    return Reply("I can’t confirm the current evening bus departure time. "
-                 "Please check your return time with the transport office.")
-
-
-def _routes(*, overview: bool = False) -> Reply:
+def _routes(asked: str = "", *, overview: bool = False) -> Reply:
     line = " ".join(quick_facts._lines(_CAMPUS, "**Routes**")[:1])
     routes = re.search(r"Operates (.+?) covering .*?tri-cities \(([^)]+)\) and neighboring towns: ([^.]+)\.", line)
     if not routes:
         return Reply("I can't confirm the current bus routes. Ask the transport office for the nearest pickup "
-                     "point and return time for your locality.")
+                     "point for your locality.")
     days, cities, towns = routes.groups()
-    next_step = ("Ask the transport office for the closest boarding point and return time." if overview else
-                 "For any other town, service is unconfirmed. Ask the transport office for the closest "
-                 "boarding point and return time before planning your commute.")
+    listed = [t.strip() for t in re.split(r",|\band\b", f"{cities}, {towns}") if t.strip()]
+    spelled = re.sub(r"\bhanumakonda\b", "hanamkonda", asked, flags=re.I)
+    here = [t for t in listed if re.search(rf"\b{re.escape(t)}\b", spelled, re.I)]
+    if here and len(here) > len(re.findall(r"\b(?:or|and)\b|,", spelled)):
+        # "Is there a bus from Karimnagar?": yes, for that town, instead of the whole list. With a town beside it that
+        # is not listed ("Karimnagar or Siddipet"), the whole list says so.
+        same = days == wording.line("weekdays", english=True, book=_PLACES)[0]   # only these days have a translation
+        text, native = wording.line("bus_from", book=_PLACES, towns=", ".join(here), english=not same,
+                                    days=wording.line("weekdays", book=_PLACES)[0] if same else days)
+        return Reply(text, (_source(_CAMPUS, "Campus transport routes"),), native)
+    from . import standing
+    if not overview and not here and (town := standing.from_town(asked)):        # what is known first, then the town that is not confirmed
+        email = (getattr(fact_service.get_fact(standing.TRANSPORT), "metadata", None) or {}).get("contact_email") or "transport@sru.edu.in"
+        return Reply(f"SRU buses run **{days}** and cover {cities}, {towns}. I don’t have a confirmed bus from **{town}** yet; "
+                     f"the transport department (**{email}**) can tell you.", (_source(_CAMPUS, "Campus transport routes"),))
+    next_step = ("" if overview else "For any other town, service is unconfirmed. ") + (
+        "The transport department can confirm the boarding point, schedule and charges at the time of joining.")
     return Reply(f"SRU buses run **{days}**. The listed routes cover {cities}, {towns}. " + next_step,
                  (_source(_CAMPUS, "Campus transport routes"),))
 
@@ -493,9 +493,9 @@ def _policy_detail(text: str, previous: str) -> Reply | None:
                              "your branch. Ask for the median salary and the share of graduates placed. "
                              "What concerns you most about joining?",
                              (_source(_ACADEMIC, "Attendance requirements"), _source(_VERIFIED, "NIRF rankings by category")))
-            return Reply(f"The rankings I can verify don’t place SRU first overall in India. In NIRF {year}, "
-                         f"SRU was in the **{university} band** for universities and **{engineering}** for "
-                         "engineering. A first-place result in a narrower category has a different scope.",
+            return Reply(f"SRU ranks **{engineering} for engineering** in NIRF {year} and is in the **{university} band** "
+                         "among universities. It isn’t placed first overall in India, so please read any “number one” "
+                         "claim together with its category and year.",
                          (_source(_VERIFIED, "NIRF rankings by category"),))
     if re.fullmatch(r"(?:(?:what(?:'s| is)|how much(?: is)?|tell me|is there) (?:the |an |a )?)?"
                     r"(?:sru )?application (?:form )?(?:fees?|charge|cost)(?: at sru)?[ ?.]*", text):
@@ -536,7 +536,10 @@ def _policy_detail(text: str, previous: str) -> Reply | None:
         if policy.get("verified"):
             note = ("The closing date depends on the programme and intake." if correction else
                     "Select your programme and intake to check whether applications are still being accepted.")
-            return Reply(f"We don’t have a confirmed update on whether the **{year[0]} intake** is open. "
+            from . import standing
+            if (now := standing.admissions_year()) and year[1] == now[:4]:
+                return standing.read("Are admissions open?", {}, [], source="typed")
+            return Reply(f"{standing.other_year(year[1])}We don’t have a confirmed update on whether the **{year[0]} intake** is open. "
                          f"{note}\n\n[Check the application portal]({config.APPLY_URL})",
                          ({**_source(policy["policy_id"], "Application portal"), "page_url": config.APPLY_URL},))
     code = re.fullmatch(r"(?:what is |tell me about |course code )?([0-9]{2}[a-z]{2,4}\d{3}[a-z]{2}\d{3})"
@@ -602,15 +605,11 @@ def _one(text: str, previous: str, *, roman: str = "") -> Reply | None:
         if courses:
             return courses
     money = _FEES_WORD.search(text)
-    if re.fullmatch(r"(?:what time|when) (?:do|does|will) (?:the )?(?:(?:college|university|sru|evening) )?"
-                    r"bus(?:es)? (?:leave|depart)(?: from)? (?:the )?(?:campus|college|university|sru)"
-                    r"(?: in the evening| after classes)?[?.! ]*", text):
-        return _evening_departure()
     if re.search(r"\b(?:bus(?:es)?|transport)\b", text) and not money and re.search(
             r"\b(?:routes?|cover\w*|serve\w*|from|come|reach|to|via|available|run|pick[ -]?up)\b", text):
         if re.search(r"\b(?:railway|airport|station|public|rtc|city bus|how (?:to|do i) reach)\b", text):
             return None
-        return _routes()
+        return _routes(text)
     if not money and re.search(r"\b(?:medium of (?:instruction|teaching|education|exam\w*)|"
                                r"(?:telugu|hindi|english|marathi) medium|language of instruction|"
                                r"(?:taught|teach\w*|instruction|lectures?|classes) (?:strictly |only )?in "
@@ -764,7 +763,7 @@ def _campus_basics(text: str, previous: str, *, typed: bool = True) -> Reply | N
             r"(?:sports|games)(?: facilities)?(?: are (?:available|there)| can i play)?", q) \
             and (facilities := campus_facts.sports_sentence()):
         return Reply(facilities, (campus_facts.SPORTS_SOURCE,) + campus,
-                     chips=("Where is the gym?", "Where is the badminton court?"))
+                     chips=("Annual Sports Day", "Sports clubs"))
     if re.fullmatch(r"(?:what (?:are|is) (?:the )?)?(?:hostel )?(?:mess|meal|dining) (?:timings?|hours)", q):
         meals = quick_facts._lines(_ACTIVITIES, "Mess timings:")
         if len(meals) == 1:
@@ -820,20 +819,22 @@ def _campus_basics(text: str, previous: str, *, typed: bool = True) -> Reply | N
         r"|(?:and |but )?(?:what about|only|just)|tell me (?:only |just )?about|i(?: only| just)? (?:want|need|mean|meant)"
         r"(?: only| just)?(?: to know(?: about)?)?) )?"
         r"(?:a |an |the )?(?:campus )?(gym|gymnasium|badminton|cricket|football|basketball|volleyball|kabaddi|"
-        r"table tennis|chess|carrom|tennis|kho[ -]?kho|throw ?ball)(?: (?:court|ground|facilities))?(?: available)?", q)
+        r"table tennis|chess|carroms?|tennis|kho[ -]?kho|throw ?ball|running track|track)(?: (?:court|ground|facilities))?(?: available)?", q)
     if sport:
         name = sport[1].replace("gymnasium", "gym")
-        name = re.sub(r"kho[ -]?kho", "kho-kho", re.sub(r"throw ?ball", "throwball", name))
+        name = re.sub(r"kho[ -]?kho", "kho-kho", re.sub(r"throw ?ball", "throwball", name)).replace("carroms", "carrom")
         lines = quick_facts._lines(_CAMPUS, "**Indoor Facilities**", "**Outdoor Facilities**")
-        if name == "badminton" and any("badminton court beside SRiX Block" in line for line in lines):
-            return Reply("The **badminton court** is beside the **SRiX Block**.", campus)
-        if name == "gym" and (where := campus_facts.location()):
-            return Reply(f"The campus **gym** is in the sports area **{where}**.", (campus_facts.SPORTS_SOURCE,))
-        if q.startswith("where"):
-            return None
+        where, listed = campus_facts.location(), (campus_facts.SPORTS_SOURCE,)
+        if name == "gym" and (gym := campus_facts.gym_location()):
+            return Reply(f"The campus **gym** is **{gym}**." if q.startswith("where") else f"Yes, SRU has a **gym**. It is **{gym}**.", listed)
+        if name.endswith("track") and where:
+            return Reply(f"The **running track** is in the sports area **{where}**.", listed)
+        if q.startswith("where"):                               # SRU, 23 Dec 2026: every sport but the gym is there
+            known = name in {n.lower() for n in campus_facts.sports()}
+            return Reply(f"You can play **{name}** in the sports area **{where}**.", listed) if known and where else None
         for kind, names in (("indoor", campus_facts.indoor()), ("outdoor", campus_facts.outdoor())):
             if name in {n.lower() for n in names}:              # SRU's list of 22 Dec 2026
-                return Reply(f"Yes, SRU has {kind} facilities for **{name}**.", (campus_facts.SPORTS_SOURCE,))
+                return Reply(f"Yes, SRU has {kind} facilities for **{name}**" + (f", **{where}**." if where else "."), listed)
         for line in lines:
             if re.search(rf"\b{re.escape(name)}s?\b", line, re.I) and name != "tennis":
                 kind = "indoor" if "**Indoor Facilities**" in line else "outdoor"

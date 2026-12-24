@@ -7,6 +7,7 @@ import pytest
 
 from app.sru_agent import agent, applicants, config, memory, tools
 from app.services import app_settings
+from tests.journeys import answers_the_name_question
 from tests.test_v411_fee_evaluation_agent import CountingModel
 
 
@@ -26,6 +27,7 @@ def chat(monkeypatch):
                   require_contact_details=True, client=model, **kwargs)]
         assert events[-1]["type"] == "done"
         assert not any(u.get("is_action") for u in events[-1].get("tools_used", []))
+        await answers_the_name_question(events[-1], session)
         return events[-1]
     ask.sid, ask.model = sid, model
     async def state():

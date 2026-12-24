@@ -197,10 +197,12 @@ async def test_list_leads_auto_repair():
     mock_items_res = MagicMock()
     mock_items_res.scalars.return_value.all.return_value = [lead1, lead2, lead3]
 
-    mock_db.execute.side_effect = [mock_count_res, mock_items_res]
+    websites = [(lead1.id, "www.sru.edu.in"), (lead2.id, "SRU Buddy page"), (lead3.id, "Before tracking started")]
+    mock_db.execute.side_effect = [mock_count_res, mock_items_res, websites]
 
     total, leads = await list_leads(mock_db, page=1, page_size=10)
     assert total == 3
+    assert [(x.id, x.website) for x in leads] == websites
     assert len(leads) == 3
     assert lead1.program_interest == "MBA"
     assert lead2.program_interest == "B.Tech CSE"

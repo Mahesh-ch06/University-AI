@@ -42,6 +42,18 @@ git add chroma_data/chroma.sqlite3 chroma_data/handbook.sha256
 The script re-embeds only files whose current version is missing from the index. It then applies the start-up fee
 clean-up and checks the result. Embedding the whole handbook (about 150 chunks) costs a fraction of a cent.
 
+### Without a key on your computer (23 Dec 2026)
+
+The key stays in GitHub. Push the branch with the handbook change, then start **Actions → Live eval → Run workflow** on that branch
+with the option `handbook-index`. The job prints the new vectors (`VECTOR` lines: numbers and a checksum of public handbook text, no
+key). Save the job log and rebuild from it:
+
+```bash
+python scripts/rebuild_handbook_index.py --vectors job.log
+```
+
+A passage without a recorded vector stops the script, and nothing is sent to Google.
+
 ### The committed file must hold every vector on its own (13 Dec 2026)
 
 Only `chroma.sqlite3` and `handbook.sha256` are committed. The vector segment folders that Chroma writes next to

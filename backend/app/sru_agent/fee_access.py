@@ -131,9 +131,13 @@ def _table(rows: list[str]) -> tuple[list[str], bool]:
     return [line(head), "|" + "---|" * len(keep), *map(line, left)], True
 
 
+_WORTH = re.compile(r"\s+worth\s+(?:₹|rs\.?\s*)\s*[\d,]+(?:\.\d+)?(?:\s*(?:lakhs?|crores?))?(?!\s*(?:lpa|per|/|a\s+month))\b", re.I)
+
+
 def withhold(text: str) -> tuple[str, bool]:
     """The reply without its protected figures, and whether there were any."""
-    lines, out, removed, heading, gap, i = (text or "").split("\n"), [], False, "", True, 0
+    valued = _WORTH.sub("", text or "")
+    lines, out, removed, heading, gap, i = valued.split("\n"), [], valued != (text or ""), "", True, 0
     while i < len(lines):
         line = lines[i]
         if line.lstrip().startswith("|"):
@@ -165,7 +169,7 @@ def withhold(text: str) -> tuple[str, bool]:
         if kept and re.search(r"[^\W\d_]{2}", " ".join(kept)):
             out.append(" ".join(kept))
     if removed:
-        out = _without_orphans(out)
+        out = without_orphans(out)
     result = re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip() if removed else text or ""
     from . import details_forms
     if details_forms._PLAIN_PRICE.search(re.sub(r"[*_~]+", "", result)):
@@ -181,7 +185,34 @@ def _public_clauses(sentence: str) -> str:
     return text and text[0].upper() + text[1:] + "."
 
 
-def _without_orphans(lines: list[str]) -> list[str]:
+_NUMBERED = re.compile(r"^(\s*)(\d{1,2})([.)])(\s+)")
+
+
+def renumbered(text: str) -> str:
+    """"1. 2. 4." counts 1, 2, 3 again, a list whose first item went starts at 1, and a "[!NOTE]" with nothing in it is gone."""
+    out, last, step, begun = [], {}, None, set()
+    lines = (text or "").split("\n")
+    for n, line in enumerate(lines):
+        if re.fullmatch(r"\s*>\s*\[!\w+\]\s*", line):
+            below = next((x for x in lines[n + 1:n + 2]), "")
+            if not re.sub(r"^\s*>\s*", "", below).strip():
+                continue
+        found = _NUMBERED.match(line)
+        if found:
+            indent, number = len(found[1]), int(found[2])
+            before = last.get(indent)
+            step = before + 1 if before is not None and number > before + 1 else 1 if indent not in begun and number in (2, 3) else (
+                before + 1 if before is not None and number == before + 1 else number)
+            begun.add(indent)
+            last = {k: v for k, v in last.items() if k < indent} | {indent: step}
+            line = f"{found[1]}{step}{found[3]}{found[4]}{line[found.end():]}" if step != number else line
+        elif line.strip() and not line.startswith((" ", "\t")) and not re.match(r"[-*•>|]", line):
+            last = {}
+        out.append(line)
+    return "\n".join(out)
+
+
+def without_orphans(lines: list[str]) -> list[str]:
     """Drop "The fees are:" when nothing is left below it."""
     kept: list[str] = []
     for line in reversed(lines):
@@ -319,9 +350,29 @@ _WORRY = re.compile(r"\b(?:can\s?not|can['’]?t|could\s?n['’]?t|unable\s+to|n
                     r"\b(?:afford|pay|fees?|money|expens\w*|cost)\b|"
                     r"\b(?:fees?|cost|it|that)\b[^.?!]{0,25}\b(?:too|very|so)\s+(?:high|expensive|costly|much)\b[^.?!]{0,30}"
                     r"\b(?:for\s+(?:us|me|my\s+family)|family)\b|"
-                    r"\b(?:poor|low[- ]income|middle[- ]class)\s+family\b|\bfinancial(?:ly)?\s+(?:problems?|weak|difficult\w*|issues?)\b", re.I)
-_FIGURE = re.compile(r"\b(?:how\s+much|what\s+(?:is|are)\s+the\s+(?:\w+\s+){0,3}(?:fees?|tuition|cost)|calculate|estimate|breakdown|"
-                     r"structure|total|exact|amount|per\s+(?:year|semester))\b|₹|\d", re.I)
+                    r"\b(?:not|isn['’]?t)\s+(?:be\s+)?(?:too|very|so|that)\s+(?:costly|expensive)\b|"
+                    r"\b(?:poor|low[- ]income|middle[- ]class)\s+family\b|\bfinancial(?:ly)?\s+(?:problems?|weak|difficult\w*|issues?|help|support|aid|assistance)\b|"
+                    r"\b(?:help|support|assistance)\s+(?:with|for)\s+(?:the\s+|my\s+|our\s+)?(?:money|costs?|expenses?)\b|"
+                    # the same worry in other words (owner, 24 Dec 2026)
+                    r"\b(?:fees?|costs?|expenses?|college|university|it|that|this|sru)\b[^.?!]{0,20}\b(?:is|are|seems?|looks?|['’]s)\s+(?:too|very|so|really)\s+"
+                    r"(?:high|expensive|costly|much)\b|"
+                    r"\b(?:not\s+enough|no|don['’]?t\s+have(?:\s+(?:enough|that\s+much|much|any))?|less|short\s+of)\s+(?:money|funds|savings)\b|"
+                    r"\bmoney\s+(?:is\s+(?:a|the)\s+)?(?:problem|issue|difficult\w*|tight)\b|\b(?:my|our)\s+(?:family|father|mother|parents?)\b[^.?!]{0,30}"
+                    r"\b(?:can\s?not|can['’]?t|could\s?n['’]?t|not\s+able\s+to|unable\s+to)\s+(?:pay|afford|support)\b|"
+                    r"\b(?:we|i|my\s+family|my\s+parents)\s+(?:am|are|is)\s+(?:very\s+)?poor\b|\bfinancial\s+(?:difficult\w*|crisis|trouble|situation|condition)\b|"
+                    r"\b(?:too|very|so)\s+(?:costly|expensive|high|much)\s+for\s+(?:us|me|my|our)\b|\b(?:not|isn['’]?t|aren['’]?t)\s+(?:very\s+|so\s+|that\s+)?rich\b|"
+                    r"\b(?:budget|finance)s?\s+(?:(?:is|are)\s+)?(?:an?\s+|the\s+|very\s+)?(?:problem|issue|tight|low|less|limited)\b|\b(?:low|tight|limited|small)\s+budget\b|"
+                    r"\bdaily\s+wages?\b|\blost\s+(?:my|our|his|her)\s+(?:father|mother|parents?)\b[^.?!]{0,50}\b(?:pay|fees?|afford|study)\b|"
+                    r"\b(?:help|support|assistance)\s+(?:with|for|in\s+paying)\s+(?:the\s+|my\s+|our\s+)?fees?\b|"
+                    # Telugu and Hindi, in either script
+                    r"\b(?:dabbu(?:lu)?|paisalu|money)\s+(?:levu|ledu|saripo\w*)|\b(?:fees?|kharchu)\s+(?:chala\s+)?(?:ekkuva|jaasti)\b|"
+                    r"\bkatta\s?(?:lenu|lemu|leka\w*|galama?|leru)\b|\bafford\s+(?:chey\w*|nahi|kar\s+nahi)|"
+                    r"\b(?:paisa|paise)\s+(?:nahi|nahin|kam)\b|\b(?:mehe?ng[ai]|maha?ng[ai]|garee?b)\b|\bfees?\s+(?:bahut\s+)?(?:zyada|jyada)\b|"
+                    r"డబ్బు\S*\s+(?:లేవు|లేదు|సరిపో\S*)|ఫీజు\S*\s+(?:చాలా\s+)?ఎక్కువ|కట్టలే\S*|భరించలే\S*|ఆర్థిక\S*\s*(?:ఇబ్బంది|సమస్య|సహాయ)\S*|పేద|"
+                    r"पैसे\s+(?:नहीं|कम)|महंग\S*|महँग\S*|फीस\s+(?:बहुत\s+)?(?:ज्यादा|ज़्यादा)|गरीब|ग़रीब|आर्थिक\s*(?:मदद|समस्या|सहायता|परेशानी|तंगी|स्थिति)", re.I)
+_FIGURE = re.compile(r"ఎంత|कितन|\b(?:entha|kitn[aei]|how\s+much|what\s+(?:is|are)\s+the\s+(?:\w+\s+){0,3}(?:fees?|tuition|cost)|calculate|estimate|breakdown|"
+                     r"structure|total|exact|amount|per\s+(?:year|semester))\b|₹|\b(?:rs\.?|inr)\s*\d|\d,\d{2,3}|"
+                     r"\b\d+(?:\.\d+)?\s*(?:lakhs?|lacs?|k|rupees|rs)\b", re.I)
 
 
 def worries_about_cost(message: str) -> bool:
@@ -333,6 +384,19 @@ _CONCESSIONS = re.compile(
     r"^\W*(?:(?:what|which)\s+(?:are\s+the\s+|is\s+(?:the\s+)?|kinds?\s+of\s+|types?\s+of\s+)?|tell\s+me\s+(?:more\s+)?about\s+(?:the\s+)?|explain\s+(?:the\s+)?|"
     r"show\s+(?:me\s+)?(?:the\s+)?)?(?:special\s+)?(?:category\s+)?(?:considerations?|concessions?)"
     r"(?:\s+categor(?:y|ies))?(?:\s+(?:are|is)\s+(?:there|available|offered))?(?:\s+(?:at|in|by)\s+(?:sru|sr\s+university))?\W*$", re.I)
+
+
+_BASIS = re.compile(
+    r"^\W*(?:(?:so\s+)?(?:how|on\s+what\s+basis|based\s+on\s+what)\s+(?:is|are|do|does|did|will|can)\s+(?:the\s+|they\s+|you\s+|sru\s+|i\s+get\s+(?:a\s+|the\s+)?)?"
+    r"(?:(?:decide|give|calculate|award)\s+(?:the\s+)?)?(?:merit\s+)?scholarships?(?:\s+(?:is|are|be))?"
+    r"(?:\s+(?:decided|calculated|given|awarded|determined|worked\s+out|fixed|based|work|works))?|"
+    r"what\s+(?:is|are)\s+the\s+(?:basis|criteria|criterion|rules?)\s+(?:for|of)\s+(?:the\s+|getting\s+(?:a\s+|the\s+)?)?(?:merit\s+)?scholarships?|"
+    r"(?:merit\s+)?scholarships?\s+(?:criteria|basis|rules?))(?:\s+(?:at|in|by)\s+(?:sru|sr\s+university))?\W*$", re.I)
+
+
+def asks_how_scholarships_are_decided(message: str) -> bool:
+    """The basis, not an amount: "How is the scholarship decided?". "How is my scholarship calculated?" is personal."""
+    return bool(_BASIS.match(message or ""))
 
 
 def asks_about_concessions(message: str) -> bool:

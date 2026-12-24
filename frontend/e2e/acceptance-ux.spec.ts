@@ -6,22 +6,23 @@ import { mockApi, settle, sseAnswer } from "./mockApi";
 const SHOTS = process.env.UX_SHOTS || "";
 if (SHOTS) test.use({ deviceScaleFactor: 2, reducedMotion: "reduce" });
 
-const NAME = { name_invitation: { reason: "introduction", prompt: "What can I call you?" } };
+const NAME = { name_invitation: { reason: "introduction", prompt: "I can tell you more about hostel life. What should I call you?" } };
 const PHONE = { cards: [{ type: "contact_details_form", missing: ["phone"], reason: "fee" }] };
 const STAGE = { cards: [{"type": "counsellor_stage_selection", "title": "Have you finished Intermediate?", "subtitle": null, "board_label": "Telangana Intermediate (TSBIE)", "selected_stage": null, "options": [{"key": "1st_year", "label": "Intermediate 1st Year (11th)", "desc": "Currently in 1st year / completed 1st year exams"}, {"key": "2nd_year", "label": "Intermediate 2nd Year (12th)", "desc": "Currently in 2nd year; preliminary assessment on completed 1st year marks"}, {"key": "completed", "label": "Completed Intermediate (Passed out)", "desc": "Completed 10+2 / Intermediate with final examination score"}], "step_label": "Step 2 of 4", "program": "btech_cse"}] };
 const OFFER = { cards: [{ type: "counsellor_update", offer_id: "offer-1", missing: ["name", "phone"], phone_last4: null,
-  question: "Does the canteen serve biryani every Sunday?" }] };
+  question: "What is the median salary for ECE?" }] };
 
 async function open(page: Page, path: string, width: number, height: number, dark = false) {
   await page.setViewportSize({ width, height });
   await mockApi(page, {
+    "/api/v1/agent/profile": (route: Route, body: any) => settle(route, { json: { status: "ok", profile: { name: body?.name || "" } } }),
     "/api/v1/agent/stream": (route: Route, body: any) => {
       const text = String(body.message);
       const answer = body.contact_action ? sseAnswer("No problem. You can ask about anything else.")
         : /fee/i.test(text) ? sseAnswer("To see **the B.Tech CSE fee details**, enter your 10-digit mobile number. You can also skip this and keep chatting.", PHONE)
         : /back to my estimate/i.test(text) ? sseAnswer("Back to your **B.Tech CSE** estimate.\n\nWhat is your current Intermediate status?", STAGE)
-        : /sunday/i.test(text) ? sseAnswer("The SRU canteen serves **Hyderabadi chicken dum biryani**, but SR University hasn’t confirmed whether it’s available every Sunday.", OFFER)
-        : sseAnswer("The badminton court is beside the **SRiX Block**.", /sport|badminton/i.test(text) ? NAME : { suggestions: ["Sports", "Clubs"] });
+        : /median/i.test(text) ? sseAnswer("SRU’s 2026–27 brochure doesn’t specify the **median salary** for **ECE**.", OFFER)
+        : sseAnswer("The badminton court is beside **Block 3**.", /sport|badminton/i.test(text) ? NAME : { suggestions: ["Sports", "Clubs"] });
       return settle(route, { headers: { "Content-Type": "text/event-stream" }, body: answer });
     },
   });
@@ -57,11 +58,16 @@ for (const [name, path] of [["widget", "/?mode=widget"], ["full page", "/"]]) {
       await expect(nameStep).toBeVisible();
       await expect(page.getByLabel("Mobile Number")).toHaveCount(0);
       const nameField = nameStep.getByRole("textbox");
-      await expect(nameField).not.toBeFocused();                        // optional: the keyboard never opens by itself
       await reachable(nameField);
+      await reachable(nameStep.getByRole("button", { name: "Continue" }));
+      await expect(nameStep.getByRole("button")).toHaveCount(1);        // nothing to skip it with
+      await expect(box).toHaveCount(0);
       await noSideways(page);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/name-${name.replace(" ", "-")}-${width}.png` });
 
+      await nameField.fill("Asha");
+      await nameField.press("Enter");
+      await expect(nameStep).toHaveCount(0);
       await ask("What is the CSE fee?");
       const number = page.getByLabel("Mobile Number");
       await expect(number).toBeVisible();
@@ -172,7 +178,7 @@ for (const [name, path] of [["widget", "/?mode=widget"], ["full page", "/"]]) {
       const { ask } = await open(page, path, name === "widget" ? 390 : 1280, 800, dark);
       expect(await lowContrast(page, "body")).toEqual([]);              // the opening screen with its tiles and badges
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/open-${name.replace(" ", "-")}-${dark ? "dark" : "light"}.png` });
-      await ask("Do they serve biryani every Sunday?");
+      await ask("What is the median salary for ECE?");
       await expect(page.getByRole("button", { name: "Request a call" })).toBeVisible();
       expect(await lowContrast(page, "body")).toEqual([]);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/offer-${name.replace(" ", "-")}-${dark ? "dark" : "light"}.png` });

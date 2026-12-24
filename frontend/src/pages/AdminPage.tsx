@@ -44,9 +44,13 @@ import "./AdminPage.css";
 import "./AdminChats.css";
 import { Admissions, Dates, type Navigate } from "../components/admin/Admissions";
 import { DataControls, ExportDialog } from "../components/admin/DataControls";
-import { crm, isoDay, period, type Span, type Permissions } from "../services/crm";
+import { crm, isoDay, period, readable, sentence, type Span, type Permissions } from "../services/crm";
+import { SitePicker } from "../components/admin/SitePicker";
+import { formatAdminDate, formatAdminShortDateTime, formatAdminTime, plainDay, plainPreview } from "../components/admin/adminFormat";
+import { LANGUAGES, languageByCode } from "../i18n";
 import "../components/admin/Admissions.css";
 import { safeSession } from "../utils/safeStorage";
+import { isCrmHost } from "../utils/consoleAddress";
 
 interface Props {
   onBackToChat: () => void;
@@ -74,15 +78,6 @@ function prettyPhone(p?: string | null): string {
 }
 function requestLabel(r?: string | null): string {
   return r === "campus_visit" ? "Visit request" : r === "callback" ? "Callback requested" : r ? "Request" : "";
-}
-
-function plainPreview(text: string): string {
-  return (text || "")
-    .replace(/\*\*|__|`|#{1,6}\s/g, "")
-    .replace(/^\s*[-*•]\s+/gm, "")
-    .replace(/\|/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
 }
 
 const PROGRAM_LABEL_MAP: Record<string, string> = {
@@ -154,7 +149,7 @@ function formatProgramInterest(raw?: string | null, meta?: any): string {
     if (q.includes("cse") || q.includes("computer") || q.includes("software") || q.includes("data science") || q.includes("aiml")) return "B.Tech CSE";
   }
 
-  return "General Admissions";
+  return "";
 }
 
 function NavIcon({ d }: { d: string }) {
@@ -177,6 +172,7 @@ export default function AdminPage({ onBackToChat }: Props) {
     () => location.hash.includes("?ticket=")?"":safeSession.getItem("university_ai_admin_key") || ""
   );
   const [activeTab, setActiveTab] = useState<"leads" | "follow-ups" | "chats" | "overview" | "documents" | "feedback" | "agent" | "media" | "sources" | "cleanup" | "security" | "assigned" | "access">("overview");
+  const linkedChat=useRef("");
   const [chatRange,setChatRange]=useState<Span>(()=>period());
   const [target,setTarget]=useState("");
   const [exporting,setExporting]=useState<"students"|"chats"|null>(null);
@@ -263,7 +259,7 @@ export default function AdminPage({ onBackToChat }: Props) {
         const [docs,summary]=await Promise.all([fetchAdminDocuments(key),fetchAdminStats(key)]);
         if(seq===loadSequence.current){setDocuments(docs.documents);setStats(summary)}
       }
-    }catch(err){if(seq===loadSequence.current)setActionNotice({type:"error",text:(err as Error).message})}
+    }catch(err){if(seq===loadSequence.current)setActionNotice({type:"error",text:readable(err)})}
     finally{if(seq===loadSequence.current)setIsLoading(false)}
   },[]);
   useEffect(()=>{
@@ -295,7 +291,7 @@ export default function AdminPage({ onBackToChat }: Props) {
         setConversations(res.conversations);
         setConversationsTotal(res.total);
       } catch (err: unknown) {
-        if(seq===chatSequence.current)setActionNotice({type:"error",text:(err as Error).message});
+        if(seq===chatSequence.current)setActionNotice({type:"error",text:readable(err)});
       }
     },
     [chatRange]
@@ -329,7 +325,7 @@ export default function AdminPage({ onBackToChat }: Props) {
 
         setLeadsRefreshedAt(Date.now());
       } catch (err: unknown) {
-        setActionNotice({type:"error",text:(err as Error).message});
+        setActionNotice({type:"error",text:readable(err)});
       }
     },
     []
@@ -358,7 +354,7 @@ export default function AdminPage({ onBackToChat }: Props) {
           }
         }, 50);
       } catch (err: unknown) {
-        alert(err instanceof Error ? err.message : "Failed to load conversation details");
+        if(seq===detailSequence.current)setActionNotice({type:"error",text:readable(err)});
       } finally {
         if(seq===detailSequence.current)setIsLoadingDetail(false);
       }
@@ -374,7 +370,12 @@ export default function AdminPage({ onBackToChat }: Props) {
           if(adminKey.startsWith("crm1_")){setAdminKey("");setError("Session expired. Please sign in again.")}
           else if(!adminKey.startsWith("crm1_"))void fetch(API_BASE+"/api/v1/crm-auth/mode").then(r=>r.json()).then(v=>{if(v.email){safeSession.removeItem("university_ai_admin_key");setAdminKey("");location.reload()}}).catch(()=>undefined)
         });
-        if(adminKey.startsWith("crm1_"))return;
+        if(adminKey.startsWith("crm1_")){
+          const cid=linkedChat.current;
+          linkedChat.current="";
+          if(cid)void handleSelectConversation(cid);
+          return;
+        }
         try {
           const params = new URLSearchParams(window.location.search);
           const tabParam = params.get("tab") as any;
@@ -438,15 +439,15 @@ export default function AdminPage({ onBackToChat }: Props) {
     setUpdatingLeadId(leadId);
     try {
       const updated = await updateLeadStatus(adminKey, leadId, newStatus,leads.find(l=>l.id===leadId)?.status);
-      setLeads((prev) => prev.map((l) => (l.id === leadId ? updated : l)));
+      setLeads((prev) => prev.map((l) => (l.id === leadId ? { ...updated, website: l.website } : l)));
       setActionNotice({
-        text: `Status updated to "${newStatus}" for ${updated.name}`,
+        text: `${updated.name || "The student"} is now in ${sentence(newStatus)}.`,
         type: "success",
       });
       setLeadHostelFilters(f=>({...f}));
     } catch (err: any) {
       setActionNotice({
-        text: err.message || "Failed to update lead status",
+        text: readable(err),
         type: "error",
       });
     } finally {
@@ -465,9 +466,9 @@ export default function AdminPage({ onBackToChat }: Props) {
         status: leadStatusFilter,
         hostel: leadHostelFilters,
       });
-      setActionNotice({ text: "Prospective leads CSV exported successfully", type: "success" });
+      setActionNotice({ text: "Students downloaded.", type: "success" });
     } catch (err: any) {
-      setActionNotice({ text: err.message || "Failed to export leads", type: "error" });
+      setActionNotice({ text: readable(err), type: "error" });
     } finally {
       setIsExportingLeads(false);setExporting(null);
     }
@@ -504,7 +505,7 @@ export default function AdminPage({ onBackToChat }: Props) {
   const handleUpload = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!uploadFile || !uploadTitle.trim()) {
-      alert("Please provide a title and select a document file.");
+      setActionNotice({type:"error",text:"Give the document a title and choose its file."});
       return;
     }
 
@@ -518,27 +519,28 @@ export default function AdminPage({ onBackToChat }: Props) {
       if (uploadDept.trim()) formData.append("department", uploadDept.trim());
 
       const queued = await enqueueDocumentUploadJob(adminKey, formData);
-      setUploadSuccess(`Queued "${uploadTitle}" for indexing...`);
+      setUploadSuccess(`Reading "${uploadTitle}"…`);
       await pollAdminJob(adminKey, queued.job_id);
-      setUploadSuccess(`Successfully ingested "${uploadTitle}"!`);
+      setUploadSuccess(`"${uploadTitle}" is ready. SRU Buddy can quote it now.`);
       setUploadTitle("");
       setUploadDept("");
       setUploadFile(null);
       loadData(adminKey);
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Upload failed");
+      setUploadSuccess(null);
+      setActionNotice({type:"error",text:readable(err)});
     } finally {
       setIsUploading(false);
     }
   };
 
   const handleDeactivate = async (docId: string) => {
-    if (!confirm("Are you sure you want to deactivate this document?")) return;
+    if (!confirm("Stop using this document? SRU Buddy will no longer quote it.")) return;
     try {
       await deactivateDocument(adminKey, docId);
       loadData(adminKey);
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Deactivation failed");
+      setActionNotice({type:"error",text:readable(err)});
     }
   };
 
@@ -556,7 +558,8 @@ export default function AdminPage({ onBackToChat }: Props) {
 
   const handleCopyShareableChatLink = (convId: string) => {
     // The link never carries the admin key: whoever opens it must be signed in to the admin panel.
-    const link = `${window.location.origin}/?chat=${encodeURIComponent(convId)}`;
+    // On the console's own address the link opens the chat in the console, after signing in.
+    const link = `${window.location.origin}/?${isCrmHost() ? "tab=chats&cid" : "chat"}=${encodeURIComponent(convId)}`;
     navigator.clipboard.writeText(link);
     setActionNotice({ text: "Chat link copied (opens for signed-in staff only).", type: "success" });
     setTimeout(() => setActionNotice(null), 3000);
@@ -568,7 +571,7 @@ export default function AdminPage({ onBackToChat }: Props) {
       `Conversation Title: ${conv.title}`,
       `Conversation ID: ${conv.id}`,
       `Session ID: ${conv.session_id}`,
-      `Created At: ${new Date(conv.created_at).toLocaleString()}`,
+      `Created At: ${formatAdminDate(conv.created_at)}, ${formatAdminTime(conv.created_at)} IST`,
       `Message Count: ${conv.messages.length}`,
       "",
       "---",
@@ -576,7 +579,7 @@ export default function AdminPage({ onBackToChat }: Props) {
     ];
     conv.messages.forEach((m, idx) => {
       const sender = m.role === "user" ? "Student" : "SRU Buddy";
-      const time = new Date(m.created_at).toLocaleTimeString();
+      const time = formatAdminShortDateTime(m.created_at);
       lines.push(`### Message ${idx + 1} • ${sender} [${time}]`);
       lines.push(m.content);
       if (m.suggestions && m.suggestions.length > 0) {
@@ -586,7 +589,7 @@ export default function AdminPage({ onBackToChat }: Props) {
     });
     navigator.clipboard.writeText(lines.join("\n"));
     setCopiedTranscript(true);
-    setActionNotice({ text: "Complete conversation dialogue copied to clipboard!", type: "success" });
+    setActionNotice({ text: "Whole chat copied.", type: "success" });
     setTimeout(() => {
       setCopiedTranscript(false);
       setActionNotice(null);
@@ -604,12 +607,12 @@ export default function AdminPage({ onBackToChat }: Props) {
         feedbackFilter,
       });
       setActionNotice({
-        text: `Filtered conversations downloaded.`,
+        text: "Chats downloaded.",
         type: "success",
       });
     } catch (err: unknown) {
       setActionNotice({
-        text: err instanceof Error ? err.message : "Failed to export all conversations",
+        text: readable(err),
         type: "error",
       });
     } finally {
@@ -620,7 +623,7 @@ export default function AdminPage({ onBackToChat }: Props) {
   const handleExportSingleJson = async (conv: AdminConversationDetail) => {
     if(!permissions.private || !confirm("Download this whole conversation including private message text?")) return;
     try{await downloadAllConversations(adminKey,"json",{masked:false,conversationId:conv.id})}
-    catch(error){setActionNotice({type:"error",text:(error as Error).message})}
+    catch(error){setActionNotice({type:"error",text:readable(error)})}
   };
 
   const handlePrintPdf = () => {
@@ -638,7 +641,7 @@ export default function AdminPage({ onBackToChat }: Props) {
     }
 
     if (!question) {
-      alert("Could not identify the corresponding user question for this answer.");
+      setActionNotice({type:"error",text:"This answer has no question before it, so it can’t be saved."});
       return;
     }
 
@@ -656,7 +659,7 @@ export default function AdminPage({ onBackToChat }: Props) {
       });
     } catch (err: unknown) {
       setActionNotice({
-        text: err instanceof Error ? err.message : "Could not save the approved answer",
+        text: readable(err),
         type: "error",
       });
     } finally {
@@ -703,7 +706,10 @@ export default function AdminPage({ onBackToChat }: Props) {
           if(identity){
             safeSession.removeItem("university_ai_admin_key");
             setPermissions(identity);
-            const start=(["overview","assigned","leads","chats","follow-ups","documents","agent","feedback","security"] as const).find(tab=>allowed(tab,identity));
+            // A copied link names a tab and a chat. It opens them when the role allows it.
+            const link=new URLSearchParams(location.search),tabs=["overview","assigned","leads","chats","follow-ups","documents","agent","feedback","security"] as const;
+            const start=tabs.find(tab=>tab===link.get("tab")&&allowed(tab,identity))||tabs.find(tab=>allowed(tab,identity));
+            linkedChat.current=start==="chats"&&link.get("tab")==="chats"?link.get("cid")||"":"";
             setActiveTab(start||"security")
           }else safeSession.setItem("university_ai_admin_key", key);
           setError(null);
@@ -769,7 +775,7 @@ export default function AdminPage({ onBackToChat }: Props) {
           <h1 className="adm-top-title">{activeLabel}</h1>
         </div>
         <div className="admin-header-actions">
-          <button aria-label="Open student chat" className="admin-btn-secondary adm-top-btn" onClick={()=>{if(adminKey.startsWith("crm1_"))handleLogout();onBackToChat()}}>
+          <button aria-label="Open student chat" className="admin-btn-secondary adm-top-btn" onClick={()=>{if(adminKey.startsWith("crm1_")&&!isCrmHost())handleLogout();onBackToChat()}}>
             <NavIcon d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /> <span>Open student chat</span>
           </button>
           <button className="admin-btn-secondary adm-top-btn adm-top-signout" onClick={()=>handleLogout()}>Sign out</button>
@@ -800,7 +806,7 @@ export default function AdminPage({ onBackToChat }: Props) {
       )}
 
       {exporting&&<ExportDialog kind={exporting} total={exporting==="students"?leadsTotal:conversationsTotal}
-        period={(()=>{const r=exporting==="students"?leadHostelFilters:chatRange;return exporting==="chats"&&chatRange.active?"Active in last 5 minutes":r.dateFrom?r.dateFrom+" – "+r.dateTo:"All records"})()}
+        period={(()=>{const r=exporting==="students"?leadHostelFilters:chatRange;return exporting==="chats"&&chatRange.active?"Active in last 5 minutes":r.dateFrom?[...new Set([r.dateFrom,r.dateTo])].map((d)=>plainDay(d,true)).join(" – "):"All records"})()}
         privateAccess={permissions.private} busy={isExportingAll||isExportingLeads} close={()=>setExporting(null)}
         download={(fmt,masked)=>exporting==="students"?handleExportLeads(masked):exportChats(fmt,masked)}/>}
       <main key={activeTab} className="admin-main-scroll">
@@ -865,11 +871,15 @@ export default function AdminPage({ onBackToChat }: Props) {
               <div className="tab-pane-container chats-pane">
                 <div className="crm-line crm-wrap">
                   <Dates value={chatRange} onChange={r=>{setChatRange({...chatRange,...r,active:false});setCurrentPage(1);setSelectedConvId(null)}}/>
-                  <div className="crm-flex"><input type="search" aria-label="Filter chats by website" placeholder="Website" value={chatRange.website||""}
-                    onChange={e=>{setChatRange({...chatRange,website:e.target.value});setCurrentPage(1)}}/>
-                    <input type="search" aria-label="Preferred language code" placeholder="Language code" value={chatRange.language||""}
-                    onChange={e=>{setChatRange({...chatRange,language:e.target.value});setCurrentPage(1)}}/>
-                    <button className="crm-quiet" aria-pressed={!!chatRange.active} onClick={()=>{setChatRange({...period(),active:!chatRange.active});setCurrentPage(1)}}>Active · 5 min</button>
+                  <div className="crm-flex crm-pick">
+                    <SitePicker adminKey={adminKey} value={chatRange.website||""}
+                      onChange={website=>{setChatRange({...chatRange,website});setCurrentPage(1)}}/>
+                    <select className="admin-select" aria-label="Chosen language" value={chatRange.language||""}
+                      onChange={e=>{setChatRange({...chatRange,language:e.target.value});setCurrentPage(1)}}>
+                      <option value="">All languages</option>
+                      {LANGUAGES.map(l=><option key={l.code} value={l.code}>{l.name}</option>)}
+                    </select>
+                    <button type="button" className="crm-quiet" aria-pressed={!!chatRange.active} onClick={()=>{setChatRange({...period(),active:!chatRange.active});setCurrentPage(1)}}>Active · 5 min</button>
                   </div>
                 </div>
                 <div className="admin-toolbar-card">
@@ -888,6 +898,8 @@ export default function AdminPage({ onBackToChat }: Props) {
                       />
                       {chatSearch && (
                         <button
+                          type="button"
+                          aria-label="Clear search"
                           className="search-clear-btn"
                           onClick={() => {
                             setChatSearch("");
@@ -978,8 +990,7 @@ export default function AdminPage({ onBackToChat }: Props) {
 
                     {conversations.length === 0 ? (
                       <div className="sidebar-empty">
-                        <div style={{ fontSize: "1.8rem", marginBottom: "8px" }}></div>
-                        <p>No conversations found matching filters.</p>
+                        <p>No chats match these filters.</p>
                       </div>
                     ) : (
                       <div className="sidebar-scroll-list">
@@ -1000,7 +1011,7 @@ export default function AdminPage({ onBackToChat }: Props) {
                                 <span className="cv-top">
                                   <strong className="cv-name">{c.student?.name || "Student (name not given)"}</strong>
                                   <time className="cv-time" dateTime={c.updated_at}
-                                        title={new Date(c.updated_at).toLocaleString()}>{chatWhen(c.updated_at)}</time>
+                                        title={formatAdminShortDateTime(c.updated_at)}>{chatWhen(c.updated_at)}</time>
                                 </span>
                                 <span className="cv-topic">{c.title || "Untitled conversation"}</span>
                                 {c.last_message_preview && (
@@ -1027,20 +1038,22 @@ export default function AdminPage({ onBackToChat }: Props) {
                       <div className="page-nav-btns">
                         <button
                           className="admin-btn-secondary btn-icon"
+                          aria-label="Previous page"
                           disabled={currentPage <= 1}
                           onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                         >
-                          ◀
+                          ←
                         </button>
                         <span className="page-number-text">
                           {currentPage} / {totalPages}
                         </span>
                         <button
                           className="admin-btn-secondary btn-icon"
+                          aria-label="Next page"
                           disabled={currentPage >= totalPages}
                           onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                         >
-                          ▶
+                          →
                         </button>
                       </div>
 
@@ -1048,6 +1061,7 @@ export default function AdminPage({ onBackToChat }: Props) {
                         <span>Show:</span>
                         <select
                           className="admin-select select-compact"
+                          aria-label="Chats per page"
                           value={pageSize}
                           onChange={(e) => {
                             setPageSize(Number(e.target.value));
@@ -1081,7 +1095,8 @@ export default function AdminPage({ onBackToChat }: Props) {
                               const name = st?.name || matchedLead?.name || "";
                               const digits = (st?.phone||"").replace(/\D/g,"");
                               const dial=digits.length===10&&!st?.phone?.startsWith("+")?"91"+digits:digits;
-                              const source=selectedConvDetail.messages.findLast(m=>m.role==="user"&&m.metadata?.origin)?.metadata?.origin;
+                              const source=selectedConvDetail.messages.findLast(m=>m.role==="user"&&(m.metadata?.origin?.host??"Unknown")!=="Unknown")?.metadata?.origin;
+                              const site=source?.host||selectedConvDetail.website;
                               const program = st?.program || matchedLead?.program_interest || "";
                               const marks = st?.marks || matchedLead?.score || "";
                               return (
@@ -1100,14 +1115,14 @@ export default function AdminPage({ onBackToChat }: Props) {
                                         </div>
                                       )}
                                       <div className="cv-tags">
-                                        {source&&<span className="cv-tag">{String(source.host)} · {String(source.placement||source.surface)}</span>}
-                                        {st?.language&&<span className="cv-tag">{st.language}</span>}
+                                        {site&&<span className="cv-tag">{[site,source?.placement].filter(Boolean).join(" · ")}</span>}
+                                        {st?.language&&<span className="cv-tag">{languageByCode(st.language)?.name||st.language}</span>}
                                         {program && <span className="cv-tag">{program}</span>}
                                         {marks && <span className="cv-tag">Marks {marks}</span>}
                                         {st?.scholarship_percent != null && <span className="cv-tag is-good">{st.scholarship_percent}% scholarship</span>}
                                         {st?.request && <span className="cv-tag is-req">{requestLabel(st.request)}</span>}
                                         {(st?.lead_status || matchedLead?.status) && (
-                                          <span className={`cv-tag status-${st?.lead_status || matchedLead?.status}`}>Lead: {st?.lead_status || matchedLead?.status}</span>
+                                          <span className={`cv-tag status-${st?.lead_status || matchedLead?.status}`}>Lead: {sentence(st?.lead_status || matchedLead?.status || "")}</span>
                                         )}
                                       </div>
                                       <div className="cv-meta">
@@ -1252,13 +1267,12 @@ export default function AdminPage({ onBackToChat }: Props) {
                                           {m.sources && m.sources.length > 0 && (
                                             <div className="msg-sources-box">
                                               <div className="sources-headline">
-                                                Grounded Sources ({m.sources.length}):
+                                                Sources used ({m.sources.length}):
                                               </div>
                                               <div className="sources-tags-list">
                                                 {m.sources.map((src, i) => (
                                                   <div key={i} className="source-citation-chip">
-                                                    <span></span>
-                                                    <span className="src-title">{src.title}</span>
+                                                                                                        <span className="src-title">{src.title}</span>
                                                     {src.page && <span className="src-page">(Page {src.page})</span>}
                                                     {src.department && (
                                                       <span className="src-dept">[{src.department}]</span>
@@ -1321,13 +1335,12 @@ export default function AdminPage({ onBackToChat }: Props) {
                                       {m.sources && m.sources.length > 0 && (
                                         <div className="msg-sources-box">
                                           <div className="sources-headline">
-                                            Grounded Sources ({m.sources.length}):
+                                            Sources used ({m.sources.length}):
                                           </div>
                                           <div className="sources-tags-list">
                                             {m.sources.map((src, i) => (
                                               <div key={i} className="source-citation-chip">
-                                                <span></span>
-                                                <span className="src-title">{src.title}</span>
+                                                                                                <span className="src-title">{src.title}</span>
                                                 {src.page && <span className="src-page">(Page {src.page})</span>}
                                                 {src.department && (
                                                   <span className="src-dept">[{src.department}]</span>
@@ -1381,10 +1394,9 @@ export default function AdminPage({ onBackToChat }: Props) {
                           </div>
                     ) : (
                       <div className="admin-empty-state transcript-placeholder">
-                        <div className="empty-icon"></div>
-                        <h3>Select a conversation to inspect</h3>
+                        <h3>Choose a chat</h3>
                         <p>
-                          Click any conversation on the left to review student questions, AI responses, grounded citations, and feedback ratings.
+                          Its questions, answers, sources and ratings open here.
                         </p>
                       </div>
                     )}

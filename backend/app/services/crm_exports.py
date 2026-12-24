@@ -7,13 +7,14 @@ from datetime import datetime
 
 from fastapi import HTTPException
 from fastapi.responses import StreamingResponse
-from sqlalchemy import select
+from sqlalchemy import literal_column, select
 
 from app.models.conversation import Conversation
 from app.models.lead import ProspectiveLead
 from app.models.message import Message
 from app.services import admin_service, crm_work, lead_service
 from app.services.crm_reports import IST
+from app.services.crm_sources import LEAD_SITE
 from app.services.crm_tracking import host_of, tag
 
 
@@ -60,10 +61,12 @@ def _source(where, key, masked):
 
 async def leads(db, key, masked, **filters):
     await _guard(db, key, masked, "export_leads")
-    statement = lead_service.lead_query(db, **filters).order_by(
-        ProspectiveLead.created_at.desc(), ProspectiveLead.id
+    statement = (
+        lead_service.lead_query(db, **filters)
+        .add_columns(literal_column(LEAD_SITE))
+        .order_by(ProspectiveLead.created_at.desc(), ProspectiveLead.id)
     )
-    rows = await db.stream_scalars(statement.execution_options(yield_per=500))
+    rows = await db.stream(statement.execution_options(yield_per=500))
     return _response(_lead_csv(rows, masked), "leads", "csv")
 
 
@@ -102,10 +105,11 @@ async def _lead_csv(rows, masked):
             "UTM Content",
             "Channel",
             "Placement",
+            "Website",  # the same website or label as on the dashboard
         ]
     )
     yield output.getvalue()
-    async for l in rows:
+    async for l, website in rows:
         output.seek(0)
         output.truncate()
         meta = l.metadata_ if isinstance(l.metadata_, dict) else {}
@@ -148,6 +152,7 @@ async def _lead_csv(rows, masked):
                             "placement",
                         )
                     ),
+                    website,
                 )
             ]
         )

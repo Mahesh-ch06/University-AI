@@ -156,6 +156,8 @@ async def get_conversation(
         await verify_admin_key(http_request if http_request is not None else x_admin_key, x_admin_key)
         is_admin = True
 
+    from app.sru_agent.router import turns_saved
+    await turns_saved(session_id, str(conversation_id))
     detail = await conversation_service.get_conversation(
         db, conversation_id, session_id, is_admin=is_admin
     )

@@ -117,6 +117,22 @@ def test_other_prices_do_not_open_the_form(message):
     assert not details_forms.needs_phone(message)
 
 
+@pytest.mark.parametrize("message", [
+    "What are the hostel laundry charges?", "How much does laundry cost in the hostel?", "gym fees?", "laundry charges",
+    "What is the fee for the gym?", "What is the library membership fee?", "library fee entha?",
+])
+def test_a_small_service_has_no_price_to_unlock(message):
+    assert not details_forms.needs_phone(message)
+
+
+@pytest.mark.parametrize("message", [
+    "hostel fee and laundry charges", "Does the hostel fee include laundry?", "CSE fee and gym fee", "How much is the mess fee?",
+    "What is the hostel fee?", "gym fee and bus fee",
+])
+def test_a_fee_card_price_next_to_a_small_service_still_opens_the_form(message):
+    assert details_forms.needs_phone(message)
+
+
 # ------------------------------------------------------------------------------------------------ whole chats
 async def test_gate01_only_the_number_with_its_purpose(public_chat):
     chat = Chat()
@@ -236,7 +252,7 @@ async def test_flow04_special_consideration_is_explained_first(public_chat):
 async def test_talk14_a_cost_worry_gets_support_options(public_chat, message):
     shown = await Chat().say(message)
     body = shown.text.lower()
-    assert "scholarship" in body and "loan" in body and "special consideration" in body
+    assert "scholarship" in body and "loan" in body and "special concessions" in body
     assert not shown.phone_form and not shown.name_asked and shown.text.count("?") == 1
     assert 1 <= len(shown.chips) <= 3
     assert not re.search(r"congrat|guarantee|great|don.t worry|call you", body)

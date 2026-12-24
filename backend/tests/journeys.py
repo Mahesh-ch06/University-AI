@@ -154,10 +154,18 @@ class Shown:
         return f"<{self.text!r} cards={self.types} chips={self.chips} name={self.name_asked}>"
 
 
+async def answers_the_name_question(done: dict, session: str, name: str = "Asha") -> None:
+    """The chat waits for a name once Buddy has asked for it, so a journey about something else gives one, as a student
+    does in the form under the answer."""
+    if done.get("name_invitation"):
+        await memory.update_profile(session, name=name)
+
+
 class Chat:
-    def __init__(self, session: str | None = None, conversation: str | None = None):
+    def __init__(self, session: str | None = None, conversation: str | None = None, *, gives_name: bool = False):
         self.session = session or f"journey-{uuid.uuid4().hex}"
         self.conversation = conversation
+        self.gives_name = gives_name                  # answer the name question as soon as it is asked
 
     async def send(self, message: str, *, source="typed", request=None, saved=False, **fields) -> Shown:
         fields.setdefault("turn_key", uuid.uuid4().hex)
@@ -173,6 +181,8 @@ class Chat:
         self.conversation = done.get("conversation_id") or self.conversation
         if saved:
             await self.saved()
+        if self.gives_name:
+            await answers_the_name_question(done, self.session)
         return Shown(events)
 
     async def say(self, message: str, **fields) -> Shown:

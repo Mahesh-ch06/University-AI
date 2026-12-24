@@ -1,7 +1,8 @@
-import { crm, isoDay } from "../../services/crm";
+import { crm, isoDay, readable } from "../../services/crm";
 import { useState } from "react";
 import type { FeedbackItem } from "../../services/api";
-import { formatAdminDate, formatAdminTime } from "./adminFormat";
+import MarkdownContent from "../MarkdownContent";
+import { formatAdminDate, formatAdminTime, plainPreview } from "./adminFormat";
 
 interface FeedbackTabProps {
   feedback: FeedbackItem[];
@@ -37,10 +38,11 @@ function Thumb({ down }: { down?: boolean }) {
 /** Long answers show their start; the full text is one tap away instead of being cut off for good. */
 function AnswerCell({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
-  const long = text.length > ANSWER_PREVIEW;
+  const plain = plainPreview(text);
+  const long = plain.length > ANSWER_PREVIEW;
   return (
     <div className="fb-answer">
-      <p>{open || !long ? text : `${text.slice(0, ANSWER_PREVIEW).trimEnd()}…`}</p>
+      {open ? <MarkdownContent content={text} /> : <p>{long ? `${plain.slice(0, ANSWER_PREVIEW).trimEnd()}…` : plain}</p>}
       {long && (
         <button type="button" className="fb-more" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
           {open ? "Show less" : "Show full answer"}
@@ -71,19 +73,19 @@ export function FeedbackTab({ feedback, adminKey, onChat }: FeedbackTabProps) {
       setOverrides((v) => ({ ...v, [f.id]: done }));
       setError("");
     } catch (e) {
-      setError((e as Error).message);
+      setError(readable(e));
     }
   }
   return (
     <div className="tab-pane-container">
-      <div className="crm-flex">
+      <div className="crm-flex fb-filters">
         <select value={state} aria-label="Review status" onChange={(e) => setState(e.target.value)}>
           {["All ratings", "To review", "Not helpful", "Reviewed"].map((x) => (
             <option key={x}>{x}</option>
           ))}
         </select>
         <label>
-          Feedback date · IST <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          Date (IST) <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </label>
         <small>Latest {feedback.length} ratings</small>
         {error && <p role="alert">{error}</p>}
@@ -97,7 +99,11 @@ export function FeedbackTab({ feedback, adminKey, onChat }: FeedbackTabProps) {
         </div>
         {rows.length === 0 ? (
           <div className="admin-empty-state">
-            <p>No feedback yet. Ratings students give to answers appear here.</p>
+            <p>
+              {feedback.length
+                ? "No ratings match these filters."
+                : "No feedback yet. Ratings students give to answers appear here."}
+            </p>
           </div>
         ) : (
           <div className="admin-table-wrapper">
@@ -124,12 +130,14 @@ export function FeedbackTab({ feedback, adminKey, onChat }: FeedbackTabProps) {
                           <Thumb down /> Not helpful
                         </span>
                       )}
-                      <button className="crm-quiet" onClick={() => change(f)}>
-                        {reviewed(f) ? "Reopen" : "Mark reviewed"}
-                      </button>
-                      <button className="crm-quiet" onClick={() => onChat(f.conversation_id)}>
-                        Open chat
-                      </button>
+                      <span className="fb-actions">
+                        <button type="button" className="crm-quiet" onClick={() => change(f)}>
+                          {reviewed(f) ? "Reopen" : "Mark reviewed"}
+                        </button>
+                        <button type="button" className="crm-quiet" onClick={() => onChat(f.conversation_id)}>
+                          Open chat
+                        </button>
+                      </span>
                     </td>
                     <td data-label="Question" className="fb-col-q">
                       {f.question || <span className="cell-muted">—</span>}

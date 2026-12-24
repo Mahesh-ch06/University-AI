@@ -194,10 +194,13 @@ def hostel_detail(message: str, active: bool, history: list | None = None) -> st
                 return f"Hot water is available twice a day, **{match[1].replace(' & ', '** and **')}**."
         if ("in-house laundry service" in utility and "laundry" in words and
                 words <= set("what about the laundry service is it free included and in hostel do you have how many "
-                             "clothes items can i send per a week weekly limit quota there available".split())):
+                             "clothes items can i send per a week weekly limit quota there available "
+                             "charge charges cost costs price prices fee fees much are does month for".split())):
             response = "SRU hostels have an **in-house laundry service**."
             if words & {"free", "included", "many", "limit", "week", "weekly", "quota"}:
                 response += " SR University hasn’t confirmed the cost or how many items you can send each week."
+            elif words & {"charge", "charges", "cost", "costs", "price", "prices", "fee", "fees", "much"}:
+                response += " SR University hasn’t confirmed what it costs."
             return response
     meals = {"breakfast", "lunch", "snacks", "dinner"}
     if not (words & meals or "mess" in words and words & {"timings", "schedule", "times"}):

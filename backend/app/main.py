@@ -227,7 +227,8 @@ async def lifespan(fastapi_app: FastAPI):
     # Finish the chat saves and state writes still running in the background (at most 10 seconds).
     try:
         from app.sru_agent import memory as _agent_memory
-        await _agent_memory.shutdown_flush(timeout=10.0)
+        # A save takes about a second and after a rush many wait for their turn; Render gives 120 seconds (docs/91).
+        await _agent_memory.shutdown_flush(timeout=60.0)
     except Exception:
         pass
     await testing_version.testing_version.stop()
@@ -254,7 +255,7 @@ async def lifespan(fastapi_app: FastAPI):
 app = FastAPI(
     title="University AI Companion",
     description="Conversational AI with RAG and Function-Calling Agent for university knowledge",
-    version="4.21.0-beta.1",
+    version="4.22.0-beta.1",
     lifespan=lifespan,
     docs_url="/docs" if security.docs_enabled() else None,
     redoc_url="/redoc" if security.docs_enabled() else None,

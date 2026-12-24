@@ -1,3 +1,4 @@
+import { readable } from "../../services/crm";
 import { useEffect, useRef, useState } from "react";
 import {
   acceptLiveRequest,
@@ -9,6 +10,7 @@ import {
   type CopilotLead,
   type LiveRequest,
 } from "../../services/api";
+import { formatAdminShortDateTime } from "./adminFormat";
 import { useLiveRequests } from "./useLiveRequests";
 import { WelcomeTilesEditor } from "./WelcomeTilesEditor";
 import "./AgentControlTab.css";
@@ -139,7 +141,7 @@ function SettingsPanel({ adminKey }: { adminKey: string }) {
         setSaved(r.settings);
         setUpdatedAt(r.updated_at || null);
       })
-      .catch((e) => setStatus({ kind: "error", text: (e as Error).message }));
+      .catch((e) => setStatus({ kind: "error", text: readable(e) }));
   }, [adminKey]);
 
   const save = async (changes: Partial<ChatSettings>) => {
@@ -153,7 +155,7 @@ function SettingsPanel({ adminKey }: { adminKey: string }) {
       setStatus({ kind: "ok", text: "Saved. The chat uses it from the next message." });
     } catch (e) {
       setSettings(saved);
-      setStatus({ kind: "error", text: (e as Error).message });
+      setStatus({ kind: "error", text: readable(e) });
     } finally {
       setBusy(false);
     }
@@ -288,7 +290,7 @@ function SettingsPanel({ adminKey }: { adminKey: string }) {
           />
         </label>
         <label>
-          until
+          Office hours until
           <input
             type="time"
             value={settings.office_hours_end}
@@ -387,7 +389,7 @@ function SettingsPanel({ adminKey }: { adminKey: string }) {
       <WelcomeTilesEditor tiles={settings.welcome_tiles || []} busy={busy} onSave={(tiles) => save({ welcome_tiles: tiles })} />
 
       {status && <p className={status.kind === "ok" ? "agc-ok" : "agc-error"}>{status.text}</p>}
-      {updatedAt && <p className="agc-muted">Last changed: {new Date(updatedAt).toLocaleString()}</p>}
+      {updatedAt && <p className="agc-muted">Last changed: {formatAdminShortDateTime(updatedAt)}</p>}
     </section>
   );
 }
@@ -403,7 +405,7 @@ function CopilotPanel({ adminKey }: { adminKey: string }) {
     try {
       setLeads((await fetchCopilotPriorities(adminKey)).leads);
     } catch (e) {
-      setError((e as Error).message);
+      setError(readable(e));
     }
   };
 
@@ -413,7 +415,7 @@ function CopilotPanel({ adminKey }: { adminKey: string }) {
       const d = await fetchCopilotDraft(adminKey, leadId);
       setDraft({ leadId, text: d.text, wa: d.whatsapp_url });
     } catch (e) {
-      setError((e as Error).message);
+      setError(readable(e));
     }
   };
 

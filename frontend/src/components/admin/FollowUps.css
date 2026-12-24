@@ -4,6 +4,10 @@
 .fu small { font-size: 12px; margin-left: auto; color: #54677c; }
 .fu button, .fu input, .fu select, .fu textarea { background: white; font: inherit; color: inherit; border: 1px solid #cbd6e3; border-radius: 8px; padding: 7px 11px; min-width: 0; max-width: 100%; }
 .fu button { cursor: pointer; font-weight: 600; }
+.fu a { color: #174f82; font-weight: 600; text-underline-offset: 2px; }
+.fu .fu-top { margin-top: 12px; }
+.fu .fu-top .fu-me { margin-left: auto; }
+.fu .fu-line > h2 { font-size: 20px; letter-spacing: -0.02em; }
 .fu button:disabled { cursor: default; opacity: .5; }
 .fu button:hover:enabled { border-color: #1a6197; }
 .fu button.primary, .fu button[aria-pressed=true] { background: #174f82; border-color: #174f82; color: white; }
@@ -47,4 +51,14 @@
 .fu .fu-write .wide { grid-column: 1 / -1; }
 .fu :is(button, input, select, textarea, summary, a):focus-visible { outline: 2px solid #1a6197; outline-offset: 2px; }
 @media (pointer: coarse) { .fu button, .fu input, .fu select { min-height: 44px; } .fu input, .fu select, .fu textarea, .fu label input, .fu label select, .fu label textarea { font-size: 16px; } }
+.fu .crm-segment button { border: 0; background: none; }
+.fu .crm-segment button[aria-pressed=true] { background: var(--primary-light); color: var(--primary); }
+@media (max-width: 620px) {
+  .fu .fu-filters { display: grid; grid-template-columns: 1fr 1fr; }
+  .fu .fu-filters > :is(button, small) { grid-column: 1 / -1; margin: 0; }
+  .fu .fu-top .fu-me { width: 100%; margin: 0; white-space: nowrap; }
+  .fu .fu-me input, .fu .fu-assign input { flex: 1; }
+  .fu .fu-assign { width: 100%; }
+  .fu .fu-line > a { padding: 10px 0; }
+}
 @media (max-width: 1000px) { .fu-panel { grid-template-columns: minmax(0, 1fr); } }

@@ -450,14 +450,16 @@
     launcher.setAttribute("aria-expanded", "true");
     launcher.setAttribute("aria-label", "Close SRU Buddy");
     syncPanelVV();
-    setTimeout(function () {
-      try {
-        frame.focus();
-      } catch (_e) {
-        void _e;
-        /* ignore */
-      }
-    }, 50);
+    setTimeout(focusChat, 50);
+  }
+  // Only a loaded chat gets the keyboard (Dec 2026). While the frame still changes from the empty page to the chat,
+  // Chrome can end up with two pages that both think they have it: the student clicks in the box, sees the cursor,
+  // and the letters go to the website behind. The chat's first "ready" calls this again.
+  function focusChat() {
+    var at = document.activeElement;
+    if (!isOpen || !frameReady || root.activeElement === frame) return;
+    if (at && at !== host && at !== document.body) return;       // they are already typing somewhere on the website
+    try { frame.focus(); } catch (_e) { void _e; }
   }
   function close() {
     isOpen = false;
@@ -497,6 +499,7 @@
     if (!frame || e.source !== frame.contentWindow) return;
     if (!e.data || !e.data.type) return;
     if (e.data.type === "sru-buddy:ready") {
+      if (!frameReady) setTimeout(focusChat, 50);
       frameReady = true;
       visibility();
       return;

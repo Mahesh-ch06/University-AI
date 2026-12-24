@@ -5,6 +5,7 @@ import pytest
 
 from app.services import app_settings
 from app.sru_agent import agent, campus_guide, config, fees, placements
+from tests.journeys import answers_the_name_question
 from tests.test_v417_model_first import Recorder, _text
 
 
@@ -22,6 +23,7 @@ def chat(monkeypatch):
         assert done["type"] == "done"
         assert "".join(e["delta"] for e in events if e["type"] == "token") == done["answer"]
         assert not any(t.get("is_action") for t in done.get("tools_used", []))
+        await answers_the_name_question(done, sid)
         return done
 
     return turn
@@ -86,7 +88,7 @@ async def test_meal_times_and_hostel_limits(chat):
     assert "7:00 PM" in (await chat("Hot water timings?"))["answer"]
     laundry = await chat("What about laundry? Is it free and how many clothes per week?")
     assert "in-house laundry" in laundry["answer"] and "each week" in laundry["answer"]
-    assert "handbook" not in laundry["answer"].lower() and "counsellor_update" in card_types(laundry)
+    assert "handbook" not in laundry["answer"].lower() and not card_types(laundry)
     assert "8:30 PM" in (await chat("Hostel in-time rules", "button"))["answer"]
     dinner = await chat("What time is dinner?")
     assert "7:30 PM" in dinner["answer"] and "Lunch" not in dinner["answer"]

@@ -425,7 +425,7 @@ _CLUBS_TEXT = (
     "(communication) and International Student Affairs\n\n"
     "Which kind of club interests you?")
 def _sports_text() -> str:
-    """The sports overview. The sports list and the Block 3 location are SRU's own words (campus_facts)."""
+    """The sports overview. The sports list and the two locations are SRU's own words (campus_facts)."""
     facilities = campus_facts.sports_sentence() or (
         "SRU has indoor and outdoor courts and grounds for basketball, cricket, football, badminton, tennis and more.")
     return ("Sports at SR University:\n\n" + facilities + "\n\n"
@@ -592,14 +592,13 @@ def _answer(key: str, message: str = "", interest: str | None = None) -> Answer:
         listed = [n for n in names if n != "Tennis" and n.lower().rstrip("s") in spoken]
         if "Tennis" in names and "tennis" in spoken and "table tennis" not in spoken:
             listed.append("Tennis")
-        where = campus_facts.location()
         facilities = campus_facts.sports_sentence() or (
             "The sports complex has indoor and outdoor facilities for basketball, cricket, football, badminton, "
             "tennis and more.")
         unlisted = [x for x in ("swimming", "hockey", "squash", "athletics", "skating", "archery") if x in low]
         if re.search(r"\bgym|gymnasium|fitness|workout", low):
             return Answer("Yes. SR University has an **Olympic-standard gym** and fitness centres"
-                          + (f", in the sports area **{where}**." if where else ".") + "\n\n" + facilities + "\n\n"
+                          + (f", **{gym}**." if (gym := campus_facts.gym_location()) else ".") + "\n\n"
                           "Would you like to know about the Sports or Yoga clubs?", ["Sports clubs", "Events at SRU"], [])
         if listed:
             return Answer(f"Yes. **{campus_facts.listed(listed)}** {'is' if len(listed) == 1 else 'are'} available at SR "

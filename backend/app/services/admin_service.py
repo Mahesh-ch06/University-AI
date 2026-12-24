@@ -5,9 +5,8 @@ import logging
 from datetime import datetime, timezone
 from uuid import UUID
 
-from sqlalchemy import desc, func, select
+from sqlalchemy import desc, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import selectinload
 
 from app.models.conversation import Conversation
@@ -22,6 +21,7 @@ from app.schemas.admin import (
     AdminMessageDetail,
     AdminMessageFeedback,
 )
+from app.services import crm_sources
 from app.services.exemplar_service import ExemplarService
 
 logger = logging.getLogger(__name__)
@@ -60,11 +60,12 @@ def _build_conversations_filter(
 ):
     """Build reusable filter conditions for conversations."""
     conditions = []
-    if date_from or until or website:
-        activity = select(Message.conversation_id).where(Message.role=="user",*_activity_filters(date_from,until))
-        if website:
-            activity=activity.where(func.coalesce(Message.metadata_["origin"]["host"].as_string(),"Unknown")==website)
-        conditions.append(Conversation.id.in_(activity))
+    if website:
+        period = {k: v for k, v in (("since", date_from), ("until", until)) if v}
+        conditions.append(text(crm_sources.conversations_from(date_from, until)).bindparams(site=website, **period))
+    elif date_from or until:
+        conditions.append(Conversation.id.in_(
+            select(Message.conversation_id).where(Message.role=="user",*_activity_filters(date_from,until))))
     if language:
         from app.models.lead import ProspectiveLead
         conditions.append(Conversation.id.in_(select(ProspectiveLead.conversation_id)
@@ -186,10 +187,8 @@ async def list_all_conversations(
     except Exception as exc:  # the list still works without the student details
         logger.warning("student summaries unavailable: %s", type(exc).__name__)
         students = {}
-    sites = dict((await db.execute(select(Message.conversation_id,
-        Message.metadata_["origin"]["host"].as_string()).where(Message.conversation_id.in_(conv_ids),
-        Message.role=="user",*_activity_filters(date_from,until)).ext(distinct_on(Message.conversation_id))
-        .order_by(Message.conversation_id,Message.created_at.desc()))).all())
+    sites = dict((await db.execute(text(crm_sources.CHAT_SITES),
+                                   {"ids": conv_ids, "since": date_from, "until": until})).all())
     conv_items: list[AdminConversationItem] = []
     for c in conversations:
         m_counts = msg_map.get(c.id)
@@ -334,6 +333,8 @@ async def get_conversation_detail(
             )
         )
 
+    site = (await db.execute(text(crm_sources.CHAT_SITES),
+                             {"ids": [conv.id], "since": None, "until": None})).first()
     return AdminConversationDetailResponse(
         id=conv.id,
         session_id=conv.session_id,
@@ -342,6 +343,7 @@ async def get_conversation_detail(
         updated_at=conv.updated_at,
         messages=message_details,
         student=(await _safe_student(db, conv)),
+        website=site.host if site else None,
     )
 
 

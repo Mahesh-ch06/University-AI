@@ -71,7 +71,7 @@ test("Source and Captured show what the student asked for and where they came fr
   const odd = rows.nth(3);
   await expect(odd.locator(".source-pill")).toHaveText("Number saved");
   await expect(odd.locator(".lead-origin a")).toHaveCount(0);          // a javascript: page is never a link
-  await expect(odd).toContainText("Website widget");
+  await expect(odd).toContainText("Website chat button");
   if (SHOTS) await page.locator(".admin-table-card").screenshot({ path: `${SHOTS}/admin-leads-source-laptop.png` });
 });
 

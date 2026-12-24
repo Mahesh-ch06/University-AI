@@ -38,6 +38,14 @@ async function tap(page: Page, label: string | RegExp) {
   await page.getByRole("button", { name: label }).filter({ visible: true }).last().click();
 }
 
+/** Two answers in, the name is asked for and nothing else goes on without it (SRU, 23 Dec 2026). */
+async function giveName(page: Page) {
+  const intro = page.getByRole("region", { name: "Your name" });
+  await intro.getByLabel("Your name").fill("Asha Verma");
+  await intro.getByRole("button", { name: "Continue" }).click();
+  await expect(intro).toHaveCount(0);
+}
+
 /** Anything about a counsellor call: the question whether the student wants one, or the details it needs. */
 const callCard = (page: Page) => page.locator(".buddy-update");
 
@@ -212,18 +220,19 @@ for (const mode of ["/?mode=widget", "/"]) {
     await expect(intro).toHaveCount(0);                       // a greeting is not an exchange yet
     await say(page, "Where is SRU located?");
     await expect(intro.getByLabel("Your name")).toBeInViewport({ratio: 0.95});
-    await expect(intro.getByRole("button", { name: "Not now" })).toBeInViewport();
+    // Nothing goes on without a name (SRU, 23 Dec 2026): no skip and no message box, also after a reload.
+    await expect(intro.getByRole("button")).toHaveCount(1);
     await expect(page.getByRole("region", {name: "Student details"})).toHaveCount(0);
-    if (mode === "/") {
-      await intro.getByRole("button", {name: "Not now"}).click();
-      await expect(page.getByText("No problem.", {exact: true})).toBeVisible();
-    } else {
-      await page.reload();
-      await expect(intro.getByLabel("Your name")).toBeInViewport();
-      await intro.getByLabel("Your name").fill("Asha");
-      await intro.getByRole("button", {name: "Save name"}).click();
-      await expect(page.getByText(/Nice to meet you, Asha/)).toBeVisible();
-    }
+    await expect(page.getByRole("textbox", {name: "Ask SRU Buddy"})).toHaveCount(0);
+    await page.reload();
+    await expect(intro.getByLabel("Your name")).toBeInViewport();
+    await expect(page.getByRole("textbox", {name: "Ask SRU Buddy"})).toHaveCount(0);
+    await intro.getByLabel("Your name").fill("Where is the gym?");      // a question is no name
+    await intro.getByRole("button", {name: "Continue"}).click();
+    await expect(page.getByText(/I’ll (?:answer that in a moment|get to that right after this)/)).toBeVisible();
+    await intro.getByLabel("Your name").fill("Asha");
+    await intro.getByRole("button", {name: "Continue"}).click();
+    await expect(page.locator(".message-bubble-row.assistant").last()).toContainText("Block 1");   // and now it is answered
     await say(page, "Placement training");
     await expect(page.locator(".message-bubble-row.assistant").last()).toContainText("CSSP");
     await expect(intro).toHaveCount(0);
@@ -276,10 +285,10 @@ test("a voluntary mobile save goes to the profile once and is recognised on the 
 test("missing information to confirmed counsellor request, without a fee or name prompt", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 840 });
   await page.goto("/?mode=widget");
-  await say(page, "Can I taste the hostel food?");
+  await say(page, "What is the median salary for ECE?");
   await expect(page.getByText(/official sources/i)).toHaveCount(0);
   const form = await agreeToCall(page);
-  await expect(form).toContainText("Can I taste the hostel food?");
+  await expect(form).toContainText("What is the median salary for ECE?");
   await form.getByLabel("Your name").fill("Asha Verma");
   await form.getByLabel("Mobile number").fill("9000012356");
   await form.getByRole("button", { name: "Confirm request" }).click();
@@ -310,7 +319,7 @@ test("a direct call request needs consent, only missing fields and no duplicate 
   await direct.getByRole("button", { name: "Confirm request" }).click();
   await expect(page.getByText(/A counsellor will call you/)).toBeVisible();
   await expect(page.getByText(/9000012367/)).toHaveCount(0);
-  await say(page, "Can I taste the hostel food?");
+  await say(page, "What is the median salary for ECE?");
   const form = await agreeToCall(page);
   await expect(form).toContainText("2367");
   await expect(form.getByRole("textbox")).toHaveCount(0);
@@ -327,6 +336,7 @@ test("anonymous programme overview stays public and the next placement tap remem
   await expect(page.getByRole("region", { name: "Student details" })).toHaveCount(0);
   await tap(page, /^B\.Tech ECE placements$/);
   await expect(page.getByText(/October 2026 presentation/).last()).toBeVisible();
+  await giveName(page);                                   // the buttons under the answer work again afterwards
   await tap(page, /^Internships$/);
   await expect(page.getByText(/115 internships/).last()).toBeVisible();
   await say(page, "How many students were actually placed? I mean ECE only, not job offers.");
@@ -383,12 +393,12 @@ test("scholarship renewal resumes after mobile capture and a call remains option
 test("typing the update action reopens the specific question after a decline", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 760 });
   await page.goto("/?mode=widget");
-  await say(page, "Can I taste the hostel food?");
+  await say(page, "What is the median salary for ECE?");
   await callCard(page).getByRole("button", { name: "Not now" }).click();
   await expect(callCard(page)).toHaveCount(0);
   await say(page, "Get a counsellor update");
   const form = page.getByRole("form", { name: "Check before you send" });
-  await expect(form).toContainText("Can I taste the hostel food?");
+  await expect(form).toContainText("What is the median salary for ECE?");
   await expect(form.getByRole("textbox")).toHaveCount(2);
   await expect(page.getByText(/A counsellor will call you/)).toHaveCount(0);
 });
@@ -464,6 +474,7 @@ test("branch details, academic counts and recruiter choices on a narrow widget",
   await tap(page, "Mechanical branch");
   await tap(page, "Internships");
   await expect(page.getByText(/153 internships/).first()).toBeVisible();
+  await giveName(page);
   await say(page, "full placement");
   await expect(page.getByText(/48 students/).first()).toBeVisible();
   await expect(page.getByText(/Hyundai Mobis/).first()).toBeVisible();
@@ -501,6 +512,7 @@ test("a student can leave placement training using only suggested replies", asyn
   await tap(page, /^Placement training$/i);
   await tap(page, /^Technical skills$/i);
   await expect(page.getByText(/RDBMS/).last()).toBeVisible();
+  await giveName(page);
   await expect(page.getByRole("button", { name: "Corporate skills", exact: true }).last()).toBeVisible();
   await tap(page, /^Explore UG & PG programmes$/i);
   await expect(page.getByText(/26 programmes/).last()).toBeVisible();
@@ -537,7 +549,7 @@ test.describe("touchscreen fee estimates", () => {
         await expect(latest.getByRole("button", {name: /Continue my fee estimate/})).toHaveCount(0);
       }
       await page.getByRole("button", {name: /No hostel, I'm a day scholar/}).last().tap();
-      await expect(page.getByText(/fee will be confirmed at the time of admission/).last()).toBeVisible();
+      await expect(page.getByText(/fee will be confirmed at the time of joining/).last()).toBeVisible();
       await page.getByRole("button", {name: "Yes, I'll use the bus"}).last().tap();
       const tuition = await expectTuitionOnly(page, engine.by_hostel.none.per_semester_after_scholarship);
       await expect(tuition).toContainText(/pending/i);
@@ -554,7 +566,7 @@ test.describe("touchscreen fee estimates", () => {
       await expect(card).toContainText(/pending/i);
       await expect(card).toContainText(/Examination fee/i);
       await expect(card.locator(".fp-table tbody tr").filter({hasText:/Examination fee/i}).locator(".fp-note")).toHaveText(["Semester 1", "Semester 2"]);
-      await expect(card).toContainText(/route/i);
+      await expect(card).toContainText(/confirmed at the time of joining/i);
       await expect(page.getByText(/Outdated estimate/)).toHaveCount(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
         Array.from(document.querySelectorAll(".fp-card")).every(card => card.scrollWidth <= card.clientWidth + 1))).toBe(true);
@@ -594,7 +606,7 @@ test("a first-turn price waits for a phone, resumes after declining, and the nam
   await expect(phone).toHaveCount(0);
   await expect(intro).toBeVisible();
   await intro.getByLabel("Your name").fill("Asha");
-  await intro.getByRole("button", {name: "Save name"}).click();
+  await intro.getByRole("button", {name: "Continue"}).click();
   await expect(page.getByText(/Nice to meet you, Asha/)).toBeVisible();
   await say(page, "Where is SRU located?");
   await expect(page.locator(".message-bubble-row.assistant").last()).toContainText("Hasanparthy");

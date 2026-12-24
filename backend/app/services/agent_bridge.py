@@ -4,6 +4,9 @@ import logging
 import uuid
 from datetime import datetime, timedelta, timezone
 
+from app.db.grouped import Grouped
+from app.db.session import saving_place
+
 logger = logging.getLogger(__name__)
 
 _known_conversations: dict = {}    # (session_id, conversation_id) -> True, for this server process
@@ -109,13 +112,20 @@ def _remember_conversation(session_id: str, conversation_id: str) -> None:
     _known_conversations[(session_id, conversation_id)] = True
 
 
-async def _create_conversation_row(session_id: str, conv_uuid, title: str) -> None:
+async def _create_conversation_rows(*rows: dict) -> None:
     from app.db.session import async_session_factory
     from app.models.conversation import Conversation
 
     async with async_session_factory() as session:
-        session.add(Conversation(id=conv_uuid, session_id=session_id, title=title))
+        session.add_all([Conversation(**row) for row in rows])
         await session.commit()
+
+
+_new_conversations = Grouped(_create_conversation_rows, saving_place)
+
+
+async def _create_conversation_row(session_id: str, conv_uuid, title: str) -> None:
+    await _new_conversations({"id": conv_uuid, "session_id": session_id, "title": title})
 
 
 async def agent_conversation_resolver(session_id: str, conversation_id: str | None, message: str) -> str:
@@ -161,6 +171,9 @@ async def agent_conversation_resolver(session_id: str, conversation_id: str | No
         from app.db.session import async_session_factory
         from app.services import conversation_service
 
+        if conv_uuid:  # its first answer may still be on its way to the database (docs/118)
+            from app.sru_agent.router import turns_saved
+            await turns_saved(session_id, str(conv_uuid))
         async with async_session_factory() as session:
             conv = await conversation_service.get_or_create_conversation(
                 session, session_id, conv_uuid, title=clean_title
@@ -195,7 +208,8 @@ async def agent_turn_logger(
 ) -> None:
     """Save one agent turn (user message, assistant answer, cards, sources, and optional telemetry)."""
     try:
-        from app.db.session import async_session_factory
+        from app.config import settings
+        from app.db.session import saving_session
         from app.services import conversation_service
         from app.sru_agent import config as agent_config
 
@@ -207,20 +221,22 @@ async def agent_turn_logger(
                 pass
 
         async def _save(with_telemetry: bool) -> None:
-            async with async_session_factory() as session:
+            async with saving_session() as session:
                 conv_uuid = uuid.UUID(conversation_id) if conversation_id else None
-                if conv_uuid:
-                    from sqlalchemy import select
+                if conv_uuid and settings.CRM_CLEANUP:
+                    from sqlalchemy import select, text
                     from app.models.conversation import Conversation
-                    # A background answer arriving after cleanup must not recreate its conversation.
+                    # A background answer arriving after cleanup must not recreate its conversation. Only a removed
+                    # one is dropped: a conversation whose first save failed is created below, so the turn is kept.
                     if not await session.scalar(select(Conversation.id).where(
-                            Conversation.id==conv_uuid, Conversation.session_id==session_id).with_for_update()):
-                        return
+                            Conversation.id == conv_uuid, Conversation.session_id == session_id).with_for_update()):
+                        if await session.scalar(text("SELECT 1 FROM crm_retired WHERE conversation_id=:id"), {"id": conv_uuid}):
+                            return
                 clean_title = (user_text or "").strip()
                 if len(clean_title) > 50:
                     clean_title = clean_title[:47].rstrip() + "..."
                 conv = await conversation_service.get_or_create_conversation(
-                    session, session_id, conv_uuid, title=clean_title
+                    session, session_id, conv_uuid, title=clean_title, keep_id=True
                 )
                 from app.sru_agent import intents as agent_intents
                 if clean_title and not agent_intents.small_talk(user_text) and (
@@ -252,6 +268,7 @@ async def agent_turn_logger(
                     created_at=asked_at,
                     metadata={k: v for k, v in (user_metadata or {}).items() if v} or None,
                     message_id=uuid.UUID(user_message_id) if user_message_id else None,
+                    flush=False,  # the question and its answer travel together at the commit
                 )
                 await conversation_service.add_message(
                     session,
@@ -274,6 +291,7 @@ async def agent_turn_logger(
                     ],
                     created_at=finished_at,
                     message_id=uuid.UUID(message_id) if message_id else None,
+                    flush=False,
                 )
                 if with_telemetry:
                     from app.sru_agent import observability as agent_observability

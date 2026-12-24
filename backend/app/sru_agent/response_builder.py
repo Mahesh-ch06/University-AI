@@ -633,6 +633,31 @@ def _source_candidates(evidence: list, passages: str = "", cards: list | None = 
     return cands
 
 
+_ABOUT_ELIGIBILITY = re.compile(r"\b(?:eligib\w*|minimum|qualif\w*|requires?|need)\b", re.I)
+
+
+def _admission_rules(text: str) -> list[dict]:
+    """The minimum marks of the programmes this turn is about, from the admission rules in code. The model reads them
+    in its instructions, where they have no id, so it names a page of the handbook that has other figures: the true
+    minimum was then taken out of the answer (24 Dec 2026)."""
+    from . import eligibility, fees
+
+    if not _ABOUT_ELIGIBILITY.search(text or ""):
+        return []
+    keys = {fees.find_program(part) for part in re.split(r"[\n.;|]|\b(?:and|or|vs)\b", text)} - {None}
+    cands = []
+    for key in sorted(keys)[:6]:
+        rule = eligibility.rule_text(key, invite_check=False)
+        cands.append({"passage_id": passage_id_of(rule), "document_id": "fee-policy-2027-28",
+                      "title": "SR University admission eligibility 2027-28", "text": rule, "tool": True})
+    return cands
+
+
+def passage_id_of(rule: str) -> str:
+    from .citations import passage_id
+    return passage_id("eligibility", rule)
+
+
 def answer_citations(answer: str, evidence: list, passages: str = "", said: str = "",
                      cards: list | None = None) -> dict:
     """The sources the answer's claims are supported by (citations.select): ids the model put after its sentences
@@ -641,7 +666,7 @@ def answer_citations(answer: str, evidence: list, passages: str = "", said: str 
     code built is a source for the amounts it shows."""
     from . import citations
 
-    cands = _source_candidates(evidence, passages, cards)
+    cands = _source_candidates(evidence, passages, cards) + _admission_rules(f"{said}\n{answer or ''}")
     sel = citations.select(answer or "", cands, said=said)
     sel["had_passages"] = any(not c["document_id"].startswith("fee-policy") for c in cands)
     return sel

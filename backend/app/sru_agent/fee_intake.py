@@ -487,6 +487,23 @@ def _admission_marks_text(text: str) -> str:
                     and not re.search(r"\b(?:attendance|cut[ -]?off|minimum|requires?|required)\b", c))
 
 
+def own_scores(history: list, profile: dict | None = None) -> str:
+    """The marks and ranks this student gave earlier, as text: a sentence that repeats them needs no source for them.
+    Amounts and other numbers they mentioned are not included."""
+    keys = ("percent", "raw_marks", "max_marks", "eapcet_rank", "jee_percentile", "jee_main_rank", "ib_score", "cgpa")
+    found = [(profile or {}).get(k) for k in keys]
+    for item in [h for h in history or [] if h.get("role") == "user"][-8:]:
+        try:
+            told = parse_details((item.get("text") or "")[:600]) or {}
+        except Exception:
+            continue
+        found += [told.get(k) for k in keys]
+        raw, top = told.get("raw_marks"), told.get("max_marks") or 1000
+        if raw and 100 < raw <= top:                       # "870 marks" is 87% out of the 1,000 of Intermediate
+            found.append(round(raw * 100 / top, 2))
+    return " ".join(f"{float(v):g}" for v in found if isinstance(v, (int, float)) and not isinstance(v, bool))
+
+
 def parse_details(message: str) -> dict:
     """Everything fee-relevant the student typed in this one message."""
     low = (message or "").lower()
@@ -1483,6 +1500,9 @@ def _decide(message: str, profile: dict, intake: dict | None, first_name: str | 
                 if pct_v is None:
                     pct_v = round(float(raw_v) / float(max_v) * 100, 2)
                 return f"{_num(raw_v)}/{_num(max_v)} ({_num(pct_v)}%)"
+            if pct_v is None:                 # "870 marks": the board and year give the total later
+                raw_v = raw_v or known.get("pending_raw_marks")
+                return f"{_num(float(raw_v))} marks" if raw_v else ""
             return f"{_num(pct_v)}%"
 
         def _ack() -> str:
@@ -1536,7 +1556,7 @@ def _decide(message: str, profile: dict, intake: dict | None, first_name: str | 
         lead = (f"Absolutely{name_bit}! I can help you understand the scholarship details for **{short}**. "
                 if first_turn else "Thanks! ")
         have = []
-        if has_marks:
+        if has_marks and _score_plain():
             have.append(_score_plain())
         if known.get("stream"):
             have.append(known["stream"])

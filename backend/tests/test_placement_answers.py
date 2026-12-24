@@ -42,7 +42,7 @@ async def test_followup_scope_and_unconfirmed_hires(chat):
     assert "VLSI" in profile["answer"] and "323" in profile["answer"]
     gap = await chat("Total No. of Students placed in B.Sc. Agriculture in 2026-2027", phone=False)
     assert "distinct students placed" in gap["answer"] and "85" not in gap["answer"]
-    assert gap["cards"][0]["type"] == "counsellor_update" and gap["cards"][0]["missing"] == ["name", "phone"]
+    assert gap["cards"][0]["type"] == "counsellor_update" and gap["cards"][0]["missing"] == ["phone"]
     assert "email" not in gap["answer"].lower() and chat.model.calls == 0
 
 

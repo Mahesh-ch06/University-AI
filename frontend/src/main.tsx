@@ -70,7 +70,7 @@ if (import.meta.env.PROD) {
 }
 
 // srubuddy.in/testing=1 opens the version under test instead of this one (docs/119).
-const testing = testingAddress(window.location)
+const testing = testingAddress(window.location, import.meta.env.BASE_URL)
 if (testing) {
   window.location.replace(testing)
 } else {

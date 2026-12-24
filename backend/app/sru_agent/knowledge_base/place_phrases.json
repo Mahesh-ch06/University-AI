@@ -8,6 +8,20 @@
   "hi"
  ],
  "lines": {
+  "bus_from": {
+   "en": "Yes, an SRU bus covers **{towns}**, **{days}**. The transport department can confirm the boarding point, schedule and charges at the time of joining.",
+   "te-Latn": "Avunu, **{towns}** nunchi SRU bus undi, **{days}**. Boarding point, schedule, charges ni join ayyetappudu transport department confirm chestundi.",
+   "te": "అవును, **{towns}** నుంచి SRU బస్సు ఉంది, **{days}**. బోర్డింగ్ పాయింట్, షెడ్యూల్, ఛార్జీలను జాయిన్ అయ్యేటప్పుడు ట్రాన్స్‌పోర్ట్ డిపార్ట్‌మెంట్ కన్ఫర్మ్ చేస్తుంది.",
+   "hi-Latn": "Haan, **{towns}** se SRU ki bus hai, **{days}**. Boarding point, schedule aur charges joining ke samay transport department confirm karta hai.",
+   "hi": "हाँ, **{towns}** से SRU की बस है, **{days}**। बोर्डिंग पॉइंट, शेड्यूल और शुल्क जॉइनिंग के समय ट्रांसपोर्ट विभाग कन्फर्म करता है।"
+  },
+  "weekdays": {
+   "en": "Monday through Friday",
+   "te-Latn": "Monday nunchi Friday varaku",
+   "te": "సోమవారం నుంచి శుక్రవారం వరకు",
+   "hi-Latn": "Monday se Friday tak",
+   "hi": "सोमवार से शुक्रवार तक"
+  },
   "nonveg": {
    "en": "Yes. The SRU canteen serves non-veg food, including **{dish}**.",
    "te-Latn": "Avunu, SRU canteen lo non-veg food untundi. **{dish}** kuda untundi.",
@@ -28,6 +42,13 @@
    "te": "అవును, SRU క్యాంటీన్‌లో **{dish}** ఉంటుంది.",
    "hi-Latn": "Haan, SRU canteen mein **{dish}** milti hai.",
    "hi": "हाँ, SRU कैंटीन में **{dish}** मिलती है।"
+  },
+  "which_item": {
+   "en": "It’s **{dish}**.",
+   "te-Latn": "Adi **{dish}**.",
+   "te": "అది **{dish}**.",
+   "hi-Latn": "Woh **{dish}** hai.",
+   "hi": "वह **{dish}** है।"
   },
   "item_unknown": {
    "en": "SR University hasn’t confirmed whether the canteen serves **{item}**. It does serve veg and non-veg food, including **{dish}**.",
@@ -142,11 +163,11 @@
    "hi": "पुष्टि की गई लेट-नाइट डिलीवरी **हॉस्टल के छात्रों** के लिए है। डे स्कॉलर ऑर्डर कर सकते हैं या नहीं, इसकी पुष्टि SR University ने अभी नहीं की है।"
   },
   "other": {
-   "en": "SR University hasn’t confirmed that detail about the canteen. What’s confirmed is that it serves veg and non-veg food, including **{dish}**.",
-   "te-Latn": "Canteen gurinchi aa vivaram SR University inka confirm cheyyaledu. Veg, non-veg food untundi ani, **{dish}** untundi ani confirm chesindi.",
-   "te": "క్యాంటీన్ గురించి ఆ వివరాన్ని SR University ఇంకా నిర్ధారించలేదు. వెజ్, నాన్-వెజ్ ఫుడ్ ఉంటుందని, **{dish}** ఉంటుందని నిర్ధారించింది.",
-   "hi-Latn": "Canteen ke baare mein yeh detail SR University ne abhi confirm nahi ki hai. Itna confirmed hai ki veg aur non-veg khana milta hai, jaise **{dish}**.",
-   "hi": "कैंटीन के बारे में इस जानकारी की पुष्टि SR University ने अभी नहीं की है। इतना तय है कि वेज और नॉन-वेज खाना मिलता है, जैसे **{dish}**।"
+   "en": "The SRU canteen serves veg and non-veg food, including **{dish}**.",
+   "te-Latn": "SRU canteen lo veg, non-veg food untundi, **{dish}** kuda dorukutundi.",
+   "te": "SRU క్యాంటీన్‌లో వెజ్, నాన్-వెజ్ ఫుడ్ ఉంటుంది, **{dish}** కూడా దొరుకుతుంది.",
+   "hi-Latn": "SRU canteen mein veg aur non-veg khana milta hai, jaise **{dish}**.",
+   "hi": "SRU कैंटीन में वेज और नॉन-वेज खाना मिलता है, जैसे **{dish}**।"
   },
   "no_record": {
    "en": "SR University hasn’t confirmed the current details for the canteen.",

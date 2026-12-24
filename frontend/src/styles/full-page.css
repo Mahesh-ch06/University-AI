@@ -567,7 +567,7 @@ html[data-layout="page"] .sru-page-welcome .welcome-actions-grid.is-odd > .welco
 }
 
 .sru-page-composer:focus-within {
-  border-color: #1c6dd0;
+  border-color: #1c6dd0;   /* a clear edge for keyboard users (5:1) */
   box-shadow: 0 0 0 3px #347eee20, 0 8px 24px #25477510;
 }
 

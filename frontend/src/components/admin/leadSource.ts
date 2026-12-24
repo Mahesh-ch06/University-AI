@@ -58,7 +58,7 @@ export interface CapturedFrom {
   page: URL | null;
   /** the first page of that visit, when different from page */
   landing: URL | null;
-  /** what sent the student: "google / ug2027", "Referred by instagram.com", "Website widget" … */
+  /** what sent the student: "google / ug2027", "Referred by instagram.com", "Website chat button" … */
   via: string | null;
 }
 
@@ -74,7 +74,7 @@ export function capturedFrom(lead: LeadLike): CapturedFrom {
   let via: string | null = null;
   if (campaign.length) via = campaign.join(" / ");
   else if (referrer) via = `Referred by ${referrer.hostname.replace(/^www\./, "")}`;
-  else if (text(where.channel) === "widget") via = "Website widget";
+  else if (text(where.channel) === "widget") via = "Website chat button";
   else if (text(where.channel) === "page") via = "SRU Buddy page";
   return { page, landing, via };
 }
@@ -83,4 +83,11 @@ export function consent(l:LeadLike & {status:string}){
   const m=l.metadata||{};
   const flags=["consent","consent_given"].filter(k=>k in m);
   return l.status!=="do_not_contact"&&!("cancelled_at" in m)&&flags.length>0&&flags.every(k=>m[k]===true);
+}
+
+/** Why the number is hidden: the student said no, or no permission was saved with the enquiry. */
+export function noContactLabel(l:LeadLike & {status:string}){
+  const m=l.metadata||{};
+  const asked=["consent","consent_given"].some(k=>k in m);
+  return l.status==="do_not_contact"||"cancelled_at" in m||asked?"Do not contact":"No permission saved";
 }

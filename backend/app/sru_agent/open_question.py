@@ -15,7 +15,7 @@ from __future__ import annotations
 import re
 from functools import lru_cache
 
-from . import comparisons, fees
+from . import comparisons, fees, wording
 
 KEY = "open_question"
 
@@ -88,7 +88,8 @@ def _flat(text: str) -> str:
 
 def _read(message: str) -> tuple[str, str] | None:
     text = " ".join((message or "").split())
-    if not text or len(text) > 80:
+    from . import followups
+    if not text or len(text) > 80 or followups._ASKS_WHAT_IT_IS.search(text):
         return None
     for native, name in _SCRIPT_NAMES:
         text = text.replace(native, f" {name} ")
@@ -104,7 +105,6 @@ def _read(message: str) -> tuple[str, str] | None:
     key = fees.find_program(left) or fees.find_program(text)
     if not key or key not in fees.load_data()["programs"]:
         return None
-    from . import followups
     return (key, fees.short_name(key)) if followups._only_names_a_programme(_AROUND.sub(" ", text)) else None
 
 
@@ -198,6 +198,162 @@ def resolve(message: str, state: dict, *, waiting: str | None, answers_step: boo
         return None
     question = state.get(KEY)
     return _about(question, label) if question else None
+
+
+# ---- "Is it per year or semester?", "How much for 4 years total?", "average kitna hai" ----
+_MONEY = re.compile(r"\b(?:how\s+much|price|cost|costs|amount|total|average|avg|highest|lowest|per|each|every|years?|yearly|annual(?:ly)?|"
+                    r"semesters?|sems?|months?|monthly|enta|entha|kitn[aie]|evlo)\b|ఎంత|कितन[ाीे]", re.I)
+_MONEY_WORDS = frozenset("""
+a an the is are was be it its this that these those they for in of to on at or and per each every one two three four five six all
+how much what whats about do does will would can i we you have has pay paid paying amount price cost costs total totally full
+whole entire complete overall altogether together only just also then so ok okay average avg highest lowest maximum minimum max min
+year years yearly annual annually annum semester semesters sem sems month months monthly first second third fourth last course program
+programme degree once sir madam bro please pls tell me exactly approximately around roughly
+hai hain kya ka ki ke ko liye mein me ek saal har undi untundi untadi entha enta anni ki ku kitna kitni kitne evlo mottham
+ఎంత మొత్తం సంవత్సరానికి ఏడాదికి సెమిస్టర్ సెమిస్టర్‌కి సెమిస్టరుకి లేదా ఒక నాలుగు సంవత్సరాలకు ఇది అది
+कितना कितनी कितने कुल साल का की के है हर एक चार या यह सेमेस्टर औसत
+""".split())
+_ABOUT = (("placement package", r"placements?|packages?|salar\w*|recruit\w*|ప్లేస్\S*|प्लेसमेंट\S*"),
+          ("hostel fee", r"hostels?|hostal|హాస్టల్\S*|हॉस्टल"),
+          ("bus fee", r"bus(?:es)?|transport\w*|బస్\S*|बस"),
+          ("application fee", r"application\s+(?:fees?|costs?|charges?)"))
+_LOOK_BACK = 4
+
+
+def only_money(message: str) -> bool:
+    """An amount or a period and nothing it belongs to: "Is it per year or semester?"."""
+    words = [w.strip("?.,!:;()\"'’") for w in re.sub(r"\d", " ", (message or "").casefold().replace("/", " ")).split()]
+    words = [w for w in words if w]
+    if re.search(r"\d{3}|%", message or ""):
+        return False                         # "for the year 2026", marks, a rank
+    return bool(0 < len(words) <= 12 and _MONEY.search(message) and all(w in _MONEY_WORDS for w in words))
+
+
+def about_money(message: str, state: dict, history: list, *, waiting: str | None, answers_step: bool) -> str | None:
+    """The same question with what it is about, from what the student asked last: "B.Tech CSE fee: Is it per year or
+    semester?". None when the message names its own subject, or the last subject has no price here."""
+    from . import details_forms
+    if answers_step or waiting or state.get("pending_action") or state.get("confirm_lead") or not only_money(message):
+        return None
+    said = [h.get("text") or "" for h in history or [] if h.get("role") == "user"][-_LOOK_BACK:]
+    for last in reversed(said):
+        if only_money(last):
+            continue
+        subject = next((name for name, words in _ABOUT if re.search(rf"(?<!\w)(?:{words})(?!\w)", last, re.I)), None)
+        if subject == "placement package" or state.get("active_topic") == "placements" and not subject:
+            # The placement answers know their own follow-ups. "average kitna hai" only must not be taken for a fee.
+            return f"Placement package: {message.strip()}" if details_forms.needs_phone(message) else None
+        if subject:
+            return f"{subject[:1].upper()}{subject[1:]}: {message.strip()}"
+        course = fees.find_program(last)
+        # After "Tell me about MBA", "How much?" is about its price. "4 years?" is not.
+        if details_forms.needs_phone(last) or course and details_forms.needs_phone(message):
+            course = course or key_of(state.get("active_program") or "") or state.get("active_program")
+            return f"{fees.short_name(course)} fee: {message.strip()}" if course in fees.load_data()["programs"] else None
+        if re.search(r"[^\W\d_]", last) and len(last.split()) > 2:
+            return None                      # they were talking about something else
+    return None
+
+
+_A_SCORE = re.compile(r"\W*(?:(?:i\s+(?:have|got|scored|secured)|my\s+(?:marks?|percentage|percent|rank|score)(?:\s+(?:is|are|was))?|it['’]?s|around|about)\s+)*"
+                      r"\d[\d,.]*(?:\s*(?:/|out\s+of)\s*\d+)?\s*(?:%|per\s?cent(?:age)?|marks?|cgpa|gpa|(?:(?:tg|ts|ap)\s+)?(?:eapcet|eamcet|jee(?:\s+main)?)?\s*rank)?"
+                      r"(?:\s+(?:in|for)\s+(?:inter(?:mediate)?|12th|class\s*12|degree|(?:(?:tg|ts|ap)\s+)?(?:eapcet|eamcet)|jee(?:\s+main)?))?\W*", re.I)
+
+
+def about_support(message: str, state: dict, history: list) -> str | None:
+    """"87%" after "What marks or entrance rank do you have? I’ll help you explore the financial assistance ..."."""
+    last = next((h.get("text") or "" for h in reversed(history or []) if h.get("role") in ("model", "assistant")), "").strip().rsplit("\n", 1)[-1]
+    course = state.get("active_program")
+    if course not in fees.load_data()["programs"] or not _A_SCORE.fullmatch(message or ""):
+        return None
+    asked = any(last.startswith(line.split("{course}")[0]) or line.split("{course}")[0] == "**" and last.endswith(line.split("{course}")[1])
+                for line in wording.book(wording.PHRASES)["lines"]["support_ask_marks"].values())
+    return f"I have {message.strip(' .!?')}. What scholarship will I get for {fees.short_name(course)}?" if asked else None
+
+
+_FROM_A_PLACE = re.compile(r"^\W*(?:from\s+(?P<a>[a-z][a-z ]{2,24}?)|(?P<b>[a-z][a-z ]{2,24}?)\s+(?:nundi|nunchi|nunci|se|side))\W*$", re.I)
+_COMES_TO = re.compile(r"^\W*(?:does|do|will|can)\s+(?:it|they|that|this|the\s+bus(?:es)?)\s+(?:also\s+)?(?:come|go|stop|reach|run|pass|cover)"
+                       r"(?:\s+(?:to|at|near|from|through|via|by|till|until|up\s+to))?\s+(?:the\s+)?(?P<c>[a-z][a-z ]{2,30}?)"
+                       r"(?:\s+(?:(?:railway|bus)\s+)?(?:station|stand|stop|junction))?(?:\s+(?:also|too))?\W*$", re.I)
+_BUS = re.compile(r"\b(?:bus(?:es)?|transport|shuttle)\b|బస్|बस", re.I)
+_AND_THERE = re.compile(r"^\W*(?:and|what\s+about|how\s+about|and\s+what\s+about|and\s+from)\s+(?P<from>from\s+)?(?P<town>[a-z]{4,20}(?:\s+[a-z]{4,20})?)\W*$", re.I)
+_ITS_TIME = re.compile(r"\W*(?:(?:and|so|ok|but)\s+)?(?:(?:what|which)\s+times?|when)\s+(?:does|do|will|is|are)\s+(?:it|they|that|this|the\s+bus(?:es)?)\b[^.?!]{0,40}"
+                       r"[?.! ]*|\W*(?:what\s+about\s+|and\s+)?(?:the\s+|its\s+)?(?:timings?|schedule|time)\W*", re.I)
+# The answer to "Which location would you be travelling from?": "Hanamkonda", "I'm from Karimnagar", "Warangal nunchi".
+_HOME_TOWN = re.compile(r"\W*(?:(?:i\s*['’]?\s*a?m|we\s+are|i\s+(?:live|stay)|i\s+(?:will|would)\s+(?:come|travel|be\s+travell?ing)|my\s+(?:place|town|location)\s+is|it['’]?s|"
+                        r"main|nenu|memu)\s+)?(?:(?:coming|travell?ing)\s+)?(?:from|in|at)?\s*(?P<town>[a-z][a-z ]{2,28}?)"
+                        r"(?:\s+(?:nundi|nunchi|nunci|se|side|lo|town|city|village))?(?:\s+(?:sir|madam|andi|please))?\W*", re.I)
+_NO_TOWN = re.compile(r"\b(?:yes|no|not|don['’]?t|okay?|thanks?|hostel|later|skip|fees?|what|when|how|why|which|where|who|is|are|can|do|does|tell|"
+                      r"about|courses?|placements?|admissions?|b\.?tech|mba|cse|ece)\b", re.I)
+
+
+_RIDE_TIME = re.compile(r"\b(?:what\s+time|timings?|how\s+(?:early|late)|when|schedule|eppudu|enni\s+gantal\w*|kitne\s+baje|kab)\b|"
+                        r"ఎన్ని\s*గంటల|ఎప్పుడు|कितने\s*बजे|\bकब\b|समय", re.I)
+_RIDE_MONEY = re.compile(r"\b(?:how\s+much|fares?|cost|price|charges?|kitna|kiraya|entha|enta)\b|किराया|कितना|ఎంత|ఛార్జ", re.I)
+_NOT_THE_RIDE = re.compile(r"\b(?:class(?:es)?|college\s+(?:start|open|clos)\w*|librar\w*|hostels?|mess|canteen|food|gym|exams?|office|admissions?|tuition|"
+                           r"courses?|scholar\w*|placements?|packages?|events?|fests?|seats?|joining\s+date|semester|far|distance|km|"
+                           r"college\s+fees?|b\.?\s?tech|total)\b", re.I)
+_EVERY_DAY = re.compile(r"\b(?:daily|every\s?day|each\s+day|up\s+and\s+down|commut\w*|day\s+scholar|roju|rojuu|roz)\b", re.I)
+
+
+# "Is there a swimming pool? And what does it cost?" after the bus is not about the bus: every word has to be one of these.
+_RIDE_WORDS = frozenset("""
+a about all also am an and any approx approximately are at be bus buses can catch charge charges college come comes coming cost costs could daily day do
+does each early estimate estimated evening every exact exactly fare fares fee fees first for from get go going home how i in is it its just know last
+late leave leaves left like long me month monthly morning much my need next of off ok okay on one or pay per pick picked pickup please pls point price
+reach reached ready return returns ride roughly say semester should so start starts stop stops take tell that the them then there they this time timing
+timings to travel travelling two up us usually wait way we what when will with would year yearly you your schedule campus afternoon night but
+enni entha enta gantala gantalaki gantalaku eppudu epudu vastundi vasthundi vastadi velthundi veltundi bayaluderutundi untundi undi avutundi avuthundi
+adi daniki dani nelaki nelaku roju rojuki udayam sayantram pagalu ela kattali charge ki ku lo mari inka cheppandi cheppu andi
+kitna kitne kitni baje kab kiraya hai hota hoga lagta lagega lagenge aati aata aayegi jati jaati jayegi ka ke ko se subah shaam sham mahine mahina saal har aur
+uska iska batao bataiye chahiye padega
+""".split())
+_NATIVE_RIDE = re.compile(r"ఎన్ని|గంటల\S*|ఎప్పుడు|సమయం|టైమ్\S*|ఎంత|ఛార్జ\S*|ఫీజు|ఖర్చు|వస్తుంది|వెళ్తుంది|బయలుదేర\S*|ఉంటుంది|అవుతుంది|ఉదయం|సాయంత్రం|రోజు\S*|నెలకు|దానికి|దాని|అది|బస్సు?\S*|"
+                          r"कितन\S*|बजे|कब|समय|टाइम\S*|किराया|शुल्क|फीस|खर्च|है|होगा|होता|लगेगा|लगता|आती|आएगी|जाती|जाएगी|सुबह|शाम|रोज|महीने|का|की|के|को|से|और|उसका|इसका|बस|में")
+
+
+def _only_the_ride(message: str) -> bool:
+    from . import standing
+    text = message or ""
+    if town := standing.town_in(text):
+        text = re.sub(rf"\b(?:{re.escape(town)}|hanumakonda)\b", " ", text, flags=re.I)
+    words = [w for w in re.split(r"[\s?.!,;:।'’\"()/-]+", text.casefold()) if w and not w.isdigit()]
+    return all(w in _RIDE_WORDS or w in ("s", "t", "re", "m", "ll", "am", "pm") or _NATIVE_RIDE.fullmatch(w) for w in words)
+
+
+def about_the_bus(message: str, history: list) -> str | None:
+    """"From Hanamkonda?" or "Does it come to Kazipet station?" while the bus is the subject asks for that bus, not for
+    the distance. "What time does it start?" in between changes nothing."""
+    from . import standing
+    last = next((h.get("text") or "" for h in reversed(history or []) if h.get("role") in ("model", "assistant")), "")
+    if standing.asked_for_town(last) and (town := _HOME_TOWN.fullmatch(" ".join((message or "").split()))) and not _NO_TOWN.search(message):
+        return f"Is there a bus from {(standing.town_in(message) or town['town']).strip().title()}?"
+    said_now, free = message or "", not _NOT_THE_RIDE.search(message or "") and not fees.find_program(message or "")
+    if free and _EVERY_DAY.search(said_now) and (home := standing.town_in(said_now)) and not _BUS.search(said_now):
+        return f"Is there a bus from {home}?"        # "How will I come daily from Hanamkonda?" is not about the distance
+    if free and _BUS.search(last) and not _BUS.search(said_now) and len(said_now.split()) <= 14 and _only_the_ride(said_now):
+        if _RIDE_TIME.search(said_now):
+            return "What are the bus timings?"
+        if _RIDE_MONEY.search(said_now):
+            return "How much is the bus fee?"
+    if _ITS_TIME.fullmatch(message or "") and any(_BUS.search(h.get("text") or "") for h in [
+            h for h in history or [] if h.get("role") == "user"][-2:]):
+        return "What are the bus timings?"
+    place = _FROM_A_PLACE.match(message or "") or _COMES_TO.match(message or "")
+    if not place and (also := _AND_THERE.match(message or "")) and (
+            standing.town_in(also["town"]) or also["from"] and not _NO_TOWN.search(also["town"]) and not _NOT_THE_RIDE.search(message)):
+        # "What about sports?" is no town, so without "from" it has to be a town on the routes
+        mine = [h.get("text") or "" for h in history or [] if h.get("role") == "user"]
+        if mine and _BUS.search(mine[-1]) and standing.from_town(mine[-1]):
+            return f"Is there a bus from {also['town'].strip().title()}?"
+    said = [h.get("text") or "" for h in history or [] if h.get("role") == "user"][-3:]
+    while said and not _BUS.search(said[-1]) and re.search(r"\b(?:it|that|they)\b", said[-1], re.I):
+        said.pop()
+    if not place or not said or not _BUS.search(said[-1]):
+        return None
+    town = next(v for v in place.groupdict().values() if v).strip()
+    return None if re.search(r"\b(?:campus|college|university|hostel|sru|gate|home|house|my|our|time|late|early|daily|every\s?day|here|there|\w+days?)\b", town, re.I) else (
+        f"Is there a bus from {town.title()}?")
 
 
 def exploring(message: str, state: dict) -> str | None:

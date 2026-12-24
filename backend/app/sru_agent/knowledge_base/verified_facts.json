@@ -1,7 +1,7 @@
 {
-  "version": "2027-28.10",
+  "version": "2027-28.11",
   "academic_year": "2027-28",
-  "last_updated": "2026-12-21T15:00:00Z",
+  "last_updated": "2026-12-24T06:00:00Z",
   "facts": [
     {
       "fact_id": "fact.rankings.the_2027_research",
@@ -813,14 +813,14 @@
       "fact_id": "fact.campus.sports",
       "category": "campus_life",
       "academic_year": "2027-28",
-      "statement": "The facilities include a wide range of indoor and outdoor sports such as Cricket, Football, Basketball, Volleyball, Tennis, Badminton, Kho-Kho, Kabaddi, Throwball, Table Tennis, Chess and Carrom. The sports area, with the indoor sports and the gym, is beside Block 3. The badminton court is beside the SRiX Block.",
-      "source": "SRU owner update, 22 Dec 2026 (sports list and Block 3); SRU handbook 01_campus_life_and_facilities.md",
+      "statement": "The facilities include a wide range of indoor and outdoor sports such as Cricket, Football, Basketball, Volleyball, Tennis, Badminton, Kho-Kho, Kabaddi, Throwball, Table Tennis, Chess and Carrom, and there is a running track. The sports area, with all of these, is beside Block 3. The gym is beside Block 1. The hostels have shuttle badminton courts in every block, and one gymnasium with fitness trainers is listed for them.",
+      "source": "SRU owner update, 22 Dec 2026 (sports list) and 23 Dec 2026 (gym beside Block 1, all other sports beside Block 3)",
       "verification_status": "verified",
       "valid_from": "2026-12-22",
       "valid_until": "2027-10-31",
-      "last_audited": "2026-12-22",
+      "last_audited": "2026-12-23",
       "metadata": {
-        "short": "SRU has indoor and outdoor sports, from cricket, football, badminton and kabaddi to table tennis, chess and carrom. The sports area is beside **Block 3**.",
+        "short": "SRU has indoor and outdoor sports, from cricket, football, badminton and kabaddi to table tennis, chess and carrom, beside **Block 3**. The gym is beside **Block 1**.",
         "aspect": "campus",
         "priority": 3,
         "tags": [
@@ -841,11 +841,13 @@
           "table tennis",
           "chess",
           "carrom",
+          "running",
           "block 3",
+          "block 1",
           "indoor sports",
           "outdoor sports"
         ],
-        "overview": "Students play cricket, football, badminton, kabaddi, table tennis and more. The sports area is beside Block 3.",
+        "overview": "Students play cricket, football, badminton, kabaddi, table tennis and more beside Block 3. The gym is beside Block 1.",
         "sports": [
           "Cricket",
           "Football",
@@ -876,7 +878,8 @@
           "Kabaddi",
           "Throwball"
         ],
-        "location": "beside Block 3"
+        "location": "beside Block 3",
+        "gym_location": "beside Block 1"
       }
     },
     {
@@ -1021,6 +1024,39 @@
       },
       "academic_year": "2027-28",
       "last_audited": "2026-11-23"
+    },
+    {
+      "fact_id": "fact.admissions.status",
+      "category": "admissions",
+      "academic_year": "2027-28",
+      "statement": "Admissions at SR University are currently open for the 2027-28 academic year, and students can start their application today. SR University has not announced a closing date for applications, so none may be given.",
+      "source": "SR University owner instruction of 24 December 2026, citing the university's admissions portal",
+      "verification_status": "verified",
+      "valid_from": "2026-12-24",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-12-24",
+      "metadata": {
+        "short": "**Admissions:** open now for 2027–28; no closing date announced",
+        "status": "open",
+        "closing_date": null,
+        "aspect": "admission_status",
+        "priority": 9,
+        "tags": [
+          "admissions open",
+          "admission open",
+          "admission status",
+          "application open",
+          "apply now",
+          "last date",
+          "deadline",
+          "closing date",
+          "when do admissions start",
+          "admission dates"
+        ],
+        "needs_admin_confirmation": [
+          "application closing date"
+        ]
+      }
     },
     {
       "fact_id": "fact.admissions.routes_and_entrance",
@@ -1178,14 +1214,14 @@
       "fact_id": "fact.campus.transport",
       "category": "campus_life",
       "academic_year": "2027-28",
-      "statement": "SR University runs buses Monday to Friday across Warangal, Hanamkonda and Kazipet and to Karimnagar, Husnabad, Jammikunta and Huzurabad. Buses leave their starting points at 7:30 AM; for the evening return the transport section gives 5:40 PM and the campus timings section gives 5:00 PM, so the transport office confirms the time. The university bus is optional and the fee will be confirmed at the time of admission based on the route. There is no refund for unused months if a student opts out mid-year, and day scholars board and get off only at designated points. Transport queries and complaints: transport@sru.edu.in.",
-      "source": "Campus life handbook (01: Transportation Services; College Bus Timings); Admissions guidance (transport fee confirmed at admission)",
+      "statement": "SR University runs buses Monday to Friday across Warangal, Hanamkonda and Kazipet and to Karimnagar, Husnabad, Jammikunta and Huzurabad. The bus is optional. The transport department confirms the bus schedule, the boarding point and the charges at the time of joining. There is no refund for unused months if a student opts out mid-year, and day scholars board and get off only at designated points. Transport queries and complaints: transport@sru.edu.in.",
+      "source": "Campus life handbook (01: Transportation Services); SR University owner instruction of 24 December 2026 (schedule and charges are confirmed at joining)",
       "verification_status": "verified",
       "valid_from": "2026-10-01",
       "valid_until": "2027-10-31",
       "last_audited": "2026-12-11",
       "metadata": {
-        "short": "**University bus:** Mon–Fri, tri-cities + Karimnagar, Husnabad, Jammikunta, Huzurabad; optional; fee confirmed at admission",
+        "short": "**University bus:** Mon–Fri, tri-cities + Karimnagar, Husnabad, Jammikunta, Huzurabad; optional; schedule and charges confirmed at joining",
         "tags": [
           "bus",
           "buses",
@@ -1208,11 +1244,10 @@
         "annual_charge": null,
         "route_wise_charges_published": false,
         "contact_email": "transport@sru.edu.in",
-        "conflict": "evening departure 5:40 PM (transport section) vs 5:00 PM (timings section)",
         "needs_admin_confirmation": [
           "route list and pickup points",
           "route-wise charges if any",
-          "evening departure time",
+          "bus schedule",
           "registration process"
         ]
       }

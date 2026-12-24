@@ -58,9 +58,18 @@
   .admin-clean-table td.col-name { justify-content: flex-start; text-align: left; font-size: 1rem; }
   .admin-clean-table td.col-name::before { display: none; }
   .admin-clean-table td > * { min-width: 0; overflow-wrap: anywhere; }
-  .admin-clean-table .status-select { min-height: 36px; }
+  .admin-clean-table .status-select { min-height: 40px; }
+  /* feedback: questions and answers read as text under their label, not squeezed into the right half */
+  .admin-clean-table.fb-table td:is(.fb-col-q, .fb-col-a, .fb-col-comment) { display: block; text-align: left; }
+  .admin-clean-table.fb-table td:is(.fb-col-q, .fb-col-a, .fb-col-comment)::before { display: block; margin-bottom: 2px; }
+  .admin-clean-table.fb-table td.fb-col-rating { flex-wrap: wrap; }
+  .admin-clean-table.fb-table .fb-actions { flex: 1 1 100%; margin-top: 4px; }
+  .admin-clean-table.fb-table .fb-actions button { flex: 1; }
+  .fb-more { min-height: 36px; }
+  .filter-chip, .sidebar-pagination .admin-btn-secondary, .sidebar-pagination .select-compact { min-height: 40px; }
+  .btn-link-action { min-height: 40px; }
   .lead-actions-flex { flex-wrap: wrap; justify-content: flex-end; }
-  .lead-actions-flex button { min-height: 36px; }
+  .lead-actions-flex button { min-height: 40px; }
   .admin-table-card { border: 0; background: transparent; box-shadow: none; }
   .admin-pagination-footer { flex-direction: column; gap: 8px; align-items: stretch; text-align: center; }
   .pagination-ctrls { justify-content: space-between; }

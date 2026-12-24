@@ -99,6 +99,15 @@ async def _client_disconnected(request: Request | None) -> bool:
         return False
 
 
+async def turns_saved(session_id: str, conv_id: str | None = None, wait: float = 3.0) -> None:
+    """Wait, briefly, for the turns of this chat that are still being saved. A turn is saved after the student has
+    the answer, so a page reopened in the same instant would otherwise be shown the chat without its last answer."""
+    end = time.monotonic() + wait
+    while time.monotonic() < end and any(
+            turns and (key == conv_id or turns[0][0] == session_id) for key, turns in list(_turn_queues.items())):
+        await asyncio.sleep(0.02)
+
+
 def _save_turn_later(session_id, conv_id, message, event, started_at, channel=None):
     key = conv_id or session_id
     queue = _turn_queues.setdefault(key, [])
@@ -332,9 +341,10 @@ async def agent_stream(req: AgentRequest, request: Request = None):
             from app.services import message_actions
             user_message_id, message_id = str(uuid.uuid4()), str(uuid.uuid4())
             user_metadata: dict = {"source": req.source}
-            if req.attribution and req.attribution.visit_id:
-                from app.services.crm_tracking import dimensions
-                if origin := dimensions(req.attribution):
+            if req.attribution:
+                from app.services import crm_tracking
+                sender = request.headers.get("origin") if request is not None else None
+                if origin := crm_tracking.origin(req.attribution, crm_tracking.host_of(sender)):
                     user_metadata["origin"] = origin
             reply_ctx = None
             edit_undo: dict | None = None   # what to put back if the edited answer is never completed
@@ -758,6 +768,7 @@ async def counsellor_connect_status(
 async def get_recovery_context(session_id: str = Depends(get_session_id)):
     """Retrieve structured recovery context for returning students."""
     from app.services import recovery_service
+    await turns_saved(session_id)
     return await recovery_service.get_recovery_context(session_id)
 
 

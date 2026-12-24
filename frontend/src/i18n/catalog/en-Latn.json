@@ -97,7 +97,7 @@
   "followup.retry": "We couldn’t confirm your request. Please try again using the form above.",
   "chat.form_dismissed": "No problem — feel free to keep asking about programmes, eligibility, placements, or campus life.",
   "contact.address": "How can I address you?",
-  "contact.saveName": "Save name",
+  "contact.nameFirst": "Your first name is enough to continue.",
   "contact.privacy": "Saving your number does not request a callback.",
   "contact.viewScholarship": "View My Scholarship",
   "contact.viewFees": "View Fee Details",

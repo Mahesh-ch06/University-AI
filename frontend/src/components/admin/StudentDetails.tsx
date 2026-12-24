@@ -1,9 +1,10 @@
 import { useEffect, useState, useCallback } from "react";
-import { crm } from "../../services/crm";
+import { crm, sentence, readable } from "../../services/crm";
 import type { ProspectiveLeadItem } from "../../services/api";
 import { Dialog } from "./DataControls";
-import { capturedFrom, requestLabel, consent } from "./leadSource";
+import { capturedFrom, requestLabel, consent, noContactLabel } from "./leadSource";
 import { formatAdminShortDateTime } from "./adminFormat";
+import { languageByCode } from "../../i18n";
 
 type Work = {
   owner: string;
@@ -60,7 +61,7 @@ export function StudentDetails({
       setReveal(await crm(adminKey, path + "/contact", {}));
       setError("");
     } catch (e) {
-      setError((e as Error).message);
+      setError(readable(e));
     }
   }
   const path = "students/" + lead.id;
@@ -87,7 +88,7 @@ export function StudentDetails({
     crm<Timeline>(adminKey, path, undefined, "GET", ctl.signal)
       .then(show)
       .catch((e) => {
-        if (!ctl.signal.aborted) setError(e.message);
+        if (!ctl.signal.aborted) setError(readable(e));
       });
     return () => ctl.abort();
   }, [adminKey, path, show]);
@@ -109,7 +110,7 @@ export function StudentDetails({
       setDirty(false);
       setNote("");
     } catch (e) {
-      setError((e as Error).message);
+      setError(readable(e));
     } finally {
       setSaving(false);
     }
@@ -128,6 +129,17 @@ export function StudentDetails({
   } catch {
     /* invalid until complete */
   }
+  const join = (...parts: (string | null | undefined | false)[]) => parts.filter(Boolean).join(" · ");
+  const placement = lead.metadata?.attribution?.placement;
+  const origin = {
+    stage: join("Stage: " + sentence(lead.status), placement ? "Placement: " + String(placement) : "Placement not saved"),
+    page: join(source.page ? "Page " + source.page.pathname : "Page not saved", source.via || "No referral recorded"),
+    student: join(
+      lead.home_state,
+      lead.hostel_interested && "Hostel interested",
+      lead.preferred_language && (languageByCode(lead.preferred_language)?.name || lead.preferred_language),
+    ),
+  };
   return (
     <Dialog title={lead.name || "Name not provided"} close={() => leave(close)}>
       <div className="crm-stack">
@@ -135,7 +147,7 @@ export function StudentDetails({
           <span>
             {lead.program_interest || "Programme not chosen"} · {requestLabel(lead)}
           </span>
-          <strong>{contact ? "Contact permitted" : "Do not contact"}</strong>
+          <strong>{contact ? "Contact permitted" : noContactLabel(lead)}</strong>
         </div>
         <div className="crm-flex">
           {contact && (
@@ -157,14 +169,11 @@ export function StudentDetails({
         </div>
         <div className="crm-origin">
           <p>
-            Stage · {lead.status.replaceAll("_", " ")} ·{" "}
-            {String(
-              lead.metadata?.attribution?.placement || lead.metadata?.attribution?.channel || "Unknown channel",
-            )}
+            {origin.stage}
           </p>
-          <b>{source.page?.hostname || "Unknown website"}</b>
+          <b>{source.page?.hostname || lead.website || "Website not saved"}</b>
           <p>
-            {source.page?.pathname || "Page unavailable"} · {source.via || "No referral recorded"}
+            {origin.page}
           </p>
           {source.landing && (
             <small>
@@ -172,10 +181,7 @@ export function StudentDetails({
               {source.landing.pathname}
             </small>
           )}
-          <p>
-            {lead.home_state} {lead.hostel_interested ? "· Hostel interested" : ""}{" "}
-            {lead.preferred_language ? "· " + lead.preferred_language : ""}
-          </p>
+          {origin.student && <p>{origin.student}</p>}
         </div>
         {data && (
           <>

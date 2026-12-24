@@ -36,7 +36,7 @@
       "kind": "yearly",
       "semester": 1,
       "optional": true,
-      "note": "Optional; amount will be confirmed at admission based on your route."
+      "note": "Optional; the transport department confirms the amount at the time of joining."
     },
     "hostel_registration_fee": {
       "label": "Hostel registration fee",

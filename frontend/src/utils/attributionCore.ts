@@ -70,12 +70,15 @@ function sameSite(link: string | undefined, origin: string): boolean {
   }
 }
 
-/** What this page load tells us (pure, for tests): the current page, its referrer and campaign tags. */
-export function readAttribution(loc: { href: string; origin: string; search: string }, documentReferrer: string)
-  : LeadAttribution {
+/** What this page load tells us (pure, for tests): the current page, its referrer and campaign tags.
+ * `around`: the site that holds the chat in an iframe, as the browser reports it (undefined when the chat is not in an
+ * iframe). Used only when the widget script did not pass its page (an older copy of widget.js on a website). */
+export function readAttribution(loc: { href: string; origin: string; search: string }, documentReferrer: string,
+  around?: string): LeadAttribution {
   const params = new URLSearchParams(loc.search);
   const widget = params.get("mode") === "widget" || ["/widget", "/widget/"].includes(new URL(loc.href).pathname);
-  const page = widget ? cleanLink(params.get("host_page")) : cleanLink(loc.href);
+  const page = (widget && (cleanLink(params.get("host_page")) || cleanLink(around))) ||
+    (widget && around !== undefined ? undefined : cleanLink(loc.href));
   let ref = widget ? cleanLink(params.get("host_ref")) : cleanLink(documentReferrer);
   // a referrer on the same site is navigation, not where the student came from
   if (ref && page && sameSite(ref, new URL(page).origin)) ref = undefined;

@@ -1,7 +1,7 @@
 {
   "name": "frontend",
   "private": true,
-  "version": "4.21.0-beta.1",
+  "version": "4.22.0-beta.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -15,7 +15,7 @@
     "test:revoked": "node scripts/test-revoked-session.mjs",
     "test:voice": "node scripts/test-voice.mjs",
     "test:surface": "node scripts/test-widget-surface.mjs",
-    "test": "npm run test:calc && npm run test:effects && npm run test:widget && npm run test:stream && npm run test:revoked && npm run test:voice && npm run test:surface && node scripts/test-applicants.mjs && node scripts/test-audit-fixes.mjs && node scripts/test-lead-attribution.mjs && node scripts/test-phone.mjs && node scripts/test-testing-address.mjs",
+    "test": "npm run test:calc && npm run test:effects && npm run test:widget && npm run test:stream && npm run test:revoked && npm run test:voice && npm run test:surface && node scripts/test-applicants.mjs && node scripts/test-audit-fixes.mjs && node scripts/test-lead-attribution.mjs && node scripts/test-phone.mjs && node scripts/test-testing-address.mjs && node scripts/test-console-address.mjs",
     "test:e2e": "playwright test",
     "test:release": "playwright test -c playwright.release.config.ts"
   },

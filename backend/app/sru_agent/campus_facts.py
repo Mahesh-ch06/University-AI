@@ -1,7 +1,8 @@
 """Sports and food facts for the fixed campus replies, read from the verified facts store.
 
-The sports list, the sports area beside Block 3, the canteen menu and the midnight delivery for hostel students come
-from knowledge_base/verified_facts.json (fact.campus.sports, fact.campus.food; SRU update of 22 Dec 2026). The fixed
+The sports list, the sports area beside Block 3, the gym beside Block 1, the canteen menu and the midnight delivery for
+hostel students come from knowledge_base/verified_facts.json (fact.campus.sports, fact.campus.food; SRU updates of 22
+and 23 Dec 2026). The fixed
 replies in campus_life, study_guidance, focused_answers and responses read them here, so a correction is made once,
 in data. Each function returns "" or [] when the fact is missing or expired, and callers then leave the detail out.
 """
@@ -40,18 +41,25 @@ def outdoor() -> list[str]:
 
 
 def location() -> str:
-    """Where the sports area (indoor sports and the gym) is, e.g. "beside Block 3"; "" if not verified."""
+    """Where the sports area (every sport, but not the gym) is, e.g. "beside Block 3"; "" if not verified."""
     return str(_metadata(SPORTS).get("location") or "")
 
 
+def gym_location() -> str:
+    """Where the gym is: it is not in the sports area. E.g. "beside Block 1"; "" if not verified."""
+    return str(_metadata(SPORTS).get("gym_location") or "")
+
+
 def sports_sentence() -> str:
-    """The SRU sentence on the sports facilities, then where the sports area is."""
+    """The SRU sentence on the sports facilities, then where the sports area and the gym are."""
     names = sports()
     if not names:
         return ""
     text = "The facilities include a wide range of indoor and outdoor sports such as " + listed(names) + "."
     if where := location():
         text += f" The sports area is **{where}**."
+    if gym := gym_location():
+        text += f" The gym is **{gym}**."
     return text
 
 
