@@ -22,7 +22,12 @@ class Email(Strict):
 
 class Login(Email):
     password: SecretStr = Field(min_length=1, max_length=128)
-    code: str = Field(pattern=r"^[0-9]{6}$", repr=False)
+    # Empty only on a browser that is still remembered.
+    code: str = Field(default="", pattern=r"^([0-9]{6})?$", repr=False)
+    browser: str = Field(
+        default="", pattern=r"^(crmb_[a-zA-Z0-9_-]{43})?$", repr=False
+    )
+    remember: bool = False
 
 
 class Ticket(Strict):
@@ -74,8 +79,14 @@ class AssignedNote(Strict):
     note: str = Field(min_length=1, max_length=1200)
 
 
+class SignInMode(BaseModel):
+    email: bool
+    remember_days: int
+
+
 class SessionInfo(BaseModel):
     token: str = Field(repr=False)
+    browser: str | None = Field(default=None, repr=False)
     expires: str
     actor: str
     role: str

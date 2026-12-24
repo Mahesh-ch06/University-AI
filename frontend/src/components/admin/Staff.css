@@ -69,6 +69,26 @@
   outline: 2px solid #2d73ca;
   outline-offset: 2px;
 }
+.staff-form .staff-check {
+  grid-template-columns: 20px 1fr;
+  gap: 10px;
+  align-items: start;
+  padding: 6px 0;
+  cursor: pointer;
+}
+.staff-form .staff-check input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  accent-color: #1364ae;
+}
+.staff-check small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: #526781;
+}
 .staff-form .al-submit {
   margin: 0;
   min-height: 46px;

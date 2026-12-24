@@ -44,12 +44,14 @@ import "./AdminPage.css";
 import "./AdminChats.css";
 import { Admissions, Dates, type Navigate } from "../components/admin/Admissions";
 import { DataControls, ExportDialog } from "../components/admin/DataControls";
-import { crm, isoDay, period, readable, sentence, type Span, type Permissions } from "../services/crm";
+import { crm, signedOut, isoDay, period, readable, sentence, type Span, type Permissions } from "../services/crm";
 import { SitePicker } from "../components/admin/SitePicker";
 import { formatAdminDate, formatAdminShortDateTime, formatAdminTime, plainDay, plainPreview } from "../components/admin/adminFormat";
 import { LANGUAGES, languageByCode } from "../i18n";
 import "../components/admin/Admissions.css";
 import { safeSession } from "../utils/safeStorage";
+import { forgetBrowser } from "../utils/staffBrowser";
+import { endStaffSession, keepStaffSession, resumeStaffSession, touchStaffSession } from "../utils/staffSession";
 import { isCrmHost } from "../utils/consoleAddress";
 
 interface Props {
@@ -167,16 +169,32 @@ function allowed(tab:string,access:Permissions){
   if(tab==="access"||tab==="cleanup")return access.role==="Super Admin";
   return !!access.permissions?.includes(required[tab])
 }
+// A copied link names a tab and a chat, and so does a refreshed page. The tab opens when the role allows it.
+const LINKED=["overview","assigned","leads","chats","follow-ups","documents","agent","feedback","security"] as const;
+const EVERY_TAB=[...LINKED,"sources","media","cleanup","access"] as const;
+function firstTab(access:Permissions,known:readonly (typeof EVERY_TAB)[number][]=LINKED){
+  const asked=new URLSearchParams(location.search).get("tab");
+  return known.find(tab=>tab===asked&&allowed(tab,access))||LINKED.find(tab=>allowed(tab,access))||"security";
+}
+function firstChat(tab:string){
+  const link=new URLSearchParams(location.search);
+  return tab==="chats"&&link.get("tab")==="chats"?link.get("cid")||"":"";
+}
 export default function AdminPage({ onBackToChat }: Props) {
+  // A refreshed page goes on with the same sign-in. A link from a staff email always starts at its own form.
+  const [resumed]=useState(()=>{
+    if(!location.hash.includes("?ticket="))return resumeStaffSession();
+    endStaffSession();return null;
+  });
   const [adminKey, setAdminKey] = useState<string>(
-    () => location.hash.includes("?ticket=")?"":safeSession.getItem("university_ai_admin_key") || ""
+    () => location.hash.includes("?ticket=")?"":resumed?.token || safeSession.getItem("university_ai_admin_key") || ""
   );
-  const [activeTab, setActiveTab] = useState<"leads" | "follow-ups" | "chats" | "overview" | "documents" | "feedback" | "agent" | "media" | "sources" | "cleanup" | "security" | "assigned" | "access">("overview");
-  const linkedChat=useRef("");
+  const [activeTab, setActiveTab] = useState<"leads" | "follow-ups" | "chats" | "overview" | "documents" | "feedback" | "agent" | "media" | "sources" | "cleanup" | "security" | "assigned" | "access">(()=>resumed?firstTab(resumed.identity,EVERY_TAB):"overview");
+  const linkedChat=useRef(resumed?firstChat(activeTab):"");
   const [chatRange,setChatRange]=useState<Span>(()=>period());
   const [target,setTarget]=useState("");
   const [exporting,setExporting]=useState<"students"|"chats"|null>(null);
-  const [permissions,setPermissions]=useState<Permissions>({actor:"Staff",private:false,cleanup:false});
+  const [permissions,setPermissions]=useState<Permissions>(resumed?.identity||{actor:"Staff",private:false,cleanup:false});
   const [more,setMore]=useState(false);
   const [todayQueue,setTodayQueue]=useState(false);
   const chatSequence=useRef(0);
@@ -366,8 +384,8 @@ export default function AdminPage({ onBackToChat }: Props) {
     if (adminKey) {
       // Cancel the initial fetch on a quick sign-out or a Strict Mode remount.
       const timer = window.setTimeout(() => {
-        crm<Permissions>(adminKey,"permissions").then(value=>setPermissions(p=>({...value,expires:p.expires}))).catch(()=>{
-          if(adminKey.startsWith("crm1_")){setAdminKey("");setError("Session expired. Please sign in again.")}
+        crm<Permissions>(adminKey,"permissions").then(value=>setPermissions(p=>({...value,expires:p.expires}))).catch(e=>{
+          if(adminKey.startsWith("crm1_")){if(signedOut(e)){endStaffSession();setAdminKey("");setError("Session expired. Please sign in again.")}}
           else if(!adminKey.startsWith("crm1_"))void fetch(API_BASE+"/api/v1/crm-auth/mode").then(r=>r.json()).then(v=>{if(v.email){safeSession.removeItem("university_ai_admin_key");setAdminKey("");location.reload()}}).catch(()=>undefined)
         });
         if(adminKey.startsWith("crm1_")){
@@ -476,6 +494,8 @@ export default function AdminPage({ onBackToChat }: Props) {
 
   const handleLogout = (all=false) => {
     if(adminKey.startsWith("crm1_")) void crm(adminKey,"session/logout?everywhere="+all,{}).catch(()=>setError("Server sign-out could not be confirmed. This tab is signed out."));
+    if(all)forgetBrowser();
+    endStaffSession();
     safeSession.removeItem("university_ai_admin_key");
     safeSession.removeItem("sru_admission_view");
     safeSession.removeItem("sru_admin_followup_filters");
@@ -495,12 +515,14 @@ export default function AdminPage({ onBackToChat }: Props) {
   useEffect(()=>{
     if(!adminKey.startsWith("crm1_"))return;
     let active=true;
-    const check=()=>{if(!document.hidden)void crm<Permissions>(adminKey,"permissions").catch(()=>{
-      if(active){setAdminKey("");setError("Session unavailable. Sign in again.");location.reload()}
+    // Only the server's refusal ends the session. A lost connection is tried again at the next check.
+    const check=()=>{touchStaffSession();if(!document.hidden)void crm<Permissions>(adminKey,"permissions").catch(e=>{
+      if(active&&signedOut(e)){endStaffSession();setAdminKey("");setError("Session unavailable. Sign in again.");location.reload()}
     })};
-    const timer=window.setInterval(check,30000);
+    const timer=window.setInterval(check,30000),leave=()=>touchStaffSession();
     document.addEventListener("visibilitychange",check);
-    return ()=>{active=false;window.clearInterval(timer);document.removeEventListener("visibilitychange",check)}
+    window.addEventListener("pagehide",leave);
+    return ()=>{active=false;window.clearInterval(timer);document.removeEventListener("visibilitychange",check);window.removeEventListener("pagehide",leave)}
   },[adminKey])
   const handleUpload = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -706,11 +728,10 @@ export default function AdminPage({ onBackToChat }: Props) {
           if(identity){
             safeSession.removeItem("university_ai_admin_key");
             setPermissions(identity);
-            // A copied link names a tab and a chat. It opens them when the role allows it.
-            const link=new URLSearchParams(location.search),tabs=["overview","assigned","leads","chats","follow-ups","documents","agent","feedback","security"] as const;
-            const start=tabs.find(tab=>tab===link.get("tab")&&allowed(tab,identity))||tabs.find(tab=>allowed(tab,identity));
-            linkedChat.current=start==="chats"&&link.get("tab")==="chats"?link.get("cid")||"":"";
-            setActiveTab(start||"security")
+            keepStaffSession(key,identity);
+            const start=firstTab(identity);
+            linkedChat.current=firstChat(start);
+            setActiveTab(start)
           }else safeSession.setItem("university_ai_admin_key", key);
           setError(null);
           setAdminKey(key);

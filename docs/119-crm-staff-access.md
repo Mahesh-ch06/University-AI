@@ -6,10 +6,10 @@ Use email for sign-in. The staff handle is an internal identifier for assignment
 
 1. Back up PostgreSQL and verify recovery. Run `SELECT version_num FROM public.alembic_version;` in the intended Supabase project.
 2. From `q7r8s9t0u123`, run [crm_staff_access.sql](../supabase/crm_staff_access.sql) as one query in Supabase SQL Editor to reach `r8s9t0u1v234`.
-3. From `r8s9t0u1v234`, run [crm_email_library.sql](../supabase/crm_email_library.sql) as one query to reach `s9t0u1v2w345`. Expect `history_rls = true`. Skip any step already installed. Alternatively use `alembic upgrade s9t0u1v2w345` from the backend instead of SQL. For an unrelated revision, reconcile migration history first. Reserve full_schema.sql for a new database.
+3. From `r8s9t0u1v234`, run [crm_email_library.sql](../supabase/crm_email_library.sql) as one query to reach `s9t0u1v2w345`. Expect `history_rls = true`. Skip any step already installed. From there, run [crm_remembered_browsers.sql](../supabase/crm_remembered_browsers.sql) as one query to reach `t0u1v2w3x456`. Expect `browsers_rls = true`. Alternatively use `alembic upgrade head` from the backend instead of SQL. With `RUN_MIGRATIONS_ON_START=true` the backend does this by itself when it starts. For an unrelated revision, reconcile migration history first. Reserve full_schema.sql for a new database.
 4. Expect five built-in roles and zero primary owners on an unused installation. One pending primary owner is created on the first matching setup request. Do not insert credentials or identities manually.
 
-The migration creates `crm_users`, `crm_roles`, `crm_sessions`, `crm_invitations`, `crm_security_events` `crm_access_limits` and `crm_mail_versions`. It enables row-level security and revokes browser-role access. Use the backend database role. The optional `crm_work.assignee_id` references a staff UUID. Old text labels grant no access. Reassign older leads explicitly. No student or training records are deleted. The primary owner has a unique index and must keep the Super Admin role.
+The migration creates `crm_users`, `crm_roles`, `crm_sessions`, `crm_invitations`, `crm_security_events`, `crm_access_limits`, `crm_mail_versions` and `crm_browsers`. It enables row-level security and revokes browser-role access. Use the backend database role. The optional `crm_work.assignee_id` references a staff UUID. Old text labels grant no access. Reassign older leads explicitly. No student or training records are deleted. The primary owner has a unique index and must keep the Super Admin role.
 
 ## Resend
 
@@ -42,7 +42,7 @@ Enable the email provider in Supabase Auth. If the Auth project is dedicated to 
 
 ## First sign-in and verification
 
-1. Save and deploy. Check `GET /api/v1/crm-auth/mode` over HTTPS returns `{"email":true}`. Confirm the shared key is rejected. Remove obsolete shared secrets and the legacy staff registry once cutover is confirmed. Protect against rolling back to a build with legacy keys enabled.
+1. Save and deploy. Check `GET /api/v1/crm-auth/mode` over HTTPS returns `"email":true`. Confirm the shared key is rejected. Remove obsolete shared secrets and the legacy staff registry once cutover is confirmed. Protect against rolling back to a build with legacy keys enabled.
 2. Open the staff page directly in a new tab. Select **First sign-in** and enter the configured owner email. The response is deliberately the same for unknown addresses. Verify the message in Resend and the inbox. Follow the most recent link on the expected domain, set a unique password of at least 12 characters and at most 72 UTF-8 bytes, enroll the manual setup key in a trusted TOTP app and enter its six digits. Store an encrypted recovery copy of the setup key. Avoid shared devices.
 3. Wait for the next 30-second authenticator code and sign in. A code is accepted once across setup, sign-in, staff changes and permanent cleanup. Keep clocks synchronized. Verify one primary owner under **Staff access**. Changing the owner environment value later cannot create another owner or transfer control.
 4. After the initial owner is verified, invite a trusted second Super Admin if needed. Test an assigned-only account with synthetic records. Verify it sees only assigned students, lacks staff controls and loses access after suspension. Test password reset and sign-out on all devices. Check that student chat still works.
@@ -59,7 +59,21 @@ Enable the email provider in Supabase Auth. If the Auth project is dedicated to 
 | Analyst | Aggregate reports and their CSV downloads. |
 | Custom | Select modules. Assigned-only access is exclusive. Masked student or chat exports require the relevant module. Staff administration, private exports and deletion remain reserved. |
 
-Treat student, chats, follow-up, knowledge and settings permissions as sensitive. Team names are labels. They do not restrict row access. Sign-in history is available under **My security**. Privilege changes invalidate sessions. Sessions last at most four hours and a reload requires a new sign-in. Browser storage does not persist staff tokens.
+Treat student, chats, follow-up, knowledge and settings permissions as sensitive. Team names are labels. They do not restrict row access. Sign-in history is available under **My security**. Privilege changes invalidate sessions.
+
+## Staying signed in
+
+| What | How long | Where it is kept |
+| --- | --- | --- |
+| Session | Four hours at most. A page refresh keeps it. A tab that was away for more than ten minutes, or was closed, asks for the sign-in again. | `sessionStorage` of that tab (`sru_staff_session`), and a SHA-256 digest in `crm_sessions` |
+| Remembered browser | Three days from the last authenticator code (`staff_access.REMEMBER`). Later sign-ins do not extend it. | `localStorage` (`sru_staff_browser`), and a SHA-256 digest in `crm_browsers` |
+
+- The sign-in page offers **Don't ask for a code on this browser for 3 days**, ticked at first. Untick it on a shared computer. While the browser is remembered, the email and password are enough. The password is always asked and is never stored.
+- The remembered browser belongs to one account. It is refused for any other account and for a wrong password, under the same limit on attempts.
+- These forget the remembered browsers of an account: **Sign out everywhere**, a new password, a suspension, a role change and revoked access. A normal sign-out keeps them. Editing the permissions of a custom role ends its sessions only.
+- Staff changes, email template publishing and permanent cleanup always need a fresh code.
+- Only a refusal by the server ends an open session. A lost connection or a restarting server does not send staff to the sign-in page.
+- Both tokens can be read by a script that runs on the page. The content security policy and the escaping of all student text protect them. Nothing from another website may be added to the staff page.
 
 ## API
 
@@ -67,11 +81,11 @@ All paths are relative to `/api/v1`. Staff sessions are opaque tokens in `X-Admi
 
 | Method and path | Purpose |
 | --- | --- |
-| GET `/crm-auth/mode` | Select email or legacy sign-in. |
+| GET `/crm-auth/mode` | Select email or legacy sign-in. `remember_days` is how long a browser is remembered. |
 | POST `/crm-auth/request` | Request first setup or a reset by email. Rate limited, generic 202. |
 | POST `/crm-auth/link` | Validate a ticket without consuming it. Enrollment returns a temporary authenticator setup key. |
 | POST `/crm-auth/activate` | Consume ticket with password and fresh TOTP. Revoke sessions. |
-| POST `/crm-auth/login` | Email, password and TOTP to a short-lived CRM session. |
+| POST `/crm-auth/login` | Email, password and TOTP (`code`) to a short-lived CRM session. With `remember` the answer holds a `browser` token, which later replaces `code`. 428 means that a code is needed, 401 that the details are wrong. |
 | GET `/admin/crm/permissions`, `/admin/crm/session/log` | Current permissions and personal security events. |
 | POST `/admin/crm/session/logout` | Revoke this session or use `?everywhere=true`. |
 | GET or POST `/admin/crm/access` | Super Admin panel or MFA-protected action. Actions are invite, resend, reset, edit, suspend, restore, revoke, role, transfer, details, notice and test. |

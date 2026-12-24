@@ -22,6 +22,7 @@ from app.schemas.staff import (
     MailPublish,
     MailRevision,
     SessionInfo,
+    SignInMode,
     StaffChange,
     Ticket,
 )
@@ -43,8 +44,10 @@ Staff = Annotated[access.Principal, Depends(require_staff)]
 
 
 @router.get("/crm-auth/mode")
-async def mode() -> dict[str, bool]:
-    return {"email": settings.CRM_EMAIL_AUTH}
+async def mode() -> SignInMode:
+    return SignInMode(
+        email=settings.CRM_EMAIL_AUTH, remember_days=access.REMEMBER.days
+    )
 
 
 @router.post("/crm-auth/login")

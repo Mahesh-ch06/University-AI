@@ -66,6 +66,7 @@ async def directory(db):
 async def revoke(db, uid):
     await access.expire(db, uid)
     await db.execute(text("DELETE FROM crm_sessions WHERE user_id=:id"), {"id": uid})
+    await access.forget_browsers(db, uid)
 
 
 async def authorize(db, who, code, ip):

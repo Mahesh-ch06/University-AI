@@ -65,6 +65,11 @@ test("a copied chat link opens that chat after the email sign-in", async ({ page
   await signInByEmail(page);
   await expect(page.getByRole("heading", { name: "Student chats", level: 1 })).toBeVisible();
   await expect.poll(() => asked.length).toBeGreaterThan(0);
+  // A refresh opens the same chat again, without a second sign-in.
+  asked.length = 0;
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Student chats", level: 1 })).toBeVisible();
+  await expect.poll(() => asked.length).toBeGreaterThan(0);
   // The student chat opens beside the console, which stays signed in.
   const opened = page.context().waitForEvent("page");
   await page.getByRole("button", { name: "Open student chat" }).click();

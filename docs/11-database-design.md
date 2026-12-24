@@ -6,6 +6,8 @@ See the [CRM tables, migration order and retention rules](118-admissions-crm.md#
 
 The [email library](120-resend-email-library.md) stores Super Admin copy changes in `crm_mail_versions` at revision `s9t0u1v2w345`. Each row is keyed by template and revision and records the editor and timestamp. The backend reads the latest changes over the code defaults.
 
+`crm_browsers` (revision `t0u1v2w3x456`) holds the staff browsers that gave an authenticator code in the last three days: a SHA-256 digest of a random token, the staff account and the two dates. See [staying signed in](119-crm-staff-access.md#staying-signed-in).
+
 ## Core tables
 
 ### users
