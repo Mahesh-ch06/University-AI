@@ -34,8 +34,8 @@ Astra School of Business; School of Agriculture; School of Computer Science & Ar
 - **NIRF 2025:** 91st in the Engineering category (in the top 100 every year since 2021); 101-150 band in the University category.
 - **NBA:** Tier-I accreditation for B.Tech CSE, ECE, EEE, ME and CE (programme accreditation).
 - **ICAR:** first private university in Telangana and Andhra Pradesh with ICAR accreditation (School of Agriculture).
-- **Times Higher Education World University Rankings 2027:** 801-1000 band; 7th among private universities in India.
-- **QS World University Rankings: Asia 2027:** 701-710 band; 19th among private universities in India.
+- **Times Higher Education World University Rankings 2027:** global ranking: 801–1000 band worldwide. National category ranking: 7th among State Private Universities in India, as reported by SR University.
+- **QS World University Rankings: Asia 2027:** Asia ranking: 701–710 band in Asia. National category ranking: 19th among State Private Universities in India, as reported by SR University.
 
 ## 5. How to apply (from sru.edu.in/admission)
 

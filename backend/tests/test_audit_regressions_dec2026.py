@@ -209,8 +209,8 @@ def test_placement_eligibility_followup_chips_resolve_grounded(chip):
 
 def test_why_choose_sru_includes_research_quality_ranking():
     from app.sru_agent import agent
-    assert "6th in Research Quality" in agent._WHY_CHOOSE_SRU_TEXT
-    assert "NIRF 91st in Engineering" in agent._WHY_CHOOSE_SRU_TEXT
+    assert "**THE Research Quality:** 6th in India" in agent._WHY_CHOOSE_SRU_TEXT
+    assert "Engineering category: 91st in India" in agent._WHY_CHOOSE_SRU_TEXT
 
 
 @pytest.mark.parametrize("msg", [

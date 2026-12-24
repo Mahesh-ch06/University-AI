@@ -20,9 +20,10 @@
     * **NIRF 2025**: Holds the **91st rank in NIRF for the Engineering category** (improved from 98th to 91st, consistently securing top 100 ranks every year since 2021); ranked in the **101–150 band in the University category**.
     * **NBA**: **Tier-I accreditation** from the National Board of Accreditation (NBA) for **B.Tech CSE, ECE, EEE, ME and CE** (a programme accreditation, not a university tier).
     * **ICAR**: School of Agriculture received **ICAR accreditation** (first private university in Telugu States).
-    * **QS Asia University Rankings 2027**: Debuts in the **701–710 Rank Band globally in Asia** and ranked **19th among Private Universities in India**.
-    * **THE World University Rankings 2027**: Placed in the **801–1000 band globally**, ranked **7th in India** among private universities, and **6th in India in Research Quality**.
-    * **UI GreenMetric World University Rankings 2026**: Ranked **16th among Indian institutions** and **540th globally**.
+    * **QS World University Rankings: Asia 2027** (first appearance). Asia ranking: 701–710 band in Asia. National category ranking: 19th among State Private Universities in India, as reported by SR University.
+    * **THE World University Rankings 2027**. Global ranking: 801–1000 band worldwide. National category ranking: 7th among State Private Universities in India, as reported by SR University.
+    * **THE Research Quality**: 6th in India, as reported by SR University.
+    * **UI GreenMetric World University Rankings 2026**. Global ranking: 540th worldwide. National ranking: 16th among Indian institutions.
     * **ARIIA 2020**: Ranked **1st among private institutions in India**.
     * **Distinction (as SR University describes itself)**: India’s youngest and only private university in Telangana to achieve national and global ranks.
   - **Research & Innovation Powerhouse**:
@@ -169,9 +170,9 @@
     - **14.53 LPA** @ Flipkart (Sindhu Domakuntla, ECE 2027)
   - **Top Recruiters Cutoff**: Minimum **CGPA of 7.5 or above** with **zero active backlogs** at the time of recruitment drive.
   - **Authoritative Accreditations & Global Rankings**:
-    - **THE (Times Higher Education) World University Rankings**: **7th Rank Among Private Universities in India** (801–1000 Band), **1st in Telangana**.
-    - **QS World University Rankings Asia**: **19th Rank Among Private Universities in India** (701–710 Band).
-    - **NIRF (National Institutional Ranking Framework)**: **91st Rank** in Engineering Category (101–150 University Category).
+    - **Times Higher Education (THE) World University Rankings 2027**. Global ranking: 801–1000 band worldwide. National category ranking: 7th among State Private Universities in India, as reported by SR University.
+    - **QS World University Rankings: Asia 2027**. Asia ranking: 701–710 band in Asia. National category ranking: 19th among State Private Universities in India, as reported by SR University.
+    - **NIRF (National Institutional Ranking Framework) 2025**, institutions in India only. National ranking, Engineering category: 91st. National ranking, University category: 101–150 band.
     - **ICAR Accreditation**: **1st Private University** to achieve ICAR accreditation in Telangana & Andhra Pradesh.
     - **NBA Tier-I accredited** B.Tech CSE, ECE, EEE, ME and CE (programme accreditation). The current NAAC grade is not confirmed in these sources.
   - **Placement Department**: Centre for Student Services and Placements (CSSP).
@@ -249,8 +250,9 @@
 
 - **[FACT-ID: RNK-001] [STATUS: VERIFIED] [SOURCE: 10_admissions_presentation_oct2026.md]**
   - **NIRF Engineering**: Rank **98** (2023), **98** (2024), **91** (2025); Top 100 for four years in a row.
-  - **THE World University Rankings 2026**: **801–1000** global band; **7th** among private universities in India; Asia rank band **351–400**.
-  - **THE Sustainability Impact Ratings 2026**: **24th** in India; global band **401–600**.
+  - **THE World University Rankings 2026**. Global ranking: **801–1000** band worldwide. National category ranking: 7th among private universities in India, as stated in the presentation.
+  - **THE Asia University Rankings 2026**. Asia ranking: **351–400** band in Asia.
+  - **THE Sustainability Impact Ratings 2026**. Global ranking: **401–600** band worldwide. National ranking: **24th** in India.
   - **UI GreenMetric 2025**: **23rd** in India.
 - **[FACT-ID: ACC-001] [STATUS: VERIFIED] [SOURCE: 10_admissions_presentation_oct2026.md]**
   - **ICAR Accreditation**: School of Agriculture and B.Sc. (Hons.) Agriculture; first private university in Telangana and Andhra Pradesh to achieve it.

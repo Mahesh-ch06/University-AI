@@ -386,7 +386,8 @@ def test_actions_runs_the_extended_review_only_as_a_separate_manual_suite():
     workflow = yaml.load((ROOT / ".github/workflows/live-eval.yml").read_text(), Loader=yaml.BaseLoader)
     choice = workflow["on"]["workflow_dispatch"]["inputs"]["subset"]
     assert choice["default"] == "pr" and choice["options"] == [
-        "pr", "all", "extended", "students-1", "students-2", "students-3", "students-4", "students-again", "students-owner", "handbook-index"]
+        "pr", "all", "extended", "students-1", "students-2", "students-3", "students-4", "students-again", "students-owner", "students-ranking",
+        "handbook-index"]
     jobs = workflow["jobs"]
     golden, extended = jobs["live-eval"], jobs["extended"]
     assert golden["name"] == "Live model eval (golden subset)"

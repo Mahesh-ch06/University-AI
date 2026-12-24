@@ -6,8 +6,8 @@
 ## 1. Why SR University: rankings and recognition
 
 - NIRF 2025: 91st in the Engineering category (up from 98th); 101-150 band in the University category. [2027-28 admissions fee card (rankings section); sru.edu.in]
-- THE World University Rankings 2027: 801-1000 band worldwide; 7th among private universities in India. [2027-28 admissions fee card (rankings section)]
-- QS World University Rankings: Asia 2027: 701-710 band; 19th among private universities in India. [2027-28 admissions fee card (rankings section); sru.edu.in news]
+- THE World University Rankings 2027. Global ranking: 801–1000 band worldwide. National category ranking: 7th among State Private Universities in India, as reported by SR University. [THE profile page for the band; 2027-28 admissions fee card (rankings section)]
+- QS World University Rankings: Asia 2027. Asia ranking: 701–710 band in Asia. National category ranking: 19th among State Private Universities in India, as reported by SR University. [2027-28 admissions fee card (rankings section); sru.edu.in news]
 - ICAR: the first private university in Telangana and Andhra Pradesh to achieve ICAR accreditation (School of Agriculture). [2027-28 admissions fee card (rankings section)]
 - These ranks place SR University among the top-ranked private universities of Telangana and Andhra Pradesh. When saying so, always give the rank behind it.
 - UGC recognised under Section 2(f); established under the Telangana State Private Universities Act. [sru.edu.in]

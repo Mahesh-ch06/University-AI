@@ -1,0 +1,198 @@
+"""A national place is never shown where it reads like a world rank (docs/121).
+
+24 Dec 2026: "World University Rankings 2027: 7th among private universities in India; 801-1000 band" was read as 7th in
+the world. Every answer about a ranking now gives the global (or Asia) result and the national one on separate lines,
+with the exact category and, where only SR University reports it, "as reported by SR University"."""
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+from app.services import card_service
+from app.sru_agent import agent, fact_service, focused_answers, next_question, policy_engine, prompt, rankings, responses, wording
+from tests.journeys import Chat, public_chat  # noqa: F401
+
+BACKEND = Path(__file__).resolve().parents[1]
+GLOBAL = "- **Global ranking:** 801–1000 band worldwide."
+NATIONAL = "- **National category ranking:** 7th among state private universities in India, as reported by SR University."
+OWNER_FORMAT = (f"According to the **Times Higher Education (THE) World University Rankings 2027**:\n\n{GLOBAL}\n{NATIONAL}")
+one_loop = pytest.mark.asyncio(loop_scope="session")
+
+MIXED = re.compile(r"(?=.*(?:801\s*[–-]\s*1000|701\s*[–-]\s*710))(?=.*(?:\b7th\b|\b19th\b|#7\b|#19\b))", re.I)
+BESIDE = re.compile(r"(?:University Rankings?|\bTHE\b|\bQS\b)[^\w\n]*(?:Asia[^\w\n]*)?(?:20\d\d)?[^\w\n]{0,8}(?:ranked\s+|rank\s+)?"
+                    r"(?:#\s?7\b|7th|#\s?19\b|19th)")
+
+
+def clear(text: str) -> None:
+    """No sentence holds both results, and no national place follows the ranking's name."""
+    assert not BESIDE.search(text.replace("*", "")), text
+    for line in text.replace("*", "").split("\n"):
+        for sentence in re.split(r"(?<=[.!?;])\s+", line):
+            assert not MIXED.search(sentence), sentence
+            if re.search(r"\b(?:7th|19th)\b", sentence):
+                assert "India" in sentence, sentence
+
+
+def said(question: str) -> str:
+    reply = focused_answers.read(question, [], source="typed")
+    assert reply and reply.sources, question
+    return reply.text
+
+
+@pytest.mark.parametrize("question", [
+    "What is the THE ranking of SRU?", "What is SR University's Times Higher Education ranking?", "What is SRU's world ranking?",
+    "What is the global rank of SR University?", "SRU global ranking", "SRU rank in the world", "SRU world rank entha?",
+    "THE World University Rankings 2027 SRU rank", "Tell me the worldwide ranking of SR University"])
+def test_a_world_ranking_question_gets_the_owners_format(question):
+    assert said(question) == OWNER_FORMAT
+
+
+@pytest.mark.parametrize("question", ["What is SRU ranking?", "SRU rankings", "Tell me about SR University rankings", "Is SRU ranked?",
+                                      "What are SRU's national rankings?", "SRU ki ranking kya hai?", "SRU ranking enti?",
+                                      "WHAT IS THE RANKING OF SRU"])
+def test_the_overview_keeps_every_ranking_and_scope_apart(question):
+    text = said(question)
+    clear(text)
+    for name in ("(NIRF) 2025**", "(THE) World University Rankings 2027**", "**QS World University Rankings: Asia 2027**"):
+        assert name in text
+    assert GLOBAL in text and NATIONAL in text
+    assert "- **National ranking, Engineering category:** 91st in India." in text
+    assert "- **Asia ranking:** 701–710 band in Asia." in text
+    assert "globally" not in text                       # QS Asia is not a world ranking
+
+
+@pytest.mark.parametrize("question, shows, hides", [
+    ("QS ranking of SRU", "701–710 band in Asia", "801"), ("What is SRU's NIRF rank?", "101–150 band in India", "801"),
+    ("What is SRU's rank among private universities in India?", "19th among state private universities in India", "NIRF"),
+    ("THE Asia ranking of SRU", "351–400 band in Asia", "801"), ("SRU GreenMetric rank", "16th among Indian institutions", "801"),
+    ("What is SRU's subject ranking in computer science?", "21st among Indian universities", "801"),
+    ("What is SRU's rank in research quality?", "6th in India, as reported by SR University", "801")])
+def test_only_the_ranking_asked_about_is_given(question, shows, hides):
+    text = said(question)
+    clear(text)
+    assert shows in text and hides not in text
+
+
+@pytest.mark.parametrize("question, place, area", [
+    ("Is SRU 7th in the world?", "7th", "a world rank"), ("Is SR University ranked 7th globally?", "7th", "a world rank"),
+    ("SRU is 7th rank in world?", "7th", "a world rank"), ("Is SRU 19th in Asia?", "19th", "an Asia rank")])
+def test_a_national_place_taken_for_a_world_rank_is_put_right_first(question, place, area):
+    text = said(question)
+    assert text.startswith(f"{place} is SR University’s place in a category within India, not {area}.")
+    clear(text.split("\n\n", 1)[1])
+
+
+@pytest.mark.parametrize("question", [
+    "Why is SRU ranking low?", "Is SRU better than VIT in ranking?", "My JEE rank is 25000", "EAMCET rank for CSE", "rank card",
+    "Is my rank ok for SRU?", "NIRF 2024 rank of SRU", "SRU rank in Telangana?", "cutoff rank for CSE", "Is SRU 91st in the world?",
+    "What is the world record?", "position", "Which band is it?", "What is the position of the hostel?"])
+def test_other_questions_about_ranks_are_not_taken_over(question):
+    assert rankings.asked(question) is None
+
+
+def test_every_stored_result_says_where_and_in_which_category():
+    assert set(rankings.MAIN) < set(rankings.tables())
+    for table in rankings.tables().values():
+        fact = fact_service.get_fact(table.fact_id)
+        assert table.rows and re.search(r"20\d\d", table.body) or table.key == "the_research_quality"
+        for row in table.rows:
+            assert re.match(r"(?:Global|Asia|National)(?: category)? ranking", row.label), row
+            assert re.search(r"worldwide$" if row.label.startswith("Global") else r"Asia$" if row.label.startswith("Asia")
+                             else r"India", row.value), row
+            assert re.match(r"[\d–]+", row.value)[0] in fact.statement, (table.key, row)
+        clear(fact.statement)
+        clear(fact.metadata["short"])
+    assert not rankings.tables()["the_world"].rows[0].by_sru           # THE's own page shows the band
+    assert rankings.tables()["the_world"].rows[1].by_sru               # only the university reports the 7th place
+
+
+def test_every_text_written_ahead_keeps_them_apart():
+    from types import SimpleNamespace
+    tour = json.dumps(card_service.CAMPUS_TOUR_CARD, ensure_ascii=False)
+    offline = policy_engine._synthesize_guided_response(SimpleNamespace(intent_id="WHY_CHOOSE_SRU"), [], "Why SRU?", "s")
+    texts = [agent._ABOUT_SRU_TEXT, agent._WHY_CHOOSE_SRU_TEXT, tour, offline]
+    facts = fact_service.retrieve("SRU rankings", k=4)
+    texts.append(responses.facts_reply("SRU rankings", facts, "s", ["rankings"])[0])
+    for text in texts:
+        clear(text)
+        assert "801" in text and "as reported by SR University" in text
+
+
+def test_the_handbook_and_prompts_keep_them_apart():
+    files = [*(BACKEND / "data/handbook").glob("*.md"), *(BACKEND / "app/sru_agent/knowledge_base").glob("*.md"),
+             BACKEND / "prompts/system.md", BACKEND / "prompts/rag.md"]
+    for path in files:
+        for line in path.read_text(encoding="utf-8").split("\n"):
+            if re.search(r"THE|Times Higher|\bQS\b", line) and re.search(r"\b(?:7th|19th)\b", line):
+                clear(line)
+                assert re.search(r"as (?:reported|stated)", line), (path.name, line)
+            assert not re.search(r"(?:701\W{1,4}710|QS)[^.\n]{0,60}(?:globally|worldwide)", line), (path.name, line)
+
+
+# ---- the model's own wording ---------------------------------------------------------------------------------------
+def test_the_model_gets_the_rule_with_the_facts():
+    note = fact_service.format_facts_for_prompt(fact_service.retrieve("Why is SRU ranking low?"))
+    assert "Never put a national place next to the ranking's name" in note and "as reported by SR University" in note
+    assert "global/national results on separate bullets" in prompt.build_system_prompt()
+
+
+@pytest.mark.parametrize("question", ["ప్రపంచంలో SRU ర్యాంక్ ఎంత?", "SRU की रैंकिंग क्या है?", "SRU ரேங்க் என்ன?"])
+def test_a_rank_question_in_another_script_finds_the_ranking_facts(question):
+    ids = [f.fact_id for f in fact_service.retrieve(question)]
+    assert "fact.rankings.the_2027_research" in ids and "fact.rankings.nirf_engineering_2025" in ids
+
+
+@pytest.mark.parametrize("text", [
+    "SR University is in the Times Higher Education World University Rankings 2027: 7th among private universities in India and 801–1000 band globally.",
+    "SRU ranks 7th in the THE World University Rankings 2027.",
+    "In the THE World University Rankings 2027, SRU is #7 among private universities in India (801-1000 band).",
+    "According to Times Higher Education, SRU is ranked seventh."])
+def test_a_misleading_sentence_of_the_model_is_replaced(text):
+    out = rankings.separate(f"Good question. {text} It also has 39 student clubs.")
+    assert out.startswith("Good question.") and out.endswith("It also has 39 student clubs.")
+    assert OWNER_FORMAT in out
+    clear(out)
+
+
+def test_misleading_bullets_become_two_sentences():
+    out = rankings.separate("- **THE World University Rankings 2027:** 7th among private universities in India; 801-1000 band\n"
+                            "- **QS Asia 2027:** 19th among State Private Universities in India (701–710 band)\n- **NIRF 2025:** 91st in Engineering")
+    rows = out.split("\n")
+    assert len(rows) == 3 and rows[2] == "- **NIRF 2025:** 91st in Engineering"
+    assert "Global ranking: 801–1000 band worldwide. National category ranking: 7th" in rows[0]
+    assert "Asia ranking: 701–710 band in Asia. National category ranking: 19th" in rows[1]
+
+
+@pytest.mark.parametrize("text", [
+    OWNER_FORMAT,
+    "SRU reports that it is 7th among state private universities in India in that ranking. Worldwide it is in the 801–1000 band.",
+    "The 7th semester has a project.", "The THE World University Rankings 2027 put SRU in the 801–1000 band worldwide.",
+    "SRU ranks 7th in India for Decent Work and Economic Growth (SDG 8).",
+    "| Ranking | Result |\n|---|---|\n| THE 2027 | 801–1000 band; 7th among private universities in India |",
+    "THE ranks SRU 7th and 95% of students were placed."])
+def test_clear_sentences_tables_and_other_figures_stay(text):
+    assert rankings.separate(text) == text
+
+
+# ---- in the chat ---------------------------------------------------------------------------------------------------
+@one_loop
+async def test_the_chat_shows_the_expected_answer(public_chat):
+    chat = Chat()
+    await chat.give(name="Asha")
+    shown = await chat.say("What is SRU's world ranking?")
+    assert shown.text == (OWNER_FORMAT + "\n\nWhat matters most to you when choosing a university: placements, academic quality, "
+                                         "research opportunities, or campus life?"), shown.text
+    assert shown.chips == ["Placements at SRU", "Research & innovation", "Campus life"] and shown.streamed == shown.text
+
+
+def test_the_closing_question_is_the_same_in_every_language():
+    lines = wording.book(next_question.BOOK)["lines"]["matters"]
+    assert lines["en"].startswith("What matters most to you when choosing a university: placements, academic quality,")
+    assert all(text.count(",") >= 2 for text in lines.values())
+
+
+def test_the_approved_why_sru_answers_are_untouched():
+    import hashlib
+    drafts = (BACKEND / "app/sru_agent/knowledge_base/why_sru_drafts.json").read_bytes()
+    assert hashlib.sha256(drafts).hexdigest() == "062711b07033f105f1471b5da9b52812090393301224d089eebc13798f33917f"

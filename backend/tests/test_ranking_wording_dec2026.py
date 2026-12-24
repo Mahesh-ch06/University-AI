@@ -2,7 +2,7 @@
 
 A rankings answer opened with "SR University holds multiple prominent national and global rankings". No source calls
 the rankings prominent: praise words in front of rankings, ranks or positions are dropped from every answer, and the
-prompt asks the model to open with the first rank itself.
+prompt asks for each ranking by name and year, with its global and national results apart (docs/121).
 """
 import pytest
 
@@ -35,6 +35,6 @@ def test_other_wording_is_left_alone(text):
     assert drop_ranking_praise(text) == text
 
 
-def test_the_prompt_asks_for_the_rank_first():
-    assert prompt.PROMPT_VERSION == "2026-12-23.3"
-    assert "rankings open with the first rank itself, no praise" in prompt.build_system_prompt()
+def test_the_prompt_asks_for_each_result_on_its_own():
+    assert prompt.PROMPT_VERSION == "2026-12-24.1"
+    assert "rankings: global/national results on separate bullets, no praise" in prompt.build_system_prompt()
