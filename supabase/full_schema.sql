@@ -1,6 +1,6 @@
--- SRU Buddy: the complete database schema for the Supabase SQL Editor (generated 2026-12-23
+-- SRU Buddy: the complete database schema for the Supabase SQL Editor (generated 2026-12-24
 -- by backend/scripts/make_supabase_schema_sql.py; do not edit by hand).
--- Same schema as the Alembic migrations up to r8s9t0u1v234 (33 tables + alembic_version).
+-- Same schema as the Alembic migrations up to s9t0u1v2w345 (34 tables + alembic_version).
 --
 -- Safe to run more than once, and safe on a database that already has some or all of it:
 --   * tables, columns and indexes are created only when missing (IF NOT EXISTS); constraints only when missing;
@@ -141,6 +141,14 @@ CREATE TABLE IF NOT EXISTS public.crm_invitations (
     used_at timestamp with time zone,
     delivery character varying(12) DEFAULT 'pending'::character varying NOT NULL,
     email_id character varying(100)
+);
+
+CREATE TABLE IF NOT EXISTS public.crm_mail_versions (
+    template_key character varying(48) NOT NULL,
+    revision integer NOT NULL,
+    changes jsonb NOT NULL,
+    editor uuid NOT NULL,
+    created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.crm_mfa (
@@ -504,6 +512,12 @@ ALTER TABLE public.crm_invitations ADD COLUMN IF NOT EXISTS used_at timestamp wi
 ALTER TABLE public.crm_invitations ADD COLUMN IF NOT EXISTS delivery character varying(12) DEFAULT 'pending'::character varying NOT NULL;
 ALTER TABLE public.crm_invitations ADD COLUMN IF NOT EXISTS email_id character varying(100);
 
+ALTER TABLE public.crm_mail_versions ADD COLUMN IF NOT EXISTS template_key character varying(48);
+ALTER TABLE public.crm_mail_versions ADD COLUMN IF NOT EXISTS revision integer;
+ALTER TABLE public.crm_mail_versions ADD COLUMN IF NOT EXISTS changes jsonb;
+ALTER TABLE public.crm_mail_versions ADD COLUMN IF NOT EXISTS editor uuid;
+ALTER TABLE public.crm_mail_versions ADD COLUMN IF NOT EXISTS created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL;
+
 ALTER TABLE public.crm_mfa ADD COLUMN IF NOT EXISTS actor character varying(64);
 ALTER TABLE public.crm_mfa ADD COLUMN IF NOT EXISTS last_counter bigint;
 
@@ -727,10 +741,16 @@ END $$;
 
 -- 4. Keys and links between tables (each added only when missing)
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.crm_events'::regclass AND conname = 'crm_events_kind_check') THEN
-  ALTER TABLE ONLY public.crm_events ADD CONSTRAINT crm_events_kind_check CHECK (((kind)::text = ANY (ARRAY[('seen'::character varying)::text, ('launcher'::character varying)::text, ('open'::character varying)::text, ('click'::character varying)::text, ('close'::character varying)::text])));
+  ALTER TABLE ONLY public.crm_events ADD CONSTRAINT crm_events_kind_check CHECK (((kind)::text = ANY ((ARRAY['seen'::character varying, 'launcher'::character varying, 'open'::character varying, 'click'::character varying, 'close'::character varying])::text[])));
 END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.crm_invitations'::regclass AND conname = 'crm_invitations_kind_check') THEN
   ALTER TABLE ONLY public.crm_invitations ADD CONSTRAINT crm_invitations_kind_check CHECK (((kind)::text = ANY ((ARRAY['invite'::character varying, 'reset'::character varying])::text[])));
+END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.crm_mail_versions'::regclass AND conname = 'crm_mail_versions_changes_check') THEN
+  ALTER TABLE ONLY public.crm_mail_versions ADD CONSTRAINT crm_mail_versions_changes_check CHECK ((jsonb_typeof(changes) = 'object'::text));
+END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.crm_mail_versions'::regclass AND conname = 'crm_mail_versions_revision_check') THEN
+  ALTER TABLE ONLY public.crm_mail_versions ADD CONSTRAINT crm_mail_versions_revision_check CHECK ((revision > 0));
 END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.crm_users'::regclass AND conname = 'crm_users_check') THEN
   ALTER TABLE ONLY public.crm_users ADD CONSTRAINT crm_users_check CHECK (((NOT primary_owner) OR (((role)::text = 'Super Admin'::text) AND ((status)::text <> 'suspended'::text))));
@@ -748,7 +768,7 @@ DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.
   ALTER TABLE ONLY public.reviewed_answers ADD CONSTRAINT reviewed_answers_dates CHECK ((expires_on >= effective_from));
 END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.reviewed_answers'::regclass AND conname = 'reviewed_answers_status') THEN
-  ALTER TABLE ONLY public.reviewed_answers ADD CONSTRAINT reviewed_answers_status CHECK (((status)::text = ANY (ARRAY[('draft'::character varying)::text, ('approved'::character varying)::text, ('withdrawn'::character varying)::text])));
+  ALTER TABLE ONLY public.reviewed_answers ADD CONSTRAINT reviewed_answers_status CHECK (((status)::text = ANY ((ARRAY['draft'::character varying, 'approved'::character varying, 'withdrawn'::character varying])::text[])));
 END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.agent_runs'::regclass AND contype = 'p') THEN
   ALTER TABLE ONLY public.agent_runs ADD CONSTRAINT agent_runs_pkey PRIMARY KEY (id);
@@ -788,6 +808,9 @@ DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.
 END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.crm_invitations'::regclass AND contype = 'p') THEN
   ALTER TABLE ONLY public.crm_invitations ADD CONSTRAINT crm_invitations_pkey PRIMARY KEY (id);
+END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.crm_mail_versions'::regclass AND contype = 'p') THEN
+  ALTER TABLE ONLY public.crm_mail_versions ADD CONSTRAINT crm_mail_versions_pkey PRIMARY KEY (template_key, revision);
 END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.crm_mfa'::regclass AND contype = 'p') THEN
   ALTER TABLE ONLY public.crm_mfa ADD CONSTRAINT crm_mfa_pkey PRIMARY KEY (actor);
@@ -893,6 +916,9 @@ DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.
 END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.crm_invitations'::regclass AND conname = 'crm_invitations_user_id_fkey') THEN
   ALTER TABLE ONLY public.crm_invitations ADD CONSTRAINT crm_invitations_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.crm_users(id);
+END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.crm_mail_versions'::regclass AND conname = 'crm_mail_versions_editor_fkey') THEN
+  ALTER TABLE ONLY public.crm_mail_versions ADD CONSTRAINT crm_mail_versions_editor_fkey FOREIGN KEY (editor) REFERENCES public.crm_users(id);
 END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.crm_reviews'::regclass AND conname = 'crm_reviews_feedback_id_fkey') THEN
   ALTER TABLE ONLY public.crm_reviews ADD CONSTRAINT crm_reviews_feedback_id_fkey FOREIGN KEY (feedback_id) REFERENCES public.feedback(id) ON DELETE CASCADE;
@@ -1077,18 +1103,21 @@ DO $$ BEGIN IF EXISTS(SELECT FROM pg_roles WHERE rolname='authenticated') THEN R
 REVOKE ALL ON public.crm_access_limits FROM PUBLIC;
 DO $$ BEGIN IF EXISTS(SELECT FROM pg_roles WHERE rolname='anon') THEN REVOKE ALL ON public.crm_access_limits FROM anon; END IF; END $$;
 DO $$ BEGIN IF EXISTS(SELECT FROM pg_roles WHERE rolname='authenticated') THEN REVOKE ALL ON public.crm_access_limits FROM authenticated; END IF; END $$;
+REVOKE ALL ON public.crm_mail_versions FROM PUBLIC;
+DO $$ BEGIN IF EXISTS(SELECT FROM pg_roles WHERE rolname='anon') THEN REVOKE ALL ON public.crm_mail_versions FROM anon; END IF; END $$;
+DO $$ BEGIN IF EXISTS(SELECT FROM pg_roles WHERE rolname='authenticated') THEN REVOKE ALL ON public.crm_mail_versions FROM authenticated; END IF; END $$;
 -- 8. Schema version marker: the API reads it at start-up and then has nothing left to apply
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM public.alembic_version) THEN
-    UPDATE public.alembic_version SET version_num = 'r8s9t0u1v234';
+    UPDATE public.alembic_version SET version_num = 's9t0u1v2w345';
   ELSE
-    INSERT INTO public.alembic_version (version_num) VALUES ('r8s9t0u1v234');
+    INSERT INTO public.alembic_version (version_num) VALUES ('s9t0u1v2w345');
   END IF;
 END $$;
 
 COMMIT;
 
--- Check (optional, read-only): expect 34 rows, all with rls_on = true, and version r8s9t0u1v234.
+-- Check (optional, read-only): expect 35 rows, all with rls_on = true, and version s9t0u1v2w345.
 -- SELECT tablename, rowsecurity AS rls_on FROM pg_tables WHERE schemaname = 'public' ORDER BY 1;
 -- SELECT version_num FROM public.alembic_version;

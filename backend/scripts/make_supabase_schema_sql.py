@@ -146,7 +146,10 @@ if "crm_roles" in tables:
     staff = runpy.run_path(str(migration))
     seed = "INSERT INTO public.crm_roles" + staff["DDL"].split("INSERT INTO public.crm_roles",1)[1].split(";",1)[0]
     w(seed + " ON CONFLICT DO NOTHING;")
-    for table in staff["TABLES"]:
+    private_tables = list(staff["TABLES"])
+    if "crm_mail_versions" in tables:
+        private_tables.append("crm_mail_versions")
+    for table in private_tables:
         w(f"REVOKE ALL ON public.{table} FROM PUBLIC;")
         for role in ("anon","authenticated"):
             w(f"DO $$ BEGIN IF EXISTS(SELECT FROM pg_roles WHERE rolname='{role}') THEN REVOKE ALL ON public.{table} FROM {role}; END IF; END $$;")

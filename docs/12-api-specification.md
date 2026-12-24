@@ -4,6 +4,8 @@
 
 See the [admissions CRM API and export permissions](118-admissions-crm.md#api).
 
+[Super Admin email previews, version history and publishing](120-resend-email-library.md#api)
+
 ## Auth
 POST /api/v1/auth/login
 POST /api/v1/auth/register

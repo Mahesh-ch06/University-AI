@@ -28,44 +28,29 @@ def email_ready():
             and not url.password
             and not url.query
             and re.fullmatch(r"/?[a-zA-Z0-9._~-]+", url.fragment)
-            and (
-                settings.RESEND_STAFF_TEMPLATE_ID
-                or (
-                    settings.RESEND_INVITE_TEMPLATE_ID
-                    and settings.RESEND_RESET_TEMPLATE_ID
-                )
-            )
         )
     except (ValueError, EmailNotValidError):
         return False
 
 
 async def send(
-    email, kind, token, attempt, *, name="", role="", message="", test=False
+    email,
+    kind,
+    token,
+    attempt,
+    *,
+    name="",
+    role="",
+    message="",
+    test=False,
+    changes=None,
 ):
     if not email_ready() or kind not in mail_catalog.STAFF:
         return None
     params = {"from": f"SRU Buddy <{settings.RESEND_FROM_EMAIL}>", "to": [email]}
-    if settings.RESEND_STAFF_TEMPLATE_ID:
-        params["subject"] = ("[Test] " if test else "") + mail_catalog.STAFF[
-            kind
-        ].subject
-        params["template"] = {
-            "id": settings.RESEND_STAFF_TEMPLATE_ID,
-            "variables": mail_catalog.variables(
-                kind, email, name, role, settings.CRM_LOGIN_URL, token, message
-            ),
-        }
-    elif kind in ("invite", "reset") and token:
-        # Existing installations can switch over after publishing their new layout.
-        params["template"] = {
-            "id": settings.RESEND_INVITE_TEMPLATE_ID
-            if kind == "invite"
-            else settings.RESEND_RESET_TEMPLATE_ID,
-            "variables": {"ACTION_URL": settings.CRM_LOGIN_URL + "?ticket=" + token},
-        }
-    else:
-        return None
+    params.update(
+        mail_catalog.compose(kind, email, name, role, token, message, test, changes)
+    )
     resend.api_key = settings.RESEND_API_KEY
     resend.default_http_client = resend.http_client_requests.RequestsClient(timeout=6)
     for i in range(3):

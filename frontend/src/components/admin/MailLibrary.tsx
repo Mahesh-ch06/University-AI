@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { crm } from "../../services/crm";
+import MailEditor, { type MailCopy } from "./MailEditor";
+import { embedImages } from "./mailImages";
 import "./MailLibrary.css";
 
 type Template = {
@@ -7,18 +9,28 @@ type Template = {
   label: string;
   group: string;
   preview: string;
-  source: string | null;
+  source: string;
+  revision: number;
+  content: MailCopy;
+  defaults: MailCopy;
+  optional: boolean;
   fields: string[];
   file: string;
   trigger: string;
   subject: string;
 };
-type Library = { items: Template[]; master: string; assets: string };
+type Library = {
+  items: Template[];
+  images: Record<string, string>;
+  editable: boolean;
+};
 type Member = { name: string; email: string; status: string; id: string };
 type Props<T extends Member> = {
   adminKey: string;
   configured: boolean;
-  ready: boolean;
+  sender: string;
+  test: (key: string) => void;
+  refresh: () => void;
   users: T[];
   open: (
     action: "invite" | "test" | "resend" | "reset" | "details" | "notice",
@@ -40,10 +52,13 @@ function download(file: string, source: string) {
 export default function MailLibrary<T extends Member>({
   adminKey,
   configured,
-  ready,
+  sender,
+  test,
+  refresh,
   users,
   open,
 }: Props<T>) {
+  const [editing, setEditing] = useState(false);
   const [library, setLibrary] = useState<Library>();
   const [key, setKey] = useState("invite");
   const [query, setQuery] = useState("");
@@ -91,7 +106,7 @@ export default function MailLibrary<T extends Member>({
     setRecipient("");
     setCopy("");
   }
-  const source = selected?.source || library.master;
+  const source = selected ? embedImages(selected.source, library.images) : "";
   const staff = selected?.group === "Staff access";
   const kind = selected?.key;
   const manual =
@@ -103,8 +118,24 @@ export default function MailLibrary<T extends Member>({
     (u) => u.status === (kind === "invite" ? "pending" : "active"),
   );
   const target = recipients.find((u) => u.id === recipient);
-  const legacy =
-    !ready && configured && (kind === "invite" || kind === "reset");
+  if (editing && selected)
+    return (
+      <section className="mail-studio">
+        <MailEditor
+          adminKey={adminKey}
+          template={selected}
+          images={library.images}
+          close={() => setEditing(false)}
+          saved={(revision) => {
+            setEditing(false);
+            setCopy("Saved version " + revision + ".");
+            setLibrary(undefined);
+            setReload((n) => n + 1);
+            refresh();
+          }}
+        />
+      </section>
+    );
   return (
     <section className="mail-studio" aria-label="Email templates">
       <header className="mail-heading">
@@ -115,32 +146,42 @@ export default function MailLibrary<T extends Member>({
           <h3>Email library</h3>
         </div>
         <div className="staff-actions">
-          <span className={"staff-status " + (ready ? "active" : "pending")}>
-            {ready
-              ? "Staff template configured"
-              : configured
-                ? "Legacy templates"
-                : "Setup needed"}
+          <span
+            className={"staff-status " + (configured ? "active" : "pending")}
+          >
+            {configured ? "Resend configured" : "Setup needed"}
           </span>
-          <button disabled={!ready} onClick={() => open("test")}>
-            Send test to me
-          </button>
+          {staff && (
+            <button disabled={!configured} onClick={() => test(selected.key)}>
+              Send test to me
+            </button>
+          )}
         </div>
       </header>
       <details className="mail-help">
-        <summary>Connect the staff template to Resend</summary>
+        <summary className="mail-sender">
+          From ·{" "}
+          {sender
+            ? "SRU Buddy <" + sender + ">"
+            : "Set RESEND_FROM_EMAIL in Render"}
+        </summary>
         <p>
-          Choose a staff email and download the shared HTML. Publish it once in
-          Resend with the listed string variables. Use your verified sender and
-          disable link tracking. Add the published ID as{" "}
-          <code>RESEND_STAFF_TEMPLATE_ID</code> on the Render backend. Keep the
-          API key there too.
+          The backend supplies the email HTML, text and inline images. In
+          Render, set RESEND_API_KEY and RESEND_FROM_EMAIL on the Web Service.
+          Use an address on your verified domain.
         </p>
         <p>
-          The test sends only sign-in instructions to your own staff email.
-          Confirm actual delivery in Resend. The live layout is managed there.
+          A test sends the saved staff template only to your own account. It
+          contains no working account ticket. Check your inbox and Resend for
+          delivery.
         </p>
       </details>
+      {!library.editable && (
+        <p className="mail-caution">
+          Apply the CRM email library SQL upgrade to enable editing and version
+          history.
+        </p>
+      )}
       <div className="mail-grid">
         <aside className="mail-index">
           <input
@@ -213,8 +254,16 @@ export default function MailLibrary<T extends Member>({
                 <h3>{selected.label}</h3>
               </div>
               <div className="staff-actions">
+                {library.editable && (
+                  <button
+                    className="staff-primary"
+                    onClick={() => setEditing(true)}
+                  >
+                    Edit template
+                  </button>
+                )}
                 <button onClick={() => download(selected.file, source)}>
-                  {staff ? "Download staff HTML" : "Download HTML"}
+                  Download HTML
                 </button>
                 <button
                   onClick={async () => {
@@ -232,10 +281,16 @@ export default function MailLibrary<T extends Member>({
             </div>
             {copy && <p role="status">{copy}</p>}
             <p>{selected.trigger}</p>
-            {legacy && (
+            <small>
+              {selected.revision
+                ? "Version " + selected.revision
+                : "Code default"}{" "}
+              · {selected.subject}
+            </small>
+            {selected.optional && !selected.content.enabled && (
               <p className="mail-caution">
-                Live mail uses your older template until you connect this
-                layout.
+                Automatic delivery paused. Edit this template to turn it back
+                on.
               </p>
             )}
             {!staff && (
@@ -274,7 +329,7 @@ export default function MailLibrary<T extends Member>({
                       ))}
                     </select>
                     <button
-                      disabled={!target || !(ready || legacy)}
+                      disabled={!target || !configured}
                       onClick={() =>
                         open(kind === "invite" ? "resend" : kind, target)
                       }
@@ -293,8 +348,8 @@ export default function MailLibrary<T extends Member>({
             )}
             <details className="mail-vars" key={selected.key}>
               <summary>
-                {selected.fields.length} Resend variables ·{" "}
-                {staff ? "Shared layout" : "Admissions draft"}
+                {selected.fields.length} placeholders ·{" "}
+                {staff ? "Staff email" : "Admissions draft"}
               </summary>
               <p>Subject · {selected.subject}</p>
               <div>
@@ -321,7 +376,7 @@ export default function MailLibrary<T extends Member>({
                 sandbox=""
                 referrerPolicy="no-referrer"
                 style={{ maxWidth: phone ? 375 : 640 }}
-                srcDoc={selected.preview.replaceAll(library.assets, "/email/")}
+                srcDoc={embedImages(selected.preview, library.images)}
               />
             </div>
           </article>

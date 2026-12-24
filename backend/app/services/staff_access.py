@@ -14,6 +14,7 @@ from sqlalchemy import text
 
 from app.config import settings
 from app.db.session import async_session_factory
+from app.services import mail_catalog, mail_versions
 from app.services import staff_delivery as delivery
 
 SUPER = "Super Admin"
@@ -55,6 +56,9 @@ ALLOWED.update(
         "access_panel": "super",
         "manage_access": "super",
         "mail_library": "super",
+        "mail_history": "super",
+        "mail_preview": "super",
+        "mail_publish": "super",
         "delete_conversation": "super",
     }
 )
@@ -260,10 +264,17 @@ async def issue(db, member, actor=None):
             "exp": expires,
         },
     )
+    _, changes = await mail_versions.current(db, kind)
     await event(db, kind + "_requested", actor, member.id)
     await db.commit()
     result = await delivery.send(
-        member.email, kind, token, attempt, name=member.display_name, role=member.role
+        member.email,
+        kind,
+        token,
+        attempt,
+        name=member.display_name,
+        role=member.role,
+        changes=changes,
     )
     state = "accepted" if result else "failed"
     await db.execute(
@@ -350,7 +361,7 @@ async def activate(db, data, ip, tasks):
 
 
 def queue_notification(tasks, kind, uid, actor):
-    if settings.RESEND_STAFF_TEMPLATE_ID:
+    if delivery.email_ready():
         tasks.add_task(notify_after_commit, kind, uid, actor)
 
 
@@ -369,20 +380,29 @@ async def notify_after_commit(kind, uid, actor):
             await send_notice(db, member, kind, actor)
 
 
-async def send_notice(db, member, kind, actor, message=""):
+async def send_notice(db, member, kind, actor, message="", test_template="details"):
+    test = kind == "test"
+    key = test_template if test else kind
+    if key not in mail_catalog.STAFF:
+        raise HTTPException(422, "Select a staff email.")
+    _, changes = await mail_versions.current(db, key)
+    if not test and key in mail_catalog.OPTIONAL and changes.get("enabled") is False:
+        await event(db, f"mail_{kind}_disabled", actor, member.id)
+        await db.commit()
+        return "disabled"
     # Never hold a role-change lock or database connection while waiting on the provider.
     await event(db, f"mail_{kind}_requested", actor, member.id)
     await db.commit()
-    test = kind == "test"
     result = await delivery.send(
         member.email,
-        "details" if test else kind,
+        key,
         None,
         uuid4(),
         name=member.display_name,
         role=member.role,
         message=message,
         test=test,
+        changes=changes,
     )
     state = "accepted" if result else "failed"
     action = f"mail_{kind}_{state}" + (f" {result}" if result else "")

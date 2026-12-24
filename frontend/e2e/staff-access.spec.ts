@@ -152,9 +152,21 @@ test("Super Admin previews are isolated, student drafts cannot be sent, and upda
     team: "",
     assigned: 0,
   };
+  const content = {
+    subject: "Sample",
+    heading: "Update",
+    message: "{{Update}}",
+    note: "Check",
+    button: "Open",
+    enabled: true,
+  };
   const common = {
+    content,
+    defaults: content,
+    revision: 0,
+    optional: false,
     preview: "<h1>Preview</h1>",
-    fields: ["ACTION_URL"],
+    fields: ["ActionURL", "Update"],
     file: "template.html",
     trigger: "Example trigger",
     subject: "Sample",
@@ -184,23 +196,37 @@ test("Super Admin previews are isolated, student drafts cannot be sent, and upda
           permissions: [],
           invitations: [],
           events: [],
-          staff_mail: true,
+          sender: "accounts@example.org",
           configured: true,
         },
       });
     },
+    [crm + "/mail/notice/history"]: (r) => r.fulfill({ json: [] }),
+    [crm + "/mail/notice/preview"]: (r, body) => {
+      expect(body.subject).toBe("New subject");
+      return r.fulfill({ json: { preview: "<p>Edited preview</p>" } });
+    },
+    [crm + "/mail/notice"]: (r, body) => {
+      expect(r.request().method()).toBe("PUT");
+      expect(body).toEqual({
+        revision: 0,
+        content: { ...content, subject: "New subject" },
+        code: "123456",
+      });
+      return r.fulfill({ json: { revision: 1 } });
+    },
     [crm + "/mail"]: (r) =>
       r.fulfill({
         json: {
-          master: "staff",
-          assets: "https://example.org/email/",
+          images: {},
+          editable: true,
           items: [
             {
               ...common,
               key: "notice",
               group: "Staff access",
               label: "Staff update",
-              source: null,
+              source: "staff",
             },
             {
               ...common,
@@ -231,6 +257,17 @@ test("Super Admin previews are isolated, student drafts cannot be sent, and upda
   await expect(page.getByText("ADMISSIONS · PREVIEW ONLY")).toBeVisible();
   await expect(page.getByLabel("Staff recipient")).toHaveCount(0);
   await page.getByLabel("Template category").selectOption("Staff access");
+  await page.getByRole("button", { name: "Edit template" }).click();
+  await page.getByLabel("Email subject").fill("New subject");
+  await page.getByRole("button", { name: "Update preview" }).click();
+  await expect(
+    page
+      .frameLocator('iframe[title="Draft preview"]')
+      .getByText("Edited preview"),
+  ).toBeVisible();
+  await page.getByLabel("Fresh authenticator code").fill("123456");
+  await page.getByRole("button", { name: "Save template" }).click();
+  await expect(page.getByText("Saved version 1.")).toBeVisible();
   await page.getByLabel("Staff recipient").selectOption("staff-id");
   await page.getByRole("button", { name: "Write update" }).click();
   expect(sent).toEqual([]);

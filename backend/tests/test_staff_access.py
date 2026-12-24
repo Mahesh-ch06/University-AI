@@ -34,9 +34,6 @@ def config(monkeypatch):
         "CRM_SUPABASE_SECRET_KEY": "sb_secret_" + secrets.token_hex(),
         "RESEND_API_KEY": secrets.token_hex(),
         "RESEND_FROM_EMAIL": "accounts@example.org",
-        "RESEND_INVITE_TEMPLATE_ID": "invite",
-        "RESEND_RESET_TEMPLATE_ID": "reset",
-        "RESEND_STAFF_TEMPLATE_ID": "",
     }.items():
         monkeypatch.setattr(settings, k, v)
     monkeypatch.setattr(delivery.resend, "api_key", None)
@@ -66,11 +63,12 @@ async def test_send_reuses_idempotency_key_and_keeps_token_in_fragment(
     assert calls[0] == calls[1]
     payload, opts = calls[0]
     assert opts["idempotency_key"] == "crm-invite/" + mid
-    assert payload["template"] == {
-        "id": "invite",
-        "variables": {"ACTION_URL": settings.CRM_LOGIN_URL + "?ticket=" + token},
-    }
-    assert "password" not in str(payload)
+    assert (
+        "template" not in payload
+        and payload["from"] == "SRU Buddy <accounts@example.org>"
+    )
+    assert settings.CRM_LOGIN_URL + "?ticket=" + token in payload["text"]
+    assert settings.CRM_LOGIN_URL + "?ticket=" + token in payload["html"]
     monkeypatch.setattr(settings, "RESEND_API_KEY", "")
     assert not await delivery.send("invite@example.org", "invite", token, mid)
     assert len(calls) == 2
@@ -141,7 +139,6 @@ async def test_staff_lifecycle(isolated, monkeypatch):
     conn, client = isolated
     inbox = {}
     sent = []
-    monkeypatch.setattr(settings, "RESEND_STAFF_TEMPLATE_ID", "shared")
     users = {}
 
     async def send(email, kind, token, attempt, **kwargs):
@@ -263,6 +260,7 @@ async def test_staff_lifecycle(isolated, monkeypatch):
     for endpoint in [
         CRM + "/access",
         CRM + "/mail",
+        CRM + "/mail/invite/history",
         CRM + "/report",
         ROOT + "/admin/leads",
         ROOT + "/admin/conversations/export",
@@ -447,9 +445,12 @@ async def test_real_resend_sdk_request_shape(config, monkeypatch):
     assert (method, url) == ("post", "https://api.resend.com/emails")
     assert headers["authorization"] == "Bearer " + settings.RESEND_API_KEY
     assert headers["idempotency-key"] == "crm-reset/" + str(attempt)
-    assert payload["template"] == {
-        "id": "reset",
-        "variables": {"ACTION_URL": settings.CRM_LOGIN_URL + "?ticket=" + ticket},
+    assert "template" not in payload
+    assert settings.CRM_LOGIN_URL + "?ticket=" + ticket in payload["html"]
+    assert {part["content_id"] for part in payload["attachments"]} == {
+        "sru.png",
+        "buddy.png",
+        "book.png",
     }
     assert not await delivery.send("test@example.org", "reset", ticket, uuid4())
     assert len(calls) == 2
@@ -471,29 +472,29 @@ async def test_require_https_and_disable_legacy_access(config, monkeypatch):
             assert response.headers["cache-control"] == "no-store"
 
 
-def test_catalog_uses_exact_resend_fields_and_disabled_examples(config):
+def test_catalog_uses_local_images_and_disabled_examples(config):
     from app.services import mail_catalog
 
     library = mail_catalog.catalog()
     assert len(library.items) == len({m.key for m in library.items}) == 32
-    assert len([m for m in library.items if m.source]) == 21
     for design in library.items:
-        source = design.source or library.master
-        assert set(mail_catalog.VARIABLE.findall(source)) == set(design.fields)
+        mail_catalog.check(design.key, design.content)
+        assert set(mail_catalog.VARIABLE.findall(design.source)) == set(design.fields)
         assert "{{" not in design.preview
         assert "href=" not in design.preview and "ticket=" not in design.preview
-        assert "script>" not in source
+        assert "script>" not in design.source
         for image in ["sru.png", "buddy.png", "book.png"]:
-            assert f"https://crm.example.org/email/{image}" in source
+            assert "cid:" + image in design.source and library.images[
+                "cid:" + image
+            ].startswith("data:image/png;base64,")
 
 
 @pytest.mark.asyncio
-async def test_shared_template_uses_only_recipient_variables(config, monkeypatch):
+async def test_local_staff_html_and_text_escape_recipients_and_contain_inline_art(
+    config, monkeypatch
+):
     from app.services import mail_catalog
 
-    monkeypatch.setattr(settings, "RESEND_INVITE_TEMPLATE_ID", "")
-    monkeypatch.setattr(settings, "RESEND_RESET_TEMPLATE_ID", "")
-    monkeypatch.setattr(settings, "RESEND_STAFF_TEMPLATE_ID", "staff-layout")
     sent = []
 
     def capture(params, opts):
@@ -507,18 +508,128 @@ async def test_shared_template_uses_only_recipient_variables(config, monkeypatch
             "member@example.org", kind, token, uuid4(), name="<img>", role="Admin"
         )
         payload = sent[-1]
+        assert payload["subject"] == spec["subject"]
+        assert "template" not in payload
         assert (
-            payload["subject"] == spec.subject
-            and payload["template"]["id"] == "staff-layout"
+            "member@example.org" in payload["html"] and "<img>" not in payload["html"]
         )
-        fields = payload["template"]["variables"]
-        assert fields["ACCOUNT_EMAIL"] == "member@example.org"
-        assert (
-            set(fields) == set(mail_catalog.FIELDS)
-            and "<img>" not in fields["STAFF_NAME"]
-        )
-        assert ("?ticket=" in fields["ACTION_URL"]) == bool(token)
+        assert "&lt;img&gt;" in payload["html"] and "{{" not in payload["html"]
+        for part in payload["attachments"]:
+            assert f"cid:{part['content_id']}" in payload["html"]
+            assert part["content_type"] == "image/png" and part["content"].startswith(
+                "iVBOR"
+            )
+        for part in ["text", "html"]:
+            assert ("?ticket=" in payload[part]) == bool(token)
     assert (
         await delivery.send("member@example.org", "admission-1", None, uuid4()) is None
     )
     assert len(sent) == len(mail_catalog.STAFF)
+
+
+@pytest.mark.asyncio
+async def test_edit_preview_revisions_and_restore(isolated, monkeypatch):
+    from app.services import mail_catalog
+
+    conn, client = isolated
+    # Exercise the same session before and after a demotion.
+    seed = pyotp.random_base32()
+    uid = uuid4()
+    await conn.execute(
+        text("""INSERT INTO crm_users(id,email,display_name,handle,auth_id,mfa_encrypted,role,status)
+        VALUES(:uid,'admin@example.org','Test','editor',:identity,:secret,'Super Admin','active')"""),
+        {
+            "uid": uid,
+            "identity": uuid4(),
+            "secret": access.cipher().encrypt(seed.encode()).decode(),
+        },
+    )
+    token = "crm1_" + secrets.token_urlsafe(32)
+    await conn.execute(
+        text(
+            "INSERT INTO crm_sessions(digest,user_id,expires_at) VALUES(:d,:u,now()+interval '1 hour')"
+        ),
+        {"d": access.digest(token), "u": uid},
+    )
+    headers = {"X-Admin-Key": token}
+    base = CRM + "/mail/"
+
+    async def save(key, content, rev=0, code=None):
+        return await client.put(
+            base + key,
+            headers=headers,
+            json={
+                "revision": rev,
+                "content": content,
+                "code": code or pyotp.TOTP(seed).now(),
+            },
+        )
+
+    async def next_code():
+        await conn.execute(
+            text("UPDATE crm_mfa SET last_counter=last_counter-1 WHERE actor='editor'")
+        )
+
+    default = mail_catalog.defaults("details").model_dump()
+    custom = dict(
+        default,
+        subject="Welcome to the staff portal",
+        message="Welcome {{Name}}, sign in below.",
+    )
+    preview = await client.post(base + "details/preview", headers=headers, json=custom)
+    assert preview.status_code == 200 and "Welcome Aarav" in preview.json()["preview"]
+    assert (await client.get(base + "details/history", headers=headers)).json() == []
+    assert (await save("details", dict(custom, message="<script>"))).status_code == 422
+    assert (
+        await save("details", dict(custom, subject="Invalid\nSubject"))
+    ).status_code == 422
+    assert (await save("details", dict(custom, enabled=False))).status_code == 422
+    assert (
+        await save("details", dict(custom, message="{{ActionURL}}"))
+    ).status_code == 422
+    assert (await save("details", custom)).json() == {"revision": 1}
+    assert (await save("details", default, 1)).status_code == 403
+    await next_code()
+    assert (await save("details", default, 0)).status_code == 409
+    delivered = []
+
+    def fake(params, opts):
+        delivered.append(params)
+        return {"id": str(uuid4())}
+
+    monkeypatch.setattr(delivery.resend.Emails, "send", fake)
+    member = (
+        await conn.execute(text("SELECT * FROM crm_users WHERE id=:u"), {"u": uid})
+    ).first()
+    async with access.async_session_factory() as db:
+        await access.send_notice(db, member, "details", uid)
+        assert (
+            delivered[0]["subject"] == custom["subject"]
+            and "Welcome Test" in delivered[0]["html"]
+        )
+    assert (await save("details", default, 1)).json() == {"revision": 2}
+    versions = (await client.get(base + "details/history", headers=headers)).json()
+    assert [v["revision"] for v in versions] == [2, 1] and versions[0][
+        "content"
+    ] == default
+    await next_code()
+    disabled = dict(mail_catalog.defaults("transfer").model_dump(), enabled=False)
+    assert (await save("transfer", disabled)).status_code == 200
+    async with access.async_session_factory() as db:
+        assert await access.send_notice(db, member, "transfer", uid) == "disabled"
+        assert len(delivered) == 1
+        assert (
+            await access.send_notice(db, member, "test", uid, test_template="reset")
+            == "accepted"
+        )
+        assert (
+            "[Test]" in delivered[-1]["subject"]
+            and "ticket=" not in delivered[-1]["html"]
+        )
+    await conn.execute(
+        text("UPDATE crm_users SET role='Admin' WHERE id=:u"), {"u": uid}
+    )
+    assert (await save("details", custom, 2)).status_code == 403
+    assert (
+        await client.post(base + "details/preview", headers=headers, json=custom)
+    ).status_code == 403

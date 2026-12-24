@@ -50,9 +50,6 @@ async def panel(db, who):
         "permissions": sorted(access.PERMISSIONS),
         "sender": settings.RESEND_FROM_EMAIL,
         "configured": delivery.email_ready(),
-        "staff_mail": bool(
-            settings.RESEND_STAFF_TEMPLATE_ID and delivery.email_ready()
-        ),
         "provider": delivery.provider_ready(),
         "cleanup": settings.CRM_CLEANUP,
     }
@@ -71,7 +68,7 @@ async def revoke(db, uid):
     await db.execute(text("DELETE FROM crm_sessions WHERE user_id=:id"), {"id": uid})
 
 
-async def manage(db, who, data, ip, tasks):
+async def authorize(db, who, code, ip):
     await access.throttle(db, "staff_change", ip, str(who.uid), 15)
     await db.execute(text("SELECT pg_advisory_xact_lock(48530112)"))
     # Recheck after serializing promotions/suspensions.
@@ -81,10 +78,14 @@ async def manage(db, who, data, ip, tasks):
                 AND s.digest=:d AND expires_at>now()"""),
         {"id": who.uid, "d": access.digest(who)},
     )
-    if not current or not await access.fresh(db, who.actor, who.encrypted, data.code):
+    if not current or not await access.fresh(db, who.actor, who.encrypted, code):
         await access.event(db, "staff_change_denied", who.uid)
         await db.commit()
         raise HTTPException(403, "Wait for a fresh authenticator code and try again.")
+
+
+async def manage(db, who, data, ip, tasks):
+    await authorize(db, who, data.code, ip)
     action = data.action
     uid = who.uid if action == "test" else data.user_id
     params = {
@@ -160,9 +161,9 @@ async def manage(db, who, data, ip, tasks):
     if action in ("details", "notice", "test"):
         if target.status != "active":
             raise HTTPException(409, "Select an active staff member.")
-        if not settings.RESEND_STAFF_TEMPLATE_ID or not delivery.email_ready():
+        if not delivery.email_ready():
             raise HTTPException(
-                503, "Configure the published staff email template in Render."
+                503, "Check the Resend key, sender and staff login URL in Render."
             )
         if action == "notice" and (
             not data.message.strip()
@@ -177,7 +178,7 @@ async def manage(db, who, data, ip, tasks):
             )
         return {
             "status": await access.send_notice(
-                db, target, action, who.uid, data.message.strip()
+                db, target, action, who.uid, data.message.strip(), data.test_template
             )
         }
     if action in ("resend", "reset"):

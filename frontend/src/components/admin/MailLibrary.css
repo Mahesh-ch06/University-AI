@@ -151,3 +151,61 @@
     min-height: 42px;
   }
 }
+.mail-editor {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.mail-edit-grid {
+  display: grid;
+  grid-template-columns: minmax(310px, 0.8fr) minmax(360px, 1.2fr);
+  gap: 24px;
+  align-items: start;
+}
+.mail-edit-preview {
+  position: sticky;
+  top: 72px;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.mail-editor fieldset {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  border: none;
+  margin: 0;
+  padding: 0;
+}
+.mail-history {
+  background: #eef5fc;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  padding: 12px;
+  border-radius: 10px;
+  gap: 10px;
+}
+.mail-history label {
+  min-width: 0;
+  flex: 1 1 176px;
+}
+.mail-editor .staff-form textarea {
+  min-height: 0;
+  line-height: 1.5;
+  resize: vertical;
+}
+.mail-editor .staff-form small {
+  overflow-wrap: anywhere;
+}
+.mail-studio .mail-sender {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1050px) {
+  .mail-edit-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mail-edit-preview {
+    position: static;
+  }
+}

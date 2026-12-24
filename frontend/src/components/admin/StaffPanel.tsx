@@ -41,7 +41,7 @@ type Panel = {
   events: Log[];
   sender: string;
   configured: boolean;
-  staff_mail: boolean;
+
   provider: boolean;
   cleanup: boolean;
 };
@@ -168,6 +168,7 @@ export function StaffPanel({ adminKey, identity, logout }: Props) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [testTemplate, setTestTemplate] = useState("details");
   const [action, setAction] = useState<Action>();
   const [target, setTarget] = useState<Account>();
   const [custom, setCustom] = useState<Role>();
@@ -205,6 +206,7 @@ export function StaffPanel({ adminKey, identity, logout }: Props) {
       const r = await crm<{ status: string }>(adminKey, "access", {
         action,
         user_id: target?.id,
+        ...(action === "test" ? { test_template: testTemplate } : {}),
         code,
         ...fields,
         ...(action === "role" ? { permissions: grants } : {}),
@@ -214,7 +216,7 @@ export function StaffPanel({ adminKey, identity, logout }: Props) {
         r.status === "accepted"
           ? "Resend accepted the email. Check delivery in Resend."
           : r.status === "failed"
-            ? "Email failed. Check the domain, template and API key before resending."
+            ? "Email failed. Check the verified sender and API key before resending."
             : r.status === "saved"
               ? "Changes saved."
               : r.status,
@@ -306,7 +308,12 @@ export function StaffPanel({ adminKey, identity, logout }: Props) {
           <MailLibrary
             adminKey={adminKey}
             configured={data.configured}
-            ready={data.staff_mail}
+            sender={data.sender}
+            refresh={refresh}
+            test={(key) => {
+              setTestTemplate(key);
+              open("test");
+            }}
             users={data.users}
             open={open}
           />
@@ -472,8 +479,8 @@ export function StaffPanel({ adminKey, identity, logout }: Props) {
               <b>Resend · {data.configured ? "Configured" : "Needs setup"}</b>
               <p>{data.sender || "No sender configured"}</p>
               <p>
-                Change the sender and template IDs in the Render backend. Domain
-                and delivery status are available in Resend.
+                Change the sender in the Render backend. Domain and delivery
+                status are available in Resend.
               </p>
             </div>
             <div className="staff-inset">
@@ -635,10 +642,10 @@ export function StaffPanel({ adminKey, identity, logout }: Props) {
             )}
             {action === "test" && (
               <p>
-                This sends a test copy of the sign-in instructions to your own
+                This sends the selected staff email as a test to your own
                 account,{" "}
                 {data.users.find((u) => u.handle === identity.actor)?.email}. It
-                will not create a reset link.
+                will not create a setup or reset link.
               </p>
             )}
             {action === "details" && (

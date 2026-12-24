@@ -1,52 +1,48 @@
 # SRU Buddy email library
 
-Super Admins can open **Staff access → Email templates**. The library contains 11 staff messages and the 21 admissions drafts from the supplied gallery. It supports search, desktop and phone previews, template variables, HTML downloads and copy. The previews use fictional data with disabled links. Sending uses a template published in Resend. The CRM cannot edit the hosted template or read API credentials.
+SRU Buddy creates each message on the backend. Resend receives the finished subject, HTML, plain text and inline PNGs for delivery. The repository holds all template defaults, artwork and layout. Supabase stores only the fields a Super Admin changes, plus revision metadata. Deploy the same version of the frontend and backend. Existing Resend template IDs can be removed after cutover.
 
-## Publish the staff layout once
+## Set up the sender
 
-1. Follow [staff access setup](119-crm-staff-access.md) for the database, staff URL, owner, encryption key and Supabase Auth. This feature uses the existing `r8s9t0u1v234` schema. Deploy both services from the same reviewed version. Check the static website serves `/email/sru.png`, `/email/book.png` and `/email/buddy.png` over public HTTPS.
-2. Download **SRU-Staff.html** from the setup kit or from any staff preview. For a first deployment you can also export it from the backend folder with the command below. Check the three absolute image paths point to the canonical static website. The generator takes the hostname from `CRM_LOGIN_URL` and defaults to srubuddy.in.
-3. Open [Resend Templates](https://resend.com/templates), choose **Create template** and drag in the HTML. Use your verified sender and a default subject such as *SRU Buddy staff access*. The backend supplies the specific subject for each event. Check all eight string variables below. Keep tracking off to protect links. Publish and copy the template ID.
-4. On the Render FastAPI **Web Service**, set `RESEND_STAFF_TEMPLATE_ID` to that ID. Keep the domain-restricted sending key in `RESEND_API_KEY`, and a bare address on the verified domain in `RESEND_FROM_EMAIL`. These are backend settings. The static site hosts only public branded images. Save and deploy. The new ID takes priority. Until set, the two original template IDs can still serve invitations and password resets. Other staff notifications require the new ID.
-5. Confirm first sign-in works. Use **Send test to me**, confirm with a fresh authenticator code and check both the Resend delivery event and inbox. The test sends the sign-in instructions to the current Super Admin. It never creates a recovery link. Check a new invitation and a reset with authorized test accounts. Confirm the button opens the expected staff URL and the ticket disappears from the address bar. Reusing a consumed link must fail.
+1. Complete [staff access setup](119-crm-staff-access.md), including the two incremental SQL upgrades if starting at `q7r8s9t0u123`. From `r8s9t0u1v234` apply only [crm_email_library.sql](../supabase/crm_email_library.sql). Code defaults can still send on the staff-only schema. Publishing needs `s9t0u1v2w345`.
+2. Check [Domains in Resend](https://resend.com/domains). For verified `srubuddy.in`, choose `accounts@srubuddy.in`. If only `mail.srubuddy.in` is verified, use e.g. `accounts@mail.srubuddy.in`. Keep click and open tracking off for account mail. Restrict your sending key to this domain.
+3. In **Render → university-ai-luwe → Environment** set `RESEND_FROM_EMAIL` to the bare address and `RESEND_API_KEY` to the sending key. Save and deploy. Keep the key on the FastAPI Web Service only. There is nothing to upload to Resend. You can use your personal email for the Resend dashboard and the initial CRM owner separately.
+4. With the example sender, recipients see **SRU Buddy <accounts@srubuddy.in>**. The first setup link goes to the configured owner. Invitations and resets go to the relevant staff member. Sign-in emails never contain a password. Replies use the sender address, so arrange forwarding or a mailbox with your mail host if needed.
+5. After first sign-in, open **Staff access → Email templates**. Check **From**, choose a staff template and select **Send test to me**. Confirm with a fresh authenticator code. Tests include a banner in the message and no setup or reset ticket. Verify arrival, images and sender in the inbox. Check Resend for delivery status. A configured sender or an accepted request alone cannot prove inbox delivery.
 
-```sh
-python -c "from pathlib import Path; from app.services.mail_catalog import catalog; Path('SRU-Staff.html').write_text(catalog().master,encoding='utf-8')"
-```
+## Edit in the dashboard
 
-| String variable | Meaning |
+- Search all 32 designs, filter by category and switch between desktop and phone previews. Samples use fictional data and disabled links. **Download HTML** and **Copy HTML** include the images as data URLs and keep placeholders for reuse. These exports are snapshots.
+- Choose **Edit template** to change the subject, heading, message, note or button text. Keep staff subjects plain. The server controls URLs and identity rows. Use only the listed text fields, for example `{{Name}}` and `{{Role}}`. Keep `{{Update}}` in the Staff update message. Never put secrets or personal records into saved copy.
+- Select **Update preview**, review the sample and enter a fresh authenticator code. **Save template** affects future staff messages. **Save draft** updates an admissions preview only. Concurrent changes are rejected. Reopen the library to review the latest version.
+- Choose a previous version or **Restore defaults**, preview and save again. This appends a revision. The last 50 revisions are available in the editor. Fields without overrides follow current code defaults, including when reviewing older versions. Use Git history for previous code and artwork.
+- Staff messages cover invitations, password recovery, sign-in details, activation, password changes, account edits, staff updates, suspension, restoration, revoked sessions and assignment transfers. You may pause automatic activation confirmations, account edits and transfers. Security messages cannot be switched off here.
+- The 21 admissions designs support preview, editing and export. No student messages are sent. They require verified recipients, approved data and the conditions listed on each design before enabling delivery.
+
+## Edit the source
+
+In [backend/app/services/mail](../backend/app/services/mail), edit the following files and redeploy the backend.
+
+| File | What it controls |
 | --- | --- |
-| `HEADING` | Banner title |
-| `STAFF_NAME` | Staff display name |
-| `MESSAGE` | Introductory text and inbox preview |
-| `ACCOUNT_EMAIL` | Sign-in email address |
-| `ACCESS_ROLE` | Current staff role |
-| `NOTICE` | Safety or next-step instructions |
-| `CTA` | Button label |
-| `ACTION_URL` | Server-generated button target |
+| `layout.html` | Shared HTML, mobile rules, colors, spacing, header, banner, actions and footer. Keep the Python string.Template slots such as `$heading`, `$rows` and `$url`. Use `$$` for a literal dollar sign. |
+| `row.html` | One table row with `$label` and `$value`. |
+| `staff.json` | Wording, subjects and trigger descriptions for the 11 staff emails. Keep the event keys stable. |
+| `admissions.json` | The 21 admission designs, fields, rows and fictional sample data. Keep the array order stable because the index identifies saved drafts. |
+| `assets/sru.png`, `assets/book.png`, `assets/buddy.png` | Replace the PNGs with your artwork. Keep filenames or update the matching double-quoted `src="cid:filename.png"` references in the HTML. |
 
-The literal button link in the source is `{{{ACTION_URL}}}`. Do not hardcode a ticket, password, authenticator code, or real email address into the template. Check the [Resend import guide](https://resend.com/docs/dashboard/templates/create-template) and [variable guidance](https://resend.com/docs/dashboard/templates/template-variables).
+[mail_catalog.py](../backend/app/services/mail_catalog.py) escapes substitutions, generates plain text, includes matching images by Content-ID and builds the library. No remote image server is needed. [mail_versions.py](../backend/app/services/mail_versions.py) merges saved changes with defaults. Restore defaults if an existing override hides a code change. [staff_delivery.py](../backend/app/services/staff_delivery.py) calls the Resend SDK with bounded retries and one idempotency key for the same send. Resend processes the rendered message, including any one-time link. Restrict dashboard access.
 
-## Which messages are sent
+## API
 
-| Message | Recipient and condition |
-| --- | --- |
-| Account invitation | Pending staff or first owner setup. A single-use 24-hour link lets the recipient set a password and enroll an authenticator. |
-| Forgot password | Active staff requesting recovery or selected by a Super Admin. A single-use 15-minute link requires the current authenticator. |
-| Sign-in details | Selected active staff member. Contains the email, role and normal portal URL. |
-| Staff update | A short plain-text message to one selected active staff member. Keep it free of private data. |
-| Account activated or password changed | Sent after successful setup or reset, respectively. |
-| Account updated | A Super Admin edits the active member's profile or assigned role. |
-| Access suspended or restored | The affected previously activated member. A suspended account receives no sign-in link. |
-| Sessions revoked | A Super Admin closes an active member's sessions and pending links. |
-| Students reassigned | The recipient of a nonempty bulk transfer. Student details stay in the CRM. |
+These paths are relative to `/api/v1/admin/crm` and require a Super Admin session.
 
-For a manual send, select the message and recipient, then confirm with a fresh authenticator code. Tests always use the current operator. Login links use the configured HTTPS page. A new invitation or reset replaces earlier links. Forgot password and First sign-in share a privacy-preserving endpoint. The account status selects the correct email and unknown addresses get a generic response.
+| Method | Resource | Result |
+| --- | --- | --- |
+| GET | `/mail` | Designs, current and default copy, image data, revision and edit availability |
+| GET | `/mail/{key}/history` | Recent versions with editor and timestamp |
+| POST | `/mail/{key}/preview` | Validated sample HTML using the supplied copy |
+| PUT | `/mail/{key}` | Save `content` with expected `revision` and fresh TOTP `code` |
+| POST | `/access` | Action `test` with a staff `test_template` and fresh `code` sends to the signed-in Super Admin |
 
-## Safety and delivery records
-
-`GET /api/v1/admin/crm/mail` returns the library only to a Super Admin. `POST /api/v1/admin/crm/access` accepts the additional MFA-protected actions `details`, `notice` and `test`. The server selects the recipient from the staff directory. A notice is limited to 500 characters. No arbitrary HTML, recipient list or user-supplied button URL is accepted. Invitations and resets use the existing ticket records. Other notices record the member, action, result and provider ID on acceptance in **Activity log**. An accepted request is not proof of inbox delivery.
-
-Automatic notices run after the database change commits. Transient failures use bounded retries with an idempotency key. A worker restart can interrupt a background task. There is no durable mail queue or delivery webhook. Check Resend for bounces, failures and final delivery. A mail failure does not reverse a security change.
-
-Admissions templates are available for review and export only. Every draft shows the condition from the original email map. Verified recipient, consent, accurate quotes and authoritative application, booking, invoice, settlement and decision events are needed before automating those sends. No sample amounts, dates or student names are sent.
+Use a disposable migrated PostgreSQL database for the [staff tests](119-crm-staff-access.md#api). The automated tests use simulated delivery.

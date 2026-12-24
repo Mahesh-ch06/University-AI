@@ -1,5 +1,6 @@
 """CRM login, one-time account setup and owner-only staff operations."""
 
+from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
@@ -56,6 +57,7 @@ class StaffChange(Strict):
         "test",
     ]
     message: str = Field(default="", max_length=500, repr=False)
+    test_template: str = Field(default="details", max_length=48)
     user_id: UUID | None = None
     recipient_id: UUID | None = None
     name: str = Field(default="", max_length=64)
@@ -86,6 +88,28 @@ class LinkInfo(BaseModel):
     secret: str | None = Field(default=None, repr=False)
 
 
+class MailCopy(Strict):
+    subject: str = Field(min_length=1, max_length=150)
+    heading: str = Field(min_length=1, max_length=80)
+    message: str = Field(min_length=1, max_length=900)
+    note: str = Field(min_length=1, max_length=700)
+    button: str = Field(min_length=1, max_length=60)
+    enabled: bool = True
+
+
+class MailPublish(Strict):
+    content: MailCopy
+    revision: int = Field(ge=0)
+    code: str = Field(pattern=r"^[0-9]{6}$", repr=False)
+
+
+class MailRevision(BaseModel):
+    revision: int
+    editor: str
+    created_at: datetime
+    content: MailCopy
+
+
 class MailDesign(BaseModel):
     key: str
     group: str
@@ -94,11 +118,15 @@ class MailDesign(BaseModel):
     trigger: str
     fields: list[str]
     preview: str
-    source: str | None = None
+    source: str
     file: str
+    content: MailCopy
+    defaults: MailCopy
+    revision: int
+    optional: bool
 
 
 class MailLibrary(BaseModel):
-    master: str
     items: list[MailDesign]
-    assets: str
+    images: dict[str, str]
+    editable: bool

@@ -17,12 +17,15 @@ from app.schemas.staff import (
     Email,
     LinkInfo,
     Login,
+    MailCopy,
     MailLibrary,
+    MailPublish,
+    MailRevision,
     SessionInfo,
     StaffChange,
     Ticket,
 )
-from app.services import mail_catalog, staff_delivery
+from app.services import mail_catalog, mail_versions, staff_delivery
 from app.services import staff_access as access
 from app.services import staff_management as management
 
@@ -93,8 +96,26 @@ async def access_panel(db: DB, who: Staff) -> dict:
 
 
 @router.get("/admin/crm/mail")
-async def mail_library(who: Staff) -> MailLibrary:
-    return mail_catalog.catalog()
+async def mail_library(who: Staff, db: DB) -> MailLibrary:
+    return await mail_versions.library(db)
+
+
+@router.get("/admin/crm/mail/{key}/history")
+async def mail_history(key: str, who: Staff, db: DB) -> list[MailRevision]:
+    return await mail_versions.history(db, key)
+
+
+@router.post("/admin/crm/mail/{key}/preview")
+async def mail_preview(key: str, who: Staff, content: MailCopy) -> dict[str, str]:
+    mail_catalog.check(key, content)
+    return {"preview": mail_catalog.preview(key, content)}
+
+
+@router.put("/admin/crm/mail/{key}")
+async def mail_publish(
+    key: str, who: Staff, db: DB, data: MailPublish, request: Request
+) -> dict[str, int]:
+    return await mail_versions.publish(db, who, key, data, security.ip_bucket(request))
 
 
 @router.post("/admin/crm/access")
