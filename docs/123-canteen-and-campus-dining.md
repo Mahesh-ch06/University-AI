@@ -9,17 +9,21 @@ model in one call.
 1. `places.py` still answers what has an exact confirmed answer: mess, cafeteria and kiosk hours, midnight orders, the library.
 2. `dining.read` reads any other food question: which place (canteen, cafeteria, kiosks, mess), what is asked (29 topics such as
    regional food, a dish, juices, price, hygiene, allergy, payment, visitors), the state or dish named, a day, and a price the
-   student states. A short follow-up ("What about juices?", "Is it clean?") keeps the place of the last food answer.
+   student states. A short follow-up ("What about juices?", "Is it clean?") keeps the place of the last food answer. A complete
+   question ("Where can I eat on campus?") starts afresh.
 3. `dining.brief` gives the model `prompts/dining_reply_v1.md` and four short lists: **CONFIRMED**, **NOT KNOWN**,
    **THE STUDENT** (home state, diet, allergy, as the student said it) and **ALREADY TOLD**. Only the facts for this question go in.
 4. `dining.faults` checks the words. A clock time, price, certificate, payment method, facility, promise ("100% safe") or dish
-   that the facts don't hold sends the plain checked sentence from `knowledge_base/dining_lines.json` instead. There is no second
-   model call.
+   that the facts don't hold sends the plain checked sentence from `knowledge_base/dining_lines.json` instead. The same happens
+   when the words say that visitors are welcome, that a place is open every day or is spacious, give the canteen's food to the
+   Central Cafeteria or a kiosk, send the student to the Admissions Office, ask for a programme, or pass over a price or facility
+   the student stated. There is no second model call.
 5. `dining.suggestions` gives at most three buttons. A button the chat has had, or one whose subject was answered, is not shown.
 
 A message that also asks about something else ("What is the CSE fee and is the canteen food good?") takes the usual path with
 `dining.note`, so the food part uses the same facts. Questions only about the hostel mess keep the hostel guide's answers, unless
-the student comes to it from the canteen or names a cuisine. No call, form or admission question is added to a food answer. The
+the student comes to it from the canteen or names a cuisine. "How much does it cost?" about the mess is answered with "included in
+the hostel fee", without the fee form. No call, form or admission question is added to a food answer. The
 rules for asking the name and the mobile number are unchanged.
 
 ## Where the facts are
@@ -51,4 +55,4 @@ other subjects that must be left alone; follow-ups and remembered preferences; i
 itself with a stand-in model; every suggested button.
 
 Real Gemini: `live-eval.yml` with `subset=students-canteen` asks the chats marked `canteen` in `evals/student_questions.txt` and
-prints the answers to be read.
+prints the answers to be read. All 60 answers were read after each run on 24 Dec 2026, and every fault found became a test.
