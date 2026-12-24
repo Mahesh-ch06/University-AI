@@ -135,7 +135,8 @@ def _named(sentence: str) -> str:
     if not what or _SOURCE.search(what) or re.match(r"(?:it|this|that|them|these|those|so)\b(?!\s+\w+\s+\w)", what, re.I):
         return MISSING
     about = _ABOUT_IT.sub("", what)
-    if about == what and any(words.search(what) for words in _DETAIL.values()) or about == what and re.match(r"(?:whether|if|how|when|where|what|which|who|the|its|your|any|an?)\b", what, re.I):
+    a_detail = any(words.search(what) for words in _DETAIL.values())
+    if about == what and (a_detail or re.match(r"(?:whether|if|how|when|where|what|which|who|the|its|your|any|an?)\b", what, re.I)):
         return f"SR University hasn’t confirmed {what}."
     return f"SR University hasn’t confirmed anything about {about}."
 
