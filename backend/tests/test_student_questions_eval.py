@@ -39,6 +39,18 @@ def test_the_chats_on_the_universitys_corrections_can_be_asked_alone(runner):
     assert runner.parse_args(["--owner"]).owner and not runner.parse_args(["--again"]).owner
 
 
+def test_the_ranking_chats_cover_every_script_and_point_to_mixed_ranks(runner):
+    ranking = [chat for chat in runner.load(runner.QUESTIONS.read_text(encoding="utf-8")) if chat["ranking"]]
+    assert len(ranking) >= 10 and {"en", "te-Latn", "te-Telu", "hi-Latn", "hi-Deva"} <= {chat["language"] for chat in ranking}
+    assert runner.parse_args(["--ranking"]).ranking and not runner.parse_args([]).ranking
+
+    def mixed(answer):
+        return "ranks_mixed" in runner.checks(answer, question="rank?", expected=None, language="en", number=False, cards=[],
+                                              before=[], detected="en")
+    assert mixed("SRU is 7th in India and in the 801–1000 band.")
+    assert not mixed("- **Global ranking:** 801–1000 band worldwide.\n- **National category ranking:** 7th among state private universities.")
+
+
 def test_no_question_holds_a_number_that_could_be_a_real_mobile(runner):
     from run_eval import PHONE_RE
     assert not PHONE_RE.search(runner.QUESTIONS.read_text(encoding="utf-8"))

@@ -24,9 +24,10 @@
   - **NIRF (National Institutional Ranking Framework) 2025**: Holds the **91st rank in NIRF for the Engineering category** (improved from 98th to 91st, securing top 100 ranks every year since 2021); ranked in the **101–150 band in the University category**.
   - **NBA Tier-I Accreditation**: **B.Tech CSE, ECE, EEE, ME and CE hold Tier-I accreditation** from the National Board of Accreditation (NBA); it is a programme accreditation, not a university tier.
   - **ICAR Accreditation**: The School of Agriculture received prestigious **ICAR accreditation**, making SR University the **first private university in the Telugu States** to achieve it.
-  - **QS Asia University Rankings 2027**: Debuts in the **701–710 Rank Band globally in Asia** and ranked **19th among Private Universities in India**.
-  - **THE (Times Higher Education) World University Rankings 2027**: Placed in the **801–1000 band globally**, ranked **7th in India** among private universities, and **6th in India in Research Quality**.
-  - **UI GreenMetric World University Rankings 2026**: Ranked **16th among Indian institutions** and **540th globally** for sustainability and green campus stewardship.
+  - **QS World University Rankings: Asia 2027** (first appearance). Asia ranking: 701–710 band in Asia. National category ranking: 19th among State Private Universities in India, as reported by SR University.
+  - **Times Higher Education (THE) World University Rankings 2027**. Global ranking: 801–1000 band worldwide. National category ranking: 7th among State Private Universities in India, as reported by SR University.
+  - **THE Research Quality**: 6th in India, as reported by SR University.
+  - **UI GreenMetric World University Rankings 2026** (sustainability and green campus). Global ranking: 540th worldwide. National ranking: 16th among Indian institutions.
   - **ARIIA 2020**: Ranked **1st among private institutions in India** by the Ministry of Education.
   - **Distinction (as SR University describes itself)**: India’s youngest and only private university in Telangana to achieve national and global ranks.
 * **Research & Innovation Powerhouse**:

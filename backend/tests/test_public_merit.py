@@ -91,7 +91,7 @@ async def test_concerns_do_not_assert_rejection_or_guess_a_building(chat):
 @pytest.mark.parametrize("query", ["What is the NIRF ranking of SR University?", "SRU’s NIRF rank?", "NIRF"])
 async def test_category_specific_ranking_is_direct_and_sourced(chat, query):
     result = await chat(query, phone=False)
-    assert "91st in Engineering" in result["answer"] and "University category" in result["answer"]
+    assert "Engineering category:** 91st in India" in result["answer"] and "University category" in result["answer"]
     assert "2025" in result["answer"] and result["sources"] and chat.model.calls == 0
 
 

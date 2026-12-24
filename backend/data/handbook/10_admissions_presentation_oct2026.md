@@ -9,15 +9,15 @@
 
 * **Tagline**: "Step into the next-gen living-learning campus." SR University describes itself as India's youngest university to achieve national and global rankings and accreditation, and as one of India's youngest and fastest-growing universities.
 * **Campus**: 170+ acre lush green sprawling campus at Warangal, Telangana.
-* **NIRF (Engineering category)**: Rank **98** in 2023, **98** in 2024 and **91** in 2025. Top 100 engineering institutions in India for four years in a row. The presentation also describes SRU as #1 in Telangana.
+* **NIRF (Engineering category)**: Rank **98** in 2023, **98** in 2024 and **91** in 2025. Top 100 engineering institutions in India for four years in a row.
 * **Times Higher Education (THE) World University Rankings 2026**:
-  - Overall: global band **801–1000**; **7th** among private universities in India.
-  - Asia rankings 2026: rank band **351–400**; **7th** among Indian private universities.
-  - Computer Science: global band 601–800; national rank **21**.
-  - Engineering: global band 601–800; national rank **18**.
-  - University category: global band 801–1000; national rank **28**.
-  - Research Quality: **6th** in India (global band 801–1000).
-* **THE Sustainability Impact Ratings 2026 (overall)**: **24th** in India; global band **401–600**.
+  - Overall. Global ranking: **801–1000** band worldwide. National category ranking: **7th** among private universities in India, as stated in the presentation.
+  - Asia University Rankings 2026. Asia ranking: **351–400** band in Asia. National category ranking: **7th** among Indian private universities, as stated in the presentation.
+  - Computer Science. Global ranking: 601–800 band worldwide. National ranking: **21st** in India.
+  - Engineering. Global ranking: 601–800 band worldwide. National ranking: **18th** in India.
+  - University category. Global ranking: 801–1000 band worldwide. National ranking: **28th** in India.
+  - Research Quality. Global ranking: 801–1000 band worldwide. National ranking: **6th** in India.
+* **THE Sustainability Impact Ratings 2026 (overall)**. Global ranking: **401–600** band worldwide. National ranking: **24th** in India.
 * **UI GreenMetric World University Rankings 2025**: **23rd** in India.
 * **ICAR Accreditation**: for both the School of Agriculture and the B.Sc. (Hons.) Agriculture programme; SRU is the first private university in Telangana and Andhra Pradesh to achieve it.
 * **NBA**: Tier-I accreditation for UG engineering programmes.

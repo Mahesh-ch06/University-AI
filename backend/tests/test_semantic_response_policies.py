@@ -43,7 +43,7 @@ def test_versioned_verified_facts_metadata():
     the_fact = fact_service.get_fact("fact.rankings.the_2027_research")
     assert the_fact is not None
     assert the_fact.academic_year == "2027-28"
-    assert "#6 in India in Research Quality" in the_fact.statement
+    assert "6th in India for Research Quality" in the_fact.statement
     assert "Times Higher Education" in the_fact.source
     assert the_fact.verification_status == "verified"
     assert the_fact.valid_from and the_fact.valid_until
@@ -99,7 +99,7 @@ async def test_guided_response_generation_why_choose_sru():
     # AGENTS.md rule 22 (Dec 2026, docs/79): verified rankings in their own wording, no unsourced "premier"
     assert "premier" not in answer.lower() and "top-ranked" not in answer.lower()
     assert "SR University's standing" in answer
-    assert "#6 in India in Research Quality" in answer
+    assert "**THE Research Quality:** 6th in India, as reported by SR University." in answer
     assert "ICAR accreditation" in answer
     assert "₹51 LPA" in answer
     assert len(chips) >= 2

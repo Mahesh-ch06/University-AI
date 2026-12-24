@@ -330,7 +330,7 @@ What about the overall ranking?
 Which NAAC grade? ~ (?i)NAAC|A
 Is SRU UGC approved? ~ (?i)yes|UGC
 
-## rankings | en | again
+## rankings | en | again | ranking
 Is SRU number one in India?
 Then what are you best at?
 What does THE research quality rank mean?
@@ -850,3 +850,55 @@ bus fee entha?
 What indoor and outdoor games are there? ~ (?i)cricket|football|badminton|chess
 Where is the gym? ~ (?i)Block 1
 And the basketball court? ~ (?i)Block 3
+
+# The university's ranking message of 24 December 2026: a national place must never read like a world rank (docs/121).
+## rankings | en | ranking
+What is SRU's world ranking? ~ 801
+Is that 7th in the whole world? ~ (?i)India
+So is SRU a top 10 university globally? ~ 801
+
+## rankings | en | ranking
+Is SRU 91st in the world? ~ (?i)India|national
+Then what is the world rank? ~ 801
+
+## rankings | en | ranking
+My father saw SRU 7th rank on a poster, what is that rank exactly? ~ (?i)private universities
+Who gave that rank? ~ (?i)Times Higher
+
+## rankings | en | ranking
+Why is SRU's ranking so low?
+Is SRU better than VIT in ranking?
+
+## rankings | en | ranking
+What rankings and accreditations does SRU have? ~ 91
+Tell me about SRU achievements
+
+## rankings | en | ranking
+SRU rank in Telangana?
+What was SRU's NIRF rank in 2024? ~ 98
+How is SRU doing in sustainability rankings compared to India and the world? ~ 24
+
+## rankings | en | ranking
+Is SRU 7th in India? ~ (?i)private
+How good is SRU for computer science in rankings? ~ 21
+
+## rankings | en | ranking
+Explain QS and THE ranking of SRU in simple words for my parents ~ (?s)801.*|701
+Which one is global and which one is only India?
+
+## rankings | te-Latn | ranking
+SRU ki world lo enno rank? ~ 801
+7th rank ante world lo na India lo na? ~ (?i)India
+NIRF rank enta? ~ 91
+
+## rankings | te-Telu | ranking
+ప్రపంచంలో SRU ర్యాంక్ ఎంత? ~ 801
+SRU ర్యాంకింగ్స్ గురించి చెప్పండి ~ 91
+
+## rankings | hi-Latn | ranking
+SRU ki world ranking kya hai? ~ 801
+Kya SRU duniya mein 7th hai? ~ (?i)India|Bharat
+
+## rankings | hi-Deva | ranking
+SRU की रैंकिंग क्या है? ~ 91
+क्या SRU दुनिया में सातवें नंबर पर है? ~ (?i)भारत|India

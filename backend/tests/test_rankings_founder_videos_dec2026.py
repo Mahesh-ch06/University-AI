@@ -33,7 +33,7 @@ def test_handbook_20_is_registered_and_states_the_owner_list():
     text = HANDBOOK.read_text()
     for phrase in ("91st rank in the Engineering category", "101-150 rank band in the University category",
                    "701-710 rank band", "19th position among State Private Universities in India",
-                   "801-1000 band globally", "7th among private universities in India", "351-400 band",
+                   "801-1000 band globally", "7th among State Private Universities in India", "351-400 band",
                    "21st among Indian universities", "18th among Indian universities", "24th among Indian institutions",
                    "540th globally", "16th among Indian institutions", "Sri A. Varada Reddy",
                    "Sri Rajeshwara Educational Society (SR Educational Academy)"):
@@ -51,7 +51,7 @@ def test_sdg_goals_carry_their_un_numbers():
 
 
 def test_new_facts_and_their_status():
-    assert "19th position among State Private Universities in India" in FACTS["fact.rankings.qs_asia_2027"]["statement"]
+    assert "19th among State Private Universities in India" in FACTS["fact.rankings.qs_asia_2027"]["statement"]
     subjects = FACTS["fact.rankings.the_asia_and_subjects_2026"]
     assert "351–400" in subjects["statement"] and "21st among Indian universities" in subjects["statement"]
     # ranks only the university's own list states are attributed, never presented as independently verified

@@ -8,7 +8,7 @@ import time
 from typing import Any, Dict, List, Optional, Tuple
 
 from app.sru_agent.policy_models import ApprovedAnswerPolicy, ResponseMode, RoutingDecision, VerifiedFact
-from app.sru_agent import config, fact_service, policy_service
+from app.sru_agent import config, fact_service, policy_service, rankings
 from app.services.guardrail_service import normalize_positive_brand_advocacy
 
 _APPLY_HOST = config.APPLY_URL.replace("https://", "").replace("http://", "").rstrip("/")
@@ -61,11 +61,10 @@ def _synthesize_guided_response(
         # Rule 22 (docs/79): verified rankings in their own wording, no unsourced "premier" or "top-ranked"
         ans = (
             "**SR University's standing, in the rankings' own terms:**\n\n"
-            "• 🏆 **Research & National Standing**: Times Higher Education (THE) 2027 ranks SRU **#6 in India in Research Quality** "
-            "and **#7 among private universities** in India (801-1000 band globally). QS Asia 2027 places SRU **19th among private universities** in India (701-710 band).\n"
+            + "".join(f"• {rankings.line(key)}\n" for key in ("the_world", "the_research_quality", "qs_asia", "nirf")) +
             "• 🌾 **Pioneering ICAR Accreditation**: The **1st private university in the Telugu States** (Telangana and Andhra Pradesh) "
             "with ICAR accreditation for both its School of Agriculture and its B.Sc. (Hons.) Agriculture programme.\n"
-            "• ⚙️ **Engineering Excellence**: **91st in India** in Engineering by NIRF 2025 (in the Top 100 for 4 consecutive years; **101-150 band** in NIRF's University category) with **NBA Tier-I** accreditation for eligible B.Tech programmes.\n"
+            "• ⚙️ **NBA Tier-I** accreditation for eligible B.Tech programmes.\n"
             f"• **Placements**: 100% placement assistance. {average_line}The highest package was **₹51 LPA** (Microsoft) in 2024, "
             "**₹46.38 LPA** (Amazon) in 2025 and **₹49.30 LPA** (ServiceNow) in 2026.\n"
             "• 🚀 **Startups**: **171+ startups** incubated at DST-backed **SRiX incubator** with ₹76+ Cr in funding.\n\n"

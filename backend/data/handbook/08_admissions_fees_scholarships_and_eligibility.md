@@ -216,9 +216,9 @@ hostel is added to a fee only when the student chooses it.
 
 ## 6. Rankings and accreditations
 
-- **NIRF 2025**: 91st rank, Engineering category; 101-150 rank band, University category.
-- **THE World University Rankings 2027**: 7th among private universities in India; 801-1000 rank band.
-- **QS World University Rankings: Asia 2027**: 19th among private universities in India; 701-710 rank band.
+- **NIRF 2025**: National ranking, Engineering category: 91st in India. National ranking, University category: 101-150 rank band in India.
+- **THE World University Rankings 2027**: Global ranking: 801-1000 rank band worldwide. National category ranking: 7th among State Private Universities in India, as reported by SR University.
+- **QS World University Rankings: Asia 2027**: Asia ranking: 701-710 rank band in Asia. National category ranking: 19th among State Private Universities in India, as reported by SR University.
 - **ICAR**: First private university in Telangana and Andhra Pradesh to achieve ICAR accreditation, for both College and Program.
 
 ---

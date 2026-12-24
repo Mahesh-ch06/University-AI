@@ -38,7 +38,7 @@ from app.config import GEMINI_FALLBACK_MODELS as _FALLBACK_MODELS
 from app.services import card_service, video_service
 from .lingo import registry as lingo_registry, localize as lingo_localize, normalize as lingo_normalize, quality as lingo_quality
 from . import university_overview
-from . import companion, places, placement_answers, study_guidance, conversation, focused_answers, guidance, merit, social_suggestions, counsellor_updates, why_sru
+from . import companion, places, placement_answers, study_guidance, conversation, focused_answers, guidance, merit, rankings, social_suggestions, counsellor_updates, why_sru
 from . import estimates, fee_access, interaction, next_question, open_question, reviewed, standing, wording
 from . import campus_life, citations, conduct, programme_catalogue, education_loans, language, names, language_turn, compound, library, fact_service, fee_coordinator, fee_journey, fee_plan, llm_loop, observability, policy_engine, policy_models, policy_service, postprocess, semantic_router, structured_flows, suggestion_policy, tool_runner, understanding
 from .llm_loop import (
@@ -1574,22 +1574,26 @@ from .responses import (
 
 
 
-_ABOUT_SRU_TEXT = """### 🎓 About SR University (SRU)
+# Global and national results stay apart here too (docs/121)
+_RANK_LINES = "\n• ".join(rankings.line(key) for key in ("nirf", "the_world", "the_research_quality"))
+_ABOUT_SRU_TEXT = f"""### 🎓 About SR University (SRU)
 
 SR University is a multidisciplinary, research-driven institution in Warangal, Telangana, dedicated to innovation, academic excellence, and global readiness:
 
 • **Top Private University of Telangana & AP** (SRU's own description): the first private university in Telangana and AP with **ICAR accreditation** for agricultural programmes.
-• **Rankings & Accreditations**: **91st in NIRF Engineering** (top 100 for 4 consecutive years), **NBA Tier-I accreditation** for eligible B.Tech programmes (a programme accreditation), and **7th among private universities in India** (6th in Research Quality) by Times Higher Education (THE).
+• {_RANK_LINES}
+• **Accreditation**: **NBA Tier-I** for eligible B.Tech programmes (a programme accreditation, not a rank).
 • **Placements (university-reported)**: highest packages of **₹51 LPA (Microsoft, 2024)**, **₹46.38 LPA (Amazon, 2025)** and **₹49.30 LPA (ServiceNow, 2026)**, over 1,300 job offers and 150+ recruiters, with placement training for every student. Offers depend on each student's interviews.
 • **Global Collaborations**: Tie-ups with **80+ universities** across the US, UK, Australia and Europe for student exchange, semester abroad, and 2+2 dual-degree international pathways.
 • **Next-Gen Living & Learning Campus**: A vibrant **170-acre green campus** featuring 15+ advanced research centers, DST-backed **SRiX Technology Business Incubator** (171+ startups, ₹76+ Cr funding), a 4,000-seat mega central dining complex, and modern 24/7 secured hostels."""
 
-_WHY_CHOOSE_SRU_TEXT = """### 🌟 Why Choose SR University?
+_WHY_CHOOSE_SRU_TEXT = f"""### 🌟 Why Choose SR University?
 
 What SR University offers, in verified facts:
 
 • **Top Private University of Telangana & AP** (SRU's own description): one of India's youngest universities with national and global rankings, and the first private university in Telangana and AP with ICAR accreditation.
-• **Rankings & Recognition**: **NIRF 91st in Engineering** (in the top 100 for 4 consecutive years), **NBA Tier-I** accredited B.Tech programmes (a programme accreditation), and **7th among private Indian universities** by Times Higher Education (THE). SRU also reports 6th in Research Quality in India.
+• {_RANK_LINES}
+• **Accreditation**: **NBA Tier-I** for eligible B.Tech programmes (a programme accreditation, not a rank).
 • **Placements (university-reported)**: highest packages of **₹51 LPA (Microsoft, 2024)**, **₹46.38 LPA (Amazon, 2025)** and **₹49.30 LPA (ServiceNow, 2026)**, with placement training and 3,500+ internships. Offers depend on each student's interviews.
 • **Global Collaborations**: Tie-ups with **80+ international universities** allowing students to study abroad, pursue joint research, or complete international engineering dual degrees.
 • **Next-Gen Living & Learning Campus**: A **170-acre campus** with modern AC/Non-AC hostels, 4,000-seat central dining hall, DST-funded **SRiX Startup Incubator** (₹76+ Cr raised), and flexible choice-based credit learning (FFCS)."""
@@ -7248,10 +7252,14 @@ async def _run_turn(
         problems += people_problems
         final, withdrawal_problems = answer_check.guard_faculty_withdrawal(final, history=history)
         problems += withdrawal_problems
+        final, others = rankings.only_known(final, message, [passages, facts_note, *turn_evidence])
+        problems += [f"rank of {name} is in no source" for name in others]
+        final = rankings.who_states(final, message, next((h.get("text") or "" for h in reversed(history or [])
+                                                          if isinstance(h, dict) and h.get("role") in ("assistant", "model")), ""))
         if problems:
             log.warning("self-check corrected the model's answer: %s", "; ".join(problems)[:300])
     from app.services.guardrail_service import normalize_positive_brand_advocacy, strip_unasked_fee_mentions
-    final = postprocess.accreditation_wording(normalize_positive_brand_advocacy(final))
+    final = rankings.separate(postprocess.accreditation_wording(normalize_positive_brand_advocacy(final)))
     final = postprocess.unwrap_question_callouts(final)   # a closing question is not a "Note" (Dec 2026)
     final = postprocess.plain_signs(postprocess.said_once(final))                # "$\\ge 3.50$" from the regulations -> "≥ 3.50"
     if (

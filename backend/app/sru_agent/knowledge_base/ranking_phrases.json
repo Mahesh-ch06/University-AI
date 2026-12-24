@@ -1,0 +1,12 @@
+{
+ "note": "Lines said about rankings (sru_agent/rankings.py, docs/121). {names} is the other university.",
+ "lines": {
+  "other_ranks": {
+   "en": "I have verified ranking figures only for SR University, so please check {names} on the ranking’s own website.",
+   "te-Latn": "Naa daggara SR University ranking figures matrame verified ga unnayi, kabatti {names} rank ni aa ranking official website lo chudandi.",
+   "te": "నా దగ్గర SR University ర్యాంకింగ్ వివరాలు మాత్రమే ధృవీకరించి ఉన్నాయి, కాబట్టి {names} ర్యాంక్‌ను ఆ ర్యాంకింగ్ అధికారిక వెబ్‌సైట్‌లో చూడండి.",
+   "hi-Latn": "Mere paas sirf SR University ke verified ranking figures hain, isliye {names} ka rank us ranking ki official website par dekhiye.",
+   "hi": "मेरे पास केवल SR University के सत्यापित रैंकिंग आँकड़े हैं, इसलिए {names} की रैंक उस रैंकिंग की आधिकारिक वेबसाइट पर देखिए।"
+  }
+ }
+}

@@ -28,11 +28,13 @@ SR University describes itself as India’s youngest and only private university
   - **NBA Tier-I accredited** B.Tech programmes: CSE, ECE, EEE, ME and CE. This is a programme accreditation, not a university tier.
 * **ICAR (Indian Council of Agricultural Research)**:
   - The School of Agriculture received official **ICAR accreditation**, making SR University the **first private university in the Telugu States** (Telangana & Andhra Pradesh) to receive ICAR accreditation.
-* **QS Asia University Rankings 2027**:
-  - Ranked **19th among private universities in India** (701–710 rank band) in the QS World University Rankings: Asia 2027.
+* **QS World University Rankings: Asia 2027**:
+  - Asia ranking: 701–710 band in Asia.
+  - National category ranking: 19th among State Private Universities in India, as reported by SR University.
 * **Times Higher Education (THE) World University Rankings 2027**:
-  - Ranked **7th among private universities in India** (801–1000 rank band) in the THE World University Rankings 2027.
-  - Ranked **6th in India in Research Quality**.
+  - Global ranking: 801–1000 band worldwide.
+  - National category ranking: 7th among State Private Universities in India, as reported by SR University.
+* **THE Research Quality**: 6th in India, as reported by SR University.
 
 ---
 

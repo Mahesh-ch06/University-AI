@@ -855,19 +855,19 @@
   ],
   "jee_gap_note": "The fee card lists 90–94.5 percentile for 30% and 95+ for 40%; a JEE percentile between 94.5 and 95 is not covered, so no scholarship is applied for it and the Admissions Office confirms.",
   "transport_note": "The university bus fee will be confirmed at the time of joining.",
-  "rankings_source": "Rankings and accreditations as printed on the official 2027-28 fee card.",
+  "rankings_source": "Rankings and accreditations of the official 2027-28 fee card, worded so that global and national results stay apart (24 Dec 2026; the card prints \"private universities\", the university's wording is \"state private universities\").",
   "rankings": [
     {
       "body": "NIRF 2025",
-      "claim": "91st rank, Engineering category; 101-150 rank band, University category"
+      "claim": "National ranking, Engineering category: 91st in India. National ranking, University category: 101-150 rank band in India"
     },
     {
       "body": "THE World University Rankings 2027",
-      "claim": "7th among private universities in India; 801-1000 rank band"
+      "claim": "Global ranking: 801-1000 rank band worldwide. National category ranking: 7th among State Private Universities in India, as reported by SR University"
     },
     {
       "body": "QS World University Rankings: Asia 2027",
-      "claim": "19th among private universities in India; 701-710 rank band"
+      "claim": "Asia ranking: 701-710 rank band in Asia. National category ranking: 19th among State Private Universities in India, as reported by SR University"
     },
     {
       "body": "ICAR",

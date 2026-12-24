@@ -10,7 +10,7 @@ import re
 from dataclasses import dataclass
 from urllib.parse import quote
 
-from . import campus_facts, campus_life, config, conversation, education_loans, eligibility, fact_service, fee_intake, fee_journey, fees, guidance, library, programme_catalogue, quick_facts, wording
+from . import campus_facts, campus_life, config, conversation, education_loans, eligibility, fact_service, fee_intake, fee_journey, fees, guidance, library, programme_catalogue, quick_facts, rankings, wording
 
 _CAMPUS = "01_campus_life_and_facilities.md"
 _HOSTEL = "04_hostels_rules_and_discipline_code.md"
@@ -461,27 +461,19 @@ def _policy_detail(text: str, previous: str) -> Reply | None:
                 return Reply(scope + f"SR University reports **{total[1]} startups incubated** at "
                              "SR Innovation Exchange (SRiX).",
                              (_source(_VERIFIED, "SRiX incubation figures"),))
-    hindi_rank = re.fullmatch(
-        r"(?:(?:sru|sr university) (?:ka |ki )?)?nirf(?: 2025)?(?: rank(?:ing)?)? "
-        r"(?:kya hai|kitn[ai] hai|batao|bataiye)[ ?.]*", text)
-    nirf = re.fullmatch(
-        r"(?:(?:what(?:'s| is|’s)|tell me|show me) (?:the )?)?(?:(?:sru|sr university)(?:['’]s)? )?"
-        r"nirf(?: 2025)?(?: engineering)?(?: rank(?:ing)?s?)?(?: (?:of|for|at) (?:sru|sr university))?[ ?.]*", text)
-    if nirf or hindi_rank or concern or re.fullmatch(r"(?:is |was )?(?:sru|sr university) (?:ranked |rank )?(?:the )?"
+    hindi_rank = _HINDI_NIRF.fullmatch(text)
+    if hindi_rank or concern or re.fullmatch(r"(?:is |was )?(?:sru|sr university) (?:ranked |rank )?(?:the )?"
                                r"(?:number (?:one|1)|#1|first|1st)(?: overall)?(?: in india)?(?: overall)?[ ?.]*", text):
         line = " ".join(quick_facts._lines(_VERIFIED, "**NIRF 2025**"))
-        rankings = re.search(r"\*\*NIRF (\d{4})\*\*.*?\*\*(\d+\w+) rank in NIRF for the Engineering category"
+        ranks = re.search(r"\*\*NIRF (\d{4})\*\*.*?\*\*(\d+\w+) rank in NIRF for the Engineering category"
                              r".*?\*\*([\d–-]+) band in the University category", line)
-        if rankings:
-            year, engineering, university = rankings.groups()
+        if ranks:
+            year, engineering, university = ranks.groups()
             if hindi_rank:
-                return Reply(f"NIRF {year} mein SRU ke results\n\n- **Engineering rank {engineering}**\n"
+                return Reply(f"NIRF {year} sirf India ki ranking hai. Isme SRU ke results:\n\n"
+                             f"- **Engineering rank {engineering}** India mein\n"
                              f"- University category mein **{university} band**",
                              (_source(_VERIFIED, "NIRF rankings by category"),), localised=True)
-            if nirf:
-                return Reply(f"SRU’s NIRF {year} results vary by category.\n\n"
-                             f"- **{engineering} in Engineering**\n- **{university} band** in the University category",
-                             (_source(_VERIFIED, "NIRF rankings by category"),))
             if concern:
                 rule = " ".join(quick_facts._lines(_ACADEMIC, "**Minimum Permitted Attendance**"))
                 minimum = re.search(r"minimum of (\d+%) attendance\*\* in each course", rule)
@@ -493,9 +485,9 @@ def _policy_detail(text: str, previous: str) -> Reply | None:
                              "your branch. Ask for the median salary and the share of graduates placed. "
                              "What concerns you most about joining?",
                              (_source(_ACADEMIC, "Attendance requirements"), _source(_VERIFIED, "NIRF rankings by category")))
-            return Reply(f"SRU ranks **{engineering} for engineering** in NIRF {year} and is in the **{university} band** "
-                         "among universities. It isn’t placed first overall in India, so please read any “number one” "
-                         "claim together with its category and year.",
+            return Reply(f"SRU ranks **{engineering} in India for engineering** in NIRF {year}, a national ranking, and is in "
+                         f"its **{university} band** for the University category. It isn’t placed first overall in India, so "
+                         "please read any “number one” claim together with its category and year.",
                          (_source(_VERIFIED, "NIRF rankings by category"),))
     if re.fullmatch(r"(?:(?:what(?:'s| is)|how much(?: is)?|tell me|is there) (?:the |an |a )?)?"
                     r"(?:sru )?application (?:form )?(?:fees?|charge|cost)(?: at sru)?[ ?.]*", text):
@@ -937,26 +929,17 @@ def _club_reply(text: str, previous: str, last_answer: str) -> Reply | None:
                      _CLUB_SOURCE, chips=("Architectural projects", "Designing and Branding Club"))
 
 
-def _ranking_overview(text: str) -> Reply | None:
-    if not re.fullmatch(r"(?:(?:what (?:is|are)|show(?: me)?|tell me(?: about)?|give me|list) (?:the )?)?"
-                        r"(?:(?:sru|sr university)(?:['’]s)? )?(?:university )?rankings?"
-                        r"(?: (?:of|for|at) (?:sru|sr university))?[ ?.]*", text):
+_HINDI_NIRF = re.compile(r"(?:(?:sru|sr university) (?:ka |ki )?)?nirf(?: 2025)?(?: rank(?:ing)?)? "
+                         r"(?:kya hai|kitn[ai] hai|batao|bataiye)[ ?.]*")
+
+
+def _rankings(message: str) -> Reply | None:
+    """A plain question about a rank: every result on its own line, with its scope and exact category (docs/121)."""
+    found = None if _HINDI_NIRF.fullmatch(message.strip().casefold()) else rankings.answer(message)   # it has a Hindi text
+    if not found:
         return None
-    source = "11_official_website_facts_nov2026.md"
-    lines = quick_facts._lines(source, "**NIRF ", "**Times Higher Education World", "**QS World")
-    rows = []
-    for line in lines:
-        nirf = re.match(r"\*\*NIRF (\d{4}):\*\* (\d+\w+) in the Engineering category.*?([\d–-]+) band in the University category", line)
-        world = re.match(r"\*\*(Times Higher Education|QS) World University Rankings(: Asia)? (\d{4}):\*\* ([\d–-]+) band", line)
-        if nirf:
-            rows.extend([f"- **NIRF {nirf[1]} Engineering** — {nirf[2]}",
-                         f"- **NIRF {nirf[1]} University** — {nirf[3]} band"])
-        elif world:
-            label = "QS Asia" if world[2] else "Times Higher Education World"
-            rows.append(f"- **{label} {world[3]}** — {world[4]} band")
-    if rows:
-        return Reply("SR University reports these results by category.\n\n" + "\n".join(rows),
-                     (_source(source, "Rankings and accreditations"),))
+    text, shown = found
+    return Reply(text, tuple(_source(t.fact_id, t.source) for t in {t.fact_id: t for t in shown}.values()))
 
 
 _DIRECTIONS = re.compile(
@@ -1198,8 +1181,8 @@ def read(message: str, history: list, *, source: str, roman: str = "") -> Reply 
     previous = next((h.get("text") or "" for h in reversed(history) if h.get("role") == "user"), "")
     if detail := _conversation_detail(" ".join(text.split()), previous.casefold()):
         return detail
-    if rankings := _ranking_overview(text):
-        return rankings
+    if ranks := _rankings(message):
+        return ranks
     if activities := _campus_followup(text, previous):
         return activities
     degree = _degree_followup(text, previous)

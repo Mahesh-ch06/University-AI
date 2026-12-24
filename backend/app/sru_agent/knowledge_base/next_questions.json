@@ -80,7 +80,7 @@
    ]
   },
   {
-   "when": "\\b(?:rank\\w*|nirf|naac|nba|qs|accredit\\w*|ugc|recogni[sz]ed|awards?)\\b",
+   "when": "\\b(?:rank\\w*|nirf|naac|nba|qs|accredit\\w*|ugc|recogni[sz]ed|awards?)\\b|ర్యాంక్|रैंक",
    "ask": [
     "matters",
     "get_ready"
@@ -204,6 +204,7 @@
   "matters": {
    "chips": [
     "Placements at SRU",
+    "Research & innovation",
     "Campus life"
    ]
   },
@@ -322,11 +323,11 @@
    "hi": "क्या आपके पास कोई स्टार्टअप आइडिया है? मैं फ़ंडिंग या वहाँ की नौकरियों और इंटर्नशिप के बारे में बता सकता हूँ।"
   },
   "matters": {
-   "en": "What matters most to you in a university: placements or campus life?",
-   "te-Latn": "University lo meeku ekkuva mukhyam emiti: placements aa, leda campus life aa?",
-   "te": "యూనివర్సిటీలో మీకు ఎక్కువ ముఖ్యం ఏది: ప్లేస్‌మెంట్స్ లేదా క్యాంపస్ లైఫ్?",
-   "hi-Latn": "University mein aapke liye sabse zaroori kya hai: placements ya campus life?",
-   "hi": "यूनिवर्सिटी में आपके लिए सबसे ज़रूरी क्या है: प्लेसमेंट या कैंपस लाइफ़?"
+   "en": "What matters most to you when choosing a university: placements, academic quality, research opportunities, or campus life?",
+   "te-Latn": "University select chesukunetappudu meeku ekkuva mukhyam emiti: placements, academic quality, research opportunities, leda campus life aa?",
+   "te": "యూనివర్సిటీని ఎంచుకునేటప్పుడు మీకు ఎక్కువ ముఖ్యం ఏది: ప్లేస్‌మెంట్స్, విద్యా నాణ్యత, రీసెర్చ్ అవకాశాలు లేదా క్యాంపస్ లైఫ్?",
+   "hi-Latn": "University chunte samay aapke liye sabse zaroori kya hai: placements, academic quality, research opportunities ya campus life?",
+   "hi": "यूनिवर्सिटी चुनते समय आपके लिए सबसे ज़रूरी क्या है: प्लेसमेंट, पढ़ाई की गुणवत्ता, रिसर्च के अवसर या कैंपस लाइफ़?"
   },
   "exams": {
    "en": "Shall I explain how exams and grades work too?",

@@ -132,7 +132,12 @@ _QUESTION_CALLOUT = re.compile(r"^>[ \t]*\[!(?:NOTE|TIP|IMPORTANT)\][ \t]*(?:\n>
 
 
 def accreditation_wording(text: str) -> str:
-    """Keep the actual accreditation level and drop promotional modifiers."""
+    """Keep the actual accreditation level and drop promotional modifiers.
+
+    SR University describes itself as the only private university in Telangana with national and global ranks (handbook 14);
+    no source says that about NBA, so "only" does not move over to it (24 Dec 2026)."""
+    text = re.sub(r"\bthe only (private university in Telangana (?:with|holding|having|to (?:hold|have))\b[^.\n]{0,40}\bNBA\b)",
+                  r"a \1", text or "", flags=re.I)
     return re.sub(r"\b(?:top[- ]tier|prestigious|premier)\s+(?=(?:\*\*)?(?:tier[- ](?:i|1)\s+)?nba\b)",
                   "", text, flags=re.I)
 
