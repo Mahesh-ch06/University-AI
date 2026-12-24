@@ -81,11 +81,11 @@ class Settings(BaseSettings):
     CORS_ORIGINS: str = "http://localhost:5173"
     # Other sites allowed to call this API (regular expression). The default allows local
     # development, this project's Vercel deployments (university-ai-companion.vercel.app and its
-    # preview URLs) and sru.edu.in with its subdomains. It no longer allows every *.vercel.app site.
+    # preview URLs), srubuddy.in with www and crm (the staff console), and sru.edu.in with its subdomains. It no longer allows every *.vercel.app site.
     CORS_ORIGIN_REGEX: str = (
         r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$"
         r"|^https://university-ai-companion(-[a-z0-9-]+)?\.vercel\.app$"
-        r"|^https://(?:www\.)?srubuddy\.in$"
+        r"|^https://(?:(?:www|crm)\.)?srubuddy\.in$"
         r"|^https://([a-zA-Z0-9-]+\.)*sru\.edu\.in$"
     )
 

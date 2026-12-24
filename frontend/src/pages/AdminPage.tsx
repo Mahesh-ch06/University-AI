@@ -48,6 +48,7 @@ import { formatAdminDate, formatAdminShortDateTime, formatAdminTime, plainDay, p
 import { LANGUAGES, languageByCode } from "../i18n";
 import "../components/admin/Admissions.css";
 import { safeSession } from "../utils/safeStorage";
+import { isCrmHost } from "../utils/consoleAddress";
 
 interface Props {
   onBackToChat: () => void;
@@ -527,7 +528,8 @@ export default function AdminPage({ onBackToChat }: Props) {
 
   const handleCopyShareableChatLink = (convId: string) => {
     // The link never carries the admin key: whoever opens it must be signed in to the admin panel.
-    const link = `${window.location.origin}/?chat=${encodeURIComponent(convId)}`;
+    // On the console's own address the link opens the chat in the console, after signing in.
+    const link = `${window.location.origin}/?${isCrmHost() ? "tab=chats&cid" : "chat"}=${encodeURIComponent(convId)}`;
     navigator.clipboard.writeText(link);
     setActionNotice({ text: "Chat link copied (opens for signed-in staff only).", type: "success" });
     setTimeout(() => setActionNotice(null), 3000);

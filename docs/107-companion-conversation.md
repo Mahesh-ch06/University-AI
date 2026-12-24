@@ -54,7 +54,7 @@ The public chat uses the same verified placement guide for a typed overview and 
 
 For a volunteered school result, ask for one missing detail at a time. A score alone cannot establish admission, a scholarship or an amount payable. Use the existing board, marks, programme and subject checks. A separate fee request still goes through the contact policy and calculator.
 
-The default origin pattern covers the exact HTTPS hosts srubuddy.in and www.srubuddy.in. Explicit deployment overrides still apply.
+The default origin pattern covers the exact HTTPS hosts srubuddy.in, www.srubuddy.in and crm.srubuddy.in (the staff console, docs/118). Explicit deployment overrides still apply.
 
 ### Reproduction
 

@@ -1,6 +1,18 @@
 # SRU Buddy admissions CRM
 
-This branch integrates [#208 mobile chat](117-mobile-chat-layout.md) and [#209 conversation and callback handling](116-conversation-intelligence-dec-2026.md). Use the integrated branch as a single development base. Both PR heads are already in its Git history. Avoid cherry-picking their diffs or applying a second version of the callback migration. Keep the same admin URL and existing chat and widget entry points.
+This branch integrates [#208 mobile chat](117-mobile-chat-layout.md) and [#209 conversation and callback handling](116-conversation-intelligence-dec-2026.md). Use the integrated branch as a single development base. Both PR heads are already in its Git history. Avoid cherry-picking their diffs or applying a second version of the callback migration. Keep the existing chat and widget entry points. The dashboard's address is below.
+
+## Address of the dashboard
+
+**https://crm.srubuddy.in** opens the dashboard's sign-in page (24 December 2026, asked for by the owner). It is the same Render static site as srubuddy.in; the address alone decides what opens (`frontend/src/utils/consoleAddress.ts`).
+
+* The old secret link on srubuddy.in and www.srubuddy.in leads there and keeps the chosen tab or chat. The page first asks whether the new address answers. Until its DNS record and certificate exist, the dashboard opens at the old link as before, so nobody is locked out.
+* The old link on srubuddy.onrender.com stays as a second way in, for a day when the domain itself has a problem.
+* Staff sign in once more at the new address: a browser keeps the sign-in separately for each address. **Open student chat** leads to srubuddy.in.
+* The address is easy to guess, and it was never the protection: the server checks the access key on every request, compares it in constant time and allows five wrong keys a minute per network. Use a long random `ADMIN_API_KEY`. The page asks search engines not to list it.
+* To set it up: add `crm.srubuddy.in` as a custom domain of the static site on Render, then a DNS record of type **CNAME**, name **crm**, value **srubuddy.onrender.com** where the domain is managed. Render issues the certificate by itself. The backend accepts the address through the default `CORS_ORIGIN_REGEX`; a deployment that sets its own value must add it.
+
+Checks: `frontend/scripts/test-console-address.mjs`, `frontend/e2e/console-address.spec.ts` and `backend/tests/test_cors_and_proxy_config.py`.
 
 ## Daily use
 

@@ -5,11 +5,13 @@
  *   sites. Sets html[data-surface="widget"] (the official sru.edu.in look, styles/official-widget.css). Unchanged.
  * - "page": the chat opened directly (srubuddy.in): a full-page chat. It shows answers exactly like the widget, so it
  *   sets the same data-surface="widget", plus html[data-layout="page"] for its own layout (styles/full-page.css).
- * - "admin": the staff console. No chat surface attributes, so the console keeps its own look.
+ * - "admin": the staff console, at crm.srubuddy.in (utils/consoleAddress.ts) or behind the slug below. No chat surface attributes, so the console keeps its own look.
  *
  * Set before the first render (main.tsx) so there is no flash of another look, and again when staff switch between
  * the chat and the console (App.tsx).
  */
+import { isCrmHost } from "./consoleAddress";
+
 export type Surface = "widget" | "page" | "admin";
 
 /**
@@ -23,6 +25,7 @@ const ADMIN_SECRET_SLUG = ((import.meta.env.VITE_ADMIN_PATH as string | undefine
 
 export function isAdminRoute(): boolean {
   try {
+    if (isCrmHost()) return true;
     const hash = window.location.hash.replace(/^#\/?/, "").trim().toLowerCase();
     const searchParams = new URLSearchParams(window.location.search);
     const querySlug = (searchParams.get("admin") || searchParams.get("admin_key") || "").trim().toLowerCase();
@@ -52,6 +55,9 @@ export function applySurface(surface: Surface): void {
   try {
     const data = document.documentElement.dataset;
     if (surface === "admin") {
+      if (!document.querySelector('meta[name="robots"]')) {       // the sign-in page is not for search engines
+        document.head.append(Object.assign(document.createElement("meta"), { name: "robots", content: "noindex" }));
+      }
       delete data.surface;
       delete data.layout;
       return;

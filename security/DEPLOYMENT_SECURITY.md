@@ -33,7 +33,7 @@ Render adds more than one hop: raise `TRUSTED_PROXY_HOPS`.
 | Setting | Required value |
 |---|---|
 | `VITE_API_BASE_URL` | The exact Render URL (e.g. `https://university-ai-luwe.onrender.com`). Then narrow `connect-src` in `vercel.json` from `https://*.onrender.com` to that host |
-| `VITE_ADMIN_PATH` | A private random slug (hides the admin page; the key is the real control) |
+| `VITE_ADMIN_PATH` | A private random slug (hides the admin page; the key is the real control). The page also opens at https://crm.srubuddy.in (docs/118), so the key must be long and random |
 | Deployment protection | Enable for preview deployments (previews share the production API) |
 | Headers | `vercel.json` is the source of truth. Confirm in the browser: DevTools > Network > Response headers on `/` |
 
