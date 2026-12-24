@@ -392,8 +392,7 @@ def _canteen_text() -> str:
             + (f"• 🌙 {late}\n" if late else "")
             + "• 🍽️ **Central Cafeteria** 8:30 AM – 6:00 PM; **kiosks** (Tasty Treat, Meet & Eat, Bharat Foods) "
             "9:00 AM – 7:00 PM.\n"
-            "• 🍱 **Dining hall:** 4,000 seats, 4 meals a day for hostel students.\n\n"
-            "Would you like the hostel fees or mess timings?")
+            "• 🍱 **Dining hall:** 4,000 seats, 4 meals a day for hostel students.")
 
 
 _CAMPUS_CANTEEN_TEXT = _canteen_text()

@@ -106,7 +106,7 @@ _ROMAN_WORDS: dict[str, str] = {
           ippudu appudu ayithe aithe kani kaani vachanu vachindi vachina chusi choosi chusanu oka okka lo tho nundi kada
           ga rendu cheyyochaa cheyocha cheyyocha pettali kattali kattala ivvandi ivvu ammayi abbayi intlo maa mee mana
           chala chaala koncham konchem tappakunda ante adi idi avunu ledandi sare saree batti matladu matladandi
-          vellali vellochu evaru evari unnaya untaayi istharu ivvaru dorukutundi dorukuthunda kavalante
+          vellali vellochu evaru evari unnaya untaayi istharu ivvaru dorukutundi dorukuthunda dorukutunda dorukuthundi dorukutayi dorukuthayi dorakada kavalante
           untada untadha untayi vuntundi vuntadi vuntaya untunda vastey vasthe vaste chep
           avvala avvaala vadda vaddu unda undha undaa ena enaa aina ayina vachi vacchi vachhi chudocha chudochha
           chudachu choodocha cheyali cheyyali cheyyandi cheyandi bagunda baagunda bagundha ammayilu abbayilu pillalu pillala veru
@@ -160,7 +160,8 @@ mpc bipc mec cec cse ece eee mech civil btech b tech mba bba bca mca msc mtech b
 cbse icse isc ib ts ap telangana andhra state board intermediate inter completed passed out first second year st nd
 eapcet jee main rank marks percent percentage hostel day scholar ac non sharing fee fees sru university college
 admission admissions scholarship scholarships placement placements course courses campus bus transport mess food
-room rooms ai ml ds it phd mbbs pharmacy law""".split())
+room rooms ai ml ds it phd mbbs pharmacy law
+vada naan chai baati""".split())       # the last line: dishes, asked about in every language
 
 # A small English vocabulary: enough to tell an English sentence (or the English half of a mixed one) apart
 _ENGLISH = set("""the a an is are was were be been am i you he she it we they my your our their me us him her them

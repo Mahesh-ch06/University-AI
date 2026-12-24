@@ -51,5 +51,11 @@ YouTube channel. Approved by the SR University admissions team on 24 November 20
 * Mess timings: Breakfast 7:30–8:30 AM · Lunch 12:00–2:00 PM · Snacks 5:00–6:00 PM · Dinner 7:30–8:30 PM.
 * Central Cafeteria 8:30 AM–6:00 PM; Tasty Treat, Meet and Eat and Bharat Foods kiosks 9:00 AM–7:00 PM.
 * The SRU canteen serves vegetarian and non-vegetarian food, with many items including the famous Hyderabadi chicken dum biryani. (SRU update, 22 Dec 2026)
+* The canteen is a modern multi-cuisine canteen, open to day scholars, hostel students and university staff. It has popular
+  dishes from different regions of India, including North Indian, South Indian and Telangana food, traditional Indian meals,
+  fast food, snacks, fresh fruit juices and other beverages. Dishes and juice varieties depend on the day's menu; the latest menu and
+  prices are at the canteen itself. (SRU update, 24 Dec 2026)
+* The hostel mess is a different place, for hostel residents: vegetarian and non-vegetarian meals with Indian, Chinese and
+  Western cuisines, salads, soups, sweets and desserts. (SRU update, 24 Dec 2026)
 * Midnight cravings: hostel students can order food from the SRU canteen until midnight, and it is delivered to their doorstep. (SRU update, 22 Dec 2026)
 * Meals are included in the hostel fee.

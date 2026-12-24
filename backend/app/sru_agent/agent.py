@@ -38,7 +38,7 @@ from app.config import GEMINI_FALLBACK_MODELS as _FALLBACK_MODELS
 from app.services import card_service, video_service
 from .lingo import registry as lingo_registry, localize as lingo_localize, normalize as lingo_normalize, quality as lingo_quality
 from . import university_overview
-from . import companion, places, placement_answers, study_guidance, conversation, focused_answers, guidance, merit, rankings, social_suggestions, counsellor_updates, why_sru
+from . import companion, dining, places, placement_answers, study_guidance, conversation, focused_answers, guidance, merit, rankings, social_suggestions, counsellor_updates, why_sru
 from . import estimates, fee_access, interaction, next_question, open_question, reviewed, standing, wording
 from . import campus_life, citations, conduct, programme_catalogue, education_loans, language, names, language_turn, compound, library, fact_service, fee_coordinator, fee_journey, fee_plan, llm_loop, observability, policy_engine, policy_models, policy_service, postprocess, semantic_router, structured_flows, suggestion_policy, tool_runner, understanding
 from .llm_loop import (
@@ -1168,9 +1168,10 @@ def _facts_brief(facts: str, cards=(), note: str | None = None) -> str:
 
 
 async def _model_words(brief: str, message: str, session_id: str, *, history=None, profile=None, conv_state=None,
-                       client=None, facts: str | None = None) -> str | None:
+                       client=None, facts: str | None = None, link_used: dict | None = None) -> str | None:
     """One model call (no tools) that writes the reply for `brief`. None when it can't be used or its words
-    fail a check: an unverified amount, a leak of instructions, or an empty answer."""
+    fail a check: an unverified amount, a leak of instructions, or an empty answer.
+    link_used: gets the record of the call, for the turn's telemetry."""
     history = list(history or [])
     try:
         models, tier_thinking, _tier = llm_loop.select_model_tier(
@@ -1187,6 +1188,8 @@ async def _model_words(brief: str, message: str, session_id: str, *, history=Non
         elif link["fixed"] is None:
             if not config.GEMINI_API_KEY:
                 return None
+        if link_used is not None:
+            link_used["link"] = link
         contents = [types.Content(role=h["role"], parts=[types.Part.from_text(text=h["text"])])
                     for h in history[-12:] if h.get("text")]
         contents.append(types.Content(role="user", parts=[types.Part.from_text(text=message)]))
@@ -1223,6 +1226,24 @@ async def _model_words(brief: str, message: str, session_id: str, *, history=Non
         log.info("model words rejected for session %s: %s", (session_id or "")[:8], "; ".join(problems)[:200])
         return None
     return checked
+
+
+async def _dining_words(meal, message, session_id, telemetry, **kw) -> str | None:
+    """The model's answer to a food question, or None when it can't be used or says more than the facts do."""
+    if not _use_model(kw.get("client")):
+        return None
+    used = {}
+    brief, facts = dining.brief(meal)
+    words = await _model_words(brief, message, session_id, facts=facts, link_used=used, **kw)
+    _apply_rounds_telemetry(telemetry, used.get("link"))
+    # polish() turns "that isn't in the information I have" into the general gap sentence, which names the Admissions Office.
+    # An amount the student named ("30 rupees") would make the fee gate hold the whole reply back and ask for a mobile number.
+    if words and (wrong := [*dining.faults(words, meal), *(["gap sentence"] if counsellor_updates.MISSING in counsellor_updates.polish(words) else []),
+                            *(["amount"] if fee_access.withhold(words)[1] else [])]):
+        log.info("dining words rejected for session %s: %s", (session_id or "")[:8], "; ".join(wrong)[:200])
+        telemetry.fallback_reason = f"dining words: {wrong[0]}"[:200]
+        words = None
+    return words
 
 
 async def _reply(text, message, session_id, conversation_id, *, client=None, history=None, profile=None,
@@ -3228,7 +3249,7 @@ async def _with_next_question(ev: dict, message: str, meaning: str | None, sessi
     try:
         said = str(ev.get("answer") or "")
         state = await memory.get_conversation_state(session_id, conversation_id)
-        busy = quiet or interaction.step_waiting(state) or state.get("confirm_lead") or any(
+        busy = quiet or dining.answered(message, state) or interaction.step_waiting(state) or state.get("confirm_lead") or any(
             re.match(r"contact_details_form|counsellor_|home_state|fee_|calculate_fee|get_special_concessions", str(c.get("type") or ""))
             or c.get("campus_links") for c in ev.get("cards") or [])
         question, changes = next_question.follow(message, meaning, said, state, seed=str(conversation_id or session_id), quiet=bool(busy))
@@ -3623,8 +3644,24 @@ async def _run_turn(
             async for ev in _say(line, message, session_id, conversation_id, cards=[card], plain=True, resume=False, localised=native):
                 yield ev
             return
+        left = {"active_topic": None} if conv_state.get("active_topic") == "placements" else {}
+        # Any other question about food: the model answers it from the facts for exactly this question (docs/123).
+        meal = None if only_known or call_about or place and dining.exact(place.asked) else dining.read(
+            topic, conv_state, wording.without_introductions(history), source=source, asked=place.asked if place else None)
+        if meal and (not place or _use_model(client)):
+            told = observability.PolicyTurnTelemetry(session_id=session_id, conversation_id=conversation_id, message=message,
+                                                     detected_intent="CAMPUS_DINING", response_mode="generated")
+            words, native = await _dining_words(meal, topic, session_id, told, history=history, profile=profile, conv_state=conv_state, client=client), True
+            if not words:
+                told.response_mode = "deterministic"
+                words, native = (place.reply.text, True) if place and place.reply.localised and lang and not lang.is_english else dining.plain(meal)
+            chips = dining.suggestions(meal)
+            await memory.update_conversation_state(session_id, conversation_id, **dining.after(meal, topic, chips, conv_state), **left)
+            async for ev in _say(words, message, session_id, conversation_id, plain=True, exact_chips=True, suggestions=chips, profile=profile,
+                                 localised=native, sources=dining.sources(meal), gap=dining.open_question(meal, topic) or False, resume=False, telemetry=told):
+                yield ev
+            return
         if place:
-            left = {"active_topic": None} if conv_state.get("active_topic") == "placements" else {}
             await memory.update_conversation_state(session_id, conversation_id, **{places.KEY: place.state(topic)}, **left)
             async for ev in _say(place.reply.text, message, session_id, conversation_id, plain=True, exact_chips=True,
                                  suggestions=list(place.reply.chips), profile=profile, localised=place.reply.localised,
@@ -6558,7 +6595,7 @@ async def _run_turn(
         passages = guide.passage + ("\n\n" + passages if passages else "")
         if isolated_guide:
             facts_note = None
-    place_note = places.scope_note(message)
+    place_note = "\n".join(filter(None, (places.scope_note(message), dining.note(message))))
     if place_note:
         facts_note = place_note + ("\n" + facts_note if facts_note else "")
     if facts_note:

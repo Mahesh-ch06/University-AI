@@ -27,7 +27,7 @@ _CAMPUS = "01_campus_life_and_facilities.md"
 # ---- reading ----
 
 _VENUES = {
-    "canteen": r"\b(?:sru |campus |college )?(?:canteens?|cante?i?ns?|cantee?ns?|cantene|kantee?ns?|kantins?)\b|క్యాంటీన్|కాంటీన్|कैंटीन|कैन्टीन|कॅन्टीन",
+    "canteen": r"\b(?:sru |campus |college )?(?:canteens?|cante?i?ns?|cantee+ns?|cantene|canteans?|cente?re+ns?|kantee?ns?|kantins?)\b|క్యాంటీన్|కాంటీన్|कैंटीन|कैन्टीन|कॅन्टीन|கேண்டீன்|கேன்டீன்|ಕ್ಯಾಂಟೀನ್|ക്യാന്റീൻ|কেন্টিন|ক্যান্টিন|કેન્ટીન|ਕੰਟੀਨ",
     "cafeteria": r"\b(?:central |campus )?(?:caf[eé]teria|cafetaria|cafetria)\b|\bcentral cafe\b",
     "kiosks": r"\b(?:food )?kiosks?\b|\bfood stalls?\b|\btasty treat\b|\bmeet (?:and|&) eat\b|\bbharat foods?\b",
     "mess": r"\b(?:hostel )?(?:mess|dining hall)\b|\bhostel (?:food|meals?|canteen)\b|మెస్|\bमेस\b",
@@ -275,6 +275,11 @@ def read(message: str, state: dict, history: list, *, source: str | None = "type
         if not before and now.venues and _MEANT.search(message):
             loose = parse(_last_question(history))          # "Is non-veg available?" named no place
             before = replace(loose, venues=now.venues, unknown=()) if loose.says_something else None
+    if not now.venues and not _ONE_OF_THEM.search(message) and (
+            re.search(_WHERE_TO_EAT, message, re.I) or now.aspect in ("order", "close", "hours") and now.night and _names_food(replace(now, aspect="order"), message)):
+        before = None                    # "Where can I eat on campus?", "Can we order food at night?": complete questions of their own
+        if now.night:
+            now = replace(now, aspect="order")
     if now.unknown:
         asked = replace(now, aspect="other", item=None, day=None)
     else:
@@ -301,6 +306,8 @@ def read(message: str, state: dict, history: list, *, source: str | None = "type
         return None
     text = "\n\n".join(p.text for p in parts)
     native = all(p.localised for p in parts)
+    if asked.aspect == "order" and _TILL_WHEN.search(message):
+        text = _YES.sub("", text, count=1)                   # "Till what time can they order?" is not answered with "Yes."
     if _MEANT.search(message) and "canteen" in venues and _last_answer(history) and not _last_answer(history).rstrip().endswith("?"):
         lead, _ = wording.line("you_meant", book=BOOK, english=not native)
         text = f"{lead} {text}"
@@ -309,6 +316,10 @@ def read(message: str, state: dict, history: list, *, source: str | None = "type
     sources = tuple({s["document_id"]: s for p in parts for s in p.sources}.values())
     chips = tuple(dict.fromkeys(c for p in parts for c in p.chips))[:3]
     return Answer(Reply(text, sources, native, chips), asked, _gap(asked, text) if any(p.open for p in parts) else None)
+
+
+_TILL_WHEN = re.compile(r"\b(?:what time|(?:till|until|by) when|how late|when)\b|\b(?:yenni|enni) gantala|\beppati varaku\b|\bkab tak\b|\bkitne baje\b|ఎప్పటి వరకు|ఎన్ని గంటల|कब तक|कितने बजे", re.I)
+_YES = re.compile(r"^(?:Yes|Avunu|Haan|అవును|हाँ)[.।]\s+")
 
 
 def _place(venue: str) -> str:
