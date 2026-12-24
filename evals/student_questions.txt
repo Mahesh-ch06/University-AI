@@ -2,6 +2,7 @@
 # none is taken from a real student. Read by evals/student_questions.py.
 # "## topic | language | number" starts a chat; "number" means the student has already given a (synthetic) mobile number.
 # "again" marks a chat with a faulty answer on 23 December 2026; "--again" asks only these.
+# "owner" marks the chats on the university's corrections of 24 December 2026; "--owner" asks only these.
 # "question ~ pattern": the answer should contain this fact. Everything else is judged by reading the answers.
 
 ## hello | en
@@ -760,3 +761,92 @@ How do I decide?
 I am in second year in another college. Can I transfer to SRU?
 Will my credits count?
 Which documents?
+
+## admissions open | en | owner
+Hi, I am a parent. Has the admission process begun for next year or should we wait? ~ (?i)currently open
+Someone told me admissions open only in May, is that true? ~ (?i)currently open
+So by which month should I finish applying? ~ (?i)closing date|last date
+What do I need to keep ready?
+
+## admissions open | en | owner
+My daughter wants ECE. Can she still get in? ~ (?i)open
+Will seats be over soon?
+What is the exact last date? ~ (?i)closing date
+
+## admissions open | te-Latn | owner
+admissions ippudu open lo unnaya? ~ (?i)open
+eppudu varaku apply cheyyachu? ~ (?i)closing date|date
+em documents kavali?
+
+## admissions open | hi-Deva | owner
+क्या अभी एडमिशन चल रहे हैं?
+आखिरी तारीख कब है?
+
+## reviews | en | owner
+I read some google reviews saying faculty don't come to class. Is it true?
+Then why would they write like that?
+How do I know what is real?
+
+## reviews | en | owner
+Your college has only bad comments on Google. Are you hiding something? ~ (?i)individual experiences
+placements ~ (?i)placement
+One review said the hostel food is horrible
+
+## reviews | te-Latn | owner
+google lo reviews chusanu, chala mandi bad ga rasaru
+hostel gurinchi
+
+## missing details | en | owner
+How many buses does the university have?
+Is there a swimming pool? And what does it cost?
+What is the bank account number for the fee payment?
+Which day do the hostels open next year?
+Who is the warden of the girls hostel?
+
+## missing details | en | owner
+Is there a dress code for MBA?
+How many computers are in the CSE lab?
+Does the campus have an ATM and what are its hours?
+
+## money worries | en | owner
+My father is a farmer and we can't pay this much
+B.Tech CSE ~ (?i)scholarship|marks|rank
+I got 91% in inter ~ (?i)scholarship|%|₹
+
+## money worries | en | owner
+I got 940 out of 1000 in intermediate and I want AI & ML. But honestly my parents are worried about money. ~ (?i)scholarship
+Can the bank give a loan for this? ~ (?i)loan|bank
+Do you have anything for single parent children?
+
+## money worries | te-Latn | owner
+fees chala ekkuva, maa daggara antha dabbulu levu
+scholarship vastunda naku?
+
+## money worries | hi-Latn | owner
+paise kam hai, phir bhi admission ho sakta hai kya?
+loan milega kya? ~ (?i)loan
+
+## transport | en | owner
+How will I come to college daily from Hanamkonda? ~ (?i)bus
+At what time should I be at the stop?
+And how much is it per month?
+What time will I reach home in the evening?
+
+## transport | en | owner
+Is there college bus from Khammam?
+What about Nizamabad?
+Roughly what time do buses start in the morning, just an estimate? ~ (?i)transport department
+
+## transport | te-Latn | owner
+college bus unda? ~ (?i)bus
+morning enni gantalaku vastundi?
+bus fee entha?
+
+## transport | hi-Deva | owner
+क्या यूनिवर्सिटी की बस है?
+किराया कितना है?
+
+## sports | en | owner
+What indoor and outdoor games are there? ~ (?i)cricket|football|badminton|chess
+Where is the gym? ~ (?i)Block 1
+And the basketball court? ~ (?i)Block 3

@@ -21,4 +21,5 @@ not a score: a person reads the answers.
 
 It runs in GitHub with the evaluation key, in four parts that must run one after another: **Actions → Live eval → Run workflow**,
 options `students-1` to `students-4`. `students-again` asks only the 32 chats (144 questions) that had a faulty answer in the first run,
-marked `again` in the file. When the free quota ends, the part stops and is reported as incomplete.
+marked `again` in the file. `students-owner` asks only the chats on the university’s corrections of 24 December 2026 (admissions open,
+reviews, missing details, money worries, bus), marked `owner`. When the free quota ends, the part stops and is reported as incomplete.

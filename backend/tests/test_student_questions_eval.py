@@ -33,6 +33,12 @@ def test_the_chats_with_a_faulty_answer_can_be_asked_alone(runner):
     assert runner.parse_args(["--again"]).again and not runner.parse_args([]).again
 
 
+def test_the_chats_on_the_universitys_corrections_can_be_asked_alone(runner):
+    owner = [chat for chat in runner.load(runner.QUESTIONS.read_text(encoding="utf-8")) if chat["owner"]]
+    assert len(owner) >= 15 and len({chat["topic"] for chat in owner}) >= 6 and {"en", "te-Latn"} < {c["language"] for c in owner}
+    assert runner.parse_args(["--owner"]).owner and not runner.parse_args(["--again"]).owner
+
+
 def test_no_question_holds_a_number_that_could_be_a_real_mobile(runner):
     from run_eval import PHONE_RE
     assert not PHONE_RE.search(runner.QUESTIONS.read_text(encoding="utf-8"))
@@ -42,6 +48,8 @@ def test_no_question_holds_a_number_that_could_be_a_real_mobile(runner):
     ("The gym is beside Block 3.", "gym_place"),
     ("The badminton court is beside the SRiX Block.", "sports_place"),
     ("", "empty"),
+    ("The bus leaves at 7:30 AM.", "bus_time"),
+    ("Cricket and football [10. Sports & Recreation Facilities | id: P1ab7].", "passage_heading"),
     ("The tuition is ₹1,70,000 a semester.", "fee_without_number"),
 ])
 def test_wrong_answers_are_pointed_out(runner, answer, flag):

@@ -33,6 +33,22 @@ These replace what the specification says for the same point.
 | Quick answers must feel like a conversation, not a notice (“make it interactive”). | “Let a complete answer stand” for small facts about the hostel, sports, clubs, library, campus, placements, rankings and admission steps | A short answer ends with one question about the student and buttons that answer it (`next_question.py`, wording in `next_questions.json` in five languages and scripts). “Yes” takes the first choice, “no” is accepted. Each question comes once per chat, and after two that were passed over the next answer stands alone. Nothing is added after a canteen answer (the specification’s own example), the approved “Why choose SRU?” answers, fees, complaints, safety, health, closings, or beside a form, a call offer or the name question. On trial on the test site (docs/91); not on `main`. |
 | The chat page of pull request 208. | – | Merged into this branch: `docs/117-mobile-chat-layout.md`. |
 
+### Answer corrections of 24 December 2026 (v4.22.0-beta.1)
+
+The owner’s wording, in English, Telugu and Hindi (own script and Roman letters), is in `knowledge_base/standing_answers.json` and `interaction_phrases.json`; `standing.py` decides when it is used. Other languages get the English text through the usual translation step.
+
+| Subject | What Buddy does now | Where |
+| --- | --- | --- |
+| Admissions | Open for 2027–28. No closing date is given. A course the student already named is not asked again. An opening month from the AI is replaced by this answer. The answer stops when `fact.admissions.status` is withdrawn or runs out on 31 October 2027; record a closing date there when one is announced. | `standing.py`, `answer_check.py`, `verified_facts.json` |
+| Online reviews | The concern is taken seriously, no reason is guessed, and one question asks what worries the student. A review about one subject (“the food is bad”) is answered about that subject. | `standing.py`, `citations.UNSTATED_RULE` |
+| Missing information | What is known comes first. The missing point is named, with the office that can confirm it. The sentence “This information needs confirmation” is only an internal marker and is replaced before a reply leaves. | `counsellor_updates.name_missing`, `standing.office` |
+| Money worries | Scholarships, special concessions and bank loans, then one question. A known course and known marks are used. “87%” or “yes” goes on to the scholarship check. The rule on mobile numbers before an amount is unchanged. | `agent._support_options`, `fee_access.worries_about_cost`, `open_question.about_support` |
+| Bus | No departure, arrival or return time and no fee, in any source or answer. Times written by the AI are removed from bus sentences. The place is asked only when the student asks about the bus. A question about the bus fee no longer asks for a mobile number, because there is no amount to protect. | `standing.py`, `answer_check._without_bus_times`, `verified_facts.json`, handbooks 01, 08 and 09 |
+
+**Passage headings in answers.** The AI sometimes copied a whole heading (“[10. Sports & Recreation Facilities | id: P1ab7]”). Only the bare id was recognised. Every bracket that carries an id, and every numbered heading in brackets, is now removed, also while the answer is still being written. Links stay. `main` has the same fault until this branch is merged.
+
+Tests: `backend/tests/test_owner_corrections_dec2026.py`.
+
 `why_sru_drafts.json` is byte for byte the approved file (SHA-256 `062711b07033f105f1471b5da9b52812090393301224d089eebc13798f33917f`). `why_sru_approved.json` holds the checksums of the six answers; a damaged file is refused by a test and never shown.
 
 `FEE_CONTACT_POLICY` stays `strict`. The three AI time limits, the model order and the keys are unchanged. The system prompt is version `2026-12-23.3`.
