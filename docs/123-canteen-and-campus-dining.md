@@ -16,8 +16,8 @@ model in one call.
 4. `dining.faults` checks the words. A clock time, price, certificate, payment method, facility, promise ("100% safe") or dish
    that the facts don't hold sends the plain checked sentence from `knowledge_base/dining_lines.json` instead. The same happens
    when the words say that visitors are welcome, that a place is open every day or is spacious, give the canteen's food to the
-   Central Cafeteria or a kiosk, send the student to the Admissions Office, ask for a programme, or pass over a price or facility
-   the student stated. There is no second model call.
+   Central Cafeteria or a kiosk, send the student to the Admissions Office, ask for a programme, pass over a price or facility
+   the student stated, say "no" where the fact is only not known ("there is no Wi-Fi"), or bring up a dish the student did not ask about. There is no second model call.
 5. `dining.suggestions` gives at most three buttons. A button the chat has had, or one whose subject was answered, is not shown.
 
 A message that also asks about something else ("What is the CSE fee and is the canteen food good?") takes the usual path with
