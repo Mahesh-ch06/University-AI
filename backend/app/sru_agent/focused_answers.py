@@ -118,6 +118,11 @@ def _routes(asked: str = "", *, overview: bool = False) -> Reply:
         text, native = wording.line("bus_from", book=_PLACES, towns=", ".join(here), english=not same,
                                     days=wording.line("weekdays", book=_PLACES)[0] if same else days)
         return Reply(text, (_source(_CAMPUS, "Campus transport routes"),), native)
+    from . import standing
+    if not overview and not here and (town := standing.from_town(asked)):        # what is known first, then the town that is not confirmed
+        email = (getattr(fact_service.get_fact(standing.TRANSPORT), "metadata", None) or {}).get("contact_email") or "transport@sru.edu.in"
+        return Reply(f"SRU buses run **{days}** and cover {cities}, {towns}. I don’t have a confirmed bus from **{town}** yet; "
+                     f"the transport department (**{email}**) can tell you.", (_source(_CAMPUS, "Campus transport routes"),))
     next_step = ("" if overview else "For any other town, service is unconfirmed. ") + (
         "The transport department can confirm the boarding point, schedule and charges at the time of joining.")
     return Reply(f"SRU buses run **{days}**. The listed routes cover {cities}, {towns}. " + next_step,

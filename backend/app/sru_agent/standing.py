@@ -78,7 +78,7 @@ def asks_admissions(message: str) -> str | None:
     return None
 
 
-def _admissions(message: str, state: dict) -> Reply | None:
+def _admissions(message: str, state: dict, history: list = ()) -> Reply | None:
     asked, year = asks_admissions(message), admissions_year()
     if not asked or not year:
         return None
@@ -94,6 +94,9 @@ def _admissions(message: str, state: dict) -> Reply | None:
         return Reply(line[0], sources, line[1], ("How do I apply?", "Eligibility criteria")) if line else None
     course = named or state.get("active_program")
     course = fees.short_name(course) if course in fees.load_data()["programs"] else None
+    if any(_given(key, history, year=year, course=course or "") for key in ("admissions_open", "admissions_open_course")):
+        text, native = _say("admissions_still", year=year)      # "Someone told me they open only in May": not the whole answer again
+        return Reply(text, sources, native, ("How do I apply?", "Eligibility criteria"))
     closed = re.search(r"\b(?:late|closed?|over)\b", message, re.I)      # "Is it too late?" is not answered "Yes!"
     keys = [*(["yes"] if _YES_NO.search(message) and not closed else []), "admissions_open_course" if course else "admissions_open"]
     text, native = _say(*keys, year=year, **({"course": course} if course else {}))
@@ -186,6 +189,20 @@ def town_in(text: str) -> str | None:
     return next((t for t in towns() if re.search(rf"\b{re.escape(t)}\b", spelled, re.I)), None)
 
 
+_FROM = re.compile(r"\bfrom\s+(?P<a>[a-z]{4,20}(?:\s+(?!(?:to|and|or|for|are|does|every|each|daily|side|area|town|city|village|also|till|until|with|please|then)\b)[a-z]{4,20})?)|"
+                   r"\b(?P<b>[a-z]{4,20})\s+(?:nundi|nunchi|nunci)\b", re.I)
+_NOT_A_TOWN = re.compile(r"\b(?:home|house|here|there|where|which|what|other|another|outside|any\w*|some\w*|every\w*|campus|college|university|hostels?|station|stand|stop|block|"
+                         r"railway|airport|morning|evening|places?|towns?|villages?|cit(?:y|ies)|near\w*|that|this|these|those|your|next|first|monday|tuesday|wednesday|"
+                         r"thursday|friday|saturday|sunday|ekkada|inti|intlo|today|tomorrow)\b", re.I)
+
+
+def from_town(text: str) -> str | None:
+    """The town a student says they come from, listed for the bus or not: "a bus from Khammam"."""
+    found = _FROM.search(text or "")
+    town = (found["a"] or found["b"]).strip() if found else ""
+    return town.title() if town and not _NOT_A_TOWN.search(town) else None
+
+
 def _town_so_far(history: list) -> str | None:
     """The town already named while the bus was the subject, so that it is not asked again."""
     said = [h.get("text") or "" for h in history or [] if h.get("role") == "user"][-6:]
@@ -222,7 +239,8 @@ def _bus(message: str, history: list) -> Reply | None:
         return None                                  # "Is there a bus from Karimnagar?"
     sources = (_source(TRANSPORT, "University bus"),)
     values = {"town": named or _town_so_far(history), "email": (fact.metadata or {}).get("contact_email") or "transport@sru.edu.in"}
-    if _given("bus", history) and not named or values["town"] and _given("bus_town", history, **values):
+    told = any(_BUS.search(understood(h.get("text") or "")) and from_town(h.get("text")) for h in (history or [])[-8:] if h.get("role") == "user")
+    if not named and (told or _given("bus", history)) or values["town"] and _given("bus_town", history, **values):
         # "bus timings" and then "bus fee": the point that was asked, not the whole answer again
         money, time = _BUS_MONEY.search(text), _BUS_TIME.search(text)
         if money or time:
@@ -301,7 +319,7 @@ def read(message: str, state: dict, history: list, *, source: str, name: str | N
     """The standing answer to this message, or None."""
     if source not in ("typed", "button") or not (message or "").strip():
         return None
-    return (_payment(message) or _admissions(message, state) or _reviews(message, name) or _reviews_again(message, history)
+    return (_payment(message) or _admissions(message, state, history) or _reviews(message, name) or _reviews_again(message, history)
             or _bus(message, history))
 
 

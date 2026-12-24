@@ -151,7 +151,7 @@ def test_a_town_after_a_bus_question_asks_for_that_bus(message):
 
 def test_a_town_off_the_listed_routes_is_not_promised_a_bus():
     reply = focused_answers.read("Is there a bus from Nizamabad?", [], source="typed")
-    assert not reply.text.startswith("Yes") and "unconfirmed" in reply.text
+    assert not reply.text.startswith("Yes") and "I don’t have a confirmed bus from **Nizamabad** yet" in reply.text
     both = focused_answers.read("Do the buses come to Karimnagar or Nizamabad?", [], source="typed")
     assert "unconfirmed" in both.text
 

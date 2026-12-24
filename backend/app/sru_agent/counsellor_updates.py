@@ -205,8 +205,8 @@ def _named_gap(text: str, question: str, *, single: bool) -> str:
     rest = text.replace(MISSING, "")
     if (single or not asks) and says_something(re.sub(r"[^.!?\n]*\b(?:contact|confirm|verify|check|ask|call)\b[^!?\n]*", "", rest)):
         lines = text.split("\n")
-        kept = [ln.replace(MISSING, "").rstrip() if MISSING in ln else ln for ln in lines]
-        kept = [ln for ln, was in zip(kept, lines) if ln == was or _LEAD.sub("", ln, count=1).strip()]
+        kept = [ln.replace(MISSING, "") if MISSING in ln else ln for ln in lines]
+        kept = [ln.rstrip() if ln != was else ln for ln, was in zip(kept, lines) if ln == was or _LEAD.sub("", ln, count=1).strip()]
         return "\n".join(kept).strip()
     whether = _asked_whether(question) or (_asked_what(question) if single else None)
     return text.replace(MISSING, f"SR University hasn’t confirmed {whether}.", 1) if whether else text

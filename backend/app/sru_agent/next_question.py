@@ -96,6 +96,8 @@ def follow(message: str, meaning: str | None, answer: str, state: dict, *, seed:
         return None, changes
     if left >= PASSED_OVER:
         return None, {**changes, "next_left": 0}
+    if meaning and _quiet().search(meaning):             # "What time will I reach home?" after the bus is about the bus
+        return None, changes
     key = choose(message, answer, state) or (choose(meaning, answer, state) if meaning and meaning != message else None)
     if not key:
         return None, changes

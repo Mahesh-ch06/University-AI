@@ -2786,7 +2786,8 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                 act = fee_lock.get("turn") or interaction.UNREAD
                 # A failed look-up is never an enquiry for SRU; an answer cut short after "SRU hasn’t confirmed …" is.
                 if ((not failed or counsellor_updates.MISSING in (ev.get("answer") or "")) and not direct and not guided_card
-                        and kwargs.get("require_contact_details") and not blocked and act.kind in _EXCHANGES):
+                        and kwargs.get("require_contact_details") and not blocked and act.kind in _EXCHANGES
+                        and (not fee_lock.get("settled") or fee_lock.get("call_about"))):
                     wanted = fee_lock.get("call_about")
                     update = await counsellor_updates.offer_for(
                         ev, wanted or question, session_id, conv, unresolved=_TURN_GAP.get() or bool(wanted), requested=bool(wanted))
@@ -3638,6 +3639,8 @@ async def _run_turn(
         settled = standing.read(topic, conv_state, history, source=source, name=companion.first_name(profile, history)
                                 ) if require_contact_details and not _answers_open_step(topic, conv_state) else None
         study, report = (None, None) if settled else (study, report)
+        if lock is not None and settled:
+            lock["settled"] = True                       # it names what is open and who can tell: no call offer, in any language
         focused = settled or (study.reply if study else report.reply if report else focused_answers.read(
             topic, history, source=source, roman=lang.language if lang and lang.script == "Latn" else ""))
     # A course-code lookup is a continuation only when it uses the current

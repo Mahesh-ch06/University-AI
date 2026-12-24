@@ -383,3 +383,61 @@ def test_something_asked_about_a_course_is_not_the_course(said, about_a_course):
 def test_the_old_answer_about_a_varying_last_date_is_gone():
     held = sqlite3.connect(INDEX).execute("select count(*) from embedding_metadata where string_value like '%last date may vary%'").fetchone()[0]
     assert held == 0
+
+
+# ---- what the second run of these questions on the real model showed -----------------------------------------------------
+BUS_CHAT = [{"role": "user", "text": "Is there a college bus?"}, {"role": "model", "text": BUS}]
+
+
+@pytest.mark.parametrize("said", ["Is there a swimming pool? And what does it cost?", "how much is the laundry", "what time does the canteen open?",
+                                  "how much is a biryani", "స్విమ్మింగ్ పూల్ ఖర్చు ఎంత?", "how much for CSE"])
+def test_another_price_after_the_bus_is_not_the_bus_fee(said):
+    assert open_question.about_the_bus(said, BUS_CHAT) is None
+
+
+@pytest.mark.parametrize("said, means", [
+    ("And how much is it per month?", "How much is the bus fee?"), ("What time will I reach home in the evening?", "What are the bus timings?"),
+    ("morning enni gantalaku vastundi?", "What are the bus timings?"), ("किराया कितना है?", "How much is the bus fee?"),
+    ("ఎన్ని గంటలకు వస్తుంది?", "What are the bus timings?")])
+def test_a_ride_question_after_the_bus_is_about_the_bus(said, means):
+    assert open_question.about_the_bus(said, BUS_CHAT) == means
+
+
+def test_a_town_without_a_confirmed_bus_is_named_and_not_asked_again():
+    asked = "Is there college bus from Khammam?"
+    text = focused_answers.read(asked, [], source="typed").text
+    assert "I don’t have a confirmed bus from **Khammam** yet" in text and "Hanamkonda" in text and "transport@sru.edu.in" in text
+    chat = [{"role": "user", "text": asked}, {"role": "model", "text": text}]
+    assert open_question.about_the_bus("What about Nizamabad?", chat) == "Is there a bus from Nizamabad?"
+    assert open_question.about_the_bus("What about placements?", chat) is None
+    later = standing.read("Roughly what time do buses start in the morning, just an estimate?", {}, chat, source="typed").text
+    assert "?" not in later and "at the time of joining" in later
+
+
+def test_the_same_admissions_answer_is_not_given_twice():
+    first = ask("Are admissions open?").text
+    again = standing.read("Someone told me admissions open only in May, is that true?", {},
+                          [{"role": "user", "text": "Are admissions open?"}, {"role": "model", "text": first}], source="typed").text
+    assert again != first and "2027–28" in again and "don’t have to wait" in again
+
+
+def test_a_gap_that_is_taken_out_leaves_no_empty_bullet():
+    reply = ("To apply online, keep your personal details, programme choice and marks ready.\n- **Registration:** Register on the admission portal.\n"
+             f"- **Scores:** Keep your scorecards ready for merit scholarships.\n- {counsellor_updates.MISSING}")
+    assert counsellor_updates.polish(reply, "What do I need to keep ready?", single=True).endswith("merit scholarships.")
+
+
+@one_loop
+async def test_a_bus_answer_is_not_followed_by_sports_or_a_call(public_chat):  # noqa: F811
+    chat = Chat()
+    shown = await chat.send("How will I come to college daily from Hanamkonda?")
+    assert "Hanamkonda" in shown.text and "?" not in shown.text
+    shown = await chat.send("What time will I reach home in the evening?")
+    assert "at the time of joining" in shown.text and "hostel" not in shown.text
+
+
+@one_loop
+async def test_the_closing_date_brings_no_call_offer_in_any_language(public_chat):  # noqa: F811
+    for said in ("What is the last date to apply?", "आखिरी तारीख कब है?"):
+        shown = await Chat().send(said)
+        assert not [c for c in shown.cards if c.get("type") == counsellor_updates.CARD], said

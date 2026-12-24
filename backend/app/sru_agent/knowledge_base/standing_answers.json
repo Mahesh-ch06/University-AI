@@ -22,6 +22,13 @@
    "hi-Latn": "SR University mein **{year}** academic year ke admissions abhi khule hain. Aap aaj hi apna application shuru kar sakte hain.",
    "hi": "SR University में **{year}** शैक्षणिक वर्ष के एडमिशन अभी खुले हैं। आप आज ही अपना आवेदन शुरू कर सकते हैं।"
   },
+  "admissions_still": {
+   "en": "Admissions for **{year}** are open right now, so you don’t have to wait. You can start your application today.",
+   "te-Latn": "**{year}** admissions ippude open lo unnayi, kabatti meeru wait cheyalsina avasaram ledu. Ee roje application start cheyyochu.",
+   "te": "**{year}** అడ్మిషన్లు ఇప్పుడే ఓపెన్‌లో ఉన్నాయి, కాబట్టి మీరు ఎదురుచూడాల్సిన అవసరం లేదు. ఈరోజే అప్లికేషన్ మొదలుపెట్టవచ్చు.",
+   "hi-Latn": "**{year}** ke admissions abhi khule hain, isliye aapko intezaar karne ki zaroorat nahi hai. Aap aaj hi application shuru kar sakte hain.",
+   "hi": "**{year}** के एडमिशन अभी खुले हैं, इसलिए आपको इंतज़ार करने की ज़रूरत नहीं है। आप आज ही आवेदन शुरू कर सकते हैं।"
+  },
   "admissions_open_course": {
    "en": "Admissions are currently open at SR University for the **{year}** academic year. You can start your application for **{course}** today.",
    "te-Latn": "SR University lo **{year}** academic year ki admissions ippudu open lo unnayi. **{course}** ki ee roje apply cheyyochu.",

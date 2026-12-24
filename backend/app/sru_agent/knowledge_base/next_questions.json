@@ -7,7 +7,7 @@
   "hi-Latn",
   "hi"
  ],
- "quiet": "\\b(?:ragging|harass\\w*|abus\\w*|assault|safety|safe|secur\\w*|medical|doctor|hospital|ambulance|emergency|sick|ill|complain\\w*|grievance|police|refund\\w*|withdraw\\w*|cancel\\w*|suicid\\w*|depress\\w*|died?|death|debarred|detain\\w*|fees?|scholarships?|loans?|concessions?|counsell?ors?|call\\s+me|callback)\\b|ర్యాగింగ్|रैगिंग|\\b(?:canteen|cafeteria|kiosk|biryani|snacks?\\s+(?:shop|counter)|food\\s+court|midnight\\s+food)\\b|క్యాంటీన్|కాంటీన్|कैंटीन|बिरयानी|బిర్యానీ",
+ "quiet": "\\b(?:ragging|harass\\w*|abus\\w*|assault|safety|safe|secur\\w*|medical|doctor|hospital|ambulance|emergency|sick|ill|complain\\w*|grievance|police|refund\\w*|withdraw\\w*|cancel\\w*|suicid\\w*|depress\\w*|died?|death|debarred|detain\\w*|fees?|scholarships?|loans?|concessions?|counsell?ors?|call\\s+me|callback)\\b|ర్యాగింగ్|रैगिंग|\\b(?:canteen|cafeteria|kiosk|biryani|snacks?\\s+(?:shop|counter)|food\\s+court|midnight\\s+food)\\b|క్యాంటీన్|కాంటీన్|कैंटीन|बिरयानी|బిర్యానీ|\\b(?:bus(?:es)?|transport(?:ation)?)\\b|బస్సు?|(?<!\\S)बस(?!\\S)",
  "subjects": [
   {
    "when": "\\b(?:mess|breakfast|lunch|dinner)\\b|మెస్|मेस",
