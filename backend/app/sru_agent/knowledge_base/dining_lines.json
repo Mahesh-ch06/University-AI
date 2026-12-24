@@ -61,6 +61,12 @@
   "where": {
    "en": "The canteen is on the SRU campus. I don’t have its exact spot, but anyone at the entrance can point you to it."
   },
+  "elsewhere": {
+   "en": "{hours} I don’t have its menu, so please have a look when you’re there."
+  },
+  "elsewhere_hours": {
+   "en": "{hours}"
+  },
   "hygiene": {
    "en": "SR University gives importance to cleanliness, hygienic food preparation and a comfortable dining environment."
   },

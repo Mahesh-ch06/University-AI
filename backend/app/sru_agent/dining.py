@@ -302,6 +302,14 @@ def _confirmed(category: str) -> tuple[list[str], list[str]]:
     return [f.statement for f in facts], [f.fact_id for f in facts]
 
 
+_PLACE = {"cafeteria": "the Central Cafeteria", "kiosks": "the food kiosks"}
+
+
+def elsewhere(meal: Meal) -> bool:
+    """Only about the Central Cafeteria or the food kiosks: their hours are confirmed, what they serve is not."""
+    return bool(meal.places) and set(meal.places) <= set(_PLACE)
+
+
 def facts_for(meal: Meal) -> tuple[list[str], list[str], list[str]]:
     """(confirmed statements, what is not known, fact ids) for this question only."""
     wanted: list[str] = []
@@ -310,6 +318,8 @@ def facts_for(meal: Meal) -> tuple[list[str], list[str], list[str]]:
         wanted += _FACTS.get(topic, ())
     if in_mess:
         wanted = ["mess", "mess_meals", *(["hygiene"] if "hygiene" in wanted else [])]
+    elif elsewhere(meal):
+        wanted = ["outlets", "hours", *(["hygiene"] if "hygiene" in wanted else [])]      # never the canteen's menu
     elif "mess" in meal.places:
         wanted += ["mess"]
     if "mess" in meal.places and set(meal.topics) & {"taste", "hygiene"}:
@@ -342,6 +352,9 @@ def facts_for(meal: Meal) -> tuple[list[str], list[str], list[str]]:
             unknown.append(_NOT_KNOWN["price"].format(item=item or "each dish"))
         elif text := _NOT_KNOWN.get(topic):
             unknown.append(text.format(item=item or "that dish"))
+    if elsewhere(meal):
+        name = _PLACE[meal.places[0]]
+        unknown = [f"what {name} serves", *(u.replace("the canteen's own opening and closing times, and ", "").replace("the canteen", name) for u in unknown)]
     if in_mess:
         unknown = [u.replace("the canteen", "the mess") for u in unknown] + (["the mess menu of a particular day"] if set(meal.topics) & {"item", "menu", "meal", "regional", "drinks"} else [])
     if meal.day and meal.day != "daily":
@@ -389,6 +402,13 @@ _CLAIMS = re.compile(r"\b(?:fssai|iso|haccp|certified|certification|licensed|org
 _NEGATES = re.compile(r"\b(?:not|no|can['’]?t|cannot|don['’]?t|doesn['’]?t|hasn['’]?t|haven['’]?t|isn['’]?t|without|unable|whether|if|check|ask|confirm\w*|depends?|ledu|nahi|telidu)\b|లేదు|తెలియ|నిర్ధారి|नहीं|पुष्टि", re.I)
 _WELCOMES = re.compile(r"\b(?:visitors?|parents?|family|families|guests?|they)\b[^.!?]*\b(?:welcome|allowed|permitted|free to|can (?:also |certainly |definitely )?(?:eat|dine|enjoy|join|have))\b", re.I)
 _DAILY = re.compile(r"\b(?:open|opens|operat\w+)\b[^.!?]*\b(?:daily|every ?day|all days|seven days|all week)\b|\bdaily\b[^.!?]*\bfrom \d", re.I)
+_ELSEWHERE = re.compile(r"\b(?:cafeteria|kiosks?|tasty treat|meet and eat|bharat foods)\b", re.I)
+_SERVES = re.compile(r"\b(?:multi[\s-]?cuisine|veg\w*|non[\s-]?veg\w*|traditional|fast food|quick bites|snacks?|juices?|beverages|biryani|indian)\b", re.I)
+_ROOMY = re.compile(r"\b(?:spacious|roomy|large enough|big enough|plenty of (?:seat\w*|space|room)|(?:enough|ample) (?:seat\w*|space|room))\b", re.I)
+_OFFICIAL = re.compile(r"\bconfirmed update\b|\b(?:is|are) not known\b|\b(?:has not|hasn['’]t|have not|haven['’]t) (?:yet )?(?:been )?confirmed\b|\bofficial information\b", re.I)
+_ADMISSION = re.compile(r"\b(?:your|chosen|preferred|which) (?:chosen |preferred )?(?:programme|program|course|branch)\b|\badmissions? (?:office|team|department|desk)\b|\b833 ?100 ?3030\b", re.I)
+_OPENLY = re.compile(r"n['’]t\b|\bcannot\b|\bnot\b|\bno (?:details?|information)\b|\bwhether\b|\bledu\b|\bteliyadu\b|\btelidu\b|\bnahi\w*|\bpata\b|లేదు|తెలియ|नहीं", re.I)
+_INCLUDED = re.compile(r"\binclu\w*|\bcover(?:s|ed)\b|\bpart of\b|\bshamil\b|\bkali[ps]\w*|కలి|शामिल", re.I)
 _CLOCK = re.compile(r"\b\d{1,2}(?:[:.]\d\d)? ?[ap]\.?m\b", re.I)
 
 
@@ -403,6 +423,21 @@ def faults(words: str, meal: Meal) -> list[str]:
         found.append(f"visitors: {host[0][:60]}")
     if (daily := _DAILY.search(words)) and not re.search(r"\bnot\b|n['’]t\b|\bwhether\b|\bif\b", _sentence(words, daily.start()), re.I):
         found.append(f"days: {daily[0][:60]}")
+    if office := _ADMISSION.search(words):
+        found.append(f"admission: {office[0]}")
+    if official := _OFFICIAL.search(words):
+        found.append(f"wording: {official[0]}")
+    if (roomy := _ROOMY.search(words)) and roomy[0].casefold() not in known:
+        found.append(f"size: {roomy[0]}")
+    for place in _ELSEWHERE.finditer(words):
+        around = _sentence(words, place.start())
+        if not re.search(r"\bcanteen\b", around, re.I) and _SERVES.search(around) and not _OPENLY.search(around):
+            found.append(f"menu of {place[0]}")
+            break
+    if (meal.claim or {"certificate", "comfort"} & set(meal.topics)) and not _OPENLY.search(words):
+        found.append("claim: not answered")               # "My senior said 30 rupees" needs "I don't have the price list"
+    if meal.places == ("mess",) and "price" in meal.topics and not _INCLUDED.search(words):
+        found.append("price: the mess is included in the hostel fee")
     squeeze = lambda clock: re.sub(r"[\s.]", "", clock.casefold()).replace(":00", "")
     if extra := {squeeze(c) for c in _CLOCK.findall(words)} - {squeeze(c) for c in _CLOCK.findall(known)}:
         found.append(f"time: {sorted(extra)[0]}")
@@ -438,7 +473,14 @@ def plain(meal: Meal) -> tuple[str, bool]:
     lines, native = [], True
     book = wording.book(BOOK)["lines"]
     region = meal.region or ""
+    if elsewhere(meal):
+        name = "Central Cafeteria" if meal.places[0] == "cafeteria" else "food kiosks"
+        hours = " ".join(line for line in _confirmed("hours")[0] if name in line)
+        text, native = wording.line("elsewhere" if set(meal.topics) - {"about", "hours", "where", "count"} else "elsewhere_hours", book=BOOK, hours=hours)
+        return text.strip(), native
     for topic in meal.topics:
+        if topic in ("item", "biryani") and "price" in meal.topics:
+            continue                                        # "How much is a dosa?" is about the price
         key = topic
         if topic == "item" and meal.item:
             key = "item"
@@ -482,7 +524,7 @@ def suggestions(meal: Meal) -> list[str]:
     """Two or three things worth reading next: never the subject just answered, one already covered, or a button seen before."""
     done = {*meal.told, *meal.topics} | ({"menu"} if "about" in meal.told else set())
     wanted = ("fees", "times") if meal.places == ("mess",) and "price" in meal.topics else _NEXT.get("mess" if meal.places == ("mess",) else meal.topics[0], ())
-    keys = [k for k in wanted if k not in done]
+    keys = [k for k in wanted if k not in done] if not elsewhere(meal) else ["menu", "life"]
     if set(meal.places) & {"mess"} and meal.places != ("mess",) and "mess" not in done:
         keys.append("mess")
     return [c for k in keys if (c := _CHIPS[k]) not in meal.shown][:3]

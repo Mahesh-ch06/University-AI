@@ -339,3 +339,58 @@ async def test_what_the_mess_costs_is_not_a_fee_form(public_chat, worded):
     cost = await chat.say("How much does it cost?")
     assert cost.text == worded.says and not cost.phone_form and "included in the hostel fee" in worded.briefs[-1]
     assert "NOT KNOWN" not in worded.briefs[-1].split("CONFIRMED:")[1]
+
+
+# ---- what the second reading of 60 real answers showed --------------------------------------------------------------------
+
+def test_the_cafeteria_does_not_get_the_canteens_menu():
+    for question, says in (("Is there a cafeteria too?", "8:30 AM"), ("What food does the central cafeteria serve?", "don’t have its menu"), ("Do the food kiosks have pizza?", "9:00 AM")):
+        meal = _read(question)
+        known, unknown, _ = dining.facts_for(meal)
+        assert dining.elsewhere(meal) and "fruit juices" not in " ".join(known) and "serve" in unknown[0], question
+        assert says in dining.plain(meal)[0] and "multi-cuisine" not in dining.plain(meal)[0], question
+        assert dining.faults("The Central Cafeteria serves traditional Indian meals, snacks and fresh fruit juices.", meal), question
+    both = _read("Where can I eat on campus?")
+    assert not dining.faults("You can eat at the SRU canteen, the Central Cafeteria or one of the food kiosks. The canteen serves snacks and fruit juices.", both)
+
+
+@pytest.mark.parametrize("meal,words,fault", [
+    (dining.Meal(("mess",), ("price",)), "To check the hostel fee details for 2027-28, please let me know your chosen programme.", "admission"),
+    (dining.Meal(("mess",), ("price",)), "I don't have the mess price list.", "included"),
+    (dining.Meal(("mess",), ("price",)), "Mess bhojanam hostel fee lo include avutundi.", None),
+    (dining.Meal(("canteen",), ("where",)), "The Admissions Office can tell you where the canteen is.", "admission"),
+    (dining.Meal(("canteen",), ("seats",)), "I don't have the number of seats, but it is spacious enough for everyone during breaks.", "size"),
+    (dining.Meal(("canteen",), ("seats",)), "I don't have the number of seats in the canteen.", None),
+    (dining.Meal(("canteen",), ("item", "price"), item="dosa", claim="30 rupees"), "The canteen has many quick bites, and prices differ by item.", "claim"),
+    (dining.Meal(("canteen",), ("item", "price"), item="dosa", claim="30 rupees"), "I don't have the price list, so I can't say whether dosa is 30 rupees. Prices differ by item.", None),
+    (dining.Meal(("canteen",), ("comfort",)), "You can check at the counter for air conditioning and Wi-Fi.", "claim"),
+    (dining.Meal(("canteen",), ("diet",), diet="Jain"), "Whether Jain food is available is not known, so ask at the counter.", "wording"),
+    (dining.Meal(("canteen",), ("allergy",)), "The Central Cafeteria offers snacks and fruit juices, so ask the staff there about ingredients.", "menu of"),
+])
+def test_answers_that_miss_the_question_are_replaced(meal, words, fault):
+    found = dining.faults(words, meal)
+    assert any(fault in f for f in found) if fault else not found, found
+
+
+@pytest.mark.parametrize("question,opens", [
+    ("Till what time can hostel students order food at night?", "**Hostel students**"), ("Can hostel students order food at midnight?", "Yes."), ("How late can hostel students order from the canteen?", "**Hostel students**")])
+def test_a_question_about_the_time_is_not_answered_with_yes(question, opens):
+    assert places.read(question, {}, []).reply.text.startswith(opens)
+
+
+def test_a_question_about_a_price_is_answered_with_the_price_part_only():
+    words = dining.plain(_read("My senior said dosa costs 30 rupees there. Is that right?", {dining.KEY: {"said": "x", "places": ["canteen"]}}, [{"role": "user", "text": "x"}]))[0]
+    assert words.startswith("I don’t have the current price of dosa") and "range of Indian dishes" not in words
+
+
+async def test_where_the_canteen_is_never_leads_to_the_admissions_office(public_chat, worded):
+    chat = Chat(gives_name=True)
+    worded.says = "I couldn't find the exact location of the canteen in the available official sources."
+    answer = await chat.say("Where exactly is the canteen?")
+    assert "on the SRU campus" in answer.text and "Admissions" not in answer.text and "833" not in answer.text
+
+
+@pytest.mark.parametrize("question", ["canteen lo biryani dorukutunda?", "canteen lo juices dorukutayi?", "biryani dorakada?", "canteen lo dosa dorukuthundi?"])
+def test_a_telugu_food_question_is_read_as_telugu(question):
+    from app.sru_agent.lingo.resolve import resolve
+    assert resolve(question).language == "te", question

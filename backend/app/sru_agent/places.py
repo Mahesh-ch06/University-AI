@@ -306,6 +306,8 @@ def read(message: str, state: dict, history: list, *, source: str | None = "type
         return None
     text = "\n\n".join(p.text for p in parts)
     native = all(p.localised for p in parts)
+    if asked.aspect == "order" and _TILL_WHEN.search(message):
+        text = _YES.sub("", text, count=1)                   # "Till what time can they order?" is not answered with "Yes."
     if _MEANT.search(message) and "canteen" in venues and _last_answer(history) and not _last_answer(history).rstrip().endswith("?"):
         lead, _ = wording.line("you_meant", book=BOOK, english=not native)
         text = f"{lead} {text}"
@@ -314,6 +316,10 @@ def read(message: str, state: dict, history: list, *, source: str | None = "type
     sources = tuple({s["document_id"]: s for p in parts for s in p.sources}.values())
     chips = tuple(dict.fromkeys(c for p in parts for c in p.chips))[:3]
     return Answer(Reply(text, sources, native, chips), asked, _gap(asked, text) if any(p.open for p in parts) else None)
+
+
+_TILL_WHEN = re.compile(r"\b(?:what time|(?:till|until|by) when|how late|when)\b|\b(?:yenni|enni) gantala|\beppati varaku\b|\bkab tak\b|\bkitne baje\b|ఎప్పటి వరకు|ఎన్ని గంటల|कब तक|कितने बजे", re.I)
+_YES = re.compile(r"^(?:Yes|Avunu|Haan|అవును|हाँ)[.।]\s+")
 
 
 def _place(venue: str) -> str:

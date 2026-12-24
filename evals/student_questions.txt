@@ -878,7 +878,7 @@ Is it open on Sundays? ~ (?i)Sunday
 
 ## food | en | canteen
 I'm pure vegetarian. What can I eat on campus? ~ (?i)veg
-Do you have separate counters for veg and non-veg? ~ (?i)separate
+Do you have separate counters for veg and non-veg? ~ (?i)separate|don[’']t have|don[’']t know
 Is Jain food available? ~ (?i)Jain
 Do you have paneer dishes? ~ (?i)menu
 
