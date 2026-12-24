@@ -360,8 +360,12 @@ _WORRY = re.compile(r"\b(?:can\s?not|can['’]?t|could\s?n['’]?t|unable\s+to|n
                     r"\bmoney\s+(?:is\s+(?:a|the)\s+)?(?:problem|issue|difficult\w*|tight)\b|\b(?:my|our)\s+(?:family|father|mother|parents?)\b[^.?!]{0,30}"
                     r"\b(?:can\s?not|can['’]?t|could\s?n['’]?t|not\s+able\s+to|unable\s+to)\s+(?:pay|afford|support)\b|"
                     r"\b(?:we|i|my\s+family|my\s+parents)\s+(?:am|are|is)\s+(?:very\s+)?poor\b|\bfinancial\s+(?:difficult\w*|crisis|trouble|situation|condition)\b|"
+                    r"\b(?:too|very|so)\s+(?:costly|expensive|high|much)\s+for\s+(?:us|me|my|our)\b|\b(?:not|isn['’]?t|aren['’]?t)\s+(?:very\s+|so\s+|that\s+)?rich\b|"
+                    r"\b(?:budget|finance)s?\s+(?:(?:is|are)\s+)?(?:an?\s+|the\s+|very\s+)?(?:problem|issue|tight|low|less|limited)\b|\b(?:low|tight|limited|small)\s+budget\b|"
+                    r"\bdaily\s+wages?\b|\blost\s+(?:my|our|his|her)\s+(?:father|mother|parents?)\b[^.?!]{0,50}\b(?:pay|fees?|afford|study)\b|"
+                    r"\b(?:help|support|assistance)\s+(?:with|for|in\s+paying)\s+(?:the\s+|my\s+|our\s+)?fees?\b|"
                     # Telugu and Hindi, in either script
-                    r"\b(?:dabbulu?|paisalu|money)\s+(?:levu|ledu|saripo\w*)|\b(?:fees?|kharchu)\s+(?:chala\s+)?(?:ekkuva|jaasti)\b|"
+                    r"\b(?:dabbu(?:lu)?|paisalu|money)\s+(?:levu|ledu|saripo\w*)|\b(?:fees?|kharchu)\s+(?:chala\s+)?(?:ekkuva|jaasti)\b|"
                     r"\bkatta\s?(?:lenu|lemu|leka\w*|galama?|leru)\b|\bafford\s+(?:chey\w*|nahi|kar\s+nahi)|"
                     r"\b(?:paisa|paise)\s+(?:nahi|nahin|kam)\b|\b(?:mehe?ng[ai]|maha?ng[ai]|garee?b)\b|\bfees?\s+(?:bahut\s+)?(?:zyada|jyada)\b|"
                     r"డబ్బు\S*\s+(?:లేవు|లేదు|సరిపో\S*)|ఫీజు\S*\s+(?:చాలా\s+)?ఎక్కువ|కట్టలే\S*|భరించలే\S*|ఆర్థిక\S*\s*(?:ఇబ్బంది|సమస్య|సహాయ)\S*|పేద|"

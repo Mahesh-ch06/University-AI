@@ -24,7 +24,7 @@ def ask(message, state=None, history=(), **more):
     "Are admissions open?", "Is admission open for 2027?", "When do admissions start?", "admissions open undha", "can i apply now",
     "admissions eppudu start avutayi", "admission kab shuru hoga", "అడ్మిషన్లు ఎప్పుడు మొదలవుతాయి?", "एडमिशन कब शुरू होंगे?",
     "Have admissions started?", "Is the application open now?", "Hi, I am a parent. Has the admission process begun for next year?",
-    "क्या अभी एडमिशन चल रहे हैं?", "అడ్మిషన్లు జరుగుతున్నాయా?"])
+    "क्या अभी एडमिशन चल रहे हैं?", "అడ్మిషన్లు జరుగుతున్నాయా?", "When will the admission process start?", "admissions chalu ayyaya", "still taking admissions?"])
 def test_admissions_are_open_in_every_wording(said):
     text = ask(said).text
     assert "currently open" in text and "2027–28" in text and "start your application today" in text
@@ -34,7 +34,7 @@ def test_admissions_are_open_in_every_wording(said):
 @pytest.mark.parametrize("said", [
     "last date to apply", "What is the last date for admission?", "admission deadline", "When will admissions close?", "Did admissions close?",
     "एडमिशन की अंतिम तिथि क्या है", "So by which month should I finish applying?", "until when can I apply?", "eppudu varaku apply cheyyachu?",
-    "kab tak apply kar sakte hain?"])
+    "kab tak apply kar sakte hain?", "what's the cut off date for applying", "up to when are applications accepted"])
 def test_no_closing_date_is_made_up(said):
     text = ask(said).text
     assert text == ("Admissions are currently open. However, I don’t have a confirmed application closing date yet. "
@@ -42,14 +42,16 @@ def test_no_closing_date_is_made_up(said):
 
 
 @pytest.mark.parametrize("said", [
-    "What documents are needed for admission?", "How do I apply?", "What is the admission process?", "When should I join the hostel?", "Is admission open for LLB?", "is the 2028 intake open?", "admission fee last date",
+    "What documents are needed for admission?", "How do I apply?", "What is the admission process?", "When should I join the hostel?", "what is the cutoff for CSE admission",
+    "are admissions counsellors available", "is admission process online?", "by when should I pay the fee", "Is admission open for LLB?", "is the 2028 intake open?", "admission fee last date",
     "Is hostel admission open?", "PhD admissions open?", "When do classes start?", "last date to pay exam fee"])
 def test_other_questions_keep_their_own_answer(said):
     assert ask(said) is None
 
 
 def test_too_late_is_not_answered_yes():
-    assert ask("Is it too late to apply?").text.startswith("Admissions are currently open")
+    for said in ("Is it too late to apply?", "is it late to apply"):
+        assert ask(said).text.startswith("Admissions are currently open")
 
 
 def test_a_known_course_is_not_asked_again():
@@ -113,19 +115,27 @@ def test_the_name_is_used_when_it_is_known():
 
 
 @pytest.mark.parametrize("said", ["complaints about hostel food?", "Can I give feedback?", "literature review format", "complaint box location",
-                                  "Can I give a review of my campus visit?", "placement rating of companies"])
+                                  "Can I give a review of my campus visit?", "placement rating of companies",
+                                  "my friend said hostel is bad", "what do students say about placements", "google says SRU is in Warangal", "are placements fake?"])
 def test_other_reviews_keep_their_own_answer(said):
     assert ask(said) is None
 
 
 @pytest.mark.parametrize(("said", "chip"), [
     ("reviews say hostel food is bad", "Hostel facilities"), ("I read some google reviews saying faculty don't come to class. Is it true?", "Academics"),
-    ("reviews say placements are fake", "Placements at SRU"), ("Google reviews lo placements fake antunnaru", "Placements at SRU")])
+    ("reviews say placements are fake", "Placements at SRU"), ("Google reviews lo placements fake antunnaru", "Placements at SRU"),
+    ("is it true what they say in reviews about faculty", "Academics")])
 def test_a_review_about_one_subject_is_neither_defended_nor_agreed_with(said, chip):
     shown = ask(said)
     assert shown.text.startswith("I understand your concern. Reviews can reflect different individual experiences.")
     assert shown.text.endswith("Shall I also show you what is confirmed about it?") and shown.agreed == chip == shown.chips[0]
     assert not re.search(r"\b(?:strict\w*|monitor\w*|not true|wrong|best|excellent)\b", shown.text, re.I)
+
+
+@pytest.mark.parametrize("said", ["I saw a reddit post saying SRU is worst", "people say sru is a scam college", "students complain on quora about sru"])
+def test_talk_elsewhere_about_the_university_is_a_review(said):
+    text = ask(said).text
+    assert "I haven’t reviewed those specific comments" in text and text.endswith("academics, hostel facilities or campus life?")
 
 
 def test_no_reason_is_made_up_for_a_review():
@@ -160,12 +170,14 @@ async def test_the_nameless_sentence_never_reaches_a_student(public_chat):  # no
 @pytest.mark.parametrize("said", [
     "We cannot afford the fees", "The fees are too high for my family", "I don't have enough money", "we are poor", "My father can't pay the fees",
     "SRU is very expensive", "fees chala ekkuva, dabbulu levu", "maa parents katta leru", "paise nahi hai", "fees bahut zyada hai",
-    "ఫీజు చాలా ఎక్కువ, కట్టలేము", "पैसे नहीं हैं", "फीस बहुत ज्यादा है", "financial problem at home"])
+    "ఫీజు చాలా ఎక్కువ, కట్టలేము", "पैसे नहीं हैं", "फीस बहुत ज्यादा है", "financial problem at home",
+    "too costly for me", "budget is a problem", "my dad is a daily wage worker", "we are not rich", "can I get any help with fees", "maa daggara antha dabbu ledu"])
 def test_a_money_worry_is_heard_in_every_language(said):
     assert fee_access.worries_about_cost(said)
 
 
-@pytest.mark.parametrize("said", ["How much is the B.Tech fee?", "CSE fees entha", "फीस कितनी है", "ఫీజు ఎంత", "What is the highest package?"])
+@pytest.mark.parametrize("said", ["How much is the B.Tech fee?", "CSE fees entha", "फीस कितनी है", "ఫీజు ఎంత", "What is the highest package?", "my budget is 2 lakhs",
+                                  "is the college rich in facilities", "help with admission"])
 def test_a_price_question_is_not_a_worry(said):
     assert not fee_access.worries_about_cost(said)
 
@@ -201,7 +213,7 @@ async def test_a_worry_beside_ai_and_ml_is_heard_first(public_chat):  # noqa: F8
 
 
 @pytest.mark.parametrize("said", ["What is the bank account number for the fee payment?", "fee kattadaniki UPI id cheppandi",
-                                  "IFSC code for university fee", "फीस के लिए बैंक खाता नंबर?"])
+                                  "IFSC code for university fee", "google pay number for fee payment", "फीस के लिए बैंक खाता नंबर?"])
 def test_no_account_is_given_and_no_number_is_asked(said):
     text = ask(said).text
     assert standing.FEE_PORTAL in text and "I don’t have a confirmed bank account number or UPI ID" in text and "833 100 3030" in text
@@ -239,7 +251,7 @@ BUS = ("SR University provides bus transportation facilities for students across
 
 @pytest.mark.parametrize("said", [
     "bus timings", "What time does the bus leave?", "bus fee", "How much is the bus fee per year?", "Is there a bus facility?", "bus undha",
-    "bus eppudu vastundi", "बस का समय क्या है", "బస్సు ఛార్జీ ఎంత", "I need transport", "When does the evening bus return?", "transport charges"])
+    "bus eppudu vastundi", "बस का समय क्या है", "బస్సు ఛార్జీ ఎంత", "I need transport", "When does the evening bus return?", "transport charges", "bus fare?"])
 def test_no_bus_time_or_fee_and_the_place_is_asked(said):
     assert ask(said).text == BUS
 
@@ -362,7 +374,8 @@ def test_the_id_in_a_heading_still_proves_its_sentence():
 @pytest.mark.parametrize(("said", "about_a_course"), [
     ("Is there a dress code for MBA?", False), ("Is there any bond in CSE?", False), ("Is there a library for MBA students?", False),
     ("Is there MBA?", True), ("Is there a course in agriculture?", True), ("Is there a weekend MBA?", True), ("Do you have B.Tech CSE?", True),
-    ("Is there an AI specialisation in CSE?", True)])
+    ("Is there an AI specialisation in CSE?", True), ("Is there internship in BBA?", False), ("Is there AI in ECE?", True),
+    ("Is there finance in MBA?", True), ("Is there cyber security in CSE?", True), ("Is there agriculture in SRU?", True)])
 def test_something_asked_about_a_course_is_not_the_course(said, about_a_course):
     assert programme_catalogue.is_availability_question(said) is about_a_course
 

@@ -26,27 +26,27 @@ def _say(*keys: str, sep: str = " ", english: bool = False, **values) -> tuple[s
 _APPLYING = r"(?:admissions?|admision|applications?|apply(?:ing)?|registrations?|intake)"
 _NOT_THE_STATUS = re.compile(
     r"\b(?:fees?|pay(?:ment|ing)?|scholar\w*|concession\w*|loans?|documents?|certificates?|refund\w*|cancel\w*|withdraw\w*|visit|hostel|"
-    r"ph\.?\s?d|doctora\w*|exams?|results?|class(?:es)?|semester|orientation|counsell?ing|process|procedure|steps|criteria|eligib\w*|"
+    r"ph\.?\s?d|doctora\w*|exams?|results?|class(?:es)?|semester|orientation|counsell?ing|counsell?ors?|staff|team|process|procedure|steps|criteria|eligib\w*|"
     r"guarantee\w*|confirm(?:ed|ation)?|quota|lateral|job|career|internship|"
     r"number|status\s+of\s+my|my\s+(?:application|admission))\b", re.I)
 _CLOSING = re.compile(
-    rf"\b(?:last\s+da(?:te|y)|dead\s?line|closing\s+date)\b|\b{_APPLYING}\b.{{0,40}}\b(?:clos(?:e|es|ing)|ends?|until|till)\b|"
+    rf"\b(?:last\s+da(?:te|y)|dead\s?line|closing\s+date|cut\s*-?\s*off\s+date)\b|\b{_APPLYING}\b.{{0,40}}\b(?:clos(?:e|es|ing)|ends?|until|till)\b|"
     rf"\b(?:clos(?:e|es|ing)|ends?|until\s+when|till\s+when)\b.{{0,30}}\b{_APPLYING}\b|"
-    rf"\b(?:by|until|till|before)\s+(?:when|(?:which|what)\s+(?:month|date|day|time))\b.{{0,40}}\b(?:{_APPLYING}|join|admission)\b|"
+    rf"\b(?:by|until|till|before|up\s*to)\s+(?:when|(?:which|what)\s+(?:month|date|day|time))\b.{{0,40}}\b(?:{_APPLYING}|join|admission)\b|"
     r"\b(?:eppati|eppudu|enni\s+rojula|kab)\s+(?:varaku|daka|tak)\b.{0,30}\b(?:apply|admission|join)|"
     r"\b(?:apply|admission|join)\b.{0,30}\b(?:eppati|eppudu|kab)\s+(?:varaku|daka|tak)\b", re.I)
 _OPEN = re.compile(
     rf"\b{_APPLYING}\b.{{0,40}}\b(?:open(?:ed|s|ing)?|start(?:ed|s|ing)?|begin|began|begun|commence\w*|going\s+on|ongoing|on\s+now|closed|over|"
-    rf"available|still|currently|now|today|status|shuru|suru|khul\w*|modal\w*|mundu)\b|"
+    rf"available|still|currently|now|today|status|shuru|suru|chalu\w*|khul\w*|modal\w*|mundu)\b|"
     rf"\b(?:open(?:ed)?|start(?:ed)?|begin|still|currently|now|status)\b.{{0,30}}\b{_APPLYING}\b|"
-    rf"\bwhen\b.{{0,15}}\b(?:do|does|will|are|is|can\s+i|should\s+i)\b.{{0,15}}\b{_APPLYING}\b|\btoo\s+late\s+to\s+(?:apply|join)\b|"
+    rf"\bwhen\b.{{0,15}}\b(?:do|does|will|are|is|can\s+i|should\s+i)\b.{{0,15}}\b{_APPLYING}\b|\blate\s+to\s+(?:apply|join)\b|"
     rf"\bcan\s+i\s+(?:still\s+)?(?:apply|join)\s+(?:now|today|this\s+year)\b", re.I)
 _NATIVE_OPEN = re.compile(r"\badmission\b.*\bwhen\b|\bwhen\b.*\badmission\b", re.I)
 _NATIVE_STARTED = re.compile(r"ఓపెన్|మొదల|ప్రారంభ|జరుగుతున్న|शुरू|खुल|चालू|चल\s+रह|हो\s+रह|सुरू", re.I)
 _YES_NO = re.compile(r"^\W*(?:(?:hi|hey|hello|buddy|sir|madam|ok|so|and|but|please)\W+)*(?:is|are|has|have|did|do|does|can|could|will)\b|"
                      r"\b(?:open(?:ed)?|started?|available)\s*\?*\s*$|\b(?:aa|undha|unda|unnaya|unnayaa|ayyaya|hai\s+kya|kya)\b", re.I)
 _OTHER_COURSE = re.compile(r"\bfor\s+(?!(?:the|this|next|coming|current|new|all|any|every|your|us|me|my|both|now|academic|admission|sru|sr|"
-                           r"students?|ug|pg|under\w*|post\w*|btech|b\.?\s?tech|engineering|courses?|programmes?|programs?|year|20\d\d)\b)[a-z]", re.I)
+                           r"students?|appl(?:y|ying|ications?)|admissions?|joining|regist\w*|ug|pg|under\w*|post\w*|btech|b\.?\s?tech|engineering|courses?|programmes?|programs?|year|20\d\d)\b)[a-z]", re.I)
 
 
 def admissions_year() -> str | None:
@@ -66,7 +66,7 @@ def closing_line(*, english: bool = False) -> tuple[str, bool] | None:
 def asks_admissions(message: str) -> str | None:
     """"open", "closing" or None: whether a student may apply now, and until when."""
     # "Has the admission process begun?" is about the start, "what is the admission process?" about the steps.
-    text = re.sub(r"(\badmissions?)\s+process(?=\W+(?:\w+\W+){0,3}(?:begun|started?|open(?:ed)?|begin|on)\b)", r"\1", understood(message or "").strip(), flags=re.I)
+    text = re.sub(r"(\badmissions?)\s+process(?=\W+(?:\w+\W+){0,3}(?:begun|start(?:ed|s)?|open(?:ed)?|begin|on)\b)", r"\1", understood(message or "").strip(), flags=re.I)
     if len(text.split()) > 22 or len(conversation.parts(message or "")) > 1:
         return None
     if _NOT_THE_STATUS.search(re.sub(r"\badmissions?\s+office\b", "", text)):
@@ -94,7 +94,7 @@ def _admissions(message: str, state: dict) -> Reply | None:
         return Reply(line[0], sources, line[1], ("How do I apply?", "Eligibility criteria")) if line else None
     course = named or state.get("active_program")
     course = fees.short_name(course) if course in fees.load_data()["programs"] else None
-    closed = re.search(r"\b(?:too\s+late|closed?|over)\b", message, re.I)      # "Is it too late?" is not answered "Yes!"
+    closed = re.search(r"\b(?:late|closed?|over)\b", message, re.I)      # "Is it too late?" is not answered "Yes!"
     keys = [*(["yes"] if _YES_NO.search(message) and not closed else []), "admissions_open_course" if course else "admissions_open"]
     text, native = _say(*keys, year=year, **({"course": course} if course else {}))
     ask, _ = _say("ask_eligibility" if course else "ask_course")
@@ -116,6 +116,11 @@ _NAMED_WORRY = re.compile(r"\b(?:hostels?|mess|food|placements?|packages?|facult
                           r"infrastructure|management|attendance)\b", re.I)
 
 
+_POSTED = re.compile(r"\b(?:reddit|quora|google|instagram|youtube|online|twitter|facebook)\b.{0,40}\b(?:say\w*|said|complain\w*|post(?:s|ed)?|claim\w*)\b.{0,60}"
+                     r"\b(?:bad|worst|scam|fraud|fake|waste|useless|terrible|poor)\b|\bcomplain\w*\s+(?:on|in|over)\s+(?:reddit|quora|google|instagram|youtube|online|"
+                     r"twitter|facebook|social\s+media)\b|\b(?:people|students?|friends?|some(?:one)?|others|they)\b.{0,15}\b(?:say\w*|said|told|claim\w*)\b"
+                     r".{0,30}\b(?:scam|fraud|fake|waste|useless|worst)\b", re.I)
+_IS_IT_TRUE = re.compile(r"\b(?:true|real|right|correct|say|says|saying|said|read|saw|nijam\w*|sach)\b", re.I)
 # What a review was about, and the button that shows what SR University has confirmed about it.
 _REVIEW_SUBJECTS = ((r"\b(?:hostels?|mess|food|rooms?)\b", "Hostel facilities"), (r"\b(?:placements?|packages?|jobs?)\b", "Placements at SRU"),
                     (r"\b(?:faculty|teach\w*|professors?|class(?:es)?|labs?|attendance|lectur\w*|studies|academics?)\b", "Academics"))
@@ -137,11 +142,12 @@ def _reviews_again(message: str, history: list) -> Reply | None:
 
 
 def _reviews(message: str, name: str | None) -> Reply | None:
-    if not _REVIEWS.search(message) or _OWN_REVIEW.search(message) or len(message.split()) > 40:
-        return None
     bad, online = _BAD.search(message), _ONLINE.search(message)
+    posted = _POSTED.search(message)                 # "a reddit post saying SRU is worst", "people say it is a scam"
+    if not (_REVIEWS.search(message) or posted) or _OWN_REVIEW.search(message) or len(message.split()) > 40:
+        return None
     named = _NAMED_WORRY.search(message) or next((True for words, _ in _REVIEW_SUBJECTS if re.search(words, message, re.I)), None)
-    if not (online or bad) or named and not _REVIEW_SAYS.search(message):
+    if not (online or bad or named and _IS_IT_TRUE.search(message)) or named and not (posted or _REVIEW_SAYS.search(message)):
         return None                                  # "complaints about the food": the model answers about the food
     chip = next((chip for words, chip in _REVIEW_SUBJECTS if re.search(words, message, re.I)), None)
     worried = bad or named
@@ -162,7 +168,7 @@ _NOT_OUR_BUS = re.compile(
     r"tuition|exam\w*|library|hostels?|mess|scholarships?|how\s+(?:to|do\s+i|can\s+i)\s+(?:reach|come|get))\b", re.I)
 _BUS_TIME = re.compile(r"\b(?:when|what\s+time|timings?|times?|schedules?|start(?:s|ing)?|leaves?|depart\w*|reach(?:es)?|return|arriv\w*|"
                        r"late|early|morning|evening|first|last|eppudu|kab|kitne\s+baje|enni\s+gantalaki)\b", re.I)
-_BUS_MONEY = re.compile(r"\b(?:fees?|cost\w*|charg\w*|price|pay|how\s+much|amount|expens\w*|free)\b", re.I)
+_BUS_MONEY = re.compile(r"\b(?:fees?|fares?|cost\w*|charg\w*|price|pay|how\s+much|amount|expens\w*|free)\b", re.I)
 _BUS_ANY = re.compile(r"\b(?:available|availability|facilit\w*|provide\w*|have|there|need|want|use|offer\w*|service|about|details?|info\w*|undha|unda|undi|"
                       r"unnaya|hai|kavali|chahiye)\b", re.I)
 _BUS_ALONE = re.compile(r"\W*(?:(?:college|university|sru|campus|the|and|what\s+about|tell\s+me\s+about)\s+)*(?:bus(?:es)?|transport(?:ation)?)\W*", re.I)
@@ -278,7 +284,7 @@ def missing(question: str, *, english: bool = False) -> tuple[str, bool]:
 
 
 FEE_PORTAL = "https://sraap.in/"                       # University FAQ, "Online Fee Portal"
-_PAY_TO = re.compile(r"\b(?:bank\s+)?account\s+(?:number|no\.?|details?)\b|\bbank\s+(?:details?|account)\b|\bifsc\b|\bupi\s*(?:id|number|details?)\b|\bqr\s+code\b|"
+_PAY_TO = re.compile(r"\b(?:bank\s+)?account\s+(?:number|no\.?|details?)\b|\bbank\s+(?:details?|account)\b|\bifsc\b|\bupi\s*(?:id|number|details?)\b|\bqr\s+code\b|\b(?:google\s*pay|g\s?pay|phone\s?pe|paytm)\s+(?:number|id|no)\b|"
                      r"बैंक\s*(?:खाता|अकाउंट|डिटेल)|యూపీఐ|బ్యాంక్\s*(?:అకౌంట్|ఖాతా)", re.I)
 _PAYS = re.compile(r"\b(?:fees?|pay\w*|transfer|deposit|send|neft|rtgs|university|college|sru)\b|फीस|ఫీజు|भुगतान", re.I)
 
