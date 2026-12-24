@@ -3,8 +3,115 @@
   height: 100dvh;
 }
 .staff-login .al-brand {
-  background: linear-gradient(150deg, #102b50 20%, #174e87);
+  background:
+    radial-gradient(120% 60% at 100% 0, rgba(76, 154, 232, 0.35), transparent 70%),
+    linear-gradient(160deg, #102b50 15%, #174e87);
   gap: 32px;
+}
+.staff-login .al-brand-name {
+  display: grid;
+  line-height: 1.25;
+}
+.al-brand-name small {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: #b9d6f2;
+}
+.staff-login .al-brand-title {
+  font-size: 30px;
+  text-wrap: balance;
+}
+.staff-login .al-brand-text {
+  color: #d5e4f3;
+  max-width: 36ch;
+  text-wrap: balance;
+  margin: 0;
+}
+.staff-login .al-brand-foot {
+  color: #b9d6f2;
+}
+.staff-points {
+  list-style: none;
+  margin: 28px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 18px;
+}
+.staff-points li {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  gap: 14px;
+  align-items: center;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #d5e4f3;
+}
+.staff-points svg {
+  width: 40px;
+  height: 40px;
+  padding: 10px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+.staff-points b {
+  display: block;
+  color: #fff;
+}
+/* What the authenticator app looks like, so staff know what to expect on their phone. */
+.staff-phone {
+  width: 220px;
+  padding: 18px 14px 0;
+  margin-bottom: 32px;
+  display: grid;
+  gap: 10px;
+  border: 6px solid #0b1f3b;
+  border-bottom: 0;
+  border-radius: 30px 30px 0 0;
+  background: #f3f7fc;
+  color: #142b47;
+  box-sizing: border-box;
+  -webkit-mask: linear-gradient(#000 72%, transparent);
+  mask: linear-gradient(#000 72%, transparent);
+}
+.staff-phone-title {
+  font-size: 13px;
+  font-weight: 700;
+}
+.staff-phone-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 62px;
+  padding: 8px 12px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  background: #fff;
+  font-size: 12px;
+  color: #526781;
+}
+.staff-phone-row b {
+  display: block;
+  font-size: 22px;
+  letter-spacing: 1px;
+  color: #194f90;
+  font-variant-numeric: tabular-nums;
+}
+.staff-phone-row.is-other {
+  background: #e6edf6;
+}
+.staff-phone-row svg {
+  width: 24px;
+  fill: none;
+  stroke: #d6e3f1;
+  stroke-width: 5;
+  transform: rotate(-90deg);
+}
+.staff-phone-row circle + circle {
+  stroke: #2d73ca;
+  stroke-dasharray: 70 100;
 }
 .staff-login .al-main {
   background: #f3f7fc;
@@ -15,9 +122,6 @@
 .staff-login .al-card {
   max-width: 440px;
   margin: auto;
-}
-.staff-login .al-brand .staff-eyebrow {
-  color: #acdbff;
 }
 .staff-eyebrow {
   font-size: 11px;
@@ -36,6 +140,12 @@
 .staff-form :is(p, h2),
 .staff-panel :is(h2, h3, p) {
   margin: 0;
+}
+.staff-form p {
+  text-wrap: pretty;
+}
+.staff-form > .al-title + p {
+  margin-top: -8px;
 }
 .staff-form p,
 .staff-panel small,
@@ -110,34 +220,172 @@
   gap: 7px;
   overflow-wrap: anywhere;
 }
-.staff-inset code {
-  font-size: 14px;
-  letter-spacing: 1px;
-  user-select: all;
+/* First setup: a password, then the authenticator app. */
+.staff-login .staff-setup.is-wide {
+  max-width: 680px;
+}
+.staff-progress {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #526781;
+}
+.staff-progress li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.staff-progress li + li::before {
+  content: "";
+  width: 24px;
+  height: 2px;
+  background: #cbd9eb;
+}
+.staff-progress span {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  background: #e6edf6;
+  color: #415b7c;
+}
+.staff-progress [aria-current] {
+  color: #142b47;
+}
+.staff-progress [aria-current] span {
+  background: #194f90;
+  color: #fff;
+}
+.staff-progress .is-done span {
+  background: #087155;
+  color: #fff;
+}
+.staff-heading {
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.staff-heading h2:focus {
+  outline: none;
+}
+.staff-field {
+  display: grid;
+  gap: 5px;
+}
+.staff-reveal {
+  position: relative;
+  display: block;
+}
+.staff-form .staff-reveal input {
+  padding-right: 66px;
+}
+.staff-login .staff-form .staff-reveal .staff-code {
+  padding: 9px 58px 9px 66px;
+}
+.staff-reveal button {
+  position: absolute;
+  inset: 0 2px 0 auto;
+  min-width: 56px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: #0058ac;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.staff-rules {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  color: #526781;
+}
+.staff-rules li {
+  display: flex;
+  gap: 8px;
+}
+.staff-rules li > span:first-child {
+  width: 14px;
+  text-align: center;
+}
+.staff-rules .is-ok {
+  color: #087155;
+}
+.staff-rules .is-missing {
+  color: #b42318;
+}
+.staff-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.staff-connect {
+  display: grid;
+  gap: 16px;
+}
+.staff-scan {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  align-content: start;
+}
+.staff-scan small {
+  font-size: 12px;
+  color: #526781;
+}
+.staff-qr {
+  width: min(200px, 100%);
+  display: block;
+  border: 1px solid #d6e3f1;
+  border-radius: 12px;
 }
 .staff-steps {
   margin: 0;
   padding-left: 20px;
   display: grid;
-  gap: 4px;
-  font-size: 13px;
+  gap: 6px;
+  font-size: 14px;
 }
-.staff-qr {
-  width: min(220px, 100%);
-  margin: 4px auto;
-  display: block;
-  border-radius: 10px;
+.staff-form .staff-code {
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: 8px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
-.staff-inset summary {
+.staff-code::placeholder {
+  color: #c3cfdd;
+  font-weight: 400;
+}
+.staff-form summary {
   cursor: pointer;
   font-size: 13px;
   font-weight: 650;
   color: #0058ac;
   padding: 4px 0;
 }
-.staff-inset details[open] {
+.staff-form details[open] {
   display: grid;
-  gap: 7px;
+  gap: 8px;
+}
+.staff-form p a {
+  color: #0058ac;
+  font-weight: 600;
 }
 .staff-key {
   display: flex;
@@ -145,25 +393,31 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  background: #eaf4ff;
+  border-radius: 8px;
+  padding: 10px 12px;
 }
-/* A phone cannot scan its own screen, so it opens the app directly. */
-.staff-otp {
-  display: none;
+.staff-key code {
+  font-size: 14px;
+  user-select: all;
 }
-@media (pointer: coarse) {
-  .staff-otp {
-    display: grid;
-    place-items: center;
-    min-height: 44px;
-    border: 1px solid #1364ae;
-    border-radius: 8px;
-    background: #fff;
-    color: #0058ac;
-    font-size: 14px;
-    font-weight: 650;
-    text-decoration: none;
-    text-align: center;
-    padding: 6px 10px;
+.staff-key code span {
+  display: inline-block;
+  margin-right: 8px;
+}
+.staff-form .staff-otp {
+  display: grid;
+  place-items: center;
+  margin: 10px 0 8px;
+  text-decoration: none;
+}
+.staff-form details .staff-scan {
+  padding: 8px 0;
+}
+@media (min-width: 1000px) {
+  .staff-connect {
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: 28px;
   }
 }
 .staff-panel .staff-tabs,
@@ -284,9 +538,6 @@
   .staff-filters input {
     grid-column: 1/-1;
   }
-  .staff-login .al-card {
-    padding: 22px;
-  }
   .staff-panel button {
     min-height: 42px;
   }
@@ -295,8 +546,127 @@
   .staff-member {
     grid-template-columns: 1fr;
   }
+}
+/* On a phone the blue side is the top of the page and the form is a white sheet over it. */
+@media (max-width: 820px) {
+  .staff-login.al-page {
+    position: relative;
+    grid-template-rows: auto 1fr;
+    background: #fff;
+  }
+  .staff-login .al-brand {
+    display: block;
+    padding: calc(14px + env(safe-area-inset-top)) 20px 38px;
+  }
+  .staff-login :is(.al-brand-text, .staff-points, .staff-phone, .al-brand-foot),
+  .staff-login .al-brand.is-setup .al-brand-body {
+    display: none;
+  }
+  .staff-login .al-brand-title {
+    margin: 20px 0 0;
+    font-size: 26px;
+  }
   .staff-login .al-main {
-    padding: 62px 14px 20px;
+    position: static;
+    z-index: 1;
+    justify-content: flex-start;
+    margin-top: -22px;
+    padding: 0;
+    border-radius: 22px 22px 0 0;
+    background: #fff;
+  }
+  .staff-login .al-back {
+    top: calc(12px + env(safe-area-inset-top));
+    left: auto;
+    right: 12px;
+    min-height: 44px;
+    color: #fff;
+  }
+  .staff-login .al-card {
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 26px 20px calc(24px + env(safe-area-inset-bottom));
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-sizing: border-box;
+  }
+  .staff-login .al-title {
+    font-size: 22px;
+    margin: 0;
+  }
+  .staff-login .staff-form :is(input:not([type="checkbox"]), .al-submit) {
+    min-height: 52px;
+    border-radius: 12px;
+  }
+  .staff-login .staff-form input:not([type="checkbox"]) {
+    border-color: #c3d1e4;
+    background: #f8fbff;
+    padding-inline: 14px;
+  }
+  .staff-login .staff-form .staff-reveal input:not(.staff-code) {
+    padding-right: 70px;
+  }
+  .staff-login .staff-form .al-submit {
+    font-size: 16px;
+    box-shadow: 0 6px 16px rgba(25, 79, 144, 0.24);
+  }
+  /* Below 16px an iPhone zooms the page when a box is tapped. */
+  .staff-login .staff-form input:not(.staff-code) {
+    font-size: 16px;
+  }
+  .staff-login .staff-form :is(p, label, summary, .staff-rules) {
+    font-size: 14px;
+  }
+  .staff-login .staff-form :is(.staff-link, summary) {
+    min-height: 44px;
+    font-size: 14px;
+  }
+  .staff-login .staff-form summary {
+    padding: 11px 0;
+    box-sizing: border-box;
+  }
+}
+/* A tablet has room for the form as a card. */
+@media (min-width: 600px) and (max-width: 820px) {
+  .staff-login.al-page,
+  .staff-login .al-main {
+    background: #f3f7fc;
+  }
+  .staff-login .al-brand {
+    padding-bottom: 96px;
+    text-align: center;
+  }
+  .staff-login .al-brand-top {
+    text-align: left;
+  }
+  .staff-login .al-main {
+    margin-top: -64px;
+    padding: 0 24px 32px;
+    background: none;
+  }
+  .staff-login .al-card {
+    padding: 32px;
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: 0 12px 32px rgba(15, 34, 60, 0.12);
+  }
+}
+/* On a small or lying phone the form comes first. */
+@media (max-width: 820px) and (max-height: 600px) {
+  .staff-login .al-brand-body {
+    display: none;
+  }
+  .staff-login .al-card {
+    padding-top: 20px;
+  }
+}
+@media (max-width: 350px) {
+  .staff-login .al-title {
+    font-size: 20px;
+  }
+  .staff-login .staff-steps {
+    padding-left: 16px;
   }
 }
 

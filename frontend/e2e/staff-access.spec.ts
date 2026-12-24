@@ -24,25 +24,30 @@ test("an invite is scrubbed on open and only consumed on explicit submission", a
   });
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto(staff + "?ticket=" + ticket);
-  await expect(page.getByText("EXAMPLE", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Create your password" })).toBeVisible();
   expect(page.url()).not.toContain("ticket");
-  expect(activations).toEqual([]);
   await page.getByLabel("New password", { exact: true }).fill("a".repeat(24));
   await page.getByLabel("Confirm password").fill("a".repeat(24));
+  await page.getByRole("button", { name: "Continue" }).click();
+  // An older server sends no address for a QR code: the key alone is still enough.
+  await expect(page.locator(".staff-key code")).toHaveText("EXAMPLE");
+  await expect(page.locator(".staff-qr")).toHaveCount(0);
+  expect(activations).toEqual([]);
   await page.getByLabel("Authenticator code").fill("123456");
-  await page.getByRole("button", { name: "Save password" }).click();
+  await page.getByRole("button", { name: "Finish setup" }).click();
   await expect(
     page.getByRole("button", { name: "Sign in", exact: true }),
   ).toBeVisible();
   expect(activations).toEqual([ticket]);
-  await expect(page.getByText("EXAMPLE", { exact: true })).toHaveCount(0);
+  await expect(page.locator(".staff-key")).toHaveCount(0);
 });
 
-test("the first setup shows a QR code to scan, drawn in the page, with the key as a second way", async ({
+const secret = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP";
+const uri = `otpauth://totp/SRU%20Buddy:staff%40example.org?secret=${secret}&issuer=SRU%20Buddy`;
+
+test("the first setup shows a QR code beside the code box, drawn in the page, with the key as a second way", async ({
   page,
 }) => {
-  const secret = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP";
-  const uri = `otpauth://totp/SRU%20Buddy:staff%40example.org?secret=${secret}&issuer=SRU%20Buddy`;
   const leaked: string[] = [];
   page.on("request", (r) => {
     if ((r.url() + (r.postData() || "")).includes(secret)) leaked.push(r.url());
@@ -51,8 +56,20 @@ test("the first setup shows a QR code to scan, drawn in the page, with the key a
     [auth + "/mode"]: (r) => r.fulfill({ json: { email: true } }),
     [auth + "/link"]: (r) => r.fulfill({ json: { kind: "invite", secret, uri } }),
   });
-  await page.setViewportSize({ width: 360, height: 780 });
+  await page.setViewportSize({ width: 1366, height: 680 });
   await page.goto(staff + "?ticket=" + "x".repeat(43));
+  await expect(page.getByText("For staff@example.org")).toBeVisible();
+  // The rules turn green while typing, and nothing goes on until both are met.
+  const next = page.getByRole("button", { name: "Continue" });
+  await page.getByLabel("New password", { exact: true }).fill("short");
+  await next.click();
+  await expect(page.locator(".staff-rules .is-missing")).toHaveCount(2);
+  await page.getByLabel("New password", { exact: true }).fill("a long password");
+  await page.getByLabel("Confirm password").fill("a long password");
+  await expect(page.locator(".staff-rules .is-ok")).toHaveCount(2);
+  await page.getByRole("button", { name: "Show passwords" }).click();
+  await expect(page.getByLabel("Confirm password")).toHaveAttribute("type", "text");
+  await next.click();
   const qr = page.getByRole("img", { name: "QR code for your authenticator app" });
   await expect(qr).toBeVisible();
   // The squares on the page are the QR code of exactly this address, with the white edge a camera needs.
@@ -63,17 +80,131 @@ test("the first setup shows a QR code to scan, drawn in the page, with the key a
       row.flatMap((dark, x) => (dark ? [`M${x} ${y}`] : [])),
     ),
   );
+  // On a small laptop the QR code, the code box and the button are on screen together.
   const box = (await qr.boundingBox())!;
-  expect(box.width).toBeGreaterThanOrEqual(200);
+  expect(box.width).toBeGreaterThanOrEqual(190);
   expect(Math.abs(box.width - box.height)).toBeLessThan(1);
-  await expect(page.getByText(secret, { exact: true })).toBeHidden();
-  await page.getByText("Can’t scan? Type the key instead").click();
-  await expect(page.getByText(secret, { exact: true })).toBeVisible();
-  await expect(page.locator(".staff-otp")).toHaveAttribute("href", uri);
-  expect(
-    await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
-  ).toBeLessThanOrEqual(0);
+  const code = page.getByLabel("Authenticator code");
+  await expect(code).toBeFocused();
+  await expect(qr).toBeInViewport({ ratio: 1 });
+  await expect(code).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("button", { name: "Finish setup" })).toBeInViewport({ ratio: 1 });
+  await expect(page.locator(".staff-key")).toBeHidden();
+  await page.getByText("Can’t scan? Type a key instead").click();
+  await expect(page.locator(".staff-key code")).toHaveText(secret);
+  await expect(page.locator(".staff-key code")).toBeVisible();
+  for (const width of [360, 1024]) {
+    await page.setViewportSize({ width, height: 780 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+    ).toBeLessThanOrEqual(0);
+  }
   expect(leaked).toEqual([]);
+});
+
+test("setup problems are explained at the step where they can be fixed", async ({ page }) => {
+  const sent: { password: string; code: string }[] = [];
+  const answers = [
+    { status: 403, json: { detail: "Enter a fresh authenticator code." } },
+    { status: 409, json: { detail: "Could not link this account." } },
+    { status: 204 },
+  ];
+  await mockApi(page, {
+    [auth + "/mode"]: (r) => r.fulfill({ json: { email: true, remember_days: 3 } }),
+    [auth + "/link"]: (r) => r.fulfill({ json: { kind: "invite", secret, uri } }),
+    [auth + "/activate"]: (r, body) => {
+      sent.push({ password: body.password, code: body.code });
+      return r.fulfill(answers[sent.length - 1]);
+    },
+  });
+  await page.goto(staff + "?ticket=" + "x".repeat(43));
+  await page.getByLabel("New password", { exact: true }).fill("a long password");
+  await page.getByLabel("Confirm password").fill("a long password");
+  await page.keyboard.press("Enter");
+  const code = page.getByLabel("Authenticator code");
+  const finish = page.getByRole("button", { name: "Finish setup" });
+  await code.fill("123");
+  await finish.click();
+  await expect(page.getByRole("alert")).toHaveText("Type the 6 digits that the app shows now.");
+  expect(sent).toEqual([]);
+  await code.fill("123 456"); // as some apps copy it
+  await expect(code).toHaveValue("123456");
+  await finish.click();
+  await expect(page.getByRole("alert")).toHaveText("Enter a fresh authenticator code.");
+  await expect(code).toHaveValue("");
+  await code.fill("654321");
+  await finish.click();
+  // The password was refused, so the page goes back to it.
+  await expect(page.getByRole("heading", { name: "Create your password" })).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveText("Could not link this account.");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await code.fill("222333");
+  await finish.click();
+  await expect(page.getByRole("status")).toContainText("Your account is ready");
+  await expect(page.getByLabel("Email address")).toHaveValue("staff@example.org");
+  expect(sent.map((s) => s.code)).toEqual(["123456", "654321", "222333"]);
+});
+
+test.describe("on a phone", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 664 } });
+  test("setup opens the authenticator app and pastes the code from it", async ({ page, context, browserName }) => {
+    test.skip(browserName !== "chromium", "Only Chromium lets a test fill the clipboard");
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const codes: string[] = [];
+    await mockApi(page, {
+      [auth + "/mode"]: (r) => r.fulfill({ json: { email: true, remember_days: 3 } }),
+      [auth + "/link"]: (r) => r.fulfill({ json: { kind: "invite", secret, uri } }),
+      [auth + "/activate"]: (r, body) => {
+        codes.push(body.code);
+        return r.fulfill({ status: 204 });
+      },
+    });
+    await page.goto(staff + "?ticket=" + "x".repeat(43));
+    // The blue side is only the top of the page here, with the way back to the chat in it.
+    expect((await page.locator(".al-brand").boundingBox())!.height).toBeLessThan(110);
+    await expect(page.getByRole("button", { name: "Student chat" })).toBeInViewport({ ratio: 1 });
+    // An iPhone zooms the page when a box has smaller text.
+    const password = page.getByLabel("New password", { exact: true });
+    expect(await password.evaluate((box) => parseFloat(getComputedStyle(box).fontSize))).toBeGreaterThanOrEqual(16);
+    await password.fill("a long password");
+    await page.getByLabel("Confirm password").fill("a long password");
+    await page.getByRole("button", { name: "Continue" }).click();
+    // Open the app, enter the code, finish: all on the first screen, and no keyboard over it.
+    const open = page.getByRole("link", { name: "Open authenticator app" });
+    const code = page.getByLabel("Authenticator code");
+    const finish = page.getByRole("button", { name: "Finish setup" });
+    await expect(open).toHaveAttribute("href", uri);
+    for (const part of [open, code, finish]) await expect(part).toBeInViewport({ ratio: 1 });
+    await expect(code).not.toBeFocused();
+    // The QR code is for an app on another phone.
+    await expect(page.locator(".staff-qr")).toBeHidden();
+    await page.getByText("Use the app on another phone").click();
+    await expect(page.locator(".staff-qr")).toBeVisible();
+    const paste = page.getByRole("button", { name: "Paste code" });
+    await page.evaluate(() => navigator.clipboard.writeText("hello"));
+    await paste.click();
+    await expect(page.getByRole("alert")).toContainText("No code to paste yet");
+    await page.evaluate(() => navigator.clipboard.writeText("123 456"));
+    await paste.click();
+    await expect(code).toHaveValue("123456");
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await finish.click();
+    await expect(page.getByRole("status")).toContainText("Your account is ready");
+    expect(codes).toEqual(["123456"]);
+    // The everyday sign-in has the same button.
+    await expect(paste).toBeVisible();
+    const typed = page.getByLabel("Password", { exact: true });
+    await typed.fill("a long password");
+    await expect(typed).toHaveAttribute("type", "password");
+    await page.getByRole("button", { name: "Show what I typed" }).click();
+    await expect(typed).toHaveAttribute("type", "text");
+    for (const box of [page.getByLabel("Email address"), typed])
+      expect(await box.evaluate((b) => parseFloat(getComputedStyle(b).fontSize))).toBeGreaterThanOrEqual(16);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+    ).toBeLessThanOrEqual(0);
+  });
 });
 
 test("assigned accounts only see their roster, and a refresh keeps them signed in", async ({

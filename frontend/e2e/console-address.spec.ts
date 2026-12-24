@@ -84,10 +84,10 @@ test("a link from a staff email keeps its code when the old address opens it", a
     return r.fulfill({ json: { kind: "invite", secret: "EXAMPLE" } });
   } } });
   await page.goto(`http://srubuddy.in${OLD}?ticket=${ticket}`);
-  await expect(page.getByText("EXAMPLE", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Create your password" })).toBeVisible();
   await page.waitForTimeout(800);        // longer than the new address needs to answer
   expect(new URL(page.url()).hostname).toBe("srubuddy.in");
-  await expect(page.getByText("EXAMPLE", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Create your password" })).toBeVisible();
 });
 
 test("the old link leads to the new address and keeps the chosen tab", async ({ page }) => {
