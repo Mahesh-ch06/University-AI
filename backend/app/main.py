@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
-from app import security
+from app import security, testing_version
 from app.config import settings
 from app.revoked_ids import RevokedIdMiddleware
 from app.schemas.common import ErrorResponse, HealthResponse
@@ -219,6 +219,9 @@ async def lifespan(fastapi_app: FastAPI):
 
     asyncio.create_task(_prepare_knowledge())
 
+    # A version to try at /testing next to this one (docs/119). Does nothing unless TESTING_COMMIT is set.
+    testing_version.testing_version.start()
+
     yield
 
     # Finish the chat saves and state writes still running in the background (at most 10 seconds).
@@ -227,6 +230,7 @@ async def lifespan(fastapi_app: FastAPI):
         await _agent_memory.shutdown_flush(timeout=10.0)
     except Exception:
         pass
+    await testing_version.testing_version.stop()
 
     # Cleanup
     if getattr(fastapi_app.state, "redis", None) is not None:
@@ -520,4 +524,7 @@ app.include_router(lead_router)
 app.include_router(finance_router)
 app.include_router(memory_router)
 app.include_router(agent_router)
+
+if _testing_routes := testing_version.router():
+    app.include_router(_testing_routes)
 
