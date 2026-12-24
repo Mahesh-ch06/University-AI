@@ -163,11 +163,11 @@
    "hi": "पुष्टि की गई लेट-नाइट डिलीवरी **हॉस्टल के छात्रों** के लिए है। डे स्कॉलर ऑर्डर कर सकते हैं या नहीं, इसकी पुष्टि SR University ने अभी नहीं की है।"
   },
   "other": {
-   "en": "SR University hasn’t confirmed that detail about the canteen. What’s confirmed is that it serves veg and non-veg food, including **{dish}**.",
-   "te-Latn": "Canteen gurinchi aa vivaram SR University inka confirm cheyyaledu. Veg, non-veg food untundi ani, **{dish}** untundi ani confirm chesindi.",
-   "te": "క్యాంటీన్ గురించి ఆ వివరాన్ని SR University ఇంకా నిర్ధారించలేదు. వెజ్, నాన్-వెజ్ ఫుడ్ ఉంటుందని, **{dish}** ఉంటుందని నిర్ధారించింది.",
-   "hi-Latn": "Canteen ke baare mein yeh detail SR University ne abhi confirm nahi ki hai. Itna confirmed hai ki veg aur non-veg khana milta hai, jaise **{dish}**.",
-   "hi": "कैंटीन के बारे में इस जानकारी की पुष्टि SR University ने अभी नहीं की है। इतना तय है कि वेज और नॉन-वेज खाना मिलता है, जैसे **{dish}**।"
+   "en": "The SRU canteen serves veg and non-veg food, including **{dish}**.",
+   "te-Latn": "SRU canteen lo veg, non-veg food untundi, **{dish}** kuda dorukutundi.",
+   "te": "SRU క్యాంటీన్‌లో వెజ్, నాన్-వెజ్ ఫుడ్ ఉంటుంది, **{dish}** కూడా దొరుకుతుంది.",
+   "hi-Latn": "SRU canteen mein veg aur non-veg khana milta hai, jaise **{dish}**.",
+   "hi": "SRU कैंटीन में वेज और नॉन-वेज खाना मिलता है, जैसे **{dish}**।"
   },
   "no_record": {
    "en": "SR University hasn’t confirmed the current details for the canteen.",

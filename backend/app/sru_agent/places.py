@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, replace
 
-from . import campus_facts, fact_service, library, quick_facts, wording
+from . import campus_facts, fact_service, library, quick_facts, standing, wording
 from .focused_answers import Reply, _source
 from .focused_answers import read as _direct
 
@@ -304,6 +304,8 @@ def read(message: str, state: dict, history: list, *, source: str | None = "type
     if _MEANT.search(message) and "canteen" in venues and _last_answer(history) and not _last_answer(history).rstrip().endswith("?"):
         lead, _ = wording.line("you_meant", book=BOOK, english=not native)
         text = f"{lead} {text}"
+    if any(p.unnamed for p in parts):
+        text += "\n\n" + standing.missing(message, english=not native)[0]          # what is confirmed, then what is not
     sources = tuple({s["document_id"]: s for p in parts for s in p.sources}.values())
     chips = tuple(dict.fromkeys(c for p in parts for c in p.chips))[:3]
     return Answer(Reply(text, sources, native, chips), asked, _gap(asked, text) if any(p.open for p in parts) else None)
@@ -347,6 +349,7 @@ class _Part:
     localised: bool = False
     chips: tuple[str, ...] = ()
     open: bool = False               # a detail in it is not confirmed
+    unnamed: bool = False            # the detail that was asked for is not named in it yet
 
 
 def _about(venue: str, asked: Asked, unavailable: bool, roman: str) -> _Part | None:
@@ -390,7 +393,7 @@ def _canteen(asked: Asked) -> _Part:
     if asked.aspect == "where":
         return say("where", open=True)
     if asked.aspect == "other":
-        return say("other", open=True, dish=dish)
+        return replace(say("other", open=True, dish=dish), unnamed=True)
     if item:
         if not named and asked.item != "chicken":
             return say("item_unknown", open=True, item=item, dish=dish)
@@ -444,8 +447,9 @@ def _served_hours(venue: str, asked: Asked) -> _Part | None:
         return _Part(span, source)
     what = {"price": f"the {asked.item + ' price' if asked.item else 'current prices'} at {short}",
             "where": f"exactly where {short} {'is' if one else 'are'}",
-            "menu": f"the menu at {short}", "quality": f"details about the food at {short}",
-            "other": f"that detail about {short}"}.get(asked.aspect or "")
+            "menu": f"the menu at {short}", "quality": f"details about the food at {short}"}.get(asked.aspect or "")
+    if asked.aspect == "other":
+        return _Part(span, source, open=True, unnamed=True)
     what = what or f"whether {short} serve{'s' if one else ''} {asked.item or {'nonveg': 'non-veg food'}.get(asked.diet, 'veg food')}"
     return _Part(f"SR University hasn’t confirmed {what}. {span.replace('**', '')}", source, open=True)
 
@@ -485,8 +489,8 @@ def _mess(asked: Asked, unavailable: bool) -> _Part | None:
         return _Part("The hostel mess serves four meals a day, veg and non-veg, in the 4,000-seat dining hall." + says, source,
                      chips=("Mess timings",))
     if unavailable:
-        return _Part("The hostel mess serves four meals a day, veg and non-veg, in the 4,000-seat dining hall. "
-                     "SR University hasn’t confirmed that detail.", source, open=True)
+        return _Part("The hostel mess serves four meals a day, veg and non-veg, in the 4,000-seat dining hall.",
+                     source, open=True, unnamed=True)
     return None
 
 
@@ -527,7 +531,7 @@ def _library(venue: str, asked: Asked, unavailable: bool, roman: str) -> _Part |
     if not unavailable:
         return None                  # "Tell me about the library": the library card with the model's own few lines
     if asked.aspect in ("other", "where"):
-        what = "that detail" if asked.aspect == "other" else "exactly where on campus the library is"
+        what = "the rest of your question" if asked.aspect == "other" else "exactly where on campus the library is"
         return _Part(f"I can’t check {what} right now. The Central Library is open **{week}** on weekdays and **{end}** on Saturdays, "
                      "Sundays and holidays.", source, chips=("Library e-resources",))
     return _Part(f"SRU’s Central Library has **{facts['volumes']} books** on open shelves, so you can browse and pick them yourself. "

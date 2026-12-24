@@ -119,6 +119,48 @@
    "te": "మీ ప్రశ్నలో ఒక భాగానికి కన్ఫర్మ్ అయిన జవాబు ఇంకా నా దగ్గర లేదు. {office} మీకు కన్ఫర్మ్ చేస్తారు.",
    "hi-Latn": "Aapke sawal ke ek hisse ka confirmed jawab abhi mere paas nahi hai. {office} aapko confirm kar denge.",
    "hi": "आपके सवाल के एक हिस्से का कन्फर्म जवाब अभी मेरे पास नहीं है। {office} आपको कन्फर्म कर देंगे।"
+  },
+  "reviews_named": {
+   "en": "You can visit the campus and ask students yourself. Shall I also show you what is confirmed about it?",
+   "te-Latn": "Meeru campus ki vachi students ni swayanga adagochu. Daani gurinchi confirm ayina vishayalu kuda cheppana?",
+   "te": "మీరు క్యాంపస్‌కు వచ్చి విద్యార్థులను స్వయంగా అడగవచ్చు. దాని గురించి కన్ఫర్మ్ అయిన విషయాలు కూడా చెప్పనా?",
+   "hi-Latn": "Aap campus aakar students se khud pooch sakte hain. Kya main iske baare mein confirmed jaankari bhi bataoon?",
+   "hi": "आप कैंपस आकर छात्रों से खुद पूछ सकते हैं। क्या मैं इसके बारे में कन्फर्म जानकारी भी बताऊँ?"
+  },
+  "reviews_why": {
+   "en": "I can’t say why those comments were written or whether they are right, because I haven’t reviewed them. The fairest way to judge is to visit the campus and ask current students yourself. I can also show you what is confirmed.",
+   "te-Latn": "Aa comments enduku raasaro, avi nijamo kaado nenu cheppalenu, endukante nenu vaatini chudaledu. Campus ki vachi ippati students ni meere adagadam manchi margam. Confirm ayina vishayalu kuda nenu cheptanu.",
+   "te": "ఆ కామెంట్లు ఎందుకు రాశారో, అవి నిజమో కాదో నేను చెప్పలేను, ఎందుకంటే నేను వాటిని చూడలేదు. క్యాంపస్‌కు వచ్చి ఇప్పటి విద్యార్థులను మీరే అడగడం మంచి మార్గం. కన్ఫర్మ్ అయిన విషయాలు కూడా నేను చెబుతాను.",
+   "hi-Latn": "Woh comments kyun likhe gaye ya sahi hain ya nahi, yeh main nahi bata sakta, kyunki maine unhe nahi dekha hai. Campus aakar abhi ke students se khud poochna sabse accha tareeka hai. Main confirmed jaankari bhi bata sakta hoon.",
+   "hi": "वे कमेंट क्यों लिखे गए या सही हैं या नहीं, यह मैं नहीं बता सकता, क्योंकि मैंने उन्हें नहीं देखा है। कैंपस आकर अभी के छात्रों से खुद पूछना सबसे अच्छा तरीका है। मैं कन्फर्म जानकारी भी बता सकता हूँ।"
+  },
+  "bus_count": {
+   "en": "SR University provides bus transportation facilities for students across several locations. I don’t have a confirmed number of buses yet; the transport department (**{email}**) can tell you.",
+   "te-Latn": "SR University chala places nunchi students ki bus facility istundi. Enni buses unnayo confirm ayina number inka naa daggara ledu; transport department (**{email}**) cheptundi.",
+   "te": "SR University చాలా ప్రాంతాల నుంచి విద్యార్థులకు బస్సు సౌకర్యం అందిస్తోంది. ఎన్ని బస్సులు ఉన్నాయో కన్ఫర్మ్ అయిన సంఖ్య ఇంకా నా దగ్గర లేదు; ట్రాన్స్‌పోర్ట్ డిపార్ట్‌మెంట్ (**{email}**) చెబుతుంది.",
+   "hi-Latn": "SR University kai jagahon se students ke liye bus facility deti hai. Buses ki confirmed sankhya abhi mere paas nahi hai; transport department (**{email}**) bata sakta hai.",
+   "hi": "SR University कई जगहों से छात्रों के लिए बस सुविधा देती है। बसों की कन्फर्म संख्या अभी मेरे पास नहीं है; ट्रांसपोर्ट विभाग (**{email}**) बता सकता है।"
+  },
+  "bus_charge": {
+   "en": "The transport department confirms the bus charge at the time of joining.",
+   "te-Latn": "Bus charge ni join ayyetappudu transport department confirm chestundi.",
+   "te": "బస్సు ఛార్జీని జాయిన్ అయ్యేటప్పుడు ట్రాన్స్‌పోర్ట్ డిపార్ట్‌మెంట్ కన్ఫర్మ్ చేస్తుంది.",
+   "hi-Latn": "Bus ka charge joining ke samay transport department confirm karta hai.",
+   "hi": "बस का शुल्क जॉइनिंग के समय ट्रांसपोर्ट विभाग कन्फर्म करता है।"
+  },
+  "pay_details": {
+   "en": "Students pay their fees online in the SRAAP portal (**{portal}**) with their student login: UPI, net banking, debit card or credit card.\n\nI don’t have a confirmed bank account number or UPI ID to share. Please take one only from the Admissions Office at **{phone}**, so that your money reaches the right place.",
+   "te-Latn": "Students tama student login tho SRAAP portal (**{portal}**) lo fees online ga kadataru: UPI, net banking, debit card leda credit card.\n\nConfirm ayina bank account number leda UPI ID naa daggara ledu. Mee dabbulu sariaina chotuki vellali kabatti, adi Admissions Office (**{phone}**) nunchi matrame teesukondi.",
+   "te": "విద్యార్థులు తమ స్టూడెంట్ లాగిన్‌తో SRAAP పోర్టల్ (**{portal}**) లో ఫీజును ఆన్‌లైన్‌లో చెల్లిస్తారు: UPI, నెట్ బ్యాంకింగ్, డెబిట్ కార్డ్ లేదా క్రెడిట్ కార్డ్.\n\nకన్ఫర్మ్ అయిన బ్యాంక్ ఖాతా నంబర్ లేదా UPI ID నా దగ్గర లేదు. మీ డబ్బు సరైన చోటికి వెళ్లాలి కాబట్టి, దాన్ని Admissions Office (**{phone}**) నుంచి మాత్రమే తీసుకోండి.",
+   "hi-Latn": "Students apne student login se SRAAP portal (**{portal}**) par fees online bharte hain: UPI, net banking, debit card ya credit card.\n\nConfirmed bank account number ya UPI ID mere paas nahi hai. Aapka paisa sahi jagah pahunche, isliye yeh sirf Admissions Office (**{phone}**) se hi lein.",
+   "hi": "छात्र अपने स्टूडेंट लॉगिन से SRAAP पोर्टल (**{portal}**) पर फीस ऑनलाइन भरते हैं: UPI, नेट बैंकिंग, डेबिट कार्ड या क्रेडिट कार्ड।\n\nकन्फर्म बैंक खाता नंबर या UPI ID मेरे पास नहीं है। आपका पैसा सही जगह पहुँचे, इसलिए यह सिर्फ Admissions Office (**{phone}**) से ही लें।"
+  },
+  "reviews_see": {
+   "en": "The surest way is to see it for yourself: visit the campus, sit with current students and ask them your questions. Shall I help you plan a visit?",
+   "te-Latn": "Meere swayanga chudadam manchidi: campus ki vachi, ippati students tho matladi, mee prasnalu adagandi. Visit plan cheyadaniki help cheyyana?",
+   "te": "మీరే స్వయంగా చూడటం మంచిది: క్యాంపస్‌కు వచ్చి, ఇప్పటి విద్యార్థులతో మాట్లాడి, మీ ప్రశ్నలు అడగండి. సందర్శన ప్లాన్ చేయడానికి సహాయం చేయనా?",
+   "hi-Latn": "Sabse accha hai ki aap khud dekhein: campus aaiye, abhi ke students se baat kijiye aur apne sawal poochiye. Kya main visit plan karne mein madad karoon?",
+   "hi": "सबसे अच्छा है कि आप खुद देखें: कैंपस आइए, अभी के छात्रों से बात कीजिए और अपने सवाल पूछिए। क्या मैं विज़िट प्लान करने में मदद करूँ?"
   }
  }
 }

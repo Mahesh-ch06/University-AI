@@ -286,6 +286,15 @@ _NO_TOWN = re.compile(r"\b(?:yes|no|not|don['’]?t|okay?|thanks?|hostel|later|s
                       r"about|courses?|placements?|admissions?|b\.?tech|mba|cse|ece)\b", re.I)
 
 
+_RIDE_TIME = re.compile(r"\b(?:what\s+time|timings?|how\s+(?:early|late)|when|schedule|eppudu|enni\s+gantal\w*|kitne\s+baje|kab)\b|"
+                        r"ఎన్ని\s*గంటల|ఎప్పుడు|कितने\s*बजे|\bकब\b|समय", re.I)
+_RIDE_MONEY = re.compile(r"\b(?:how\s+much|fares?|cost|price|charges?|kitna|kiraya|entha|enta)\b|किराया|कितना|ఎంత|ఛార్జ", re.I)
+_NOT_THE_RIDE = re.compile(r"\b(?:class(?:es)?|college\s+(?:start|open|clos)\w*|librar\w*|hostels?|mess|canteen|food|gym|exams?|office|admissions?|tuition|"
+                           r"courses?|scholar\w*|placements?|packages?|events?|fests?|seats?|joining\s+date|semester|far|distance|km|"
+                           r"college\s+fees?|b\.?\s?tech|total)\b", re.I)
+_EVERY_DAY = re.compile(r"\b(?:daily|every\s?day|each\s+day|up\s+and\s+down|commut\w*|day\s+scholar|roju|rojuu|roz)\b", re.I)
+
+
 def about_the_bus(message: str, history: list) -> str | None:
     """"From Hanamkonda?" or "Does it come to Kazipet station?" while the bus is the subject asks for that bus, not for
     the distance. "What time does it start?" in between changes nothing."""
@@ -293,6 +302,14 @@ def about_the_bus(message: str, history: list) -> str | None:
     last = next((h.get("text") or "" for h in reversed(history or []) if h.get("role") in ("model", "assistant")), "")
     if standing.asked_for_town(last) and (town := _HOME_TOWN.fullmatch(" ".join((message or "").split()))) and not _NO_TOWN.search(message):
         return f"Is there a bus from {(standing.town_in(message) or town['town']).strip().title()}?"
+    said_now, free = message or "", not _NOT_THE_RIDE.search(message or "") and not fees.find_program(message or "")
+    if free and _EVERY_DAY.search(said_now) and (home := standing.town_in(said_now)) and not _BUS.search(said_now):
+        return f"Is there a bus from {home}?"        # "How will I come daily from Hanamkonda?" is not about the distance
+    if free and _BUS.search(last) and not _BUS.search(said_now) and len(said_now.split()) <= 11:
+        if _RIDE_TIME.search(said_now):
+            return "What are the bus timings?"
+        if _RIDE_MONEY.search(said_now):
+            return "How much is the bus fee?"
     if _ITS_TIME.fullmatch(message or "") and any(_BUS.search(h.get("text") or "") for h in [
             h for h in history or [] if h.get("role") == "user"][-2:]):
         return "What are the bus timings?"

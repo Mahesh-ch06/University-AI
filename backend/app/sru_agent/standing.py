@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 
-from . import companion, conversation, fact_service, fees, quick_facts, wording
+from . import companion, config, conversation, fact_service, fees, quick_facts, wording
 from .focused_answers import _CAMPUS, Reply, _source
 from .lingo.normalize import understood
 
@@ -31,7 +31,10 @@ _NOT_THE_STATUS = re.compile(
     r"number|status\s+of\s+my|my\s+(?:application|admission))\b", re.I)
 _CLOSING = re.compile(
     rf"\b(?:last\s+da(?:te|y)|dead\s?line|closing\s+date)\b|\b{_APPLYING}\b.{{0,40}}\b(?:clos(?:e|es|ing)|ends?|until|till)\b|"
-    rf"\b(?:clos(?:e|es|ing)|ends?|until\s+when|till\s+when)\b.{{0,30}}\b{_APPLYING}\b", re.I)
+    rf"\b(?:clos(?:e|es|ing)|ends?|until\s+when|till\s+when)\b.{{0,30}}\b{_APPLYING}\b|"
+    rf"\b(?:by|until|till|before)\s+(?:when|(?:which|what)\s+(?:month|date|day|time))\b.{{0,40}}\b(?:{_APPLYING}|join|admission)\b|"
+    r"\b(?:eppati|eppudu|enni\s+rojula|kab)\s+(?:varaku|daka|tak)\b.{0,30}\b(?:apply|admission|join)|"
+    r"\b(?:apply|admission|join)\b.{0,30}\b(?:eppati|eppudu|kab)\s+(?:varaku|daka|tak)\b", re.I)
 _OPEN = re.compile(
     rf"\b{_APPLYING}\b.{{0,40}}\b(?:open(?:ed|s|ing)?|start(?:ed|s|ing)?|begin|began|begun|commence\w*|going\s+on|ongoing|on\s+now|closed|over|"
     rf"available|still|currently|now|today|status|shuru|suru|khul\w*|modal\w*|mundu)\b|"
@@ -39,7 +42,7 @@ _OPEN = re.compile(
     rf"\bwhen\b.{{0,15}}\b(?:do|does|will|are|is|can\s+i|should\s+i)\b.{{0,15}}\b{_APPLYING}\b|\btoo\s+late\s+to\s+(?:apply|join)\b|"
     rf"\bcan\s+i\s+(?:still\s+)?(?:apply|join)\s+(?:now|today|this\s+year)\b", re.I)
 _NATIVE_OPEN = re.compile(r"\badmission\b.*\bwhen\b|\bwhen\b.*\badmission\b", re.I)
-_NATIVE_STARTED = re.compile(r"ఓపెన్|మొదల|ప్రారంభ|शुरू|खुल|चालू|सुरू", re.I)
+_NATIVE_STARTED = re.compile(r"ఓపెన్|మొదల|ప్రారంభ|జరుగుతున్న|शुरू|खुल|चालू|चल\s+रह|हो\s+रह|सुरू", re.I)
 _YES_NO = re.compile(r"^\W*(?:(?:hi|hey|hello|buddy|sir|madam|ok|so|and|but|please)\W+)*(?:is|are|has|have|did|do|does|can|could|will)\b|"
                      r"\b(?:open(?:ed)?|started?|available)\s*\?*\s*$|\b(?:aa|undha|unda|unnaya|unnayaa|ayyaya|hai\s+kya|kya)\b", re.I)
 _OTHER_COURSE = re.compile(r"\bfor\s+(?!(?:the|this|next|coming|current|new|all|any|every|your|us|me|my|both|now|academic|admission|sru|sr|"
@@ -62,12 +65,13 @@ def closing_line(*, english: bool = False) -> tuple[str, bool] | None:
 
 def asks_admissions(message: str) -> str | None:
     """"open", "closing" or None: whether a student may apply now, and until when."""
-    text = understood(message or "").strip()
+    # "Has the admission process begun?" is about the start, "what is the admission process?" about the steps.
+    text = re.sub(r"(\badmissions?)\s+process(?=\W+(?:\w+\W+){0,3}(?:begun|started?|open(?:ed)?|begin|on)\b)", r"\1", understood(message or "").strip(), flags=re.I)
     if len(text.split()) > 22 or len(conversation.parts(message or "")) > 1:
         return None
     if _NOT_THE_STATUS.search(re.sub(r"\badmissions?\s+office\b", "", text)):
         return None
-    if _CLOSING.search(text) and (re.search(rf"\b{_APPLYING}\b|\bjoin\b", text, re.I) or len((message or "").split()) <= 5):
+    if _CLOSING.search(text) and (re.search(rf"\b{_APPLYING}\b|\bjoin\b", text, re.I) or len((message or "").split()) <= 7):
         return "closing"
     if _OPEN.search(text) or text != message and (_NATIVE_OPEN.search(text) or "admission" in text and _NATIVE_STARTED.search(message)):
         return "open"
@@ -103,7 +107,7 @@ def _admissions(message: str, state: dict) -> Reply | None:
 _REVIEWS = re.compile(r"\b(?:reviews?|ratings?|comments?|feed\s?back|complaints?)\b|రివ్యూ|కామెంట్|रिव्यू|कमेंट", re.I)
 _ONLINE = re.compile(r"\b(?:google|online|internet|quora|reddit|youtube|instagram|social\s+media|justdial|shiksha|collegedunia|careers360|web|"
                      r"stars?)\b|గూగుల్|ఆన్‌?లైన్|गूगल|ऑनलाइन", re.I)
-_BAD = re.compile(r"\b(?:bad|negative|poor|worst|terrible|horrible|awful|low|not\s+good|less|harsh|critical|worr\w*|scared|"
+_BAD = re.compile(r"\b(?:bad|negative|poor|worst|terrible|horrible|awful|fake|false|scam|fraud|cheat\w*|waste|useless|low|not\s+good|less|harsh|critical|worr\w*|scared|"
                   r"chedda|chedu|baagoledu|bagoledu|baaledu|kharab|bura|bure|buri|ganda|gande)\b|చెడ్డ|బాగో?లే|బాలేదు|బాలేవు|నెగటివ్|नकारात्मक|खराब|बुर", re.I)
 _OWN_REVIEW = re.compile(r"\b(?:(?:give|leave|write|post|submit|share|add)\s+(?:a\s+|my\s+|your\s+)?(?:review|feedback|rating|comment|complaint)|"
                          r"review\s+(?:my|the|this|it|meeting|process)|peer[- ]review\w*|literature|paper|exam\w*|marks|re-?valuation|credit\s+rating|"
@@ -112,15 +116,40 @@ _NAMED_WORRY = re.compile(r"\b(?:hostels?|mess|food|placements?|packages?|facult
                           r"infrastructure|management|attendance)\b", re.I)
 
 
+# What a review was about, and the button that shows what SR University has confirmed about it.
+_REVIEW_SUBJECTS = ((r"\b(?:hostels?|mess|food|rooms?)\b", "Hostel facilities"), (r"\b(?:placements?|packages?|jobs?)\b", "Placements at SRU"),
+                    (r"\b(?:faculty|teach\w*|professors?|class(?:es)?|labs?|attendance|lectur\w*|studies|academics?)\b", "Academics"))
+_REVIEW_SAYS = re.compile(r"\b(?:reviews?|ratings?|comments?)\b|రివ్యూ|కామెంట్|रिव्यू|कमेंट", re.I)
+_ABOUT_THOSE_REVIEWS = re.compile(r"\bwhy\b.{0,30}\b(?:they|people|students?|someone|anyone|write|wrote|written|say|post|complain\w*|so\s+many)\b|"
+                                  r"\b(?:true|real|fake|genuine|believe|trust|namm\w*|nijam\w*|abaddam\w*|sach|jhoo?th\w*|enduku|kyun?|kyon)\b|నిజ|ఎందుకు|అబద్ధ|सच|झूठ|क्यों", re.I)
+
+
+def _reviews_again(message: str, history: list) -> Reply | None:
+    """"Then why would they write like that?", "Is it true?" after an answer about reviews: no reason is made up."""
+    if len(message.split()) > 14 or not _ABOUT_THOSE_REVIEWS.search(message) or fees.find_program(message) or not (
+            _given("reviews", history) or _given("reviews_why", history)):
+        return None
+    if _given("reviews_why", history):               # said once; the next step is to see it for oneself
+        text, native = _say("reviews_see")
+        return Reply(text, (), native, ("Plan a campus visit",), "Plan a campus visit")
+    text, native = _say("reviews_why", "ask_concern", sep="\n\n")
+    return Reply(text, (), native, ("Placements at SRU", "Academics", "Hostel facilities", "Campus life"))
+
+
 def _reviews(message: str, name: str | None) -> Reply | None:
     if not _REVIEWS.search(message) or _OWN_REVIEW.search(message) or len(message.split()) > 40:
         return None
     bad, online = _BAD.search(message), _ONLINE.search(message)
-    if not (online or bad) or _NAMED_WORRY.search(message):
-        return None                                  # "reviews say the food is bad": the model answers about the food
-    text, native = _say(*(["concerned"] if bad else []), "reviews")
+    named = _NAMED_WORRY.search(message) or next((True for words, _ in _REVIEW_SUBJECTS if re.search(words, message, re.I)), None)
+    if not (online or bad) or named and not _REVIEW_SAYS.search(message):
+        return None                                  # "complaints about the food": the model answers about the food
+    chip = next((chip for words, chip in _REVIEW_SUBJECTS if re.search(words, message, re.I)), None)
+    worried = bad or named
+    text, native = _say(*(["concerned"] if worried else []), "reviews")
+    text = companion.address(text, name) if worried else text
+    if chip:                                         # "reviews say the faculty don't come": neither defended nor agreed with
+        return Reply(f"{text}\n\n{_say('reviews_named')[0]}", (), native, (chip, "Plan a campus visit"), chip)
     ask, _ = _say("ask_concern")
-    text = companion.address(text, name) if bad else text
     return Reply(f"{text}\n\n{ask}", (), native, ("Placements at SRU", "Academics", "Hostel facilities", "Campus life"))
 
 
@@ -159,8 +188,18 @@ def _town_so_far(history: list) -> str | None:
     return next((t for s in reversed(said) if len(s.split()) <= 14 and (t := town_in(s))), None)
 
 
+def _given(key: str, history: list, **values) -> bool:
+    """Whether one of Buddy's last three answers already held this line, in any language."""
+    said = [h.get("text") or "" for h in history or [] if h.get("role") in ("model", "assistant")][-3:]
+    return any(line.format(**values) in text for line in wording.book(BOOK)["lines"][key].values() for text in said)
+
+
 def _bus(message: str, history: list) -> Reply | None:
     text = understood(message)
+    if re.search(r"\bhow\s+many\s+(?:\w+\s+){0,2}bus(?:es)?\b(?!\s+stops?)", text, re.I) and not _NOT_OUR_BUS.search(text) \
+            and not re.search(r"\bfrom\b", text, re.I) and (fact := fact_service.get_fact(TRANSPORT)):
+        line, native = _say("bus_count", email=(fact.metadata or {}).get("contact_email") or "transport@sru.edu.in")
+        return Reply(line, (_source(TRANSPORT, "University bus"),), native)
     if not _BUS.search(text) or _NOT_OUR_BUS.search(text) or len(text.split()) > 24 or len(conversation.parts(message)) > 1:
         return None
     fact = fact_service.get_fact(TRANSPORT)
@@ -176,8 +215,15 @@ def _bus(message: str, history: list) -> Reply | None:
             and not wants_detail:
         return None                                  # "Is there a bus from Karimnagar?"
     sources = (_source(TRANSPORT, "University bus"),)
-    if town := named or _town_so_far(history):
-        line, native = _say("bus_town", town=town, email=(fact.metadata or {}).get("contact_email") or "transport@sru.edu.in")
+    values = {"town": named or _town_so_far(history), "email": (fact.metadata or {}).get("contact_email") or "transport@sru.edu.in"}
+    if _given("bus", history) and not named or values["town"] and _given("bus_town", history, **values):
+        # "bus timings" and then "bus fee": the point that was asked, not the whole answer again
+        money, time = _BUS_MONEY.search(text), _BUS_TIME.search(text)
+        if money or time:
+            line, native = _say(*(["bus_schedule"] if time else []), *(["bus_charge"] if money else []))
+            return Reply(line, sources, native)
+    if values["town"]:
+        line, native = _say("bus_town", **values)
         return Reply(line, sources, native)
     line, native = _say("bus", "ask_town", sep="\n\n")
     return Reply(line, sources, native)
@@ -187,6 +233,12 @@ def just_asked(key: str, history: list, book: str = BOOK) -> bool:
     """Whether Buddy's last answer ended with this question, in any language."""
     last = next((h.get("text") or "" for h in reversed(history or []) if h.get("role") in ("model", "assistant")), "")
     return last.strip().rsplit("\n", 1)[-1].strip() in wording.book(book)["lines"][key].values()
+
+
+def worry_shown(history: list) -> bool:
+    """Whether Buddy's last answer listed the ways to make the fee affordable: a course named next belongs to that."""
+    last = next((h.get("text") or "" for h in reversed(history or []) if h.get("role") in ("model", "assistant")), "")
+    return any(line.split("\n\n")[0] in last for line in wording.book(wording.PHRASES)["lines"]["cost_worry"].values()) or just_asked("support_ask_course", history, wording.PHRASES)
 
 
 def course_chosen(course: str) -> tuple[str, bool]:
@@ -216,20 +268,35 @@ def office(question: str) -> str:
     return next((name for words, name in _OFFICES if re.search(words, text, re.I)), "The Admissions Office (833 100 3030)")
 
 
-def missing(question: str) -> tuple[str, bool]:
+def missing(question: str, *, english: bool = False) -> tuple[str, bool]:
     """Names what is not confirmed, and who can confirm it, for a gap that has no other name."""
     asked = " ".join(re.sub(r"[\"“”*_`]", "", question or "").split()).rstrip(" ?.!,")
     who = office(question)
     if asked and len(asked) <= 90 and len(conversation.parts(question)) == 1:
-        return _say("missing", asked=asked[0].upper() + asked[1:], office=who)
-    return _say("missing_part", office=who)
+        return _say("missing", asked=asked[0].upper() + asked[1:], office=who, english=english)
+    return _say("missing_part", office=who, english=english)
+
+
+FEE_PORTAL = "https://sraap.in/"                       # University FAQ, "Online Fee Portal"
+_PAY_TO = re.compile(r"\b(?:bank\s+)?account\s+(?:number|no\.?|details?)\b|\bbank\s+(?:details?|account)\b|\bifsc\b|\bupi\s*(?:id|number|details?)\b|\bqr\s+code\b|"
+                     r"बैंक\s*(?:खाता|अकाउंट|डिटेल)|యూపీఐ|బ్యాంక్\s*(?:అకౌంట్|ఖాతా)", re.I)
+_PAYS = re.compile(r"\b(?:fees?|pay\w*|transfer|deposit|send|neft|rtgs|university|college|sru)\b|फीस|ఫీజు|भुगतान", re.I)
+
+
+def _payment(message: str) -> Reply | None:
+    """"What is the bank account number for the fee?" is no price question, and a guessed account would cost a family its money."""
+    if not _PAY_TO.search(message) or not _PAYS.search(message) or re.search(r"\bloans?\b|\bopen\b|\bmy\s+account\b", message, re.I):
+        return None
+    text, native = _say("pay_details", phone=config.ADMISSIONS_PHONE, portal=FEE_PORTAL)
+    return Reply(text, ({"document_id": "university-faq-fee-portal", "title": "University FAQ — Online Fee Portal"},), native)
 
 
 def read(message: str, state: dict, history: list, *, source: str, name: str | None = None) -> Reply | None:
     """The standing answer to this message, or None."""
     if source not in ("typed", "button") or not (message or "").strip():
         return None
-    return _admissions(message, state) or _reviews(message, name) or _bus(message, history)
+    return (_payment(message) or _admissions(message, state) or _reviews(message, name) or _reviews_again(message, history)
+            or _bus(message, history))
 
 
 def other_year(year: str) -> str:

@@ -32,7 +32,7 @@ CITE_RULE = ("Each passage has an id. After a sentence that uses a passage, add 
              "write no tag or bracket after its sentences.")
 # 23 Dec 2026 (500 real questions): with no passage about it, the model described how colleges usually work as if it
 # were an SRU rule (an entrance exam called SRUEEE, parent-teacher meetings, a pet ban, the month admissions open).
-UNSTATED_RULE = ("When a rule, date, refund, document, exam, duty or service is in no passage, fact or tool result, say SR "
+UNSTATED_RULE = ("When a rule, date, refund, document, exam, duty or service is in no passage, fact or tool result, name it, say SR "
                  "University hasn’t confirmed it and who can. Never describe what colleges usually do as SRU's practice. "
                  "The months of a semester are not the dates admissions open or close. You have read no online reviews: never "
                  "guess why one is good or bad; say so, and give a verified fact about what worries the student. "
@@ -41,7 +41,7 @@ UNSTATED_RULE = ("When a rule, date, refund, document, exam, duty or service is 
                  "To a student worried about money, name the merit scholarships, special category concessions and education loans "
                  "through banks (subject to approval), without amounts. "
                  "Never give a bus time or bus fee, not even an estimate: the transport department confirms the schedule and "
-                 "charges at the time of joining. Never copy a passage heading or its id into the answer. "
+                 "charges at the time of joining. Never say how fast seats fill. Never copy a passage heading or its id into the answer. "
                  "Totals of the SR group (185 institutions, 5 lakh alumni) are the group's, not the university's.")
 # Legacy transcript marker only. Never append this to a new answer.
 INSUFFICIENT_NOTE = ("I couldn't verify this in SR University's official sources, so please confirm it with the "

@@ -40,12 +40,26 @@ The owner’s wording, in English, Telugu and Hindi (own script and Roman letter
 | Subject | What Buddy does now | Where |
 | --- | --- | --- |
 | Admissions | Open for 2027–28. No closing date is given. A course the student already named is not asked again. An opening month from the AI is replaced by this answer. The answer stops when `fact.admissions.status` is withdrawn or runs out on 31 October 2027; record a closing date there when one is announced. | `standing.py`, `answer_check.py`, `verified_facts.json` |
-| Online reviews | The concern is taken seriously, no reason is guessed, and one question asks what worries the student. A review about one subject (“the food is bad”) is answered about that subject. | `standing.py`, `citations.UNSTATED_RULE` |
+| Online reviews | The concern is taken seriously, no reason is guessed, and one question asks what worries the student. A review about one subject (“the faculty don’t come to class”) is neither defended nor agreed with: Buddy offers what is confirmed about that subject. “Why would they write that?” and “How do I know what is real?” get no guess, only a campus visit and current students. | `standing.py`, `citations.UNSTATED_RULE` |
 | Missing information | What is known comes first. The missing point is named, with the office that can confirm it. The sentence “This information needs confirmation” is only an internal marker and is replaced before a reply leaves. | `counsellor_updates.name_missing`, `standing.office` |
 | Money worries | Scholarships, special concessions and bank loans, then one question. A known course and known marks are used. “87%” or “yes” goes on to the scholarship check. The rule on mobile numbers before an amount is unchanged. | `agent._support_options`, `fee_access.worries_about_cost`, `open_question.about_support` |
 | Bus | No departure, arrival or return time and no fee, in any source or answer. Times written by the AI are removed from bus sentences. The place is asked only when the student asks about the bus. A question about the bus fee no longer asks for a mobile number, because there is no amount to protect. | `standing.py`, `answer_check._without_bus_times`, `verified_facts.json`, handbooks 01, 08 and 09 |
 
 **Passage headings in answers.** The AI sometimes copied a whole heading (“[10. Sports & Recreation Facilities | id: P1ab7]”). Only the bare id was recognised. Every bracket that carries an id, and every numbered heading in brackets, is now removed, also while the answer is still being written. Links stay. `main` has the same fault until this branch is merged.
+
+**Found by asking the real AI 53 questions about these corrections, and fixed**
+
+| Question | Before | Now |
+| --- | --- | --- |
+| “Has the admission process begun?”, “by which month should I apply?”, “eppudu varaku apply cheyyachu?” | The steps of the process, or “the last date varies by course and seats” | The answers above. The old FAQ entry with the varying last date is out of the search index, and `auto_seed` removes it if it comes back. |
+| “Will seats be over soon?” | “Seats fill progressively” | The AI is told never to say how fast seats fill. |
+| “How many buses are there?” | The general bus answer | Says that the number is not confirmed, and who can tell. |
+| “How will I come daily from Hanamkonda?” | The distance | The bus from that town. “How far is it?” still gives the distance. |
+| “How much is it?” right after the bus answer | The whole answer again | Only the point that was asked. |
+| “What is the bank account number for the fee?” | The mobile form | The SRAAP fee portal (University FAQ). No account number or UPI ID is given; the Admissions Office has it. |
+| “Is there a dress code for MBA?” | A description of the MBA | The dress code. A course is described only when the question is whether it exists. |
+| “We can’t pay this much”, then “B.Tech CSE” | The course menu | Goes on with the support: the marks. |
+| “I want AI & ML, but my parents are worried about money” | Only “Which programme?” | The support options first, then that question. |
 
 Tests: `backend/tests/test_owner_corrections_dec2026.py`.
 

@@ -458,10 +458,8 @@ async def _yes_means(first: str, chips, session_id: str, conversation_id):
         "first": first, "chips": list(chips), "said": " ".join(chips), "keep": True})
 
 
-async def _support_options(message: str, session_id: str, conversation_id, profile: dict, conv_state: dict, history: list):
-    """"I am scared we cannot afford it": the kinds of support SRU's own records list, and one next step."""
-    program = fees.find_program(message) or conv_state.get("active_program")
-    program = program if program in fees.load_data()["programs"] else None
+def _support_kinds() -> tuple[list[str], list[str]]:
+    """The lines and buttons for the kinds of support SRU's own records list."""
     kinds, chips = ["support_merit"], ["Calculate my scholarship"]
     if fees.load_data().get("special_concessions"):
         kinds.append("support_special")
@@ -470,11 +468,19 @@ async def _support_options(message: str, session_id: str, conversation_id, profi
     if bank and bank.verification_status == "verified" and fact_service._is_active(bank):
         kinds.append("support_loan")
         chips.append(fee_journey.LOAN_CHIP)
+    return kinds, chips
+
+
+async def _support_options(message: str, session_id: str, conversation_id, profile: dict, conv_state: dict, history: list):
+    """"I am scared we cannot afford it": the kinds of support SRU's own records list, and one next step."""
+    program = fees.find_program(message) or conv_state.get("active_program")
+    program = program if program in fees.load_data()["programs"] else None
+    kinds, chips = _support_kinds()
     # What the student already told us is used, never asked again.
     course, score = fees.short_name(program) if program else "", _score_on_file(profile) if program else ""
     ask = "support_ask_check" if score else "support_ask_marks" if course else "support_ask_course"
     text, native = wording.line(ask, course=course, score=score)
-    if not standing.just_asked("support_ask_course", history, book=wording.PHRASES):       # "ECE": the options stand just above
+    if not standing.worry_shown(history):       # "ECE": the options stand just above
         text, native = wording.line("cost_worry", options="\n".join(f"- {wording.line(kind)[0]}" for kind in kinds), next=text)
         text = companion.address(text, companion.first_name(profile, history))
     await _yes_means(chips[0], chips, session_id, conversation_id)
@@ -3507,9 +3513,10 @@ async def _run_turn(
                                      answers_step=bool(_answers_open_step(message, conv_state)))
         if not full and not going_back and source == "typed":
             # "Is it per year or semester?" after the CSE fee: the same rule for an amount without its subject.
-            full = open_question.about_money(message, conv_state, asked_before, waiting=act.step,
+            full = open_question.about_the_bus(message, asked_before) \
+                or open_question.about_money(message, conv_state, asked_before, waiting=act.step,
                                              answers_step=bool(_answers_open_step(message, conv_state))) \
-                or open_question.about_the_bus(message, asked_before) or open_question.about_support(message, conv_state, asked_before)
+                or open_question.about_support(message, conv_state, asked_before)
         if full or isinstance(going_back, str):
             message = full or going_back
             if lock is not None:
@@ -3696,8 +3703,11 @@ async def _run_turn(
                 if not re.search(r"\bb\.?\s*tech\b|\bug\b", topic, re.I):
                     options.append("M.Tech CSE AIML")
                 choices = [label + (" fees" if details_forms.needs_phone(topic) else "") for label in options]
-                async for ev in _say("AI & ML is available under more than one programme. Which one are you considering?",
-                                     message, session_id, conversation_id, plain=True, resume=False,
+                ask = "AI & ML is available under more than one programme. Which one are you considering?"
+                if fee_access.worries_about_cost(topic):         # the worry comes first; the choice of course follows it
+                    ask = wording.line("cost_worry", english=True, options="\n".join(
+                        f"- {wording.line(kind, english=True)[0]}" for kind in _support_kinds()[0]), next=ask)[0]
+                async for ev in _say(ask, message, session_id, conversation_id, plain=True, resume=False,
                                      suggestions=choices, exact_chips=True):
                     yield ev
                 return
@@ -3753,6 +3763,10 @@ async def _run_turn(
                           or conv_state.get("pending_action") or conv_state.get("confirm_lead")
                           or _answers_open_step(message, conv_state) not in (None, "program_aspect")
                           ) else open_question.exploring(message, conv_state)
+        if course and standing.worry_shown(history):
+            async for ev in _support_options(message, session_id, conversation_id, profile, conv_state, history):
+                yield ev
+            return
         if course and not fees.unqualified_aiml(course):
             menu, native = dialogue.explored(open_question.key_of(course), course, view.person if view else "self"), False
             if standing.just_asked("ask_course", history):         # "Which course ...? I can help you with eligibility, scholarships and fees."

@@ -58,7 +58,9 @@ def _handbook_fingerprint(handbook_dir: Path) -> str:
 # predate the 2027-28 circular is archived, not deleted.
 _OBSOLETE_FEE_MARKERS = ("Rs. 2,10,000", "Rs. 1,05,000", "aution deposit", "aundry per year", "fee card lists standard fees",
                          "60% in 10+2 PCM", "₹1,85,000", "₹1,80,000 / sem", "19 special", "Examination fee (first year)",
-                         "60% aggregate", "60% and above", "60% cutoff", "970 out of 1000", "970+", "first-come, first-served")
+                         "60% aggregate", "60% and above", "60% cutoff", "970 out of 1000", "970+", "first-come, first-served",
+                         # not a fee, but outdated in the same way: no closing date is confirmed (owner, 24 Dec 2026)
+                         "last date may vary")
 _RETIRED_DOCUMENT_TITLES = ("University FAQ — Fee",)
 _FEE_RETIRE_BATCH_SIZE = 128
 

@@ -1,14 +1,17 @@
 """The five corrections the university gave on 24 Dec 2026, and passage headings that reached a student (docs/116)."""
 import json
 import re
+import sqlite3
+from pathlib import Path
 
 import pytest
 
 from app.sru_agent import (answer_check, citations, counsellor_updates, fact_service, fee_access, fees, focused_answers, language_turn, open_question,
-                           standing, wording)
+                           programme_catalogue, standing, wording)
 from tests.journeys import Chat, public_chat  # noqa: F401
 
 one_loop = pytest.mark.asyncio(loop_scope="session")
+INDEX = Path(__file__).resolve().parents[1] / "chroma_data" / "chroma.sqlite3"
 CLOCK = re.compile(r"\d[:.]\d\d|\d ?[ap]\.?m\b", re.I)
 
 
@@ -20,7 +23,8 @@ def ask(message, state=None, history=(), **more):
 @pytest.mark.parametrize("said", [
     "Are admissions open?", "Is admission open for 2027?", "When do admissions start?", "admissions open undha", "can i apply now",
     "admissions eppudu start avutayi", "admission kab shuru hoga", "అడ్మిషన్లు ఎప్పుడు మొదలవుతాయి?", "एडमिशन कब शुरू होंगे?",
-    "Have admissions started?", "Is the application open now?"])
+    "Have admissions started?", "Is the application open now?", "Hi, I am a parent. Has the admission process begun for next year?",
+    "क्या अभी एडमिशन चल रहे हैं?", "అడ్మిషన్లు జరుగుతున్నాయా?"])
 def test_admissions_are_open_in_every_wording(said):
     text = ask(said).text
     assert "currently open" in text and "2027–28" in text and "start your application today" in text
@@ -29,7 +33,8 @@ def test_admissions_are_open_in_every_wording(said):
 
 @pytest.mark.parametrize("said", [
     "last date to apply", "What is the last date for admission?", "admission deadline", "When will admissions close?", "Did admissions close?",
-    "एडमिशन की अंतिम तिथि क्या है"])
+    "एडमिशन की अंतिम तिथि क्या है", "So by which month should I finish applying?", "until when can I apply?", "eppudu varaku apply cheyyachu?",
+    "kab tak apply kar sakte hain?"])
 def test_no_closing_date_is_made_up(said):
     text = ask(said).text
     assert text == ("Admissions are currently open. However, I don’t have a confirmed application closing date yet. "
@@ -37,7 +42,7 @@ def test_no_closing_date_is_made_up(said):
 
 
 @pytest.mark.parametrize("said", [
-    "What documents are needed for admission?", "How do I apply?", "Is admission open for LLB?", "is the 2028 intake open?", "admission fee last date",
+    "What documents are needed for admission?", "How do I apply?", "What is the admission process?", "When should I join the hostel?", "Is admission open for LLB?", "is the 2028 intake open?", "admission fee last date",
     "Is hostel admission open?", "PhD admissions open?", "When do classes start?", "last date to pay exam fee"])
 def test_other_questions_keep_their_own_answer(said):
     assert ask(said) is None
@@ -107,9 +112,30 @@ def test_the_name_is_used_when_it_is_known():
     assert ask("Google reviews are bad", name="Asha").text.startswith("Asha, I understand your concern.")
 
 
-@pytest.mark.parametrize("said", ["reviews say hostel food is bad", "Can I give feedback?", "literature review format", "complaint box location"])
-def test_reviews_about_one_subject_are_answered_about_it(said):
+@pytest.mark.parametrize("said", ["complaints about hostel food?", "Can I give feedback?", "literature review format", "complaint box location",
+                                  "Can I give a review of my campus visit?", "placement rating of companies"])
+def test_other_reviews_keep_their_own_answer(said):
     assert ask(said) is None
+
+
+@pytest.mark.parametrize(("said", "chip"), [
+    ("reviews say hostel food is bad", "Hostel facilities"), ("I read some google reviews saying faculty don't come to class. Is it true?", "Academics"),
+    ("reviews say placements are fake", "Placements at SRU"), ("Google reviews lo placements fake antunnaru", "Placements at SRU")])
+def test_a_review_about_one_subject_is_neither_defended_nor_agreed_with(said, chip):
+    shown = ask(said)
+    assert shown.text.startswith("I understand your concern. Reviews can reflect different individual experiences.")
+    assert shown.text.endswith("Shall I also show you what is confirmed about it?") and shown.agreed == chip == shown.chips[0]
+    assert not re.search(r"\b(?:strict\w*|monitor\w*|not true|wrong|best|excellent)\b", shown.text, re.I)
+
+
+def test_no_reason_is_made_up_for_a_review():
+    history = [{"role": "user", "text": "Why are Google reviews bad?"}, {"role": "model", "text": ask("Why are Google reviews bad?").text}]
+    first = ask("Then why would they write like that?", history=history)
+    assert first.text.startswith("I can’t say why those comments were written or whether they are right")
+    history += [{"role": "user", "text": "Then why would they write like that?"}, {"role": "model", "text": first.text}]
+    then = ask("How do I know what is real?", history=history)
+    assert "visit the campus" in then.text and then.agreed == "Plan a campus visit" and then.text != first.text
+    assert ask("How do I know what is real?") is None and ask("Why should I join B.Tech CSE?", history=history) is None
 
 
 # ---- 3. a missing detail has a name -----------------------------------------------------------------------------------
@@ -155,6 +181,42 @@ async def test_the_ways_to_pay_less_then_the_course(public_chat):  # noqa: F811
     assert shown.text.endswith("Which course are you planning to join? I’ll help you explore the financial assistance you may qualify for.")
     assert "₹" not in shown.text and "contact_details_form" not in shown.types
     assert "scholarship" in (await chat.send("yes")).text.lower()
+
+
+@one_loop
+async def test_a_course_after_a_worry_told_as_a_statement(public_chat):  # noqa: F811
+    chat = Chat()
+    await chat.send("My father is a farmer and we can't pay this much")
+    shown = await chat.send("B.Tech CSE")
+    assert shown.text.startswith("What marks or entrance rank do you have?") and "**B.Tech CSE**" in shown.text
+
+
+@one_loop
+async def test_a_worry_beside_ai_and_ml_is_heard_first(public_chat):  # noqa: F811
+    chat = Chat()
+    shown = await chat.send("I want AI & ML. But honestly my parents are worried about money.")
+    assert "Scholarships" in shown.text and "Education loans" in shown.text and shown.text.endswith("Which one are you considering?")
+    shown = await chat.send("B.Tech CSE AIML")
+    assert shown.text.startswith("What marks or entrance rank do you have?")
+
+
+@pytest.mark.parametrize("said", ["What is the bank account number for the fee payment?", "fee kattadaniki UPI id cheppandi",
+                                  "IFSC code for university fee", "फीस के लिए बैंक खाता नंबर?"])
+def test_no_account_is_given_and_no_number_is_asked(said):
+    text = ask(said).text
+    assert standing.FEE_PORTAL in text and "I don’t have a confirmed bank account number or UPI ID" in text and "833 100 3030" in text
+
+
+@pytest.mark.parametrize("said", ["Which bank gives an education loan?", "What is the B.Tech CSE fee?", "How do I open a bank account on campus?",
+                                  "Is there an ATM or bank on campus?"])
+def test_other_bank_questions_keep_their_answer(said):
+    assert ask(said) is None
+
+
+@one_loop
+async def test_the_account_question_opens_no_phone_form(public_chat):  # noqa: F811
+    shown = await Chat().send("What is the bank account number for the fee payment?")
+    assert not shown.phone_form and standing.FEE_PORTAL in shown.text
 
 
 @one_loop
@@ -204,6 +266,24 @@ async def test_the_bus_fee_needs_no_number(public_chat):  # noqa: F811
     assert shown.text == BUS and not shown.types
     town = await chat.send("Karimnagar")
     assert "**Karimnagar**" in town.text and "at the time of joining" in town.text and not CLOCK.search(town.text)
+
+
+def test_the_number_of_buses_is_named_as_missing():
+    assert "I don’t have a confirmed number of buses yet" in ask("How many buses does the university have?").text
+    assert ask("How many bus stops are there from Hanamkonda?") is None or "number of buses" not in ask("How many bus stops are there from Hanamkonda?").text
+
+
+def test_a_daily_journey_is_about_the_bus_and_a_distance_is_not():
+    assert open_question.about_the_bus("How will I come to college daily from Hanamkonda?", []) == "Is there a bus from Hanamkonda?"
+    assert open_question.about_the_bus("How far is SRU from Hanamkonda?", []) is None
+
+
+def test_the_next_bus_question_gets_only_its_own_point():
+    asked = "Is there bus facility?"
+    history = [{"role": "user", "text": asked}, {"role": "model", "text": ask(asked).text}]
+    assert open_question.about_the_bus("How much is it?", history) == "How much is the bus fee?"
+    assert open_question.about_the_bus("What time does the library open?", history) is None
+    assert ask("How much is the bus fee?", history=history).text == "The transport department confirms the bus charge at the time of joining."
 
 
 @pytest.mark.parametrize("said", [
@@ -276,3 +356,17 @@ def test_a_heading_is_never_streamed_half_written():
 def test_the_id_in_a_heading_still_proves_its_sentence():
     claims = citations.claims("The gym is beside Block 1 [10. Sports & Recreation Facilities | id: P1ab7].")
     assert claims == [("The gym is beside Block 1.", ["p1ab7"])]
+
+
+# ---- 8. what a course is only the place of ----------------------------------------------------------------------------
+@pytest.mark.parametrize(("said", "about_a_course"), [
+    ("Is there a dress code for MBA?", False), ("Is there any bond in CSE?", False), ("Is there a library for MBA students?", False),
+    ("Is there MBA?", True), ("Is there a course in agriculture?", True), ("Is there a weekend MBA?", True), ("Do you have B.Tech CSE?", True),
+    ("Is there an AI specialisation in CSE?", True)])
+def test_something_asked_about_a_course_is_not_the_course(said, about_a_course):
+    assert programme_catalogue.is_availability_question(said) is about_a_course
+
+
+def test_the_old_answer_about_a_varying_last_date_is_gone():
+    held = sqlite3.connect(INDEX).execute("select count(*) from embedding_metadata where string_value like '%last date may vary%'").fetchone()[0]
+    assert held == 0

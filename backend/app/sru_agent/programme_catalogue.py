@@ -313,10 +313,18 @@ def offered(message: str) -> Offered | None:
     return None
 
 
+# "Is there a dress code for MBA?", "Is there any bond in CSE?": the course is only where the thing is asked about.
+_A_THING_FOR = re.compile(r"\b(?:is|are|do\s+you\s+have)\s+(?:there\s+)?(?:(?:a|an|any|some|the)\s+)(?P<thing>[a-z][a-z \-]{2,40}?)\s+(?:for|in|during)\s+", re.I)
+_A_COURSE_WORD = re.compile(r"\b(?:courses?|programmes?|programs?|degrees?|branch(?:es)?|speciali[sz]ations?|streams?|seats?|vacanc\w*|options?|admissions?|"
+                            r"intake|availability|chance|combined|dual|integrated|weekend|evening|online|part[ -]time)\b", re.I)
+
+
 def is_availability_question(message: str) -> bool:
     """A pure "do you have X?" question: nothing else (fees, eligibility, "which ...") asked with it."""
     text = message or ""
     if not _AVAILABILITY.search(text) or _OTHER_ASK.search(text):
+        return False
+    if (about := _A_THING_FOR.search(text)) and not _A_COURSE_WORD.search(about["thing"]) and not fees.find_program(about["thing"]):
         return False
     return len(re.findall(r"[a-z0-9]+", text.lower())) <= 16
 
