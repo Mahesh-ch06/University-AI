@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { encode } from "uqr";
 import { mockApi } from "./mockApi";
 
 const staff = "/#sru-ops-9f4a7c2e";
@@ -35,6 +36,44 @@ test("an invite is scrubbed on open and only consumed on explicit submission", a
   ).toBeVisible();
   expect(activations).toEqual([ticket]);
   await expect(page.getByText("EXAMPLE", { exact: true })).toHaveCount(0);
+});
+
+test("the first setup shows a QR code to scan, drawn in the page, with the key as a second way", async ({
+  page,
+}) => {
+  const secret = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP";
+  const uri = `otpauth://totp/SRU%20Buddy:staff%40example.org?secret=${secret}&issuer=SRU%20Buddy`;
+  const leaked: string[] = [];
+  page.on("request", (r) => {
+    if ((r.url() + (r.postData() || "")).includes(secret)) leaked.push(r.url());
+  });
+  await mockApi(page, {
+    [auth + "/mode"]: (r) => r.fulfill({ json: { email: true } }),
+    [auth + "/link"]: (r) => r.fulfill({ json: { kind: "invite", secret, uri } }),
+  });
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto(staff + "?ticket=" + "x".repeat(43));
+  const qr = page.getByRole("img", { name: "QR code for your authenticator app" });
+  await expect(qr).toBeVisible();
+  // The squares on the page are the QR code of exactly this address, with the white edge a camera needs.
+  const expected = encode(uri, { ecc: "M", border: 4 });
+  const drawn = (await qr.locator("path").getAttribute("d"))!.match(/M\d+ \d+/g);
+  expect(drawn).toEqual(
+    expected.data.flatMap((row, y) =>
+      row.flatMap((dark, x) => (dark ? [`M${x} ${y}`] : [])),
+    ),
+  );
+  const box = (await qr.boundingBox())!;
+  expect(box.width).toBeGreaterThanOrEqual(200);
+  expect(Math.abs(box.width - box.height)).toBeLessThan(1);
+  await expect(page.getByText(secret, { exact: true })).toBeHidden();
+  await page.getByText("Can’t scan? Type the key instead").click();
+  await expect(page.getByText(secret, { exact: true })).toBeVisible();
+  await expect(page.locator(".staff-otp")).toHaveAttribute("href", uri);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+  ).toBeLessThanOrEqual(0);
+  expect(leaked).toEqual([]);
 });
 
 test("assigned accounts only see their roster, and a refresh keeps them signed in", async ({

@@ -115,6 +115,57 @@
   letter-spacing: 1px;
   user-select: all;
 }
+.staff-steps {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+.staff-qr {
+  width: min(220px, 100%);
+  margin: 4px auto;
+  display: block;
+  border-radius: 10px;
+}
+.staff-inset summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 650;
+  color: #0058ac;
+  padding: 4px 0;
+}
+.staff-inset details[open] {
+  display: grid;
+  gap: 7px;
+}
+.staff-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+/* A phone cannot scan its own screen, so it opens the app directly. */
+.staff-otp {
+  display: none;
+}
+@media (pointer: coarse) {
+  .staff-otp {
+    display: grid;
+    place-items: center;
+    min-height: 44px;
+    border: 1px solid #1364ae;
+    border-radius: 8px;
+    background: #fff;
+    color: #0058ac;
+    font-size: 14px;
+    font-weight: 650;
+    text-decoration: none;
+    text-align: center;
+    padding: 6px 10px;
+  }
+}
 .staff-panel .staff-tabs,
 .staff-actions {
   display: flex;

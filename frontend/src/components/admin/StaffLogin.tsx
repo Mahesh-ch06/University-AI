@@ -3,6 +3,7 @@ import { API_BASE } from "../../services/api";
 import type { Permissions } from "../../services/crm";
 import { forgetBrowser, rememberBrowser, rememberedBrowser } from "../../utils/staffBrowser";
 import AdminLogin from "./AdminLogin";
+import AuthenticatorSetup from "./AuthenticatorSetup";
 import "./Staff.css";
 
 type Props = {
@@ -10,7 +11,11 @@ type Props = {
   onBackToChat: () => void;
   initialError?: string | null;
 };
-type Link = { kind: "invite" | "reset"; secret: string | null };
+type Link = {
+  kind: "invite" | "reset";
+  secret: string | null;
+  uri?: string | null;
+};
 type Session = {
   token: string;
   browser?: string | null;
@@ -262,14 +267,7 @@ export default function StaffLogin(props: Props) {
             </label>
           )}
           {setup && link?.secret && (
-            <div className="staff-inset">
-              <b>Set up your authenticator</b>
-              <p>
-                Add a time-based account in your authenticator app. Enter this
-                private setup key and keep it secure.
-              </p>
-              <code>{link.secret}</code>
-            </div>
+            <AuthenticatorSetup secret={link.secret} uri={link.uri} />
           )}
           {!request && !checking && !unavailable && (
             <>
