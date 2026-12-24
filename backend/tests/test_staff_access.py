@@ -17,6 +17,7 @@ from app.db.session import get_db
 from app.main import app
 from app.services import staff_access as access
 from app.services import staff_delivery as delivery
+from app.services import staff_management
 
 ROOT = "/api/v1"
 AUTH = ROOT + "/crm-auth"
@@ -403,6 +404,141 @@ async def test_staff_lifecycle(isolated, monkeypatch):
     )
     assert sent[-1][1] == "password"
     assert (await client.get(manage, headers=headers)).status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_a_browser_is_asked_for_the_code_once_in_three_days(isolated, monkeypatch):
+    conn, client = isolated
+    password = secrets.token_urlsafe(24)
+    people = {}
+
+    async def one(sql, **values):
+        return (await conn.execute(text(sql), values)).first()
+
+    for handle, role in (("first", "Super Admin"), ("second", "Counsellor")):
+        seed, auth_id = pyotp.random_base32(), uuid4()
+        row = await one(
+            """INSERT INTO crm_users(email,display_name,handle,role,team,phone,status,auth_id,mfa_encrypted)
+            VALUES(:email,:h,:h,:role,'','','active',:auth,:mfa) RETURNING id""",
+            email=handle + "@example.org",
+            h=handle,
+            role=role,
+            auth=auth_id,
+            mfa=access.cipher().encrypt(seed.encode()).decode(),
+        )
+        people[handle] = SimpleNamespace(
+            id=row.id, seed=seed, auth_id=auth_id, email=handle + "@example.org"
+        )
+
+    async def credentials(email, given):
+        ids = {p.email: p.auth_id for p in people.values()}
+        return (ids[email] if given == password else None), email
+
+    async def quiet(*args, **kwargs):
+        return str(uuid4())
+
+    monkeypatch.setattr(delivery, "credentials", credentials)
+    monkeypatch.setattr(delivery, "send", quiet)
+
+    async def code(handle):
+        await conn.execute(
+            text("UPDATE crm_mfa SET last_counter=last_counter-1 WHERE actor=:h"),
+            {"h": handle},
+        )
+        return pyotp.TOTP(people[handle].seed).now()
+
+    async def sign_in(handle="first", status=200, **extra):
+        # This test is not about the attempt limit.
+        await conn.execute(text("DELETE FROM crm_access_limits"))
+        res = await client.post(
+            AUTH + "/login",
+            json={"email": people[handle].email, "password": password, **extra},
+        )
+        assert res.status_code == status, (res.status_code, res.text[:180])
+        return res.json()
+
+    async def known():
+        """Sign in with a code and have this browser remembered."""
+        info = await sign_in(code=await code("first"), remember=True)
+        assert info["browser"].startswith("crmb_")
+        return info
+
+    mode = await client.get(AUTH + "/mode")
+    assert mode.json() == {"email": True, "remember_days": 3}
+
+    # Without the box ticked nothing is remembered.
+    assert (await sign_in(code=await code("first")))["browser"] is None
+    asked = await sign_in(status=428)
+    assert "6-digit code" in asked["detail"]
+
+    info = await known()
+    browser = info["browser"]
+    saved = await one("SELECT digest, expires_at - created_at AS days FROM crm_browsers")
+    assert browser not in saved.digest and round(saved.days.total_seconds() / 86400) == 3
+
+    # The password alone is enough now, as often as needed, and it does not push the three days further.
+    for _ in range(2):
+        again = await sign_in(browser=browser)
+        assert again["token"].startswith("crm1_") and again["browser"] is None
+    assert (await one("SELECT count(*) AS n FROM crm_browsers")).n == 1
+
+    # The browser never replaces the password, and it is no use to anybody else.
+    wrong = await sign_in(browser=browser, password="not-the-password", status=401)
+    assert "code" not in wrong["detail"]
+    await sign_in("second", browser=browser, status=428)
+    await sign_in(browser="crmb_" + "x" * 43, status=428)
+    for bad in ({"browser": "crm1_" + "x" * 43}, {"browser": "x"}, {"code": "12345"}):
+        await sign_in(status=422, **bad)
+
+    # A staff change still needs a fresh code.
+    refused = await client.post(
+        CRM + "/access",
+        json={"action": "test", "code": "000000"},
+        headers={"X-Admin-Key": again["token"]},
+    )
+    assert refused.status_code == 403
+
+    # After three days the code is asked again, and the new one takes the place of the old.
+    await conn.execute(text("UPDATE crm_browsers SET expires_at=now()"))
+    await sign_in(browser=browser, status=428)
+    renewed = await sign_in(browser=browser, code=await code("first"), remember=True)
+    assert renewed["browser"] != browser
+    assert (await one("SELECT count(*) AS n FROM crm_browsers")).n == 1
+
+    # A normal sign-out keeps the browser. "Sign out everywhere" forgets every browser.
+    out = CRM + "/session/logout?everywhere="
+    headers = {"X-Admin-Key": renewed["token"]}
+    assert (await client.post(out + "false", headers=headers)).status_code == 204
+    kept = await sign_in(browser=renewed["browser"])
+    headers = {"X-Admin-Key": kept["token"]}
+    assert (await client.post(out + "true", headers=headers)).status_code == 204
+    await sign_in(browser=renewed["browser"], status=428)
+
+    # So do a suspension, a role change and a new password (all of them end the account's sessions).
+    browser = (await known())["browser"]
+    async with access.async_session_factory() as db:
+        await staff_management.revoke(db, people["first"].id)
+        await db.commit()
+    await sign_in(browser=browser, status=428)
+
+    browser = (await known())["browser"]
+    await client.post(AUTH + "/request", json={"email": people["first"].email})
+    ticket = secrets.token_urlsafe(32)
+    await conn.execute(
+        text("UPDATE crm_invitations SET digest=:d WHERE user_id=:id"),
+        {"d": access.digest(ticket), "id": people["first"].id},
+    )
+
+    async def saved_password(*args, **kwargs):
+        return people["first"].auth_id, people["first"].email
+
+    monkeypatch.setattr(delivery, "auth_request", saved_password)
+    done = await client.post(
+        AUTH + "/activate",
+        json={"token": ticket, "password": password, "code": await code("first")},
+    )
+    assert done.status_code == 204, done.text[:180]
+    await sign_in(browser=browser, status=428)
 
 
 @pytest.mark.asyncio

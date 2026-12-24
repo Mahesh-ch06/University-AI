@@ -1,6 +1,6 @@
 -- SRU Buddy: the complete database schema for the Supabase SQL Editor (generated 2026-12-24
 -- by backend/scripts/make_supabase_schema_sql.py; do not edit by hand).
--- Same schema as the Alembic migrations up to s9t0u1v2w345 (34 tables + alembic_version).
+-- Same schema as the Alembic migrations up to t0u1v2w3x456 (35 tables + alembic_version).
 --
 -- Safe to run more than once, and safe on a database that already has some or all of it:
 --   * tables, columns and indexes are created only when missing (IF NOT EXISTS); constraints only when missing;
@@ -111,6 +111,13 @@ CREATE TABLE IF NOT EXISTS public.crm_audit (
     outcome character varying(32) NOT NULL,
     counts jsonb NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.crm_browsers (
+    digest text NOT NULL,
+    user_id uuid NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    expires_at timestamp with time zone NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.crm_events (
@@ -486,6 +493,11 @@ ALTER TABLE public.crm_audit ADD COLUMN IF NOT EXISTS outcome character varying(
 ALTER TABLE public.crm_audit ADD COLUMN IF NOT EXISTS counts jsonb;
 ALTER TABLE public.crm_audit ADD COLUMN IF NOT EXISTS created_at timestamp with time zone DEFAULT now() NOT NULL;
 
+ALTER TABLE public.crm_browsers ADD COLUMN IF NOT EXISTS digest text;
+ALTER TABLE public.crm_browsers ADD COLUMN IF NOT EXISTS user_id uuid;
+ALTER TABLE public.crm_browsers ADD COLUMN IF NOT EXISTS created_at timestamp with time zone DEFAULT now() NOT NULL;
+ALTER TABLE public.crm_browsers ADD COLUMN IF NOT EXISTS expires_at timestamp with time zone;
+
 ALTER TABLE public.crm_events ADD COLUMN IF NOT EXISTS id uuid;
 ALTER TABLE public.crm_events ADD COLUMN IF NOT EXISTS visit_id uuid;
 ALTER TABLE public.crm_events ADD COLUMN IF NOT EXISTS occurred_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL;
@@ -800,6 +812,9 @@ END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.crm_audit'::regclass AND contype = 'p') THEN
   ALTER TABLE ONLY public.crm_audit ADD CONSTRAINT crm_audit_pkey PRIMARY KEY (id);
 END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.crm_browsers'::regclass AND contype = 'p') THEN
+  ALTER TABLE ONLY public.crm_browsers ADD CONSTRAINT crm_browsers_pkey PRIMARY KEY (digest);
+END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.crm_events'::regclass AND contype = 'p') THEN
   ALTER TABLE ONLY public.crm_events ADD CONSTRAINT crm_events_pkey PRIMARY KEY (id);
 END IF; END $$;
@@ -914,6 +929,9 @@ END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.crm_activity'::regclass AND conname = 'crm_activity_lead_id_fkey') THEN
   ALTER TABLE ONLY public.crm_activity ADD CONSTRAINT crm_activity_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES public.prospective_leads(id) ON DELETE CASCADE;
 END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.crm_browsers'::regclass AND conname = 'crm_browsers_user_id_fkey') THEN
+  ALTER TABLE ONLY public.crm_browsers ADD CONSTRAINT crm_browsers_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.crm_users(id);
+END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.crm_invitations'::regclass AND conname = 'crm_invitations_user_id_fkey') THEN
   ALTER TABLE ONLY public.crm_invitations ADD CONSTRAINT crm_invitations_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.crm_users(id);
 END IF; END $$;
@@ -981,6 +999,7 @@ CREATE INDEX IF NOT EXISTS ix_conversations_session_id ON public.conversations U
 CREATE INDEX IF NOT EXISTS ix_conversations_session_updated_at ON public.conversations USING btree (session_id, updated_at);
 CREATE INDEX IF NOT EXISTS ix_crm_assignee ON public.crm_work USING btree (assignee_id);
 CREATE INDEX IF NOT EXISTS ix_crm_audit_time ON public.crm_audit USING btree (created_at);
+CREATE INDEX IF NOT EXISTS ix_crm_browser_user ON public.crm_browsers USING btree (user_id);
 CREATE INDEX IF NOT EXISTS ix_crm_due ON public.crm_work USING btree (owner, due_at);
 CREATE INDEX IF NOT EXISTS ix_crm_expiry ON public.crm_previews USING btree (expires_at);
 CREATE INDEX IF NOT EXISTS ix_crm_history ON public.crm_activity USING btree (lead_id, created_at);
@@ -1106,18 +1125,21 @@ DO $$ BEGIN IF EXISTS(SELECT FROM pg_roles WHERE rolname='authenticated') THEN R
 REVOKE ALL ON public.crm_mail_versions FROM PUBLIC;
 DO $$ BEGIN IF EXISTS(SELECT FROM pg_roles WHERE rolname='anon') THEN REVOKE ALL ON public.crm_mail_versions FROM anon; END IF; END $$;
 DO $$ BEGIN IF EXISTS(SELECT FROM pg_roles WHERE rolname='authenticated') THEN REVOKE ALL ON public.crm_mail_versions FROM authenticated; END IF; END $$;
+REVOKE ALL ON public.crm_browsers FROM PUBLIC;
+DO $$ BEGIN IF EXISTS(SELECT FROM pg_roles WHERE rolname='anon') THEN REVOKE ALL ON public.crm_browsers FROM anon; END IF; END $$;
+DO $$ BEGIN IF EXISTS(SELECT FROM pg_roles WHERE rolname='authenticated') THEN REVOKE ALL ON public.crm_browsers FROM authenticated; END IF; END $$;
 -- 8. Schema version marker: the API reads it at start-up and then has nothing left to apply
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM public.alembic_version) THEN
-    UPDATE public.alembic_version SET version_num = 's9t0u1v2w345';
+    UPDATE public.alembic_version SET version_num = 't0u1v2w3x456';
   ELSE
-    INSERT INTO public.alembic_version (version_num) VALUES ('s9t0u1v2w345');
+    INSERT INTO public.alembic_version (version_num) VALUES ('t0u1v2w3x456');
   END IF;
 END $$;
 
 COMMIT;
 
--- Check (optional, read-only): expect 35 rows, all with rls_on = true, and version s9t0u1v2w345.
+-- Check (optional, read-only): expect 36 rows, all with rls_on = true, and version t0u1v2w3x456.
 -- SELECT tablename, rowsecurity AS rls_on FROM pg_tables WHERE schemaname = 'public' ORDER BY 1;
 -- SELECT version_num FROM public.alembic_version;

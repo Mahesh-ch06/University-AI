@@ -37,7 +37,7 @@ test("an invite is scrubbed on open and only consumed on explicit submission", a
   await expect(page.getByText("EXAMPLE", { exact: true })).toHaveCount(0);
 });
 
-test("assigned accounts only see their roster and keep the session in memory", async ({
+test("assigned accounts only see their roster, and a refresh keeps them signed in", async ({
   page,
 }) => {
   const session = "crm1_" + "y".repeat(43);
@@ -49,7 +49,8 @@ test("assigned accounts only see their roster and keep the session in memory", a
     private: false,
     cleanup: false,
   };
-  let signedOut = false;
+  let signedOut = false,
+    server: "up" | "down" | "refuses" = "up";
   const calls: string[] = [];
   await mockApi(page, {
     [auth + "/mode"]: (r) => r.fulfill({ json: { email: true } }),
@@ -58,10 +59,15 @@ test("assigned accounts only see their roster and keep the session in memory", a
         json: {
           ...identity,
           token: session,
-          expires: new Date(Date.now() + 600_000).toISOString(),
+          expires: new Date(Date.now() + 4 * 3_600_000).toISOString(),
         },
       }),
-    [crm + "/permissions"]: (r) => r.fulfill({ json: identity }),
+    [crm + "/permissions"]: (r) =>
+      server === "down"
+        ? r.abort()
+        : server === "refuses"
+          ? r.fulfill({ status: 401, json: { detail: "Session expired." } })
+          : r.fulfill({ json: identity }),
     [crm + "/assigned"]: (r) => {
       expect(r.request().headers()["x-admin-key"]).toBe(session);
       return r.fulfill({ json: [] });
@@ -85,9 +91,20 @@ test("assigned accounts only see their roster and keep the session in memory", a
   await expect(
     nav.getByText(/Staff access|Data controls|Student chats/),
   ).toHaveCount(0);
-  expect(
-    await page.evaluate(() => JSON.stringify([sessionStorage, localStorage])),
-  ).not.toContain(session);
+  // Kept for this tab only, never for the whole browser.
+  const kept = () =>
+    page.evaluate(() => [
+      JSON.stringify({ ...sessionStorage }),
+      JSON.stringify({ ...localStorage }),
+    ]);
+  expect((await kept())[0]).toContain(session);
+  expect((await kept())[1]).not.toContain(session);
+  // A refresh goes on where it was, also while the connection is lost for a moment.
+  for (server of ["up", "down", "up"] as const) {
+    await page.reload();
+    await expect(nav.getByText("My students", { exact: true })).toBeVisible();
+    await expect(page.getByLabel("Email address")).toHaveCount(0);
+  }
   await page.setViewportSize({ width: 390, height: 800 });
   const mobile = page.getByRole("navigation", { name: "Mobile navigation" });
   await expect(mobile.getByText("My students")).toBeVisible();
@@ -96,7 +113,131 @@ test("assigned accounts only see their roster and keep the session in memory", a
   await nav.getByRole("button", { name: "Sign out" }).click();
   await expect.poll(() => signedOut).toBeTruthy();
   await expect(page.getByLabel("Email address")).toBeVisible();
+  expect((await kept())[0]).not.toContain(session);
+  await page.reload();
+  await expect(page.getByLabel("Email address")).toBeVisible();
+
+  // Signed in again: the server's refusal ends it, and so does a page that was away for more than ten minutes.
+  const signIn = async () => {
+    await page.getByLabel("Email address").fill("staff@example.org");
+    await page.getByLabel("Password", { exact: true }).fill("b".repeat(24));
+    await page.getByLabel("Authenticator code").fill("123456");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(nav.getByText("My students", { exact: true })).toBeVisible();
+  };
+  await signIn();
+  server = "refuses";
+  await page.reload();
+  await expect(page.getByLabel("Email address")).toBeVisible();
+  expect((await kept())[0]).not.toContain(session);
+  server = "up";
+  await signIn();
+  await page.goto("about:blank");
+  await page.clock.setFixedTime(Date.now() + 11 * 60_000);
+  await page.goto(staff);
+  await expect(page.getByLabel("Email address")).toBeVisible();
   expect(calls).toEqual([]);
+});
+
+test("the authenticator code is asked once, then this browser is remembered for three days", async ({
+  page,
+}) => {
+  const browser = "crmb_" + "z".repeat(43);
+  const identity = {
+    actor: "staff",
+    role: "Counsellor",
+    owner: false,
+    permissions: ["assigned"],
+  };
+  const logins: Record<string, unknown>[] = [];
+  let forgotten = false;
+  await mockApi(page, {
+    [auth + "/mode"]: (r) =>
+      r.fulfill({ json: { email: true, remember_days: 3 } }),
+    [auth + "/login"]: (r, body) => {
+      logins.push(body);
+      if (!body.code && (forgotten || body.browser !== browser))
+        return r.fulfill({
+          status: 428,
+          json: { detail: "Enter the 6-digit code from your authenticator app." },
+        });
+      return r.fulfill({
+        json: {
+          ...identity,
+          token: "crm1_" + "y".repeat(43),
+          browser: body.code && body.remember ? browser : null,
+          expires: new Date(Date.now() + 4 * 3_600_000).toISOString(),
+        },
+      });
+    },
+    [crm + "/permissions"]: (r) =>
+      r.fulfill({ json: { ...identity, private: false, cleanup: false } }),
+    [crm + "/assigned"]: (r) => r.fulfill({ json: [] }),
+    [crm + "/session/logout"]: (r) => r.fulfill({ status: 204 }),
+  });
+  const code = page.getByLabel("Authenticator code");
+  const remember = page.getByRole("checkbox", {
+    name: /ask for a code on this browser for 3 days/,
+  });
+  const submit = async (digits?: string) => {
+    await page.getByLabel("Email address").fill("staff@example.org");
+    await page.getByLabel("Password", { exact: true }).fill("b".repeat(24));
+    if (digits) await code.fill(digits);
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  };
+  const aside = page.locator("aside");
+  const roster = aside.getByText("My students", { exact: true });
+  const signOut = async () => {
+    await aside.getByRole("button", { name: "Sign out" }).click();
+    await expect(page.getByLabel("Email address")).toBeVisible();
+  };
+
+  await page.goto(staff);
+  await expect(remember).toBeChecked();
+  await submit("123456");
+  await expect(roster).toBeVisible();
+  expect(logins[0]).toMatchObject({ code: "123456", remember: true });
+
+  // The next sign-in needs the password only. The password itself is kept nowhere.
+  await signOut();
+  await expect(page.getByText(/This browser is remembered/)).toBeVisible();
+  await expect(code).toHaveCount(0);
+  await submit();
+  await expect(roster).toBeVisible();
+  expect(logins[1]).toMatchObject({ browser });
+  expect(logins[1]).not.toHaveProperty("code");
+  expect(
+    await page.evaluate(() =>
+      JSON.stringify([{ ...localStorage }, { ...sessionStorage }]),
+    ),
+  ).not.toContain("b".repeat(24));
+
+  // When the server has forgotten this browser, the code field comes back with a plain line.
+  await signOut();
+  forgotten = true;
+  await submit();
+  await expect(code).toBeVisible();
+  await expect(
+    page.getByText("Enter the 6-digit code from your authenticator app."),
+  ).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await remember.uncheck();
+  await submit("654321");
+  await expect(roster).toBeVisible();
+  expect(logins.at(-1)).toMatchObject({ code: "654321", remember: false });
+
+  // Unticked: nothing is remembered. After three days the code is asked again as well.
+  await signOut();
+  await expect(code).toBeVisible();
+  forgotten = false;
+  await submit("123456");
+  await expect(roster).toBeVisible();
+  await signOut();
+  await expect(page.getByText(/This browser is remembered/)).toBeVisible();
+  await expect(code).toHaveCount(0);
+  await page.clock.setFixedTime(Date.now() + 3 * 86_400_000 + 1_000);
+  await page.reload();
+  await expect(code).toBeVisible();
 });
 
 test("forgot password and first sign-in request a private link without a password", async ({
@@ -248,6 +389,8 @@ test("Super Admin previews are isolated, student drafts cannot be sent, and upda
     .locator("aside")
     .getByText("Staff access", { exact: true })
     .click();
+  await expect(page).toHaveURL(/tab=access/);
+  await page.reload(); // the same tab opens again, still signed in
   await page.getByRole("button", { name: "Email templates" }).click();
   await expect(page.locator('iframe[title="Email preview"]')).toHaveAttribute(
     "sandbox",

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { API_BASE } from "../../services/api";
 import type { Permissions } from "../../services/crm";
+import { forgetBrowser, rememberBrowser, rememberedBrowser } from "../../utils/staffBrowser";
 import AdminLogin from "./AdminLogin";
 import "./Staff.css";
 
@@ -12,12 +13,22 @@ type Props = {
 type Link = { kind: "invite" | "reset"; secret: string | null };
 type Session = {
   token: string;
+  browser?: string | null;
   role: string;
   actor: string;
   owner: boolean;
   permissions: string[];
   expires: string;
 };
+
+class AuthError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+const CODE_NEEDED = 428;
 
 async function auth<T>(action: string, data?: unknown): Promise<T> {
   const result = await fetch(API_BASE + "/api/v1/crm-auth/" + action, {
@@ -31,10 +42,11 @@ async function auth<T>(action: string, data?: unknown): Promise<T> {
   });
   if (!result.ok) {
     const info = await result.json().catch(() => ({}));
-    throw new Error(
+    throw new AuthError(
       typeof info.detail === "string"
         ? info.detail
         : "Check the fields and try again.",
+      result.status,
     );
   }
   return result.status === 204 ? (undefined as T) : result.json();
@@ -54,6 +66,10 @@ export default function StaffLogin(props: Props) {
   const [password, setPassword] = useState("");
   const [again, setAgain] = useState("");
   const [code, setCode] = useState("");
+  // Days this server remembers a browser. 0 while the server does not offer it: the code is then always asked.
+  const [days, setDays] = useState(0);
+  const [known, setKnown] = useState(() => !!rememberedBrowser());
+  const [remember, setRemember] = useState(true);
   const [link, setLink] = useState<Link>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -77,8 +93,13 @@ export default function StaffLogin(props: Props) {
             setStage("activate");
           }
         } else {
-          const mode = await auth<{ email: boolean }>("mode");
-          if (active) setStage(mode.email ? "login" : "legacy");
+          const mode = await auth<{ email: boolean; remember_days?: number }>(
+            "mode",
+          );
+          if (active) {
+            setDays(mode.remember_days || 0);
+            setStage(mode.email ? "login" : "legacy");
+          }
         }
       } catch (e) {
         if (active) {
@@ -98,7 +119,8 @@ export default function StaffLogin(props: Props) {
   const request = stage === "request",
     setup = stage === "activate",
     checking = stage === "checking",
-    unavailable = stage === "unavailable";
+    unavailable = stage === "unavailable",
+    skipCode = !setup && days > 0 && known;
   const switchMode = (setupRequest = false) => {
     setFirst(setupRequest);
     setStage(request ? "login" : "request");
@@ -141,8 +163,11 @@ export default function StaffLogin(props: Props) {
         const info = await auth<Session>("login", {
           email: email.trim(),
           password,
-          code,
+          ...(skipCode ? {} : { code }),
+          ...(days > 0 ? { browser: rememberedBrowser(), remember } : {}),
         });
+        if (info.browser) rememberBrowser(info.browser, days);
+        else if (!skipCode) forgetBrowser();
         props.onSuccess(info.token, {
           actor: info.actor,
           role: info.role,
@@ -154,7 +179,10 @@ export default function StaffLogin(props: Props) {
         });
       }
     } catch (e) {
-      setError((e as Error).message);
+      if (e instanceof AuthError && e.status === CODE_NEEDED) {
+        setKnown(false);
+        setNotice(e.message);
+      } else setError((e as Error).message);
     } finally {
       setBusy(false);
       setCode("");
@@ -212,7 +240,13 @@ export default function StaffLogin(props: Props) {
             </p>
           ) : (
             !checking &&
-            !unavailable && <p>Use your staff email and authenticator app.</p>
+            !unavailable && (
+              <p>
+                {skipCode
+                  ? "Use your staff email and password. This browser is remembered, so no code is needed."
+                  : "Use your staff email and authenticator app."}
+              </p>
+            )
           )}
           {!setup && !checking && !unavailable && (
             <label>
@@ -263,19 +297,34 @@ export default function StaffLogin(props: Props) {
                   />
                 </label>
               )}
-              <label>
-                Authenticator code
-                <input
-                  required
-                  pattern="[0-9]{6}"
-                  inputMode="numeric"
-                  maxLength={6}
-                  autoComplete="one-time-code"
-                  placeholder="6 digits"
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                />
-              </label>
+              {!skipCode && (
+                <label>
+                  Authenticator code
+                  <input
+                    required
+                    pattern="[0-9]{6}"
+                    inputMode="numeric"
+                    maxLength={6}
+                    autoComplete="one-time-code"
+                    placeholder="6 digits"
+                    value={code}
+                    onChange={(e) => setCode(e.target.value)}
+                  />
+                </label>
+              )}
+              {!setup && !skipCode && days > 0 && (
+                <label className="staff-check">
+                  <input
+                    type="checkbox"
+                    checked={remember}
+                    onChange={(e) => setRemember(e.target.checked)}
+                  />
+                  <span>
+                    Don’t ask for a code on this browser for {days} days
+                    <small>Untick this on a shared computer.</small>
+                  </span>
+                </label>
+              )}
             </>
           )}
           {error && (

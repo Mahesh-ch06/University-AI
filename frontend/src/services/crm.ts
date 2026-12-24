@@ -74,6 +74,17 @@ export const sentence = (value: string) => {
   return s.charAt(0).toUpperCase() + s.slice(1);
 };
 
+class CrmError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+/** The server refused this sign-in. A lost connection or a restarting server is not a refusal. */
+export const signedOut = (e: unknown) =>
+  e instanceof CrmError && (e.status === 401 || e.status === 403);
+
 export async function crm<T>(
   key: string,
   path: string,
@@ -92,10 +103,11 @@ export async function crm<T>(
   });
   if (!response.ok) {
     const detail = (await response.json().catch(() => ({}))).detail;
-    throw new Error(
+    throw new CrmError(
       typeof detail === "string"
         ? detail
         : "Unable to complete this request. Check the date, fields and connection.",
+      response.status,
     );
   }
   return response.status === 204 ? (undefined as T) : response.json();

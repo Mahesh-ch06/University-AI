@@ -147,8 +147,7 @@ if "crm_roles" in tables:
     seed = "INSERT INTO public.crm_roles" + staff["DDL"].split("INSERT INTO public.crm_roles",1)[1].split(";",1)[0]
     w(seed + " ON CONFLICT DO NOTHING;")
     private_tables = list(staff["TABLES"])
-    if "crm_mail_versions" in tables:
-        private_tables.append("crm_mail_versions")
+    private_tables += [name for name in ("crm_mail_versions", "crm_browsers") if name in tables]
     for table in private_tables:
         w(f"REVOKE ALL ON public.{table} FROM PUBLIC;")
         for role in ("anon","authenticated"):

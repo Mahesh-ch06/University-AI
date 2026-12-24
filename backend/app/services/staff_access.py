@@ -18,6 +18,8 @@ from app.services import mail_catalog, mail_versions
 from app.services import staff_delivery as delivery
 
 SUPER = "Super Admin"
+# How long a browser may sign in with the password alone after one authenticator code (owner, 24 Dec 2026).
+REMEMBER = timedelta(days=3)
 PERMISSIONS = {
     "students",
     "chats",
@@ -187,6 +189,37 @@ async def authenticate(key, route):
     return who
 
 
+async def remembered(db, uid, token):
+    """This browser gave this person's authenticator code in the last few days."""
+    return bool(
+        token
+        and await db.scalar(
+            text(
+                "SELECT 1 FROM crm_browsers WHERE digest=:d AND user_id=:id AND expires_at>now()"
+            ),
+            {"d": digest(token), "id": uid},
+        )
+    )
+
+
+async def remember(db, uid, previous):
+    """One row per browser. The days count from the code, not from the latest sign-in."""
+    token = "crmb_" + secrets.token_urlsafe(32)
+    await db.execute(
+        text("DELETE FROM crm_browsers WHERE expires_at<=now() OR digest=:d"),
+        {"d": digest(previous)},
+    )
+    await db.execute(
+        text("INSERT INTO crm_browsers(digest,user_id,expires_at) VALUES(:d,:id,:e)"),
+        {"d": digest(token), "id": uid, "e": datetime.now(UTC) + REMEMBER},
+    )
+    return token
+
+
+async def forget_browsers(db, uid):
+    await db.execute(text("DELETE FROM crm_browsers WHERE user_id=:id"), {"id": uid})
+
+
 async def login(db, data, ip):
     enabled()
     await throttle(db, "login", ip, data.email)
@@ -197,16 +230,27 @@ async def login(db, data, ip):
             {"email": data.email},
         )
     ).first()
+    if not data.code and not (row and await remembered(db, row.id, data.browser)):
+        # The same reply for every address, before the password is looked at.
+        raise HTTPException(
+            428, "Enter the 6-digit code from your authenticator app."
+        )
     if (
         not row
-        or not await fresh(db, row.handle, row.mfa_encrypted, data.code)
+        or (
+            data.code
+            and not await fresh(db, row.handle, row.mfa_encrypted, data.code)
+        )
         or await delivery.credentials(data.email, data.password.get_secret_value())
         != (row.auth_id, data.email)
     ):
         await event(db, "sign_in_failed", row.id if row else None)
         await db.commit()
         raise HTTPException(
-            401, "Check your email, password and fresh authenticator code."
+            401,
+            "Check your email, password and fresh authenticator code."
+            if data.code
+            else "Check your email and password.",
         )
     key = "crm1_" + secrets.token_urlsafe(32)
     expires = datetime.now(UTC) + timedelta(hours=4)
@@ -220,10 +264,18 @@ async def login(db, data, ip):
     await db.execute(
         text("UPDATE crm_users SET last_login=now() WHERE id=:id"), {"id": row.id}
     )
-    await event(db, "signed_in", row.id)
+    browser = (
+        await remember(db, row.id, data.browser)
+        if data.code and data.remember
+        else None
+    )
+    await event(
+        db, "signed_in" if data.code else "signed_in_remembered_browser", row.id
+    )
     await db.commit()
     return {
         "token": key,
+        "browser": browser,
         "actor": row.handle,
         "expires": expires.isoformat(),
         "role": row.role,
@@ -237,6 +289,8 @@ async def signout(db, who, everywhere):
         text("DELETE FROM crm_sessions WHERE user_id=:id AND (:all OR digest=:d)"),
         {"id": who.uid, "all": everywhere, "d": digest(who)},
     )
+    if everywhere:
+        await forget_browsers(db, who.uid)
     await event(db, "signed_out_all" if everywhere else "signed_out", who.uid)
     await db.commit()
 
@@ -353,6 +407,7 @@ async def activate(db, data, ip, tasks):
     await db.execute(
         text("DELETE FROM crm_sessions WHERE user_id=:id"), {"id": member.id}
     )
+    await forget_browsers(db, member.id)
     await event(db, "activated" if member.enrollment else "password_reset", member.id)
     await db.commit()
     queue_notification(

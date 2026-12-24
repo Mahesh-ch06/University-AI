@@ -149,7 +149,8 @@ export function MySecurity({ adminKey, identity, logout }: Props) {
       <p>
         Authenticator enabled. This tab’s session expires at{" "}
         {date(identity.expires || null)}. Use the password recovery link on the
-        sign-in screen to change your password.
+        sign-in screen to change your password. Sign out everywhere also asks
+        for your authenticator code again on every browser.
       </p>
       <h3>Recent activity</h3>
       {error && <p role="alert">{error}</p>}
