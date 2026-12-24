@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { fetchHostelInsights, type HostelInsights } from "../../services/api";
 import { TILE_NAMES } from "../../data/homeStates";
 import "./HostelInsights.css";
@@ -18,51 +18,26 @@ const TILES: Record<string, [number, number]> = {
 };
 type Range = { dateFrom: string; dateTo: string };
 
-import { period, readable } from "../../services/crm";
+import { period } from "../../services/crm";
+import { LoadError, RefreshButton } from "./Refresh";
+import { useFresh } from "./useFresh";
 function lastDays(n:number){ return period("Last "+n+" days") }
 
 
 /** Admin: Hostel Interest & Regional Insights (docs/74). Real data only: unique students, one per mobile number. */
 export function HostelInsightsPanel({
   adminKey,
-  refreshToken,
   onFilterState, initialRange,
 }: {
   adminKey: string;
-  refreshToken: number;
   initialRange: Range;
   onFilterState?: (state: string,range:Range) => void;
 }) {
   const [range, setRange] = useState<Range>({dateFrom:initialRange.dateFrom,dateTo:initialRange.dateTo});
-  const [data, setData] = useState<HostelInsights | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-
-  const load = useCallback(async () => {
-    if (!adminKey) return;
-    setLoading(true);
-    try {
-      setData(await fetchHostelInsights(adminKey, range));
-      setError(null);
-    } catch (err: unknown) {
-      setError(readable(err));
-    } finally {
-      setLoading(false);
-    }
-  }, [adminKey, range]);
-
-  useEffect(() => {
-    const timer = window.setTimeout(load, 0);
-    return () => window.clearTimeout(timer);
-  }, [load, refreshToken]);
-
-  useEffect(() => {
-    // new students arrive while the dashboard is open: refresh every minute while the tab is visible
-    const id = window.setInterval(() => {
-      if (document.visibilityState === "visible") void load();
-    }, 60000);
-    return () => window.clearInterval(id);
-  }, [load]);
+  // New students arrive while the dashboard is open: once a minute while it is looked at.
+  const view = useFresh<HostelInsights>("hostel" + JSON.stringify(range), (signal) => fetchHostelInsights(adminKey, range, signal),
+    { every: 60000 });
+  const data = view.data || null;
 
   const counts = new Map((data?.by_state || []).map((r) => [r.code, r.count]));
   const max = Math.max(1, ...(data?.by_state || []).map((r) => r.count));
@@ -105,19 +80,12 @@ export function HostelInsightsPanel({
             <input type="date" value={range.dateTo} min={range.dateFrom || undefined}
               onChange={(e) => setRange((r) => ({ ...r, dateTo: e.target.value }))} />
           </label>
+          <RefreshButton view={view} className="hi-chip" />
         </div>
       </div>
 
-      {error && (
-        <div className="hi-error" role="alert">
-          {error}{" "}
-          <button type="button" className="hi-chip" onClick={() => void load()}>
-            Retry
-          </button>
-        </div>
-      )}
-
-      <div className="admin-metrics-grid hi-metrics" aria-busy={loading}>
+      <LoadError view={view} />
+      <div className="admin-metrics-grid hi-metrics crm-renew" data-phase={view.phase || undefined} aria-busy={view.waiting}>
         <Metric title="Hostel-interested students" value={data?.total_interested} caption="Unique, by mobile number" />
         <Metric title="From Telangana" value={data?.telangana} caption="Home state Telangana" />
         <Metric title="Other states / UTs" value={data?.other_states} caption="Moving from another state" />

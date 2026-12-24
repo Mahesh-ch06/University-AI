@@ -2,10 +2,12 @@ import { crm, isoDay, readable } from "../../services/crm";
 import { useState } from "react";
 import type { FeedbackItem } from "../../services/api";
 import MarkdownContent from "../MarkdownContent";
+import { LoadError, RefreshButton, Skeleton } from "./Refresh";
+import { changedRows, foundText, type Fresh } from "./useFresh";
 import { formatAdminDate, formatAdminTime, plainPreview } from "./adminFormat";
 
 interface FeedbackTabProps {
-  feedback: FeedbackItem[];
+  view: Fresh<{ items: FeedbackItem[] }>;
   adminKey: string;
   onChat: (id: string) => void;
 }
@@ -52,7 +54,9 @@ function AnswerCell({ text }: { text: string }) {
   );
 }
 
-export function FeedbackTab({ feedback, adminKey, onChat }: FeedbackTabProps) {
+export function FeedbackTab({ view, adminKey, onChat }: FeedbackTabProps) {
+  const feedback = view.data?.items || [];
+  const fresh = changedRows(view.data?.items, view.before?.items);
   const [state, setState] = useState("All ratings");
   const [date, setDate] = useState("");
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
@@ -87,17 +91,23 @@ export function FeedbackTab({ feedback, adminKey, onChat }: FeedbackTabProps) {
         <label>
           Date (IST) <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </label>
-        <small>Latest {feedback.length} ratings</small>
+        {view.data && <small>Latest {feedback.length} ratings</small>}
         {error && <p role="alert">{error}</p>}
       </div>
+      <LoadError view={view} />
       <div className="admin-table-card">
         <div className="card-headline-row">
           <h3 className="card-headline">Student feedback</h3>
-          <span className="card-headline-meta">
-            {rows.length} {rows.length === 1 ? "rating" : "ratings"}
-          </span>
+          {view.data && (
+            <span className="card-headline-meta">
+              {rows.length} {rows.length === 1 ? "rating" : "ratings"}
+            </span>
+          )}
+          <RefreshButton view={view} found={foundText(fresh.size)} />
         </div>
-        {rows.length === 0 ? (
+        {!view.data ? (
+          view.waiting && <Skeleton label="Loading feedback…" />
+        ) : rows.length === 0 ? (
           <div className="admin-empty-state">
             <p>
               {feedback.length
@@ -106,7 +116,7 @@ export function FeedbackTab({ feedback, adminKey, onChat }: FeedbackTabProps) {
             </p>
           </div>
         ) : (
-          <div className="admin-table-wrapper">
+          <div className="admin-table-wrapper crm-renew" data-phase={view.phase || undefined}>
             <table className="admin-clean-table fb-table">
               <thead>
                 <tr>
@@ -119,7 +129,7 @@ export function FeedbackTab({ feedback, adminKey, onChat }: FeedbackTabProps) {
               </thead>
               <tbody>
                 {rows.map((f) => (
-                  <tr key={f.id}>
+                  <tr key={f.id} className={view.phase === "done" && fresh.has(f.id) ? "crm-new" : undefined}>
                     <td data-label="Rating" className="fb-col-rating">
                       {f.rating === 1 ? (
                         <span className="rating-tag rating-pos">

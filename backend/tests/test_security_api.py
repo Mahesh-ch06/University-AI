@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import time
 import uuid
+from unittest.mock import AsyncMock
 
 import pytest
 from fastapi import HTTPException
@@ -36,7 +37,7 @@ def api():
     from app.db.session import get_db
 
     async def no_db():
-        yield None
+        yield AsyncMock()
 
     app.dependency_overrides.update({
         get_db: no_db,

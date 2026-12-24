@@ -43,11 +43,13 @@ facts AS (
         NULL::text AS sid, NULL::uuid AS conv
  FROM crm_events WHERE occurred_at >= :start AND occurred_at < :end
  UNION ALL
- SELECT ts, role, NULL, visit, host,
-        o->>'placement', o->>'path', o->>'referral', o->>'campaign',o->>'source',o->>'medium',
-        coalesce(o->>'surface', CASE place WHEN 'web' THEN 'page' ELSE place END),o->>'landing',
+ SELECT ts, role, NULL, visit, sited.host,
+        page.placement, page.path, page.referral, page.campaign, page.source, page.medium,
+        coalesce(page.surface, CASE place WHEN 'web' THEN 'page' ELSE place END), page.landing,
         o IS NOT NULL, sid, conv
- FROM sited WHERE ts>=:start AND ts<:end AND NOT superseded
+ FROM sited LEFT JOIN LATERAL json_to_record(o) AS page(placement text, path text, referral text, campaign text,
+   source text, medium text, surface text, landing text) ON true
+ WHERE ts>=:start AND ts<:end AND NOT superseded
  UNION ALL
  SELECT ts, 'entered', NULL, visitor || ts, host,
         o->>'placement', o->>'path', o->>'referral', o->>'campaign',o->>'source',o->>'medium',
@@ -125,9 +127,37 @@ FUNNEL = """
     bool_or(kind='lead' AND ts>=chatted) converted,
     bool_or(kind='open' AND ts>=launched) discovered
  FROM filtered JOIN steps USING(visit) GROUP BY visit,seen,opened,chatted,launched
+), funnel AS (
+ SELECT count(seen) seen, count(launched) launched, count(*) FILTER(WHERE discovered) discovered,
+  count(opened) opened, count(chatted) chatted, count(*) FILTER(WHERE converted) converted FROM results
 )
-SELECT count(seen) seen, count(launched) launched, count(*) FILTER(WHERE discovered) discovered,
- count(opened) opened, count(chatted) chatted, count(*) FILTER(WHERE converted) converted FROM results
+"""
+# What the staff have to do, with the first recorded visit and the students who may be contacted.
+WORK = f"""
+, open_work AS (
+ SELECT count(*) FILTER(WHERE w.owner IS NULL AND l.status IN ('new','interested')
+         AND l.created_at >= :start AND l.created_at < :end) unassigned,
+        count(*) FILTER(WHERE w.due_at >= :start AND w.due_at < :next
+             AND (l.metadata ? 'consent' OR l.metadata ? 'consent_given')
+             AND (NOT (l.metadata ? 'consent') OR l.metadata @> '{{"consent": true}}')
+             AND (NOT (l.metadata ? 'consent_given') OR l.metadata @> '{{"consent_given": true}}')) due
+ FROM prospective_leads l LEFT JOIN crm_work w ON w.lead_id=l.id
+ WHERE l.status NOT IN ('lost','do_not_contact','enrolled') AND l.metadata->>'cancelled_at' IS NULL
+), work AS (
+ SELECT open_work.*,
+  (SELECT count(*) FROM counsellor_followups f JOIN prospective_leads p ON p.id=f.lead_id
+   WHERE f.resolved_at IS NULL AND f.created_at >= :start AND f.created_at < :end
+    AND p.source='chat_inquiry' AND p.metadata->>'request_type'='callback' AND p.status <> 'do_not_contact'
+    AND p.metadata @> '{{"consent": true}}' AND p.metadata->>'cancelled_at' IS NULL) pending,
+  (SELECT count(*) FROM crm_activity WHERE kind='Repeat' AND created_at>=:start AND created_at<:end) repeats,
+  (SELECT count(*) FROM prospective_leads
+   WHERE created_at>=:start AND created_at<:end AND (:host='' OR {crm_sources.LEAD_SITE}=:host)
+    AND status <> 'do_not_contact' AND NOT (metadata ? 'cancelled_at')
+    AND (metadata ? 'consent' OR metadata ? 'consent_given')
+    AND (NOT (metadata ? 'consent') OR metadata @> '{{"consent": true}}')
+    AND (NOT (metadata ? 'consent_given') OR metadata @> '{{"consent_given": true}}')) permitted
+ FROM open_work
+)
 """
 
 
@@ -154,10 +184,15 @@ async def report(db, start: date | None, end: date | None, group: str, host: str
         "recent": now - timedelta(minutes=5),
         "live": now - timedelta(seconds=90),
         "host": host,
+        "next": lo + timedelta(days=1),
+        "seen_host": "Unknown" if host == crm_sources.UNSHARED else host,
     }
+    # One statement, so one trip to the database: the visits and messages are worked out once for the whole screen.
     # Every identifier interpolated here is a code constant. User values are bound.
     query = (
         FACTS
+        + FUNNEL
+        + WORK
         + f"""
     , grouped AS (
       SELECT *, date_trunc('{unit}',ts AT TIME ZONE 'Asia/Kolkata') AS bucket,
@@ -165,15 +200,23 @@ async def report(db, start: date | None, end: date | None, group: str, host: str
              CASE WHEN kind='click' THEN coalesce(action,'Other') END AS button
       FROM filtered
     )
+    , metrics AS (
     SELECT CASE WHEN grouping(bucket)=0 THEN 'series' WHEN grouping(dim)=0 THEN 'source'
                 WHEN grouping(button)=0 THEN 'action' ELSE 'total' END AS section,
            coalesce(to_char(bucket,'YYYY-MM-DD HH24'),dim,button,'Total') AS label, {METRICS}
     FROM grouped GROUP BY GROUPING SETS ((), (bucket), (dim), (button))
     HAVING grouping(button)=1 OR button IS NOT NULL
-    ORDER BY opened DESC, leads DESC, clicks DESC, label
+    )
+    SELECT metrics.*, CASE WHEN section='total' THEN (SELECT to_json(funnel) FROM funnel) END AS funnel,
+           CASE WHEN section='total' THEN (SELECT to_json(work) FROM work) END AS work,
+           CASE WHEN section='total' THEN (SELECT min(occurred_at) FROM crm_events
+                                           WHERE :seen_host='' OR host=:seen_host) END AS since
+    FROM metrics ORDER BY opened DESC, leads DESC, clicks DESC, label
     """
     )
-    rows = (await db.execute(text(query), params)).mappings().all()
+    rows = [dict(r) for r in (await db.execute(text(query), params)).mappings()]
+    extras = [(r.pop("funnel"), r.pop("work"), r.pop("since")) for r in rows]
+    funnel, work, since = next(extra for r, extra in zip(rows, extras) if r["section"] == "total")
     series = {r["label"]: Metric(**r) for r in rows if r["section"] == "series"}
     cursor = lo
     filled = []
@@ -183,53 +226,6 @@ async def report(db, start: date | None, end: date | None, group: str, host: str
             series.get(key) or Metric(label=key, **{k: 0 for k in Metric.model_fields if k != "label"})
         )
         cursor += timedelta(hours=1) if day else timedelta(days=1)
-    funnel = (await db.execute(text(FACTS + FUNNEL), params)).mappings().one()
-    work = (
-        (
-            await db.execute(
-                text("""
-      SELECT count(*) FILTER(WHERE w.owner IS NULL AND l.status IN ('new','interested')
-              AND l.created_at >= :start AND l.created_at < :end) unassigned,
-             count(*) FILTER(WHERE w.due_at >= :start AND w.due_at < :next
-                  AND (l.metadata ? 'consent' OR l.metadata ? 'consent_given')
-                  AND (NOT (l.metadata ? 'consent') OR l.metadata @> '{"consent": true}')
-                  AND (NOT (l.metadata ? 'consent_given') OR l.metadata @> '{"consent_given": true}')) due,
-             (SELECT count(*) FROM counsellor_followups f JOIN prospective_leads p ON p.id=f.lead_id
-              WHERE f.resolved_at IS NULL AND f.created_at >= :start AND f.created_at < :end
-              AND p.source='chat_inquiry' AND p.metadata->>'request_type'='callback' AND p.status <> 'do_not_contact' AND p.metadata @> '{"consent": true}'
-              AND p.metadata->>'cancelled_at' IS NULL) pending
-      FROM prospective_leads l LEFT JOIN crm_work w ON w.lead_id=l.id
-      WHERE l.status NOT IN ('lost','do_not_contact','enrolled') AND l.metadata->>'cancelled_at' IS NULL
-    """),
-                {"start": lo, "end": hi, "next": lo + timedelta(days=1)},
-            )
-        )
-        .mappings()
-        .one()
-    )
-    since = await db.scalar(
-        text("SELECT min(occurred_at) FROM crm_events WHERE :site='' OR host=:site"),
-        {"site": "Unknown" if host == crm_sources.UNSHARED else host},
-    )
-    work = dict(work)
-    work["repeats"] = await db.scalar(
-        text("""SELECT count(*) FROM crm_activity WHERE kind='Repeat'
-         AND created_at>=:start AND created_at<:end"""),
-        {"start": lo, "end": hi},
-    )
-    work["permitted"] = await db.scalar(
-        text(
-            """SELECT count(*) FROM prospective_leads
-        WHERE created_at>=:start AND created_at<:end AND (:host='' OR """
-            + crm_sources.LEAD_SITE
-            + """=:host)
-        AND status <> 'do_not_contact' AND NOT (metadata ? 'cancelled_at')
-        AND (metadata ? 'consent' OR metadata ? 'consent_given')
-        AND (NOT (metadata ? 'consent') OR metadata @> '{"consent": true}')
-        AND (NOT (metadata ? 'consent_given') OR metadata @> '{"consent_given": true}')"""
-        ),
-        params,
-    )
     return Report(
         start=lo,
         end=hi,
@@ -240,8 +236,8 @@ async def report(db, start: date | None, end: date | None, group: str, host: str
         series=filled,
         sources=[Metric(**r) for r in rows if r["section"] == "source"],
         actions=[Metric(**r) for r in rows if r["section"] == "action"],
-        funnel=dict(funnel),
-        work=dict(work),
+        funnel=funnel,
+        work=work,
     )
 
 

@@ -7,7 +7,10 @@ from httpx import ASGITransport, AsyncClient
 
 from app.config import settings
 from app.main import app
+from app.models.lead import ProspectiveLead
+from app.models.memory import UserMemory
 from app.schemas.lead import LeadCreate, LeadResponse, LeadStatsResponse, LeadStatusUpdate
+from app.services.lead_service import named_programs, resolve_clean_program
 
 
 @pytest_asyncio.fixture(loop_scope="function")
@@ -161,55 +164,107 @@ def test_resolve_clean_program():
     assert resolve_clean_program(None, conversation_text="fee for computer science") == "B.Tech CSE"
 
 
+@pytest.mark.parametrize("words", [
+    "I am from Mumbai", "my recent marks are 85", "I received a call yesterday", "classes start in December?",
+    "What is management quota?", "my father is in construction business", "I don't want CSE, tell me about the hostel",
+    "Is there a mechanic near the campus?", "We visited recently", "not interested in MBA",
+])
+def test_a_programme_is_never_read_out_of_other_words(words):
+    """Until Dec 2026 "Mumbai" became MBA and "recent" became B.Tech ECE on the lead the admissions team calls."""
+    assert named_programs(words) == []
+    assert resolve_clean_program(None, {"pending_question": words}) is None
+
+
+@pytest.mark.parametrize("words,named", [
+    ("What is the fee for MBA?", ["MBA"]),
+    ("I want to join engineering", ["B.Tech"]),
+    ("btech cse fee", ["B.Tech CSE"]),
+    ("I don't want MBA, I want BBA", ["BBA"]),
+    ("Is CSE better than ECE?", ["B.Tech CSE", "B.Tech ECE"]),
+    ("B.Tech fee?\nI like mechanical engineering", ["B.Tech Mechanical"]),
+    ("", []), (None, []),
+])
+def test_only_programmes_the_student_named(words, named):
+    assert named_programs(words) == named
+
+
+def test_a_comparison_is_not_a_choice():
+    assert resolve_clean_program(None, {"pending_question": "Is CSE better than ECE?"}) is None
+
+
 @pytest.mark.asyncio
-async def test_list_leads_auto_repair():
-    """Verify list_leads repairs raw slugs and unspecified values."""
+async def test_opening_the_lead_list_shows_the_programme_honestly_and_saves_nothing(lead_database):
+    """A chosen programme, the one on the student's own profile and one that was only asked about are told apart.
+    Opening the list used to write a guess into the lead."""
+    import csv
+    import io
+    import json
     import uuid
-    from unittest.mock import AsyncMock, MagicMock
-    from app.services.lead_service import list_leads
-    from app.models.lead import ProspectiveLead
 
-    lead1 = ProspectiveLead(
-        id=uuid.uuid4(),
-        name="Suresh",
-        phone="9876543210",
-        program_interest="Not specified",
-        metadata_={"pending_question": "What is the fee for MBA program?"},
-    )
-    lead2 = ProspectiveLead(
-        id=uuid.uuid4(),
-        name="Nikhil",
-        phone="9876543211",
-        program_interest="btech_cse",
-        metadata_={},
-    )
-    lead3 = ProspectiveLead(
-        id=uuid.uuid4(),
-        name="Chitikeshi",
-        phone="9876543212",
-        program_interest=None,
-        metadata_={},
-    )
+    from sqlalchemy import text
+    from app.config import settings
+    from app.db.session import async_session_factory, only_reading
+    from app.services import conversation_service, crm_exports, lead_service
 
-    mock_db = AsyncMock()
-    mock_count_res = MagicMock()
-    mock_count_res.scalar.return_value = 3
-    mock_items_res = MagicMock()
-    mock_items_res.scalars.return_value.all.return_value = [lead1, lead2, lead3]
-
-    websites = [(lead1.id, "www.sru.edu.in"), (lead2.id, "SRU Buddy page"), (lead3.id, "Before tracking started")]
-    mock_db.execute.side_effect = [mock_count_res, mock_items_res, websites]
-
-    total, leads = await list_leads(mock_db, page=1, page_size=10)
-    assert total == 3
-    assert [(x.id, x.website) for x in leads] == websites
-    assert len(leads) == 3
-    assert lead1.program_interest == "MBA"
-    assert lead2.program_interest == "B.Tech CSE"
-    assert lead3.program_interest is None       # never guessed (Dec 2026)
-    mock_db.commit.assert_awaited_once()
-
-
+    mark = f"Test {uuid.uuid4().hex[:8]}".translate(str.maketrans("0123456789", "ghijklmnop"))
+    cases = {  # what the lead holds, the profile, what the student wrote -> what staff see
+        "chosen": ("btech_cse", None, "hello", ("B.Tech CSE", False)),
+        "profile": (None, "mba", "what is the hostel like", ("MBA", False)),
+        "asked": (None, None, "Is CSE better than ECE?", ("B.Tech CSE, B.Tech ECE", True)),
+        "nothing": (None, None, "I am from Mumbai, my recent marks are 85", (None, False)),
+        "general": ("General enquiry", None, "is there a gym", ("General enquiry", False)),
+        "calculated": (None, None, "hello", ("B.Tech CSE", True)),
+    }
+    ids, chats, sessions = {}, [], []
+    try:
+        async with async_session_factory() as db:
+            for name, (saved, profile, words, _) in cases.items():
+                session = uuid.uuid4().hex
+                chat = (await conversation_service.get_or_create_conversation(db, session)).id
+                await conversation_service.add_message(db, chat, "user", words)
+                if profile:
+                    db.add(UserMemory(session_id=session, memory_key="agent.program_interest",
+                                      memory_value=json.dumps(profile)))
+                lead = ProspectiveLead(name=mark, phone="90" + str(uuid.uuid4().int)[:8], program_interest=saved,
+                                       source="chat_inquiry", status="new", conversation_id=chat,
+                                       score="Direct Inquiry" if name == "nothing" else "85%",
+                                       exam_type="State Board",
+                                       metadata_={"calculated_program": "btech_cse"} if name == "calculated" else {})
+                db.add(lead)
+                await db.flush()
+                ids[name] = lead.id
+                chats.append(chat)
+                sessions.append(session)
+            await db.commit()
+        async with async_session_factory() as db:
+            await only_reading(db)
+            total, leads = await lead_service.list_leads(db, search=mark)
+            assert total == len(cases)
+            shown = {x.id: (x.program_interest, x.program_asked) for x in leads}
+            assert {n: shown[ids[n]] for n in cases} == {n: c[3] for n, c in cases.items()}
+            marks = {x.id: (x.score, x.exam_type) for x in leads}
+            assert marks[ids["nothing"]] == (None, None)            # the calculator's old words for "no marks"
+            assert marks[ids["chosen"]] == ("85%", "State Board")
+            assert not db.dirty
+            found = {p: {x.id for x in (await lead_service.list_leads(db, search=mark, program=p))[1]} for p in ("CSE", "MBA")}
+            assert found == {"CSE": {ids["chosen"]}, "MBA": {ids["profile"]}}
+            assert await lead_service.list_leads(db, page=9, search=mark) == (len(cases), [])
+        async with async_session_factory() as db:
+            rows = list(csv.DictReader(io.StringIO("".join([part async for part in (await crm_exports.leads(
+                db, settings.ADMIN_API_KEY, True, search=mark)).body_iterator]))))
+            assert sorted((r["Program Interest"], r["Programme Asked About"]) for r in rows) == sorted(
+                ("", c[3][0]) if c[3][1] else (c[3][0] or "", "") for c in cases.values())
+        async with async_session_factory() as db:
+            kept = dict((await db.execute(text("SELECT id, program_interest FROM prospective_leads WHERE name=:n"),
+                                          {"n": mark})).all())
+        assert kept == {ids[n]: c[0] for n, c in cases.items()}
+    finally:
+        async with async_session_factory() as db:
+            await db.execute(text("DELETE FROM prospective_leads WHERE name=:n"), {"n": mark})
+            await db.execute(text("DELETE FROM user_memories WHERE session_id=ANY(:s)"), {"s": sessions})
+            await db.execute(text("DELETE FROM messages WHERE conversation_id=ANY(:c)"), {"c": chats})
+            await db.execute(text("DELETE FROM conversations WHERE id=ANY(:c)"), {"c": chats})
+            await db.commit()
 
 
 @pytest.mark.asyncio

@@ -1,11 +1,12 @@
 """Lead service — business logic for prospective student leads, inquiries, and conversion tracking."""
 
+import json
 import logging
 import re
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
-from sqlalchemy import func, literal_column, select, text
+from sqlalchemy import case, func, literal_column, select, text
 from fastapi import HTTPException
 from app.services import crm_work
 from app.services.crm_reports import IST
@@ -48,7 +49,35 @@ PROGRAM_SLUG_MAP = {
     "msc": "M.Sc",
 }
 
+GENERAL_ENQUIRY = "General enquiry"
 UNSPECIFIED_VALUES = {"not specified", "unknown", "none", "null", "undefined", ""}
+
+_CLAUSES = re.compile(r"[!?;,\n]|\.\s|\b(?:but|or|vs|versus|than)\b", re.I)
+_REFUSED = re.compile(r"\b(?:not|no|never|except|without|don'?t|didn'?t|isn'?t|other than|instead of|vaddu|nahi|nahin)\b", re.I)
+_ANY_BTECH = re.compile(r"\bb\.?\s?tech\b|\b(?:join|study|do|take|pursue|choose|want)\b[^.?!]{0,20}\bengineering\b", re.I)
+
+
+def named_programs(text: str | None) -> list[str]:
+    """The programmes a student's own words name, in the order they were named. Whole words only, and never one that
+    the student turned down ("I don't want CSE").
+
+    Dec 2026: this used to look for letters anywhere in the text, so "I am from Mumbai" became MBA and "my recent
+    marks" became B.Tech ECE, and staff saw a course the student never mentioned (docs/120)."""
+    from app.sru_agent import fees
+
+    found: list[str] = []
+    for clause in _CLAUSES.split((text or "").replace("’", "'")):
+        if not clause.strip() or _REFUSED.search(clause):
+            continue
+        key = fees.find_program(clause)
+        label = PROGRAM_SLUG_MAP.get(key) or (fees.short_name(key) if key else None)
+        if not label and _ANY_BTECH.search(clause):
+            label = "B.Tech"                # a B.Tech without a branch: not CSE unless the student said so
+        if label and label not in found:
+            found.append(label)
+    if len(found) > 1 and "B.Tech" in found and any(x.startswith("B.Tech ") for x in found):
+        found.remove("B.Tech")
+    return found
 
 
 def resolve_clean_program(
@@ -93,64 +122,11 @@ def resolve_clean_program(
 
     # A hostel or other follow-up is not evidence of interest in the default course.
     if metadata and metadata.get("update_questions") and not conversation_text:
-        return "General enquiry"
+        return GENERAL_ENQUIRY
 
-    # 4. Analyze conversation text or inquiry query
-    text = (conversation_text or "").lower()
-    if text:
-        try:
-            from app.sru_agent import fees
-            prog_key = fees.find_program(text)
-            if prog_key and prog_key in PROGRAM_SLUG_MAP:
-                return PROGRAM_SLUG_MAP[prog_key]
-        except Exception:
-            pass
-
-        if "ai & robotics" in text or "ai and robotics" in text or "artificial intelligence and robotics" in text:
-            return "B.Tech AI & Robotics"
-        if "agri" in text or "agriculture" in text or "farming" in text:
-            return "B.Sc Agriculture"
-        if "ece" in text or "electronics" in text or "vlsi" in text:
-            return "B.Tech ECE"
-        if "eee" in text or "electrical" in text:
-            return "B.Tech EEE"
-        if "mech" in text or "mechanical" in text:
-            return "B.Tech Mechanical"
-        if "civil" in text or "construction" in text:
-            return "B.Tech Civil"
-        if "biotech" in text or "biotechnology" in text:
-            return "B.Tech Biotechnology"
-        if "food tech" in text or "food technology" in text:
-            return "B.Tech Food Technology"
-        if "mba" in text or "business administration" in text or "management" in text:
-            return "MBA"
-        if "bba" in text:
-            return "BBA"
-        if "bca" in text:
-            return "BCA"
-        if "mca" in text:
-            return "MCA"
-        if "mtech" in text or "m.tech" in text:
-            return "M.Tech"
-        if "msc" in text or "m.sc" in text:
-            return "M.Sc"
-        if "design" in text or "bdes" in text:
-            return "B.Des (Design)"
-        if "bcom" in text or "commerce" in text:
-            return "B.Com"
-        if (
-            "cse" in text
-            or "computer" in text
-            or "software" in text
-            or "data science" in text
-            or "aiml" in text
-            or "cyber" in text
-        ):
-            return "B.Tech CSE"
-        if "engineering" in text or "btech" in text or "b.tech" in text:
-            return "B.Tech"     # a B.Tech without a branch: not CSE unless the student said so
-
-    return None
+    # 4. The student's own words, only when they name exactly one programme. Two programmes are a comparison.
+    named = named_programs(conversation_text)
+    return named[0] if len(named) == 1 else None
 
 
 # Written by the server on a merged repeat request; a request can never set these itself.
@@ -413,6 +389,54 @@ async def create_lead(db: AsyncSession, data: LeadCreate) -> ProspectiveLead:
     return lead
 
 
+def _from_calculator():
+    """The leads staff see as "Fee calculator" or "Calculator callback" (frontend: admin/leadSource.ts requestLabel)."""
+    return (ProspectiveLead.source.in_(["calculator", "scholarship_calculator", "scholarship_calculator_callback"])
+            | (func.coalesce(ProspectiveLead.metadata_["contact_form"].astext, "") == "fee_calculator"))
+
+
+# The programme on the profile of the student who wrote in the lead's own chat (a json text such as "btech_cse").
+_PROFILE_PROGRAM = """(SELECT saved.memory_value FROM conversations own
+  JOIN user_memories saved ON saved.session_id=own.session_id AND saved.memory_key='agent.program_interest'
+  WHERE own.id=prospective_leads.conversation_id LIMIT 1)"""
+# What the student wrote in that chat, for a lead without a programme.
+_STUDENT_WORDS = """(SELECT string_agg(left(said.content,300), chr(10) ORDER BY said.created_at) FROM messages said
+  WHERE said.conversation_id=prospective_leads.conversation_id AND said.role='user'
+    AND said.metadata->>'superseded' IS DISTINCT FROM 'true')"""
+
+
+def program_columns():
+    """The two columns shown_program needs beside a lead."""
+    without = func.coalesce(ProspectiveLead.program_interest, "").in_(["", GENERAL_ENQUIRY])
+    return literal_column(_PROFILE_PROGRAM), case((without, literal_column(_STUDENT_WORDS)), else_=None)
+
+
+def shown_program(lead: ProspectiveLead, profile: str | None, words: str | None) -> tuple[str | None, bool]:
+    """(programme to show, True when it was only asked about). Nothing is guessed and nothing is saved here."""
+    from app.sru_agent import fees
+
+    saved = resolve_clean_program(lead.program_interest, lead.metadata_ if isinstance(lead.metadata_, dict) else None)
+    if saved and saved != GENERAL_ENQUIRY:
+        return saved, False
+    try:
+        key = str(json.loads(profile)).strip().lower() if profile else ""
+    except ValueError:
+        key = ""
+    chosen = PROGRAM_SLUG_MAP.get(key) or PROGRAM_SLUG_MAP.get(fees.find_program(key) if key else None)
+    if chosen:
+        return chosen, False
+    named = named_programs(words)
+    if not named and isinstance(lead.metadata_, dict):      # the fee calculator's own first choice, with the student's marks
+        named = [p for p in [resolve_clean_program(str(lead.metadata_.get("calculated_program") or ""))] if p]
+    return (", ".join(named[:3]), True) if named else (saved, False)
+
+
+def given_score(lead: ProspectiveLead) -> tuple[str | None, str | None]:
+    """The marks and exam the student entered. Until 24 Dec 2026 the calculator wrote "Direct Inquiry" for "no marks"
+    and named the exam that happened to be selected."""
+    return (None, None) if lead.score == "Direct Inquiry" else (lead.score, lead.exam_type)
+
+
 def lead_query(
     db: AsyncSession,
     page: int = 1,
@@ -493,11 +517,20 @@ def lead_query(
         )
 
     if program and program != "all":
-        stmt = stmt.where(ProspectiveLead.program_interest.ilike(f"%{program.strip()}%"))
+        # Older leads hold the short code ("btech_cse"), and a lead without a programme shows the one on the profile.
+        term = program.strip().lower()
+        keys = [k for k, label in PROGRAM_SLUG_MAP.items() if term in label.lower()]
+        stmt = stmt.where(ProspectiveLead.program_interest.ilike(f"%{program.strip()}%")
+                          | ProspectiveLead.program_interest.in_(keys)
+                          | (func.coalesce(ProspectiveLead.program_interest, "").in_(["", GENERAL_ENQUIRY])
+                             & text(f"{_PROFILE_PROGRAM} = ANY(:programs)").bindparams(
+                                 programs=[f'"{k}"' for k in keys])))
 
     if source and source != "all":
         if source in ("calculator", "scholarship_calculator"):
-            stmt = stmt.where(ProspectiveLead.source.in_(["calculator", "scholarship_calculator"]))
+            stmt = stmt.where(_from_calculator())
+        elif source == "chat_inquiry":
+            stmt = stmt.where(ProspectiveLead.source == source, ~_from_calculator())
         else:
             stmt = stmt.where(ProspectiveLead.source == source)
 
@@ -509,105 +542,43 @@ def lead_query(
 
 
 async def list_leads(db, page=1, page_size=50, **filters):
-    stmt = lead_query(db,**filters)
-    # Count total
-    count_stmt = select(func.count()).select_from(stmt.subquery())
-    total_result = await db.execute(count_stmt)
-    total = total_result.scalar() or 0
+    """One page of leads, newest first, with the total: one trip to the database.
 
-    # Paginate and order by newest first
-    offset = (page - 1) * page_size
-    stmt = stmt.order_by(ProspectiveLead.created_at.desc(),ProspectiveLead.id).offset(offset).limit(page_size)
-
-    result = await db.execute(stmt)
-    leads = list(result.scalars().all())
-
-    # Use only linked conversations for programme repair. Phone fragments are not proof of identity.
-    modified_leads = False
-    for lead in leads:
-        raw_pi = (lead.program_interest or "").strip()
-        is_unresolved = (
-            not raw_pi
-            or raw_pi.lower() in UNSPECIFIED_VALUES
-            or raw_pi.lower() in PROGRAM_SLUG_MAP
-            or raw_pi.startswith("btech_")
-            or "_" in raw_pi
-            or (raw_pi.startswith("B.Tech") and " (" in raw_pi)
-        )
-
-        if is_unresolved:
-            conv_text = ""
-            if lead.conversation_id:
-                try:
-                    from app.models.message import Message
-                    msg_q = (
-                        select(Message.content)
-                        .where(Message.conversation_id == lead.conversation_id)
-                        .where(Message.role == "user")
-                        .order_by(Message.created_at.asc())
-                        .limit(5)
-                    )
-                    msgs = (await db.execute(msg_q)).scalars().all()
-                    conv_text = " ".join(m for m in msgs if m)
-                except Exception:
-                    conv_text = ""
-
-            resolved = resolve_clean_program(
-                raw_program=raw_pi,
-                metadata=lead.metadata_ if isinstance(lead.metadata_, dict) else None,
-                conversation_text=conv_text,
-            )
-            if resolved and resolved != lead.program_interest:
-                lead.program_interest = resolved
-                modified_leads = True
-
-    if modified_leads:
-        try:
-            await db.commit()
-        except Exception as e:
-            logger.warning("Could not persist auto-resolved lead fields: %s", e)
-            await db.rollback()
-
-    sites = await db.execute(select(ProspectiveLead.id, literal_column(LEAD_SITE))
-                             .where(ProspectiveLead.id.in_([lead.id for lead in leads])))
-    website = {row[0]: row[1] for row in sites}
-    for lead in leads:
-        lead.website = website.get(lead.id)      # shown with the lead; the same rule as the website filter
-
+    Every lead gets the website it came from and the programme to show. Until Dec 2026 opening the list also wrote a
+    guessed programme into the lead. It now only reads."""
+    stmt = lead_query(db, **filters)
+    newest = ProspectiveLead.created_at.desc(), ProspectiveLead.id
+    # The page is cut first, so the website and the programme are looked up for its leads only.
+    cut = (stmt.with_only_columns(ProspectiveLead.id, func.count().over().label("total")).order_by(*newest)
+           .offset((page - 1) * page_size).limit(page_size)).cte("cut").prefix_with("MATERIALIZED")
+    rows = (await db.execute(
+        select(ProspectiveLead, cut.c.total, literal_column(LEAD_SITE), *program_columns())
+        .join(cut, cut.c.id == ProspectiveLead.id).order_by(*newest))).all()
+    if rows:
+        total = rows[0][1]
+    else:                                        # a page after the last one still knows how many there are
+        total = (await db.scalar(select(func.count()).select_from(stmt.subquery()))) or 0 if page > 1 else 0
+    leads = []
+    for lead, _total, website, profile, words in rows:
+        db.expunge(lead)                         # what follows is for the screen only and can never be saved
+        lead.program_interest, lead.program_asked = shown_program(lead, profile, words)
+        lead.score, lead.exam_type = given_score(lead)
+        lead.website = website                   # the same rule as the website filter
+        leads.append(lead)
     return total, leads
 
 
 async def get_lead_stats(db: AsyncSession) -> dict:
     """Aggregate KPI statistics on prospective student inquiries."""
-    # Total
-    total_q = select(func.count(ProspectiveLead.id))
-    total = (await db.execute(total_q)).scalar() or 0
-
-    # By source
-    chat_q = select(func.count(ProspectiveLead.id)).where(ProspectiveLead.source == "chat_inquiry")
-    chat_leads = (await db.execute(chat_q)).scalar() or 0
-
-    calc_q = select(func.count(ProspectiveLead.id)).where(
-        ProspectiveLead.source.in_(["calculator", "scholarship_calculator"])
-    )
-    calculator_leads = (await db.execute(calc_q)).scalar() or 0
-
-    # Today's leads
-    today_start = datetime.now(IST).replace(hour=0, minute=0, second=0, microsecond=0)
-    today_q = select(func.count(ProspectiveLead.id)).where(ProspectiveLead.created_at >= today_start)
-    today_leads = (await db.execute(today_q)).scalar() or 0
-
-    # Enrolled conversions
-    enrolled_q = select(func.count(ProspectiveLead.id)).where(ProspectiveLead.status == "enrolled")
-    enrolled_leads = (await db.execute(enrolled_q)).scalar() or 0
-
-    return {
-        "total_leads": total,
-        "chat_leads": chat_leads,
-        "calculator_leads": calculator_leads,
-        "today_leads": today_leads,
-        "enrolled_leads": enrolled_leads,
-    }
+    today = datetime.now(IST).replace(hour=0, minute=0, second=0, microsecond=0)
+    row = (await db.execute(select(
+        func.count().label("total_leads"),
+        func.count().filter(ProspectiveLead.source == "chat_inquiry", ~_from_calculator()).label("chat_leads"),
+        func.count().filter(_from_calculator()).label("calculator_leads"),
+        func.count().filter(ProspectiveLead.created_at >= today).label("today_leads"),
+        func.count().filter(ProspectiveLead.status == "enrolled").label("enrolled_leads"),
+    ).select_from(ProspectiveLead))).mappings().one()
+    return dict(row)
 
 
 DO_NOT_CONTACT = "do_not_contact"

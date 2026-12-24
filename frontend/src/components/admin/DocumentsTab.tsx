@@ -1,6 +1,8 @@
 import type { FormEvent } from "react";
 import type { DocumentItem } from "../../services/api";
 import { sentence } from "../../services/crm";
+import { LoadError, RefreshButton, Skeleton } from "./Refresh";
+import { changedRows, foundText, type Fresh } from "./useFresh";
 import { formatAdminDate } from "./adminFormat";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -13,7 +15,7 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 interface DocumentsTabProps {
-  documents: DocumentItem[];
+  view: Fresh<{ documents: DocumentItem[] }>;
   uploadSuccess: string | null;
   uploadTitle: string;
   setUploadTitle: (v: string) => void;
@@ -28,7 +30,7 @@ interface DocumentsTabProps {
 }
 
 export function DocumentsTab({
-  documents,
+  view,
   uploadSuccess,
   uploadTitle,
   setUploadTitle,
@@ -41,6 +43,8 @@ export function DocumentsTab({
   onUpload,
   onDeactivate,
 }: DocumentsTabProps) {
+  const documents = view.data?.documents || [];
+  const fresh = changedRows(view.data?.documents, view.before?.documents);
   return (
     <div className="tab-pane-container">
       <div className="admin-card-panel">
@@ -115,17 +119,23 @@ export function DocumentsTab({
         </form>
       </div>
 
+      <LoadError view={view} />
       <div className="admin-table-card">
         <div className="card-headline-row">
           <h3 className="card-headline">Documents</h3>
-          <span className="card-headline-meta">{documents.length} {documents.length === 1 ? "document" : "documents"}</span>
+          {view.data && (
+            <span className="card-headline-meta">{documents.length} {documents.length === 1 ? "document" : "documents"}</span>
+          )}
+          <RefreshButton view={view} found={foundText(fresh.size)} />
         </div>
-        {documents.length === 0 ? (
+        {!view.data ? (
+          view.waiting && <Skeleton label="Loading documents…" />
+        ) : documents.length === 0 ? (
           <div className="admin-empty-state">
             <p>No documents yet. Uploaded documents appear here once they are indexed.</p>
           </div>
         ) : (
-          <div className="admin-table-wrapper">
+          <div className="admin-table-wrapper crm-renew" data-phase={view.phase || undefined}>
             <table className="admin-clean-table">
               <thead>
                 <tr>
@@ -139,7 +149,7 @@ export function DocumentsTab({
               </thead>
               <tbody>
                 {documents.map((doc) => (
-                  <tr key={doc.id}>
+                  <tr key={doc.id} className={view.phase === "done" && fresh.has(doc.id) ? "crm-new" : undefined}>
                     <td data-label="Title" className="doc-title-cell">{doc.title}</td>
                     <td data-label="Type">{sentence(doc.document_type)}</td>
                     <td data-label="Department">{doc.department || "—"}</td>

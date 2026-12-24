@@ -1,0 +1,218 @@
+/* The refresh button, the look of data that is being renewed, and the first-load skeleton (docs/122). */
+.crm-unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.crm-refresh {
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.crm-refresh > small {
+  color: var(--crm-sub, var(--text-muted));
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+}
+/* In a card's title row: the title and its count together, the button at the end, a second line when it is narrow. */
+.card-headline-row:has(> .crm-refresh) {
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+}
+.card-headline-row > .crm-refresh {
+  margin-left: auto;
+}
+.sidebar-head:has(> .crm-refresh) {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.sidebar-head > span:first-child {
+  white-space: nowrap;
+}
+.sidebar-head > .crm-refresh {
+  flex: 1 1 auto;
+  justify-content: space-between;
+}
+.crm-refresh > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  white-space: nowrap;
+  transition: color 0.2s, border-color 0.2s, background-color 0.2s;
+}
+.crm-refresh svg {
+  flex: none;
+}
+.crm-refresh > button:active svg {
+  transform: rotate(60deg);
+}
+.crm-refresh[data-phase="busy"] > button {
+  color: var(--primary);
+  border-color: var(--sru-sky);
+  cursor: progress;
+}
+.crm-refresh[data-phase="busy"] svg {
+  animation: crm-turn 0.75s linear infinite;
+}
+.crm-refresh[data-phase="done"] > button {
+  color: var(--crm-green);
+  border-color: currentColor;
+}
+.crm-refresh[data-phase="done"] > button {
+  animation: crm-pop 0.36s ease-out;
+}
+.crm-refresh[data-phase="done"] > small {
+  color: var(--crm-green);
+  font-weight: 650;
+}
+.crm-refresh[data-phase="failed"] > small {
+  color: #b42318;
+}
+.crm-tick {
+  stroke-dasharray: 1;
+  animation: crm-draw 0.34s ease-out both;
+}
+
+/* The content itself: a thin moving line while it is renewed, then it settles in. */
+.crm-renew {
+  position: relative;
+}
+.crm-renew::before {
+  content: "";
+  position: absolute;
+  z-index: 3;
+  top: -2px;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  border-radius: 3px;
+  opacity: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent 0 30%, var(--sru-sky) 50%, transparent 70% 100%) 100% 0 / 250% 100%;
+}
+.crm-renew[data-phase="busy"]::before,
+.crm-renew[data-old]::before {
+  opacity: 1;
+  animation: crm-slide 1.1s linear infinite;
+}
+.crm-renew[data-old] > * {
+  opacity: 0.5;
+  transition: opacity 0.15s 0.12s;
+}
+.crm-renew[data-phase="done"] > * {
+  animation: crm-settle 0.45s ease-out;
+}
+/* A row that is new or changed since the last look. */
+.crm-new,
+tr.crm-new > td {
+  animation: crm-glow 2.4s ease-out;
+}
+/* On a phone each row is a card (AdminMobile.css): the card lights up once, not its cells as well. */
+@media (max-width: 720px) {
+  .admin-clean-table tr.crm-new > td {
+    animation: none;
+  }
+}
+
+.crm-skeleton {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+}
+.crm-skeleton i {
+  display: block;
+  height: 14px;
+  border-radius: 7px;
+  background: linear-gradient(90deg, var(--surface-2) 25%, var(--border) 45%, var(--surface-2) 65%) 100% 0 / 300% 100%;
+  animation: crm-slide 1.4s linear infinite;
+}
+.crm-skeleton-row {
+  display: grid;
+  grid-template-columns: 1.4fr 2.4fr 1fr;
+  gap: 18px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.crm-skeleton-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+}
+.crm-skeleton-tiles i {
+  height: 92px;
+  border-radius: 14px;
+}
+
+@keyframes crm-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes crm-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes crm-pop {
+  40% {
+    transform: scale(1.06);
+  }
+}
+@keyframes crm-slide {
+  to {
+    background-position: 0 0;
+  }
+}
+@keyframes crm-settle {
+  from {
+    opacity: 0.35;
+    transform: translateY(5px);
+  }
+}
+@keyframes crm-glow {
+  0%,
+  45% {
+    background-color: color-mix(in srgb, var(--sru-sky) 11%, transparent);
+  }
+}
+/* On a phone the buttons keep their place and the words go on their own line below. */
+@media (max-width: 640px) {
+  .toolbar-actions {
+    flex: 1 0 100%;                 /* a line of its own from the start: the buttons do not jump when the words arrive */
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .toolbar-actions > .crm-refresh {
+    display: contents;
+  }
+  .toolbar-actions > .crm-refresh > small {
+    flex: 1 0 100%;
+    order: 3;
+    text-align: right;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .crm-refresh svg,
+  .crm-refresh button,
+  .crm-tick,
+  .crm-renew::before,
+  .crm-renew > *,
+  .crm-new,
+  tr.crm-new > td,
+  .crm-skeleton i {
+    animation: none !important;
+  }
+}
