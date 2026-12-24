@@ -52,6 +52,24 @@ def test_a_known_course_is_not_asked_again():
     assert "**B.Tech CSE**" in shown.text and "Which course" not in shown.text and shown.agreed == "B.Tech CSE eligibility"
 
 
+@one_loop
+async def test_the_course_after_admissions_goes_on_with_what_was_offered(public_chat):  # noqa: F811
+    chat = Chat()
+    await chat.send("Are admissions open?")
+    shown = await chat.send("B.Tech CSE")
+    assert shown.text == "**B.Tech CSE** it is! Shall we check eligibility first, or look at the scholarships or the fees?"
+    assert shown.chips == ["Eligibility", "Scholarships", "Fees"]
+    assert "**B.Tech CSE** eligibility" in (await chat.send("yes")).text
+
+
+@one_loop
+async def test_one_question_ends_the_telugu_answer(public_chat):  # noqa: F811
+    chat = Chat()
+    shown = await chat.send("admissions eppudu start avutayi")
+    assert shown.text.count("?") == 1 and shown.text.endswith("fees vishayamlo nenu help chestanu.")
+    assert "Mundu eligibility chuddama" in (await chat.send("CSE")).text
+
+
 def test_another_year_says_what_is_open_now():
     text = focused_answers.read("Is the 2028 intake open?", [], source="typed").text
     assert text.startswith("Admissions are currently open for the **2027–28** academic year.") and "2028" in text
@@ -141,6 +159,10 @@ async def test_the_ways_to_pay_less_then_the_course(public_chat):  # noqa: F811
 
 @one_loop
 async def test_the_course_and_then_the_marks_are_used(public_chat):  # noqa: F811
+    chat = Chat()
+    first = await chat.send("My family cannot afford the fees")
+    course = await chat.send("ECE")                                 # the three options stand just above
+    assert "What marks or entrance rank do you have?" in course.text and "**Scholarships**" in first.text and "Scholarships" not in course.text
     chat = Chat()
     shown = await chat.send("I like CSE but we cannot afford it")
     assert "Which course" not in shown.text and "What marks or entrance rank do you have?" in shown.text and "**B.Tech CSE**" in shown.text

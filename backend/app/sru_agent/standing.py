@@ -183,6 +183,17 @@ def _bus(message: str, history: list) -> Reply | None:
     return Reply(line, sources, native)
 
 
+def just_asked(key: str, history: list, book: str = BOOK) -> bool:
+    """Whether Buddy's last answer ended with this question, in any language."""
+    last = next((h.get("text") or "" for h in reversed(history or []) if h.get("role") in ("model", "assistant")), "")
+    return last.strip().rsplit("\n", 1)[-1].strip() in wording.book(book)["lines"][key].values()
+
+
+def course_chosen(course: str) -> tuple[str, bool]:
+    """The answer to "Which course are you interested in?"."""
+    return _say("course_chosen", course=course)
+
+
 def asked_for_town(last_reply: str) -> bool:
     """Whether Buddy's last words were "Which location would you be travelling from?"."""
     end = (last_reply or "").strip().rsplit("\n", 1)[-1].strip()

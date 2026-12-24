@@ -45,10 +45,14 @@ def _fits(key: str, message: str, asked: list[str], used: list[str]) -> bool:
         entry.get("unless") and re.search(entry["unless"], message, re.I))
 
 
+_ASKS = re.compile(r"[?？](?=[\s*_)]|$)")               # "Which course ...? I can help you with ..." asks already
+
+
 def choose(message: str, answer: str, state: dict) -> str | None:
     """The key of the question that fits under this answer, or None."""
     text = (answer or "").strip()
-    if not text or _OFFERS.search(text.split("\n")[-1]) or text.rstrip(" *_)").endswith(("?", "？")) or _quiet().search(message):
+    last = text.split("\n")[-1]
+    if not text or _OFFERS.search(last) or _ASKS.search(last) or _quiet().search(message):
         return None
     asked, used = list(state.get("next_asked") or []), list(state.get("next_used") or [])
     for when, keys in _subjects():

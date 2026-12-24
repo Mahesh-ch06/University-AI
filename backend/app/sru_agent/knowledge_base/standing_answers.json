@@ -43,6 +43,13 @@
    "hi-Latn": "Aapko kis course mein interest hai? Eligibility, scholarships aur fees mein main aapki madad kar sakta hoon.",
    "hi": "आपको किस कोर्स में रुचि है? पात्रता, स्कॉलरशिप और फीस में मैं आपकी मदद कर सकता हूँ।"
   },
+  "course_chosen": {
+   "en": "**{course}** it is! Shall we check eligibility first, or look at the scholarships or the fees?",
+   "te-Latn": "**{course}**, baagundi! Mundu eligibility chuddama, leda scholarships, fees chuddama?",
+   "te": "**{course}**, బాగుంది! ముందు అర్హత చూద్దామా, లేదా స్కాలర్‌షిప్‌లు, ఫీజులు చూద్దామా?",
+   "hi-Latn": "**{course}**, badhiya! Pehle eligibility dekhein, ya scholarships aur fees?",
+   "hi": "**{course}**, बढ़िया! पहले पात्रता देखें, या स्कॉलरशिप और फीस?"
+  },
   "ask_eligibility": {
    "en": "Would you like to check your eligibility for it?",
    "te-Latn": "Daaniki mee eligibility check cheddama?",

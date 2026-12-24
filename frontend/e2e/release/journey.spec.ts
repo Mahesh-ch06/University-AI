@@ -566,7 +566,7 @@ test.describe("touchscreen fee estimates", () => {
       await expect(card).toContainText(/pending/i);
       await expect(card).toContainText(/Examination fee/i);
       await expect(card.locator(".fp-table tbody tr").filter({hasText:/Examination fee/i}).locator(".fp-note")).toHaveText(["Semester 1", "Semester 2"]);
-      await expect(card).toContainText(/route/i);
+      await expect(card).toContainText(/confirmed at the time of joining/i);
       await expect(page.getByText(/Outdated estimate/)).toHaveCount(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
         Array.from(document.querySelectorAll(".fp-card")).every(card => card.scrollWidth <= card.clientWidth + 1))).toBe(true);

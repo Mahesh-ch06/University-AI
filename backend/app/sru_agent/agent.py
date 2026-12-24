@@ -473,9 +473,10 @@ async def _support_options(message: str, session_id: str, conversation_id, profi
     # What the student already told us is used, never asked again.
     course, score = fees.short_name(program) if program else "", _score_on_file(profile) if program else ""
     ask = "support_ask_check" if score else "support_ask_marks" if course else "support_ask_course"
-    text, native = wording.line("cost_worry", options="\n".join(f"- {wording.line(kind)[0]}" for kind in kinds),
-                                next=wording.line(ask, course=course, score=score)[0])
-    text = companion.address(text, companion.first_name(profile, history))
+    text, native = wording.line(ask, course=course, score=score)
+    if not standing.just_asked("support_ask_course", history, book=wording.PHRASES):       # "ECE": the options stand just above
+        text, native = wording.line("cost_worry", options="\n".join(f"- {wording.line(kind)[0]}" for kind in kinds), next=text)
+        text = companion.address(text, companion.first_name(profile, history))
     await _yes_means(chips[0], chips, session_id, conversation_id)
     if program:
         await memory.update_conversation_state(session_id, conversation_id, active_program=program,
@@ -3753,12 +3754,16 @@ async def _run_turn(
                           or _answers_open_step(message, conv_state) not in (None, "program_aspect")
                           ) else open_question.exploring(message, conv_state)
         if course and not fees.unqualified_aiml(course):
-            menu = dialogue.explored(open_question.key_of(course), course, view.person if view else "self")
+            menu, native = dialogue.explored(open_question.key_of(course), course, view.person if view else "self"), False
+            if standing.just_asked("ask_course", history):         # "Which course ...? I can help you with eligibility, scholarships and fees."
+                text, native = standing.course_chosen(course)
+                menu.update(text=text, chips=["Eligibility", "Scholarships", "Fees"])
+            await _yes_means(menu["chips"][0], menu["chips"], session_id, conversation_id)
             await memory.update_conversation_state(session_id, conversation_id, dialogue=menu["state"], active_topic="programs",
                                                    active_program=menu["state"]["program"], placement_program=None,
                                                    active_level=fees.program_level(menu["state"]["program"]))
             async for ev in _say(menu["text"], message, session_id, conversation_id, plain=True, resume=False, profile=profile,
-                                 suggestions=menu["chips"], exact_chips=True, auto_videos=False):
+                                 suggestions=menu["chips"], exact_chips=True, auto_videos=False, localised=native):
                 yield ev
             return
         if (view and view.switched and not view.temporary and not about and act.step in (None, "phone") and not reply_context
