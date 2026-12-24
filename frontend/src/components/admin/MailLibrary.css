@@ -1,0 +1,153 @@
+.mail-studio,
+.mail-index,
+.mail-detail {
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+  align-content: start;
+}
+.mail-heading,
+.mail-compose {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+}
+.mail-heading h3 {
+  font-size: 20px;
+  line-height: 1.35;
+  margin-top: 3px;
+}
+.mail-studio summary {
+  cursor: pointer;
+  color: #204972;
+  font-weight: 650;
+  font-size: 13px;
+}
+.mail-help,
+.mail-vars {
+  padding: 12px 14px;
+  background: #eff5fc;
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+}
+.mail-help p,
+.mail-vars p {
+  margin-top: 9px;
+}
+.mail-vars div {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.mail-vars code {
+  font-size: 12px;
+  color: #123859;
+  border: 1px solid #ceddec;
+  border-radius: 5px;
+  background: white;
+  padding: 4px 7px;
+}
+.mail-grid {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(195px, 25%) minmax(0, 1fr);
+  gap: 22px;
+}
+.mail-index {
+  gap: 9px;
+}
+.mail-studio .mail-compact {
+  display: none;
+}
+.mail-list {
+  display: grid;
+  gap: 4px;
+  max-height: 650px;
+  overflow-y: auto;
+  padding: 3px;
+}
+.mail-list button {
+  justify-content: flex-start;
+  text-align: left;
+  gap: 9px;
+  min-height: 40px;
+  border-color: transparent;
+  padding: 8px;
+}
+.mail-list button span {
+  font:
+    12px ui-monospace,
+    monospace;
+  opacity: 0.75;
+}
+.mail-list button[aria-pressed="true"] {
+  background: #102f51;
+  border-color: #102f51;
+  box-shadow: inset 3px 0 #d9ae68;
+}
+.mail-studio .mail-caution {
+  background: #fff5df;
+  color: #76521e;
+  border-radius: 7px;
+  padding: 10px 12px;
+}
+.mail-compose {
+  justify-content: flex-start;
+}
+.mail-compose select {
+  flex: 1 1 200px;
+  font-size: 13px;
+}
+.mail-paper {
+  background: #edf0f3;
+  border: 1px solid #dee7ef;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.mail-paper iframe {
+  display: block;
+  width: 100%;
+  height: clamp(520px, 78vh, 920px);
+  border: 0;
+  margin: 0 auto;
+  background: white;
+}
+.staff-panel .mail-studio button:disabled {
+  cursor: not-allowed;
+}
+.staff-form textarea {
+  resize: vertical;
+  min-height: 120px;
+}
+.staff-recovery {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.staff-recovery .staff-link {
+  min-height: 38px;
+  padding: 0;
+}
+@media (max-width: 950px) {
+  .mail-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .mail-list {
+    display: none;
+  }
+  .mail-studio .mail-compact {
+    display: block;
+  }
+  .mail-heading .staff-actions {
+    gap: 5px;
+  }
+  .mail-studio button {
+    min-height: 42px;
+  }
+}

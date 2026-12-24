@@ -74,6 +74,7 @@ class Settings(BaseSettings):
     RESEND_FROM_EMAIL: str = ""
     RESEND_INVITE_TEMPLATE_ID: str = ""
     RESEND_RESET_TEMPLATE_ID: str = ""
+    RESEND_STAFF_TEMPLATE_ID: str = ""
     CRM_TRACKING: bool = True
     CRM_HOSTS: str = "srubuddy.in,www.srubuddy.in,srubuddy.onrender.com,sru.edu.in,*.sru.edu.in"
     CRM_STAFF: str = Field(default="", repr=False)

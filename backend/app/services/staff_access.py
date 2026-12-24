@@ -54,6 +54,7 @@ ALLOWED.update(
         "confirm": "super",
         "access_panel": "super",
         "manage_access": "super",
+        "mail_library": "super",
         "delete_conversation": "super",
     }
 )
@@ -261,7 +262,9 @@ async def issue(db, member, actor=None):
     )
     await event(db, kind + "_requested", actor, member.id)
     await db.commit()
-    result = await delivery.send(member.email, kind, token, attempt)
+    result = await delivery.send(
+        member.email, kind, token, attempt, name=member.display_name, role=member.role
+    )
     state = "accepted" if result else "failed"
     await db.execute(
         text(
@@ -321,7 +324,7 @@ async def lookup(db, token, ip, submit=False):
     return row
 
 
-async def activate(db, data, ip):
+async def activate(db, data, ip, tasks):
     member = await lookup(db, data.token, ip, True)
     encrypted = member.enrollment or member.mfa_encrypted
     if not await fresh(db, member.handle, encrypted, data.code):
@@ -341,3 +344,48 @@ async def activate(db, data, ip):
     )
     await event(db, "activated" if member.enrollment else "password_reset", member.id)
     await db.commit()
+    queue_notification(
+        tasks, "activated" if member.enrollment else "password", member.id, member.id
+    )
+
+
+def queue_notification(tasks, kind, uid, actor):
+    if settings.RESEND_STAFF_TEMPLATE_ID:
+        tasks.add_task(notify_after_commit, kind, uid, actor)
+
+
+async def notify_after_commit(kind, uid, actor):
+    """Deliver only after the staff change is durable. Never send pending users a sign-in notice."""
+    async with async_session_factory() as db:
+        member = (
+            await db.execute(
+                text(
+                    "SELECT * FROM crm_users WHERE id=:uid AND auth_id IS NOT NULL AND status=:state"
+                ),
+                {"uid": uid, "state": "suspended" if kind == "suspend" else "active"},
+            )
+        ).first()
+        if member:
+            await send_notice(db, member, kind, actor)
+
+
+async def send_notice(db, member, kind, actor, message=""):
+    # Never hold a role-change lock or database connection while waiting on the provider.
+    await event(db, f"mail_{kind}_requested", actor, member.id)
+    await db.commit()
+    test = kind == "test"
+    result = await delivery.send(
+        member.email,
+        "details" if test else kind,
+        None,
+        uuid4(),
+        name=member.display_name,
+        role=member.role,
+        message=message,
+        test=test,
+    )
+    state = "accepted" if result else "failed"
+    action = f"mail_{kind}_{state}" + (f" {result}" if result else "")
+    await event(db, action, actor, member.id)
+    await db.commit()
+    return state

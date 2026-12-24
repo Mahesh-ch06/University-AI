@@ -50,6 +50,9 @@ async def panel(db, who):
         "permissions": sorted(access.PERMISSIONS),
         "sender": settings.RESEND_FROM_EMAIL,
         "configured": delivery.email_ready(),
+        "staff_mail": bool(
+            settings.RESEND_STAFF_TEMPLATE_ID and delivery.email_ready()
+        ),
         "provider": delivery.provider_ready(),
         "cleanup": settings.CRM_CLEANUP,
     }
@@ -68,7 +71,7 @@ async def revoke(db, uid):
     await db.execute(text("DELETE FROM crm_sessions WHERE user_id=:id"), {"id": uid})
 
 
-async def manage(db, who, data, ip):
+async def manage(db, who, data, ip, tasks):
     await access.throttle(db, "staff_change", ip, str(who.uid), 15)
     await db.execute(text("SELECT pg_advisory_xact_lock(48530112)"))
     # Recheck after serializing promotions/suspensions.
@@ -83,7 +86,7 @@ async def manage(db, who, data, ip):
         await db.commit()
         raise HTTPException(403, "Wait for a fresh authenticator code and try again.")
     action = data.action
-    uid = data.user_id
+    uid = who.uid if action == "test" else data.user_id
     params = {
         "name": data.name.strip(),
         "team": data.team.strip(),
@@ -154,6 +157,29 @@ async def manage(db, who, data, ip):
     ).first()
     if not target:
         raise HTTPException(404, "Select a staff member.")
+    if action in ("details", "notice", "test"):
+        if target.status != "active":
+            raise HTTPException(409, "Select an active staff member.")
+        if not settings.RESEND_STAFF_TEMPLATE_ID or not delivery.email_ready():
+            raise HTTPException(
+                503, "Configure the published staff email template in Render."
+            )
+        if action == "notice" and (
+            not data.message.strip()
+            or re.search(
+                r"[<>@]|://|www[.]|\b[\w-]+[.][a-z]{2,}\b|\b[0-9]{6}\b",
+                data.message,
+                re.IGNORECASE,
+            )
+        ):
+            raise HTTPException(
+                422, "Use plain text without email addresses, links, codes or markup."
+            )
+        return {
+            "status": await access.send_notice(
+                db, target, action, who.uid, data.message.strip()
+            )
+        }
     if action in ("resend", "reset"):
         if target.status != ("pending" if action == "resend" else "active"):
             raise HTTPException(
@@ -179,6 +205,8 @@ async def manage(db, who, data, ip):
         )
         await access.event(db, "transferred_to " + recipient, who.uid, uid)
         await db.commit()
+        if result.rowcount:
+            access.queue_notification(tasks, "transfer", data.recipient_id, who.uid)
         return {"status": f"Transferred {result.rowcount} students"}
     if (target.primary_owner or uid == who.uid) and (
         action == "suspend" or (action == "edit" and params["role"] != target.role)
@@ -207,6 +235,8 @@ async def manage(db, who, data, ip):
         db, action + (" · " + params["role"] if action == "edit" else ""), who.uid, uid
     )
     await db.commit()
+    if target.auth_id:
+        access.queue_notification(tasks, action, uid, who.uid)
     return {"status": "saved"}
 
 

@@ -51,7 +51,7 @@
   font-weight: 600;
   min-width: 0;
 }
-.staff-form :is(input, select),
+.staff-form :is(input, select, textarea),
 .staff-panel :is(input, select, textarea) {
   font: inherit;
   font-weight: 400;
@@ -64,7 +64,7 @@
   border-radius: 8px;
   min-width: 0;
 }
-.staff-form :is(input, select):focus-visible,
+.staff-form :is(input, select, textarea):focus-visible,
 .staff-panel :is(input, select, textarea):focus-visible {
   outline: 2px solid #2d73ca;
   outline-offset: 2px;

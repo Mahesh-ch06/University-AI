@@ -31,18 +31,25 @@ async function auth<T>(action: string, data?: unknown): Promise<T> {
   });
   if (!result.ok) {
     const info = await result.json().catch(() => ({}));
-    throw new Error(typeof info.detail === "string" ? info.detail : "Check the fields and try again.");
+    throw new Error(
+      typeof info.detail === "string"
+        ? info.detail
+        : "Check the fields and try again.",
+    );
   }
   return result.status === 204 ? (undefined as T) : result.json();
 }
 
 export default function StaffLogin(props: Props) {
-  const [ticket, setTicket] = useState(
-    () => new URLSearchParams(location.hash.split("?")[1] || "").get("ticket") || "",
+  const [first, setFirst] = useState(false);
+  const [ticket, setTicket] = useState<string | null>(
+    () =>
+      new URLSearchParams(location.hash.split("?")[1] || "").get("ticket") ||
+      "",
   );
-  const [stage, setStage] = useState<"checking" | "legacy" | "login" | "request" | "activate" | "unavailable">(
-    "checking",
-  );
+  const [stage, setStage] = useState<
+    "checking" | "legacy" | "login" | "request" | "activate" | "unavailable"
+  >("checking");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [again, setAgain] = useState("");
@@ -52,8 +59,14 @@ export default function StaffLogin(props: Props) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   useEffect(() => {
+    if (ticket === null) return;
     let active = true;
-    if (ticket) history.replaceState(null, "", location.pathname + location.hash.split("?")[0]);
+    if (ticket)
+      history.replaceState(
+        null,
+        "",
+        location.pathname + location.hash.split("?")[0],
+      );
     if (window.top !== window.self) return;
     const start = async () => {
       try {
@@ -79,15 +92,17 @@ export default function StaffLogin(props: Props) {
       active = false;
     };
   }, [ticket]);
-  if (window.top !== window.self) return <main>Open the staff portal in its own tab to sign in.</main>;
+  if (window.top !== window.self)
+    return <main>Open the staff portal in its own tab to sign in.</main>;
   if (stage === "legacy") return <AdminLogin {...props} />;
   const request = stage === "request",
     setup = stage === "activate",
     checking = stage === "checking",
     unavailable = stage === "unavailable";
-  const switchMode = () => {
+  const switchMode = (setupRequest = false) => {
+    setFirst(setupRequest);
     setStage(request ? "login" : "request");
-    setTicket("");
+    setTicket(null);
     setLink(undefined);
     setError("");
     setNotice("");
@@ -114,14 +129,20 @@ export default function StaffLogin(props: Props) {
       } else if (setup) {
         if (password !== again) throw new Error("The passwords must match.");
         await auth("activate", { token: ticket, password, code });
-        setTicket("");
+        setTicket(null);
         setLink(undefined);
         setPassword("");
         setAgain("");
         setStage("login");
-        setNotice("Password saved. Wait for the next authenticator code, then sign in.");
+        setNotice(
+          "Password saved. Wait for the next authenticator code, then sign in.",
+        );
       } else {
-        const info = await auth<Session>("login", { email: email.trim(), password, code });
+        const info = await auth<Session>("login", {
+          email: email.trim(),
+          password,
+          code,
+        });
         props.onSuccess(info.token, {
           actor: info.actor,
           role: info.role,
@@ -150,7 +171,8 @@ export default function StaffLogin(props: Props) {
           <div className="staff-eyebrow">ADMISSIONS CRM</div>
           <h1 className="al-brand-title">Staff workspace</h1>
           <p className="al-brand-text">
-            Follow each student’s enquiry, coordinate callbacks and review today’s admissions activity.
+            Follow each student’s enquiry, coordinate callbacks and review
+            today’s admissions activity.
           </p>
         </div>
         <p className="al-brand-foot">SR University · Staff access only</p>
@@ -167,7 +189,9 @@ export default function StaffLogin(props: Props) {
               : unavailable
                 ? "Sign-in unavailable"
                 : request
-                  ? "Get a secure link"
+                  ? first
+                    ? "First sign-in"
+                    : "Forgot password?"
                   : setup
                     ? link?.secret
                       ? "Activate your account"
@@ -175,14 +199,20 @@ export default function StaffLogin(props: Props) {
                     : "Staff sign-in"}
           </h2>
           {request ? (
-            <p>Use your invited email for first-time access or password recovery.</p>
+            <p>
+              {first
+                ? "Enter your invited staff email to get a personal setup link. It expires in 24 hours."
+                : "Enter your staff email for a secure reset link. It expires in 15 minutes. Keep your authenticator app nearby."}
+            </p>
           ) : setup ? (
             <p>
-              Choose a password with at least 12 characters. If you already use Supabase Auth here, enter your
-              existing password for your first activation.
+              Choose a password with at least 12 characters. If you already use
+              Supabase Auth here, enter your existing password for your first
+              activation.
             </p>
           ) : (
-            !checking && !unavailable && <p>Use your staff email and authenticator app.</p>
+            !checking &&
+            !unavailable && <p>Use your staff email and authenticator app.</p>
           )}
           {!setup && !checking && !unavailable && (
             <label>
@@ -201,8 +231,8 @@ export default function StaffLogin(props: Props) {
             <div className="staff-inset">
               <b>Set up your authenticator</b>
               <p>
-                Add a time-based account in your authenticator app. Enter this private setup key and keep it
-                secure.
+                Add a time-based account in your authenticator app. Enter this
+                private setup key and keep it secure.
               </p>
               <code>{link.secret}</code>
             </div>
@@ -265,21 +295,45 @@ export default function StaffLogin(props: Props) {
                 : unavailable
                   ? "Try again"
                   : request
-                    ? "Email secure link"
+                    ? first
+                      ? "Email setup link"
+                      : "Email reset link"
                     : setup
                       ? "Save password"
                       : "Sign in"}
             </button>
           )}
-          {!checking && !unavailable && (
-            <button type="button" className="staff-link" onClick={switchMode} disabled={busy}>
-              {request
-                ? "Back to sign in"
-                : setup
-                  ? "Request another link"
-                  : "First sign-in or forgot password?"}
-            </button>
-          )}
+          {!checking &&
+            !unavailable &&
+            (request || setup ? (
+              <button
+                type="button"
+                className="staff-link"
+                onClick={() => switchMode(!!link?.secret)}
+                disabled={busy}
+              >
+                {request ? "Back to sign in" : "Request another link"}
+              </button>
+            ) : (
+              <div className="staff-recovery">
+                <button
+                  type="button"
+                  className="staff-link"
+                  onClick={() => switchMode(true)}
+                  disabled={busy}
+                >
+                  First sign-in
+                </button>
+                <button
+                  type="button"
+                  className="staff-link"
+                  onClick={() => switchMode()}
+                  disabled={busy}
+                >
+                  Forgot password?
+                </button>
+              </div>
+            ))}
         </form>
       </main>
     </div>

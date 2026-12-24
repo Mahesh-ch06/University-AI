@@ -36,6 +36,7 @@ def config(monkeypatch):
         "RESEND_FROM_EMAIL": "accounts@example.org",
         "RESEND_INVITE_TEMPLATE_ID": "invite",
         "RESEND_RESET_TEMPLATE_ID": "reset",
+        "RESEND_STAFF_TEMPLATE_ID": "",
     }.items():
         monkeypatch.setattr(settings, k, v)
     monkeypatch.setattr(delivery.resend, "api_key", None)
@@ -139,10 +140,14 @@ async def isolated(monkeypatch, config):
 async def test_staff_lifecycle(isolated, monkeypatch):
     conn, client = isolated
     inbox = {}
+    sent = []
+    monkeypatch.setattr(settings, "RESEND_STAFF_TEMPLATE_ID", "shared")
     users = {}
 
-    async def send(email, kind, token, attempt):
-        inbox[email] = token
+    async def send(email, kind, token, attempt, **kwargs):
+        sent.append((email, kind, token, kwargs))
+        if token:
+            inbox[email] = token
         return str(uuid4())
 
     async def auth(method, path, payload):
@@ -208,6 +213,14 @@ async def test_staff_lifecycle(isolated, monkeypatch):
         and owner not in initial.text
     )
     manage = CRM + "/access"
+    assert sent[-1][1] == "activated" and sent[-1][2] is None
+    gallery = await client.get(CRM + "/mail", headers=headers)
+    assert gallery.status_code == 200 and len(gallery.json()["items"]) == 32
+    assert not any(
+        value in gallery.text
+        for value in [settings.RESEND_API_KEY, settings.CRM_OWNER_EMAIL, owner, seed]
+    )
+
     await post(
         manage,
         403,
@@ -249,6 +262,7 @@ async def test_staff_lifecycle(isolated, monkeypatch):
     staff_headers = {"X-Admin-Key": staff}
     for endpoint in [
         CRM + "/access",
+        CRM + "/mail",
         CRM + "/report",
         ROOT + "/admin/leads",
         ROOT + "/admin/conversations/export",
@@ -262,6 +276,42 @@ async def test_staff_lifecycle(isolated, monkeypatch):
         await client.get(CRM + "/assigned/" + str(uuid4()), headers=staff_headers)
     ).status_code == 404
     uid = (await client.get(manage, headers=headers)).json()["users"][1]["id"]
+    await post(manage, 403, staff, action="test", code="000000")
+    await post(
+        manage,
+        422,
+        owner,
+        action="notice",
+        user_id=uid,
+        message="https://example.org",
+        code=await fresh("owner", seed),
+    )
+    await post(
+        manage, 200, owner, action="test", user_id=uid, code=await fresh("owner", seed)
+    )
+    assert sent[-1][0] == settings.CRM_OWNER_EMAIL and sent[-1][3]["test"]
+    notice = "Check your assignments before noon."
+    await post(
+        manage,
+        200,
+        owner,
+        action="notice",
+        user_id=uid,
+        message=notice,
+        code=await fresh("owner", seed),
+    )
+    assert sent[-1][0:3] == ("staff@example.org", "notice", None)
+    await post(
+        manage,
+        200,
+        owner,
+        action="details",
+        user_id=uid,
+        code=await fresh("owner", seed),
+    )
+    assert sent[-1][0:3] == ("staff@example.org", "details", None)
+    activity = (await client.get(manage, headers=headers)).text
+    assert notice not in activity and "mail_notice_accepted" in activity
     lead = uuid4()
     await conn.execute(
         text(
@@ -333,6 +383,15 @@ async def test_staff_lifecycle(isolated, monkeypatch):
     assert (
         await client.get(CRM + "/assigned", headers=staff_headers)
     ).status_code == 401
+    assert sent[-1][1] == "suspend"
+    await post(
+        manage,
+        409,
+        owner,
+        action="details",
+        user_id=uid,
+        code=await fresh("owner", seed),
+    )
     await post(AUTH + "/link", 410, token=link)
     await post(AUTH + "/request", 202, email=settings.CRM_OWNER_EMAIL)
     reset = inbox[settings.CRM_OWNER_EMAIL]
@@ -344,6 +403,7 @@ async def test_staff_lifecycle(isolated, monkeypatch):
         password=password,
         code=await fresh("owner", seed),
     )
+    assert sent[-1][1] == "password"
     assert (await client.get(manage, headers=headers)).status_code == 401
 
 
@@ -409,3 +469,56 @@ async def test_require_https_and_disable_legacy_access(config, monkeypatch):
             response = await client.get(path)
             assert response.status_code == 403
             assert response.headers["cache-control"] == "no-store"
+
+
+def test_catalog_uses_exact_resend_fields_and_disabled_examples(config):
+    from app.services import mail_catalog
+
+    library = mail_catalog.catalog()
+    assert len(library.items) == len({m.key for m in library.items}) == 32
+    assert len([m for m in library.items if m.source]) == 21
+    for design in library.items:
+        source = design.source or library.master
+        assert set(mail_catalog.VARIABLE.findall(source)) == set(design.fields)
+        assert "{{" not in design.preview
+        assert "href=" not in design.preview and "ticket=" not in design.preview
+        assert "script>" not in source
+        for image in ["sru.png", "buddy.png", "book.png"]:
+            assert f"https://crm.example.org/email/{image}" in source
+
+
+@pytest.mark.asyncio
+async def test_shared_template_uses_only_recipient_variables(config, monkeypatch):
+    from app.services import mail_catalog
+
+    monkeypatch.setattr(settings, "RESEND_INVITE_TEMPLATE_ID", "")
+    monkeypatch.setattr(settings, "RESEND_RESET_TEMPLATE_ID", "")
+    monkeypatch.setattr(settings, "RESEND_STAFF_TEMPLATE_ID", "staff-layout")
+    sent = []
+
+    def capture(params, opts):
+        sent.append(params)
+        return {"id": str(uuid4())}
+
+    monkeypatch.setattr(delivery.resend.Emails, "send", capture)
+    for kind, spec in mail_catalog.STAFF.items():
+        token = secrets.token_urlsafe(32) if kind in ("invite", "reset") else None
+        assert await delivery.send(
+            "member@example.org", kind, token, uuid4(), name="<img>", role="Admin"
+        )
+        payload = sent[-1]
+        assert (
+            payload["subject"] == spec.subject
+            and payload["template"]["id"] == "staff-layout"
+        )
+        fields = payload["template"]["variables"]
+        assert fields["ACCOUNT_EMAIL"] == "member@example.org"
+        assert (
+            set(fields) == set(mail_catalog.FIELDS)
+            and "<img>" not in fields["STAFF_NAME"]
+        )
+        assert ("?ticket=" in fields["ACTION_URL"]) == bool(token)
+    assert (
+        await delivery.send("member@example.org", "admission-1", None, uuid4()) is None
+    )
+    assert len(sent) == len(mail_catalog.STAFF)

@@ -98,3 +98,152 @@ test("assigned accounts only see their roster and keep the session in memory", a
   await expect(page.getByLabel("Email address")).toBeVisible();
   expect(calls).toEqual([]);
 });
+
+test("forgot password and first sign-in request a private link without a password", async ({
+  page,
+}) => {
+  const requests: unknown[] = [];
+  await mockApi(page, {
+    [auth + "/mode"]: (r) => r.fulfill({ json: { email: true } }),
+    [auth + "/request"]: (r, body) => {
+      requests.push(body);
+      return r.fulfill({ status: 202, json: { status: "requested" } });
+    },
+  });
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(staff);
+  for (const [label, submit] of [
+    ["Forgot password?", "Email reset link"],
+    ["First sign-in", "Email setup link"],
+  ]) {
+    await page.getByRole("button", { name: label, exact: true }).click();
+    await expect(page.getByLabel("Password", { exact: true })).toHaveCount(0);
+    await page.getByLabel("Email address").fill("person@example.org");
+    await page.getByRole("button", { name: submit }).click();
+    await expect(page.getByRole("status")).toContainText(
+      "If your address has access",
+    );
+    await page.getByRole("button", { name: "Back to sign in" }).click();
+  }
+  expect(requests).toEqual([
+    { email: "person@example.org" },
+    { email: "person@example.org" },
+  ]);
+});
+
+test("Super Admin previews are isolated, student drafts cannot be sent, and updates require confirmation", async ({
+  page,
+}) => {
+  const identity = {
+    actor: "owner",
+    role: "Super Admin",
+    owner: true,
+    permissions: [],
+    private: true,
+    cleanup: false,
+  };
+  const user = {
+    id: "staff-id",
+    name: "Test user",
+    email: "staff@example.org",
+    handle: "staff",
+    role: "Counsellor",
+    status: "active",
+    team: "",
+    assigned: 0,
+  };
+  const common = {
+    preview: "<h1>Preview</h1>",
+    fields: ["ACTION_URL"],
+    file: "template.html",
+    trigger: "Example trigger",
+    subject: "Sample",
+  };
+  const sent: unknown[] = [];
+  await mockApi(page, {
+    [auth + "/mode"]: (r) => r.fulfill({ json: { email: true } }),
+    [auth + "/login"]: (r) =>
+      r.fulfill({
+        json: {
+          ...identity,
+          token: "crm1_" + "x".repeat(43),
+          expires: new Date(Date.now() + 600000).toISOString(),
+        },
+      }),
+    [crm + "/permissions"]: (r) => r.fulfill({ json: identity }),
+    [crm + "/session/log"]: (r) => r.fulfill({ json: [] }),
+    [crm + "/access"]: (r, body) => {
+      if (body) {
+        sent.push(body);
+        return r.fulfill({ json: { status: "accepted" } });
+      }
+      return r.fulfill({
+        json: {
+          users: [user],
+          roles: [],
+          permissions: [],
+          invitations: [],
+          events: [],
+          staff_mail: true,
+          configured: true,
+        },
+      });
+    },
+    [crm + "/mail"]: (r) =>
+      r.fulfill({
+        json: {
+          master: "staff",
+          assets: "https://example.org/email/",
+          items: [
+            {
+              ...common,
+              key: "notice",
+              group: "Staff access",
+              label: "Staff update",
+              source: null,
+            },
+            {
+              ...common,
+              key: "admission-1",
+              group: "Fees & funding",
+              label: "Tuition estimate",
+              source: "draft",
+            },
+          ],
+        },
+      }),
+  });
+  await page.goto(staff);
+  await page.getByLabel("Email address").fill("owner@example.org");
+  await page.getByLabel("Password", { exact: true }).fill("b".repeat(24));
+  await page.getByLabel("Authenticator code").fill("123456");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page
+    .locator("aside")
+    .getByText("Staff access", { exact: true })
+    .click();
+  await page.getByRole("button", { name: "Email templates" }).click();
+  await expect(page.locator('iframe[title="Email preview"]')).toHaveAttribute(
+    "sandbox",
+    "",
+  );
+  await page.getByLabel("Template category").selectOption("Fees & funding");
+  await expect(page.getByText("ADMISSIONS · PREVIEW ONLY")).toBeVisible();
+  await expect(page.getByLabel("Staff recipient")).toHaveCount(0);
+  await page.getByLabel("Template category").selectOption("Staff access");
+  await page.getByLabel("Staff recipient").selectOption("staff-id");
+  await page.getByRole("button", { name: "Write update" }).click();
+  expect(sent).toEqual([]);
+  await page.getByLabel("Team update").fill("Review the schedule");
+  await page.getByLabel("Fresh authenticator code").fill("654321");
+  await page.getByRole("button", { name: "Send staff update" }).click();
+  await expect(page.getByText(/Resend accepted/)).toBeVisible();
+  expect(sent).toEqual([
+    {
+      action: "notice",
+      code: "654321",
+      user_id: "staff-id",
+      message: "Review the schedule",
+    },
+  ]);
+});

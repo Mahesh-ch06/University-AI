@@ -17,12 +17,13 @@ from app.schemas.staff import (
     Email,
     LinkInfo,
     Login,
+    MailLibrary,
     SessionInfo,
     StaffChange,
     Ticket,
 )
+from app.services import mail_catalog, staff_delivery
 from app.services import staff_access as access
-from app.services import staff_delivery
 from app.services import staff_management as management
 
 router = APIRouter(prefix="/api/v1", tags=["Staff access"])
@@ -72,8 +73,8 @@ async def check_link(request: Request, data: Ticket, db: DB) -> LinkInfo:
 
 
 @router.post("/crm-auth/activate", status_code=204)
-async def activate(request: Request, data: Activate, db: DB):
-    await access.activate(db, data, security.ip_bucket(request))
+async def activate(request: Request, data: Activate, db: DB, tasks: BackgroundTasks):
+    await access.activate(db, data, security.ip_bucket(request), tasks)
 
 
 @router.post("/admin/crm/session/logout", status_code=204)
@@ -91,12 +92,19 @@ async def access_panel(db: DB, who: Staff) -> dict:
     return await management.panel(db, who)
 
 
+@router.get("/admin/crm/mail")
+async def mail_library(who: Staff) -> MailLibrary:
+    return mail_catalog.catalog()
+
+
 @router.post("/admin/crm/access")
 async def manage_access(
-    db: DB, who: Staff, data: StaffChange, request: Request
+    db: DB, who: Staff, data: StaffChange, request: Request, tasks: BackgroundTasks
 ) -> dict[str, str]:
     try:
-        return await management.manage(db, who, data, security.ip_bucket(request))
+        return await management.manage(
+            db, who, data, security.ip_bucket(request), tasks
+        )
     except IntegrityError:
         await db.rollback()
         raise HTTPException(409, "Role or account already exists.") from None

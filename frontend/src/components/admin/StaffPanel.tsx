@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, type FormEvent } from "react";
 import { crm, type Permissions } from "../../services/crm";
 import { Dialog } from "./DataControls";
+import MailLibrary from "./MailLibrary";
 import "./Staff.css";
 
 type Account = {
@@ -40,6 +41,7 @@ type Panel = {
   events: Log[];
   sender: string;
   configured: boolean;
+  staff_mail: boolean;
   provider: boolean;
   cleanup: boolean;
 };
@@ -65,6 +67,9 @@ const date = (v: string | null) =>
     : "Never";
 const actions = {
   invite: "Invite staff",
+  test: "Send test email",
+  notice: "Send staff update",
+  details: "Send sign-in details",
   edit: "Edit member",
   role: "Save custom role",
   transfer: "Reassign students",
@@ -86,6 +91,7 @@ const tabs = [
   "Invitations",
   "Activity log",
   "Email & security",
+  "Email templates",
 ];
 const titles: Record<string, string> = {
   reports: "Aggregate reports",
@@ -103,7 +109,16 @@ function Events({ items }: { items: Log[] }) {
       {items.map((x, i) => (
         <div key={i} className="staff-member">
           <b>{x.actor}</b>
-          <span>{x.action.replaceAll("_", " ")}</span>
+          <span>
+            {x.action.split(" ")[0].startsWith("mail_") ? (
+              <>
+                {x.action.split(" ")[0].replaceAll("_", " ")}
+                <small>{x.action.split(" ")[1]}</small>
+              </>
+            ) : (
+              x.action.replaceAll("_", " ")
+            )}
+          </span>
           <small>{x.target || "—"}</small>
           <small>{date(x.occurred_at)}</small>
         </div>
@@ -287,6 +302,15 @@ export function StaffPanel({ adminKey, identity, logout }: Props) {
       )}
       {!action && error && <p role="alert">{error}</p>}
       <div className="crm-panel staff-panel">
+        {section === tabs[5] && (
+          <MailLibrary
+            adminKey={adminKey}
+            configured={data.configured}
+            ready={data.staff_mail}
+            users={data.users}
+            open={open}
+          />
+        )}
         {section === tabs[0] && (
           <>
             <div className="staff-filters">
@@ -608,6 +632,39 @@ export function StaffPanel({ adminKey, identity, logout }: Props) {
                   ))}
                 </select>
               </label>
+            )}
+            {action === "test" && (
+              <p>
+                This sends a test copy of the sign-in instructions to your own
+                account,{" "}
+                {data.users.find((u) => u.handle === identity.actor)?.email}. It
+                will not create a reset link.
+              </p>
+            )}
+            {action === "details" && (
+              <p>
+                The member will receive their sign-in email, current role and a
+                link to the staff portal. Their password stays private.
+              </p>
+            )}
+            {action === "notice" && (
+              <>
+                <label>
+                  Team update
+                  <textarea
+                    name="message"
+                    required
+                    minLength={1}
+                    maxLength={500}
+                    placeholder="Write a short update for this staff member."
+                  />
+                </label>
+                <small>
+                  Plain text only. Leave out student details, links, passwords
+                  and one-time codes. The email includes the official portal
+                  link.
+                </small>
+              </>
             )}
             {action === "reset" && (
               <p>

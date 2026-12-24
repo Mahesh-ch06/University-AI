@@ -13,13 +13,8 @@ The migration creates `crm_users`, `crm_roles`, `crm_sessions`, `crm_invitations
 ## Resend
 
 1. Confirm that the exact sending domain or subdomain is verified. Use a dedicated transactional sender. Check SPF, DKIM and DMARC. Disable open and click tracking for security emails to preserve the URL fragment and avoid redirecting single-use links.
-2. Publish **two** templates in [Resend Templates](https://resend.com/templates). Each needs a subject and one string variable named `ACTION_URL`. Bind it to the button link using the editor's variable picker, or use `href="{{{ACTION_URL}}}"` in template HTML. No password or authenticator key belongs in an email. Use the same verified sender on the templates and backend.
-
-   | Template | Suggested subject | Button | Expiration |
-   | --- | --- | --- | --- |
-   | Invitation | Set up your SRU Buddy staff account | Set up account | 24 hours |
-   | Password reset | Reset your SRU Buddy staff password | Reset password | 15 minutes |
-3. Copy the two published template IDs. Create a [Resend API key](https://resend.com/api-keys) with **Sending access** restricted to the verified domain. Save the value directly on the backend. Use the [Resend setup guide](https://resend.com/setup.md) and [template guide](https://resend.com/docs/dashboard/templates/create-template) for provider details.
+2. Follow the [email library setup](120-resend-email-library.md) to publish **one shared staff template** with eight string variables. Keep the ID in `RESEND_STAFF_TEMPLATE_ID`. The original two-template configuration remains available for invitation and recovery only.
+3. Create a [Resend API key](https://resend.com/api-keys) with **Sending access** restricted to the verified domain. Save the value directly on the backend. Use the [Resend setup guide](https://resend.com/setup.md) and [template guide](https://resend.com/docs/dashboard/templates/create-template) for provider details.
 
 The backend uses the official Python SDK. It sends the template ID and action URL, with one idempotency key per attempt and bounded retries for network failures, 429s and server errors. The staff log records acceptance and the provider email ID when available. Confirm final delivery, bounces and complaints in Resend. There is no delivery webhook. No separate SMTP integration, DNS change for an already verified domain, inbound mailbox or serverless function is required.
 
@@ -36,8 +31,9 @@ Use **Render Dashboard → university-ai-luwe → Environment → Add Environmen
 | `CRM_SUPABASE_SECRET_KEY` | Supabase project secret API key (`sb_secret_…`) or legacy service_role key for Auth administration. Treat it as privileged. A publishable/anon key cannot do this. |
 | `RESEND_API_KEY` | The domain-restricted sending key. This Web Service is the only place that needs it. |
 | `RESEND_FROM_EMAIL` | Bare address on the verified domain, e.g. `accounts@mail.example.org`. The application adds the SRU Buddy display name. |
-| `RESEND_INVITE_TEMPLATE_ID` | Published invitation template ID. |
-| `RESEND_RESET_TEMPLATE_ID` | Published password reset template ID. |
+| `RESEND_STAFF_TEMPLATE_ID` | Published shared staff template ID for all 11 messages. |
+| `RESEND_INVITE_TEMPLATE_ID` | Legacy invitation ID only when there is no shared staff template. |
+| `RESEND_RESET_TEMPLATE_ID` | Legacy reset ID only when there is no shared staff template. |
 | `CRM_CLEANUP` | Keep `false` through testing. Follow [data controls](118-admissions-crm.md#administrator-access-and-deletion) before opting in. |
 | `CRM_EMAIL_AUTH` | Initially `false`. Set to `true` once both services, SQL and the above settings are ready. |
 | `APP_ENV` and `APP_DEBUG` | `production` and `false` respectively. |
@@ -49,7 +45,7 @@ Enable the email provider in Supabase Auth. If the Auth project is dedicated to 
 ## First sign-in and verification
 
 1. Save and deploy. Check `GET /api/v1/crm-auth/mode` over HTTPS returns `{"email":true}`. Confirm the shared key is rejected. Remove obsolete shared secrets and the legacy staff registry once cutover is confirmed. Protect against rolling back to a build with legacy keys enabled.
-2. Open the staff page directly in a new tab. Select **First sign-in or forgot password?** and enter the configured owner email. The response is deliberately the same for unknown addresses. Verify the message in Resend and the inbox. Follow the most recent link on the expected domain, set a unique password of at least 12 characters and at most 72 UTF-8 bytes, enroll the manual setup key in a trusted TOTP app and enter its six digits. Store an encrypted recovery copy of the setup key. Avoid shared devices.
+2. Open the staff page directly in a new tab. Select **First sign-in** and enter the configured owner email. The response is deliberately the same for unknown addresses. Verify the message in Resend and the inbox. Follow the most recent link on the expected domain, set a unique password of at least 12 characters and at most 72 UTF-8 bytes, enroll the manual setup key in a trusted TOTP app and enter its six digits. Store an encrypted recovery copy of the setup key. Avoid shared devices.
 3. Wait for the next 30-second authenticator code and sign in. A code is accepted once across setup, sign-in, staff changes and permanent cleanup. Keep clocks synchronized. Verify one primary owner under **Staff access**. Changing the owner environment value later cannot create another owner or transfer control.
 4. After the initial owner is verified, invite a trusted second Super Admin if needed. Test an assigned-only account with synthetic records. Verify it sees only assigned students, lacks staff controls and loses access after suspension. Test password reset and sign-out on all devices. Check that student chat still works.
 5. If setup fails, check deployment versions, origin, clock, sender, template publication, API key permissions and Resend events. Each new request replaces previous links. A pending invitation may be resent. Revocation cancels current links and sessions. Suspend an account to prevent future sign-ins and requests. For a lost authenticator, use the secured backup or a separately verified operator recovery process. Password reset retains MFA. There is no built-in bypass. Losing the encryption key prevents authentication. Rotate it only with a tested re-encryption or re-enrollment plan.
@@ -80,7 +76,8 @@ All paths are relative to `/api/v1`. Staff sessions are opaque tokens in `X-Admi
 | POST `/crm-auth/login` | Email, password and TOTP to a short-lived CRM session. |
 | GET `/admin/crm/permissions`, `/admin/crm/session/log` | Current permissions and personal security events. |
 | POST `/admin/crm/session/logout` | Revoke this session or use `?everywhere=true`. |
-| GET or POST `/admin/crm/access` | Super Admin panel or MFA-protected action. Actions are invite, resend, reset, edit, suspend, restore, revoke, role and transfer. |
+| GET or POST `/admin/crm/access` | Super Admin panel or MFA-protected action. Actions are invite, resend, reset, edit, suspend, restore, revoke, role, transfer, details, notice and test. |
+| GET `/admin/crm/mail` | Super Admin email library and HTML exports. |
 | GET `/admin/crm/directory` | Eligible assignees for student managers. |
 | GET `/admin/crm/assigned` | Current user's assigned roster. |
 | GET or POST `/admin/crm/assigned/{lead_id}` | Read an assigned record or append a follow-up note. |

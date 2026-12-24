@@ -51,7 +51,11 @@ class StaffChange(Strict):
         "revoke",
         "role",
         "transfer",
+        "details",
+        "notice",
+        "test",
     ]
+    message: str = Field(default="", max_length=500, repr=False)
     user_id: UUID | None = None
     recipient_id: UUID | None = None
     name: str = Field(default="", max_length=64)
@@ -80,3 +84,21 @@ class SessionInfo(BaseModel):
 class LinkInfo(BaseModel):
     kind: Literal["invite", "reset"]
     secret: str | None = Field(default=None, repr=False)
+
+
+class MailDesign(BaseModel):
+    key: str
+    group: str
+    label: str
+    subject: str
+    trigger: str
+    fields: list[str]
+    preview: str
+    source: str | None = None
+    file: str
+
+
+class MailLibrary(BaseModel):
+    master: str
+    items: list[MailDesign]
+    assets: str

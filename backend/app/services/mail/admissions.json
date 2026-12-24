@@ -1,0 +1,647 @@
+[
+  {
+    "group": "Fees & funding",
+    "label": "Tuition estimate",
+    "title": "Your tuition<br>estimate",
+    "subject": "Your tuition estimate for {{Programme}}",
+    "trigger": "Student requests tuition by email. Release only after fee access, recipient and quote checks pass.",
+    "lead": "Here is the annual tuition estimate you requested for {{Programme}}.",
+    "rows": "Academic year|Year;Annual tuition|Tuition;Estimated scholarship|Reduction;Estimated net tuition|Net",
+    "note": "This estimate covers tuition only. Your scholarship depends on final verification.",
+    "action": "Discuss my estimate",
+    "link": "BuddyURL",
+    "preheader": "Here is the annual tuition estimate you requested for {{Programme}}.",
+    "fields": [
+      "BuddyURL",
+      "Intake",
+      "Name",
+      "Net",
+      "Programme",
+      "Reduction",
+      "Tuition",
+      "Year"
+    ],
+    "file": "01-Tuition-estimate.html",
+    "example": {
+      "Name": "Sample student",
+      "Intake": "2027",
+      "Programme": "B.Tech CSE",
+      "Year": "2027–28",
+      "Tuition": "₹2,00,000",
+      "Reduction": "₹20,000",
+      "Net": "₹1,80,000"
+    }
+  },
+  {
+    "group": "Fees & funding",
+    "label": "Fee details needed",
+    "title": "Your fee<br>enquiry",
+    "subject": "One step before your fee estimate",
+    "trigger": "Fee request received but required details or access checks are incomplete. Never include amounts.",
+    "lead": "We need a few details before we can prepare a personalised tuition estimate.",
+    "rows": "Requested information|Missing;Next step|Next",
+    "note": "Please share these details through SRU Buddy. You can leave private documents out of your email reply.",
+    "action": "Continue with SRU Buddy",
+    "link": "BuddyURL",
+    "preheader": "We need a few details before we can prepare a personalised tuition estimate.",
+    "fields": [
+      "BuddyURL",
+      "Intake",
+      "Missing",
+      "Name",
+      "Next"
+    ],
+    "file": "02-Fee-details-needed.html",
+    "example": {
+      "Name": "Sample student",
+      "Intake": "2027",
+      "Programme": "B.Tech CSE",
+      "Year": "2027–28",
+      "Missing": "Board and final marks",
+      "Next": "Confirm academic results"
+    }
+  },
+  {
+    "group": "Fees & funding",
+    "label": "Full fee breakdown",
+    "title": "First-year<br>fees",
+    "subject": "Your first-year fee breakdown for {{Programme}}",
+    "trigger": "Full breakdown explicitly requested and fee access passed. Check all compulsory components before calculating the total.",
+    "lead": "Here is the first-year estimate you requested for {{Programme}} in {{Year}}.",
+    "rows": "Tuition after scholarship|Net;Other required charges|Charges;One-time charges|OneTime;First-year estimate|Total",
+    "note": "Hostel and transport are separate. This estimate is not a payment request.",
+    "action": "Ask about these charges",
+    "link": "BuddyURL",
+    "preheader": "Here is the first-year estimate you requested for {{Programme}} in {{Year}}.",
+    "fields": [
+      "BuddyURL",
+      "Charges",
+      "Intake",
+      "Name",
+      "Net",
+      "OneTime",
+      "Programme",
+      "Total",
+      "Year"
+    ],
+    "file": "03-Full-fee-breakdown.html",
+    "example": {
+      "Name": "Sample student",
+      "Intake": "2027",
+      "Programme": "B.Tech CSE",
+      "Year": "2027–28",
+      "Net": "₹1,80,000",
+      "Charges": "₹8,000",
+      "OneTime": "₹2,000",
+      "Total": "₹1,90,000"
+    }
+  },
+  {
+    "group": "Fees & funding",
+    "label": "Scholarship estimate",
+    "title": "Scholarship<br>estimate",
+    "subject": "Your scholarship estimate for {{Programme}}",
+    "trigger": "Student requests an estimate. Require fee access and a valid calculation for the correct academic year.",
+    "lead": "Based on the academic details you provided, here is your provisional estimate for {{Programme}}.",
+    "rows": "Academic year|Year;Estimated tuition reduction|Rate;Estimated annual saving|Reduction",
+    "note": "The admissions team will check your results and documents before confirming an award.",
+    "action": "Review scholarship criteria",
+    "link": "BuddyURL",
+    "preheader": "Based on the academic details you provided, here is your provisional estimate for {{Programme}}.",
+    "fields": [
+      "BuddyURL",
+      "Intake",
+      "Name",
+      "Programme",
+      "Rate",
+      "Reduction",
+      "Year"
+    ],
+    "file": "04-Scholarship-estimate.html",
+    "example": {
+      "Name": "Sample student",
+      "Intake": "2027",
+      "Programme": "B.Tech CSE",
+      "Year": "2027–28",
+      "Rate": "10%",
+      "Reduction": "₹20,000"
+    }
+  },
+  {
+    "group": "Fees & funding",
+    "label": "Scholarship review",
+    "title": "Scholarship<br>review",
+    "subject": "Your scholarship review is pending",
+    "trigger": "A real review case is open and no decision has been issued. Suppress on decision.",
+    "lead": "Your scholarship request for {{Programme}} is under review.",
+    "rows": "Reference|Reference;Current stage|Stage",
+    "note": "You can check the status using your reference number. This message does not confirm an award.",
+    "action": "Check review status",
+    "link": "StatusURL",
+    "preheader": "Your scholarship request for {{Programme}} is under review.",
+    "fields": [
+      "Intake",
+      "Name",
+      "Programme",
+      "Reference",
+      "Stage",
+      "StatusURL"
+    ],
+    "file": "05-Scholarship-review.html",
+    "example": {
+      "Name": "Sample student",
+      "Intake": "2027",
+      "Programme": "B.Tech CSE",
+      "Year": "2027–28",
+      "Reference": "DEMO-027",
+      "Stage": "Document verification"
+    }
+  },
+  {
+    "group": "Study & campus",
+    "label": "Welcome",
+    "title": "Welcome to<br>SR University",
+    "subject": "Welcome to SR University",
+    "trigger": "New enquiry with permission for a welcome email. Skip when a specific answer is ready.",
+    "lead": "Thank you for considering SR University. Our AI admissions assistant, SRU Buddy, can help you compare courses and plan your application.",
+    "rows": "Your interest|Programme;Entry year|Intake",
+    "note": "Try asking which subjects you will study in your first year.",
+    "action": "Meet SRU Buddy",
+    "link": "BuddyURL",
+    "preheader": "Thank you for considering SR University. Our AI admissions assistant, SRU Buddy, can help you compare courses and plan your application.",
+    "fields": [
+      "BuddyURL",
+      "Intake",
+      "Name",
+      "Programme"
+    ],
+    "file": "06-Welcome.html",
+    "example": {
+      "Name": "Sample student",
+      "Intake": "2027",
+      "Programme": "B.Tech CSE",
+      "Year": "2027–28"
+    }
+  },
+  {
+    "group": "Study & campus",
+    "label": "Programme guide",
+    "title": "Programme<br>guide",
+    "subject": "Explore {{Programme}} at SR University",
+    "trigger": "Student requests a programme guide. Use the published curriculum for this intake.",
+    "lead": "Here is a quick introduction to {{Programme}}.",
+    "rows": "Study duration|Duration;Subjects to explore|Subjects;Practical work|Projects",
+    "note": "The programme guide includes the course structure and learning opportunities.",
+    "action": "View programme guide",
+    "link": "GuideURL",
+    "preheader": "Here is a quick introduction to {{Programme}}.",
+    "fields": [
+      "Duration",
+      "GuideURL",
+      "Intake",
+      "Name",
+      "Programme",
+      "Projects",
+      "Subjects"
+    ],
+    "file": "07-Programme-guide.html",
+    "example": {
+      "Name": "Sample student",
+      "Intake": "2027",
+      "Programme": "B.Tech CSE",
+      "Year": "2027–28",
+      "Duration": "4 years",
+      "Subjects": "Programming, algorithms",
+      "Projects": "Team software project"
+    }
+  },
+  {
+    "group": "Study & campus",
+    "label": "Eligibility",
+    "title": "Eligibility<br>check",
+    "subject": "Your eligibility check for {{Programme}}",
+    "trigger": "An eligibility check has run for the selected programme and entry route.",
+    "lead": "Here is the preliminary result for {{Programme}} based on the details you shared.",
+    "rows": "Entry route|Route;Assessment|Assessment;Next step|Next",
+    "note": "The admissions team must verify your qualifications before confirming eligibility.",
+    "action": "Discuss eligibility",
+    "link": "BuddyURL",
+    "preheader": "Here is the preliminary result for {{Programme}} based on the details you shared.",
+    "fields": [
+      "Assessment",
+      "BuddyURL",
+      "Intake",
+      "Name",
+      "Next",
+      "Programme",
+      "Route"
+    ],
+    "file": "08-Eligibility.html",
+    "example": {
+      "Name": "Sample student",
+      "Intake": "2027",
+      "Programme": "B.Tech CSE",
+      "Year": "2027–28",
+      "Route": "Entrance exam",
+      "Assessment": "Verification pending",
+      "Next": "Confirm academic results"
+    }
+  },
+  {
+    "group": "Study & campus",
+    "label": "Hostel options",
+    "title": "Hostel<br>options",
+    "subject": "Your requested hostel details",
+    "trigger": "Student asks about hostel accommodation. Use current options and disclose fees only in the separate fee email.",
+    "lead": "You asked about living on campus. Here is the room option you selected.",
+    "rows": "Room type|Room;Facilities|Facilities;Meal arrangements|Meals",
+    "note": "Room allocation depends on availability. This enquiry does not reserve a room.",
+    "action": "Ask about accommodation",
+    "link": "BuddyURL",
+    "preheader": "You asked about living on campus. Here is the room option you selected.",
+    "fields": [
+      "BuddyURL",
+      "Facilities",
+      "Intake",
+      "Meals",
+      "Name",
+      "Room"
+    ],
+    "file": "09-Hostel-options.html",
+    "example": {
+      "Name": "Sample student",
+      "Intake": "2027",
+      "Programme": "B.Tech CSE",
+      "Year": "2027–28",
+      "Room": "Shared room",
+      "Facilities": "Study desk and storage",
+      "Meals": "Meals included"
+    }
+  },
+  {
+    "group": "Study & campus",
+    "label": "Hostel fee",
+    "title": "Hostel fee<br>estimate",
+    "subject": "Your hostel fee estimate for {{Year}}",
+    "trigger": "Explicit hostel fee request with fee access and approved room tariff.",
+    "lead": "Here is the accommodation estimate for your chosen room.",
+    "rows": "Room type|Room;Billing period|Year;Meal plan|Meals;Accommodation estimate|Hostel",
+    "note": "Tuition is separate. Please confirm room availability before making travel plans.",
+    "action": "Ask about hostel fees",
+    "link": "BuddyURL",
+    "preheader": "Here is the accommodation estimate for your chosen room.",
+    "fields": [
+      "BuddyURL",
+      "Hostel",
+      "Intake",
+      "Meals",
+      "Name",
+      "Room",
+      "Year"
+    ],
+    "file": "10-Hostel-fee.html",
+    "example": {
+      "Name": "Sample student",
+      "Intake": "2027",
+      "Programme": "B.Tech CSE",
+      "Year": "2027–28",
+      "Room": "Shared room",
+      "Meals": "Meals included",
+      "Hostel": "₹80,000"
+    }
+  },
+  {
+    "group": "Study & campus",
+    "label": "Transport",
+    "title": "Campus<br>transport",
+    "subject": "Your campus transport enquiry",
+    "trigger": "Transport information requested. Use only confirmed routes. No bus amount.",
+    "lead": "Thank you for asking about travel to campus.",
+    "rows": "Starting area|Area;Route status|Transport",
+    "note": "The university will confirm your stop and transport fee when you join.",
+    "action": "Ask about my route",
+    "link": "BuddyURL",
+    "preheader": "Thank you for asking about travel to campus.",
+    "fields": [
+      "Area",
+      "BuddyURL",
+      "Intake",
+      "Name",
+      "Transport"
+    ],
+    "file": "11-Transport.html",
+    "example": {
+      "Name": "Sample student",
+      "Intake": "2027",
+      "Programme": "B.Tech CSE",
+      "Year": "2027–28",
+      "Area": "Hanamkonda",
+      "Transport": "Awaiting confirmation"
+    }
+  },
+  {
+    "group": "Study & campus",
+    "label": "Placement report",
+    "title": "Career<br>outcomes",
+    "subject": "Placement information for {{Programme}}",
+    "trigger": "Student requests results. Require a verified cohort, programme-specific metrics and report link. Never substitute university-wide numbers.",
+    "lead": "Here is the placement summary for {{Programme}}. The figures refer to the graduating batch shown below.",
+    "rows": "Graduating batch|Batch;Highest annual package|Highest;Average annual package|Average;Recruiters|Recruiters",
+    "note": "Past results describe this cohort. Individual offers depend on the role and selection process.",
+    "action": "Read placement report",
+    "link": "ReportURL",
+    "preheader": "Here is the placement summary for {{Programme}}. The figures refer to the graduating batch shown below.",
+    "fields": [
+      "Average",
+      "Batch",
+      "Highest",
+      "Intake",
+      "Name",
+      "Programme",
+      "Recruiters",
+      "ReportURL"
+    ],
+    "file": "12-Placement-report.html",
+    "example": {
+      "Name": "Sample student",
+      "Intake": "2027",
+      "Programme": "B.Tech CSE",
+      "Year": "2027–28",
+      "Batch": "2026",
+      "Highest": "₹12 lakh",
+      "Average": "₹6 lakh",
+      "Recruiters": "Example Company"
+    }
+  },
+  {
+    "group": "Study & campus",
+    "label": "Sports & campus",
+    "title": "Sport on<br>campus",
+    "subject": "Your guide to campus sport",
+    "trigger": "Student asks about sports. Verify facilities and separate proposals from current availability.",
+    "lead": "You asked about opportunities to stay active outside class.",
+    "rows": "Sport|Sport;Currently available|Current;Planned facilities|Planned",
+    "note": "Planned facilities may change. Check current access before arranging a visit.",
+    "action": "Explore campus life",
+    "link": "BuddyURL",
+    "preheader": "You asked about opportunities to stay active outside class.",
+    "fields": [
+      "BuddyURL",
+      "Current",
+      "Intake",
+      "Name",
+      "Planned",
+      "Sport"
+    ],
+    "file": "13-Sports-&-campus.html",
+    "example": {
+      "Name": "Sample student",
+      "Intake": "2027",
+      "Programme": "B.Tech CSE",
+      "Year": "2027–28",
+      "Sport": "Badminton",
+      "Current": "Practice sessions",
+      "Planned": "Additional courts (proposed)"
+    }
+  },
+  {
+    "group": "Study & campus",
+    "label": "Campus visit",
+    "title": "Your campus<br>visit",
+    "subject": "Your SR University visit is confirmed",
+    "trigger": "Send only after the booking system confirms a visit. Cancel pending reminders if rescheduled.",
+    "lead": "We look forward to welcoming you to SR University. Here are your confirmed visit details.",
+    "rows": "Visit date|VisitDate;Time in India|Time;Meeting point|Venue;Booking reference|Reference",
+    "note": "Please keep your booking reference handy when you arrive.",
+    "action": "Manage my visit",
+    "link": "VisitURL",
+    "preheader": "We look forward to welcoming you to SR University. Here are your confirmed visit details.",
+    "fields": [
+      "Intake",
+      "Name",
+      "Reference",
+      "Time",
+      "Venue",
+      "VisitDate",
+      "VisitURL"
+    ],
+    "file": "14-Campus-visit.html",
+    "example": {
+      "Name": "Sample student",
+      "Intake": "2027",
+      "Programme": "B.Tech CSE",
+      "Year": "2027–28",
+      "VisitDate": "12 June 2027",
+      "Time": "10 am IST",
+      "Venue": "Main reception",
+      "Reference": "DEMO-027"
+    }
+  },
+  {
+    "group": "Application & payment",
+    "label": "Review details",
+    "title": "Review your<br>details",
+    "subject": "Please review your application details",
+    "trigger": "Student requests review before submission. Link to an authenticated form and omit contact data.",
+    "lead": "Before you submit, please check the spelling of your name, your contact details and your chosen programme.",
+    "rows": "Programme|Programme;Entry year|Intake",
+    "note": "You can edit your information on the review page. Your application is still a draft.",
+    "action": "Review my details",
+    "link": "ReviewURL",
+    "preheader": "Before you submit, please check the spelling of your name, your contact details and your chosen programme.",
+    "fields": [
+      "Intake",
+      "Name",
+      "Programme",
+      "ReviewURL"
+    ],
+    "file": "15-Review-details.html",
+    "example": {
+      "Name": "Sample student",
+      "Intake": "2027",
+      "Programme": "B.Tech CSE",
+      "Year": "2027–28"
+    }
+  },
+  {
+    "group": "Application & payment",
+    "label": "Saved application",
+    "title": "Application<br>saved",
+    "subject": "Continue your saved application",
+    "trigger": "Saved draft and reminder permission. Suggest one reminder after 24 hours of inactivity. Stop on submission or withdrawal.",
+    "lead": "Your draft for {{Programme}} is saved. You can pick up where you left off.",
+    "rows": "Draft reference|Reference;Next section|Next",
+    "note": "If you need to make changes, review your answers before submitting.",
+    "action": "Resume application",
+    "link": "ResumeURL",
+    "preheader": "Your draft for {{Programme}} is saved. You can pick up where you left off.",
+    "fields": [
+      "Intake",
+      "Name",
+      "Next",
+      "Programme",
+      "Reference",
+      "ResumeURL"
+    ],
+    "file": "16-Saved-application.html",
+    "example": {
+      "Name": "Sample student",
+      "Intake": "2027",
+      "Programme": "B.Tech CSE",
+      "Year": "2027–28",
+      "Reference": "DEMO-027",
+      "Next": "Confirm academic results"
+    }
+  },
+  {
+    "group": "Application & payment",
+    "label": "Application received",
+    "title": "Application<br>received",
+    "subject": "We received your application",
+    "trigger": "Confirmed submission only. Deduplicate by application ID.",
+    "lead": "Thank you for submitting your application to SR University. Keep this reference for future enquiries.",
+    "rows": "Application ID|Reference;Programme|Programme;Received on|Date",
+    "note": "This confirms receipt. You can follow your application as the admissions team reviews it.",
+    "action": "Track application",
+    "link": "StatusURL",
+    "preheader": "Thank you for submitting your application to SR University. Keep this reference for future enquiries.",
+    "fields": [
+      "Date",
+      "Intake",
+      "Name",
+      "Programme",
+      "Reference",
+      "StatusURL"
+    ],
+    "file": "17-Application-received.html",
+    "example": {
+      "Name": "Sample student",
+      "Intake": "2027",
+      "Programme": "B.Tech CSE",
+      "Year": "2027–28",
+      "Reference": "DEMO-027",
+      "Date": "10 June 2027"
+    }
+  },
+  {
+    "group": "Application & payment",
+    "label": "Documents needed",
+    "title": "Documents<br>needed",
+    "subject": "Documents needed for your application",
+    "trigger": "Open document request verified immediately before sending. Stop once uploaded.",
+    "lead": "We need the following items to continue reviewing your application.",
+    "rows": "Application ID|Reference;Requested items|Documents;Due date|Deadline",
+    "note": "Please use the secure upload page. Avoid sending identity documents by email.",
+    "action": "Upload documents",
+    "link": "UploadURL",
+    "preheader": "We need the following items to continue reviewing your application.",
+    "fields": [
+      "Deadline",
+      "Documents",
+      "Intake",
+      "Name",
+      "Reference",
+      "UploadURL"
+    ],
+    "file": "18-Documents-needed.html",
+    "example": {
+      "Name": "Sample student",
+      "Intake": "2027",
+      "Programme": "B.Tech CSE",
+      "Year": "2027–28",
+      "Reference": "DEMO-027",
+      "Documents": "Class XII marksheet",
+      "Deadline": "18 June 2027"
+    }
+  },
+  {
+    "group": "Application & payment",
+    "label": "Payment pending",
+    "title": "Payment<br>pending",
+    "subject": "Check your application payment status",
+    "trigger": "Only for a verified outstanding invoice after fee access. Suppress paid, disputed, processing and refunded transactions.",
+    "lead": "Our records show an outstanding application charge. Please check the current status before paying.",
+    "rows": "Invoice reference|Reference;Charge|ChargeType;Amount outstanding|Due",
+    "note": "If your account has already been debited, contact admissions before trying again.",
+    "action": "Check payment status",
+    "link": "PaymentURL",
+    "preheader": "Our records show an outstanding application charge. Please check the current status before paying.",
+    "fields": [
+      "ChargeType",
+      "Due",
+      "Intake",
+      "Name",
+      "PaymentURL",
+      "Reference"
+    ],
+    "file": "19-Payment-pending.html",
+    "example": {
+      "Name": "Sample student",
+      "Intake": "2027",
+      "Programme": "B.Tech CSE",
+      "Year": "2027–28",
+      "Reference": "DEMO-027",
+      "ChargeType": "Application fee",
+      "Due": "₹1,000"
+    }
+  },
+  {
+    "group": "Application & payment",
+    "label": "Payment received",
+    "title": "Payment<br>received",
+    "subject": "Your application payment receipt",
+    "trigger": "Confirmed settlement only. Match applicant, amount and transaction. Send once per receipt.",
+    "lead": "We have received your application payment. You can download your receipt from the secure portal.",
+    "rows": "Receipt reference|Reference;Payment date|Date;Amount received|Paid",
+    "note": "This receipt confirms payment only. Your admission decision will be communicated separately.",
+    "action": "Download receipt",
+    "link": "ReceiptURL",
+    "preheader": "We have received your application payment. You can download your receipt from the secure portal.",
+    "fields": [
+      "Date",
+      "Intake",
+      "Name",
+      "Paid",
+      "ReceiptURL",
+      "Reference"
+    ],
+    "file": "20-Payment-received.html",
+    "example": {
+      "Name": "Sample student",
+      "Intake": "2027",
+      "Programme": "B.Tech CSE",
+      "Year": "2027–28",
+      "Reference": "DEMO-027",
+      "Date": "10 June 2027",
+      "Paid": "₹1,000"
+    }
+  },
+  {
+    "group": "Application & payment",
+    "label": "Decision available",
+    "title": "Admission<br>update",
+    "subject": "An update on your application",
+    "trigger": "Authorised decision released in the applicant portal. Never infer acceptance from payment.",
+    "lead": "An update is available for your application to {{Programme}}.",
+    "rows": "Application ID|Reference;Entry year|Intake",
+    "note": "Sign in to read the decision and any next steps. Please keep your sign-in details private.",
+    "action": "View decision",
+    "link": "DecisionURL",
+    "preheader": "An update is available for your application to {{Programme}}.",
+    "fields": [
+      "DecisionURL",
+      "Intake",
+      "Name",
+      "Programme",
+      "Reference"
+    ],
+    "file": "21-Decision-available.html",
+    "example": {
+      "Name": "Sample student",
+      "Intake": "2027",
+      "Programme": "B.Tech CSE",
+      "Year": "2027–28",
+      "Reference": "DEMO-027"
+    }
+  }
+]
