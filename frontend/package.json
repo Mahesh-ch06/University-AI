@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/build-testing.mjs",
     "lint": "oxlint",
     "preview": "vite preview",
     "test:calc": "node scripts/test-fee-calculator.mjs",
@@ -15,7 +15,7 @@
     "test:revoked": "node scripts/test-revoked-session.mjs",
     "test:voice": "node scripts/test-voice.mjs",
     "test:surface": "node scripts/test-widget-surface.mjs",
-    "test": "npm run test:calc && npm run test:effects && npm run test:widget && npm run test:stream && npm run test:revoked && npm run test:voice && npm run test:surface && node scripts/test-applicants.mjs && node scripts/test-audit-fixes.mjs && node scripts/test-lead-attribution.mjs && node scripts/test-phone.mjs",
+    "test": "npm run test:calc && npm run test:effects && npm run test:widget && npm run test:stream && npm run test:revoked && npm run test:voice && npm run test:surface && node scripts/test-applicants.mjs && node scripts/test-audit-fixes.mjs && node scripts/test-lead-attribution.mjs && node scripts/test-phone.mjs && node scripts/test-testing-address.mjs",
     "test:e2e": "playwright test",
     "test:release": "playwright test -c playwright.release.config.ts"
   },
