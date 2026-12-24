@@ -50,7 +50,13 @@ deleted on 24 Dec 2026 at the owner's request.
 
 ## Checked
 
-`backend/tests/test_testing_version.py` (16 tests) and `frontend/scripts/test-testing-address.mjs` (16 addresses). Both
+`backend/tests/test_testing_version.py` (16 tests) and `frontend/scripts/test-testing-address.mjs` (16 addresses, on the
+live page and on the page under test). Both
 versions were also run together with a real browser and the live page's security headers: the same question got each
 version's own answer, a reload stayed on `testing=1`, and after the testing process was killed on purpose live chats
 went on and it came back by itself.
+
+A version that contains `testingAddress.ts` itself must know that it is the one under test. The first such version (`6cd7fd8`)
+did not: on 24 Dec 2026 the page kept sending itself to its own address and never opened, while the live page was not
+affected. `main.tsx` now passes the place the page is served from (`import.meta.env.BASE_URL`), and the page under test stays
+where it is. After every change of `TESTING_COMMIT`, open the address in a browser; `/testing/live` alone does not show this.

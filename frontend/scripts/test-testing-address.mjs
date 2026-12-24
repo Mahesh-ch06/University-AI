@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { testingAddress } from "../src/utils/testingAddress.ts";
 
-const at = (address) => testingAddress(new URL(address));
+const at = (address, base = "/") => testingAddress(new URL(address), base);
 const opens = {
   "https://srubuddy.in/testing=1": "/testing/",
   "https://srubuddy.in/testing=1/": "/testing/",
@@ -20,5 +20,7 @@ const stays = [
 ];
 for (const [address, there] of Object.entries(opens)) assert.equal(at(address), there, address);
 for (const address of stays) assert.equal(at(address), null, address);
+// The version under test shows /testing=1 too and contains the same code: it never sends itself away.
+for (const address of [...Object.keys(opens), ...stays]) assert.equal(at(address, "/testing/"), null, `under test: ${address}`);
 
-console.log(`testing address: ${Object.keys(opens).length + stays.length} checks passed.`);
+console.log(`testing address: ${2 * (Object.keys(opens).length + stays.length)} checks passed.`);
