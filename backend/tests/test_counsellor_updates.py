@@ -206,7 +206,8 @@ async def test_model_cannot_promise_unsaved_handoff_or_leak_disclaimers(requests
               source="typed", require_contact_details=True, client=Recorder([reply]))]
     result = events[-1]
     assert result["type"] == "done" and get_card(result)["missing"] == ["name", "phone"]
-    assert "ask Admissions" in result["answer"] and updates.MISSING in result["answer"]
+    assert "ask Admissions" in result["answer"]
+    assert "SR University hasn’t confirmed how you get university updates." in result["answer"]
     history = await memory.get_history(sid, conv)
     visible = "".join(e.get("delta", "") for e in events) + result["answer"] + str(history)
     assert not any(term in visible for term in ("official so", "escalated", "email soon"))

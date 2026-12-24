@@ -4,6 +4,9 @@ import logging
 import uuid
 from datetime import datetime, timedelta, timezone
 
+from app.db.grouped import Grouped
+from app.db.session import saving_place
+
 logger = logging.getLogger(__name__)
 
 _known_conversations: dict = {}    # (session_id, conversation_id) -> True, for this server process
@@ -109,13 +112,20 @@ def _remember_conversation(session_id: str, conversation_id: str) -> None:
     _known_conversations[(session_id, conversation_id)] = True
 
 
-async def _create_conversation_row(session_id: str, conv_uuid, title: str) -> None:
+async def _create_conversation_rows(*rows: dict) -> None:
     from app.db.session import async_session_factory
     from app.models.conversation import Conversation
 
     async with async_session_factory() as session:
-        session.add(Conversation(id=conv_uuid, session_id=session_id, title=title))
+        session.add_all([Conversation(**row) for row in rows])
         await session.commit()
+
+
+_new_conversations = Grouped(_create_conversation_rows, saving_place)
+
+
+async def _create_conversation_row(session_id: str, conv_uuid, title: str) -> None:
+    await _new_conversations({"id": conv_uuid, "session_id": session_id, "title": title})
 
 
 async def agent_conversation_resolver(session_id: str, conversation_id: str | None, message: str) -> str:
@@ -199,7 +209,7 @@ async def agent_turn_logger(
     """Save one agent turn (user message, assistant answer, cards, sources, and optional telemetry)."""
     try:
         from app.config import settings
-        from app.db.session import async_session_factory
+        from app.db.session import saving_session
         from app.services import conversation_service
         from app.sru_agent import config as agent_config
 
@@ -211,7 +221,7 @@ async def agent_turn_logger(
                 pass
 
         async def _save(with_telemetry: bool) -> None:
-            async with async_session_factory() as session:
+            async with saving_session() as session:
                 conv_uuid = uuid.UUID(conversation_id) if conversation_id else None
                 if conv_uuid and settings.CRM_CLEANUP:
                     from sqlalchemy import select, text
@@ -258,6 +268,7 @@ async def agent_turn_logger(
                     created_at=asked_at,
                     metadata={k: v for k, v in (user_metadata or {}).items() if v} or None,
                     message_id=uuid.UUID(user_message_id) if user_message_id else None,
+                    flush=False,  # the question and its answer travel together at the commit
                 )
                 await conversation_service.add_message(
                     session,
@@ -280,6 +291,7 @@ async def agent_turn_logger(
                     ],
                     created_at=finished_at,
                     message_id=uuid.UUID(message_id) if message_id else None,
+                    flush=False,
                 )
                 if with_telemetry:
                     from app.sru_agent import observability as agent_observability

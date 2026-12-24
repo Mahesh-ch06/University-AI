@@ -227,7 +227,8 @@ async def lifespan(fastapi_app: FastAPI):
     # Finish the chat saves and state writes still running in the background (at most 10 seconds).
     try:
         from app.sru_agent import memory as _agent_memory
-        await _agent_memory.shutdown_flush(timeout=10.0)
+        # A save takes about a second and after a rush many wait for their turn; Render gives 120 seconds (docs/91).
+        await _agent_memory.shutdown_flush(timeout=60.0)
     except Exception:
         pass
     await testing_version.testing_version.stop()

@@ -6,6 +6,8 @@ from urllib.parse import urlsplit
 from sqlalchemy import text
 
 from app.config import settings
+from app.db.grouped import Grouped
+from app.db.session import async_session_factory
 from app.schemas.crm import Batch
 from app.schemas.lead import LeadAttribution
 
@@ -100,25 +102,51 @@ def origin(a: LeadAttribution | None, sender: str = "") -> dict:
     }
 
 
-async def ingest(db, batch: Batch):
-    for e in batch.events:
+async def ingest(db, *batches: Batch):
+    """Save the events of one or more pages. Each kind of row goes to the database in one statement."""
+    seen, rows = {}, []
+    for e in (e for batch in batches for e in batch.events):
         data = dimensions(e.attribution)
         if not data:
             continue
-        if e.kind == "heartbeat":
-            await db.execute(
-                text("""INSERT INTO crm_presence(visit_id) VALUES (:visit_id)
-                ON CONFLICT (visit_id) DO UPDATE SET seen_at=clock_timestamp()"""),
-                data,
-            )
-            await db.execute(text("DELETE FROM crm_presence WHERE seen_at < now() - interval '90 seconds'"))
-            continue
-        if e.kind == "close":
-            await db.execute(text("DELETE FROM crm_presence WHERE visit_id=:visit_id"), data)
+        if e.kind in ("heartbeat", "close"):
+            seen[data["visit_id"]] = e.kind  # the last word on each visit counts: still open, or closed
+        if e.kind != "heartbeat":
+            rows.append(dict(data, id=e.id, kind=e.kind, action=e.action))
+    # Always in the same order, so two servers saving the same visits never wait for each other.
+    here = [{"visit_id": v} for v in sorted(seen, key=str) if seen[v] == "heartbeat"]
+    gone = [{"visit_id": v} for v in sorted(seen, key=str) if seen[v] == "close"]
+    if gone:
+        await db.execute(text("DELETE FROM crm_presence WHERE visit_id=:visit_id"), gone)
+    if here:
+        await db.execute(
+            text("""INSERT INTO crm_presence(visit_id) VALUES (:visit_id)
+            ON CONFLICT (visit_id) DO UPDATE SET seen_at=clock_timestamp()"""),
+            here,
+        )
+        await db.execute(text("DELETE FROM crm_presence WHERE seen_at < now() - interval '90 seconds'"))
+    if rows:
         await db.execute(
             text("""INSERT INTO crm_events
               (id,visit_id,kind,action,host,surface,placement,path,landing,referral,source,medium,campaign)
               VALUES (:id,:visit_id,:kind,:action,:host,:surface,:placement,:path,:landing,:referral,:source,:medium,:campaign)
               ON CONFLICT (id) DO NOTHING"""),
-            dict(data, id=e.id, kind=e.kind, action=e.action),
+            rows,
         )
+
+
+async def _save(*batches: Batch) -> None:
+    async with async_session_factory() as db:
+        await ingest(db, *batches)
+        await db.commit()
+
+
+_together = Grouped(lambda *batches: _save(*batches))
+
+
+async def record(batch: Batch) -> None:
+    """Save a page's events together with those of every other page waiting at that moment, over one connection.
+    Pages used to take a connection each, and a few visitors arriving together kept the others waiting for an answer
+    (docs/91). It returns once the events are saved, so a page is never told "saved" for something that was lost."""
+    if any(dimensions(e.attribution) for e in batch.events):
+        await _together(batch)

@@ -8,7 +8,7 @@ from typing import Optional
 from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.session import async_session_factory
+from app.db.session import async_session_factory, only_reading
 from app.models.conversation import Conversation
 from app.models.message import Message
 from app.schemas.chat import ConversationRecoveryContext, ResetSessionResponse
@@ -126,6 +126,7 @@ async def get_recovery_context(
     else:
         try:
             async with async_session_factory() as local_db:
+                await only_reading(local_db)
                 await _inspect_db(local_db)
         except Exception as e:
             logger.warning('DB session factory unavailable for recovery context: %s', e)

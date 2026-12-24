@@ -454,10 +454,11 @@ async def refresh(force: bool = False) -> dict:
     try:
         from sqlalchemy import select
 
-        from app.db.session import async_session_factory
+        from app.db.session import async_session_factory, only_reading
         from app.models.memory import UserMemory
 
         async with async_session_factory() as db:
+            await only_reading(db)
             rows = (await db.execute(select(UserMemory).where(UserMemory.session_id == SYSTEM_SESSION))).scalars().all()
         stored, pieces = {}, {}
         latest = None

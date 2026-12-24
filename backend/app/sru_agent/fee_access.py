@@ -349,7 +349,8 @@ _WORRY = re.compile(r"\b(?:can\s?not|can['’]?t|could\s?n['’]?t|unable\s+to|n
                     r"\b(?:fees?|cost|it|that)\b[^.?!]{0,25}\b(?:too|very|so)\s+(?:high|expensive|costly|much)\b[^.?!]{0,30}"
                     r"\b(?:for\s+(?:us|me|my\s+family)|family)\b|"
                     r"\b(?:not|isn['’]?t)\s+(?:be\s+)?(?:too|very|so|that)\s+(?:costly|expensive)\b|"
-                    r"\b(?:poor|low[- ]income|middle[- ]class)\s+family\b|\bfinancial(?:ly)?\s+(?:problems?|weak|difficult\w*|issues?)\b", re.I)
+                    r"\b(?:poor|low[- ]income|middle[- ]class)\s+family\b|\bfinancial(?:ly)?\s+(?:problems?|weak|difficult\w*|issues?|help|support|aid|assistance)\b|"
+                    r"\b(?:help|support|assistance)\s+(?:with|for)\s+(?:the\s+|my\s+|our\s+)?(?:money|costs?|expenses?)\b", re.I)
 _FIGURE = re.compile(r"\b(?:how\s+much|what\s+(?:is|are)\s+the\s+(?:\w+\s+){0,3}(?:fees?|tuition|cost)|calculate|estimate|breakdown|"
                      r"structure|total|exact|amount|per\s+(?:year|semester))\b|₹|\b(?:rs\.?|inr)\s*\d|\d,\d{2,3}|"
                      r"\b\d+(?:\.\d+)?\s*(?:lakhs?|lacs?|k|rupees|rs)\b", re.I)

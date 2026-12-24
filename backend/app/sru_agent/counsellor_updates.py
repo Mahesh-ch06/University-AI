@@ -156,15 +156,38 @@ def _asked_whether(question: str) -> str | None:
     return f"whether {who.lower()} {rest}" if aux == "do" else f"whether {who.lower()} {aux} {rest}"
 
 
+_WH = r"(?P<wh>when|where|how(?:\s+(?:many|much|long|often|far)(?:\s+\w+)?)?|(?:which|what)\s+\w+)"
+_ASKED_WH = re.compile(rf"(?:and |but |so |then )?{_WH}\s+(?:do|(?P<aux>can|could|will|should|must|may))\s+"
+                       r"(?P<who>i|we|(?:the\s+|my\s+|our\s+)?[a-z]+s|(?:my|our)\s+\w+)\s+(?P<rest>[^?.!,\n]{2,80})\??", re.I)
+_ASKED_THE = re.compile(r"(?:and |but |so |then )?(?P<wh>what|which|when|where|who)\s+(?P<be>is|are)\s+(?P<rest>the\s+[^?.!,\n]{3,70})\??", re.I)
+_ASKS = re.compile(r"\?|\b(?:who|what|when|where|which|why|how|is|are|do|does|did|can|could|will|would|should|tell|give|show|explain|share|"
+                   r"list|need|want|compare|about|details?)\b", re.I)
+
+
+def _asked_what(question: str) -> str | None:
+    """"When do admissions start?" as "when admissions start", "What is the last date?" as "the last date"."""
+    q = " ".join((question or "").split())
+    if len(q.split()) > 14:
+        return None
+    theirs = lambda words: " ".join(_THEIRS.get(w.lower(), w) for w in words.split())  # noqa: E731
+    if m := _ASKED_WH.fullmatch(q):
+        return " ".join(filter(None, (m["wh"].lower(), theirs(m["who"]).lower(), (m["aux"] or "").lower(), theirs(m["rest"]))))
+    if m := _ASKED_THE.fullmatch(q):
+        rest = theirs(m["rest"][0].lower() + m["rest"][1:])
+        return rest if m["wh"].lower() in ("what", "which") else f"{m['wh'].lower()} {rest} {m['be'].lower()}"
+    return None
+
+
 def _named_gap(text: str, question: str, *, single: bool) -> str:
     from .fee_access import says_something
+    asks = bool(_ASKS.search(question))
     rest = text.replace(MISSING, "")
-    if single and says_something(re.sub(r"[^.!?\n]*\b(?:contact|confirm|verify|check|ask|call)\b[^!?\n]*", "", rest)):
+    if (single or not asks) and says_something(re.sub(r"[^.!?\n]*\b(?:contact|confirm|verify|check|ask|call)\b[^!?\n]*", "", rest)):
         lines = text.split("\n")
         kept = [ln.replace(MISSING, "").rstrip() if MISSING in ln else ln for ln in lines]
         kept = [ln for ln, was in zip(kept, lines) if ln == was or _LEAD.sub("", ln, count=1).strip()]
         return "\n".join(kept).strip()
-    whether = _asked_whether(question)
+    whether = _asked_whether(question) or (_asked_what(question) if single else None)
     return text.replace(MISSING, f"SR University hasn’t confirmed {whether}.", 1) if whether else text
 
 

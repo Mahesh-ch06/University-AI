@@ -275,7 +275,16 @@ Faults found by reading, with what Buddy does now (`tests/test_answer_faults.py`
 | A numbered list lost a step and counted 1, 2, 4; an empty note stayed behind | The list counts on and the empty note goes. |
 | “This information needs confirmation” did not say which information | The missing detail is named. Under a complete answer to one question it is left out. |
 | “What is IEP?” and “Are internships compulsory?” after placement questions were answered from the placement page | The question itself is searched too. |
-| The months of a semester given as the date admissions open; guesses about why online reviews are bad | The model is told not to. This is an instruction and not a guarantee. |
+| The months of a semester given as the date admissions open; guesses about why online reviews are bad | The model is told not to. It still did both in the next run, so the answer is now also checked: a month for admissions stays only when a source gives it, and a guess about reviews is replaced by “I haven’t read those reviews, so I can’t say what is behind them.” |
+
+The same 144 questions were asked again on 24 December 2026 (GitHub run 51495960804): 144 answers, 98 of them by Gemini, half within 2.1 s and 95% within 5.2 s. Reading every answer found these faults:
+
+| Fault | Now |
+| --- | --- |
+| “When do admissions start?” → “This information needs confirmation” without saying which | “SR University hasn’t confirmed when admissions start.” The same for questions with where, which, what and how many. |
+| The same line under an answer to a statement (“He also wrote EAMCET”) | Left out: nothing was asked. |
+| “Can I get any help with money?” → “Which programme should I check?” | Answered with the scholarship and loan choices. |
+| The bus answer spoke of “the transport section” of Buddy’s own notes | It says that SR University gives two times, 5:00 PM and 5:40 PM, and that the transport office confirms it. |
 
 ### The chat button and the keyboard (23 Dec 2026)
 

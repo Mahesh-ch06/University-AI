@@ -212,6 +212,7 @@ async def add_message(
     metadata: dict | None = None,
     created_at: datetime | None = None,
     message_id: uuid.UUID | None = None,
+    flush: bool = True,
 ) -> Message:
     """Add a message to a conversation.
 
@@ -230,7 +231,8 @@ async def add_message(
     if created_at is not None:
         msg.created_at = created_at
     db.add(msg)
-    await db.flush()
+    if flush:
+        await db.flush()
     return msg
 
 

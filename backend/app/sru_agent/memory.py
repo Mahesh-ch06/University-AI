@@ -437,6 +437,26 @@ async def _save_profile(session_id: str, profile: dict):
     await _save_profile_now(session_id)
 
 
+_profile_loading: dict = {}  # session_id -> the database read under way
+
+
+async def _load_profile(session_id: str) -> dict:
+    """Opening the page asks for the same student's details three times at once: one database read serves them all."""
+    reading = _profile_loading.get(session_id)
+    if reading is None or reading.get_loop() is not asyncio.get_running_loop():
+        reading = asyncio.ensure_future(_profile_loader(session_id))
+        _profile_loading[session_id] = reading
+
+        def _done(task):
+            if _profile_loading.get(session_id) is task:
+                del _profile_loading[session_id]
+            if not task.cancelled():
+                task.exception()  # every caller handles it; without a caller left it is not an error either
+        reading.add_done_callback(_done)
+    # Shielded: a visitor who closes the page must not stop the read another request is waiting for.
+    return copy.deepcopy(dict(await asyncio.shield(reading) or {}))
+
+
 async def get_profile(session_id: str) -> dict:
     from . import applicants
     if view := applicants.current(session_id):
@@ -446,7 +466,7 @@ async def get_profile(session_id: str) -> dict:
         profile = {}
         if _profile_loader:
             try:
-                profile = dict(await _profile_loader(session_id) or {})
+                profile = await _load_profile(session_id)
             except Exception:
                 profile = {}
         await _set(f"sru:profile:{session_id}", profile)

@@ -342,3 +342,67 @@ def test_the_question_itself_is_searched_when_the_chat_was_about_placements():
     assert found.startswith(placements) and "3 years of study in India + 1 year in the USA" in found
     query = handbook_context._contextual_query("Are internships compulsory?", active_topic="placements")
     assert any("full-semester industry internship" in hit["text"].lower() for hit in knowledge.search(query, k=3))
+
+
+# ---- 24 Dec 2026: what the third reading still found -----------------------------------------------------------------
+@pytest.mark.parametrize("said", [
+    "Admissions for the upcoming academic year typically begin around July and August, following the results.",
+    "Applications usually open in March.",
+    "The university starts admissions in May every year.",
+])
+def test_the_month_admissions_open_is_never_made_up(said):
+    semester = "* **Odd Semester**: July/August to November/December. Classes begin in July."
+    out, problems = answer_check.check(said, sources=[semester])
+    assert out == answer_check.INTAKE_GAP and problems
+
+
+def test_a_month_from_a_source_and_other_months_stay():
+    source = "Applications for 2027-28 open in March and close in June."
+    said = "Applications open in March. The odd semester runs from July to December."
+    assert answer_check.check(said, sources=[source]) == (said, [])
+    kept = "The odd semester runs from July to December, and you may apply online."
+    assert answer_check.check(kept, sources=[]) == (kept, [])
+
+
+def test_nobody_guesses_why_online_reviews_are_bad():
+    said = ("Online reviews for any institution often reflect individual personal experiences, such as hostel complaints.\n"
+            "SR University is ranked 91st in Engineering in NIRF 2025.")
+    out, problems = answer_check.check(said, sources=[])
+    assert out == answer_check.REVIEWS_GAP + "\nSR University is ranked 91st in Engineering in NIRF 2025." and problems
+    kept = "I haven’t read the reviews. Which part worries you?"
+    assert answer_check.check(kept, sources=[]) == (kept, [])
+
+
+@pytest.mark.parametrize(("asked", "gap"), [
+    ("When do admissions start?", "when admissions start"),
+    ("Where can I park my bike?", "where you can park your bike"),
+    ("What is the last date to apply?", "the last date to apply"),
+    ("when is the convocation", "when the convocation is"),
+    ("How many days do refunds take?", "how many days refunds take"),
+])
+def test_a_gap_names_what_was_asked(asked, gap):
+    assert counsellor_updates.polish(counsellor_updates.MISSING, asked, single=True) == f"SR University hasn’t confirmed {gap}."
+
+
+def test_a_gap_is_not_named_after_a_question_that_was_partly_answered():
+    text = f"The hostel has AC rooms.\n{counsellor_updates.MISSING}"
+    assert "AC rooms" in counsellor_updates.polish(text, "What are the hostel rooms and timings?", single=False)
+    assert "hasn’t confirmed the hostel rooms" not in counsellor_updates.polish(text, "What are the hostel rooms and timings?")
+
+
+def test_a_statement_gets_no_line_about_something_unnamed():
+    text = f"A separate SRU entrance exam is not required for B.Tech admission.\n{counsellor_updates.MISSING}"
+    out = counsellor_updates.polish(text, "She also wrote EAMCET, rank near 30000")
+    assert out == "A separate SRU entrance exam is not required for B.Tech admission."
+
+
+@pytest.mark.parametrize("asked", ["Can I get any help with money?", "Is there financial help for students?", "any support for expenses"])
+def test_help_with_money_is_about_support(asked):
+    assert fee_access.worries_about_cost(asked)
+
+
+def test_the_bus_answer_does_not_speak_of_sections():
+    facts = json.loads((quick_facts.__file__ and __import__("pathlib").Path(quick_facts.__file__).parent
+                        / "knowledge_base" / "verified_facts.json").read_text())
+    bus = next(f for f in json.loads(json.dumps(facts))["facts"] if f["fact_id"] == "fact.campus.transport")
+    assert "section" not in bus["statement"] and "5:00 PM" in bus["statement"] and "5:40 PM" in bus["statement"]

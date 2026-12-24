@@ -111,11 +111,13 @@ def _agent_memory_stays_in_the_test():
     memory.set_history_loader(None)
     memory.set_state_store(None, None)          # the conversation-state store too (v4.15.0)
     memory._state_saved.clear()
+    memory._profile_loading.clear()
     memory._local.clear()
     memory._hot.clear()
     memory._pending_writes.clear()
     _clear_test_redis()
     yield
+    memory._profile_loading.clear()
     memory._local.clear()
     memory._hot.clear()
     memory._pending_writes.clear()

@@ -305,6 +305,42 @@ def _drop_loan_figures(text: str, keep: set[int]) -> tuple[str, list[str]]:
     return re.sub(r"\n{3,}", "\n\n", out).strip(), removed
 
 
+_MONTH = re.compile(r"\b(january|february|march|april|may|june|july|august|september|october|november|december)\b", re.I)
+_INTAKE = re.compile(r"\b(?:admissions?|applications?|registrations?)\b[^.!?\n]{0,70}\b(?:open|start|begin|commence|close|end)(?:s|ing|ed)?\b|"
+                     r"\b(?:open|start|begin|commence|close|end)(?:s|ing)?\b[^.!?\n]{0,30}\b(?:admissions?|applications?|registrations?)\b", re.I)
+_REVIEWS_GUESS = re.compile(r"\breviews?\b[^.!?\n]{0,80}\b(?:reflects?|stems?|comes?\s+from|arises?|results?\s+from|due\s+to|because|"
+                            r"based\s+on|influenced\s+by|vary|varies)\b", re.I)
+INTAKE_GAP = "SR University hasn’t confirmed when admissions open."
+REVIEWS_GAP = "I haven’t read those reviews, so I can’t say what is behind them."
+
+
+def _replace_guesses(text: str, sources: list | None) -> tuple[str, list[str]]:
+    """Two things the model makes up although it is told not to (24 Dec 2026): the month admissions open, taken from
+    the months of a semester, and why online reviews are good or bad. The month stays when a source gives it."""
+    if not (_INTAKE.search(text) and _MONTH.search(text) or _REVIEWS_GUESS.search(text)):
+        return text, []
+    known = {m.casefold() for src in sources or []
+             for s in re.split(r"(?<=[.!?])\s+|\\n|\n", src if isinstance(src, str) else json.dumps(src, ensure_ascii=False, default=str))
+             if _INTAKE.search(s) for m in _MONTH.findall(s)}
+    problems, lines = [], []
+    for line in text.split("\n"):
+        kept = []
+        for sentence in _sentences(line) if line.strip() else [line]:
+            gap = None
+            if _INTAKE.search(sentence) and (made_up := {m.casefold() for m in _MONTH.findall(sentence)} - known):
+                gap = INTAKE_GAP
+                problems.append("admission month in no source: " + ", ".join(sorted(made_up)))
+            elif _REVIEWS_GUESS.search(sentence):
+                gap = REVIEWS_GAP
+                problems.append("a guess about online reviews")
+            if gap is None:
+                kept.append(sentence)
+            elif gap not in kept and not any(gap in done for done in lines):
+                kept.append(re.match(r"\s*(?:>\s*)?(?:(?:[-*•]|\d{1,2}[.)])\s+)?", sentence)[0] + gap)
+        lines.append(" ".join(s.strip() if i else s for i, s in enumerate(kept)) if kept else None)
+    return "\n".join(ln for ln in lines if ln is not None), problems
+
+
 def check(text: str, *, fee_result: dict | None = None, sources: list | None = None,
           said: str = "", fee_sources: list | None = None, exact: str = "") -> tuple[str, list[str]]:
     """(text to send, problems found). `sources`: strings or JSON-able objects verified for this turn.
@@ -317,6 +353,8 @@ def check(text: str, *, fee_result: dict | None = None, sources: list | None = N
     out, leaked = scrub_tool_names(text)
     if leaked:
         problems.append("internal tool name removed")
+    out, guesses = _replace_guesses(out, sources)
+    problems += guesses
     if fee_result and fee_result.get("status") == "ok":
         right = int(fee_result.get("scholarship_percent") or 0)
 

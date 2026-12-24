@@ -11,7 +11,7 @@ from tests.test_conversation_journeys import _to_the_board_step
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
-HOSTEL = re.compile(r"hostel|\bmess\b|dining|4,?000|seats?\b|four meals|supervisor|హాస్టల్|हॉस्टल", re.I)
+HOSTEL = re.compile(r"hostel|\bmess\b|dining|(?<![\w-])4,?000|seats?\b|four meals|supervisor|హాస్టల్|हॉस्टल", re.I)
 CLOCK = re.compile(r"\d\s*(?:AM|PM)|\d:\d\d", re.I)
 DISH = "Hyderabadi chicken dum biryani"
 

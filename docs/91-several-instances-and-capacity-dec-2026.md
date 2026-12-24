@@ -188,6 +188,54 @@ Known limits (not changed here):
   checks the one-process behaviour).
 - Two tests check one-process speed behaviour (background saves) and fail by design with `AGENT_LOCAL_CACHE=false`.
 
+## Several visitors at the same moment (24 Dec 2026)
+
+**What was wrong.** One visitor got an answer in 1.7 s on the live site. Four visitors who opened it at the same moment
+waited 8.0 to 12.7 s. The server is in Singapore, the database in London, and there are three connections for everyone
+(see above). Every question to the database takes about 0.2 s, and one visit with one question took a connection twelve
+times:
+
+- each use first tested the connection, which is three more trips;
+- the page asks for the same student's details three times at once, and each request read them again;
+- the same details were saved three or four times during one answer;
+- every page count (`/engagement`) used a connection of its own.
+
+**What changed.** No answer, table or setting changed.
+
+| Change | File |
+|---|---|
+| A connection is tested only when nobody used it for 10 seconds. A broken one is replaced before the student notices | `app/db/session.py` `_check_idle_connections` |
+| Reading opens no transaction (one trip instead of three) | `only_reading` |
+| Requests for the same student at the same moment share one read | `app/sru_agent/memory.py` `_load_profile` |
+| Saves wait for a place and always leave one connection for answers | `saving_place` |
+| Student details, chat states and new chats that wait go to the database together, in one transaction. One that cannot be saved does not cost the others | `app/db/grouped.py`, used in `app/services/agent_profile_store.py` and `agent_bridge.py` |
+| Page counts that arrive together are saved the same way. The page still hears "saved" only after it is | `app/services/crm_tracking.py` `record` |
+| A question and its answer travel together | `agent_bridge.agent_turn_logger` |
+| A server that stops finishes the saves that wait, for up to 60 seconds instead of 10. Render allows 120 | `app/main.py` |
+
+**Measured** on one computer with the same distance added to the database (0.18 s for each trip) and three connections.
+Every visitor opens the page and asks one question a second later:
+
+| At the same moment | Before: middle / slowest | After: middle / slowest |
+|---|---|---|
+| 1 | 5.4 s | 1.8 s |
+| 4 | 2.5 / 5.7 s | 0.1 / 0.1 s |
+| 10 | 12.1 / 21.4 s; in a second run 31.5 / 39.2 s | 0.1 to 0.2 / 0.2 to 1.4 s |
+| 30 | not measured | 1.0 / 3.8 s; as the first visitors after a start 7.3 to 7.5 / 10.6 to 11.1 s |
+
+The first line includes the first connection to the database after a start. The question in this measurement is answered
+without Gemini, so the time Gemini needs comes on top. Every visitor got the right answer in every run.
+
+**A stop right after a rush** (what a deploy does): the version before saved 5 of 10 chats and lost 5. The new one saved
+40 of 40 and stopped after 21 seconds.
+
+These are measurements on a test computer. The live site is measured again once this version is there. Each chat turn is
+still saved on its own and needs a connection for about 1.5 s. With two places that is about 80 turns a minute without a
+break; above that the saves fall behind, and the answers do not.
+
+**Not changed:** the distance itself. A database next to the server would remove most of it, and it is the owner's
+decision. Tests: `tests/test_database_waiting.py`.
+
 ## What limits capacity
 
 - **Gemini quota, not Render.** One instance runs 40 model turns at once; at about 2.5 s a turn that is about 16 turns

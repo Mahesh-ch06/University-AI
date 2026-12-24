@@ -31,7 +31,7 @@ router = APIRouter(prefix="/api/v1", tags=["Admissions CRM"])
 
 
 @router.post("/engagement", status_code=204)
-async def collect(batch: Batch, request: Request, db: Database):
+async def collect(batch: Batch, request: Request):
     if not settings.CRM_TRACKING:
         return
     from app.main import _origin_allowed
@@ -46,7 +46,7 @@ async def collect(batch: Batch, request: Request, db: Database):
             raise HTTPException(403, "Page origin mismatch")
     if not await memory.allow_request("engagement:" + security.ip_bucket(request), limit=180):
         raise HTTPException(429, "Try later")
-    await crm_tracking.ingest(db, batch)
+    await crm_tracking.record(batch)
 
 
 @router.get("/admin/crm/report")

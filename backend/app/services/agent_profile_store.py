@@ -13,9 +13,10 @@ import json
 import logging
 import uuid
 
-from sqlalchemy import delete, select
+from sqlalchemy import and_, or_, select, text
 
-from app.db.session import async_session_factory
+from app.db.grouped import Grouped
+from app.db.session import async_session_factory, only_reading, saving_place
 from app.models.lead import ProspectiveLead
 from app.models.memory import UserMemory
 from app.sru_agent import config as agent_config
@@ -64,6 +65,7 @@ def _durable(profile: dict) -> dict:
 
 async def load_profile(session_id: str) -> dict:
     async with async_session_factory() as db:
+        await only_reading(db)
         rows = (await db.execute(
             select(UserMemory).where(UserMemory.session_id == session_id,
                                      UserMemory.memory_key.like(PREFIX + "%")))).scalars().all()
@@ -77,28 +79,49 @@ async def load_profile(session_id: str) -> dict:
     return profile
 
 
+async def _save_rows(*wanted: tuple[str, str, dict, str | None]) -> None:
+    """For each (session, start of the key, {key: value}, conversation or None): the rows whose key starts like that
+    become exactly these. The rows of several students go in one transaction."""
+    from app.config import settings
+
+    async with async_session_factory() as db:
+        if settings.CRM_CLEANUP and (chats := [c for *_, c in wanted if c]):
+            # Take the write lock before checking the retirement marker so cleanup cannot race this save.
+            await db.execute(text("LOCK TABLE user_memories IN ROW EXCLUSIVE MODE"))
+            retired = {str(c) for c in (await db.scalars(text(
+                "SELECT conversation_id FROM crm_retired WHERE conversation_id = ANY(cast(:ids AS uuid[]))"),
+                {"ids": chats})).all()}
+            wanted = tuple(w for w in wanted if w[3] not in retired)
+        newest = {(session_id, start): values for session_id, start, values, _ in wanted}
+        if not newest:
+            return
+        rows = (await db.execute(select(UserMemory).where(or_(*(
+            and_(UserMemory.session_id == session_id, UserMemory.memory_key.like(start + "%"))
+            for session_id, start in newest))))).scalars().all()
+        for (session_id, start), values in sorted(newest.items(), key=lambda item: item[0]):
+            existing = {row.memory_key: row for row in rows
+                        if row.session_id == session_id and row.memory_key.startswith(start)}
+            for key, value in values.items():
+                row = existing.pop(key, None)
+                if row is None:
+                    db.add(UserMemory(id=uuid.uuid4(), session_id=session_id, memory_key=key, memory_value=value,
+                                      consented=True))
+                elif row.memory_value != value:
+                    row.memory_value = value
+            for row in existing.values():
+                await db.delete(row)
+        await db.commit()
+
+
+_save_together = Grouped(lambda *wanted: _save_rows(*wanted), saving_place)
+
+
 async def save_profile(session_id: str, profile: dict) -> None:
     wanted = _durable(profile)
     before = _last_saved.get(session_id)
     if before == wanted and agent_config.AGENT_LOCAL_CACHE:
         return  # nothing changed: no database round trip (with several instances another one may have written since)
-    async with async_session_factory() as db:
-        rows = (await db.execute(
-            select(UserMemory).where(UserMemory.session_id == session_id,
-                                     UserMemory.memory_key.like(PREFIX + "%")))).scalars().all()
-        existing = {row.memory_key[len(PREFIX):]: row for row in rows}
-        for key, encoded in wanted.items():
-            row = existing.get(key)
-            if row is None:
-                db.add(UserMemory(id=uuid.uuid4(), session_id=session_id, memory_key=PREFIX + key,
-                                  memory_value=encoded, consented=True))
-            elif row.memory_value != encoded:
-                row.memory_value = encoded
-        gone = [PREFIX + key for key in existing if key not in wanted]
-        if gone:
-            await db.execute(delete(UserMemory).where(UserMemory.session_id == session_id,
-                                                      UserMemory.memory_key.in_(gone)))
-        await db.commit()
+    await _save_together((session_id, PREFIX, {PREFIX + key: value for key, value in wanted.items()}, None))
     _last_saved[session_id] = wanted
     if len(_last_saved) > 5000:  # keep the change-detection cache small
         for key in list(_last_saved)[:1000]:
@@ -115,6 +138,7 @@ async def load_history(session_id: str, conversation_id: str) -> list:
     except (TypeError, ValueError):
         return []
     async with async_session_factory() as db:
+        await only_reading(db)
         owner = (await db.execute(select(Conversation.session_id).where(Conversation.id == conv_uuid))).scalar()
         if owner != session_id:
             return []  # never read another student's conversation
@@ -158,37 +182,14 @@ async def save_conversation_state(session_id: str, conversation_id: str, state: 
     encoded = json.dumps(state, ensure_ascii=False, default=str)
     parts = [encoded[i:i + STATE_CHUNK] for i in range(0, len(encoded), STATE_CHUNK)] or [""]
     base = f"{STATE_PREFIX}{conversation_id}"
-    async with async_session_factory() as db:
-        from app.config import settings
-        if settings.CRM_CLEANUP:
-            from sqlalchemy import text
-            # Take the write lock before checking the retirement marker so cleanup cannot race this save.
-            await db.execute(text("LOCK TABLE user_memories IN ROW EXCLUSIVE MODE"))
-            if await db.scalar(text("SELECT 1 FROM crm_retired WHERE conversation_id=cast(:id AS uuid)"), {"id":conversation_id}):
-                return
-        rows = (await db.execute(select(UserMemory).where(
-            UserMemory.session_id == session_id, UserMemory.memory_key.like(base + "%")))).scalars().all()
-        existing = {row.memory_key: row for row in rows}
-
-        def put(key: str, value: str):
-            row = existing.pop(key, None)
-            if row is None:
-                db.add(UserMemory(id=uuid.uuid4(), session_id=session_id, memory_key=key, memory_value=value,
-                                  consented=True))
-            elif row.memory_value != value:
-                row.memory_value = value
-
-        put(base, json.dumps({"__pieces__": len(parts)}))
-        for i, part in enumerate(parts):
-            put(f"{base}#{i}", part)
-        for row in existing.values():          # pieces left from a longer earlier state
-            await db.delete(row)
-        await db.commit()
+    rows = {base: json.dumps({"__pieces__": len(parts)}), **{f"{base}#{i}": part for i, part in enumerate(parts)}}
+    await _save_together((session_id, base, rows, str(conversation_id)))
 
 
 async def load_conversation_state(session_id: str, conversation_id: str) -> dict:
     base = f"{STATE_PREFIX}{conversation_id}"
     async with async_session_factory() as db:
+        await only_reading(db)
         rows = (await db.execute(select(UserMemory).where(
             UserMemory.session_id == session_id, UserMemory.memory_key.like(base + "%")))).scalars().all()
     values = {row.memory_key: row.memory_value for row in rows}
