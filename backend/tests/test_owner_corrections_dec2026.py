@@ -282,6 +282,23 @@ async def test_the_bus_fee_needs_no_number(public_chat):  # noqa: F811
     assert "**Karimnagar**" in town.text and "at the time of joining" in town.text and not CLOCK.search(town.text)
 
 
+@one_loop
+@pytest.mark.parametrize("said", [
+    "What are the bus timings and the bus fee?", "bus timings and fee", "What is the bus fee? And what time does it leave?",
+    "How much is the bus fee and when should I pay it?", "bus fee, bus timings"])
+async def test_two_bus_questions_in_one_message_need_no_number(said, public_chat):  # noqa: F811
+    shown = await Chat().send(said)
+    assert shown.text == BUS and not shown.types
+
+
+@one_loop
+@pytest.mark.parametrize(("said", "asked"), [("What is the hostel fee and the bus fee?", "the hostel fee"),
+                                             ("bus timings and CSE fee", "the B.Tech CSE fee details")])
+async def test_beside_the_bus_only_the_other_fee_waits_for_the_number(said, asked, public_chat):  # noqa: F811
+    shown = await Chat().send(said)
+    assert "at the time of joining" in shown.text and f"To see **{asked}**" in shown.text and shown.types == ["contact_details_form"]
+
+
 def test_the_number_of_buses_is_named_as_missing():
     assert "I don’t have a confirmed number of buses yet" in ask("How many buses does the university have?").text
     assert ask("How many bus stops are there from Hanamkonda?") is None or "number of buses" not in ask("How many bus stops are there from Hanamkonda?").text
