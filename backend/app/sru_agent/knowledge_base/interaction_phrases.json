@@ -290,6 +290,13 @@
    "hi-Latn": "Aapka number aapki enquiry ke saath rehta hai aur SR University ki admissions team use dekh sakti hai. Main use doosre students ya visitors ko nahi dikhata. Hatwane ke liye **{email}** par likhiye.",
    "hi": "आपका नंबर आपकी पूछताछ के साथ रहता है और SR University की एडमिशन टीम उसे देख सकती है। मैं उसे दूसरे छात्रों या आगंतुकों को नहीं दिखाता। हटवाने के लिए **{email}** पर लिखिए।"
   },
+  "remove_data": {
+   "en": "To have your details deleted, write to **{email}**. SR University’s admissions team will take care of it; I can’t delete them from this chat.",
+   "te-Latn": "Mee details delete cheyyali ante **{email}** ki rayandi. SR University admissions team adi chustundi; ee chat nunchi nenu delete cheyyalenu.",
+   "te": "మీ వివరాలు తొలగించాలంటే **{email}**కి రాయండి. SR University అడ్మిషన్స్ టీమ్ అది చూసుకుంటుంది; ఈ చాట్ నుంచి నేను తొలగించలేను.",
+   "hi-Latn": "Apni details delete karwane ke liye **{email}** par likhiye. SR University ki admissions team ye karegi; main is chat se delete nahi kar sakta.",
+   "hi": "अपनी जानकारी हटवाने के लिए **{email}** पर लिखिए। SR University की एडमिशन टीम यह करेगी; मैं इस चैट से नहीं हटा सकता।"
+  },
   "corrected": {
    "en": "Thanks for correcting that. I’ll use **{value}**.",
    "te-Latn": "Correct chesinanduku thanks. Nenu **{value}** vaadatanu.",

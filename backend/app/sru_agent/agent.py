@@ -510,6 +510,8 @@ async def _about_the_chat(act, message: str, session_id: str, conversation_id, p
     elif act.kind == interaction.NUDGE and not acting:
         key = "nudge"
         step = await _step_again(profile, conv_state, session_id, conversation_id)
+    elif act.kind == interaction.PURPOSE and interaction.asks_to_remove_data(message):
+        key, values, keep_form = "remove_data", {"email": config.ADMISSIONS_EMAIL}, True
     elif act.kind == interaction.PURPOSE and interaction.asks_who_sees_number(message) and not interaction.asks_why_number(message):
         key, values, keep_form = "who_sees_number", {"email": config.ADMISSIONS_EMAIL}, True
     elif act.kind == interaction.PURPOSE or conv_state.get("gate_pending") and interaction.refuses_a_call(message):

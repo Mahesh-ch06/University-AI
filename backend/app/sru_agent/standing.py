@@ -169,6 +169,10 @@ _NOT_OUR_BUS = re.compile(
     r"refund|cancel\w*|opt\s+out|drop\s+out|complain\w*|contact|in-?charge|phone|e-?mail|number|driver|staff|student\s+help|accident|"
     r"saturdays?|sundays?|weekends?|holidays?|days|engineering|management|logistics|course|job|"
     r"tuition|exam\w*|library|hostels?|mess|scholarships?|how\s+(?:to|do\s+i|can\s+i)\s+(?:reach|come|get))\b", re.I)
+_BUS_PART_YEAR = re.compile(
+    r"\b(?:only|just)\s+(?:for\s+)?(?:one|1|a|first|second|some|few|two|2|half)\b.{0,12}\b(?:sem(?:ester)?s?|months?|year)\b|"
+    r"\b(?:one|1|single|half)\s+(?:sem(?:ester)?|month|year)\s+(?:only|alone)\b|\bmid[\s-]?(?:year|sem\w*)\b|"
+    r"\b(?:stop|leave|quit|discontinue|give\s+up)\s+(?:using\s+|taking\s+)?(?:the\s+)?bus\b|\bmonthly\b", re.I)
 _BUS_TIME = re.compile(r"\b(?:when|what\s+time|timings?|times?|schedules?|start(?:s|ing)?|leaves?|depart\w*|reach(?:es)?|return|arriv\w*|"
                        r"late|early|morning|evening|first|last|eppudu|kab|kitne\s+baje|enni\s+gantalaki)\b", re.I)
 _BUS_MONEY = re.compile(r"\b(?:fees?|fares?|cost\w*|charg\w*|price|pay|how\s+much|amount|expens\w*|free)\b", re.I)
@@ -193,7 +197,7 @@ _FROM = re.compile(r"\bfrom\s+(?P<a>[a-z]{4,20}(?:\s+(?!(?:to|and|or|for|are|doe
                    r"\b(?P<b>[a-z]{4,20})\s+(?:nundi|nunchi|nunci)\b", re.I)
 _NOT_A_TOWN = re.compile(r"\b(?:home|house|here|there|where|which|what|other|another|outside|any\w*|some\w*|every\w*|campus|college|university|hostels?|station|stand|stop|block|"
                          r"railway|airport|morning|evening|places?|towns?|villages?|cit(?:y|ies)|near\w*|that|this|these|those|your|next|first|monday|tuesday|wednesday|"
-                         r"thursday|friday|saturday|sunday|ekkada|inti|intlo|today|tomorrow)\b", re.I)
+                         r"thursday|friday|saturday|sunday|ekkada|inti|intlo|today|tomorrow|both|sides?|time)\b", re.I)
 
 
 def from_town(text: str) -> str | None:
@@ -230,6 +234,8 @@ def _bus(message: str, history: list) -> Reply | None:
         return None
     if fees.find_program(message) and _BUS_MONEY.search(text):
         return None                                  # "B.Tech CSE fee and bus fee": the course fee has its own path
+    if _BUS_PART_YEAR.search(text):
+        return None                                  # "only for one semester": the handbook has the rule
     wants_detail = bool(_BUS_TIME.search(text) or _BUS_MONEY.search(text))
     if not (wants_detail or _BUS_ANY.search(text) or _BUS_ALONE.fullmatch(message) or text != message):
         return None                                  # routes and stops: focused_answers lists them

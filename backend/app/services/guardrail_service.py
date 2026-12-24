@@ -154,11 +154,13 @@ def strip_unasked_fee_mentions(text: str) -> str:
                 p for p in parts
                 if not (_UNASKED_RUPEE_RE.search(p) and _UNASKED_TUITION_CTX_RE.search(p) and not _UNASKED_NON_TUITION_RE.search(p))
             ]
-            if kept:
+            if kept and re.search(r"[^\W\d_]", " ".join(kept)):        # a bare "1." is no line
                 lines_out.append(" ".join(kept).strip())
             continue
         lines_out.append(line)
-    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines_out)).strip()
+    from app.sru_agent.fee_access import renumbered
+    kept_text = re.sub(r"\n{3,}", "\n\n", "\n".join(lines_out)).strip()
+    return renumbered(kept_text) if len(lines_out) < len(text.splitlines()) else kept_text
 
 
 def verify_url_faithfulness(

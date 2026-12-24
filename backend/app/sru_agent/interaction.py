@@ -216,6 +216,16 @@ _WHO_SEES = re.compile(
     rf".{{0,20}}{_NUMBER}|\bwho\s+(?:can\s+|will\s+|all\s+)*(?:see|sees|get|gets|use|uses|have|has)\b.{{0,15}}{_NUMBER}", re.I)
 
 
+_REMOVE_DATA = re.compile(
+    r"\b(?:delete|remove|erase|wipe)\s+(?:all\s+)?(?:of\s+)?my\s+(?:\w+\s+)?(?:data|details|info\w*|records?|chats?|history|account)\b|"
+    r"\b(?:naa|na|mera|mere|meri|apna)\s+(?:data|details|info\w*|chats?)\s+(?:ni\s+|ko\s+)?(?:delete|remove|teesey\w*|hata\w*)\b", re.I)
+
+
+def asks_to_remove_data(message: str) -> bool:
+    """"Delete my data". A call or a visit that was asked for is cancelled by its own step."""
+    return bool(_REMOVE_DATA.search(_plain(message))) and len(message.split()) <= 14
+
+
 def says_repeated(message: str) -> bool:
     """"You already said that": the same words came twice. "I already told you" is told_already."""
     return bool(_REPEATED.search(_plain(message)))
@@ -378,7 +388,7 @@ def read(message: str, *, state: dict, source: str | None, form: dict | None = N
     if closes(text):
         return Turn(CLOSING, open_step, False)
     if source != "button":
-        if asks_why_number(text) or asks_who_sees_number(text):
+        if asks_why_number(text) or asks_who_sees_number(text) or asks_to_remove_data(text):
             return Turn(PURPOSE, open_step, False)
         if rejects_name_use(text) or introduces(text) or \
                 state.get("intro_pending") and name_given(text, answers_step=answers_step):

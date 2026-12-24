@@ -148,6 +148,10 @@ def claims(text: str) -> list[tuple[str, list[str]]]:
         raw = raw.strip()
         if not raw:
             continue
+        if out and (first := re.match(rf"(?:{_MARKER.pattern}\s*)+(?=\S)", raw, _MARKER.flags)):
+            # "... marks. [Pa3f1] Meeting this ...": the id closes the sentence before it, not the one after it
+            out[-1][1].extend(i.lower() for i in re.findall(_ANY_ID, first[0], re.IGNORECASE))
+            raw = raw[first.end():]
         ids = [i.lower() for m in _MARKER.finditer(raw) for i in re.findall(_ANY_ID, m.group(1), re.IGNORECASE)]
         clean = strip_markers(raw).strip()
         if not clean and ids and out:               # a marker alone on its "sentence": the previous one's
@@ -160,7 +164,11 @@ def claims(text: str) -> list[tuple[str, list[str]]]:
 
 # Also "While meeting this minimum ...", when the sentence that gave the minimum is gone.
 _LEANS_BACK = re.compile(r"\W*(?:(?:this|that|these|those|it|they|such|so|therefore|hence|which)\b|"
-                         r"(?:while|since|as|because|although|though|with|by|after|once|if)\b[^.,;]{0,30}\b(?:this|these|those)\b)", re.I)
+                         r"(?:while|since|as|because|although|though|with|by|after|once|if)\b[^.,;]{0,30}\b(?:this|these|those)\b|"
+                         r"\w+ing\s+(?:this|these|those)\b)|"
+                         r"[^.!?\n]{0,200}\b(?:address|e-?mail|number|link|steps?|details?|figures?|minimum)\s+(?:\w+\s+)?above\b", re.I)
+# The same over a line break: a new line that only says "it" or "they" can still stand on its own.
+_POINTS_BACK = re.compile(r"\W*(?:this|these|those|such)\b|\W*\w+ing\s+(?:this|these|those)\b|[^.!?\n]{0,200}\b\w+\s+above\b", re.I)
 _ONLY_A_LABEL = re.compile(r"[\s>*•+_-]*(?:\d{1,2}[.)])?\s*(?:\*\*[^*\n]{1,60}\*\*)?\s*:?\s*")
 
 
@@ -168,24 +176,29 @@ def without(text: str, wrong: set[str], supported: set[str] = frozenset()) -> st
     """The reply without these sentences, in the layout it was written in (lists, tables, paragraphs). A sentence that
     leans on a removed one ("This is the highest in ...") goes with it unless it is supported on its own."""
     from .fee_access import renumbered, without_orphans
-    out = []
+    out, last = [], False
     for line in _short_tags(text).split("\n"):
         mark = _LIST_MARK.match(line)[0]
-        kept, cut, last = [], False, False
+        kept, cut, new_line = [], False, True
+        if not re.search(r"\w", re.sub(r"\[!\w+\]", "", line)):      # a blank line or a "[!NOTE]": the next one can still lean back
+            out.append(line)
+            continue
         for piece in _WITHIN_LINE.split(line[len(mark):]):
             clean = strip_markers(piece).strip()
-            if clean in wrong or last and (not clean or _LEANS_BACK.match(clean) and clean not in supported):
-                cut = last = True
+            if clean in wrong or last and (not clean or clean not in supported and (
+                    _POINTS_BACK if new_line else _LEANS_BACK).match(clean)):
+                cut, last, new_line = True, True, False
                 continue
-            last = False
+            last = new_line = False
             kept.append(piece)
         rest = " ".join(kept)
         if cut and (line.lstrip().startswith("|") or _ONLY_A_LABEL.fullmatch(strip_markers(rest))):
             continue
         out.append(mark + rest if cut else line)
+        last = last and not kept
     clean = "\n".join(without_orphans(out))
     clean = re.sub(r"(?m)^\|.*\|\n\|[\s:|-]+\|(?:\n(?!\|)|\Z)", "", clean)       # a table with no row left
-    return renumbered(re.sub(r"\n{3,}", "\n\n", strip_markers(clean)).strip())
+    return renumbered(re.sub(r"\n{3,}", "\n\n", strip_markers(clean)).strip()).strip()
 
 
 # ---- support ---------------------------------------------------------------------------------------------------

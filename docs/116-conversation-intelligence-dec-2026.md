@@ -60,6 +60,24 @@ The owner’s wording, in English, Telugu and Hindi (own script and Roman letter
 | “Is there a dress code for MBA?” | A description of the MBA | The dress code. A course is described only when the question is whether it exists. |
 | “We can’t pay this much”, then “B.Tech CSE” | The course menu | Goes on with the support: the marks. |
 | “I want AI & ML, but my parents are worried about money” | Only “Which programme?” | The support options first, then that question. |
+| “Is there a swimming pool? And what does it cost?” right after a bus answer | The bus answer | Not read as a bus question: only a question made of ride words is one. |
+| “Is there a bus from Khammam?” | “For any other town, service is unconfirmed” | The confirmed towns, then “I don’t have a confirmed bus from **Khammam** yet” and who can tell. The town is not asked for again. |
+| “They open only in May, is that true?” after the admissions answer | The same answer again | A shorter line: open right now, no need to wait. |
+| A bus answer | Followed by “What do you like doing after classes?” | Stands on its own. |
+| A list whose last item had no confirmed detail | Ended in an empty bullet | The bullet goes with it. |
+| The closing date, asked in Hindi | The answer and a call offer | The answer alone, as in English and Telugu. |
+| “Too costly for me”, “budget is a problem”, “people say it is a scam”, “is it late to apply” | Not understood as a worry, a review or the admissions status | The answers above. |
+
+**Found by reading 144 more real answers after that, and fixed**
+
+| Question | Before | Now |
+| --- | --- | --- |
+| “elgibility for agri”, or eligibility, placements and applying in one message | The true minimum was taken out, because the AI named a page with other figures as its source. The rest began with “Meeting this minimum” | The admission rule in the code also backs up a sentence about eligibility. A wrong minimum is still taken out. |
+| An answer with a source mark after the full stop | The mark counted for the next sentence, so the wrong one could be taken out | It belongs to the sentence before it. |
+| A sentence that pointed at one that was taken out (“the email address above”) | Stayed on its own | Goes with it, also across a line break. |
+| “What do I do this week?” | A list that began at 2 after a fee line was taken out | Counts from 1. |
+| “delete my data” | Half an answer | Says where to write, in five languages. |
+| “What if I use the bus for only one semester?” | The general bus answer | Answered from the university’s own rule for a part of the year. |
 
 Tests: `backend/tests/test_owner_corrections_dec2026.py`.
 

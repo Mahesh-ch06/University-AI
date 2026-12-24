@@ -276,7 +276,7 @@ _COMES_TO = re.compile(r"^\W*(?:does|do|will|can)\s+(?:it|they|that|this|the\s+b
                        r"(?:\s+(?:to|at|near|from|through|via|by|till|until|up\s+to))?\s+(?:the\s+)?(?P<c>[a-z][a-z ]{2,30}?)"
                        r"(?:\s+(?:(?:railway|bus)\s+)?(?:station|stand|stop|junction))?(?:\s+(?:also|too))?\W*$", re.I)
 _BUS = re.compile(r"\b(?:bus(?:es)?|transport|shuttle)\b|బస్|बस", re.I)
-_AND_THERE = re.compile(r"^\W*(?:and|what\s+about|how\s+about|and\s+what\s+about|and\s+from)\s+(?:from\s+)?(?P<town>[a-z]{4,20}(?:\s+[a-z]{4,20})?)\W*$", re.I)
+_AND_THERE = re.compile(r"^\W*(?:and|what\s+about|how\s+about|and\s+what\s+about|and\s+from)\s+(?P<from>from\s+)?(?P<town>[a-z]{4,20}(?:\s+[a-z]{4,20})?)\W*$", re.I)
 _ITS_TIME = re.compile(r"\W*(?:(?:and|so|ok|but)\s+)?(?:(?:what|which)\s+times?|when)\s+(?:does|do|will|is|are)\s+(?:it|they|that|this|the\s+bus(?:es)?)\b[^.?!]{0,40}"
                        r"[?.! ]*|\W*(?:what\s+about\s+|and\s+)?(?:the\s+|its\s+)?(?:timings?|schedule|time)\W*", re.I)
 # The answer to "Which location would you be travelling from?": "Hanamkonda", "I'm from Karimnagar", "Warangal nunchi".
@@ -340,7 +340,9 @@ def about_the_bus(message: str, history: list) -> str | None:
             h for h in history or [] if h.get("role") == "user"][-2:]):
         return "What are the bus timings?"
     place = _FROM_A_PLACE.match(message or "") or _COMES_TO.match(message or "")
-    if not place and (also := _AND_THERE.match(message or "")) and not _NO_TOWN.search(also["town"]) and not _NOT_THE_RIDE.search(message):
+    if not place and (also := _AND_THERE.match(message or "")) and (
+            standing.town_in(also["town"]) or also["from"] and not _NO_TOWN.search(also["town"]) and not _NOT_THE_RIDE.search(message)):
+        # "What about sports?" is no town, so without "from" it has to be a town on the routes
         mine = [h.get("text") or "" for h in history or [] if h.get("role") == "user"]
         if mine and _BUS.search(mine[-1]) and standing.from_town(mine[-1]):
             return f"Is there a bus from {also['town'].strip().title()}?"
@@ -350,7 +352,7 @@ def about_the_bus(message: str, history: list) -> str | None:
     if not place or not said or not _BUS.search(said[-1]):
         return None
     town = next(v for v in place.groupdict().values() if v).strip()
-    return None if re.search(r"\b(?:campus|college|university|hostel|sru|gate|home|house|my|our)\b", town, re.I) else (
+    return None if re.search(r"\b(?:campus|college|university|hostel|sru|gate|home|house|my|our|time|late|early|daily|every\s?day|here|there|\w+days?)\b", town, re.I) else (
         f"Is there a bus from {town.title()}?")
 
 

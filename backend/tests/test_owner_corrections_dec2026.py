@@ -8,6 +8,8 @@ import pytest
 
 from app.sru_agent import (answer_check, citations, counsellor_updates, fact_service, fee_access, fees, focused_answers, language_turn, open_question,
                            programme_catalogue, standing, wording)
+from app.services import guardrail_service
+from app.sru_agent.response_builder import answer_citations
 from tests.journeys import Chat, public_chat  # noqa: F401
 
 one_loop = pytest.mark.asyncio(loop_scope="session")
@@ -408,8 +410,10 @@ def test_a_town_without_a_confirmed_bus_is_named_and_not_asked_again():
     text = focused_answers.read(asked, [], source="typed").text
     assert "I don’t have a confirmed bus from **Khammam** yet" in text and "Hanamkonda" in text and "transport@sru.edu.in" in text
     chat = [{"role": "user", "text": asked}, {"role": "model", "text": text}]
-    assert open_question.about_the_bus("What about Nizamabad?", chat) == "Is there a bus from Nizamabad?"
-    assert open_question.about_the_bus("What about placements?", chat) is None
+    assert open_question.about_the_bus("What about from Nizamabad?", chat) == "Is there a bus from Nizamabad?"
+    assert open_question.about_the_bus("And Karimnagar?", chat) == "Is there a bus from Karimnagar?"
+    for other in ("Does it come on time?", "Does it run on Saturday?", "What about placements?", "What about sports?", "and laundry?", "How about ragging?"):
+        assert open_question.about_the_bus(other, chat) is None
     later = standing.read("Roughly what time do buses start in the morning, just an estimate?", {}, chat, source="typed").text
     assert "?" not in later and "at the time of joining" in later
 
@@ -441,3 +445,48 @@ async def test_the_closing_date_brings_no_call_offer_in_any_language(public_chat
     for said in ("What is the last date to apply?", "आखिरी तारीख कब है?"):
         shown = await Chat().send(said)
         assert not [c for c in shown.cards if c.get("type") == counsellor_updates.CARD], said
+
+
+# ---- found by reading 144 more answers (24 Dec 2026) --------------------------------------------------------------------
+_PAGE = ("[Campus | source: 01.md | id: P1ab7]\n* **UG Students**: 4 books for a month, minimum 75% attendance in Agriculture "
+         "and Computer Science programmes.\n")
+
+
+@pytest.mark.parametrize("asked,course,minimum", [
+    ("elgibility for agri", "B.Sc. (Hons.) Agriculture", 50),
+    ("Tell me the CSE eligibility, placements and how to apply", "B.Tech Computer Science & Engineering (CSE)", 55),
+])
+def test_a_true_minimum_stays_when_the_wrong_page_is_named(asked, course, minimum):
+    said = "For {} students a minimum of {}% in 10+2 or Intermediate is needed. [P1ab7] Meeting this minimum makes you eligible to apply."
+    right = answer_citations(said.format(course, minimum), [], _PAGE, said=asked)
+    assert "kept" not in right and not right["contradicted"]
+    wrong = answer_citations(said.format(course, 45), [], _PAGE, said=asked)
+    assert "45" not in wrong["kept"] and "Meeting this" not in wrong["kept"]
+
+
+def test_what_leans_on_a_removed_sentence_goes_with_it():
+    gone = "Write to someone within 7 days."
+    text = gone + "\n\n> [!NOTE]\n> So writing to the email address above is required.\n\n- It is open daily.\n- Two."
+    assert citations.without(text, {gone}) == "- It is open daily.\n- Two."
+
+
+def test_a_source_mark_after_the_full_stop_belongs_to_that_sentence():
+    assert citations.claims("One is true. [P1ab7] Two is too. [P2cd8]") == [("One is true.", ["p1ab7"]), ("Two is too.", ["p2cd8"])]
+
+
+def test_a_list_counts_from_one_after_a_fee_line_went():
+    text = "Do this:\n1. **Fee:** The tuition fee is ₹1,70,000 a semester.\n2. **Apply:** Fill in the form.\n3. **Wait:** The office checks it."
+    assert guardrail_service.strip_unasked_fee_mentions(text) == "Do this:\n1. **Apply:** Fill in the form.\n2. **Wait:** The office checks it."
+
+
+@one_loop
+async def test_delete_my_data_says_where_to_write(public_chat):  # noqa: F811
+    for said, part in (("delete my data", "can’t delete them from this chat"), ("naa data delete cheyyandi", "rayandi")):
+        shown = await Chat().send(said)
+        assert "@sru.edu.in" in shown.text and part in shown.text and "[!NOTE]" not in shown.text, shown.text
+
+
+def test_the_bus_for_one_semester_only_is_answered_from_its_rule():
+    for said in ("What if I use bus only for one semester", "can i stop using the bus mid year"):
+        assert standing.read(said, {}, [], source="typed") is None
+    assert "at the time of joining" in ask("how much is the bus fee for one semester").text
