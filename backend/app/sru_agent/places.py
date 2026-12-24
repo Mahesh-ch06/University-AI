@@ -275,6 +275,11 @@ def read(message: str, state: dict, history: list, *, source: str | None = "type
         if not before and now.venues and _MEANT.search(message):
             loose = parse(_last_question(history))          # "Is non-veg available?" named no place
             before = replace(loose, venues=now.venues, unknown=()) if loose.says_something else None
+    if not now.venues and not _ONE_OF_THEM.search(message) and (
+            re.search(_WHERE_TO_EAT, message, re.I) or now.aspect in ("order", "close", "hours") and now.night and _names_food(replace(now, aspect="order"), message)):
+        before = None                    # "Where can I eat on campus?", "Can we order food at night?": complete questions of their own
+        if now.night:
+            now = replace(now, aspect="order")
     if now.unknown:
         asked = replace(now, aspect="other", item=None, day=None)
     else:

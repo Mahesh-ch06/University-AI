@@ -220,7 +220,7 @@ def read(message: str, state: dict, history: list, *, source: str | None = "type
     if where == ["mess"] and not saved and not region:
         return None                                     # the hostel guide answers the mess: its meals, times and rules
     if not where:
-        where = list(saved.get("places") or []) if saved and not re.search(r"\bcampus\b", text, re.I) else ["canteen"]
+        where = list(saved.get("places") or []) if saved and "places" not in topics and not re.search(r"\bcampus\b", text, re.I) else ["canteen"]
     if topics[:1] == ["taste"] and len(topics) == 1 and where == ["canteen"] and not _CANTEEN.search(text) and not saved:
         where = ["canteen", "mess"]                      # "How is the food at SRU?"
     if "difference" in topics and len(where) == 1:
@@ -265,10 +265,10 @@ _FACTS = {  # which stored facts belong to a question
 }
 _NOT_KNOWN = {
     "item": "whether {item} is on the menu; it depends on the day", "price": "the current price of {item}; prices differ by item", "payment": "which ways of paying the canteen accepts",
-    "hours": "the canteen's own opening and closing times", "where": "exactly where on campus the canteen stands; anyone at the campus entrance can point it out",
+    "hours": "the canteen's own opening and closing times, and on which days any of these places opens", "where": "exactly where on campus the canteen stands; anyone at the campus entrance can point it out",
     "certificate": "any food safety certificate, licence, inspection or rating of the canteen", "allergy": "the ingredients of each dish and how it is prepared",
     "diet": "whether there is {item} food", "seats": "how many people the canteen seats", "comfort": "air conditioning, Wi-Fi or charging points in the canteen",
-    "counters": "whether veg and non-veg have separate counters or kitchens", "visitors": "the rule for visitors eating at the canteen; it follows the campus visitor guidelines, so ask when planning the visit",
+    "counters": "whether veg and non-veg have separate counters or kitchens", "visitors": "whether visitors may eat at the canteen: it is subject to the campus visitor guidelines, so they should ask when planning the visit; do not say that visitors are welcome or allowed",
     "outside": "the campus rule on bringing in or ordering outside food", "meal": "what the canteen serves at each meal and from what time", "count": "",
     "additives": "whether the juices are organic, sugar-free, without preservatives or pressed to order",
     "access": "whether the canteen has a ramp or step-free entrance", "green": "whether the canteen avoids single-use plastic or uses biodegradable plates", "biryani": "whether it is there on a particular day",
@@ -297,7 +297,7 @@ def _confirmed(category: str) -> tuple[list[str], list[str]]:
     if category == "mess_meals":
         fact = fact_service.get_fact("fact.hostel.dining_and_rooms")
         data = (fact.metadata or {}) if fact and fact_service._is_active(fact) else {}
-        return ([f"The mess serves {data['meals_per_day']} meals a day in a {data['dining_capacity']:,}-seat dining hall, included in the hostel."], [fact.fact_id]) if data.get("meals_per_day") else ([], [])
+        return ([f"The mess serves {data['meals_per_day']} meals a day in a {data['dining_capacity']:,}-seat dining hall, and these meals are included in the hostel fee."], [fact.fact_id]) if data.get("meals_per_day") else ([], [])
     facts = _active(category)
     return [f.statement for f in facts], [f.fact_id for f in facts]
 
@@ -336,6 +336,8 @@ def facts_for(meal: Meal) -> tuple[list[str], list[str], list[str]]:
             unknown.append(f"whether {meal.region} dishes in particular are on the menu; regional dishes depend on the day")
         elif topic == "diet":
             unknown.append(_NOT_KNOWN["diet"].format(item=meal.diet or "that special diet"))
+        elif topic == "price" and in_mess:
+            continue                                    # included in the hostel fee
         elif topic == "price":
             unknown.append(_NOT_KNOWN["price"].format(item=item or "each dish"))
         elif text := _NOT_KNOWN.get(topic):
@@ -385,6 +387,8 @@ _PROMISE = re.compile(r"\b100 ?%|\bcompletely safe\b|\btotally safe\b|\bperfectl
 _CLAIMS = re.compile(r"\b(?:fssai|iso|haccp|certified|certification|licensed|organic|sugar[\s-]free|preservatives?|allergen|nut[\s-]free|upi|g ?pay|google pay|phone ?pe|paytm|cash|debit|credit cards?|air[\s-]?condition\w*|wi[\s-]?fi|charging|"
                      r"wheel ?chair|ramps?|step[\s-]free|biodegradable|single[\s-]use|separate (?:counters?|kitchens?)|jain|vegan|halal|gluten)\b", re.I)
 _NEGATES = re.compile(r"\b(?:not|no|can['’]?t|cannot|don['’]?t|doesn['’]?t|hasn['’]?t|haven['’]?t|isn['’]?t|without|unable|whether|if|check|ask|confirm\w*|depends?|ledu|nahi|telidu)\b|లేదు|తెలియ|నిర్ధారి|नहीं|पुष्टि", re.I)
+_WELCOMES = re.compile(r"\b(?:visitors?|parents?|family|families|guests?|they)\b[^.!?]*\b(?:welcome|allowed|permitted|free to|can (?:also |certainly |definitely )?(?:eat|dine|enjoy|join|have))\b", re.I)
+_DAILY = re.compile(r"\b(?:open|opens|operat\w+)\b[^.!?]*\b(?:daily|every ?day|all days|seven days|all week)\b|\bdaily\b[^.!?]*\bfrom \d", re.I)
 _CLOCK = re.compile(r"\b\d{1,2}(?:[:.]\d\d)? ?[ap]\.?m\b", re.I)
 
 
@@ -395,6 +399,10 @@ def faults(words: str, meal: Meal) -> list[str]:
     found = []
     if (promise := _PROMISE.search(words)) and not _NEGATES.search(_sentence(words, promise.start()).split(promise[0])[0]):
         found.append(f"promise: {promise[0]}")
+    if "visitors" in meal.topics and (host := _WELCOMES.search(words)) and not re.search(r"\bsubject to\b|\bdepends?\b|\bcheck\b|\bconfirm\b|\bask\b", _sentence(words, host.start()), re.I):
+        found.append(f"visitors: {host[0][:60]}")
+    if (daily := _DAILY.search(words)) and not re.search(r"\bnot\b|n['’]t\b|\bwhether\b|\bif\b", _sentence(words, daily.start()), re.I):
+        found.append(f"days: {daily[0][:60]}")
     squeeze = lambda clock: re.sub(r"[\s.]", "", clock.casefold()).replace(":00", "")
     if extra := {squeeze(c) for c in _CLOCK.findall(words)} - {squeeze(c) for c in _CLOCK.findall(known)}:
         found.append(f"time: {sorted(extra)[0]}")
@@ -438,8 +446,8 @@ def plain(meal: Meal) -> tuple[str, bool]:
             key = "drink_item"
         elif topic == "regional":
             key = "regional" if region in _CONFIRMED_REGIONS else "international" if region == "international" else "region_other"
-        elif topic == "price" and meal.item:
-            key = "price_item"
+        elif topic == "price":
+            key = "price_mess" if meal.places == ("mess",) else "price_item" if meal.item else "price"
         elif topic == "taste" and "mess" in meal.places:
             key = "mess_taste" if meal.places == ("mess",) else "taste_both"
         if meal.places == ("mess",) and topic in ("mess", "about", "menu", "item", "regional", "drinks", "veg", "nonveg", "quick", "people"):
@@ -464,7 +472,7 @@ def plain(meal: Meal) -> tuple[str, bool]:
 # ---- after the answer ----
 
 _CHIPS = {"menu": "Explore food options", "drinks": "Fresh juices & beverages", "mess": "Hostel food & mess", "life": "Campus life", "sports": "Sports facilities", "clubs": "Student clubs",
-          "visit": "Book a campus visit", "rooms": "Hostel room options", "times": "Mess timings"}
+          "visit": "Book a campus visit", "rooms": "Hostel room options", "times": "Mess timings", "fees": "Hostel fees"}
 _NEXT = {"about": ("menu", "drinks", "life"), "menu": ("drinks", "life"), "regional": ("drinks", "menu"), "item": ("menu", "drinks"), "biryani": ("menu", "drinks"), "drinks": ("menu", "life"),
          "quick": ("drinks", "menu"), "veg": ("menu", "drinks"), "nonveg": ("menu", "drinks"), "meal": ("menu",), "mess": ("times", "rooms"), "difference": ("times", "menu"), "social": ("menu", "sports", "clubs"),
          "visitors": ("visit",), "people": ("menu", "drinks"), "taste": ("menu", "drinks"), "hygiene": ("menu",), "price": ("menu",)}
@@ -473,7 +481,8 @@ _NEXT = {"about": ("menu", "drinks", "life"), "menu": ("drinks", "life"), "regio
 def suggestions(meal: Meal) -> list[str]:
     """Two or three things worth reading next: never the subject just answered, one already covered, or a button seen before."""
     done = {*meal.told, *meal.topics} | ({"menu"} if "about" in meal.told else set())
-    keys = [k for k in _NEXT.get("mess" if meal.places == ("mess",) else meal.topics[0], ()) if k not in done]
+    wanted = ("fees", "times") if meal.places == ("mess",) and "price" in meal.topics else _NEXT.get("mess" if meal.places == ("mess",) else meal.topics[0], ())
+    keys = [k for k in wanted if k not in done]
     if set(meal.places) & {"mess"} and meal.places != ("mess",) and "mess" not in done:
         keys.append("mess")
     return [c for k in keys if (c := _CHIPS[k]) not in meal.shown][:3]
@@ -514,4 +523,4 @@ def note(message: str) -> str:
     topics = [name for name, pattern in _TOPICS if name in ("hygiene", "social", "people", "price", "hours") and pattern.search(text)]
     meal = Meal(("canteen",), tuple(["menu", *(["regional"] if _region(text) else []), *(["drinks"] if _DRINK.search(text) else []), *topics]))
     lines, unknown, _ = facts_for(meal)
-    return "CAMPUS CANTEEN: " + " ".join(lines) + (" Not known: " + "; ".join(u for u in unknown) + "." if unknown else "") + " Never name a dish as served unless it is named here."
+    return "CAMPUS CANTEEN: " + " ".join(lines) + (" Not known: " + "; ".join(u for u in unknown) + "." if unknown else "") + " Never name a dish as served unless it is named here, and do not rate the food yourself."

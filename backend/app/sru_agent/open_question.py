@@ -236,6 +236,8 @@ def about_money(message: str, state: dict, history: list, *, waiting: str | None
     if answers_step or waiting or state.get("pending_action") or state.get("confirm_lead") or not only_money(message):
         return None
     said = [h.get("text") or "" for h in history or [] if h.get("role") == "user"][-_LOOK_BACK:]
+    if said and (state.get("dining") or {}).get("said") == said[-1]:
+        return None                          # "How much does it cost?" after a food answer: dining.py knows what it is about
     for last in reversed(said):
         if only_money(last):
             continue

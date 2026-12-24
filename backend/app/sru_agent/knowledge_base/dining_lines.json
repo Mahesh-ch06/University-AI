@@ -46,6 +46,9 @@
   "price": {
    "en": "Prices differ by item, and I don’t have the current list. You can see the latest menu and prices at the canteen itself."
   },
+  "price_mess": {
+   "en": "The hostel mess meals are included in the hostel fee, so there is no separate price for each meal."
+  },
   "price_item": {
    "en": "I don’t have the current price of {item}. You can see the latest menu and prices at the canteen itself."
   },

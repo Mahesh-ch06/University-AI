@@ -294,3 +294,48 @@ async def test_other_languages_keep_their_checked_sentence_when_the_model_fails(
     worded.says = None
     assert wording.book(dining.BOOK)["lines"]["about"]["en"]
     assert "canteen" in (await Chat().say("Is there a canteen at SRU?")).text
+
+
+# ---- found by reading real answers on 24 Dec 2026 ------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("question", ["Do they have vada pav?", "Do they have vada?", "Is naan available?", "Do they sell chai?", "Is there dal baati?"])
+def test_a_dish_name_does_not_change_the_language(question):
+    from app.sru_agent.lingo import detect
+    assert detect.detect(question).language in ("en", None)
+
+
+def test_a_complete_food_question_is_not_about_the_last_place():
+    state = {"place": {"venues": ["cafeteria"], "aspect": "about", "said": "Is there a cafeteria too?"}}
+    before = [{"role": "user", "text": "Is there a cafeteria too?"}, {"role": "model", "text": "Yes, there is a Central Cafeteria."}]
+    night = places.read("Till what time can hostel students order food at night?", state, before)
+    assert night and "midnight" in night.reply.text and "Cafeteria" not in night.reply.text
+    assert places.read("Where can I eat on campus?", state, before) is None
+    meal = dining.read("Where can I eat on campus?", state, before)
+    assert meal.topics[0] == "places" and "kiosks" in dining.brief(meal)[1]
+    it = places.read("What time does it close?", state, before)
+    assert it and "6:00 PM" in it.reply.text                          # "it" is still the cafeteria
+
+
+@pytest.mark.parametrize("words, fault", [
+    ("Visitors are welcome to eat at the campus canteen when accompanying you, following standard campus guidelines.", "visitors"),
+    ("Yes, your parents can eat there with you.", "visitors"),
+    ("Your parents can enjoy a meal at the canteen during a visit, subject to the campus visitor guidelines.", None)])
+def test_nobody_is_told_that_visitors_are_welcome(words, fault):
+    found = dining.faults(words, dining.read("Can my parents eat at the canteen when they visit?", {}, []))
+    assert bool(found) == bool(fault) and (not fault or found[0].startswith(fault)), found
+
+
+def test_hours_are_given_without_days_nobody_stated():
+    meal = dining.read("What time does the canteen open?", {}, [])
+    assert dining.faults("The Central Cafeteria opens at 8:30 AM daily.", meal)
+    assert not dining.faults("I don't have the canteen's own timings. The Central Cafeteria is open from 8:30 AM to 6:00 PM.", meal)
+
+
+async def test_what_the_mess_costs_is_not_a_fee_form(public_chat, worded):
+    chat = Chat(gives_name=True)
+    await chat.say("What about the canteen juices?")
+    await chat.say("What about hostel food?")
+    worded.says = "The mess meals are included in the hostel fee, so you don't pay for each meal."
+    cost = await chat.say("How much does it cost?")
+    assert cost.text == worded.says and not cost.phone_form and "included in the hostel fee" in worded.briefs[-1]
+    assert "NOT KNOWN" not in worded.briefs[-1].split("CONFIRMED:")[1]
