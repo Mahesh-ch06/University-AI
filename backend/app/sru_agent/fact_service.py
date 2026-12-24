@@ -339,11 +339,14 @@ def format_facts_for_prompt(facts: List[VerifiedFact], *, lead_with_rank: bool =
 # written beside the ranking's name or in one sentence with a global band (docs/121).
 RANKINGS_RULE = ("RANKINGS: for each ranking write its full name and year, then every result on its own bullet: global (or "
                  "Asia) first, national after it, in this form: 'According to the <ranking name and year>:' (with several "
-                 "rankings, each name as a '### ' heading instead) / '- **Global ranking:** <band> worldwide.' / "
+                 "rankings, each name as a '### ' heading instead) / '- **Global ranking:** <band> worldwide.' "
+                 "(an Asian ranking: '- **Asia ranking:** <band> in Asia.') / "
                  "'- **National category ranking:** <place> among <exact category> "
                  "in India, as reported by SR University.' Keep the exact category and 'as reported by SR University' where "
                  "the facts have them. Never put a national place next to the ranking's name or in one sentence with a "
-                 "global or Asia band, and never give a place without saying in which area and category. If the student "
+                 "global or Asia band, never put two rankings in one sentence, and never give a place without saying in which "
+                 "area and category. A place 'as reported by SR University' is SR University's statement: asked who gave "
+                 "it, say that. No rank within a state or a city is in the facts: asked for one, say that first. If the student "
                  "takes a national place for a world rank, correct it first. Give only the rankings the question is about. "
                  "Never sum them up as 'top', 'leading' or 'top national and global' rankings; SRU's own description of "
                  "itself stays attributed ('SRU describes itself as...').")

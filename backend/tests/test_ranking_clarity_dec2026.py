@@ -176,6 +176,75 @@ def test_clear_sentences_tables_and_other_figures_stay(text):
     assert rankings.separate(text) == text
 
 
+# ---- sentences the real model wrote on 24 Dec 2026 ----------------------------------------------------------------
+def test_an_asia_band_is_not_labelled_global():
+    out = rankings.separate("According to the QS World University Rankings: Asia 2027:\n- **Global ranking:** 701–710 band in Asia.\n"
+                            "- **National category ranking:** 19th among State Private Universities in India, as reported by SR University.")
+    assert "- **Asia ranking:** 701–710 band in Asia." in out and "Global" not in out
+
+
+def test_a_place_only_sru_states_says_so():
+    poster = rankings.separate("That 7th rank on the poster refers to SR University's position as 7th among state private universities in "
+                               "India, according to the Times Higher Education World University Rankings 2027.")
+    assert poster.endswith("SR University reports that place within India.")
+    rows = rankings.separate("According to the UI GreenMetric World University Rankings 2026:\n- **Global ranking:** 540th worldwide.\n"
+                             "- **National category ranking:** 16th among Indian institutions.").split("\n")
+    assert rows[2] == "- **National category ranking:** 16th among Indian institutions, as reported by SR University."
+
+
+@pytest.mark.parametrize("said", [
+    "SR University reports these results in the **UI GreenMetric World University Rankings 2026**:\n\n- **Global ranking:** 540th "
+    "worldwide.\n- **National ranking:** 16th among Indian institutions.",
+    "No, that 7th rank is national rather than global, placing SR University 7th among state private universities in India, as reported "
+    "by SR University. Its global ranking sits in the 801–1000 band worldwide.",
+    "Responsible Consumption and Production (SDG 12): 76th worldwide and 2nd in India, as reported by SR University."])
+def test_a_place_already_credited_stays(said):
+    assert rankings.separate(said) == said
+
+
+def test_every_ranking_keeps_its_two_results_apart():
+    subject = rankings.separate("According to the THE World University Rankings by Subject 2026, for Computer Science, SR University is placed "
+                                "in the 601–800 band worldwide and 21st among Indian universities as reported by SR University.")
+    assert "- **Global ranking, Computer Science:** 601–800 band worldwide." in subject
+    assert "- **National ranking, Computer Science:** 21st among Indian universities." in subject and "Engineering" not in subject
+    green = rankings.separate("SRU is 540th worldwide and 16th among Indian institutions in UI GreenMetric 2026.")
+    assert "- **Global ranking:** 540th worldwide.\n- **National ranking:** 16th among Indian institutions." in green
+
+
+@pytest.mark.parametrize("message, key, place", [
+    ("ప్రపంచంలో SRU ర్యాంక్ ఎంత?", "the_world", False), ("SRU ప్రపంచంలో 7వ ర్యాంకా?", "the_world", True),
+    ("SRU కి NIRF ర్యాంక్ ఎంత?", "nirf", False), ("SRU ర్యాంకింగ్స్ గురించి చెప్పండి", "nirf the_world qs_asia", False),
+    ("SRU की रैंकिंग क्या है?", "nirf the_world qs_asia", False), ("क्या SRU दुनिया में सातवें नंबर पर है?", "the_world", True),
+    ("SRU ki world lo enno rank?", "the_world", False), ("Kya SRU duniya mein 7th hai?", "the_world", True)])
+def test_telugu_and_hindi_questions_get_the_same_answer(message, key, place):
+    text, chosen = rankings.answer(message)
+    assert [t.key for t in chosen] == key.split()
+    assert text.startswith("7th is SR University’s place in a category within India") is place
+    clear(text)
+
+
+@pytest.mark.parametrize("message", ["मेरी JEE रैंक 25000 है", "VIT की रैंकिंग क्या है?", "నా EAPCET ర్యాంక్ 20000", "SRU ర్యాంక్ ఎందుకు తక్కువ?"])
+def test_other_telugu_and_hindi_questions_go_to_the_model(message):
+    assert rankings.answer(message) is None
+
+
+def test_enno_is_telugu():
+    from app.sru_agent import language
+    assert language.detect("SRU ki world lo enno rank?") == language.detect("enno courses unnayi?") == language.TELUGU
+    assert language.detect("SRU yude rank ethra?") == "ml"
+
+
+def test_a_word_written_twice_in_a_translation_is_refused():
+    from app.sru_agent.lingo import localize
+    said = "**National Institutional Ranking Framework (NIRF) 2025**: 91st in India."
+    assert "twice" in localize.why_invalid(said, "**National Institutional Institutional Ranking Framework (NIRF) 2025** lo: India lo 91st.", "Latn")
+    assert localize.why_invalid(said, "**National Institutional Ranking Framework (NIRF) 2025** prakaram: India lo 91st.", "Latn") is None
+
+
+def test_the_rule_names_who_states_the_place_and_no_state_rank():
+    assert "asked who gave it, say that" in fact_service.RANKINGS_RULE and "No rank within a state" in fact_service.RANKINGS_RULE
+
+
 # ---- in the chat ---------------------------------------------------------------------------------------------------
 @one_loop
 async def test_the_chat_shows_the_expected_answer(public_chat):

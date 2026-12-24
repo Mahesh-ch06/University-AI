@@ -8,7 +8,7 @@ national one on lines of their own. `by_sru` marks a result only SR University r
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 
 REPORTED = "as reported by SR University"
@@ -64,7 +64,7 @@ def _row(row: Row, *, said: bool = False) -> str:
 def block(table: Table) -> str:
     """The ranking's full name and year, then one line per result."""
     if len(table.rows) == 1:
-        return line(table.key)
+        return _line(table)
     lead = (f"SR University reports these results in the **{table.body}**:" if table.reported
             else f"According to the **{table.body}**:")
     return lead + "\n\n" + "\n".join(f"- **{r.label}:** {_row(r, said=table.reported)}" for r in table.rows)
@@ -72,7 +72,10 @@ def block(table: Table) -> str:
 
 def line(key: str) -> str:
     """One bullet of a longer answer: every result in a sentence of its own."""
-    table = tables()[key]
+    return _line(tables()[key])
+
+
+def _line(table: Table) -> str:
     name = f"**{table.brief}{f' ({REPORTED})' if table.reported and len(table.rows) > 1 else ''}:** "
     if len(table.rows) == 1:
         return name + _row(table.rows[0])
@@ -92,7 +95,7 @@ _PLAIN = frozenset(
     "a about all an and any are as at by can current did do does for from get give got has have how in is it its latest list "
     "many me of official on our overall please s show sr sru srus standings tell the their to university "
     "universitys was what whats where which with you your placed results result "
-    "enta entha emiti enti cheppandi cheppu ela undi unnayi lo ki yokka "
+    "enta entha enno emiti enti cheppandi cheppu gurinchi ela undi unnayi lo ki yokka "
     "kya hai kitna kitni ka ke ko mein batao bataiye".split())
 _BODIES = {"nirf": ("nirf",), "qs": ("qs_asia",), "times": ("the_world",), "greenmetric": ("greenmetric",),
            "impact": ("the_impact",), "sdg": ("the_impact",), "sustainability": ("the_impact", "greenmetric"),
@@ -110,6 +113,23 @@ _WITH = {"times": {"higher", "education", "world", "global"}, "qs": {"asia", "as
          "sustainability": {"impact", "ratings", "rating"}, "sdg": {"impact"}}
 
 
+# The same questions in Telugu and Hindi letters, and the few Roman words of those languages that name a scope.
+_NATIVE = {word: english for english, words in {
+    "rank": "ర్యాంక్ ర్యాంకు ర్యాంకా ర్యాంకేనా ర్యాంకులు స్థానం स्थान रैंक नंबर", "ranking": "ర్యాంకింగ్ ర్యాంకింగ్స్ रैंकिंग रैंकिंग्स",
+    "world": "ప్రపంచ ప్రపంచంలో ప్రపంచవ్యాప్తంగా వరల్డ్ दुनिया विश्व वर्ल्ड duniya prapancham prapanchamlo", "global": "గ్లోబల్ ग्लोबल",
+    "india": "ఇండియా ఇండియాలో భారతదేశంలో దేశంలో भारत इंडिया देश bharat desh", "asia": "ఆసియా ఆసియాలో एशिया",
+    "sru": "ఎస్ఆర్యూ ఎస్ఆర్యు एसआरयू", "sr": "ఎస్ఆర్ एसआर",
+    "university": "యూనివర్సిటీ యూనివర్శిటీ విశ్వవిద్యాలయం యూనివర్సిటీకి यूनिवर्सिटी विश्वविद्यालय", "7th": "ఏడవ ఏడో 7వ सातवें सातवां सातवाँ सातवीं 7वें 7वां 7वीं",
+    "19th": "19వ 19वें 19वां", "91st": "91వ 91वें 91वां",
+    "is": "ఎంత ఏంటి ఏమిటి ఎన్నో ఉంది ఉందా ఉన్నాయి ఉన్నది గురించి చెప్పండి చెప్పు కి కు లో యొక్క అన్ని "
+          "है हैं क्या की का के को में पर कितना कितनी कितने कौन सा सी से बताओ बताइए बताएं सभी सब बारे",
+}.items() for word in words.split()}
+
+
+def _in_english(text: str) -> str:
+    return re.sub(r"[^\s?.!,:;()।/\"“”-]+", lambda m: _NATIVE.get(re.sub(r"[\u200b-\u200d]", "", m[0]), m[0]), text).replace("।", ".")
+
+
 def asked(message: str) -> tuple[list[Table], str] | None:
     """The rankings a plain question asks about ("What is SRU's world ranking?") and the place it names ("Is SRU 7th in
     the world?" -> "7th"), or None."""
@@ -119,7 +139,7 @@ def asked(message: str) -> tuple[list[Table], str] | None:
     # "the" is the ranking only when it is written as the acronym, or as "THE ranking" beside another "the"
     text = re.sub(r"\bT\.?H\.?E\b\.?(?=\s+(?:world|ranking|rank|impact|asia|subject|global)|\s*[?.!]*$)",
                   "times", text) if text != text.upper() else text
-    text = re.sub(r"['’`]s?\b|[\"“”]", " ", text.lower())
+    text = _in_english(re.sub(r"['’`]s?\b|[\"“”]", " ", text.lower()))
     if re.search(r"[^\x00-\x7f]", text):
         return None
     words = re.findall(r"[a-z]+|\d+\w*|[^\s\w?.!,:;()/-]", text)
@@ -193,6 +213,17 @@ def _band(row: Row) -> str | None:
     return rf"\b{found[1]}\s*(?:[–—-]|to)\s*{found[2]}\b" if found else None
 
 
+_NAMED = {"the_world": r"\bTHE\b|(?i:times higher|world university rankings)", "qs_asia": r"(?i:\bqs\b)", "the_subjects": r"(?i:subject)",
+          "the_impact": r"(?i:impact)", "greenmetric": r"(?i:greenmetric)"}
+
+
+def _by_topic(table: Table) -> list[Table]:
+    """The subject ranking holds a pair of results for each subject: each pair is looked at, and shown, on its own."""
+    topics = list(dict.fromkeys(r.label.partition(", ")[2] for r in table.rows if r.abroad))
+    return [table] if len(topics) < 2 else [
+        replace(table, key=f"{table.key}:{topic}", rows=tuple(r for r in table.rows if r.label.endswith(topic))) for topic in topics]
+
+
 def _misplaced(sentence: str, table: Table) -> bool:
     """Whether a sentence names this ranking and gives its national place without keeping it apart."""
     abroad = next((r for r in table.rows if r.abroad), None)
@@ -200,10 +231,10 @@ def _misplaced(sentence: str, table: Table) -> bool:
     place = _place(national) if abroad and national else None
     if not place or not re.search(place, sentence, re.I):
         return False
-    band = bool(re.search(_band(abroad) or r"(?!)", sentence))
-    named = r"times higher|\bTHE\b" if table.key == "the_world" else r"\bQS\b"
-    if not band and not re.search(named, sentence, re.I if table.key != "the_world" else 0) and not (
-            table.key == "the_world" and re.search(r"times higher|world university rankings", sentence, re.I)):
+    band = bool(re.search(_band(abroad) or _place(abroad) or r"(?!)", sentence))
+    if table.key not in ("the_world", "qs_asia"):
+        return band                                    # their places are not mistaken for a world rank by the name alone
+    if not band and not re.search(_NAMED[table.key], sentence):
         return False
     beside = re.search(rf"{_NAME}\W*(?:20\d\d)?\W{{0,4}}(?i:ranks?\W+|ranked\W+)?(?i:{place})", sentence)
     alone = not re.search(rf"{place}\W*(?:rank |place |position |spot )?(?:among|amongst|in india|of (?:the )?(?:state )?private)",
@@ -214,10 +245,11 @@ def _misplaced(sentence: str, table: Table) -> bool:
 def separate(text: str) -> str:
     """The model's answer with every such sentence replaced by the results on lines of their own. A sentence that also
     carries another figure is left as it is: nothing the student asked for is dropped."""
-    checked = [t for t in _active(("the_world", "qs_asia"))]
-    if not text or not checked or not re.search(r"\b(?:7th|19th|seventh|nineteenth)\b|#\s?(?:7|19)\b", text, re.I):
+    checked = [part for t in _active(_NAMED) for part in _by_topic(t)]
+    if not text or not checked:
         return text
-    known = list(tables().values())
+    text = re.sub(r"\bGlobal(?= ranking\W{1,6}\d+[–-]\d+(?: rank)? band in Asia\b)", "Asia", text)
+    known = checked + [t for k, t in tables().items() if k not in _NAMED]
     shown: set[str] = set()
     out = []
     for raw in text.split("\n"):
@@ -234,7 +266,7 @@ def separate(text: str) -> str:
             if not faulty:
                 parts.append(sentence)
                 continue
-            told = [t for t in known if t in faulty or any(
+            told = [t for t in known if t in faulty or ":" not in t.key and any(
                 re.search(p, bare) for r in t.rows for p in (_place(r), _band(r)) if p) and re.search(
                     re.escape(t.brief.split()[0]), bare)]
             rest = re.sub(r"\b20\d\d\b", " ", bare)
@@ -246,9 +278,32 @@ def separate(text: str) -> str:
             fresh = [t for t in told if t.key not in shown]
             shown.update(t.key for t in fresh)
             if bullet:
-                parts += [line(t.key) for t in fresh]
+                parts += [_line(t) for t in fresh]
             else:
                 parts += ["\n\n" + (block(fresh[0]) if len(fresh) == 1 else _several(fresh)) + "\n\n"] if fresh else []
         if parts:
             out.append(head + " ".join(parts).strip())
-    return re.sub(r"\n{3,}", "\n\n", re.sub(r"[ \t]+\n", "\n", "\n".join(out))).strip()
+    return _credited(re.sub(r"\n{3,}", "\n\n", re.sub(r"[ \t]+\n", "\n", "\n".join(out))).strip())
+
+
+_CREDIT = re.compile(r"\breport(?:ed|s)\b|according to SRU?\b", re.I)
+
+
+def _credited(text: str) -> str:
+    """A place only SR University reports says so: in its own bullet, or once after the sentence that gives it."""
+    stated = [re.escape(r.value).replace(r"state\ ", r"(?:state\ )?").replace(r"\ among", r"\ (?:place\ |rank\ |position\ )?among")
+              + ("" if "among" in r.value else r"(?=[^.\n]*research quality)")
+              for t in tables().values() for r in t.rows if r.by_sru and not r.abroad]
+    given = re.compile("|".join(stated), re.I)
+    out, lead, credited = [], "", bool(_CREDIT.search(text))
+    for raw in text.split("\n"):
+        bullet = re.match(r"\s*(?:[-•*]|\d+[.)])\s+", raw)
+        if raw.strip() and not bullet:
+            lead = raw
+        if given.search(raw.replace("*", "")) and not raw.lstrip().startswith("|") and not _CREDIT.search(raw):
+            if bullet and not _CREDIT.search(lead) and re.search(r"(?:India|Indian \w+)\W*$", raw):
+                raw = re.sub(r"[\s.]*$", f", {REPORTED}.", raw, count=1)
+            elif not bullet and not credited:
+                raw, credited = raw.rstrip() + " SR University reports that place within India.", True
+        out.append(raw)
+    return "\n".join(out)

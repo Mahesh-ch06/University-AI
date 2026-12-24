@@ -139,6 +139,10 @@ def why_invalid(original: str, out: str | None, script: str | None = None) -> st
         return "a number, amount, percentage, phone number, link or programme code was changed, reordered, added or dropped"
     if original.count("**") != out.count("**"):
         return "the **bold** markers were changed"
+    twice = next((m[1] for m in re.finditer(r"\b(\w{4,})\s+\1\b", out, re.I) if m[1].lower() in original.lower()
+                  and not re.search(rf"\b{re.escape(m[1])}\s+{re.escape(m[1])}\b", original, re.I)), None)
+    if twice:                                          # "National Institutional Institutional Ranking Framework"
+        return f"the word '{twice}' was written twice"
     ratio = len(out) / max(1, len(original))
     if not 0.3 <= ratio <= 3.5:
         return "the length changed too much"

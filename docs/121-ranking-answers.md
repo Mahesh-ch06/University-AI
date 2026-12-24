@@ -22,6 +22,11 @@ facts in `knowledge_base/verified_facts.json`, so a new edition is one change in
 | `fact_service.RANKINGS_RULE` | the rule the model gets with the ranking facts (it is not in the general system prompt) |
 | `rankings.separate` | the last check on a model answer: a sentence that mixes scopes, or puts a national place right after a ranking's name, is replaced by separate lines |
 
+The last check also names an Asia band "Asia ranking" (never "Global ranking"), keeps the two results of the subject,
+sustainability and GreenMetric rankings on their own lines, and adds "as reported by SR University" where a place only
+SR University states has lost it. Plain questions in Telugu or Hindi letters ("ప్రపంచంలో SRU ర్యాంక్ ఎంత?") get the same
+answer as in English, in the student's language.
+
 "Is SRU 7th in the world?" is corrected first ("7th is SR University's place in a category within India, not a world
 rank."), then the ranking follows. Another year, an entrance-exam rank, a comparison or a "why" question goes to the
 model with the same facts and rule.

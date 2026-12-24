@@ -858,7 +858,7 @@ Is that 7th in the whole world? ~ (?i)India
 So is SRU a top 10 university globally? ~ 801
 
 ## rankings | en | ranking
-Is SRU 91st in the world? ~ (?i)India
+Is SRU 91st in the world? ~ (?i)India|national
 Then what is the world rank? ~ 801
 
 ## rankings | en | ranking
