@@ -14,6 +14,7 @@ from app.api.v1.deps import (
     get_embedding_provider,
     get_llm_provider,
     get_rag_service,
+    read_db,
     verify_admin_key,
 )
 from app.db.session import get_db
@@ -21,7 +22,6 @@ from app.models.conversation import Conversation
 from app.models.document import Document, DocumentVersion
 from app.models.evaluation import EvaluationRecord
 from app.models.feedback import Feedback
-from app.models.message import Message
 from app.providers.base import LLMProvider
 from app.providers.embedding_base import EmbeddingProvider
 from app.services.rag_service import RAGService
@@ -33,7 +33,6 @@ from app.schemas.admin import (
     AgentRunListResponse,
     CalculationScenarioListResponse,
     AdminStatsResponse,
-    FeedbackItem,
     FeedbackListResponse,
     PromoteExemplarRequest,
     PromoteExemplarResponse,
@@ -175,7 +174,7 @@ async def accept_live_request(
 @router.get("/copilot/priorities")
 async def copilot_priorities(
     limit: int = Query(20, ge=1, le=100),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(read_db),
     _admin: str = Depends(verify_admin_key),
 ) -> dict:
     """Who to call first: open leads of the last 14 days, ranked, with the reasons."""
@@ -187,7 +186,7 @@ async def copilot_priorities(
 @router.get("/copilot/draft/{lead_id}")
 async def copilot_draft(
     lead_id: UUID,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(read_db),
     _admin: str = Depends(verify_admin_key),
 ) -> dict:
     """A draft follow-up message for one lead, written from its case summary. Nothing is sent."""
@@ -203,7 +202,7 @@ async def copilot_draft(
 @router.get("/agent-runs", response_model=AgentRunListResponse)
 async def get_agent_runs(
     limit: int = Query(50, ge=1, le=200),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(read_db),
     _admin: str = Depends(verify_admin_key),
 ) -> AgentRunListResponse:
     """List recent bounded-agent executions for operational review."""
@@ -213,7 +212,7 @@ async def get_agent_runs(
 @router.get("/calculations", response_model=CalculationScenarioListResponse)
 async def get_calculations(
     limit: int = Query(50, ge=1, le=200),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(read_db),
     _admin: str = Depends(verify_admin_key),
 ) -> CalculationScenarioListResponse:
     """List recent deterministic calculation scenarios for review."""
@@ -324,7 +323,7 @@ async def upload_document(
     response_model=DocumentListResponse,
 )
 async def list_documents(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(read_db),
     _admin: str = Depends(verify_admin_key),
 ) -> DocumentListResponse:
     """List all documents in the knowledge base."""
@@ -382,25 +381,11 @@ async def deactivate_document(
     response_model=AdminStatsResponse,
 )
 async def get_admin_stats(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(read_db),
     _admin: str = Depends(verify_admin_key),
 ) -> AdminStatsResponse:
     """Get aggregate system statistics."""
-    total_docs = await db.scalar(select(func.count(Document.id))) or 0
-    active_docs = await db.scalar(select(func.count(Document.id)).where(Document.status == "active")) or 0
-    total_convs = await db.scalar(select(func.count(Conversation.id))) or 0
-    total_msgs = await db.scalar(select(func.count(Message.id))) or 0
-    pos_feedback = await db.scalar(select(func.count(Feedback.id)).where(Feedback.rating == 1)) or 0
-    neg_feedback = await db.scalar(select(func.count(Feedback.id)).where(Feedback.rating == -1)) or 0
-
-    return AdminStatsResponse(
-        total_documents=total_docs,
-        active_documents=active_docs,
-        total_conversations=total_convs,
-        total_messages=total_msgs,
-        positive_feedback=pos_feedback,
-        negative_feedback=neg_feedback,
-    )
+    return AdminStatsResponse(**await admin_service.totals(db))
 
 
 @router.get(
@@ -408,58 +393,13 @@ async def get_admin_stats(
     response_model=FeedbackListResponse,
 )
 async def list_admin_feedback(
-    limit: int = 50,
-    db: AsyncSession = Depends(get_db),
+    limit: int = Query(50, ge=1, le=500),
+    db: AsyncSession = Depends(read_db),
     _admin: str = Depends(verify_admin_key),
 ) -> FeedbackListResponse:
     """List recent user feedback."""
-    stmt = select(Feedback).order_by(Feedback.created_at.desc()).limit(limit)
-    result = await db.execute(stmt)
-    items = result.scalars().all()
-
-    reviewed = set((await db.scalars(text("SELECT feedback_id FROM crm_reviews"))).all())
-    feedback_items = []
-    for f in items:
-        stmt_msg = select(Message).where(Message.id == f.message_id)
-        res_msg = await db.execute(stmt_msg)
-        msg = res_msg.scalar_one_or_none()
-        answer = msg.content if msg else None
-
-        question = None
-        if msg:
-            stmt_user = (
-                select(Message)
-                .where(
-                    Message.conversation_id == msg.conversation_id,
-                    Message.role == "user",
-                    Message.created_at <= msg.created_at,
-                )
-                .order_by(Message.created_at.desc())
-                .limit(1)
-            )
-            res_user = await db.execute(stmt_user)
-            user_msg = res_user.scalar_one_or_none()
-            question = user_msg.content if user_msg else None
-
-        feedback_items.append(
-            FeedbackItem(
-                id=f.id,
-                reviewed=f.id in reviewed,
-                session_id=f.session_id,
-                conversation_id=f.conversation_id,
-                message_id=f.message_id,
-                rating=f.rating,
-                comment=f.comment,
-                question=question,
-                answer=answer,
-                created_at=f.created_at,
-            )
-        )
-
-    return FeedbackListResponse(
-        items=feedback_items,
-        total=len(feedback_items),
-    )
+    items = await admin_service.recent_feedback(db, limit)
+    return FeedbackListResponse(items=items, total=len(items))
 
 
 def _admin_search(request: Request, search: str | None = Query(None)) -> str | None:
@@ -482,7 +422,7 @@ async def list_conversations(
     until: datetime | None = Query(None),
     website: str | None = Query(None, max_length=253),
     language: str | None = Query(None, max_length=16),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(read_db),
     _admin: str = Depends(verify_admin_key),
 ) -> AdminConversationListResponse:
     """List all user conversations with message metrics and feedback status."""
@@ -520,7 +460,7 @@ async def export_all_conversations(
 )
 async def get_conversation(
     conversation_id: UUID,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(read_db),
     _admin: str = Depends(verify_admin_key),
 ) -> AdminConversationDetailResponse:
     """Get complete conversation transcript with sources and feedback."""
@@ -585,7 +525,7 @@ async def run_evaluations(
 async def list_evaluations(
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=200),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(read_db),
     _admin: str = Depends(verify_admin_key),
 ):
     """List recent evaluation records."""
@@ -629,7 +569,7 @@ async def list_evaluations(
 async def follow_ups(response: Response, status: followup.Filter = "open", today: bool = False,
                      owner: str | None = Query(None, max_length=64), page: int = Query(1, ge=1, le=1_000_000),
                      size: int = Query(10, ge=1, le=50), topic: str | None = Query(None, max_length=64),
-                     min_days: int = Query(0, ge=0, le=365), db: AsyncSession = Depends(get_db)):
+                     min_days: int = Query(0, ge=0, le=365), db: AsyncSession = Depends(read_db)):
     response.headers["Cache-Control"] = "no-store"
     return await followup_service.dashboard(db, status, owner, page, size, topic, min_days, today=today)
 
@@ -648,7 +588,7 @@ async def record_follow_up(task_id: UUID, change: followup.Change, response: Res
 
 
 @router.get("/reviewed-answers", response_model=list[followup.ReviewedAnswerItem], dependencies=[Depends(verify_admin_key)])
-async def reviewed_answers(response: Response, db: AsyncSession = Depends(get_db)):
+async def reviewed_answers(response: Response, db: AsyncSession = Depends(read_db)):
     response.headers["Cache-Control"] = "no-store"
     return await reviewed_answer_service.listing(db)
 
@@ -698,7 +638,7 @@ async def list_leads(
     consent: str | None = Query(None, pattern="^(permitted|blocked)$"),
     request_type: str | None = Query(None, max_length=50),
     until: datetime | None = Query(None),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(read_db),
     _admin: str = Depends(verify_admin_key),
 ) -> LeadListResponse:
     """List prospective student leads with filtering, search, and pagination."""
@@ -726,7 +666,7 @@ async def list_leads(
 
 @router.get("/leads/stats", response_model=LeadStatsResponse)
 async def get_lead_stats(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(read_db),
     _admin: str = Depends(verify_admin_key),
 ) -> LeadStatsResponse:
     """Get aggregated lead statistics and conversion counts."""
@@ -752,7 +692,7 @@ async def update_lead_status(
 async def hostel_insights(
     date_from: datetime | None = Query(None),
     date_to: datetime | None = Query(None),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(read_db),
     _admin: str = Depends(verify_admin_key),
 ) -> HostelInsightsResponse:
     """Hostel Interest & Regional Insights: unique hostel-interested students by home state (docs/74)."""
@@ -765,7 +705,7 @@ async def language_insights(
     date_to: datetime | None = Query(None),
     language: str | None = Query(None, max_length=16, pattern=r"^[a-z]{2,3}$|^all$"),
     home_state: str | None = Query(None, max_length=100),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(read_db),
     _admin: str = Depends(verify_admin_key),
 ) -> LanguageInsightsResponse:
     """Language & Regional Insights (docs/75): explicit choices and automatically detected languages, separately.

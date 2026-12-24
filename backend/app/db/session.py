@@ -9,9 +9,9 @@ from sqlalchemy import event, exc
 from sqlalchemy.engine import make_url
 
 try:
-    from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+    from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession, async_sessionmaker, create_async_engine
 except ImportError:
-    from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+    from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession, create_async_engine
     from sqlalchemy.orm import sessionmaker as async_sessionmaker
 
 from app.config import settings
@@ -66,8 +66,23 @@ def _check_idle_connections(engine) -> None:
             raise exc.InvalidatePoolError() from error  # the pool opens a new one and tries again
 
 
+def _run_statements_directly(engine) -> None:
+    """Switch off PostgreSQL's JIT on each new connection. It compiles a large query to machine code before running it,
+    which pays off after seconds of work. For the staff reports it only added about 0.4 s to every request (docs/120)."""
+    if engine.dialect.name != "postgresql":
+        return
+
+    @event.listens_for(engine.sync_engine, "connect")
+    def _no_jit(connection, _record):
+        connection.run_async(lambda driver: driver.execute("SET jit = off"))
+
+
 async def only_reading(db) -> None:
-    """Call first in a session that only reads: no BEGIN and ROLLBACK around the query, each a trip of its own."""
+    """Call first in a session that only reads: no BEGIN and ROLLBACK around the query, each a trip of its own.
+
+    A session on a connection that somebody else opened (the tests) stays in that connection's transaction."""
+    if isinstance(getattr(db, "bind", None), AsyncConnection):
+        return
     await db.connection(execution_options={"isolation_level": "AUTOCOMMIT"})
 
 
@@ -100,6 +115,7 @@ def _build_engine(database_url: str):
 try:
     engine = _build_engine(get_database_url())
     _check_idle_connections(engine)
+    _run_statements_directly(engine)
     async_session_factory = async_sessionmaker(
         engine,
         class_=AsyncSession,

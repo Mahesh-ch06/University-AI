@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, Any
 from fastapi import Depends, Header, HTTPException, Query, Request, status
 
 from app.config import settings
-from app.db.session import get_db
+from app.db.session import get_db, only_reading
 from app.providers.base import LLMProvider
 from app.providers.embedding_base import EmbeddingProvider
 from app.providers.factory import create_embedding_provider, create_llm_provider
@@ -104,6 +104,12 @@ async def verify_admin_key(
     if request is not None:
         security.audit(request, "admin_request", "allowed")
     return x_admin_key
+
+
+async def read_db(db=Depends(get_db)):
+    """A session for a request that only reads. Without BEGIN and COMMIT around it, each a trip to the database."""
+    await only_reading(db)
+    return db
 
 
 def get_session_id(

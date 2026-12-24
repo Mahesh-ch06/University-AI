@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { crm } from "../../services/crm";
+import { LoadError, Skeleton } from "./Refresh";
+import { useFresh } from "./useFresh";
 import MailEditor, { type MailCopy } from "./MailEditor";
 import { embedImages } from "./mailImages";
 import "./MailLibrary.css";
@@ -59,39 +61,22 @@ export default function MailLibrary<T extends Member>({
   open,
 }: Props<T>) {
   const [editing, setEditing] = useState(false);
-  const [library, setLibrary] = useState<Library>();
+  // 800 KB with its pictures: kept, so opening it again is instant.
+  const view = useFresh("mail", (signal) => crm<Library>(adminKey, "mail", undefined, "GET", signal));
+  const library = view.data;
   const [key, setKey] = useState("invite");
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("Staff access");
   const [phone, setPhone] = useState(false);
-  const [error, setError] = useState("");
   const [copy, setCopy] = useState("");
   const [recipient, setRecipient] = useState("");
-  const [reload, setReload] = useState(0);
-  useEffect(() => {
-    const controller = new AbortController();
-    crm<Library>(adminKey, "mail", undefined, "GET", controller.signal)
-      .then(setLibrary)
-      .catch((e) => {
-        if (!controller.signal.aborted) setError(e.message);
-      });
-    return () => controller.abort();
-  }, [adminKey, reload]);
-  if (error)
+  if (!library)
     return (
-      <div role="alert">
-        {error}{" "}
-        <button
-          onClick={() => {
-            setError("");
-            setReload((n) => n + 1);
-          }}
-        >
-          Retry
-        </button>
-      </div>
+      <>
+        <LoadError view={view} />
+        {view.waiting && <Skeleton label="Loading email templates…" />}
+      </>
     );
-  if (!library) return <p role="status">Loading email templates…</p>;
   const groups = [...new Set(library.items.map((item) => item.group))];
   const filtered = library.items.filter(
     (t) =>
@@ -129,8 +114,7 @@ export default function MailLibrary<T extends Member>({
           saved={(revision) => {
             setEditing(false);
             setCopy("Saved version " + revision + ".");
-            setLibrary(undefined);
-            setReload((n) => n + 1);
+            void view.reload();
             refresh();
           }}
         />

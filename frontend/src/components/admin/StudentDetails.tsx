@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback } from "react";
 import { crm, sentence, readable } from "../../services/crm";
 import type { ProspectiveLeadItem } from "../../services/api";
 import { Dialog } from "./DataControls";
-import { capturedFrom, requestLabel, consent, noContactLabel } from "./leadSource";
+import { capturedFrom, requestLabel, consent, noContactLabel, programme } from "./leadSource";
 import { formatAdminShortDateTime } from "./adminFormat";
 import { languageByCode } from "../../i18n";
 
@@ -145,7 +145,7 @@ export function StudentDetails({
       <div className="crm-stack">
         <div className="crm-line">
           <span>
-            {lead.program_interest || "Programme not chosen"} · {requestLabel(lead)}
+            {programme(lead) || "Programme not given"} · {requestLabel(lead)}
           </span>
           <strong>{contact ? "Contact permitted" : noContactLabel(lead)}</strong>
         </div>

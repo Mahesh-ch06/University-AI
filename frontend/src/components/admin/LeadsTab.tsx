@@ -5,6 +5,7 @@ import { period, SITE_NOTES } from "../../services/crm";
 import {
   DEFAULT_LEAD_HOSTEL_FILTERS,
   type LeadHostelFilters,
+  type LeadListResponse,
   type ProspectiveLeadItem,
 } from "../../services/api";
 import { HOME_STATE_NAMES } from "../../data/homeStates";
@@ -15,7 +16,9 @@ import { useState } from "react";
 import { safeSession } from "../../utils/safeStorage";
 import "./LeadsTab.css";
 import { formatAdminDate, formatAdminShortDateTime, formatAdminTime } from "./adminFormat";
-import { capturedFrom, requestLabel, shortLink, consent, noContactLabel } from "./leadSource";
+import { capturedFrom, requestLabel, shortLink, consent, noContactLabel, programme } from "./leadSource";
+import { LoadError, RefreshButton, Skeleton } from "./Refresh";
+import { changedRows, foundText, type Fresh } from "./useFresh";
 
 type LeadsView = "list" | "hostel" | "language";
 const STATUS_OPTIONS: [string, string][] = [
@@ -36,8 +39,7 @@ const LEAD_VIEWS: { key: LeadsView; label: string }[] = [
 interface LeadsTabProps {
   adminKey: string;
   actor: string;
-  leads: ProspectiveLeadItem[];
-  leadsTotal: number;
+  list: Fresh<LeadListResponse>;
   go: Navigate;
   leadSearch: string;
   setLeadSearch: (v: string) => void;
@@ -49,17 +51,11 @@ interface LeadsTabProps {
   setLeadStatusFilter: (v: string) => void;
   leadHostelFilters?: LeadHostelFilters;
   setLeadHostelFilters?: (v: LeadHostelFilters) => void;
-  leadsRefreshedAt?: number;
   leadPage: number;
   setLeadPage: (fn: number | ((p: number) => number)) => void;
   leadPageSize: number;
   isExportingLeads: boolean;
   updatingLeadId: string | null;
-  formatProgramInterest: (
-    programInterest: string | null | undefined,
-    metadata?: Record<string, any> | null,
-  ) => string;
-  onRefresh: () => void;
   onExportLeads?: () => void;
   showReport?: boolean;
   onUpdateLeadStatus: (leadId: string, status: string) => void;
@@ -74,9 +70,7 @@ export function LeadsTab({
   actor,
   leadHostelFilters = DEFAULT_LEAD_HOSTEL_FILTERS,
   setLeadHostelFilters,
-  leadsRefreshedAt = 0,
-  leads,
-  leadsTotal,
+  list,
   go,
   leadSearch,
   setLeadSearch,
@@ -91,8 +85,6 @@ export function LeadsTab({
   leadPageSize,
   isExportingLeads,
   updatingLeadId,
-  formatProgramInterest,
-  onRefresh,
   onExportLeads, showReport=true,
   onUpdateLeadStatus,
   onViewLeadChat,
@@ -106,6 +98,12 @@ export function LeadsTab({
   const [view, setView] = useState<LeadsView>("list");
   // Keep the worklist visible until staff need more filters.
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // The rows of the filters before stay, faded, until the new ones are here.
+  const page = list.data || list.last;
+  const leads = page?.items || [];
+  const leadsTotal = page?.total || 0;
+  const fresh = changedRows(list.data?.items, list.before?.items);
+  const flash = (id: string) => (list.phase === "done" && fresh.has(id) ? "crm-new" : undefined);
   const allLeads = leadsTotal;
   const [profile, setProfile] = useState<ProspectiveLeadItem>();
   const [board, setBoard] = useState(false);
@@ -189,7 +187,6 @@ export function LeadsTab({
         <div role="tabpanel" id="lead-panel-hostel" aria-labelledby="lead-view-hostel">
           <HostelInsightsPanel
             adminKey={adminKey}
-            refreshToken={leadsRefreshedAt}
             initialRange={leadHostelFilters}
             onFilterState={(state, range) => {
               setHostel({
@@ -209,7 +206,6 @@ export function LeadsTab({
           <LanguageInsightsPanel
             initialRange={leadHostelFilters}
             adminKey={adminKey}
-            refreshToken={leadsRefreshedAt}
           />
         </div>
       )}
@@ -304,12 +300,7 @@ export function LeadsTab({
           </div>
           <div className="admin-toolbar-card lead-toolbar">
             <div className="crm-line crm-tools">
-              <small>
-                {leadsTotal.toLocaleString("en-IN")} matching leads ·{" "}
-                {leadsRefreshedAt
-                  ? "Updated " + shortDate(new Date(leadsRefreshedAt).toISOString()) + " IST"
-                  : "Loading"}
-              </small>
+              <small>{page ? leadsTotal.toLocaleString("en-IN") + " matching leads" : "Loading"}</small>
               <div className="crm-flex">
                 <button
                   className="crm-name"
@@ -374,14 +365,7 @@ export function LeadsTab({
                 )}
               </button>
               <div className="toolbar-actions">
-                <button
-                  type="button"
-                  className="admin-btn-secondary"
-                  onClick={onRefresh}
-                  title="Reload the leads list"
-                >
-                  Refresh
-                </button>
+                <RefreshButton view={list} found={foundText(fresh.size)} className="admin-btn-secondary" />
                 <button
                   type="button"
                   className="admin-btn-primary"
@@ -566,8 +550,12 @@ export function LeadsTab({
           {board && (
             <small>Board shows the current page. Change a stage with the menu on a student card.</small>
           )}
-          <div className="admin-table-card">
-            {leads.length === 0 ? (
+          <LoadError view={list} />
+          <div className="admin-table-card crm-renew" data-phase={list.phase || undefined}
+            data-old={list.data || !page ? undefined : ""}>
+            {!page ? (
+              list.waiting && <Skeleton rows={8} label="Loading students…" />
+            ) : leads.length === 0 ? (
               <div className="admin-empty-state">
                 <h3>No leads found</h3>
                 <p>
@@ -591,11 +579,11 @@ export function LeadsTab({
                         {label} · {rows.length}
                       </h3>
                       {rows.map((l) => (
-                        <div key={l.id}>
+                        <div key={l.id} className={flash(l.id)}>
                           <button className="crm-quiet" onClick={() => setProfile(l)}>
                             {l.name || "Name not given"}
                           </button>
-                          <p>{formatProgramInterest(l.program_interest, l.metadata) || "Programme not given"}</p>
+                          <p>{programme(l) || "Programme not given"}</p>
                           <small>{requestLabel(l)}</small>
                           <select
                             aria-label="Move student to stage"
@@ -633,7 +621,7 @@ export function LeadsTab({
                   <tbody>
                     {leads.map((lead) => {
                       return (
-                        <tr key={lead.id} className="lead-row">
+                        <tr key={lead.id} className={"lead-row " + (flash(lead.id) || "")}>
                           <td className="col-name" data-label="Student">
                             <button className="crm-name" onClick={() => setProfile(lead)}>
                               {lead.name || "Name not given"}
@@ -652,9 +640,9 @@ export function LeadsTab({
                               )}
                           </td>
                           <td className="col-program" data-label="Programme">
-                            {formatProgramInterest(lead.program_interest, lead.metadata) ? (
-                              <span className="program-badge">
-                                {formatProgramInterest(lead.program_interest, lead.metadata)}
+                            {programme(lead) ? (
+                              <span className={lead.program_asked ? "program-badge is-asked" : "program-badge"}>
+                                {programme(lead)}
                               </span>
                             ) : (
                               <span className="cell-muted">Not given</span>
