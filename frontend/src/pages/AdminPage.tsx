@@ -1,3 +1,4 @@
+import { API_BASE } from "../services/api";
 import FollowUps from "../components/admin/FollowUps";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
@@ -35,7 +36,8 @@ import { DocumentsTab } from "../components/admin/DocumentsTab";
 import { FeedbackTab } from "../components/admin/FeedbackTab";
 import { LeadsTab } from "../components/admin/LeadsTab";
 import { OverviewTab } from "../components/admin/OverviewTab";
-import AdminLogin from "../components/admin/AdminLogin";
+import StaffLogin from "../components/admin/StaffLogin";
+import {MyStudents, StaffPanel, MySecurity} from "../components/admin/StaffPanel";
 import "../components/admin/AdminShell.css";
 import "./AdminMobile.css";
 import "./AdminPage.css";
@@ -158,11 +160,19 @@ function NavIcon({ d }: { d: string }) {
 }
 
 
+const required: Record<string,string> = {overview:"reports",sources:"reports",leads:"students",chats:"chats","follow-ups":"followups",documents:"knowledge",media:"settings",agent:"settings",feedback:"feedback",assigned:"assigned"};
+function allowed(tab:string,access:Permissions){
+  if(!access.role)return !["security","assigned","access"].includes(tab);
+  if(tab==="security")return true;
+  if(tab==="access"||tab==="cleanup")return access.role==="Super Admin";
+  return !!access.permissions?.includes(required[tab])
+}
 export default function AdminPage({ onBackToChat }: Props) {
   const [adminKey, setAdminKey] = useState<string>(
-    () => safeSession.getItem("university_ai_admin_key") || ""
+    () => location.hash.includes("?ticket=")?"":safeSession.getItem("university_ai_admin_key") || ""
   );
-  const [activeTab, setActiveTab] = useState<"leads" | "follow-ups" | "chats" | "overview" | "documents" | "feedback" | "agent" | "media" | "sources" | "cleanup">("overview");
+  const [activeTab, setActiveTab] = useState<"leads" | "follow-ups" | "chats" | "overview" | "documents" | "feedback" | "agent" | "media" | "sources" | "cleanup" | "security" | "assigned" | "access">("overview");
+  const linkedChat=useRef("");
   const [chatRange,setChatRange]=useState<Span>(()=>period());
   const [target,setTarget]=useState("");
   const [exporting,setExporting]=useState<"students"|"chats"|null>(null);
@@ -356,7 +366,16 @@ export default function AdminPage({ onBackToChat }: Props) {
     if (adminKey) {
       // Cancel the initial fetch on a quick sign-out or a Strict Mode remount.
       const timer = window.setTimeout(() => {
-        crm<Permissions>(adminKey,"permissions").then(setPermissions).catch(()=>setActionNotice({type:"error",text:"Unable to check permissions. Check the server and sign in again."}));
+        crm<Permissions>(adminKey,"permissions").then(value=>setPermissions(p=>({...value,expires:p.expires}))).catch(()=>{
+          if(adminKey.startsWith("crm1_")){setAdminKey("");setError("Session expired. Please sign in again.")}
+          else if(!adminKey.startsWith("crm1_"))void fetch(API_BASE+"/api/v1/crm-auth/mode").then(r=>r.json()).then(v=>{if(v.email){safeSession.removeItem("university_ai_admin_key");setAdminKey("");location.reload()}}).catch(()=>undefined)
+        });
+        if(adminKey.startsWith("crm1_")){
+          const cid=linkedChat.current;
+          linkedChat.current="";
+          if(cid)void handleSelectConversation(cid);
+          return;
+        }
         try {
           const params = new URLSearchParams(window.location.search);
           const tabParam = params.get("tab") as any;
@@ -455,7 +474,8 @@ export default function AdminPage({ onBackToChat }: Props) {
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = (all=false) => {
+    if(adminKey.startsWith("crm1_")) void crm(adminKey,"session/logout?everywhere="+all,{}).catch(()=>setError("Server sign-out could not be confirmed. This tab is signed out."));
     safeSession.removeItem("university_ai_admin_key");
     safeSession.removeItem("sru_admission_view");
     safeSession.removeItem("sru_admin_followup_filters");
@@ -472,6 +492,16 @@ export default function AdminPage({ onBackToChat }: Props) {
     setSelectedConvDetail(null);
   };
 
+  useEffect(()=>{
+    if(!adminKey.startsWith("crm1_"))return;
+    let active=true;
+    const check=()=>{if(!document.hidden)void crm<Permissions>(adminKey,"permissions").catch(()=>{
+      if(active){setAdminKey("");setError("Session unavailable. Sign in again.");location.reload()}
+    })};
+    const timer=window.setInterval(check,30000);
+    document.addEventListener("visibilitychange",check);
+    return ()=>{active=false;window.clearInterval(timer);document.removeEventListener("visibilitychange",check)}
+  },[adminKey])
   const handleUpload = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!uploadFile || !uploadTitle.trim()) {
@@ -638,6 +668,7 @@ export default function AdminPage({ onBackToChat }: Props) {
   };
 
   const go:Navigate=(tab,opts={})=>{
+    if(!allowed(tab,permissions)){setActionNotice({type:"error",text:"Your role does not have access to this section."});return}
     if(tab==="leads"){
       setLeadHostelFilters({...DEFAULT_LEAD_HOSTEL_FILTERS,...(opts.queue?period("All records"):opts.span||period()),
         website:opts.website,owner:opts.owner,queue:opts.queue});
@@ -651,7 +682,7 @@ export default function AdminPage({ onBackToChat }: Props) {
     if(tab==="follow-ups")setTodayQueue(true);
   };
   const handleViewLeadChat = (lead:ProspectiveLeadItem)=>{
-    if(!lead.conversation_id)return;
+    if(!lead.conversation_id||!allowed("chats",permissions))return;
     go("chats",{span:period("All records")});
     void handleSelectConversation(lead.conversation_id);
   };
@@ -668,11 +699,19 @@ export default function AdminPage({ onBackToChat }: Props) {
   // Authentication Box
   if (!adminKey) {
     return (
-      <AdminLogin
+      <StaffLogin
         onBackToChat={onBackToChat}
         initialError={error}
-        onSuccess={(key) => {
-          safeSession.setItem("university_ai_admin_key", key);
+        onSuccess={(key,identity) => {
+          if(identity){
+            safeSession.removeItem("university_ai_admin_key");
+            setPermissions(identity);
+            // A copied link names a tab and a chat. It opens them when the role allows it.
+            const link=new URLSearchParams(location.search),tabs=["overview","assigned","leads","chats","follow-ups","documents","agent","feedback","security"] as const;
+            const start=tabs.find(tab=>tab===link.get("tab")&&allowed(tab,identity))||tabs.find(tab=>allowed(tab,identity));
+            linkedChat.current=start==="chats"&&link.get("tab")==="chats"?link.get("cid")||"":"";
+            setActiveTab(start||"security")
+          }else safeSession.setItem("university_ai_admin_key", key);
           setError(null);
           setAdminKey(key);
         }}
@@ -680,7 +719,7 @@ export default function AdminPage({ onBackToChat }: Props) {
     );
   }
 
-  const NAV: { key: typeof activeTab; label: string; icon: React.ReactNode; count?: number }[] = [
+  const ALL_NAV: { key: typeof activeTab; label: string; icon: React.ReactNode; count?: number }[] = [
     { key: "overview", label: "Today", icon: <NavIcon d="M3 3v18h18M7 16l4-4 3 3 5-6" /> },
     { key: "leads", label: "Students", icon: <NavIcon d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /> },
     { key: "chats", label: "Student chats", icon: <NavIcon d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /> },
@@ -691,7 +730,11 @@ export default function AdminPage({ onBackToChat }: Props) {
     { key: "media", label: "Campus media", icon: <NavIcon d="M23 7l-7 5 7 5V7zM1 5h15v14H1z" /> },
     { key: "agent", label: "Agent & counsellors", icon: <NavIcon d="M12 2a3 3 0 0 0-3 3v1H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-2V5a3 3 0 0 0-3-3zM9 13h.01M15 13h.01M9 17h6" /> },
     { key:"cleanup",label:"Data controls",icon:<NavIcon d="M12 2 3 6v6q0 6 9 10 9-4 9-10V6Z M8 12l3 3 5-6"/> },
+    { key:"assigned",label:"My students",icon:<NavIcon d="M4 4h16v16H4z M8 9h8M8 14h8"/> },
+    { key:"access",label:"Staff access",icon:<NavIcon d="M3 4l9-2 9 2v7c0 6-5 9-9 11-4-2-9-5-9-11z M8 11l3 3 5-6"/> },
+    { key:"security",label:"My security",icon:<NavIcon d="M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3"/> },
   ];
+  const NAV=ALL_NAV.filter(n=>allowed(n.key,permissions));
   const activeLabel = NAV.find((n) => n.key === activeTab)?.label || "Dashboard";
 
   return (
@@ -707,8 +750,8 @@ export default function AdminPage({ onBackToChat }: Props) {
         <nav className="adm-side-nav">
           {NAV.map((n) => (
             <React.Fragment key={n.key}>
-            {["overview","sources","documents"].includes(n.key)&&<span className="crm-nav-title">
-              {n.key==="overview"?"Admissions":n.key==="sources"?"Insights":"Management"}
+            {["overview","sources","documents","access"].includes(n.key)&&<span className="crm-nav-title">
+              {n.key==="overview"?"Admissions":n.key==="sources"?"Insights":n.key==="access"?"Administration":"Management"}
             </span>}
             <button key={n.key} type="button" className={`adm-side-link ${activeTab === n.key ? "active" : ""}`}
                     aria-current={activeTab === n.key ? "page" : undefined} onClick={() => navigate(n.key)}>
@@ -721,7 +764,7 @@ export default function AdminPage({ onBackToChat }: Props) {
         </nav>
         <div className="adm-side-foot">
           <span className="adm-live">{permissions.actor}</span>
-          <button type="button" className="adm-side-signout" onClick={handleLogout}>Sign out</button>
+          <button type="button" className="adm-side-signout" onClick={()=>handleLogout()}>Sign out</button>
         </div>
       </aside>
 
@@ -732,23 +775,25 @@ export default function AdminPage({ onBackToChat }: Props) {
           <h1 className="adm-top-title">{activeLabel}</h1>
         </div>
         <div className="admin-header-actions">
-          <button aria-label="Open student chat" className="admin-btn-secondary adm-top-btn" onClick={onBackToChat}>
+          <button aria-label="Open student chat" className="admin-btn-secondary adm-top-btn" onClick={()=>{if(adminKey.startsWith("crm1_")&&!isCrmHost())handleLogout();onBackToChat()}}>
             <NavIcon d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /> <span>Open student chat</span>
           </button>
-          <button className="admin-btn-secondary adm-top-btn adm-top-signout" onClick={handleLogout}>Sign out</button>
+          <button className="admin-btn-secondary adm-top-btn adm-top-signout" onClick={()=>handleLogout()}>Sign out</button>
         </div>
       </header>
 
-      <nav className="crm-mobile" aria-label="Mobile navigation">
+      <nav className="crm-mobile" data-compact={NAV.length <= 3 || undefined} aria-label="Mobile navigation">
         {NAV.slice(0,3).map(n=><button type="button" key={n.key} aria-current={activeTab===n.key?"page":undefined} onClick={()=>navigate(n.key)}>{n.icon}{n.key==="chats"?"Chats":n.label}</button>)}
         <button type="button" aria-expanded={more} className={NAV.slice(3).some(n=>n.key===activeTab)?"on":undefined}
           onClick={()=>setMore(!more)}><NavIcon d="M4 6h16M4 12h16M4 18h16"/>More {more?"−":"+"}</button>
         {more&&<div>{NAV.slice(3).map(n=><button type="button" key={n.key} aria-current={activeTab===n.key?"page":undefined} onClick={()=>navigate(n.key)}>{n.icon}{n.label}</button>)}</div>}
       </nav>
+      {allowed("agent", permissions) && <>
       {/* Students waiting to talk to a counsellor (v4.12.0): rings on every tab */}
       {adminKey && activeTab !== "agent" && (
         <LiveRequestBanner adminKey={adminKey} onOpen={() => navigate("agent")} />
       )}
+      </>}
 
       {/* Action Notification Toast */}
       {actionNotice && (
@@ -812,7 +857,7 @@ export default function AdminPage({ onBackToChat }: Props) {
                     leadHostelFilters
                   )
                 }
-                onExportLeads={()=>setExporting("students")}
+                onExportLeads={(!permissions.role||permissions.permissions?.includes("exports"))?()=>setExporting("students"):undefined} showReport={allowed("overview",permissions)}
                 onUpdateLeadStatus={handleUpdateLeadStatus}
                 onViewLeadChat={handleViewLeadChat}
                 onOpenLiveStudentChat={handleOpenLiveStudentChat}
@@ -917,7 +962,7 @@ export default function AdminPage({ onBackToChat }: Props) {
                   <div className="toolbar-actions">
                     <button
                       className="admin-btn-primary"
-                      disabled={isExportingAll || conversationsTotal === 0}
+                      style={permissions.role&&!permissions.permissions?.includes("exports")?{display:"none"}:undefined} disabled={isExportingAll || conversationsTotal === 0}
                       onClick={()=>setExporting("chats")}
                       title="Export the filtered messages"
                     >
@@ -1104,7 +1149,7 @@ export default function AdminPage({ onBackToChat }: Props) {
                                         <button type="button" role="menuitem" onClick={() => handleCopyConvId(selectedConvDetail.id)}>
                                           {copiedChatId === selectedConvDetail.id ? "ID copied" : "Copy conversation ID"}
                                         </button>
-                                        <button type="button" role="menuitem" className="is-danger" onClick={() => handleDeleteConversation(selectedConvDetail.id)}>Review deletion</button>
+                                        {(!permissions.role || permissions.role==="Super Admin") && <button type="button" role="menuitem" className="is-danger" onClick={() => handleDeleteConversation(selectedConvDetail.id)}>Review deletion</button>}
                                       </div>
                                     </details>
                                   </div>
@@ -1363,6 +1408,9 @@ export default function AdminPage({ onBackToChat }: Props) {
             {/* =========================================================================
                 TAB 3: OVERVIEW STATS & AI TRAINING GUIDE
                 ========================================================================= */}
+            {activeTab==="access"&&allowed("access",permissions)&&<StaffPanel adminKey={adminKey} identity={permissions} logout={handleLogout}/>}
+            {activeTab==="security"&&<MySecurity adminKey={adminKey} identity={permissions} logout={handleLogout}/>}
+            {activeTab==="assigned"&&<MyStudents adminKey={adminKey}/>}
             {activeTab==="overview"&&<Admissions mode="today" adminKey={adminKey} go={go}/>}
             {activeTab==="sources"&&<Admissions mode="sources" adminKey={adminKey} go={go}/>}
             {activeTab==="cleanup"&&<DataControls adminKey={adminKey} target={target} permissions={permissions}

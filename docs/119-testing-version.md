@@ -60,3 +60,7 @@ A version that contains `testingAddress.ts` itself must know that it is the one 
 did not: on 24 Dec 2026 the page kept sending itself to its own address and never opened, while the live page was not
 affected. `main.tsx` now passes the place the page is served from (`import.meta.env.BASE_URL`), and the page under test stays
 where it is. After every change of `TESTING_COMMIT`, open the address in a browser; `/testing/live` alone does not show this.
+
+## With email sign-in
+
+When `CRM_EMAIL_AUTH` is on, the version under test gets a random `ADMIN_API_KEY` and no `CRM_STAFF`. It shares the live database, so a version from before the email sign-in would otherwise still accept the old shared key.

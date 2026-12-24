@@ -16,6 +16,7 @@ import io
 import logging
 import os
 import re
+import secrets
 import shutil
 import sys
 import tarfile
@@ -27,6 +28,8 @@ import httpx
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from starlette.background import BackgroundTask
+
+from app.config import settings
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +57,9 @@ def _environment(port: int) -> dict[str, str]:
     env = {k: v for k, v in os.environ.items() if k != "TESTING_COMMIT"}
     env.update(PORT=str(port), REDIS_URL="", AGENT_LOCAL_CACHE="true", AUTO_CREATE_SCHEMA="false",
                RUN_MIGRATIONS_ON_START="false", AI_DAILY_TURN_BUDGET=DAILY_TURNS, CHROMA_PERSIST_DIR="./chroma_data")
+    if settings.CRM_EMAIL_AUTH:
+        # Staff sign in by email. A version from before that would still accept the shared key, on the same database.
+        env.update(ADMIN_API_KEY=secrets.token_urlsafe(48), CRM_STAFF="")
     return env
 
 

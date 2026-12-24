@@ -6,11 +6,12 @@ This branch integrates [#208 mobile chat](117-mobile-chat-layout.md) and [#209 c
 
 **https://crm.srubuddy.in** opens the dashboard's sign-in page (24 December 2026, asked for by the owner). It is the same Render static site as srubuddy.in; the address alone decides what opens (`frontend/src/utils/consoleAddress.ts`).
 
-* The old secret link on srubuddy.in and www.srubuddy.in leads there and keeps the chosen tab or chat. The page first asks whether the new address answers. Until its DNS record and certificate exist, the dashboard opens at the old link as before, so nobody is locked out.
+* The old secret link on srubuddy.in and www.srubuddy.in leads there and keeps the chosen tab or chat. The page first asks whether the new address answers. Until its DNS record and certificate exist, the dashboard opens at the old link as before, so nobody is locked out. A link from a staff email (`?ticket=`) is finished at the address that opened it.
 * The old link on srubuddy.onrender.com stays as a second way in, for a day when the domain itself has a problem.
-* Staff sign in once more at the new address: a browser keeps the sign-in separately for each address. **Open student chat** leads to srubuddy.in.
-* The address is easy to guess, and it was never the protection: the server checks the access key on every request, compares it in constant time and allows five wrong keys a minute per network. Use a long random `ADMIN_API_KEY`. The page asks search engines not to list it.
+* Staff sign in once more at the new address: a browser keeps the sign-in separately for each address. **Open student chat** opens srubuddy.in in a new tab and the dashboard stays signed in. A copied chat link opens that chat after the sign-in, when the role allows it.
+* The address is easy to guess, and it was never the protection: the server checks every request. With [email sign-in](119-crm-staff-access.md) that is the password and the authenticator code; without it, a long random `ADMIN_API_KEY`. The page asks search engines not to list it.
 * To set it up: add `crm.srubuddy.in` as a custom domain of the static site on Render, then a DNS record of type **CNAME**, name **crm**, value **srubuddy.onrender.com** where the domain is managed. Render issues the certificate by itself. The backend accepts the address through the default `CORS_ORIGIN_REGEX`; a deployment that sets its own value must add it.
+* Once it answers, set `CRM_LOGIN_URL` on the backend to `https://crm.srubuddy.in/#<the slug in VITE_ADMIN_PATH>`, so that invitations and password resets open there. The part after `#` is still required: the server refuses to send mail without it.
 
 Checks: `frontend/scripts/test-console-address.mjs`, `frontend/e2e/console-address.spec.ts` and `backend/tests/test_cors_and_proxy_config.py`.
 
@@ -78,6 +79,10 @@ Set `VITE_API_BASE_URL` to the public backend origin before building the fronten
 * To verify, load the page without opening the launcher, open it twice, select one suggestion, send a test message and submit a test lead in staging. Check that the website and placement appear, one visit opened, one visit clicked, a chat was saved and the lead links to the correct thread.
 
 ## Administrator access and deletion
+
+**Email access** follows the [staff setup and migration guide](119-crm-staff-access.md). With `CRM_EMAIL_AUTH=true`, both legacy methods are disabled. Only a Super Admin can perform cleanup, with a fresh authenticator code and `CRM_CLEANUP=true`. Use the preview and confirmation procedure in steps 4 and 5 below.
+
+### Legacy key access
 
 Keep a strong server-side `ADMIN_API_KEY`. Existing shared sign-in remains usable. Use separate keys for individual staff. Named keys grant the existing admin dashboard access, including existing administrative endpoints, so issue them only to trusted operators. The `staff` role limits the additional private export and cleanup capabilities. It does not provide read-only access to the legacy admin API.
 

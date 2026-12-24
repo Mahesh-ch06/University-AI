@@ -46,7 +46,7 @@ function App() {
 
   const backToChat = () => {
     if (isCrmHost()) {
-      window.location.assign(CHAT_HOME);
+      window.open(CHAT_HOME, "_blank", "noopener");      // the console stays open, and signed in
       return;
     }
     if (window.location.hash) {

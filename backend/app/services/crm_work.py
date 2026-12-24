@@ -16,6 +16,12 @@ from app.schemas.crm import Timeline, Update
 
 def staff(key: str) -> tuple[str, str, str] | None:
     """Server-only registry of independent high-entropy keys (SHA-256 digests) and TOTP seeds."""
+    from app.services.staff_access import Principal, decrypt
+    if isinstance(key,Principal):
+        return (key.actor, "admin" if key.superuser else "staff",
+                decrypt(key.encrypted) if key.superuser else "")
+    if settings.CRM_EMAIL_AUTH:
+        return None
     if not settings.CRM_STAFF or not key or len(key) < 32 or key == settings.ADMIN_API_KEY:
         return None
     try:
@@ -129,6 +135,13 @@ async def update(db, lead_id, change: Update, who: str):
     if (change.due_at or change.next_action) and not contactable(lead):
         raise HTTPException(409, "Contact permission is missing or withdrawn. Clear the reminder.")
     existing = await db.scalar(text("SELECT version FROM crm_work WHERE lead_id=:id"), {"id": lead_id})
+    assignee = None
+    if settings.CRM_EMAIL_AUTH and change.owner:
+        assignee = await db.scalar(text("""SELECT u.id FROM crm_users u JOIN crm_roles r ON r.name=u.role
+            WHERE u.status='active' AND u.handle=:owner AND r.permissions && ARRAY['assigned','students']"""),
+            {"owner": change.owner})
+        if assignee is None:
+            raise HTTPException(422, "Select an active lead owner or clear the assignment.")
     if change.version != (existing or 0):
         raise HTTPException(409, "Another counsellor changed this record. Reopen it before saving.")
     await db.execute(
@@ -139,6 +152,9 @@ async def update(db, lead_id, change: Update, who: str):
         updated_at=now(),version=crm_work.version+1"""),
         dict(id=lead_id, **change.model_dump()),
     )
+    if settings.CRM_EMAIL_AUTH:
+        await db.execute(text("UPDATE crm_work SET assignee_id=:uid WHERE lead_id=:id"),
+                         {"uid":assignee, "id":lead_id})
     await activity(
         db,
         lead_id,

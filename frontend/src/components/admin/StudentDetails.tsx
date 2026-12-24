@@ -37,6 +37,11 @@ export function StudentDetails({
   chat: () => void;
 }) {
   const [data, setData] = useState<Timeline>();
+  const [error, setError] = useState("");
+  const [team,setTeam]=useState<{handle:string;name:string}[]>([])
+  useEffect(()=>{
+    if(adminKey.startsWith("crm1_"))void crm<{handle:string;name:string}[]>(adminKey,"directory").then(setTeam).catch(()=>setError("Unable to load staff directory."))
+  },[adminKey])
   const [form, setForm] = useState(empty);
   const [note, setNote] = useState("");
   const [dirty, setDirty] = useState(false);
@@ -59,7 +64,6 @@ export function StudentDetails({
       setError(readable(e));
     }
   }
-  const [error, setError] = useState("");
   const path = "students/" + lead.id;
   const source = capturedFrom(lead);
   const contact = consent(lead);
@@ -185,7 +189,12 @@ export function StudentDetails({
               {fields.map(([name, title]) => (
                 <label key={name}>
                   {title}
-                  <input
+                  {name==="owner"&&adminKey.startsWith("crm1_")?
+                  <select value={form.owner} disabled={saving} onChange={e=>{setDirty(true);setForm({...form,owner:e.target.value})}}>
+                    <option value="">Unassigned</option>
+                    {form.owner&&!team.some(u=>u.handle===form.owner)&&<option disabled value={form.owner}>{form.owner} · Select active staff</option>}
+                    {team.map(u=><option key={u.handle} value={u.handle}>{u.name} · {u.handle}</option>)}
+                  </select>:<input
                     type={name === "due_at" ? "datetime-local" : "text"}
                     maxLength={name === "next_action" ? 120 : 64}
                     value={form[name]}
@@ -194,7 +203,7 @@ export function StudentDetails({
                       setDirty(true);
                       setForm({ ...form, [name]: e.target.value });
                     }}
-                  />
+                  />}
                 </label>
               ))}
             </div>

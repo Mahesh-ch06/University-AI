@@ -19,6 +19,7 @@ same(at("https://srubuddy.in/#staff"), "https://crm.srubuddy.in/");
 same(at("https://www.srubuddy.in/?admin=staff"), "https://crm.srubuddy.in/");
 same(at("https://srubuddy.in/?tab=leads&admin=staff#staff"), "https://crm.srubuddy.in/?tab=leads");
 same(at("https://srubuddy.in/?tab=chats&cid=abc#staff"), "https://crm.srubuddy.in/?tab=chats&cid=abc");
+same(at("https://srubuddy.in/#staff?ticket=abc"), null, "a link from a staff email is finished where it was opened");
 // These stay: the console itself, the second door, a developer's machine and the version under test.
 for (const address of ["https://crm.srubuddy.in/", "https://srubuddy.onrender.com/#staff", "http://localhost:4174/#staff"])
   same(at(address), null, address);
@@ -41,5 +42,11 @@ followConsole("https://crm.srubuddy.in/", () => true);
 same(went.length, 0, "no answer yet");
 probe.onload();
 same(went.join(), "https://crm.srubuddy.in/");
+followConsole("https://crm.srubuddy.in/", () => true);
+const now = Date.now;
+Date.now = () => now() + 5000;
+probe.onload();
+Date.now = now;
+same(went.length, 1, "too late: someone may be typing by now");
 
 console.log(`console address: ${passed} checks passed.`);

@@ -1,6 +1,10 @@
 # Database Design
 
+[Staff schema and migration from q7r8s9t0u123](119-crm-staff-access.md#database-upgrade)
+
 See the [CRM tables, migration order and retention rules](118-admissions-crm.md#database-upgrade).
+
+The [email library](120-resend-email-library.md) stores Super Admin copy changes in `crm_mail_versions` at revision `s9t0u1v2w345`. Each row is keyed by template and revision and records the editor and timestamp. The backend reads the latest changes over the code defaults.
 
 ## Core tables
 

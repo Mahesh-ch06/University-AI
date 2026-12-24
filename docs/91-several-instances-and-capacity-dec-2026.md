@@ -83,9 +83,15 @@ Owner's rule: when the owner says “rollback”, the live site goes back at onc
 
 | Point | Backend `University-AI` | Site `srubuddy` |
 |---|---|---|
-| A: live before pull request 209 (24 Dec; same chat as A0, plus the address for trying a version) | `dep-dcm8elbl550s73c00r9g` (`5c591a2`) | `dep-dcm8elbl550s73c00rqg` (`5c591a2`) |
+| **A: live before pull request 209** (24 Dec; with staff accounts and emails, pull request 212) | `dep-dcmbhq142hec73e21t2g` (`9830d1d`) | `dep-dcmbaqk9v7es7383h9dg` (`9830d1d`) |
+| A1: live before pull request 212 (24 Dec, morning; same chat as A0, plus the address for trying a version) | `dep-dcm8elbl550s73c00r9g` (`5c591a2`) | `dep-dcm8elbl550s73c00rqg` (`5c591a2`) |
 | A0: live before pull request 211 (23 Dec, evening) | `dep-dclvnv142hec739hoq90` (`58d7c8a`) | `dep-dclvnv142hec739hoq60` (`58d7c8a`) |
 | B: live before pull requests 208 and 210 (23 Dec, morning) | `dep-dclbr2t9el5s73etsro0` (`d962f3e`) | `dep-dcln79ff3r2c73cbsdrg` (`ce68f9f`) |
+
+**Staff sign-in after a rollback.** A keeps the email sign-in and the staff accounts. A1, A0 and B were built before it:
+they show the old sign-in page and accept the shared `ADMIN_API_KEY` again, so that key must stay long and random. None
+of the four versions opens the dashboard at crm.srubuddy.in; use the old link on srubuddy.in until the site goes forward.
+If `CRM_LOGIN_URL` already names crm.srubuddy.in, its part after `#` still opens the dashboard there.
 
 **Steps**
 
@@ -104,10 +110,10 @@ Owner's rule: when the owner says “rollback”, the live site goes back at onc
 
 **Forward again:** switch automatic deploys back on and deploy the latest `main`.
 
-**Checked on 23 Dec 2026.** Versions A and B were each started on a database that the new version had already migrated
+**Checked on 23 Dec 2026.** Versions A0 and B were each started on a database that the new version had already migrated
 and used. Both started, answered and kept the saved chats; the new version then ran on the same database again. A has
-the same migrations as the new version. B does not know the two newest ones: it logs one warning (“alembic upgrade at
-startup did not run”) and carries on.
+the same migrations as pull request 209. The older versions do not know the newest ones: they log one warning (“alembic
+upgrade at startup did not run”) and carry on.
 
 The steps were rehearsed on the test backend the same day: back in 66 seconds, forward in 49, and `/live` answered every
 check in between. Automatic deploys were switched off first (step 1) and on again afterwards.
