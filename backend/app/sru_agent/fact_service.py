@@ -338,8 +338,9 @@ def format_facts_for_prompt(facts: List[VerifiedFact], *, lead_with_rank: bool =
 # 24 Dec 2026: "World University Rankings 2027: 7th ..." was read as 7th in the world, so a national place is never
 # written beside the ranking's name or in one sentence with a global band (docs/121).
 RANKINGS_RULE = ("RANKINGS: for each ranking write its full name and year, then every result on its own bullet: global (or "
-                 "Asia) first, national after it, in this form: 'According to the <ranking name and year>:' / "
-                 "'- **Global ranking:** <band> worldwide.' / '- **National category ranking:** <place> among <exact category> "
+                 "Asia) first, national after it, in this form: 'According to the <ranking name and year>:' (with several "
+                 "rankings, each name as a '### ' heading instead) / '- **Global ranking:** <band> worldwide.' / "
+                 "'- **National category ranking:** <place> among <exact category> "
                  "in India, as reported by SR University.' Keep the exact category and 'as reported by SR University' where "
                  "the facts have them. Never put a national place next to the ranking's name or in one sentence with a "
                  "global or Asia band, and never give a place without saying in which area and category. If the student "

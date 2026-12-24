@@ -54,7 +54,8 @@ def test_a_world_ranking_question_gets_the_owners_format(question):
 def test_the_overview_keeps_every_ranking_and_scope_apart(question):
     text = said(question)
     clear(text)
-    for name in ("(NIRF) 2025**", "(THE) World University Rankings 2027**", "**QS World University Rankings: Asia 2027**"):
+    for name in ("### National Institutional Ranking Framework (NIRF) 2025\n", "### Times Higher Education (THE) World University Rankings 2027\n",
+                 "### QS World University Rankings: Asia 2027\n"):          # headings, so the chat shows all three alike
         assert name in text
     assert GLOBAL in text and NATIONAL in text
     assert "- **National ranking, Engineering category:** 91st in India." in text

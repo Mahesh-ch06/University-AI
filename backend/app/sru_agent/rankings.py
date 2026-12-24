@@ -81,7 +81,7 @@ def line(key: str) -> str:
 
 def _several(chosen: list[Table]) -> str:
     return "SR University’s results in each ranking:\n\n" + "\n\n".join(
-        f"**{t.body}**\n\n" + "\n".join(f"- **{r.label}:** {_row(r)}" for r in t.rows) for t in chosen)
+        f"### {t.body}\n\n" + "\n".join(f"- **{r.label}:** {_row(r)}" for r in t.rows) for t in chosen)
 
 
 # ---- a plain question about a rank ---------------------------------------------------------------------------------
