@@ -85,6 +85,22 @@ test("a link from a staff email keeps its code when the old address opens it", a
   await expect(page.getByText("EXAMPLE", { exact: true })).toBeVisible();
 });
 
+test("a reset on the CRM domain keeps the ticket out of requests and clears the fragment", async ({ page }) => {
+  const ticket = "z".repeat(43);
+  const exposed: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes(ticket)) exposed.push(request.resourceType());
+  });
+  await serve(page, { more: { ...byEmail, "/api/v1/crm-auth/link": (r, body) => {
+    expect(body).toEqual({ token: ticket });
+    return r.fulfill({ json: { kind: "reset", secret: null } });
+  } } });
+  await page.goto(`http://crm.srubuddy.in/#?ticket=${ticket}`);
+  await expect(page.getByRole("heading", { name: "Reset your password" })).toBeVisible();
+  await expect(page).toHaveURL("http://crm.srubuddy.in/");
+  expect(exposed).toEqual([]);
+});
+
 test("the old link leads to the new address and keeps the chosen tab", async ({ page }) => {
   await serve(page);
   await page.goto(`http://srubuddy.in/?tab=leads${OLD.slice(1)}`);

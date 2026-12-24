@@ -117,16 +117,16 @@ def startup_warnings() -> list[str]:
     if is_production():
         problem = admin_key_problem()
         if settings.CRM_EMAIL_AUTH:
-            from app.services.staff_delivery import email_ready, provider_ready
             from app.schemas.staff import Email
+            from app.services import staff_delivery
             try:
                 Email(email=settings.CRM_OWNER_EMAIL)
             except ValueError:
                 warnings.append("Check CRM_OWNER_EMAIL before setting up the primary owner.")
             if len(settings.CRM_SECURITY_KEY) < 32:
                 warnings.append("CRM_SECURITY_KEY is missing or too short. Staff access is locked.")
-            if not email_ready() or not provider_ready():
-                warnings.append("Check Supabase Auth, CRM_LOGIN_URL and Resend configuration for staff access.")
+            warnings.extend(staff_delivery.email_configuration_errors())
+            warnings.extend(staff_delivery.provider_configuration_errors())
         elif problem:
             warnings.append(f"ADMIN_API_KEY is {problem}: the admin dashboard is locked until a strong key is set.")
         elif admin_key_is_weak():

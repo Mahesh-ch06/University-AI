@@ -27,7 +27,7 @@ Use **Render Dashboard → university-ai-luwe → Environment → Add Environmen
 | --- | --- |
 | `CRM_OWNER_EMAIL` | The sole initial owner's exact inbox. Double-check before first use. |
 | `CRM_SECURITY_KEY` | Independent high-entropy secret with at least 32 characters. Generate a random value in Render or a password manager. Back it up privately and keep it identical across instances and deploys. |
-| `CRM_LOGIN_URL` | Canonical HTTPS address of the staff page, including its existing hash route, e.g. `https://example.org/#staff`. Match the frontend's `VITE_ADMIN_PATH`. Omit query parameters, quotes and the ticket. Use a trusted first-party origin. |
+| `CRM_LOGIN_URL` | Use `https://crm.srubuddy.in` with or without the trailing slash. On a shared site include the route matching `VITE_ADMIN_PATH`, e.g. `https://example.org/#staff`. Use a trusted first-party origin. Omit query parameters, literal quotes and the ticket. |
 | `CRM_SUPABASE_URL` | Project root `https://<project-ref>.supabase.co` for the same deployment. Keep the existing PostgreSQL `DATABASE_URL` separately. |
 | `CRM_SUPABASE_SECRET_KEY` | Supabase project secret API key (`sb_secret_…`) or legacy service_role key for Auth administration. Treat it as privileged. A publishable/anon key cannot do this. |
 | `RESEND_API_KEY` | The domain-restricted sending key. This Web Service is the only place that needs it. |
@@ -47,6 +47,14 @@ Enable the email provider in Supabase Auth. If the Auth project is dedicated to 
 3. Wait for the next 30-second authenticator code and sign in. A code is accepted once across setup, sign-in, staff changes and permanent cleanup. Keep clocks synchronized. Verify one primary owner under **Staff access**. Changing the owner environment value later cannot create another owner or transfer control.
 4. After the initial owner is verified, invite a trusted second Super Admin if needed. Test an assigned-only account with synthetic records. Verify it sees only assigned students, lacks staff controls and loses access after suspension. Test password reset and sign-out on all devices. Check that student chat still works.
 5. If setup fails, check deployment versions, origin, clock, sender, API key permissions and Resend events. Each new request replaces previous links. A pending invitation may be resent. Revocation cancels current links and sessions. Suspend an account to prevent future sign-ins and requests. For a lost authenticator, use the secured backup or a separately verified operator recovery process. Password reset retains MFA. There is no built-in bypass. Losing the encryption key prevents authentication. Rotate it only with a tested re-encryption or re-enrollment plan.
+
+## Troubleshooting email configuration
+
+If the sign-in form reports “The email service has not been configured”, open the latest **backend** deployment logs in Render and search for `SECURITY CONFIGURATION`. Production startup reports each missing or malformed variable by name. Review `CRM_LOGIN_URL`, `RESEND_FROM_EMAIL`, `RESEND_API_KEY`, `CRM_SUPABASE_URL` and `CRM_SUPABASE_SECRET_KEY`. Paste only each value into the corresponding Render field. Save and deploy the Web Service after editing.
+
+The public mode endpoint reports whether email sign-in is enabled. Configuration checks run locally and cannot confirm key permissions or delivery. On a new account select **First sign-in**. On an activated account choose **Forgot password?**. Check Resend for delivery after requesting a link. Never paste a private link or secret into support messages.
+
+The dedicated host receives links with a fragment of the form `#?ticket=…`. A shared site keeps the existing `#staff?ticket=…` format. The browser removes the fragment ticket before submitting it to the API in the request body. Keep tracking disabled.
 
 ## Roles
 

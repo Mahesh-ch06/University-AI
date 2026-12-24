@@ -11,7 +11,7 @@ This branch integrates [#208 mobile chat](117-mobile-chat-layout.md) and [#209 c
 * Staff sign in once more at the new address: a browser keeps the sign-in separately for each address. **Open student chat** opens srubuddy.in in a new tab and the dashboard stays signed in. A copied chat link opens that chat after the sign-in, when the role allows it.
 * The address is easy to guess, and it was never the protection: the server checks every request. With [email sign-in](119-crm-staff-access.md) that is the password and the authenticator code; without it, a long random `ADMIN_API_KEY`. The page asks search engines not to list it.
 * To set it up: add `crm.srubuddy.in` as a custom domain of the static site on Render, then a DNS record of type **CNAME**, name **crm**, value **srubuddy.onrender.com** where the domain is managed. Render issues the certificate by itself. The backend accepts the address through the default `CORS_ORIGIN_REGEX`; a deployment that sets its own value must add it.
-* Once it answers, set `CRM_LOGIN_URL` on the backend to `https://crm.srubuddy.in/#<the slug in VITE_ADMIN_PATH>`, so that invitations and password resets open there. The part after `#` is still required: the server refuses to send mail without it.
+* Once it answers, set `CRM_LOGIN_URL` on the backend to `https://crm.srubuddy.in`. Both the dedicated address and existing HTTPS links with a staff route work. The backend keeps one-time codes in the URL fragment for invitations and password resets.
 
 Checks: `frontend/scripts/test-console-address.mjs`, `frontend/e2e/console-address.spec.ts` and `backend/tests/test_cors_and_proxy_config.py`.
 

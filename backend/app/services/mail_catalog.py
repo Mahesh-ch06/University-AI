@@ -6,6 +6,7 @@ import re
 from html import escape
 from pathlib import Path
 from string import Template
+from urllib.parse import urlsplit
 
 from fastapi import HTTPException
 
@@ -184,6 +185,33 @@ def catalog(versions=None, editable=False):
     )
 
 
+def staff_login_url(token: str | None = None) -> str | None:
+    """Only the dedicated CRM host can route a bare URL to staff sign-in."""
+    base = settings.CRM_LOGIN_URL
+    if base.lower() in ("https://crm.srubuddy.in", "https://crm.srubuddy.in/"):
+        # The fragment is local to the browser. Never put a ticket in the HTTP query.
+        base = "https://crm.srubuddy.in/"
+        if token:
+            base += "#"
+    else:
+        # Shared sites still need their existing staff route before the ticket.
+        try:
+            url = urlsplit(base)
+            if (
+                url.scheme != "https"
+                or not url.hostname
+                or url.username is not None
+                or url.password is not None
+                or "?" in base
+                or re.search(r"[\s\\\"'<>]", base)
+                or not re.fullmatch(r"/?[a-zA-Z0-9._~-]+", url.fragment)
+            ):
+                return None
+        except ValueError:
+            return None
+    return base + "?ticket=" + token if token else base
+
+
 def compose(key, email, name, role, token=None, message="", test=False, changes=None):
     """Build the full outgoing request. No provider template or public image host."""
     if (
@@ -193,9 +221,9 @@ def compose(key, email, name, role, token=None, message="", test=False, changes=
     ):
         raise ValueError("Unexpected account message type")
     copy = defaults(key).model_copy(update=changes or {})
-    url = "https://sru.edu.in/" if key == "suspend" else settings.CRM_LOGIN_URL
-    if token:
-        url += "?ticket=" + token
+    url = "https://sru.edu.in/" if key == "suspend" else staff_login_url(token)
+    if not url:
+        raise ValueError("Invalid CRM_LOGIN_URL")
     fields = {
         "Name": name or "team member",
         "AccountEmail": email,

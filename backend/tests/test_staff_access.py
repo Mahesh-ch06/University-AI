@@ -136,6 +136,7 @@ async def isolated(monkeypatch, config):
 
 @pytest.mark.asyncio
 async def test_staff_lifecycle(isolated, monkeypatch):
+    monkeypatch.setattr(settings, "CRM_LOGIN_URL", "https://crm.srubuddy.in")
     conn, client = isolated
     inbox = {}
     sent = []
@@ -633,3 +634,92 @@ async def test_edit_preview_revisions_and_restore(isolated, monkeypatch):
     assert (
         await client.post(base + "details/preview", headers=headers, json=custom)
     ).status_code == 403
+
+
+@pytest.mark.parametrize(
+    "base", ["https://crm.srubuddy.in", "https://crm.srubuddy.in/"]
+)
+@pytest.mark.parametrize("kind", ["invite", "reset"])
+def test_root_crm_keeps_staff_tickets_in_fragment(config, monkeypatch, base, kind):
+    from urllib.parse import urlsplit
+
+    from app.services import mail_catalog
+
+    monkeypatch.setattr(settings, "CRM_LOGIN_URL", base)
+    assert delivery.email_ready()
+    ticket = secrets.token_urlsafe(32)
+    payload = mail_catalog.compose(kind, "test@example.org", "A", "Admin", ticket)
+    link = next(line for line in payload["text"].splitlines() if ticket in line)
+    assert link == "https://crm.srubuddy.in/#?ticket=" + ticket
+    assert 'href="' + link + '"' in payload["html"]
+    assert not urlsplit(link).query
+    assert ticket not in link.split("#")[0]
+    assert mail_catalog.staff_login_url() == "https://crm.srubuddy.in/"
+
+
+@pytest.mark.parametrize(
+    "base",
+    [
+        "https://srubuddy.in",
+        "http://crm.srubuddy.in",
+        "https://crm.srubuddy.in.fake.org/",
+        "https://crm.srubuddy.in/unrelated",
+        "https://user@crm.srubuddy.in/",
+        "https://crm.srubuddy.in/?next=other#staff",
+        "https://crm.srubuddy.in/#staff?ticket=invalid",
+        '"https://crm.srubuddy.in"',
+    ],
+)
+def test_reject_invalid_staff_links(config, monkeypatch, base):
+    from app.services import mail_catalog
+
+    monkeypatch.setattr(settings, "CRM_LOGIN_URL", base)
+    assert not delivery.email_ready()
+    with pytest.raises(ValueError, match="CRM_LOGIN_URL"):
+        mail_catalog.compose("reset", "test@example.org", "A", "Admin", "example")
+
+
+@pytest.mark.asyncio
+async def test_startup_names_invalid_settings_without_exposing_values(
+    isolated, monkeypatch
+):
+    from app import security
+
+    _, client = isolated
+    monkeypatch.setattr(security, "is_production", lambda: True)
+    invalid = {
+        "RESEND_API_KEY": "bad secret",
+        "RESEND_FROM_EMAIL": "invalid-sender",
+        "CRM_LOGIN_URL": "https://crm.srubuddy.in/?private=sample",
+        "CRM_SUPABASE_URL": "https://example.supabase.co/rest/v1",
+        "CRM_SUPABASE_SECRET_KEY": '"invalid-secret"',
+    }
+    assert all(k not in " ".join(security.startup_warnings()) for k in invalid)
+    for key, value in invalid.items():
+        monkeypatch.setattr(settings, key, value)
+    warnings = " ".join(security.startup_warnings())
+    for key, value in invalid.items():
+        assert key in warnings
+        assert value not in warnings
+    response = await client.post(
+        AUTH + "/request", json={"email": settings.CRM_OWNER_EMAIL}
+    )
+    assert response.status_code == 503
+    assert response.json() == {"detail": "The email service has not been configured."}
+
+
+@pytest.mark.asyncio
+async def test_first_sign_in_with_clean_crm_address(isolated, monkeypatch):
+    _, client = isolated
+    monkeypatch.setattr(settings, "CRM_LOGIN_URL", "https://crm.srubuddy.in")
+    calls = []
+
+    def send(params, options):
+        calls.append(params)
+        return {"id": str(uuid4())}
+
+    monkeypatch.setattr(delivery.resend.Emails, "send", send)
+    res = await client.post(AUTH + "/request", json={"email": settings.CRM_OWNER_EMAIL})
+    assert res.status_code == 202
+    assert len(calls) == 1
+    assert "https://crm.srubuddy.in/#?ticket=" in calls[0]["text"]

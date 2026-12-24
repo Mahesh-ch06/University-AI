@@ -65,7 +65,7 @@ export default function StaffLogin(props: Props) {
       history.replaceState(
         null,
         "",
-        location.pathname + location.hash.split("?")[0],
+        location.pathname + location.hash.split("?")[0].replace(/^#$/, ""),
       );
     if (window.top !== window.self) return;
     const start = async () => {

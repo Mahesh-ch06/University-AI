@@ -2,7 +2,6 @@
 
 import asyncio
 import re
-from urllib.parse import urlsplit
 from uuid import UUID
 
 import httpx
@@ -15,22 +14,49 @@ from app.config import settings
 from app.services import mail_catalog
 
 
-def email_ready():
+def _key_present(value: str) -> bool:
+    return bool(value and not re.search(r"""[\s'"]""", value))
+
+
+def email_configuration_errors() -> list[str]:
+    """Return safe operator messages, never values or provider responses."""
+    errors = []
+    if not _key_present(settings.RESEND_API_KEY):
+        errors.append("RESEND_API_KEY is missing or contains whitespace or quotes.")
     try:
         sender = validate_email(settings.RESEND_FROM_EMAIL, check_deliverability=False)
-        url = urlsplit(settings.CRM_LOGIN_URL)
-        return bool(
-            settings.RESEND_API_KEY
-            and sender.ascii_email
-            and url.scheme == "https"
-            and url.hostname
-            and not url.username
-            and not url.password
-            and not url.query
-            and re.fullmatch(r"/?[a-zA-Z0-9._~-]+", url.fragment)
+        valid_sender = sender.ascii_email
+    except EmailNotValidError:
+        valid_sender = None
+    if not valid_sender:
+        errors.append("RESEND_FROM_EMAIL must be a bare sender address.")
+    if not mail_catalog.staff_login_url():
+        errors.append(
+            "CRM_LOGIN_URL must be https://crm.srubuddy.in or a valid HTTPS staff URL "
+            "with a #route. Remove quotes and query parameters."
         )
-    except (ValueError, EmailNotValidError):
-        return False
+    return errors
+
+
+def provider_configuration_errors() -> list[str]:
+    errors = []
+    if not re.fullmatch(
+        r"https://[a-z0-9-]+[.]supabase[.]co/?", settings.CRM_SUPABASE_URL
+    ):
+        errors.append("CRM_SUPABASE_URL must be https://<project-ref>.supabase.co.")
+    if not _key_present(settings.CRM_SUPABASE_SECRET_KEY):
+        errors.append(
+            "CRM_SUPABASE_SECRET_KEY is missing or contains whitespace or quotes."
+        )
+    return errors
+
+
+def email_ready():
+    return not email_configuration_errors()
+
+
+def provider_ready():
+    return not provider_configuration_errors()
 
 
 async def send(
@@ -82,13 +108,6 @@ async def send(
         if i < 2:
             await asyncio.sleep(delay)
     return None
-
-
-def provider_ready():
-    return bool(
-        re.fullmatch(r"https://[a-z0-9-]+[.]supabase[.]co/?", settings.CRM_SUPABASE_URL)
-        and settings.CRM_SUPABASE_SECRET_KEY
-    )
 
 
 async def auth_request(method, path, payload):
