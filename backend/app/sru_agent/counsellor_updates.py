@@ -206,10 +206,20 @@ def _named_gap(text: str, question: str, *, single: bool) -> str:
     if (single or not asks) and says_something(re.sub(r"[^.!?\n]*\b(?:contact|confirm|verify|check|ask|call)\b[^!?\n]*", "", rest)):
         lines = text.split("\n")
         kept = [ln.replace(MISSING, "") if MISSING in ln else ln for ln in lines]
-        kept = [ln.rstrip() if ln != was else ln for ln, was in zip(kept, lines) if ln == was or _LEAD.sub("", ln, count=1).strip()]
+        kept = [_unhooked(ln.rstrip(), was) if ln != was else ln for ln, was in zip(kept, lines)
+                if ln == was or _LEAD.sub("", ln, count=1).strip()]
         return "\n".join(kept).strip()
     whether = _asked_whether(question) or (_asked_what(question) if single else None)
     return text.replace(MISSING, f"SR University hasn’t confirmed {whether}.", 1) if whether else text
+
+
+def _unhooked(line: str, was: str) -> str:
+    """The sentence after a removed gap does not open with the "However," that answered it."""
+    if not _LEAD.sub("", was, count=1).startswith(MISSING):
+        return line
+    lead = _LEAD.match(line)[0]
+    said = re.sub(r"^(?:however|but|nevertheless|that said|still|instead)\b,?\s+", "", line[len(lead):], flags=re.I)
+    return lead + said[:1].upper() + said[1:]
 
 
 def name_missing(text: str, question: str) -> str:

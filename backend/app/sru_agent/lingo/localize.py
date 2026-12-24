@@ -25,6 +25,7 @@ import json
 import logging
 import re
 import time
+import unicodedata
 from collections import OrderedDict
 from typing import Awaitable, Callable
 
@@ -170,6 +171,14 @@ def _stray_note(out: str, original: str, script: str | None) -> str:
     return f"; write these words in {target}: " + ", ".join(words)
 
 
+def _plain(out: str, original: str, script: str | None) -> str:
+    """Telugu or Hindi in English letters is written without marks: "unna", not "unnā"."""
+    if script != ROMAN:
+        return out
+    bare = lambda word: "".join(c for c in unicodedata.normalize("NFD", word) if not "\u0300" <= c <= "\u036f")  # noqa: E731
+    return re.sub(r"[^\W\d_]*[\u00c0-\u024f\u1e00-\u1eff][^\W\d_]*", lambda m: m[0] if m[0] in original else bare(m[0]), out)
+
+
 def _valid(original: str, out: str | None, script: str | None = None) -> bool:
     return why_invalid(original, out, script) is None
 
@@ -255,7 +264,7 @@ async def localize(texts: list[str], language: str | None, script: str | None,
             failed, reasons = list(misses), ["the reply was not a JSON array of the same length"]
         else:
             for i, translated in zip(misses, parsed):
-                translated = western_digits(translated) if isinstance(translated, str) else translated
+                translated = _plain(western_digits(translated), texts[i], script) if isinstance(translated, str) else translated
                 why = why_invalid(texts[i], translated, script)
                 if why is None and language_matches(translated, language, script) is False:
                     why = "the answer was in a different language"

@@ -241,8 +241,62 @@ def test_a_word_written_twice_in_a_translation_is_refused():
     assert localize.why_invalid(said, "**National Institutional Ranking Framework (NIRF) 2025** prakaram: India lo 91st.", "Latn") is None
 
 
+def _facts() -> list[str]:
+    return [fact_service.format_facts_for_prompt([f for f in fact_service.get_all_facts() if "rankings" in f.fact_id])]
+
+
+def test_a_rank_of_another_university_needs_a_source():
+    said = ("According to the NIRF 2025 rankings:\n- **Engineering Category:** SR University is ranked 91st in India, whereas VIT (Vellore "
+            "Institute of Technology) is ranked 11th in India.\n- **University Category:** SR University falls in the 101–150 rank band in "
+            "India, while VIT is ranked 10th in India.\n\nWhile VIT is older, SR University has NBA Tier-I accreditation for five branches.")
+    out, names = rankings.only_known(said, "Is SRU better than VIT in ranking?", _facts())
+    assert names == ["VIT"] and "11th" not in out and "10th" not in out
+    assert "- **Engineering Category:** SR University is ranked 91st in India.\n" in out
+    assert "While VIT is older, SR University has NBA Tier-I accreditation for five branches." in out
+    assert out.endswith("I have verified ranking figures only for SR University, so please check VIT on the ranking’s own website.")
+    assert rankings.only_known(said, "Is SRU better than VIT in ranking?", ["VIT is ranked 11th in India and 10th in India (NIRF 2025)"]) == (said, [])
+
+
+@pytest.mark.parametrize("message, said", [
+    ("What JEE rank is needed?", "EAPCET ranks 1–10,000 get a scholarship and a JEE Main rank 1000 gets 100%."),
+    ("SRU rankings", "SR University is ranked 91st in India in Engineering and is in the 101–150 band in the University category."),
+    ("SRU rankings", OWNER_FORMAT), ("Is VIT better?", "I can speak for SR University, and VIT publishes its own results."),
+    ("Which fest is in the 7th semester?", "Sparkrill is on 26th January and Vaagdevi College joins on the 27th.")])
+def test_other_figures_are_not_taken_for_a_rank_of_another_university(message, said):
+    assert rankings.only_known(said, message, _facts()) == (said, [])
+
+
+def test_a_sentence_with_more_figures_still_keeps_the_two_scopes_apart():
+    out = rankings.separate("According to the THE Sustainability Impact Ratings 2026, it is placed in the 401–600 band globally and 24th among "
+                            "Indian institutions, with a rank of 2nd in India for Responsible Consumption and Production (SDG 12).")
+    assert "401–600 band globally. Within India, it is 24th among Indian institutions, with a rank of 2nd in India for" in out
+
+
+def test_who_gave_the_rank_is_answered_and_a_band_is_not_said_twice():
+    who = "That 7th rank was reported by SR University, based on the Times Higher Education (THE) World University Rankings 2027."
+    assert rankings.separate(who) == who
+    twice = rankings.separate("It is SRU's 7th place in the THE World University Rankings 2027, with the 801–1000 band worldwide. Globally, it "
+                              "is placed in the 801–1000 band worldwide.")
+    assert twice == OWNER_FORMAT
+
+
+def test_no_answer_starts_with_however():
+    from app.sru_agent import counsellor_updates
+    said = "SR University does not have an official state-level rank for Telangana listed in its records. However, it is 91st in India in Engineering."
+    assert counsellor_updates.polish(said, "SRU rank in Telangana?", single=True) == "It is 91st in India in Engineering."
+    named = "I don’t have a rank for SR University within Telangana. It is 91st in India in Engineering (NIRF 2025)."
+    assert counsellor_updates.polish(named, "SRU rank in Telangana?", single=True) == named
+
+
+def test_roman_telugu_has_no_marks_on_its_letters():
+    from app.sru_agent.lingo import localize
+    assert localize._plain("India lo unnā state, Café", "Café", "Latn") == "India lo unna state, Café"
+    assert localize._plain("India lo unnā", "", "Telu") == "India lo unnā"
+
+
 def test_the_rule_names_who_states_the_place_and_no_state_rank():
-    assert "asked who gave it, say that" in fact_service.RANKINGS_RULE and "No rank within a state" in fact_service.RANKINGS_RULE
+    assert "asked who gave it, say that" in fact_service.RANKINGS_RULE and "a rank within a state" in fact_service.RANKINGS_RULE
+    assert "no rank of another university" in fact_service.RANKINGS_RULE
 
 
 # ---- in the chat ---------------------------------------------------------------------------------------------------

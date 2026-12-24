@@ -12,6 +12,7 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 
 REPORTED = "as reported by SR University"
+BOOK = "ranking_phrases"
 MAIN = ("nirf", "the_world", "qs_asia")            # the answer to "SRU rankings"
 
 
@@ -239,7 +240,22 @@ def _misplaced(sentence: str, table: Table) -> bool:
     beside = re.search(rf"{_NAME}\W*(?:20\d\d)?\W{{0,4}}(?i:ranks?\W+|ranked\W+)?(?i:{place})", sentence)
     alone = not re.search(rf"{place}\W*(?:rank |place |position |spot )?(?:among|amongst|in india|of (?:the )?(?:state )?private)",
                           sentence, re.I)
-    return band or bool(beside) or alone
+    return band or bool(beside) or alone and not _CREDIT.search(sentence)      # "SR University reports that 7th rank"
+
+
+def _apart(sentence: str, table: Table) -> str:
+    """For a sentence that also holds other figures: its national place starts a sentence of its own."""
+    band = _band(table.rows[0]) or _place(table.rows[0])
+    place = _place(next(r for r in table.rows if not r.abroad))
+    return re.sub(rf"({band}[^.\n]*?)(?:\s*,)?\s+(?:and|with|as well as)\s+(?:is\s+)?(?:ranks\s+|ranked\s+|placed\s+)?(?=\**{place})",
+                  r"\1. Within India, it is ", sentence, count=1, flags=re.I)
+
+
+def _repeats(sentence: str, table: Table) -> bool:
+    """A sentence that only says the band again, right after the lines that gave it."""
+    band = _band(table.rows[0])
+    return bool(band and re.search(band, sentence)) and len(sentence.split()) <= 14 and not re.search(
+        r"\d", re.sub(band + r"|\b20\d\d\b", " ", sentence))
 
 
 def separate(text: str) -> str:
@@ -263,6 +279,8 @@ def separate(text: str) -> str:
         for sentence in re.split(r"(?<=[.!?])\s+(?=[A-Z*#])", raw[len(head):]):
             bare = sentence.replace("*", "")
             faulty = [t for t in checked if _misplaced(bare, t)]
+            if not faulty and any(t.key in shown and _repeats(bare, t) for t in checked):
+                continue
             if not faulty:
                 parts.append(sentence)
                 continue
@@ -273,6 +291,8 @@ def separate(text: str) -> str:
             for pattern in (p for t in told for r in t.rows for p in (_place(r), _band(r)) if p):
                 rest = re.sub(pattern, " ", rest, flags=re.I)
             if re.search(r"\d", rest):
+                for table in faulty:
+                    sentence = _apart(sentence, table)
                 parts.append(sentence)
                 continue
             fresh = [t for t in told if t.key not in shown]
@@ -307,3 +327,68 @@ def _credited(text: str) -> str:
                 raw, credited = raw.rstrip() + " SR University reports that place within India.", True
         out.append(raw)
     return "\n".join(out)
+
+
+# ---- another university's rank ---------------------------------------------------------------------------------------
+# 24 Dec 2026: asked "Is SRU better than VIT in ranking?", the model gave ranks for VIT that no source here holds.
+_FIGURE = re.compile(r"#\s?\d+|\b\d+(?:st|nd|rd|th)\b|\b\d+\s*(?:[–—-]|to)\s*\d+\b|\brank(?:ed|s)?\W{0,3}(?:at |number |no\.? ?)?\d+\b", re.I)
+_ELSEWHERE = re.compile(r"\b(?:(?:IIT|NIT|IIIT|BITS|VIT|SRM|KLU?|KLEF|GITAM|LPU|JNTU\w*|CBIT|VNR|KITS|KMIT)\b[-–\w]*(?: [A-Z][a-z]+)?|"
+                        r"(?:[A-Z][\w.&'’-]+ )+(?:University|Institute|College|Vidyapeeth\w*)\b(?! (?i:rankings?|category)))")
+_OWN = re.compile(r"\b(?:SR University|SRU)\b", re.I)
+_VERSUS = re.compile(r"\b(?:than|vs\.?|versus|or|with|to|and)\s+([a-z][\w&.-]{2,})", re.I)
+_TESTS = re.compile(r"\b(?:\w*CET|EAMCET|JEE|CUET|GATE|NEET|CAT|MAT|SAT|SR ?SAT)\b")
+_JOIN = re.compile(r"(\s*(?:[,;]\s*)?\b(?:whereas|while|but|and|compared (?:to|with))\b\s+|;\s+)", re.I)
+
+
+def _others(clause: str, named: set[str]) -> list[str]:
+    bare = _OWN.sub(" ", clause)
+    found = [m[0].strip() for m in _ELSEWHERE.finditer(bare)]
+    return found or [w for w in re.findall(r"\b[A-Z][\w&.-]+", bare) if w.lower() in named]
+
+
+def only_known(text: str, message: str, evidence: list) -> tuple[str, list[str]]:
+    """The answer without a rank of another university that is not in this turn's sources, and the names it was given for."""
+    if not text or not re.search(r"\brank|nirf|times higher|\bqs\b", f"{message} {text}", re.I):
+        return text, []
+    named = {w.lower().strip(".") for w in _VERSUS.findall(message)} - {"sru", "sr", "the", "other", "nirf", "india", "world"}
+    lines = [ln for part in evidence if part for ln in str(part).split("\n")]
+
+    def known(name: str, figures: list[str]) -> bool:
+        return any(name.lower() in ln.lower() and all(f.lower() in ln.lower() for f in figures) for ln in lines)
+
+    gone: list[str] = []
+    out = []
+    for raw in text.split("\n"):
+        head = re.match(r"\s*(?:(?:[-•*]|\d+[.)])\s+)?", raw)[0]
+        kept = []
+        for sentence in re.split(r"(?<=[.!?])\s+(?=[A-Z*])", raw[len(head):]):
+            pieces = _JOIN.split(sentence)
+            result, dropping, cut = "", False, False
+            for i in range(0, len(pieces), 2):
+                clause, joint = pieces[i], pieces[i - 1] if i else ""
+                bare = clause.replace("*", "")
+                figures = _FIGURE.findall(bare)
+                others = _others(bare, named) if figures and not _TESTS.search(bare) else []
+                unknown = [] if any(known(name, figures) for name in others) else others
+                if unknown:
+                    gone += [name for name in unknown[:1] if name not in gone]
+                dropping = bool(unknown) or dropping and bool(figures) and not _OWN.search(bare)
+                cut = cut or dropping
+                if not dropping:
+                    result += (joint if result else "") + clause
+            result = result.strip()
+            if not cut:
+                kept.append(sentence)
+            elif _FIGURE.search(result) or len(result.split()) > 4:
+                result = result[:1].upper() + result[1:] + ("**" if result.count("**") % 2 else "")
+                kept.append(result if result.endswith((".", "!", "?", ":")) else result + ".")
+        if kept or not raw.strip():
+            out.append(head + " ".join(kept) if kept else raw)
+    if not gone:
+        return text, []
+    rest = re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip()
+    if not any(re.search(rf"(?:n['’]t|\bnot|\bno)\b[^.\n]*{re.escape(name)}|{re.escape(name)}[^.\n]*(?:n['’]t|\bnot|\bno)\b", rest)
+               for name in gone):
+        from . import wording
+        rest += "\n\n" + wording.line("other_ranks", book=BOOK, names=" / ".join(gone))[0]
+    return rest, gone

@@ -31,6 +31,13 @@ answer as in English, in the student's language.
 rank."), then the ranking follows. Another year, an entrance-exam rank, a comparison or a "why" question goes to the
 model with the same facts and rule.
 
+## Another university's rank
+
+`rankings.only_known` checks the model's answer against the facts and passages of the same turn. A rank or band given for
+another university that no source holds is removed, and one line says that verified figures are held only for SR University
+(`knowledge_base/ranking_phrases.json`, five languages). On 24 Dec 2026 the model had given NIRF ranks for VIT from
+memory. SR University's own results in the same sentence stay.
+
 ## What each figure rests on (checked 24 Dec 2026)
 
 | Result | Source |

@@ -346,7 +346,9 @@ RANKINGS_RULE = ("RANKINGS: for each ranking write its full name and year, then 
                  "the facts have them. Never put a national place next to the ranking's name or in one sentence with a "
                  "global or Asia band, never put two rankings in one sentence, and never give a place without saying in which "
                  "area and category. A place 'as reported by SR University' is SR University's statement: asked who gave "
-                 "it, say that. No rank within a state or a city is in the facts: asked for one, say that first. If the student "
+                 "it, say that. Asked for a rank within a state or a city, say first: 'I don’t have a rank for SR University within "
+                 "<place>.' Give no rank of another university that is not in the facts, and join 'only' or 'first' to nothing "
+                 "but what the facts say it of. If the student "
                  "takes a national place for a world rank, correct it first. Give only the rankings the question is about. "
                  "Never sum them up as 'top', 'leading' or 'top national and global' rankings; SRU's own description of "
                  "itself stays attributed ('SRU describes itself as...').")
