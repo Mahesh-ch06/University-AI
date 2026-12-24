@@ -176,6 +176,8 @@ _BUS_PART_YEAR = re.compile(
 _BUS_TIME = re.compile(r"\b(?:when|what\s+time|timings?|times?|schedules?|start(?:s|ing)?|leaves?|depart\w*|reach(?:es)?|return|arriv\w*|"
                        r"late|early|morning|evening|first|last|eppudu|kab|kitne\s+baje|enni\s+gantalaki)\b", re.I)
 _BUS_MONEY = re.compile(r"\b(?:fees?|fares?|cost\w*|charg\w*|price|pay|how\s+much|amount|expens\w*|free)\b", re.I)
+_BUS_POINT = re.compile(r"\W*(?:(?:and|what|when|how|is|are|the|its|it|i|we|should|about|much|does|do|also|tell|me)\W+)*"
+                        r"(?:(?:fees?|fares?|costs?|charges?|timings?|time|schedule)(?:\s+(?:does|do|will)\s+it\s+\w+)?|pay(?:\s+(?:it|for\s+it))?)\W*", re.I)
 _BUS_ANY = re.compile(r"\b(?:available|availability|facilit\w*|provide\w*|have|there|need|want|use|offer\w*|service|about|details?|info\w*|undha|unda|undi|"
                       r"unnaya|hai|kavali|chahiye)\b", re.I)
 _BUS_ALONE = re.compile(r"\W*(?:(?:college|university|sru|campus|the|and|what\s+about|tell\s+me\s+about)\s+)*(?:bus(?:es)?|transport(?:ation)?)\W*", re.I)
@@ -227,8 +229,10 @@ def _bus(message: str, history: list) -> Reply | None:
             and not re.search(r"\bfrom\b", text, re.I) and (fact := fact_service.get_fact(TRANSPORT)):
         line, native = _say("bus_count", email=(fact.metadata or {}).get("contact_email") or "transport@sru.edu.in")
         return Reply(line, (_source(TRANSPORT, "University bus"),), native)
-    if not _BUS.search(text) or _NOT_OUR_BUS.search(text) or len(text.split()) > 24 or len(conversation.parts(message)) > 1:
+    if not _BUS.search(text) or _NOT_OUR_BUS.search(text) or len(text.split()) > 24:
         return None
+    if any(not _BUS.search(understood(part)) and not _BUS_POINT.fullmatch(part) for part in conversation.parts(message)):
+        return None                                  # the bus and something else: each part gets its own answer
     fact = fact_service.get_fact(TRANSPORT)
     if not fact or fact.verification_status != "verified" or not fact_service._is_active(fact):
         return None

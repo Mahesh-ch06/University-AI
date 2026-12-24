@@ -320,6 +320,7 @@ Faults found by reading, with what Buddy does now (`tests/test_answer_faults.py`
 | “How is the scholarship decided?” asked for a mobile number | What it is decided on, without amounts. Amounts still need the number. |
 | A long introduction with marks and a worry about cost got the mobile number form | The model answers the whole message. Amounts stay locked. |
 | “Does it come to Kazipet station?” after a bus question was not read as a bus question | The bus for that town. |
+| “What are the bus timings and the bus fee?” asked for the mobile number (seen live after the release, 24 Dec) | The bus answer, and no number. The transport department names the charge, so there is nothing to unlock. A hostel or course fee in the same message still waits for the number. |
 | A numbered list lost a step and counted 1, 2, 4; an empty note stayed behind | The list counts on and the empty note goes. |
 | “This information needs confirmation” did not say which information | The missing detail is named. Under a complete answer to one question it is left out. |
 | “What is IEP?” and “Are internships compulsory?” after placement questions were answered from the placement page | The question itself is searched too. |

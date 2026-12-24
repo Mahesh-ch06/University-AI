@@ -161,12 +161,18 @@ _CARD_SUBJECT = re.compile(r"\b(?:fees?|fess|feez|tuition|instal+ments?|scholar\
                            r"transport\w*|bus(?:es)?)\b", re.I)
 
 
+# The transport department names the bus charge; Buddy never shows one, so there is nothing to give a number for (owner, 24 Dec 2026).
+_BUS = r"(?:bus(?:es)?|transport(?:ation)?)"
+_BUS_PRICE = re.compile(rf"\b{_BUS}\s+(?:timings?|times?|schedules?|routes?|facility|service)\s*(?:,|&|\band\b)\s*(?:the\s+)?(?:fees?|fares?|charges?|costs?)\b"
+                        rf"(?!\s+(?:structure|for|of|in|card))|\b{_BUS}\b(?:\s+(?:fees?|fares?|charges?|costs?|price))*", re.I)
+
+
 def _only_a_small_service(text: str) -> bool:
-    """"Hostel laundry charges?", "gym fees?". Not "hostel fee and laundry charges"."""
+    """"Hostel laundry charges?", "gym fees?", "bus timings and fee". Not "hostel fee and laundry charges"."""
     from . import fees
-    if not re.search(rf"\b{_SERVICE}\b", text, re.I):
+    if not re.search(rf"\b(?:{_SERVICE}|{_BUS})\b", text, re.I):
         return False
-    rest = _SERVICE_PRICE.sub(" ", text)
+    rest = _BUS_PRICE.sub(" ", _SERVICE_PRICE.sub(" ", text))
     return not (_CARD_SUBJECT.search(rest) or fees.find_program(rest))
 
 

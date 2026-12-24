@@ -28,7 +28,7 @@ Use **Render Dashboard → university-ai-luwe → Environment → Add Environmen
 | `CRM_OWNER_EMAIL` | The sole initial owner's exact inbox. Double-check before first use. |
 | `CRM_SECURITY_KEY` | Independent high-entropy secret with at least 32 characters. Generate a random value in Render or a password manager. Back it up privately and keep it identical across instances and deploys. |
 | `CRM_LOGIN_URL` | Canonical HTTPS address of the staff page, including its existing hash route, e.g. `https://example.org/#staff`. Match the frontend's `VITE_ADMIN_PATH`. Omit query parameters, quotes and the ticket. Use a trusted first-party origin. |
-| `CRM_SUPABASE_URL` | Project root `https://<project-ref>.supabase.co` for the same deployment. Keep the existing PostgreSQL `DATABASE_URL` separately. |
+| `CRM_SUPABASE_URL` | Project root `https://<project-ref>.supabase.co` for the same deployment. Keep the existing PostgreSQL `DATABASE_URL` separately. The "API URL" that Supabase shows ends in `/rest/v1/`; leave that part out, or no staff email is sent. |
 | `CRM_SUPABASE_SECRET_KEY` | Supabase project secret API key (`sb_secret_…`) or legacy service_role key for Auth administration. Treat it as privileged. A publishable/anon key cannot do this. |
 | `RESEND_API_KEY` | The domain-restricted sending key. This Web Service is the only place that needs it. |
 | `RESEND_FROM_EMAIL` | Bare address on the verified domain, e.g. `accounts@mail.example.org`. The application adds the SRU Buddy display name. |

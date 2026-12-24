@@ -126,8 +126,17 @@ def test_a_small_service_has_no_price_to_unlock(message):
 
 
 @pytest.mark.parametrize("message", [
+    "What is the bus fee?", "What are the bus timings and the bus fee?", "bus timings and fee", "What is the bus fee? And what time does it leave?",
+    "How much is the bus fee and when should I pay it?", "What are the placements and the bus fee?", "gym fee and bus fee", "transport charges",
+])
+def test_the_bus_charge_is_never_shown_so_no_number_is_asked(message):
+    """The transport department names it at the time of joining (owner, 24 Dec 2026)."""
+    assert not details_forms.needs_phone(message)
+
+
+@pytest.mark.parametrize("message", [
     "hostel fee and laundry charges", "Does the hostel fee include laundry?", "CSE fee and gym fee", "How much is the mess fee?",
-    "What is the hostel fee?", "gym fee and bus fee",
+    "What is the hostel fee?", "hostel fee and bus fee", "bus and hostel fees", "bus timings and CSE fee", "bus timings and fee structure",
 ])
 def test_a_fee_card_price_next_to_a_small_service_still_opens_the_form(message):
     assert details_forms.needs_phone(message)
