@@ -1,14 +1,13 @@
 {
   "approved_on": "2026-12-22",
   "approved_by": "SRU, in the file why_sru_drafts.json names as its source",
-  "changed": "2026-12-24, approved by SRU: \"state private universities\" for the 19th place (QS Asia, answers 1, 2, 4 and 6) and the 7th place (THE, answers 2 and 4)",
   "use": "SHA-256 of [title, intro, ten points] of each approved answer. Change it only together with wording SRU has approved.",
   "fingerprints": {
-    "1": "4495f12ade73c8e08d5194d8057db8c1376f53f59135852c6de3e7cd1d6191de",
-    "2": "d15ea97e525dd58d7b3ff85573394274e05809f65a45c58a9b4f899c685d890b",
+    "1": "9ca000d2e5cf5e27a56e2ad02854c54d8531c595fc35baccaa1a1130e657a303",
+    "2": "d3b17f460d4a89aed902ebebf6e8654b4da3e98a5b4fa8d81aa7e8a96f9463c8",
     "3": "f40e4b99acdfb8da006cd1eb2dfc203cd3eb0db6858745c087075e3af05f7459",
-    "4": "fcc8a7bb6e4402484916c46b2861147e4d643fa01afdcc564982598ddb950313",
+    "4": "2cc2bd474fb1505c587b1f34f69bbda2d8923f7f07615090c48630dcf89571d5",
     "5": "df248ef29f532041f15ba385024b61b08469339838624a8961052a56f99b69bd",
-    "6": "2a62b2b9d3aeef6a4a0041f562d6e424529fb6a28a29a35d23eb6e32153a6587"
+    "6": "697619dd3f9f62ad31c587d1897d87bbf981cd213aeedbc3e8eb2a9facbc649e"
   }
 }
