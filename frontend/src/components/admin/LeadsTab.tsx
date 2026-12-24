@@ -104,7 +104,6 @@ export function LeadsTab({
   const leadsTotal = page?.total || 0;
   const fresh = changedRows(list.data?.items, list.before?.items);
   const flash = (id: string) => (list.phase === "done" && fresh.has(id) ? "crm-new" : undefined);
-  const allLeads = leadsTotal;
   const [profile, setProfile] = useState<ProspectiveLeadItem>();
   const [board, setBoard] = useState(false);
   const [compact, setCompact] = useState(false);
@@ -178,7 +177,7 @@ export function LeadsTab({
             onClick={() => setView(v.key)}
           >
             {v.label}
-            {v.key === "list" && <span className="lead-views-count">{allLeads}</span>}
+            {v.key === "list" && page && <span className="lead-views-count">{leadsTotal}</span>}
           </button>
         ))}
       </div>
@@ -300,7 +299,7 @@ export function LeadsTab({
           </div>
           <div className="admin-toolbar-card lead-toolbar">
             <div className="crm-line crm-tools">
-              <small>{page ? leadsTotal.toLocaleString("en-IN") + " matching leads" : "Loading"}</small>
+              <small>{page ? leadsTotal.toLocaleString("en-IN") + (leadsTotal === 1 ? " matching lead" : " matching leads") : "Loading…"}</small>
               <div className="crm-flex">
                 <button
                   className="crm-name"

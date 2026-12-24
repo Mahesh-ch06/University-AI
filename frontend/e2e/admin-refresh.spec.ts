@@ -46,12 +46,13 @@ for (const width of [390, 1360]) {
     const server = await open(page, width);
     server.slow = 900;
     await page.goto(URL_LEADS);
-    await expect(page.locator(".crm-skeleton")).toBeVisible();
+    const loading = page.getByText("Loading students…");
+    await expect(loading).toBeVisible();
     await expect(page.getByText("No leads found")).toHaveCount(0);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/first-load-${width}.png` });
     const rows = page.locator("tr.lead-row");
     await expect(rows).toHaveCount(1);
-    await expect(page.locator(".crm-skeleton")).toHaveCount(0);
+    await expect(loading).toHaveCount(0);
 
     server.leads = [lead(2), lead(1, { status: "contacted" })];
     server.slow = 300;
@@ -80,8 +81,7 @@ test("nothing changed is said too, and two quick clicks ask once", async ({ page
   const before = server.asked;
   server.slow = 300;
   const button = page.locator(".crm-refresh").first().getByRole("button", { name: "Refresh" });
-  await button.click();
-  await button.click();
+  await button.evaluate((b: HTMLButtonElement) => { b.click(); b.click(); });
   await expect(page.locator(".crm-refresh").first()).toContainText("no changes");
   expect(server.asked).toBe(before + 1);
 });
@@ -90,11 +90,12 @@ test("a tab opens again with its last data at once, and the newest replaces it",
   const server = await open(page);
   await page.goto(URL_LEADS);
   await expect(page.locator("tr.lead-row")).toHaveCount(1);
-  await page.getByRole("button", { name: /Feedback/ }).first().click();
+  const nav = page.getByRole("complementary", { name: "Admin navigation" });
+  await nav.getByRole("button", { name: "Feedback" }).click();
   await expect(page.locator("tr.lead-row")).toHaveCount(0);
   server.leads = [lead(3), lead(1)];
   server.slow = 1500;
-  await page.goBack();
+  await nav.getByRole("button", { name: "Students" }).click();
   await expect(page.locator("tr.lead-row")).toHaveCount(1, { timeout: 700 });
   await expect(page.locator("tr.lead-row")).toHaveCount(2);
 });

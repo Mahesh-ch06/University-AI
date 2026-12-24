@@ -1,4 +1,4 @@
-/* The refresh button, the look of data that is being renewed, and the first-load skeleton (docs/120). */
+/* The refresh button, the look of data that is being renewed, and the first-load skeleton (docs/122). */
 .crm-unseen {
   position: absolute;
   width: 1px;
@@ -18,7 +18,29 @@
   color: var(--crm-sub, var(--text-muted));
   font-size: 0.78rem;
   font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
   white-space: nowrap;
+}
+/* In a card's title row: the title and its count together, the button at the end, a second line when it is narrow. */
+.card-headline-row:has(> .crm-refresh) {
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+}
+.card-headline-row > .crm-refresh {
+  margin-left: auto;
+}
+.sidebar-head:has(> .crm-refresh) {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.sidebar-head > span:first-child {
+  white-space: nowrap;
+}
+.sidebar-head > .crm-refresh {
+  flex: 1 1 auto;
+  justify-content: space-between;
 }
 .crm-refresh > button {
   display: inline-flex;
@@ -157,7 +179,23 @@ tr.crm-new > td {
 @keyframes crm-glow {
   0%,
   45% {
-    background-color: color-mix(in srgb, var(--sru-sky) 20%, transparent);
+    background-color: color-mix(in srgb, var(--sru-sky) 11%, transparent);
+  }
+}
+/* On a phone the buttons keep their place and the words go on their own line below. */
+@media (max-width: 640px) {
+  .toolbar-actions {
+    flex: 1 0 100%;                 /* a line of its own from the start: the buttons do not jump when the words arrive */
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .toolbar-actions > .crm-refresh {
+    display: contents;
+  }
+  .toolbar-actions > .crm-refresh > small {
+    flex: 1 0 100%;
+    order: 3;
+    text-align: right;
   }
 }
 @media (prefers-reduced-motion: reduce) {
