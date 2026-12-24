@@ -315,6 +315,10 @@ def test_a_missing_figure_of_another_university_is_one_line_without_a_call():
      "It is ranked 91st in India in the Engineering category by NIRF 2025. It is placed in the 801–1000 band worldwide by THE."),
     ("**91st** for engineering in NIRF 2025.", "**91st** in India for engineering in NIRF 2025."),
     ("In India it is 91st in Engineering (NIRF 2025).", "In India it is 91st in Engineering (NIRF 2025)."),
+    ("Globally, it occupies the 801–1000 band in THE and the 701–710 band in the QS World University Rankings: Asia 2027.",
+     "Globally, it occupies the 801–1000 band in THE and, within Asia, the 701–710 band in the QS World University Rankings: Asia 2027."),
+    ("It is in the 801–1000 band worldwide and the 701–710 band in Asia.",
+     "It is in the 801–1000 band worldwide and the 701–710 band in Asia."),
     ("Meera was 4th in Engineering Drawing.", "Meera was 4th in Engineering Drawing."),
     ("- **National ranking (NIRF 2025):** 91st in Engineering.", "- **National ranking (NIRF 2025):** 91st in Engineering.")])
 def test_the_nirf_place_always_says_india(said, shown):

@@ -322,6 +322,11 @@ def _with_area(line: str) -> str:
         return m[0] + " in India" if nirf and not re.search(r"\bIndian?\b|\bnational(?:ly)?\b", near, re.I) else m[0]
 
     line = _NIRF_PLACE.sub(named, line)
+    # "Globally, it is in the 801–1000 band in THE and the 701–710 band in the QS ...": the QS band is for Asia only
+    asia = next((b for t in _active(("qs_asia",)) if (b := _band(t.rows[0]))), None)
+    if asia:
+        line = re.sub(rf"(\b(?:globally|worldwide|global)\b[^.\n]*?\band\s+)((?:in |placed in )?the \**(?:{asia})\**(?: rank)? band\**)"
+                      r"(?!\s+in Asia)", r"\1, within Asia, \2", line, count=1, flags=re.I).replace("and , within", "and, within")
     bands = "|".join(b for t in _active(MAIN) for b in [_band(t.rows[0])] if b)
     return re.sub(rf"(\bin India\b[^.\n]*?),?\s+(?:and|while)\s+(?:is\s+)?(?:also\s+)?(placed|ranked)\s+(in the \**(?:{bands}))",
                   r"\1. It is \2 \3", line, count=1, flags=re.I) if bands else line
