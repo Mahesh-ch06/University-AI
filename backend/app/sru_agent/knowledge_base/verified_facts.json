@@ -1036,6 +1036,20 @@
       }
     },
     {
+      "fact_id": "fact.campus.food_outlets",
+      "category": "campus_life",
+      "academic_year": "2027-28",
+      "statement": "Places to eat on campus: the SRU canteen, the Central Cafeteria, three food kiosks (Tasty Treat, Meet and Eat, Bharat Foods) and, for hostel residents, the hostel mess.",
+      "source": "SRU handbook 01_campus_life_and_facilities.md and 15_events_clubs_and_student_life_nov2026.md",
+      "verification_status": "verified",
+      "valid_from": "2026-12-24",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-12-24",
+      "metadata": {
+        "dining": "outlets"
+      }
+    },
+    {
       "fact_id": "fact.campus.canteen_hygiene",
       "category": "campus_life",
       "academic_year": "2027-28",
@@ -1063,6 +1077,20 @@
       "metadata": {
         "dining": "mess",
         "confirmed_by": "project owner"
+      }
+    },
+    {
+      "fact_id": "fact.hostel.mess_quality",
+      "category": "hostel",
+      "academic_year": "2027-28",
+      "statement": "SR University describes the hostel mess meals as healthy, hygienic and nutritious.",
+      "source": "SRU handbook 15_events_clubs_and_student_life_nov2026.md",
+      "verification_status": "verified",
+      "valid_from": "2026-12-24",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-12-24",
+      "metadata": {
+        "dining": "mess_says"
       }
     },
     {

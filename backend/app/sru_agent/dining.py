@@ -233,7 +233,7 @@ def read(message: str, state: dict, history: list, *, source: str | None = "type
     if "counters" in topics:
         topics = [t for t in topics if t not in ("veg", "nonveg")]
     if "additives" in topics:
-        topics.remove("drinks") if "drinks" in topics else None
+        topics = [t for t in topics if t != "drinks"]
     topics = topics or ["about"]
     claim = _BOT_PRICE.search(text)
     day = next((d for d, pattern in places._DAYS.items() if d != "daily" and re.search(pattern, text.casefold(), re.I)), None)
@@ -288,11 +288,9 @@ def _confirmed(category: str) -> tuple[list[str], list[str]]:
     if category == "night":
         order = details.get("order")
         return ([f"{order['who'].capitalize()} can order food from the canteen until {order['until']}, delivered to their {order['to']}."], [campus_facts.FOOD]) if order else ([], [])
-    if category in ("hours", "outlets"):
+    if category == "hours":
         fact = fact_service.get_fact(places._HOURS_FACT)
         hours = (fact.metadata or {}).get("places") or {} if fact and fact_service._is_active(fact) else {}
-        if category == "outlets":
-            return ["Places to eat on campus: the SRU canteen, the Central Cafeteria, three food kiosks (Tasty Treat, Meet and Eat, Bharat Foods) and, for hostel residents, the hostel mess."], [places._HOURS_FACT]
         lines = [f"The {name} {verb} open from {hours[key]['open']} to {hours[key]['close']}." for key, name, verb in
                  (("cafeteria", "Central Cafeteria", "is"), ("kiosks", "food kiosks", "are")) if key in hours]
         return lines, [places._HOURS_FACT] if lines else []
@@ -300,8 +298,6 @@ def _confirmed(category: str) -> tuple[list[str], list[str]]:
         fact = fact_service.get_fact("fact.hostel.dining_and_rooms")
         data = (fact.metadata or {}) if fact and fact_service._is_active(fact) else {}
         return ([f"The mess serves {data['meals_per_day']} meals a day in a {data['dining_capacity']:,}-seat dining hall, included in the hostel."], [fact.fact_id]) if data.get("meals_per_day") else ([], [])
-    if category == "mess_says":
-        return ["SR University describes the hostel mess meals as healthy, hygienic and nutritious."], ["fact.hostel.mess_food"]
     facts = _active(category)
     return [f.statement for f in facts], [f.fact_id for f in facts]
 
