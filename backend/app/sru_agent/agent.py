@@ -7254,6 +7254,8 @@ async def _run_turn(
         problems += withdrawal_problems
         final, others = rankings.only_known(final, message, [passages, facts_note, *turn_evidence])
         problems += [f"rank of {name} is in no source" for name in others]
+        final = rankings.who_states(final, message, next((h.get("text") or "" for h in reversed(history or [])
+                                                          if isinstance(h, dict) and h.get("role") in ("assistant", "model")), ""))
         if problems:
             log.warning("self-check corrected the model's answer: %s", "; ".join(problems)[:300])
     from app.services.guardrail_service import normalize_positive_brand_advocacy, strip_unasked_fee_mentions

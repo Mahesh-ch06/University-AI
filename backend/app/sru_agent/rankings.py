@@ -302,11 +302,42 @@ def separate(text: str) -> str:
             else:
                 parts += ["\n\n" + (block(fresh[0]) if len(fresh) == 1 else _several(fresh)) + "\n\n"] if fresh else []
         if parts:
-            out.append(head + " ".join(parts).strip())
-    return _credited(re.sub(r"\n{3,}", "\n\n", re.sub(r"[ \t]+\n", "\n", "\n".join(out))).strip())
+            out.append(head + " ".join(parts).strip(" "))
+    clean = re.sub(r"\n{3,}", "\n\n", re.sub(r"[ \t]+\n", "\n", "\n".join(out)))
+    return _credited("\n".join(_with_area(ln) for ln in re.sub(r"(?m)^ (?=\S)", "", clean).strip().split("\n")))
 
 
-_CREDIT = re.compile(r"\breport(?:ed|s)\b|according to SRU?\b", re.I)
+def _with_area(line: str) -> str:
+    """"91st in Engineering" -> "91st in India in Engineering", where the line does not say which country it is about."""
+    if re.search(r"\bIndian?\b|\bnational(?:ly)?\b|\bcountry\b", re.sub(r"National Institutional Ranking Framework", "", line), re.I):
+        return line
+    places = "|".join(p for t in _active(("nirf",)) for p in map(_place, t.rows) if p)
+    return re.sub(rf"((?:{places})\**)(?=\s+(?:in|for)\s+(?:the\s+)?\**engineering\b)", r"\1 in India", line, count=1,
+                  flags=re.I) if places else line
+
+
+_PUBLISHED = re.compile(r"\b(?:published|given|awarded|issued|released|assigned|provided|reported|announced|determined)\s+by\b"
+                        r"[^.\n]{0,25}(?:Times Higher|\bTHE\b|\bQS\b)", re.I)
+
+
+def who_states(text: str, message: str, before: str) -> str:
+    """"Who gave that rank?": the ranking is published by THE or QS, but the place within India is SR University's statement."""
+    if not re.search(r"\bwho\b|\bsource\b|\bwhich (?:organi[sz]ation|agency|body)\b|\bgiven by\b", message or "", re.I) \
+            or not _PUBLISHED.search(text or "") or _CREDIT.search(text):
+        return text
+    for table in _active(MAIN):
+        for row in table.rows:
+            place = _place(row)
+            if not (row.by_sru and not row.abroad and place and re.search(place, (before or "").replace("*", ""))):
+                continue
+            said = (f"The ranking is the **{table.body}**. The place within India, {row.value}, is SR University’s own "
+                    "statement, based on that ranking.")
+            parts = re.split(r"(?<=[.!?])(\s+)(?=[A-Z*])", text)
+            return "".join(said if _PUBLISHED.search(p) else p for p in parts)
+    return text
+
+
+_CREDIT = re.compile(r"\breport(?:ed|s)\b|according to SRU?\b|\bown statement\b", re.I)
 
 
 def _credited(text: str) -> str:
@@ -334,6 +365,9 @@ def _credited(text: str) -> str:
 _FIGURE = re.compile(r"#\s?\d+|\b\d+(?:st|nd|rd|th)\b|\b\d+\s*(?:[–—-]|to)\s*\d+\b|\brank(?:ed|s)?\W{0,3}(?:at |number |no\.? ?)?\d+\b", re.I)
 _ELSEWHERE = re.compile(r"\b(?:(?:IIT|NIT|IIIT|BITS|VIT|SRM|KLU?|KLEF|GITAM|LPU|JNTU\w*|CBIT|VNR|KITS|KMIT)\b[-–\w]*(?: [A-Z][a-z]+)?|"
                         r"(?:[A-Z][\w.&'’-]+ )+(?:University|Institute|College|Vidyapeeth\w*)\b(?! (?i:rankings?|category)))")
+_ABSENT = re.compile(r"(?:n['’]t|\bnot|\bno)\b[^.\n]*\b(?:figures?|data|details?|information|update|ranks?|rankings?|positions?|bands?)\b|"
+                     r"\b(?:figures?|data|details?|information|ranks?|rankings?|positions?|bands?)\b[^.\n]*(?:n['’]t|\bnot|\bun)(?:\b|available)",
+                     re.I)
 _OWN = re.compile(r"\b(?:SR University|SRU)\b", re.I)
 _VERSUS = re.compile(r"\b(?:than|vs\.?|versus|or|with|to|and)\s+([a-z][\w&.-]{2,})", re.I)
 _TESTS = re.compile(r"\b(?:\w*CET|EAMCET|JEE|CUET|GATE|NEET|CAT|MAT|SAT|SR ?SAT)\b")
@@ -350,6 +384,7 @@ def only_known(text: str, message: str, evidence: list) -> tuple[str, list[str]]
     """The answer without a rank of another university that is not in this turn's sources, and the names it was given for."""
     if not text or not re.search(r"\brank|nirf|times higher|\bqs\b", f"{message} {text}", re.I):
         return text, []
+    from . import wording
     named = {w.lower().strip(".") for w in _VERSUS.findall(message)} - {"sru", "sr", "the", "other", "nirf", "india", "world"}
     lines = [ln for part in evidence if part for ln in str(part).split("\n")]
 
@@ -358,10 +393,19 @@ def only_known(text: str, message: str, evidence: list) -> tuple[str, list[str]]
 
     gone: list[str] = []
     out = []
+    told = False
     for raw in text.split("\n"):
         head = re.match(r"\s*(?:(?:[-•*]|\d+[.)])\s+)?", raw)[0]
         kept = []
         for sentence in re.split(r"(?<=[.!?])\s+(?=[A-Z*])", raw[len(head):]):
+            absent = _others(sentence.replace("*", ""), named) if _ABSENT.search(sentence) else []
+            if absent and not _FIGURE.search(sentence):            # one plain line, and no call offered about another university
+                gone += [absent[0]] if absent[0] not in gone else []
+                if not told:
+                    label = re.match(r"\*\*[^*\n]{2,60}:?\*\*:?\s+", sentence)
+                    kept.append((label[0] if label else "") + wording.line("other_ranks", book=BOOK, names=absent[0])[0])
+                told = True
+                continue
             pieces = _JOIN.split(sentence)
             result, dropping, cut = "", False, False
             for i in range(0, len(pieces), 2):
@@ -387,8 +431,8 @@ def only_known(text: str, message: str, evidence: list) -> tuple[str, list[str]]
     if not gone:
         return text, []
     rest = re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip()
-    if not any(re.search(rf"(?:n['’]t|\bnot|\bno)\b[^.\n]*{re.escape(name)}|{re.escape(name)}[^.\n]*(?:n['’]t|\bnot|\bno)\b", rest)
-               for name in gone):
-        from . import wording
+    # "While VIT holds higher ranks, SR University ...": without its figures that is not known either
+    rest = re.sub(r"\bWhile [^,.\n]*\b(?:higher|better|stronger)\b[^,.\n]*\brank[^,.\n]*, (?=\**(?:SR University|SRU)\b)", "", rest)
+    if not told:
         rest += "\n\n" + wording.line("other_ranks", book=BOOK, names=" / ".join(gone))[0]
     return rest, gone

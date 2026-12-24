@@ -38,6 +38,10 @@ another university that no source holds is removed, and one line says that verif
 (`knowledge_base/ranking_phrases.json`, five languages). On 24 Dec 2026 the model had given NIRF ranks for VIT from
 memory. SR University's own results in the same sentence stay.
 
+Asked who gave a place such as the 7th, `rankings.who_states` keeps two things apart: the ranking is published by THE or QS,
+the place within India is SR University's own statement. `postprocess.accreditation_wording` keeps "the only private
+university in Telangana" to what SR University says it of (national and global ranks), not NBA accreditation.
+
 ## What each figure rests on (checked 24 Dec 2026)
 
 | Result | Source |

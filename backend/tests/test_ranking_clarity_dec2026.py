@@ -160,7 +160,7 @@ def test_misleading_bullets_become_two_sentences():
     out = rankings.separate("- **THE World University Rankings 2027:** 7th among private universities in India; 801-1000 band\n"
                             "- **QS Asia 2027:** 19th among State Private Universities in India (701–710 band)\n- **NIRF 2025:** 91st in Engineering")
     rows = out.split("\n")
-    assert len(rows) == 3 and rows[2] == "- **NIRF 2025:** 91st in Engineering"
+    assert len(rows) == 3 and rows[2] == "- **NIRF 2025:** 91st in India in Engineering"
     assert "Global ranking: 801–1000 band worldwide. National category ranking: 7th" in rows[0]
     assert "Asia ranking: 701–710 band in Asia. National category ranking: 19th" in rows[1]
 
@@ -278,6 +278,45 @@ def test_who_gave_the_rank_is_answered_and_a_band_is_not_said_twice():
     twice = rankings.separate("It is SRU's 7th place in the THE World University Rankings 2027, with the 801–1000 band worldwide. Globally, it "
                               "is placed in the 801–1000 band worldwide.")
     assert twice == OWNER_FORMAT
+
+
+def test_who_gave_the_rank_does_not_credit_the_ranking_body_with_the_place_in_india():
+    said = "That rank was published by Times Higher Education (THE) in their World University Rankings 2027."
+    out = rankings.who_states(said, "Who gave that rank?", OWNER_FORMAT)
+    assert out == ("The ranking is the **Times Higher Education (THE) World University Rankings 2027**. The place within India, 7th among state "
+                   "private universities in India, is SR University’s own statement, based on that ranking.")
+    assert rankings.separate(out) == out
+    assert rankings.who_states(said, "Who gave that rank?", "SR University is 91st in India in Engineering (NIRF 2025).") == said
+    assert rankings.who_states(said, "Tell me the rank", OWNER_FORMAT) == said
+
+
+def test_a_missing_figure_of_another_university_is_one_line_without_a_call():
+    from app.sru_agent import counsellor_updates
+    said = ("According to the **NIRF 2025 Rankings**:\n- **SR University:** Ranked 91st in the Engineering category and in the 101–150 band in "
+            "the University category.\n- **VIT:** We don't have a confirmed update from SR University on VIT's specific NIRF figures.\n\n"
+            "VIT's THE position is not listed in the facts.")
+    out, names = rankings.only_known(said, "Is SRU better than VIT in ranking?", _facts())
+    line = "I have verified ranking figures only for SR University, so please check VIT on the ranking’s own website."
+    assert names == ["VIT"] and out.endswith(f"- **VIT:** {line}") and out.count(line) == 1
+    assert not counsellor_updates.needs_update(counsellor_updates.polish(out, "Is SRU better than VIT in ranking?"))
+    assert "Ranked 91st in India in the Engineering category and in the 101–150 band" in rankings.separate(out)
+
+
+@pytest.mark.parametrize("said, shown", [
+    ("NIRF 2025 (91st in Engineering) looks at research.", "NIRF 2025 (91st in India in Engineering) looks at research."),
+    ("**91st** for engineering in NIRF 2025.", "**91st** in India for engineering in NIRF 2025."),
+    ("In India it is 91st in Engineering.", "In India it is 91st in Engineering."),
+    ("- **National ranking:** 91st in Engineering.", "- **National ranking:** 91st in Engineering.")])
+def test_the_nirf_place_always_says_india(said, shown):
+    assert rankings.separate(said) == shown
+
+
+def test_only_is_not_moved_over_to_nba():
+    from app.sru_agent import postprocess
+    assert postprocess.accreditation_wording("including being the only private university in Telangana with NBA Tier-I accreditation.") \
+        == "including being a private university in Telangana with NBA Tier-I accreditation."
+    own = "SR University describes itself as India’s youngest and only private university in Telangana to achieve national and global ranks."
+    assert postprocess.accreditation_wording(own) == own
 
 
 def test_no_answer_starts_with_however():
