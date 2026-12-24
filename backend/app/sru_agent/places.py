@@ -27,7 +27,7 @@ _CAMPUS = "01_campus_life_and_facilities.md"
 # ---- reading ----
 
 _VENUES = {
-    "canteen": r"\b(?:sru |campus |college )?(?:canteens?|cante?i?ns?|cantee?ns?|cantene|kantee?ns?|kantins?)\b|క్యాంటీన్|కాంటీన్|कैंटीन|कैन्टीन|कॅन्टीन",
+    "canteen": r"\b(?:sru |campus |college )?(?:canteens?|cante?i?ns?|cantee+ns?|cantene|canteans?|cente?re+ns?|kantee?ns?|kantins?)\b|క్యాంటీన్|కాంటీన్|कैंटीन|कैन्टीन|कॅन्टीन|கேண்டீன்|கேன்டீன்|ಕ್ಯಾಂಟೀನ್|ക്യാന്റീൻ|কেন্টিন|ক্যান্টিন|કેન્ટીન|ਕੰਟੀਨ",
     "cafeteria": r"\b(?:central |campus )?(?:caf[eé]teria|cafetaria|cafetria)\b|\bcentral cafe\b",
     "kiosks": r"\b(?:food )?kiosks?\b|\bfood stalls?\b|\btasty treat\b|\bmeet (?:and|&) eat\b|\bbharat foods?\b",
     "mess": r"\b(?:hostel )?(?:mess|dining hall)\b|\bhostel (?:food|meals?|canteen)\b|మెస్|\bमेस\b",

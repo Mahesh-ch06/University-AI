@@ -240,7 +240,7 @@ async def test_the_library_is_answered_without_the_model(public_chat):
 async def test_an_unlisted_detail_is_not_called_a_technical_problem(public_chat):
     shown = await Chat().say("Is the food in the canteen halal?")
     assert "SRU canteen serves veg and non-veg food" in shown.text
-    assert "I don’t have a confirmed answer to “Is the food in the canteen halal” yet." in shown.text
+    assert "I don’t know whether it has **halal** food" in shown.text and "right now" not in shown.text
 
 
 async def test_a_model_answer_about_the_wrong_place_is_not_shown(public_chat):

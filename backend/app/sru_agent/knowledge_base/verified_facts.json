@@ -886,15 +886,15 @@
       "fact_id": "fact.campus.food",
       "category": "campus_life",
       "academic_year": "2027-28",
-      "statement": "The SRU canteen serves vegetarian and non-vegetarian food, with many items including the famous Hyderabadi chicken dum biryani. Hostel students can order food from the SRU canteen until midnight, and it is delivered to their doorstep.",
-      "source": "SRU owner update, 22 Dec 2026 (canteen menu and midnight delivery)",
+      "statement": "The SRU canteen is a modern multi-cuisine canteen with popular dishes and flavours from different regions of India. It serves vegetarian and non-vegetarian food, including the famous Hyderabadi chicken dum biryani, along with traditional meals, fast food, snacks, fresh fruit juices and other beverages. Day scholars, hostel students and staff can eat there, and it is a comfortable place to relax between classes and meet friends. Hostel students can order food from the SRU canteen until midnight, and it is delivered to their doorstep.",
+      "source": "SRU owner updates, 22 and 24 Dec 2026 (canteen menu, campus dining and midnight delivery)",
       "verification_status": "verified",
       "valid_from": "2026-12-22",
       "valid_until": "2027-10-31",
-      "last_audited": "2026-12-22",
+      "last_audited": "2026-12-24",
       "metadata": {
-        "short": "The SRU canteen serves veg and non-veg food, including Hyderabadi chicken dum biryani. Hostel students can order from it until **midnight**, delivered to their doorstep.",
-        "canteen": "The **SRU canteen** serves vegetarian and non-vegetarian food, with many items including the famous **Hyderabadi chicken dum biryani**.",
+        "short": "The SRU canteen is a multi-cuisine canteen with veg and non-veg food from different regions of India, including Hyderabadi chicken dum biryani, plus snacks and fresh fruit juices. Hostel students can order from it until **midnight**, delivered to their doorstep.",
+        "canteen": "The **SRU canteen** serves vegetarian and non-vegetarian food from across India, including the famous **Hyderabadi chicken dum biryani**, snacks, fast food and fresh fruit juices.",
         "late_night": "**Midnight cravings?** Hostel students can order food from the SRU canteen until **midnight**, and it is delivered to their doorstep.",
         "aspect": "campus",
         "priority": 3,
@@ -910,9 +910,17 @@
           "night food",
           "cravings",
           "food delivery",
-          "order food"
+          "order food",
+          "juice",
+          "juices",
+          "snacks",
+          "cuisine",
+          "regional food",
+          "hang out",
+          "hangout",
+          "relax"
         ],
-        "overview": "The SRU canteen serves veg and non-veg food, including Hyderabadi chicken dum biryani, and hostel students can order from it until midnight.",
+        "overview": "The multi-cuisine SRU canteen serves veg and non-veg food, including Hyderabadi chicken dum biryani, and hostel students can order from it until midnight.",
         "venue": "canteen",
         "dishes": [
           {
@@ -933,7 +941,172 @@
           "who": "hostel students",
           "until": "midnight",
           "to": "doorstep"
-        }
+        },
+        "dining": "biryani"
+      }
+    },
+    {
+      "fact_id": "fact.campus.canteen_about",
+      "category": "campus_life",
+      "academic_year": "2027-28",
+      "statement": "The SRU campus canteen is a modern multi-cuisine canteen with popular dishes and flavours from different regions of India, for students of different backgrounds and beyond Telangana cuisine.",
+      "source": "SRU owner update, 24 Dec 2026 (canteen, food and campus dining)",
+      "verification_status": "verified",
+      "valid_from": "2026-12-24",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-12-24",
+      "metadata": {
+        "dining": "about",
+        "confirmed_by": "project owner"
+      }
+    },
+    {
+      "fact_id": "fact.campus.canteen_menu",
+      "category": "campus_life",
+      "academic_year": "2027-28",
+      "statement": "The canteen offers popular dishes from across India, traditional Indian meals, vegetarian and non-vegetarian food, fast food and quick bites, snacks and refreshments, fresh fruit juices and a variety of beverages.",
+      "source": "SRU owner update, 24 Dec 2026 (canteen, food and campus dining)",
+      "verification_status": "verified",
+      "valid_from": "2026-12-24",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-12-24",
+      "metadata": {
+        "dining": "menu",
+        "confirmed_by": "project owner"
+      }
+    },
+    {
+      "fact_id": "fact.campus.canteen_regional",
+      "category": "campus_life",
+      "academic_year": "2027-28",
+      "statement": "The canteen offers North Indian, South Indian, Telangana and other regional specialities. Not every state's cuisine or every regional dish is available each day.",
+      "source": "SRU owner update, 24 Dec 2026 (canteen, food and campus dining)",
+      "verification_status": "verified",
+      "valid_from": "2026-12-24",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-12-24",
+      "metadata": {
+        "dining": "regional",
+        "confirmed_by": "project owner"
+      }
+    },
+    {
+      "fact_id": "fact.campus.canteen_drinks",
+      "category": "campus_life",
+      "academic_year": "2027-28",
+      "statement": "The canteen offers fresh fruit juices and a variety of beverages. The fruit juice varieties can depend on the season and the day.",
+      "source": "SRU owner update, 24 Dec 2026 (canteen, food and campus dining)",
+      "verification_status": "verified",
+      "valid_from": "2026-12-24",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-12-24",
+      "metadata": {
+        "dining": "drinks",
+        "confirmed_by": "project owner"
+      }
+    },
+    {
+      "fact_id": "fact.campus.canteen_people",
+      "category": "campus_life",
+      "academic_year": "2027-28",
+      "statement": "The canteen is open to day scholars, hostel students and university staff.",
+      "source": "SRU owner update, 24 Dec 2026 (canteen, food and campus dining)",
+      "verification_status": "verified",
+      "valid_from": "2026-12-24",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-12-24",
+      "metadata": {
+        "dining": "people",
+        "confirmed_by": "project owner"
+      }
+    },
+    {
+      "fact_id": "fact.campus.canteen_social",
+      "category": "campus_life",
+      "academic_year": "2027-28",
+      "statement": "The canteen is a comfortable place on campus to eat, relax between classes and meet friends.",
+      "source": "SRU owner update, 24 Dec 2026 (canteen, food and campus dining)",
+      "verification_status": "verified",
+      "valid_from": "2026-12-24",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-12-24",
+      "metadata": {
+        "dining": "social",
+        "confirmed_by": "project owner"
+      }
+    },
+    {
+      "fact_id": "fact.campus.canteen_hygiene",
+      "category": "campus_life",
+      "academic_year": "2027-28",
+      "statement": "SR University emphasises cleanliness, hygienic food preparation and a comfortable environment in campus dining.",
+      "source": "SRU owner update, 24 Dec 2026 (canteen, food and campus dining)",
+      "verification_status": "verified",
+      "valid_from": "2026-12-24",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-12-24",
+      "metadata": {
+        "dining": "hygiene",
+        "confirmed_by": "project owner"
+      }
+    },
+    {
+      "fact_id": "fact.hostel.mess_food",
+      "category": "hostel",
+      "academic_year": "2027-28",
+      "statement": "The hostel mess is the dining hall for hostel residents. It serves vegetarian and non-vegetarian meals with Indian, Chinese and Western cuisines, salads, soups, sweets and desserts.",
+      "source": "SRU owner update, 24 Dec 2026 (canteen, food and campus dining)",
+      "verification_status": "verified",
+      "valid_from": "2026-12-24",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-12-24",
+      "metadata": {
+        "dining": "mess",
+        "confirmed_by": "project owner"
+      }
+    },
+    {
+      "fact_id": "fact.hostel.international_food",
+      "category": "hostel",
+      "academic_year": "2027-28",
+      "statement": "The hostels have separate international food options for international students.",
+      "source": "SRU handbook 12_strengths_faculty_and_visits_nov2026.md",
+      "verification_status": "verified",
+      "valid_from": "2026-12-24",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-12-24",
+      "metadata": {
+        "dining": "international"
+      }
+    },
+    {
+      "fact_id": "fact.campus.canteen_access",
+      "category": "campus_life",
+      "academic_year": "2027-28",
+      "statement": "Accessible canteen entrance with a ramp or step-free access. Described in the project owner's request of 24 Dec 2026; no source document in the knowledge base confirms it.",
+      "source": "Awaiting a university document",
+      "verification_status": "unverified",
+      "valid_from": "2026-12-24",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-12-24",
+      "metadata": {
+        "dining": "access",
+        "confirmed_by": "project owner"
+      }
+    },
+    {
+      "fact_id": "fact.campus.canteen_green",
+      "category": "campus_life",
+      "academic_year": "2027-28",
+      "statement": "Environmentally responsible dining: discouraging single-use plastic and using biodegradable plates. Described in the project owner's request of 24 Dec 2026; no source document in the knowledge base confirms it.",
+      "source": "Awaiting a university document",
+      "verification_status": "unverified",
+      "valid_from": "2026-12-24",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-12-24",
+      "metadata": {
+        "dining": "green",
+        "confirmed_by": "project owner"
       }
     },
     {

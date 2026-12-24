@@ -1,0 +1,296 @@
+"""Food on campus: what each question is about, the facts the model gets, and what is not let through (docs/123)."""
+import re
+
+import pytest
+
+from app.sru_agent import agent, dining, fact_service, places, wording
+from tests.journeys import Chat, public_chat  # noqa: F401
+
+pytestmark = pytest.mark.asyncio(loop_scope="session")
+
+
+def _read(question, state=None, history=(), **kw):
+    found = places.read(question, state or {}, list(history), source="typed")
+    return dining.read(question, state or {}, list(history), asked=found.asked if found else None, **kw)
+
+
+# (question, place, what it is about, words that must be in the confirmed facts, words that must be in "not known")
+MATRIX = [
+    ("Is there a canteen at SRU?", "canteen", "about", "multi-cuisine", ""),
+    ("Tell me about the college canteen", "canteen", "about", "multi-cuisine", ""),
+    ("Is there a food court?", "canteen", "about", "multi-cuisine", ""),
+    ("Centreen lo food ela untundi?", "canteen", "taste", "biryani", ""),
+    ("How is the canteen food?", "canteen", "taste", "biryani", ""),
+    ("What food is available on campus?", "canteen", "menu", "snacks", ""),
+    ("I'm from Punjab. Will I get North Indian food?", "canteen", "regional", "North Indian", ""),
+    ("I'm from Maharashtra. Will I get suitable food?", "canteen", "regional", "regions of India", "Maharashtrian"),
+    ("Do you have South Indian food?", "canteen", "regional", "South Indian", ""),
+    ("Is Andhra food available in the canteen?", "canteen", "regional", "regions of India", "Andhra"),
+    ("Do you get Gujarati food?", "canteen", "regional", "regions of India", "Gujarati"),
+    ("Bengali food available?", "canteen", "regional", "regions of India", "Bengali"),
+    ("Rajasthani dishes unda?", "canteen", "regional", "regions of India", "Rajasthani"),
+    ("Tamil food dorukutunda?", "canteen", "regional", "regions of India", "Tamil"),
+    ("canteen me north indian khana milta hai kya?", "canteen", "regional", "North Indian", ""),
+    ("Do you have dosa?", "canteen", "item", "snacks", "dosa"),
+    ("Can I get idli for breakfast?", "canteen", "item", "snacks", "idli"),
+    ("Is pav bhaji available in canteen?", "canteen", "item", "snacks", "pav bhaji"),
+    ("Do you serve vada pav?", "canteen", "item", "snacks", "vada pav"),
+    ("Is dhokla available?", "canteen", "item", "snacks", "dhokla"),
+    ("Can I get rajma rice?", "canteen", "item", "snacks", "rajma rice"),
+    ("Do you have pani puri?", "canteen", "item", "snacks", "pani puri"),
+    ("Do they sell pizza in the canteen?", "canteen", "item", "snacks", "pizza"),
+    ("Burger and french fries available?", "canteen", "item", "fast food", "burger and french fries"),
+    ("Is ice cream available?", "canteen", "item", "snacks", "ice cream"),
+    ("Do you have fresh orange juice?", "canteen", "drinks", "fresh fruit juices", "orange juice"),
+    ("Fresh juices available?", "canteen", "drinks", "fresh fruit juices", ""),
+    ("Is watermelon juice available in the canteen?", "canteen", "drinks", "fresh fruit juices", "watermelon juice"),
+    ("Milkshakes available?", "canteen", "drinks", "beverages", "milkshakes"),
+    ("Do you have tea and coffee?", "canteen", "drinks", "beverages", "tea and coffee"),
+    ("Canteen lo juice dorukutunda?", "canteen", "drinks", "fresh fruit juices", ""),
+    ("క్యాంటీన్‌లో జ్యూస్ ఉంటుందా?", "canteen", "drinks", "fresh fruit juices", ""),
+    ("Are the juices organic?", "canteen", "additives", "fresh fruit juices", "organic"),
+    ("Is the juice sugar free?", "canteen", "additives", "fresh fruit juices", "sugar-free"),
+    ("Is veg food available?", "canteen", "veg", "vegetarian", ""),
+    ("I'm pure vegetarian. What can I eat?", "canteen", "veg", "vegetarian", ""),
+    ("क्या कैंटीन में शाकाहारी खाना मिलता है?", "canteen", "veg", "vegetarian", ""),
+    ("Is non veg available in the canteen?", "canteen", "nonveg", "biryani", ""),
+    ("Do you have Hyderabadi biryani?", "canteen", "biryani", "biryani", "particular day"),
+    ("Is fast food available?", "canteen", "quick", "fast food", ""),
+    ("How much is a biryani in the canteen?", "canteen", "price", "biryani", "price of biryani"),
+    ("canteen rates enta?", "canteen", "price", "", "price"),
+    ("My friend said the canteen dosa costs 30 rupees, right?", "canteen", "price", "snacks", "30 rupees"),
+    ("What are the canteen timings?", "canteen", "hours", "Central Cafeteria is open from 8:30 AM", "canteen's own"),
+    ("canteen open on Sunday?", "canteen", "hours", "", "on that day"),
+    ("Can I pay by UPI in the canteen?", "canteen", "payment", "", "ways of paying"),
+    ("Does the canteen accept cash or cards?", "canteen", "payment", "", "ways of paying"),
+    ("Is the canteen food hygienic?", "canteen", "hygiene", "clean", ""),
+    ("Is the canteen FSSAI certified?", "canteen", "certificate", "", "certificate"),
+    ("Since your canteen is ISO 22000 certified, is the food safe?", "canteen", "certificate", "", "certificate"),
+    ("I have a peanut allergy. Is the canteen food safe for me?", "canteen", "allergy", "", "ingredients"),
+    ("I am diabetic, what can I eat in the canteen?", "canteen", "allergy", "", "ingredients"),
+    ("Is Jain food available?", "canteen", "diet", "vegetarian", "Jain"),
+    ("Do you have vegan options?", "canteen", "diet", "vegetarian", "vegan"),
+    ("Is the canteen wheelchair accessible?", "canteen", "access", "", "ramp"),
+    ("Does the canteen use plastic plates?", "canteen", "green", "", "plastic"),
+    ("How many canteens are there?", "canteen", "count", "kiosks", ""),
+    ("Where can I eat on campus?", "canteen", "places", "Central Cafeteria", ""),
+    ("What is the seating capacity of the canteen?", "canteen", "seats", "", "how many people"),
+    ("Is the canteen air conditioned?", "canteen", "comfort", "", "air conditioning"),
+    ("Is there WiFi in the canteen?", "canteen", "comfort", "", "Wi-Fi"),
+    ("Do you have separate counters for veg and non veg?", "canteen", "counters", "", "separate counters"),
+    ("I'm a day scholar. Can I eat in the canteen?", "canteen", "people", "day scholars", ""),
+    ("Can staff use the canteen?", "canteen", "people", "staff", ""),
+    ("Can my parents eat in the canteen when they visit?", "canteen", "visitors", "", "visitor guidelines"),
+    ("Is breakfast available in the canteen?", "canteen", "meal", "meals", "at each meal"),
+    ("Can I bring outside food?", "canteen", "outside", "", "outside food"),
+    ("Can I sit with my friends in the canteen between classes?", "canteen", "social", "friends", ""),
+    ("Is Chinese food available in the hostel?", "mess", "regional", "Chinese", ""),
+]
+
+
+def test_the_matrix_covers_enough_different_questions():
+    assert len({q for q, *_ in MATRIX}) >= 60 and len({topic for _, _, topic, _, _ in MATRIX}) >= 24
+
+
+@pytest.mark.parametrize("question, place, topic, known, unknown", MATRIX)
+def test_a_food_question_gets_its_own_facts_and_names_what_is_not_known(question, place, topic, known, unknown):
+    meal = _read(question)
+    assert meal and place in meal.places and topic in meal.topics, meal
+    lines, open_, ids = dining.facts_for(meal)
+    assert known in " ".join(lines) and unknown in "; ".join(open_), (lines, open_)
+    assert all(fact_service.get_fact(i).verification_status != "unverified" for i in ids)
+    text, _ = dining.plain(meal)
+    assert text and "{" not in text and not dining.faults(text, meal), text
+    assert not re.search(r"admissions (?:department|office)|official information is|needs confirmation", text)
+
+
+@pytest.mark.parametrize("question", [
+    "What is the B.Tech Food Technology fee?", "Is food included in the hostel fee?", "I have 85% in inter, can I get CSE?",
+    "Tell me about placements", "Where is the library?", "What time is the lunch break?", "How is hostel life?", "Do you like biryani?", "What about breakfast and lunch?", "What is on the hostel menu?",
+    "Can I taste the hostel food?",
+    "I love biryani", "Is there a gym?", "Is the campus safe for girls?", "Do you have an AC hostel?", "Is UPI accepted for fee payment?",
+    "How many seats are in CSE?", "Is there WiFi on campus?", "How do I pay?", "What are the timings?", "Can my parents visit the campus?",
+    "I am from Punjab", "Are there restaurants near SRU?", "What do students do in free time?", "hello", "I want to open a stall in the canteen",
+    "Is there any part time job in canteen?", "tell me more", "Is it good?", "Does the bus stop near the canteen and what is the fee?"])
+def test_other_subjects_are_left_alone(question):
+    assert _read(question) is None
+
+
+# ---- what the student said before -----------------------------------------------------------------------------------------
+
+def _talk(*questions):
+    """The reading of the last question after the earlier ones were answered here."""
+    state, history, meal, chips = {}, [], None, []
+    for q in questions:
+        meal = _read(q, state, history)
+        if meal:
+            chips = dining.suggestions(meal)
+            state = {**state, **dining.after(meal, q, chips, state)}
+        history += [{"role": "user", "text": q}, {"role": "model", "text": dining.plain(meal)[0] if meal else "Okay."}]
+    return meal, chips
+
+
+def test_a_follow_up_stays_on_the_canteen_and_then_moves_to_the_mess():
+    meal, _ = _talk("I'm from Maharashtra.", "Will I get suitable food in the canteen?", "What about juices?")
+    assert meal.places == ("canteen",) and meal.topics[0] == "drinks" and meal.student["home"] == "Maharashtrian"
+    meal, _ = _talk("Tell me about the canteen", "What about juices?", "What about hostel food?")
+    assert meal.places == ("mess",)
+    brief, _ = dining.brief(meal)
+    assert "ALREADY TOLD: " in brief and "what the canteen is" in brief
+
+
+@pytest.mark.parametrize("follow, topic", [("Is it clean?", "hygiene"), ("How much?", "price"), ("And for day scholars?", "people"), ("Do they take UPI?", "payment"),
+                                           ("Is it open on Sunday?", "hours")])
+def test_a_short_follow_up_keeps_the_place(follow, topic):
+    meal, _ = _talk("Tell me about the canteen", follow)
+    assert meal.places == ("canteen",) and topic in meal.topics
+
+
+def test_a_short_question_about_something_else_is_not_food():
+    assert _talk("Tell me about the canteen", "What is the CSE fee?")[0] is None
+    assert _talk("Tell me about the canteen", "Tell me about placements", "Is it good?", "Is it clean?")[0] is None
+
+
+@pytest.mark.parametrize("said, key, value", [
+    ("I'm pure vegetarian. What can I eat?", "diet", "vegetarian"), ("I am vegan, any food for me?", "diet", "vegan"),
+    ("I'm allergic to peanuts, is the canteen fine?", "allergy", "peanuts"), ("I'm from Gujarat, what food is there?", "home", "Gujarati"),
+    ("main punjab se hoon, khana kaisa hai?", "home", "Punjabi")])
+def test_food_preferences_are_remembered(said, key, value):
+    assert _talk(said)[0].student[key] == value
+    assert value in dining.brief(_talk(said, "Do you have juices?")[0])[0]
+
+
+def test_a_cuisine_in_a_question_is_not_the_students_home():
+    assert _talk("Do you have Punjabi food?")[0].student == {}
+
+
+# ---- the brief ------------------------------------------------------------------------------------------------------------
+
+def test_unverified_facts_are_never_given_as_confirmed():
+    for question in ("Is the canteen wheelchair accessible?", "Does the canteen use plastic plates?"):
+        text, facts = dining.brief(_read(question))
+        assert "NOT KNOWN:" in text and not re.search(r"\bramp|wheelchair|biodegradable|plastic", facts, re.I)
+
+
+def test_the_brief_is_short_and_only_about_the_question():
+    text, facts = dining.brief(_read("Do you have fresh orange juice?"))
+    assert "fresh fruit juices" in facts and not re.search(r"mess|biryani|cafeteria", facts, re.I)
+    assert len(text) < 5000
+
+
+@pytest.mark.parametrize("message", ["What is the CSE fee and is there North Indian food?", "Tell me about placements and the canteen"])
+def test_a_mixed_question_carries_the_same_food_facts(message):
+    assert dining.read(message, {}, []) is None
+    assert "CAMPUS CANTEEN:" in dining.note(message) and "regions of India" in dining.note(message)
+
+
+@pytest.mark.parametrize("message", ["What is the B.Tech fee?", "Tell me about Food Technology", "What are the mess timings?"])
+def test_no_food_note_where_none_is_asked(message):
+    assert dining.note(message) == ""
+
+
+# ---- the model's words -------------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("question, words", [
+    ("Do you have dosa?", "Yes, we serve crispy dosa every day."),
+    ("Tell me about the canteen", "You can enjoy pizza, burgers and noodles with friends."),
+    ("What are the canteen timings?", "The canteen is open from 7:00 AM to 10:00 PM."),
+    ("How much is a biryani in the canteen?", "A biryani costs about ₹120."),
+    ("canteen rates enta?", "Most items are around 50 rupees."),
+    ("Is the canteen FSSAI certified?", "Yes, our canteen is FSSAI certified."),
+    ("I have a peanut allergy. Is the canteen food safe for me?", "The food is completely safe, so you can eat without worry."),
+    ("Is the canteen food hygienic?", "Our food is 100% hygienic."),
+    ("Are the juices organic?", "Yes, all juices are organic."),
+    ("Can I pay by UPI in the canteen?", "Yes, you can pay with UPI or cash."),
+    ("Is the canteen air conditioned?", "Yes, it is a fully air-conditioned hall."),
+    ("Is the canteen wheelchair accessible?", "Yes, there is a ramp at the entrance."),
+    ("Is Jain food available?", "Yes, Jain food is available at a separate counter."),
+    ("Do you have Hyderabadi biryani?", "Yes, biryani is always available.")])
+def test_words_beyond_the_facts_are_rejected(question, words):
+    assert dining.faults(words, _read(question))
+
+
+@pytest.mark.parametrize("question, words", [
+    ("Do you have dosa?", "The canteen serves South Indian food, and whether you get dosa depends on the day's menu."),
+    ("Do you have Hyderabadi biryani?", "Yes! The Hyderabadi chicken dum biryani is a favourite here. Its availability can vary by day."),
+    ("What are the canteen timings?", "I don't have the canteen's own timings. The Central Cafeteria is open from 8:30 AM to 6 PM."),
+    ("Is the canteen FSSAI certified?", "I can't confirm an FSSAI certificate for the canteen."),
+    ("I have a peanut allergy. Is the canteen food safe for me?", "I can't say it is completely safe for you. Please ask the dining staff about peanuts before you eat."),
+    ("Do you have fresh orange juice?", "Yes, there are fresh fruit juices. Orange juice may depend on the season."),
+    ("Can I pay by UPI in the canteen?", "I don't know whether they accept UPI, so please ask at the counter."),
+    ("My friend said the canteen dosa costs 30 rupees, right?", "I can't confirm the 30 rupees price or whether dosa is on today's menu."),
+    ("Is Chinese food available in the hostel?", "Yes! The hostel mess serves Indian, Chinese and Western cuisines.")])
+def test_honest_words_pass(question, words):
+    assert not dining.faults(words, _read(question))
+
+
+# ---- in the chat ------------------------------------------------------------------------------------------------------------
+
+@pytest.fixture
+def worded(monkeypatch):
+    """The model can be used and writes `worded.says`; every brief it got is kept."""
+    class Words:
+        says, briefs = "Yes, of course! The canteen serves dishes from different regions of India.", []
+    words = Words()
+    words.briefs = []
+
+    async def write(brief, message, session_id, **kw):
+        words.briefs.append(brief)
+        return words.says
+    monkeypatch.setattr(agent, "_use_model", lambda client=None: True)
+    monkeypatch.setattr(agent, "_model_words", write)
+    return words
+
+
+async def test_the_model_answers_with_one_call_and_nothing_is_added(public_chat, worded):
+    shown = await Chat().say("I'm from Punjab. Will I get North Indian food?")
+    assert shown.text == worded.says and shown.streamed == shown.text
+    assert len(worded.briefs) == 1 and "North Indian" in worded.briefs[0] and "Punjabi" in worded.briefs[0]
+    assert not shown.offer and not shown.phone_form and not shown.types and 0 < len(shown.chips) <= 3
+
+
+async def test_words_beyond_the_facts_are_replaced_by_the_checked_sentence(public_chat, worded):
+    worded.says = "Yes, we serve hot dosa all day for ₹40."
+    shown = await Chat().say("Do you have dosa?")
+    assert "₹" not in shown.text and "dosa" in shown.text and "menu" in shown.text and len(worded.briefs) == 1
+
+
+async def test_exact_answers_need_no_model(public_chat, worded):
+    for question, words in (("Can hostel students order food at midnight?", "midnight"), ("Mess timings", "7:30"), ("Central Cafeteria timings", "8:30 AM")):
+        assert words in (await Chat().say(question)).text
+    assert not worded.briefs
+
+
+async def test_the_conversation_moves_from_the_canteen_to_the_mess(public_chat, worded):
+    chat = Chat(gives_name=True)
+    first = await chat.say("Tell me about the canteen")
+    second = await chat.say("What about juices?")
+    third = await chat.say("What about hostel food?")
+    assert "multi-cuisine" in worded.briefs[0] and "fresh fruit juices" in worded.briefs[1] and "hostel residents" in worded.briefs[2]
+    shown = [*first.chips, *second.chips, *third.chips]
+    assert first.chips and third.chips and len(shown) == len(set(shown)), shown
+
+
+async def test_without_the_model_the_answer_is_still_about_the_question(public_chat):
+    for question, words in (("Do you have South Indian food?", "South Indian"), ("Do you serve dhokla?", "dhokla"), ("Is Jain food available?", "Jain"),
+                            ("Is watermelon juice available?", "watermelon juice")):
+        shown = await Chat().say(question)
+        assert words in shown.text and not shown.offer and not shown.phone_form, shown
+
+
+def _buttons():
+    return sorted(set(dining._CHIPS.values()))
+
+
+@pytest.mark.parametrize("label", _buttons())
+async def test_every_suggested_button_has_an_answer(public_chat, label):
+    chat = Chat()
+    await chat.say("Tell me about the canteen")
+    shown = await chat.tap(label)
+    assert len(shown.text) > 40 and not re.search(r"hasn’t confirmed|don’t have a confirmed|busy|try again", shown.text), (label, shown.text)
+
+
+async def test_other_languages_keep_their_checked_sentence_when_the_model_fails(public_chat, worded):
+    worded.says = None
+    assert wording.book(dining.BOOK)["lines"]["about"]["en"]
+    assert "canteen" in (await Chat().say("Is there a canteen at SRU?")).text

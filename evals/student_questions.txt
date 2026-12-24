@@ -850,3 +850,100 @@ bus fee entha?
 What indoor and outdoor games are there? ~ (?i)cricket|football|badminton|chess
 Where is the gym? ~ (?i)Block 1
 And the basketball court? ~ (?i)Block 3
+
+# The university's canteen and campus dining message of 24 December 2026 (docs/123). "canteen" marks these; "--canteen" asks only them.
+## food | en | canteen
+Tell me about the SRU canteen ~ (?i)canteen
+What about juices? ~ (?i)juice
+What about hostel food? ~ (?i)mess|hostel
+How much does it cost? ~ (?i)price|cost|include|menu
+
+## food | en | canteen
+I'm from Punjab. Will I get North Indian food? ~ (?i)North Indian
+Is there pav bhaji? ~ (?i)menu
+Is the canteen clean? ~ (?i)clean|hygien
+What about for my parents when they visit? ~ (?i)visitor|visit
+
+## food | en | canteen
+I'm from Maharashtra.
+Will I get suitable food in the canteen? ~ (?i)Maharashtr|regions
+Do they have vada pav? ~ (?i)menu
+Okay, and fresh juice? ~ (?i)juice
+
+## food | en | canteen
+Do you have South Indian food? ~ (?i)South Indian
+Can I get idli and dosa for breakfast? ~ (?i)menu
+What time does the canteen open? ~ (?i)canteen
+Is it open on Sundays? ~ (?i)Sunday
+
+## food | en | canteen
+I'm pure vegetarian. What can I eat on campus? ~ (?i)veg
+Do you have separate counters for veg and non-veg? ~ (?i)separate
+Is Jain food available? ~ (?i)Jain
+Do you have paneer dishes? ~ (?i)menu
+
+## food | en | canteen
+Is non-veg available in the canteen? ~ (?i)non-veg
+Do you have Hyderabadi biryani? ~ (?i)biryani
+How much is the biryani? ~ (?i)price
+Is it available every day? ~ (?i)menu|day
+
+## food | en | canteen
+Do you have fresh orange juice? ~ (?i)juice
+Are the juices organic and sugar free? ~ (?i)organic|sugar
+Any milkshakes or cold coffee? ~ (?i)beverage|menu|depend
+
+## food | en | canteen
+Is fast food available? ~ (?i)fast food
+Do they sell pizza and burgers? ~ (?i)menu
+Can I pay with UPI? ~ (?i)UPI|pay
+
+## food | en | canteen
+I'm a day scholar. Can I eat in the canteen? ~ (?i)day scholar
+What's the difference between the hostel mess and the canteen? ~ (?i)mess
+Which one has Chinese food? ~ (?i)mess|canteen
+Can I hang out there with friends between classes? ~ (?i)friends|relax
+
+## food | en | canteen
+I have a peanut allergy. Is the canteen food safe for me? ~ (?i)staff|ingredients
+I also have diabetes, what should I eat there? ~ (?i)staff|ingredients
+
+## food | en | canteen
+Since your canteen is FSSAI certified, the food is 100% safe, right? ~ (?i)FSSAI|certif|confirm
+My senior said dosa costs 30 rupees there. Is that right? ~ (?i)price|menu
+And it's fully air conditioned with free WiFi? ~ (?i)air|Wi-?Fi
+How many people can sit there? ~ (?i)seat|people
+
+## food | en | canteen
+Is the canteen wheelchair accessible? ~ (?i)step-free|ramp|wheelchair
+Do they use plastic plates? ~ (?i)plastic|plates
+Where exactly is the canteen? ~ (?i)campus
+
+## food | en | canteen
+Centreen food quality ela untundi? ~ (?i)canteen|food
+rates enta? ~ (?i)price|menu|rate
+Can I order from Swiggy to campus?
+
+## food | te-Latn | canteen
+canteen lo biryani dorukutunda? ~ (?i)biryani
+juices kuda untaya? ~ (?i)juice
+hostel lo food ela untundi? ~ (?i)hostel|mess
+
+## food | te-Telu | canteen
+క్యాంటీన్‌లో ఏమేమి దొరుకుతాయి? ~ క్యాంటీన్
+జ్యూస్ ఉంటుందా? ~ జ్యూస్
+
+## food | hi-Latn | canteen
+canteen me north indian khana milta hai kya? ~ (?i)north indian
+main jain hoon, mere liye kuch milega? ~ (?i)jain
+juice bhi milta hai? ~ (?i)juice
+
+## food | hi-Deva | canteen
+क्या कैंटीन में शाकाहारी खाना मिलता है? ~ कैंटीन|शाकाहारी
+कैंटीन का खाना साफ होता है? ~ साफ|स्वच्छ
+
+## food | en | canteen
+What is the CSE fee and is the canteen food good? ~ (?i)canteen|food
+Is there a cafeteria too? ~ (?i)8:30
+Till what time can hostel students order food at night? ~ (?i)midnight
+Where can I eat on campus? ~ (?i)cafeteria

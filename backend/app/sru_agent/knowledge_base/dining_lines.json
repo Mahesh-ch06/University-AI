@@ -1,0 +1,125 @@
+{
+ "about": "Plain checked sentences about campus food for when the model can't be used or its words fail a check (dining.py, docs/123). English only: the usual translation step puts them into the student's language.",
+ "languages": [
+  "en"
+ ],
+ "lines": {
+  "about": {
+   "en": "SRU has a modern multi-cuisine canteen. It serves popular dishes from different regions of India, with veg and non-veg meals, snacks, fast food, fresh fruit juices and other beverages. Day scholars, hostel students and staff can all eat there."
+  },
+  "menu": {
+   "en": "The canteen has a good mix: dishes from different regions of India, veg and non-veg meals, snacks, fast food, fresh fruit juices and other beverages. The exact dishes depend on the day’s menu."
+  },
+  "regional": {
+   "en": "Yes, of course! The canteen serves {region} food along with dishes from other parts of India. The specific dishes depend on the day’s menu."
+  },
+  "region_other": {
+   "en": "You’ll have plenty of choice. The canteen serves dishes from different regions of India, with vegetarian options, snacks and fast food. Specific {region} dishes may depend on the day’s menu."
+  },
+  "international": {
+   "en": "The hostels have separate food options for international students, and the canteen serves Indian dishes, fast food, snacks and fresh fruit juices."
+  },
+  "drinks": {
+   "en": "Yes, the canteen serves fresh fruit juices and other beverages. The varieties may depend on the season and the day."
+  },
+  "drink_item": {
+   "en": "The canteen serves fresh fruit juices and other beverages. Whether you’ll find {item} may depend on the season and the day."
+  },
+  "item": {
+   "en": "The canteen serves a range of Indian dishes, snacks and fast food. Whether you’ll find {item} depends on the day’s menu, so do have a look at the counter."
+  },
+  "biryani": {
+   "en": "Yes! The canteen serves the famous **Hyderabadi chicken dum biryani**. On a particular day its availability may depend on the menu."
+  },
+  "quick": {
+   "en": "Yes, the canteen serves fast food, quick bites and snacks, along with fresh fruit juices and other beverages. The items depend on the day’s menu."
+  },
+  "veg": {
+   "en": "Yes, the canteen has vegetarian food, including traditional Indian meals, snacks and fresh fruit juices."
+  },
+  "nonveg": {
+   "en": "Yes, the canteen serves non-veg food too, including the famous **Hyderabadi chicken dum biryani**. Other dishes depend on the day’s menu."
+  },
+  "meal": {
+   "en": "The canteen serves meals, snacks and beverages through the day’s menu. I don’t have what is served at each meal or from what time, so please check at the counter."
+  },
+  "price": {
+   "en": "Prices differ by item, and I don’t have the current list. You can see the latest menu and prices at the canteen itself."
+  },
+  "price_item": {
+   "en": "I don’t have the current price of {item}. You can see the latest menu and prices at the canteen itself."
+  },
+  "payment": {
+   "en": "I don’t know which ways of paying the canteen accepts, so please ask at the counter."
+  },
+  "hours": {
+   "en": "I don’t have the canteen counter’s own timings. {hours}"
+  },
+  "where": {
+   "en": "The canteen is on the SRU campus. I don’t have its exact spot, but anyone at the entrance can point you to it."
+  },
+  "hygiene": {
+   "en": "SR University gives importance to cleanliness, hygienic food preparation and a comfortable dining environment."
+  },
+  "certificate": {
+   "en": "I don’t have details of any food safety certificate or rating for the canteen."
+  },
+  "allergy": {
+   "en": "Please tell the canteen staff about your allergy or diet and ask about the ingredients before you eat. I don’t have the details of how each dish is prepared."
+  },
+  "diet": {
+   "en": "The SRU canteen serves veg and non-veg food. I don’t know whether it has **{diet}** food, but the canteen staff can tell you."
+  },
+  "access": {
+   "en": "I don’t know whether the canteen has a ramp or step-free entrance."
+  },
+  "green": {
+   "en": "I don’t know which plates the canteen uses or whether it avoids single-use plastic."
+  },
+  "seats": {
+   "en": "I don’t know how many people the canteen seats."
+  },
+  "comfort": {
+   "en": "I don’t have details about air conditioning, Wi-Fi or charging points in the canteen."
+  },
+  "count": {
+   "en": "On campus you can eat at the SRU canteen, the Central Cafeteria and three food kiosks: Tasty Treat, Meet and Eat, and Bharat Foods. Hostel residents also have the hostel mess."
+  },
+  "counters": {
+   "en": "The canteen serves both veg and non-veg food. I don’t know whether they have separate counters or kitchens."
+  },
+  "visitors": {
+   "en": "The canteen is for students and staff. For parents and other visitors it follows the campus visitor guidelines, so please ask when you plan the visit."
+  },
+  "people": {
+   "en": "Yes, the canteen is open to day scholars, hostel students and university staff."
+  },
+  "social": {
+   "en": "The canteen is a comfortable place to eat, relax between classes and meet friends."
+  },
+  "outside": {
+   "en": "I don’t have the campus rule on outside food. The canteen itself serves meals, snacks and beverages."
+  },
+  "taste": {
+   "en": "Taste is personal, so do try it when you visit. The canteen serves dishes from different regions of India, and its **Hyderabadi chicken dum biryani** is well known."
+  },
+  "mess": {
+   "en": "The hostel mess is for hostel residents. It serves four vegetarian and non-vegetarian meals a day, with Indian, Chinese and Western cuisines, salads, soups, sweets and desserts."
+  },
+  "difference": {
+   "en": "- **Campus canteen:** open to day scholars, hostel students and staff, with multi-cuisine dishes, snacks, fast food, fresh fruit juices and other beverages.\n- **Hostel mess:** for hostel residents, with four veg and non-veg meals a day."
+  },
+  "additives": {
+   "en": "The canteen serves fresh fruit juices, but I don’t know whether they are organic, sugar-free or pressed to order. Please ask at the counter."
+  },
+  "places": {
+   "en": "You have a few places to eat on campus: the **SRU canteen**, the **Central Cafeteria** and three food kiosks (Tasty Treat, Meet and Eat, and Bharat Foods). {hours} Hostel residents also have the hostel mess."
+  },
+  "mess_taste": {
+   "en": "The hostel mess serves four meals a day, both vegetarian and non-vegetarian, with Indian, Chinese and Western cuisines. SR University describes the meals as healthy, hygienic and nutritious."
+  },
+  "taste_both": {
+   "en": "Taste is personal, so do try it when you visit. The canteen serves dishes from different regions of India, and its **Hyderabadi chicken dum biryani** is well known. For hostel residents, SR University describes the meals as healthy, hygienic and nutritious."
+  }
+ }
+}

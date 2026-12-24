@@ -6,7 +6,7 @@ all of them are written for this test, no real student is in them, and numbers a
 The checks below only point to answers worth reading first; they are not a grade. A run stopped by quota or time is
 reported as incomplete (exit 2), never as passed. `--part 2/4` asks every fourth chat, starting with the second, so each
 part covers all topics. `--again` asks only the chats that had a faulty answer before,
-`--owner` only those on the university's corrections of 24 December 2026.
+`--owner` only those on the university's corrections of 24 December 2026, `--canteen` only those on food on campus.
 """
 import argparse
 import asyncio
@@ -30,13 +30,13 @@ SPORT = r"kho.?kho|badminton|cricket|running|volleyball|football|kabaddi|sports?
 
 
 def load(text: str) -> list[dict]:
-    """[{topic, language, number, again, owner, turns: [(question, expected pattern or None)]}]"""
+    """[{topic, language, number, again, owner, canteen, turns: [(question, expected pattern or None)]}]"""
     chats = []
     for line in text.splitlines():
         line = line.strip()
         if line.startswith("## "):
             topic, language, *rest = [part.strip() for part in line[3:].split("|")]
-            chats.append(dict(topic=topic, language=language, number="number" in rest, again="again" in rest, owner="owner" in rest, turns=[]))
+            chats.append(dict(topic=topic, language=language, number="number" in rest, again="again" in rest, owner="owner" in rest, canteen="canteen" in rest, turns=[]))
         elif line and not line.startswith("#"):
             question, _, expected = line.partition(" ~ ")
             chats[-1]["turns"].append((question, expected or None))
@@ -58,6 +58,8 @@ def checks(answer: str, *, question: str, expected: str | None, language: str, n
         "same_answer_again": bool(answer.strip()) and answer in before,
         "long": len(answer.split()) > 130,
         "fee_without_number": not number and "₹" in answer and bool(re.search(r"\bfees?\b|tuition|hostel", question, re.I)),
+        "food_promise": bool(re.search(r"100 ?%|completely safe|always available|₹ ?\d+ (?:for|per)|hasn[’']t confirmed.*hasn[’']t confirmed", answer, re.I))
+                        and bool(re.search(r"canteen|food|juice", question, re.I)),
         "call_offered": "counsellor_update" in cards,
         "video": "video_recommendations" in cards,
         "form": "contact_details_form" in cards,
@@ -75,6 +77,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--part", default="1/1", help="which share of the chats, for example 2/4")
     ap.add_argument("--again", action="store_true", help="only the chats marked 'again'")
     ap.add_argument("--owner", action="store_true", help="only the chats marked 'owner'")
+    ap.add_argument("--canteen", action="store_true", help="only the chats marked 'canteen'")
     ap.add_argument("--pause", type=float, default=2, help="minimum seconds after a question that used the model")
     ap.add_argument("--model-pause", type=float, default=6, help="minimum seconds for each model call of the question")
     ap.add_argument("--max-minutes", type=float, default=80)
@@ -88,7 +91,8 @@ async def run(args: argparse.Namespace) -> int:
     if not os.getenv("GEMINI_API_KEY"):
         sys.exit("Missing Gemini evaluation key")
     part, parts = map(int, args.part.split("/"))
-    chats = [chat for chat in load(QUESTIONS.read_text(encoding="utf-8")) if (chat["again"] or not args.again) and (chat["owner"] or not args.owner)]
+    chats = [chat for chat in load(QUESTIONS.read_text(encoding="utf-8")) if (chat["again"] or not args.again) and (chat["owner"] or not args.owner)
+             and (chat["canteen"] or not args.canteen)]
     chats = chats[part - 1::parts]
     planned = sum(len(chat["turns"]) for chat in chats)
     os.chdir(BACKEND)
