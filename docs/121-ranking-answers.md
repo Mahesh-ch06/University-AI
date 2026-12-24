@@ -57,8 +57,10 @@ Removed because no source supports them: "1st in Telangana" and "#1 in Telangana
 
 ## Not changed
 
-The six manager-approved "Why choose SRU" answers (`why_sru_drafts.json`) stay word for word. Two phrases there are in
-the older style; changing them needs SR University's corrected text.
+The six manager-approved "Why choose SRU" answers (`why_sru_drafts.json`) stay word for word, with one approved change.
+On 24 December 2026 SR University confirmed "state private universities" and approved it for the 7th (THE) and 19th (QS
+Asia) places in answers 2 and 4. Answers 1 and 6 still print the 19th place with "private universities"; changing them
+needs SR University's yes.
 
 ## Tests
 
