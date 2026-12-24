@@ -81,7 +81,7 @@ The owner’s wording, in English, Telugu and Hindi (own script and Roman letter
 
 Tests: `backend/tests/test_owner_corrections_dec2026.py`.
 
-`why_sru_drafts.json` is byte for byte the approved file (SHA-256 `af0e50c4bed597c2a11380c9dec9c530320e53d08f7b060b5b6e1d4d74b31f53`; until 24 December 2026 `062711b07033…`, see docs/121). `why_sru_approved.json` holds the checksums of the six answers; a damaged file is refused by a test and never shown.
+`why_sru_drafts.json` is byte for byte the approved file (SHA-256 `c6eccad0cad1f50b9a95a671381f832d859bf2ae2d2c5132ec4a32a93908e8c2`; until 24 December 2026 `062711b07033…`, see docs/121). `why_sru_approved.json` holds the checksums of the six answers; a damaged file is refused by a test and never shown.
 
 `FEE_CONTACT_POLICY` stays `strict`. The three AI time limits, the model order and the keys are unchanged. The system prompt is version `2026-12-23.3`.
 

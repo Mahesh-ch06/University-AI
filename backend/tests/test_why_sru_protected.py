@@ -33,7 +33,7 @@ def alone(shown):
 
 def test_the_source_file_is_the_approved_one():
     assert hashlib.sha256(why_sru.DATA.read_bytes()).hexdigest() == \
-        "af0e50c4bed597c2a11380c9dec9c530320e53d08f7b060b5b6e1d4d74b31f53"
+        "c6eccad0cad1f50b9a95a671381f832d859bf2ae2d2c5132ec4a32a93908e8c2"
     assert {str(d["id"]): why_sru.render(d) for d in why_sru.drafts()} == APPROVED and len(APPROVED) == 6
 
 

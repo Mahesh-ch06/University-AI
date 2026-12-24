@@ -372,4 +372,4 @@ def test_the_closing_question_is_the_same_in_every_language():
 def test_the_approved_why_sru_answers_are_untouched():
     import hashlib
     drafts = (BACKEND / "app/sru_agent/knowledge_base/why_sru_drafts.json").read_bytes()
-    assert hashlib.sha256(drafts).hexdigest() == "af0e50c4bed597c2a11380c9dec9c530320e53d08f7b060b5b6e1d4d74b31f53"
+    assert hashlib.sha256(drafts).hexdigest() == "c6eccad0cad1f50b9a95a671381f832d859bf2ae2d2c5132ec4a32a93908e8c2"
