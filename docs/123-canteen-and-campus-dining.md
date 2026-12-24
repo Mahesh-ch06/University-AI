@@ -17,7 +17,9 @@ model in one call.
    that the facts don't hold sends the plain checked sentence from `knowledge_base/dining_lines.json` instead. The same happens
    when the words say that visitors are welcome, that a place is open every day or is spacious, give the canteen's food to the
    Central Cafeteria or a kiosk, send the student to the Admissions Office, ask for a programme, pass over a price or facility
-   the student stated, say "no" where the fact is only not known ("there is no Wi-Fi"), or bring up a dish the student did not ask about. There is no second model call.
+   the student stated, say "no" where the fact is only not known ("there is no Wi-Fi"), bring up a dish the student did not ask about, say how often
+   something is on the menu, give the cafeteria's hours as if they were the canteen's, call the canteen "pure vegetarian", refuse the
+   question, or repeat an amount of money (the fee rule would then ask for a mobile number). There is no second model call.
 5. `dining.suggestions` gives at most three buttons. A button the chat has had, or one whose subject was answered, is not shown.
 
 A message that also asks about something else ("What is the CSE fee and is the canteen food good?") takes the usual path with
@@ -55,4 +57,4 @@ other subjects that must be left alone; follow-ups and remembered preferences; i
 itself with a stand-in model; every suggested button.
 
 Real Gemini: `live-eval.yml` with `subset=students-canteen` asks the chats marked `canteen` in `evals/student_questions.txt` and
-prints the answers to be read. All 60 answers were read after each run on 24 Dec 2026, and every fault found became a test.
+prints the answers to be read. All 60 answers were read after each of five runs on 24 Dec 2026, and the faults found became tests.

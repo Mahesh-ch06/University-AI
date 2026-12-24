@@ -420,6 +420,8 @@ _CLOCK = re.compile(r"\b\d{1,2}(?:[:.]\d\d)? ?[ap]\.?m\b", re.I)
 
 _REFUSES = re.compile(r"\b(?:can(?:not|['’]t)?|able to) only (?:help|assist|answer)\b|\bonly (?:help|assist) (?:you )?with\b|\bcan(?:not|['’]t) help (?:you )?with\b|\boutside (?:what|my)\b", re.I)
 _PURE = re.compile(r"\b(?:serves?|offers?|has|have|provides?|sells?|is)\b[^.!?\n]{0,25}\bpure(?:ly)?[\s-]+veg\w*", re.I)
+_OFTEN = re.compile(r"\b(?:frequently|regularly|often|usually|commonly|typically|generally) (?:be )?(?:served|available|offered|sold|prepared|on the menu)\b|"
+                    r"\b(?:served|available|offered|sold|prepared|on the menu) (?:frequently|regularly|often|usually|most days)\b", re.I)
 _FOR_ALL = re.compile(r"\bopen (?:to|for) (?:everyone|everybody|anyone|all(?! \w))\b", re.I)
 
 
@@ -438,6 +440,13 @@ def faults(words: str, meal: Meal) -> list[str]:
         found.append(f"refusal: {refused[0]}")            # every question that reaches this step is about food on campus
     if (pure := _PURE.search(words)) and not _OPENLY.search(_sentence(words, pure.start())):
         found.append(f"kitchen: {pure[0][:60]}")          # vegetarian dishes, not a vegetarian-only kitchen
+    if often := _OFTEN.search(words):
+        found.append(f"days: {often[0]}")                 # nobody has said how often anything is on the menu
+    if "hours" in meal.topics and "canteen" in meal.places:
+        if not _OPENLY.search(words):
+            found.append("hours: the canteen's own are not known")      # the cafeteria's hours alone would pass for the canteen's
+        if re.search(r"\bmenu\b", words, re.I) and not {"item", "menu", "biryani", "drinks", "regional"} & set(meal.topics):
+            found.append("hint: the menu, for a question about hours")
     if everyone := _FOR_ALL.search(words):
         found.append(f"visitors: {everyone[0]}")          # day scholars, hostel students and staff; visitors are not known
     if denied := _DENIES.search(words):
