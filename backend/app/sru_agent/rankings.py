@@ -307,17 +307,29 @@ def separate(text: str) -> str:
     return _credited("\n".join(_with_area(ln) for ln in re.sub(r"(?m)^ (?=\S)", "", clean).strip().split("\n")))
 
 
+_NIRF_PLACE = re.compile(r"\b\d{1,3}(?:st|nd|rd|th)\**(?:\s+rank)?\**(?=\s+(?:in|for)\s+(?:the\s+)?\**engineering\b)", re.I)
+
+
 def _with_area(line: str) -> str:
-    """"91st in Engineering" -> "91st in India in Engineering", where the line does not say which country it is about."""
-    if re.search(r"\bIndian?\b|\bnational(?:ly)?\b|\bcountry\b", re.sub(r"National Institutional Ranking Framework", "", line), re.I):
-        return line
-    places = "|".join(p for t in _active(("nirf",)) for p in map(_place, t.rows) if p)
-    return re.sub(rf"((?:{places})\**)(?=\s+(?:in|for)\s+(?:the\s+)?\**engineering\b)", r"\1 in India", line, count=1,
-                  flags=re.I) if places else line
+    """"91st in Engineering" -> "91st in India in Engineering", and a national and a worldwide result of two rankings in
+    one sentence become two sentences."""
+    about = bool(re.search(r"\bnirf\b|national institutional", line, re.I))
+    ours = "|".join(p for t in _active(("nirf",)) for p in map(_place, t.rows) if p)
+
+    def named(m: re.Match) -> str:
+        near = line[max(0, m.start() - 45):m.end() + 40].replace("National Institutional", "")
+        nirf = about or ours and re.match(ours, m[0], re.I)
+        return m[0] + " in India" if nirf and not re.search(r"\bIndian?\b|\bnational(?:ly)?\b", near, re.I) else m[0]
+
+    line = _NIRF_PLACE.sub(named, line)
+    bands = "|".join(b for t in _active(MAIN) for b in [_band(t.rows[0])] if b)
+    return re.sub(rf"(\bin India\b[^.\n]*?),?\s+(?:and|while)\s+(?:is\s+)?(?:also\s+)?(placed|ranked)\s+(in the \**(?:{bands}))",
+                  r"\1. It is \2 \3", line, count=1, flags=re.I) if bands else line
 
 
-_PUBLISHED = re.compile(r"\b(?:published|given|awarded|issued|released|assigned|provided|reported|announced|determined)\s+by\b"
-                        r"[^.\n]{0,25}(?:Times Higher|\bTHE\b|\bQS\b)", re.I)
+_GAVE = r"(?:published|publishes|given|gave|awarded|issued|released|assigned|provided|provides|announced|determined|compiled|reported)"
+_PUBLISHED = re.compile(rf"\b{_GAVE}\s+by\b[^.\n]{{0,25}}(?:Times Higher|\bTHE\b|\bQS\b)|"
+                        rf"(?:Times Higher|\bTHE\b|\bQS\b)[^.\n]{{0,60}}\b{_GAVE}\b", re.I)
 
 
 def who_states(text: str, message: str, before: str) -> str:

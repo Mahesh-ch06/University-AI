@@ -288,6 +288,9 @@ def test_who_gave_the_rank_does_not_credit_the_ranking_body_with_the_place_in_in
     assert rankings.separate(out) == out
     assert rankings.who_states(said, "Who gave that rank?", "SR University is 91st in India in Engineering (NIRF 2025).") == said
     assert rankings.who_states(said, "Tell me the rank", OWNER_FORMAT) == said
+    before = "SR University holds the 7th national category rank among state private universities in India, as reported by SR University."
+    for other in ("The Times Higher Education organisation published that rank.", "Times Higher Education (THE), a UK magazine, gave it."):
+        assert rankings.who_states(other, "Who gave that rank?", before) == out
 
 
 def test_a_missing_figure_of_another_university_is_one_line_without_a_call():
@@ -304,9 +307,16 @@ def test_a_missing_figure_of_another_university_is_one_line_without_a_call():
 
 @pytest.mark.parametrize("said, shown", [
     ("NIRF 2025 (91st in Engineering) looks at research.", "NIRF 2025 (91st in India in Engineering) looks at research."),
+    ("Rankings such as NIRF 2025 (91st in Engineering) or THE show its standing across national and global measures.",
+     "Rankings such as NIRF 2025 (91st in India in Engineering) or THE show its standing across national and global measures."),
+    ("According to the National Institutional Ranking Framework (NIRF) 2024, it secured the 98th rank in the Engineering category.",
+     "According to the National Institutional Ranking Framework (NIRF) 2024, it secured the 98th rank in India in the Engineering category."),
+    ("It is ranked 91st in India in the Engineering category by NIRF 2025, and placed in the 801–1000 band worldwide by THE.",
+     "It is ranked 91st in India in the Engineering category by NIRF 2025. It is placed in the 801–1000 band worldwide by THE."),
     ("**91st** for engineering in NIRF 2025.", "**91st** in India for engineering in NIRF 2025."),
-    ("In India it is 91st in Engineering.", "In India it is 91st in Engineering."),
-    ("- **National ranking:** 91st in Engineering.", "- **National ranking:** 91st in Engineering.")])
+    ("In India it is 91st in Engineering (NIRF 2025).", "In India it is 91st in Engineering (NIRF 2025)."),
+    ("Meera was 4th in Engineering Drawing.", "Meera was 4th in Engineering Drawing."),
+    ("- **National ranking (NIRF 2025):** 91st in Engineering.", "- **National ranking (NIRF 2025):** 91st in Engineering.")])
 def test_the_nirf_place_always_says_india(said, shown):
     assert rankings.separate(said) == shown
 
