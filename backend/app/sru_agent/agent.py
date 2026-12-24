@@ -1237,7 +1237,9 @@ async def _dining_words(meal, message, session_id, telemetry, **kw) -> str | Non
     words = await _model_words(brief, message, session_id, facts=facts, link_used=used, **kw)
     _apply_rounds_telemetry(telemetry, used.get("link"))
     # polish() turns "that isn't in the information I have" into the general gap sentence, which names the Admissions Office.
-    if words and (wrong := [*dining.faults(words, meal), *(["gap sentence"] if counsellor_updates.MISSING in counsellor_updates.polish(words) else [])]):
+    # An amount the student named ("30 rupees") would make the fee gate hold the whole reply back and ask for a mobile number.
+    if words and (wrong := [*dining.faults(words, meal), *(["gap sentence"] if counsellor_updates.MISSING in counsellor_updates.polish(words) else []),
+                            *(["amount"] if fee_access.withhold(words)[1] else [])]):
         log.info("dining words rejected for session %s: %s", (session_id or "")[:8], "; ".join(wrong)[:200])
         telemetry.fallback_reason = f"dining words: {wrong[0]}"[:200]
         words = None

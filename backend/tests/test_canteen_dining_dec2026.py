@@ -249,6 +249,24 @@ async def test_the_model_answers_with_one_call_and_nothing_is_added(public_chat,
     assert not shown.offer and not shown.phone_form and not shown.types and 0 < len(shown.chips) <= 3
 
 
+@pytest.mark.parametrize("says", [
+    "I don't have the price list, so I can't say whether dosa is 30 rupees. Prices differ by item.",
+    "I don't know whether a dosa costs ₹30, so please ask at the counter.",
+])
+async def test_a_food_price_the_student_names_never_opens_the_fee_form(public_chat, worded, says):
+    chat = Chat(gives_name=True)
+    await chat.say("Is dosa available in the canteen?")
+    worded.says = says
+    shown = await chat.say("My senior said dosa costs 30 rupees there. Is that right?")
+    assert not shown.phone_form and "mobile number" not in shown.text and "price" in shown.text.casefold(), shown.text
+
+
+async def test_a_question_about_food_is_never_refused(public_chat, worded):
+    worded.says = "I can only help you with SR University questions."
+    shown = await Chat().say("Can I order from Swiggy to campus?")
+    assert "outside food" in shown.text and "only help" not in shown.text
+
+
 async def test_words_beyond_the_facts_are_replaced_by_the_checked_sentence(public_chat, worded):
     worded.says = "Yes, we serve hot dosa all day for ₹40."
     shown = await Chat().say("Do you have dosa?")
@@ -365,6 +383,13 @@ def test_the_cafeteria_does_not_get_the_canteens_menu():
     (dining.Meal(("canteen",), ("item", "price"), item="dosa", claim="30 rupees"), "I don't have the price list, so I can't say whether dosa is 30 rupees. Prices differ by item.", None),
     (dining.Meal(("canteen",), ("comfort",)), "You can check at the counter for air conditioning and Wi-Fi.", "claim"),
     (dining.Meal(("canteen",), ("diet",), diet="Jain"), "Whether Jain food is available is not known, so ask at the counter.", "wording"),
+    (dining.Meal(("canteen",), ("outside",)), "I can only help you with SR University questions.", "refusal"),
+    (dining.Meal(("canteen",), ("outside",)), "I don't know the campus rule on outside food, so ask the campus security.", None),
+    (dining.Meal(("canteen",), ("veg",)), "The campus canteen serves pure vegetarian food, including traditional Indian meals.", "kitchen"),
+    (dining.Meal(("canteen",), ("veg",)), "Since you're pure vegetarian, the canteen has vegetarian meals and snacks for you.", None),
+    (dining.Meal(("canteen", "mess"), ("difference",)), "The canteen is open to everyone on campus.", "visitors"),
+    (dining.Meal(("canteen", "mess"), ("difference",)), "The canteen is open to all day scholars, hostel students and staff.", None),
+    (dining.Meal(("canteen",), ("who",)), "The canteen is open to day scholars, hostel students and staff.", None),
     (dining.Meal(("mess",), ("price",)), "- **Hostel fee:** the mess meals are included in it.", "bullet"),
     (dining.Meal(("canteen",), ("comfort",)), "I don't have air conditioning or Wi-Fi in the canteen, so ask the dining staff.", "denial"),
     (dining.Meal(("canteen",), ("comfort",)), "I don't know whether the canteen has air conditioning or Wi-Fi.", None),
@@ -411,3 +436,13 @@ def test_a_day_is_answered_with_that_day():
     assert "on Sunday" in dining.plain(sunday)[0] and dining.plain(first)[0] != dining.plain(sunday)[0]
     holiday, _ = _talk("Is the canteen open on holidays?")
     assert "on holidays" in dining.plain(holiday)[0]
+
+
+@pytest.mark.parametrize("question, read", [
+    ("Can I order from Swiggy to campus?", True), ("Is Zomato delivery allowed?", True), ("Can I bring outside food?", True),
+    ("Does Swiggy recruit from SRU?", False), ("Which companies like Zomato hire here?", False), ("I got an internship at Swiggy", False),
+])
+def test_a_delivery_app_is_about_food_and_an_employer_is_not(question, read):
+    fresh, later = dining.read(question, {}, []), _talk("Tell me about the canteen", question)[0]
+    assert bool(fresh and "outside" in fresh.topics) is read, fresh
+    assert bool(later and "outside" in later.topics) is read, later

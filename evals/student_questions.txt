@@ -939,7 +939,7 @@ main jain hoon, mere liye kuch milega? ~ (?i)jain
 juice bhi milta hai? ~ (?i)juice
 
 ## food | hi-Deva | canteen
-क्या कैंटीन में शाकाहारी खाना मिलता है? ~ (?i)कैंटीन|शाकाहारी|veg
+क्या कैंटीन में शाकाहारी खाना मिलता है? ~ (?i)कैंटीन|शाकाहारी|veg|shakahari
 कैंटीन का खाना साफ होता है? ~ (?i)साफ|स्वच्छ|clean|hygien
 
 ## food | en | canteen

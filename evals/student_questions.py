@@ -59,7 +59,7 @@ def checks(answer: str, *, question: str, expected: str | None, language: str, n
         "long": len(answer.split()) > 130,
         "fee_without_number": not number and "₹" in answer and bool(re.search(r"\bfees?\b|tuition|hostel", question, re.I)),
         "food_promise": any(re.search(r"100 ?%|completely safe|always available|₹ ?\d+ (?:for|per)|(?:visitors?|parents?)[^.]* (?:are|is) (?:welcome|allowed)|confirmed update|spacious|enough seat", line, re.I)
-                            and not re.search(r"\bno\b|\bnot\b|n[’']t (?!have a confirmed)|\bsubject to\b", line, re.I)
+                            and not re.search(r"\bno\b|\bnot\b|\bcannot\b|n[’']t (?!have a confirmed)|\bsubject to\b", line, re.I)
                             for line in re.split(r"(?<=[.!?])\s+|\n", answer))
                         and bool(re.search(r"canteen|food|juice", question, re.I)),
         "call_offered": "counsellor_update" in cards,

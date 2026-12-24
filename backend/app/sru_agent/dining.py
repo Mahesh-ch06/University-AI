@@ -48,7 +48,7 @@ _DRINK = re.compile(
     r"milk ?shakes?|shakes?|smoothies?|lassi|butter ?milk|coffee|tea|chai|cool ?drinks?|cold ?drinks?|soft ?drinks?|beverages?|drinks|soda|lemonade|badam milk)\b|జ్యూస్\w*|जूस|రసం|शरबत|கரும்பு|ஜூஸ்", re.I)
 _FOOD = re.compile(
     r"\b(?:foods?|eat|eating|meals?|dish(?:es)?|cuisines?|snacks?|breakfast|lunch|dinner|tiffins?|dining|hungry|menu|khaa?na|bhojan|jevan|tindi|thindi|tinadaniki|tinali|bhojanam|akali|aakali|bhook|bhukh|"
-    r"vegetarian|non[\s-]?ve[gz](?:etarian)?|pure veg|veg food|fast ?food|quick bites?)\b|ఆహారం|ఫుడ్|తిండి|భోజనం|తినడానికి|भोजन|खाना|खाने|नाश्ता|जेवण|जेवायला|உணவு|சாப்பாடு|ಊಟ|ಆಹಾರ|ഭക്ഷണം|খাবার|ખાવાનું|ભોજન|ਖਾਣਾ|ଖାଦ୍ୟ", re.I)
+    r"vegetarian|non[\s-]?ve[gz](?:etarian)?|pure veg|veg food|fast ?food|quick bites?|swiggy|zomato)\b|ఆహారం|ఫుడ్|తిండి|భోజనం|తినడానికి|भोजन|खाना|खाने|नाश्ता|जेवण|जेवायला|உணவு|சாப்பாடு|ಊಟ|ಆಹಾರ|ഭക്ഷണം|খাবার|ખાવાનું|ભોજન|ਖਾਣਾ|ଖାଦ୍ୟ", re.I)
 _CANTEEN = re.compile(places._VENUES["canteen"] + r"|\bfood courts?\b|\b(?:campus|college|university) (?:food|dining)\b", re.I)
 
 _TOPICS: tuple[tuple[str, re.Pattern], ...] = tuple((name, re.compile(pattern, re.I)) for name, pattern in (
@@ -169,13 +169,17 @@ _FROM_ASPECT = {"order": "order", "close": "hours", "open": "hours", "hours": "h
                 "exists": "about", "which": "item"}
 
 
+_COMPANY = re.compile(r"\b(?:swiggy|zomato)\b.{0,60}\b(?:recruit\w*|hir(?:e|es|ed|ing)|jobs?|intern\w*|compan(?:y|ies)|campus drive|works?|offers?)\b|"
+                      r"\b(?:recruit\w*|hir(?:e|es|ed|ing)|jobs?|intern\w*|compan(?:y|ies)|work) .{0,60}\b(?:swiggy|zomato)\b", re.I)
+
+
 def read(message: str, state: dict, history: list, *, source: str | None = "typed", asked: places.Asked | None = None) -> Meal | None:
     """The food question in this message, or None when it is not (only) about food on campus.
     asked: what places.py read from it, which also carries "I meant the canteen" and "How much?"."""
     if source not in ("typed", "button") or not 1 < len(message or "") <= 260:
         return None
     text = lingo_normalize.understood(message)
-    if _OTHER.search(text):
+    if _OTHER.search(text) or _COMPANY.search(text):
         return None
     saved = _before(state, history)
     dish, drink = _DISH.search(text), _DRINK.search(text)
@@ -414,6 +418,11 @@ _INCLUDED = re.compile(r"\binclu\w*|\bcover(?:s|ed)\b|\bpart of\b|\bshamil\b|\bk
 _CLOCK = re.compile(r"\b\d{1,2}(?:[:.]\d\d)? ?[ap]\.?m\b", re.I)
 
 
+_REFUSES = re.compile(r"\b(?:can(?:not|['’]t)?|able to) only (?:help|assist|answer)\b|\bonly (?:help|assist) (?:you )?with\b|\bcan(?:not|['’]t) help (?:you )?with\b|\boutside (?:what|my)\b", re.I)
+_PURE = re.compile(r"\b(?:serves?|offers?|has|have|provides?|sells?|is)\b[^.!?\n]{0,25}\bpure(?:ly)?[\s-]+veg\w*", re.I)
+_FOR_ALL = re.compile(r"\bopen (?:to|for) (?:everyone|everybody|anyone|all(?! \w))\b", re.I)
+
+
 def faults(words: str, meal: Meal) -> list[str]:
     """Statements in the model's words that the facts don't support. Any of them sends the plain checked sentence instead."""
     lines, _, _ = facts_for(meal)
@@ -425,6 +434,12 @@ def faults(words: str, meal: Meal) -> list[str]:
         found.append(f"visitors: {host[0][:60]}")
     if (daily := _DAILY.search(words)) and not re.search(r"\bnot\b|n['’]t\b|\bwhether\b|\bif\b", _sentence(words, daily.start()), re.I):
         found.append(f"days: {daily[0][:60]}")
+    if refused := _REFUSES.search(words):
+        found.append(f"refusal: {refused[0]}")            # every question that reaches this step is about food on campus
+    if (pure := _PURE.search(words)) and not _OPENLY.search(_sentence(words, pure.start())):
+        found.append(f"kitchen: {pure[0][:60]}")          # vegetarian dishes, not a vegetarian-only kitchen
+    if everyone := _FOR_ALL.search(words):
+        found.append(f"visitors: {everyone[0]}")          # day scholars, hostel students and staff; visitors are not known
     if denied := _DENIES.search(words):
         found.append(f"denial: {denied[0]}")              # "not known" is not "there is none"
     if "difference" not in meal.topics and re.match(r"\s*[-*•]\s", words) and len(re.findall(r"^\s*[-*•]\s", words, re.M)) == 1:
