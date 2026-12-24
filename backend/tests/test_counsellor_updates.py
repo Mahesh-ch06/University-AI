@@ -295,7 +295,8 @@ async def test_timeout_keeps_checked_facts_without_releasing_an_unearned_promise
     events = [e async for e in agent.run_agent("How do I get university updates?", sid, "partial",
               client=object(), source="typed", require_contact_details=True)]
     done = events[-1]
-    assert "check the admission portal" in done["answer"] and updates.MISSING in done["answer"]
+    assert "check the admission portal" in done["answer"] and updates.MISSING not in done["answer"]
+    assert "don’t have a confirmed answer to “How do I get university updates” yet" in done["answer"]
     assert done["telemetry"]["fallback_reason"] == "stream_interrupted"
     assert get_card(done)["missing"] == ["name", "phone"]
     visible = "".join(e.get("delta", "") for e in events) + done["answer"]

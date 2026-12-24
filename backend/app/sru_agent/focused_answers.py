@@ -37,6 +37,7 @@ class Reply:
     sources: tuple[dict, ...] = ()
     localised: bool = False
     chips: tuple[str, ...] = ()
+    agreed: str = ""          # what "yes" to the question at its end stands for
 
 
 def _source(document: str, title: str) -> dict:
@@ -100,28 +101,12 @@ def _scheme() -> Reply:
                  "admission route on your allotment letter with the scheme portal and your bank.")
 
 
-def _evening_departure() -> Reply:
-    """The approved transport record flags two different evening departure times."""
-    fact = fact_service.get_fact("fact.campus.transport")
-    if fact and fact.verification_status == "verified" and fact_service._is_active(fact):
-        meta = fact.metadata or {}
-        conflict = meta.get("conflict") or ""
-        times = re.findall(r"\b\d{1,2}:\d{2} PM\b", conflict)
-        if "evening departure" in conflict and len(set(times)) == 2 and len(times) == 2:
-            contact = f" at **{meta['contact_email']}**" if meta.get("contact_email") else ""
-            return Reply(f"SRU lists two different evening bus departure times, **{times[0]}** and **{times[1]}**. "
-                         f"Please confirm your route’s return time with the transport office{contact} before travelling.",
-                         (_source(fact.fact_id, "Campus bus departure times"),))
-    return Reply("I can’t confirm the current evening bus departure time. "
-                 "Please check your return time with the transport office.")
-
-
 def _routes(asked: str = "", *, overview: bool = False) -> Reply:
     line = " ".join(quick_facts._lines(_CAMPUS, "**Routes**")[:1])
     routes = re.search(r"Operates (.+?) covering .*?tri-cities \(([^)]+)\) and neighboring towns: ([^.]+)\.", line)
     if not routes:
         return Reply("I can't confirm the current bus routes. Ask the transport office for the nearest pickup "
-                     "point and return time for your locality.")
+                     "point for your locality.")
     days, cities, towns = routes.groups()
     listed = [t.strip() for t in re.split(r",|\band\b", f"{cities}, {towns}") if t.strip()]
     spelled = re.sub(r"\bhanumakonda\b", "hanamkonda", asked, flags=re.I)
@@ -133,9 +118,8 @@ def _routes(asked: str = "", *, overview: bool = False) -> Reply:
         text, native = wording.line("bus_from", book=_PLACES, towns=", ".join(here), english=not same,
                                     days=wording.line("weekdays", book=_PLACES)[0] if same else days)
         return Reply(text, (_source(_CAMPUS, "Campus transport routes"),), native)
-    next_step = ("Ask the transport office for the closest boarding point and return time." if overview else
-                 "For any other town, service is unconfirmed. Ask the transport office for the closest "
-                 "boarding point and return time before planning your commute.")
+    next_step = ("" if overview else "For any other town, service is unconfirmed. ") + (
+        "The transport department can confirm the boarding point, schedule and charges at the time of joining.")
     return Reply(f"SRU buses run **{days}**. The listed routes cover {cities}, {towns}. " + next_step,
                  (_source(_CAMPUS, "Campus transport routes"),))
 
@@ -547,7 +531,10 @@ def _policy_detail(text: str, previous: str) -> Reply | None:
         if policy.get("verified"):
             note = ("The closing date depends on the programme and intake." if correction else
                     "Select your programme and intake to check whether applications are still being accepted.")
-            return Reply(f"We don’t have a confirmed update on whether the **{year[0]} intake** is open. "
+            from . import standing
+            if (now := standing.admissions_year()) and year[1] == now[:4]:
+                return standing.read("Are admissions open?", {}, [], source="typed")
+            return Reply(f"{standing.other_year(year[1])}We don’t have a confirmed update on whether the **{year[0]} intake** is open. "
                          f"{note}\n\n[Check the application portal]({config.APPLY_URL})",
                          ({**_source(policy["policy_id"], "Application portal"), "page_url": config.APPLY_URL},))
     code = re.fullmatch(r"(?:what is |tell me about |course code )?([0-9]{2}[a-z]{2,4}\d{3}[a-z]{2}\d{3})"
@@ -613,10 +600,6 @@ def _one(text: str, previous: str, *, roman: str = "") -> Reply | None:
         if courses:
             return courses
     money = _FEES_WORD.search(text)
-    if re.fullmatch(r"(?:what time|when) (?:do|does|will) (?:the )?(?:(?:college|university|sru|evening) )?"
-                    r"bus(?:es)? (?:leave|depart)(?: from)? (?:the )?(?:campus|college|university|sru)"
-                    r"(?: in the evening| after classes)?[?.! ]*", text):
-        return _evening_departure()
     if re.search(r"\b(?:bus(?:es)?|transport)\b", text) and not money and re.search(
             r"\b(?:routes?|cover\w*|serve\w*|from|come|reach|to|via|available|run|pick[ -]?up)\b", text):
         if re.search(r"\b(?:railway|airport|station|public|rtc|city bus|how (?:to|do i) reach)\b", text):

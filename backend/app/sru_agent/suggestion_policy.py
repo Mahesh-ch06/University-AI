@@ -270,7 +270,7 @@ def admissions_step_open(conv_state: dict | None) -> bool:
 def select(chips, *, message: str, answer: str, options: bool = False, shown_before=(), names_programme: bool = False,
            admissions_open: bool = False, limit: int = MAX_CHIPS) -> list[str]:
     """The chips to show, in order (see the module docstring)."""
-    from . import intents
+    from . import fee_access, intents
     if intents.is_cancel_contact(message):
         return []
     chips = [c for c in (chips or []) if isinstance(c, str) and c.strip()]
@@ -279,7 +279,8 @@ def select(chips, *, message: str, answer: str, options: bool = False, shown_bef
     said = subject_words(str(answer or "").replace(question, " ")) if question else subject_words(answer)
     ans_words = said | q_words
     context = msg_words | ans_words
-    adm_now = admissions_open or admissions_now(message)
+    # "We cannot afford it": the ways to pay less are what the student needs, not a push
+    adm_now = admissions_open or admissions_now(message) or fee_access.worries_about_cost(message)
     # the answer lists things and asks the student to pick one: chips naming those things are the picks
     pick = bool(_PICK.search(question or _last_line(answer)))
     # "How big is the campus?" is broad; "What are the hostel facilities?" is about the hostel

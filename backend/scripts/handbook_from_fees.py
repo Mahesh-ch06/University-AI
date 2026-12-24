@@ -177,7 +177,7 @@ PG scholarships depend only on the percentage in the qualifying degree. The stan
 | {ch['exam_fee']['label']} | {fees.inr(ch['exam_fee']['amount'])} | Every semester |
 | {ch['other_fee']['label']} | {fees.inr(ch['other_fee']['amount'])} | Every year, whole in Semester 1 (not split) |
 | {ch['specialization_fee']['label']} | {fees.inr(ch['specialization_fee']['amount'])} | Every year from Year 2, for those who take a specialisation; never in Year 1 |
-| {ch['bus']['label']} | To be confirmed | Optional; route-dependent, confirmed at admission; not included in fee estimates |
+| {ch['bus']['label']} | To be confirmed | Optional; the transport department confirms it at the time of joining; not included in fee estimates |
 
 Merit scholarships reduce tuition only; they never apply to these charges. There is no separate "admission fee".
 The {year} fee card lists no application form fee and no Ph.D. fee; the Admissions Office confirms those.
@@ -284,7 +284,7 @@ def render_facts_sections() -> str:
 {chr(10).join(line(p) for _k, p in ug)}
   - **Postgraduate programs (tuition per year)**:
 {chr(10).join(line(p) for _k, p in pg)}
-  - **Other fees**: enrolment fee {fees.inr(ch['enrollment_fee']['amount'])} (one-time, at registration); examination fee {fees.inr(ch['exam_fee']['amount'])} every semester; other academic / university charges {fees.inr(ch['other_fee']['amount'])} per year (Semester 1); transportation fee (university bus) confirmed at admission based on route; not included in fee estimates; specialisation fee {fees.inr(ch['specialization_fee']['amount'])} per year from Year 2 for those who take a specialisation. The fee card lists no application form fee and no Ph.D. fee.
+  - **Other fees**: enrolment fee {fees.inr(ch['enrollment_fee']['amount'])} (one-time, at registration); examination fee {fees.inr(ch['exam_fee']['amount'])} every semester; other academic / university charges {fees.inr(ch['other_fee']['amount'])} per year (Semester 1); transportation fee (university bus) confirmed at the time of joining; not included in fee estimates; specialisation fee {fees.inr(ch['specialization_fee']['amount'])} per year from Year 2 for those who take a specialisation. The fee card lists no application form fee and no Ph.D. fee.
   - **Hostel (optional, per year, boys and girls)**: {'; '.join(f"{fees.HOSTEL_LABELS[k]} {fees.inr(v)}" for k, v in fees.hostel_per_year().items())}. One-time: hostel registration fee {fees.inr(ch['hostel_registration_fee']['amount'])}, electricity deposit {fees.inr(ch['electricity_deposit']['non_ac'])} (Non-AC) / {fees.inr(ch['electricity_deposit']['ac'])} (AC), refundable caution deposit {fees.inr(ch['caution_deposit']['amount'])}. The hostel fee can increase by up to {fees.inr(d['hostel']['yearly_increase_up_to'])} every year.
   - Only tuition is split equally between the two semesters; merit scholarships reduce tuition only. Example: B.Tech CSE standard fee is Semester 1 {fees.calculate_fee('btech_cse')['sem1_total_payable']}, Semester 2 {fees.calculate_fee('btech_cse')['sem2_total_payable']}, Year 1 {fees.calculate_fee('btech_cse')['first_year_total_payable']}.
   - There is no separate admission fee on the {year} fee card.

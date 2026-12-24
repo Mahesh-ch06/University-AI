@@ -212,9 +212,13 @@ _PROGRAMME_WORDS = (r"b\.?tech|m\.?tech|b\.?sc|m\.?sc|b\.?e|hons\.?|\(hons\.?\)|
 _PROGRAMME_FOLLOW_UP_TOPICS = {"fee", "fee_personal", "scholarship", "eligibility", "concessions", "placements",
                                "faculty", "hostel", "transport"}
 # Words a reply can carry around a programme name without asking anything new ("sorry, I meant BBA").
-_FOLLOW_UP_FILLER = {"sorry", "i", "meant", "mean", "for", "what", "about", "how", "and", "ok", "okay", "oh", "actually",
+_FOLLOW_UP_FILLER = {"sorry", "it", "i", "meant", "mean", "for", "what", "about", "how", "and", "ok", "okay", "oh", "actually",
                      "no", "not", "the", "a", "in", "of", "its", "it's", "is", "then", "instead", "please", "pls",
                      "plz", "one", "course", "programme", "program", "degree", "branch", "also", "same", "sir", "madam"}
+
+
+# "What is IEP?" asks what the programme is. "What is it for CSE?" goes on with the last question.
+_ASKS_WHAT_IT_IS = re.compile(r"\bwhat(?:\s+(?:is|are)|['’]?s)\s+(?!(?:it|its|this|that|they|for|about|in|of|the\s+same)\b)", re.I)
 
 
 def _only_names_a_programme(message: str) -> bool:
@@ -222,7 +226,7 @@ def _only_names_a_programme(message: str) -> bool:
     of the question already being discussed, not a new question about the programme."""
     from . import fees
     msg = (message or "").strip()
-    if not msg or len(msg.split()) > 6 or not fees.find_program(msg):
+    if not msg or len(msg.split()) > 6 or _ASKS_WHAT_IT_IS.search(msg) or not fees.find_program(msg):
         return False
     rest = []
     for tok in re.findall(r"[a-z0-9.&'+]+", msg.lower()):

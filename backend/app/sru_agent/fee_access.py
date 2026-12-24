@@ -189,8 +189,8 @@ _NUMBERED = re.compile(r"^(\s*)(\d{1,2})([.)])(\s+)")
 
 
 def renumbered(text: str) -> str:
-    """"1. 2. 4." counts 1, 2, 3 again, and a "[!NOTE]" with nothing in it is gone."""
-    out, last, step = [], {}, None
+    """"1. 2. 4." counts 1, 2, 3 again, a list whose first item went starts at 1, and a "[!NOTE]" with nothing in it is gone."""
+    out, last, step, begun = [], {}, None, set()
     lines = (text or "").split("\n")
     for n, line in enumerate(lines):
         if re.fullmatch(r"\s*>\s*\[!\w+\]\s*", line):
@@ -201,7 +201,9 @@ def renumbered(text: str) -> str:
         if found:
             indent, number = len(found[1]), int(found[2])
             before = last.get(indent)
-            step = before + 1 if before is not None and number > before + 1 else number
+            step = before + 1 if before is not None and number > before + 1 else 1 if indent not in begun and number in (2, 3) else (
+                before + 1 if before is not None and number == before + 1 else number)
+            begun.add(indent)
             last = {k: v for k, v in last.items() if k < indent} | {indent: step}
             line = f"{found[1]}{step}{found[3]}{found[4]}{line[found.end():]}" if step != number else line
         elif line.strip() and not line.startswith((" ", "\t")) and not re.match(r"[-*•>|]", line):
@@ -350,8 +352,21 @@ _WORRY = re.compile(r"\b(?:can\s?not|can['’]?t|could\s?n['’]?t|unable\s+to|n
                     r"\b(?:for\s+(?:us|me|my\s+family)|family)\b|"
                     r"\b(?:not|isn['’]?t)\s+(?:be\s+)?(?:too|very|so|that)\s+(?:costly|expensive)\b|"
                     r"\b(?:poor|low[- ]income|middle[- ]class)\s+family\b|\bfinancial(?:ly)?\s+(?:problems?|weak|difficult\w*|issues?|help|support|aid|assistance)\b|"
-                    r"\b(?:help|support|assistance)\s+(?:with|for)\s+(?:the\s+|my\s+|our\s+)?(?:money|costs?|expenses?)\b", re.I)
-_FIGURE = re.compile(r"\b(?:how\s+much|what\s+(?:is|are)\s+the\s+(?:\w+\s+){0,3}(?:fees?|tuition|cost)|calculate|estimate|breakdown|"
+                    r"\b(?:help|support|assistance)\s+(?:with|for)\s+(?:the\s+|my\s+|our\s+)?(?:money|costs?|expenses?)\b|"
+                    # the same worry in other words (owner, 24 Dec 2026)
+                    r"\b(?:fees?|costs?|expenses?|college|university|it|that|this|sru)\b[^.?!]{0,20}\b(?:is|are|seems?|looks?|['’]s)\s+(?:too|very|so|really)\s+"
+                    r"(?:high|expensive|costly|much)\b|"
+                    r"\b(?:not\s+enough|no|don['’]?t\s+have(?:\s+(?:enough|that\s+much|much|any))?|less|short\s+of)\s+(?:money|funds|savings)\b|"
+                    r"\bmoney\s+(?:is\s+(?:a|the)\s+)?(?:problem|issue|difficult\w*|tight)\b|\b(?:my|our)\s+(?:family|father|mother|parents?)\b[^.?!]{0,30}"
+                    r"\b(?:can\s?not|can['’]?t|could\s?n['’]?t|not\s+able\s+to|unable\s+to)\s+(?:pay|afford|support)\b|"
+                    r"\b(?:we|i|my\s+family|my\s+parents)\s+(?:am|are|is)\s+(?:very\s+)?poor\b|\bfinancial\s+(?:difficult\w*|crisis|trouble|situation|condition)\b|"
+                    # Telugu and Hindi, in either script
+                    r"\b(?:dabbulu?|paisalu|money)\s+(?:levu|ledu|saripo\w*)|\b(?:fees?|kharchu)\s+(?:chala\s+)?(?:ekkuva|jaasti)\b|"
+                    r"\bkatta\s?(?:lenu|lemu|leka\w*|galama?|leru)\b|\bafford\s+(?:chey\w*|nahi|kar\s+nahi)|"
+                    r"\b(?:paisa|paise)\s+(?:nahi|nahin|kam)\b|\b(?:mehe?ng[ai]|maha?ng[ai]|garee?b)\b|\bfees?\s+(?:bahut\s+)?(?:zyada|jyada)\b|"
+                    r"డబ్బు\S*\s+(?:లేవు|లేదు|సరిపో\S*)|ఫీజు\S*\s+(?:చాలా\s+)?ఎక్కువ|కట్టలే\S*|భరించలే\S*|ఆర్థిక\S*\s*(?:ఇబ్బంది|సమస్య|సహాయ)\S*|పేద|"
+                    r"पैसे\s+(?:नहीं|कम)|महंग\S*|महँग\S*|फीस\s+(?:बहुत\s+)?(?:ज्यादा|ज़्यादा)|गरीब|ग़रीब|आर्थिक\s*(?:मदद|समस्या|सहायता|परेशानी|तंगी|स्थिति)", re.I)
+_FIGURE = re.compile(r"ఎంత|कितन|\b(?:entha|kitn[aei]|how\s+much|what\s+(?:is|are)\s+the\s+(?:\w+\s+){0,3}(?:fees?|tuition|cost)|calculate|estimate|breakdown|"
                      r"structure|total|exact|amount|per\s+(?:year|semester))\b|₹|\b(?:rs\.?|inr)\s*\d|\d,\d{2,3}|"
                      r"\b\d+(?:\.\d+)?\s*(?:lakhs?|lacs?|k|rupees|rs)\b", re.I)
 

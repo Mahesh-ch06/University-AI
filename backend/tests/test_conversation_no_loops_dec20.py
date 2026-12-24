@@ -39,7 +39,7 @@ async def test_reported_fee_journey(chat, proof, source, room, bus):
         assert "Which room" in rooms["answer"] and room in [o["label"] for o in rooms["cards"][0]["options"]]
     final = await chat(room, source="button")
     if bus:
-        assert "confirmed at the time of admission" in final["answer"]
+        assert "confirmed at the time of joining" in final["answer"]
         assert "₹30,000" not in final["answer"]
         final = await chat(bus, source="button")
         assert "bus" not in final["answer"].lower()

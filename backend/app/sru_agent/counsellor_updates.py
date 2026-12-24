@@ -141,9 +141,30 @@ def _named(sentence: str) -> str:
     return f"SR University hasn’t confirmed anything about {about}."
 
 
+_DOES = re.compile(
+    r"(?:and |but |so |then )?(?:do|does)\s+(?P<who>(?!(?:i|we|you|it|they|this|that|he|she)\b)[\w&.'’-]+(?:\s+[\w&.'’-]+){0,3}?)\s+"
+    r"(?P<verb>come|visit|recruit|hire|offer|have|accept|allow|provide|give|include|cover|need|require|support|run|open|close|start|"
+    r"end|work|help|charge|count|matter|teach|conduct|take|issue|pay)\b(?P<rest>[^?.!,\n]{0,80})\??", re.I)
+_SRU = re.compile(r"(?:the\s+)?(?:sru|sr\s+university|university|college)", re.I)
+
+
+def _asked_does(q: str) -> str | None:
+    """"Does Google come for placements?" as "whether Google comes for placements"."""
+    m = _DOES.fullmatch(q)
+    if not m or len(q.split()) > 14:
+        return None
+    who, verb = m["who"], m["verb"].lower()
+    if q.lower().split("do", 1)[1].startswith("es"):
+        verb = {"have": "has"}.get(verb) or verb + ("es" if re.search(r"(?:ch|sh|ss|o)$", verb) else "s")
+    who = "it" if _SRU.fullmatch(who) else who
+    return f"whether {who} {verb}{' '.join(('', *(_THEIRS.get(w.lower(), w) for w in m['rest'].split())))}"
+
+
 def _asked_whether(question: str) -> str | None:
     """"Can I do an internship abroad?" as "whether you can do an internship abroad"."""
     q = " ".join((question or "").split())
+    if does := _asked_does(q):
+        return does
     m = re.fullmatch(r"(?:and |but |so |then )?(?P<aux>can|could|may|should|must|will|do|is|are)\s+(?P<who>i|we|there|students?|parents?|"
                      r"(?:my|our)\s+\w+)\s+(?P<rest>[^?.!\n]{3,90})\??", q, re.I)
     if not m or len(q.split()) > 14:
@@ -189,6 +210,13 @@ def _named_gap(text: str, question: str, *, single: bool) -> str:
         return "\n".join(kept).strip()
     whether = _asked_whether(question) or (_asked_what(question) if single else None)
     return text.replace(MISSING, f"SR University hasn’t confirmed {whether}.", 1) if whether else text
+
+
+def name_missing(text: str, question: str) -> str:
+    """The last step of a reply: the bare gap sentence becomes one that says what is missing and who can confirm it."""
+    from . import standing
+    line, _ = standing.missing(question)
+    return text.replace(MISSING, line, 1).replace(MISSING, "").strip()
 
 
 def _clean_sources(text: str) -> str:

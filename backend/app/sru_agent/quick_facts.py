@@ -247,9 +247,9 @@ def _transport(message: str) -> QuickAnswer:
     from . import fact_service
     fact = fact_service.get_fact("fact.campus.transport")
     mail = ((fact.metadata or {}).get("contact_email") if fact else None) or "transport@sru.edu.in"
-    text = (fees.transport_fee_notice() + " It’s optional. The transport office can confirm "
+    text = (fees.transport_fee_notice() + " It’s optional. The transport department can confirm "
             f"routes and pickup points ({mail}).")
-    return QuickAnswer(text, ["Bus routes and timings", "Calculate my fee"])
+    return QuickAnswer(text, ["Bus routes", "Calculate my fee"])
 
 
 def _not_on_fee_card(topic: str):

@@ -177,7 +177,7 @@ def _build_transport_fee_card() -> dict:
             {
                 "category": "University Bus: Tri-Cities (Warangal, Hanamkonda, Kazipet) and outstation routes",
                 "amount": "To be confirmed",
-                "frequency": "At admission",
+                "frequency": "At joining",
                 "note": fees.transport_fee_notice(),
             },
         ],

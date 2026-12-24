@@ -39,7 +39,7 @@ from app.services import card_service, video_service
 from .lingo import registry as lingo_registry, localize as lingo_localize, normalize as lingo_normalize, quality as lingo_quality
 from . import university_overview
 from . import companion, places, placement_answers, study_guidance, conversation, focused_answers, guidance, merit, social_suggestions, counsellor_updates, why_sru
-from . import estimates, fee_access, interaction, next_question, open_question, reviewed, wording
+from . import estimates, fee_access, interaction, next_question, open_question, reviewed, standing, wording
 from . import campus_life, citations, conduct, programme_catalogue, education_loans, language, names, language_turn, compound, library, fact_service, fee_coordinator, fee_journey, fee_plan, llm_loop, observability, policy_engine, policy_models, policy_service, postprocess, semantic_router, structured_flows, suggestion_policy, tool_runner, understanding
 from .llm_loop import (
     GeminiAgentProvider,
@@ -442,19 +442,41 @@ async def _scholarship_basis(message: str, session_id: str, conversation_id, pro
         yield ev
 
 
-async def _support_options(message: str, session_id: str, conversation_id, profile: dict, conv_state: dict):
+def _score_on_file(profile: dict) -> str:
+    """"87%", "870 marks" or "TG EAPCET rank 12,000": what the student has already shared, or ""."""
+    if profile.get("percent") is not None:
+        return eligibility.show_percent(profile["percent"])
+    if profile.get("raw_marks") is not None:
+        return f"{profile['raw_marks']:g} marks" if isinstance(profile["raw_marks"], (int, float)) else f"{profile['raw_marks']} marks"
+    rank = profile.get("eapcet_rank")
+    return f"EAPCET rank {int(rank):,}" if str(rank or "").isdigit() else ""
+
+
+async def _yes_means(first: str, chips, session_id: str, conversation_id):
+    """"Yes" to the question that ends this answer stands for `first`."""
+    await memory.update_conversation_state(session_id, conversation_id, next_open={
+        "first": first, "chips": list(chips), "said": " ".join(chips), "keep": True})
+
+
+async def _support_options(message: str, session_id: str, conversation_id, profile: dict, conv_state: dict, history: list):
     """"I am scared we cannot afford it": the kinds of support SRU's own records list, and one next step."""
     program = fees.find_program(message) or conv_state.get("active_program")
-    options = ["- **Merit scholarship**, based on your marks or an entrance rank"]
+    program = program if program in fees.load_data()["programs"] else None
+    kinds, chips = ["support_merit"], ["Calculate my scholarship"]
     if fees.load_data().get("special_concessions"):
-        options.append("- **Special Consideration** concessions for certain categories, such as family links to SRU, sports or NCC")
-    chips = ["Calculate my scholarship", "Special consideration"]
+        kinds.append("support_special")
+        chips.append("Special consideration")
     bank = education_loans._fact(education_loans.BANK_FACT)
     if bank and bank.verification_status == "verified" and fact_service._is_active(bank):
-        options.append("- **Education loan** from a bank, which decides the amount and terms")
+        kinds.append("support_loan")
         chips.append(fee_journey.LOAN_CHIP)
-    text, native = wording.line("cost_worry", options="\n".join(options),
-                                course=f" for **{fees.short_name(program)}**" if program else "")
+    # What the student already told us is used, never asked again.
+    course, score = fees.short_name(program) if program else "", _score_on_file(profile) if program else ""
+    ask = "support_ask_check" if score else "support_ask_marks" if course else "support_ask_course"
+    text, native = wording.line("cost_worry", options="\n".join(f"- {wording.line(kind)[0]}" for kind in kinds),
+                                next=wording.line(ask, course=course, score=score)[0])
+    text = companion.address(text, companion.first_name(profile, history))
+    await _yes_means(chips[0], chips, session_id, conversation_id)
     if program:
         await memory.update_conversation_state(session_id, conversation_id, active_program=program,
                                                active_level=fees.program_level(program))
@@ -2195,6 +2217,7 @@ _PROGRAMME_QUESTION_RE = re.compile(
 _ELIGIBILITY_ASK_RE = re.compile(
     r"\beligi\w*|\beligable\b|\bcan\s+(?:i|she|he|my\s+\w+|we)\s+(?:join|get|apply|take)\b|\bcut\s*-?\s*off\b|"
     r"\bminimum\s+(?:marks|percentage|percent|%|aggregate)|\bqualif(?:y|ies|ied)\b|\benough\s+(?:marks|for)\b|"
+    r"\bpossible\s+(?:for\s+(?:me|us|him|her|my\s+\w+)|with\s+(?:my|his|her|this|these|\d+))\b|"
     r"\bjoin\s+(?:avv?a?\w*|kavali|cheyy?\w*)|\bseat\s+(?:confirm|vast\w*|dorak\w*)|\bam\s+i\s+able\s+to\s+join\b",
     re.I)
 
@@ -2771,6 +2794,10 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                     ev["suggestions"] = [c for c in ev.get("suggestions", [])
                                          if not re.search(r"counsell?or|callback|call me", c, re.I)
                                          and (ev["_choices"] or c == fee_journey.RESUME or suggestion_policy.subject_words(c) & about)]
+                if counsellor_updates.MISSING in (ev.get("answer") or ""):
+                    ev["answer"] = counsellor_updates.name_missing(ev["answer"], question)
+                if fee_lock["active"] and isinstance(ev.get("answer"), str) and not ev.get("keep_form"):
+                    ev["answer"] = details_forms.without_absent_form(ev["answer"], ev.get("cards"))
                 if fee_lock["active"] and not failed:
                     # The one name question, on its own line under an answer that is already complete.
                     invitation = await interaction.settle(
@@ -2935,6 +2962,14 @@ def _academic_without_price(message: str) -> bool:
     return bool(_ELIGIBILITY_ASK_RE.search(text) and not details_forms.needs_phone(message)
                 and not details_forms.needs_phone(text)
                 and not tools._EXPLICIT_FEE_ASK.search(text))
+
+
+def _tells_without_price(message: str, conv_state: dict) -> bool:
+    """"He also wrote EAMCET, rank around 25000": a whole message that asks for no price, in a chat that is not about one.
+    A short reply ("yes", "and with 95%?") belongs to the question before it."""
+    return _academic_without_price(message) or (
+        len(message.split()) >= 5 and not details_forms.needs_phone(message)
+        and conv_state.get("active_topic") not in ("fee", "fee_personal", "scholarship", "concessions", "loans"))
 
 
 def _fee_prompt(card) -> bool:
@@ -3187,6 +3222,8 @@ async def _with_next_question(ev: dict, message: str, meaning: str | None, sessi
             ev["answer"] = f"{said}\n\n{question['text']}"
             ev["suggestions"] = next_question.buttons(question["chips"], ev.get("suggestions") or [])
             await memory.replace_last_reply(session_id, said, ev["answer"], conversation_id)
+        elif (mine := dict(state.get("next_open") or {})).pop("keep", None):        # this answer asked its own question
+            changes["next_open"] = mine
         await memory.update_conversation_state(session_id, conversation_id, **changes)
     except Exception:
         log.exception("next question skipped")
@@ -3471,7 +3508,7 @@ async def _run_turn(
             # "Is it per year or semester?" after the CSE fee: the same rule for an amount without its subject.
             full = open_question.about_money(message, conv_state, asked_before, waiting=act.step,
                                              answers_step=bool(_answers_open_step(message, conv_state))) \
-                or open_question.about_the_bus(message, asked_before)
+                or open_question.about_the_bus(message, asked_before) or open_question.about_support(message, conv_state, asked_before)
         if full or isinstance(going_back, str):
             message = full or going_back
             if lock is not None:
@@ -3582,7 +3619,7 @@ async def _run_turn(
             return
     # A bus destination, payment method or scheme question cannot select a
     # programme or supply a score. Resolve before writes, reply after the gate.
-    focused = report = study = None
+    focused = report = study = settled = None
     if not (form or reply_context or conv_state.get("pending_action") or conv_state.get("confirm_lead")
             or tools.find_phone(topic) or intents.is_callback_request(topic)):
         lang = language_turn.current()
@@ -3590,8 +3627,11 @@ async def _run_turn(
             report = placement_answers.read(topic, conv_state)
         if require_contact_details and not report and (not held or held == topic):
             study = study_guidance.read(topic, conv_state, history, source=source)
-        focused = study.reply if study else report.reply if report else focused_answers.read(
-            topic, history, source=source, roman=lang.language if lang and lang.script == "Latn" else "")
+        settled = standing.read(topic, conv_state, history, source=source, name=companion.first_name(profile, history)
+                                ) if require_contact_details and not _answers_open_step(topic, conv_state) else None
+        study, report = (None, None) if settled else (study, report)
+        focused = settled or (study.reply if study else report.reply if report else focused_answers.read(
+            topic, history, source=source, roman=lang.language if lang and lang.script == "Latn" else ""))
     # A course-code lookup is a continuation only when it uses the current
     # programme's subject prefix. Unrelated turns must retire a stale study focus.
     if (not study and conv_state.get("study_focus") == "btech_eee" and focused
@@ -3813,7 +3853,8 @@ async def _run_turn(
         resuming_academics = (fee_journey._CONTINUE.search(message) and
                               (conv_state.get("fee_intake") or {}).get("waiting_for") not in (None, "done"))
         worried = fee_access.worries_about_cost(message)
-        fee_ask = (details_forms.needs_phone(message) and not (guided or resuming_academics or worried)) or bool(
+        # The bus has no published charge, so its answer (standing.py) holds no amount and needs no number.
+        fee_ask = (details_forms.needs_phone(message) and not (guided or resuming_academics or worried or settled)) or bool(
             view and view.scenario and conv_state.get("active_program") and re.search(r"%|rank|marks?", message, re.I)
             and not re.search(r"eligib|qualify", message, re.I))
         locked = details_forms.contact_required(profile)
@@ -3831,10 +3872,11 @@ async def _run_turn(
                 yield ev
             return
         ctx["fee_needs_phone"] = locked
-        if worried and not (form or reply_context or gate_pending) and len(message.split()) <= _A_STORY:
+        ctx["no_price_asked"] = worried or not (form or reply_context or gate_pending) and _tells_without_price(message, conv_state)
+        if worried and not (form or reply_context) and len(message.split()) <= _A_STORY:
             # A worry, not a request for a price: what support exists, without a figure and without asking for a number.
             # A longer message tells more than the worry (marks, home town, plans), so it is read as a whole.
-            async for ev in _support_options(message, session_id, conversation_id, profile, conv_state):
+            async for ev in _support_options(message, session_id, conversation_id, profile, conv_state, history):
                 yield ev
             return
         if locked and not (form or reply_context) and fee_access.asks_how_scholarships_are_decided(message):
@@ -4157,6 +4199,8 @@ async def _run_turn(
 
     if focused and message == topic:
         text = focused.text
+        if focused.agreed:
+            await _yes_means(focused.agreed, focused.chips, session_id, conversation_id)
         # A campus answer may return before the normal programme menu cleanup.
         # Retain the level and any fee intake step that is still in progress.
         menu = conv_state.get("dialogue") or {}

@@ -9,11 +9,11 @@
  ],
  "lines": {
   "bus_from": {
-   "en": "Yes, an SRU bus covers **{towns}**, **{days}**. The transport office can give you the closest boarding point and the return time.",
-   "te-Latn": "Avunu, **{towns}** nunchi SRU bus undi, **{days}**. Daggarlo unna boarding point, return time kosam transport office ni adagandi.",
-   "te": "అవును, **{towns}** నుంచి SRU బస్సు ఉంది, **{days}**. దగ్గరలోని బోర్డింగ్ పాయింట్, తిరుగు ప్రయాణ సమయం కోసం ట్రాన్స్‌పోర్ట్ ఆఫీసును అడగండి.",
-   "hi-Latn": "Haan, **{towns}** se SRU ki bus hai, **{days}**. Paas ka boarding point aur wapsi ka samay transport office se pooch lijiye.",
-   "hi": "हाँ, **{towns}** से SRU की बस है, **{days}**। पास का बोर्डिंग पॉइंट और वापसी का समय ट्रांसपोर्ट ऑफिस से पूछ लीजिए।"
+   "en": "Yes, an SRU bus covers **{towns}**, **{days}**. The transport department can confirm the boarding point, schedule and charges at the time of joining.",
+   "te-Latn": "Avunu, **{towns}** nunchi SRU bus undi, **{days}**. Boarding point, schedule, charges ni join ayyetappudu transport department confirm chestundi.",
+   "te": "అవును, **{towns}** నుంచి SRU బస్సు ఉంది, **{days}**. బోర్డింగ్ పాయింట్, షెడ్యూల్, ఛార్జీలను జాయిన్ అయ్యేటప్పుడు ట్రాన్స్‌పోర్ట్ డిపార్ట్‌మెంట్ కన్ఫర్మ్ చేస్తుంది.",
+   "hi-Latn": "Haan, **{towns}** se SRU ki bus hai, **{days}**. Boarding point, schedule aur charges joining ke samay transport department confirm karta hai.",
+   "hi": "हाँ, **{towns}** से SRU की बस है, **{days}**। बोर्डिंग पॉइंट, शेड्यूल और शुल्क जॉइनिंग के समय ट्रांसपोर्ट विभाग कन्फर्म करता है।"
   },
   "weekdays": {
    "en": "Monday through Friday",

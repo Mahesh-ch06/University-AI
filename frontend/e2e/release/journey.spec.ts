@@ -549,7 +549,7 @@ test.describe("touchscreen fee estimates", () => {
         await expect(latest.getByRole("button", {name: /Continue my fee estimate/})).toHaveCount(0);
       }
       await page.getByRole("button", {name: /No hostel, I'm a day scholar/}).last().tap();
-      await expect(page.getByText(/fee will be confirmed at the time of admission/).last()).toBeVisible();
+      await expect(page.getByText(/fee will be confirmed at the time of joining/).last()).toBeVisible();
       await page.getByRole("button", {name: "Yes, I'll use the bus"}).last().tap();
       const tuition = await expectTuitionOnly(page, engine.by_hostel.none.per_semester_after_scholarship);
       await expect(tuition).toContainText(/pending/i);

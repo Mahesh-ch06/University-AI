@@ -353,7 +353,8 @@ def test_the_question_itself_is_searched_when_the_chat_was_about_placements():
 def test_the_month_admissions_open_is_never_made_up(said):
     semester = "* **Odd Semester**: July/August to November/December. Classes begin in July."
     out, problems = answer_check.check(said, sources=[semester])
-    assert out == answer_check.INTAKE_GAP and problems
+    assert out.startswith("Admissions are currently open at SR University for the **2027–28** academic year.") and problems
+    assert not re.search(r"\b(?:March|May|July|August)\b", out)
 
 
 def test_a_month_from_a_source_and_other_months_stay():
@@ -368,7 +369,7 @@ def test_nobody_guesses_why_online_reviews_are_bad():
     said = ("Online reviews for any institution often reflect individual personal experiences, such as hostel complaints.\n"
             "SR University is ranked 91st in Engineering in NIRF 2025.")
     out, problems = answer_check.check(said, sources=[])
-    assert out == answer_check.REVIEWS_GAP + "\nSR University is ranked 91st in Engineering in NIRF 2025." and problems
+    assert out == answer_check._reviews_line() + "\nSR University is ranked 91st in Engineering in NIRF 2025." and problems
     kept = "I haven’t read the reviews. Which part worries you?"
     assert answer_check.check(kept, sources=[]) == (kept, [])
 
@@ -405,4 +406,121 @@ def test_the_bus_answer_does_not_speak_of_sections():
     facts = json.loads((quick_facts.__file__ and __import__("pathlib").Path(quick_facts.__file__).parent
                         / "knowledge_base" / "verified_facts.json").read_text())
     bus = next(f for f in json.loads(json.dumps(facts))["facts"] if f["fact_id"] == "fact.campus.transport")
-    assert "section" not in bus["statement"] and "5:00 PM" in bus["statement"] and "5:40 PM" in bus["statement"]
+    assert "section" not in bus["statement"] and not re.search(r"\d[:.]\d\d|\d ?[AP]M", json.dumps(bus))
+
+
+# ---- faults of the third reading, 24 Dec 2026 --------------------------------------------------------------------------
+
+@pytest.mark.parametrize("asked", ["What is IEP?", "what's MBA", "What is B.Tech ECE?", "what is cse"])
+def test_what_a_course_is_stays_a_question_of_its_own(asked):
+    state = {open_question.KEY: "Which companies recruit from SRU?"}
+    assert open_question.resolve(asked, state, waiting=None, answers_step=False) is None
+
+
+@pytest.mark.parametrize("asked", ["what about ECE?", "and ECE", "what is it for ECE?", "ECE"])
+def test_a_course_name_alone_still_goes_on_with_the_last_question(asked):
+    state = {open_question.KEY: "Which companies recruit from SRU?"}
+    whole = open_question.resolve(asked, state, waiting=None, answers_step=False)
+    assert whole and "ECE" in whole and "recruit" in whole
+
+
+@one_loop
+async def test_the_iep_question_reaches_the_model_as_it_was_asked(public_chat):  # noqa: F811
+    chat = Chat()
+    public_chat.answers.append("SR University has not published details on internships abroad.")
+    await chat.send("Can I do an internship abroad?")
+    public_chat.answers.append("The International Engineering Programme starts at SRU and finishes in the USA.")
+    shown = await chat.send("What is IEP?")
+    assert public_chat.asked[-1].rstrip().endswith("What is IEP?")
+    assert "finishes in the USA" in shown.text
+
+
+def test_a_total_is_never_called_tuition():
+    fee = fees.calculate_fee("B.Tech CSE")
+    said = "The full-course tuition for B.Tech CSE is **₹14,99,000** for all four years."
+    out, problems = answer_check.check(said, fee_result=fee, said="How much for 4 years total?")
+    assert out == ("The full-course total for B.Tech CSE is **₹14,99,000** for all four years. "
+                   "That covers tuition and the university’s other charges.") and problems
+
+
+@pytest.mark.parametrize("said", [
+    "Tuition is ₹3,40,000 a year.",
+    "Semester 1 tuition is ₹1,70,000.",
+    "The four years come to ₹14,99,000, including tuition and examination fees.",
+    "Tuition starts at ₹3,40,000 a year, and the four years come to ₹14,99,000.",
+])
+def test_a_right_fee_sentence_is_left_alone(said):
+    assert answer_check.check(said, fee_result=fees.calculate_fee("B.Tech CSE"), said="total fee?") == (said, [])
+
+
+@pytest.mark.parametrize(("asked", "gap"), [
+    ("Does Google come?", "whether Google comes"),
+    ("Does SRU have a swimming pool?", "whether it has a swimming pool"),
+    ("Do companies visit for civil?", "whether companies visit for civil"),
+    ("does the bus go", None),
+    ("Does it come?", None),
+])
+def test_a_does_question_names_its_gap(asked, gap):
+    out = counsellor_updates.polish(counsellor_updates.MISSING, asked, single=True)
+    assert out == (f"SR University hasn’t confirmed {gap}." if gap else counsellor_updates.MISSING)
+
+
+def test_bus_times_are_never_referred_to_a_programme_notice():
+    gap = guidance.helpful_gap("I asked about bus timings", "")
+    assert "transport department" in gap and "programme and batch" not in gap
+
+
+@one_loop
+async def test_an_entrance_exam_does_not_lead_to_attendance(public_chat):  # noqa: F811
+    public_chat.answers.append("You can still apply for B.Tech admission. An entrance exam is not required.")
+    shown = await Chat().send("I have not written any entrance exam")
+    assert "attendance" not in shown.text.lower()
+
+
+STORY = ("Hello, I am from Nizamabad, I finished my intermediate with 870 marks in MPC and I also wrote EAMCET but the rank is not "
+         "good, my father is a farmer and we want a good college which is not too costly and also near, please guide me")
+
+
+@pytest.mark.parametrize(("said", "state", "unasked"), [
+    ("He also wrote EAMCET, rank around 25000", {"active_topic": "eligibility"}, True),
+    ("Is CSE possible for me?", {}, True),
+    ("yes", {"active_topic": "eligibility"}, False),
+    ("and what if he gets 95 percent", {"active_topic": "scholarship"}, False),
+    ("How much is the fee for CSE?", {}, False),
+])
+def test_the_number_form_is_only_for_a_price_somebody_asked_for(said, state, unasked):
+    from app.sru_agent import agent
+    assert agent._tells_without_price(said, state) is unasked
+
+
+@one_loop
+async def test_a_fee_tool_nobody_asked_for_brings_no_form():
+    from app.sru_agent import tools
+    ctx = {"session_id": "s", "profile": {}, "fee_needs_phone": True, "no_price_asked": True, "message": STORY}
+    out = await tools.run_tool("calculate_fee", {"program": "cse", "percent": 87}, ctx)
+    assert out["status"] == "not_needed" and "₹" not in str(out) and not ctx.get("fee_phone_asked")
+    ctx["no_price_asked"] = False
+    assert (await tools.run_tool("calculate_fee", {"program": "cse", "percent": 87}, ctx))["status"] == "needs_mobile_number"
+
+
+@one_loop
+async def test_a_worry_about_money_is_answered_while_the_number_form_is_open(public_chat):  # noqa: F811
+    chat = Chat()
+    assert (await chat.send("What is the B.Tech CSE fee?")).types == ["contact_details_form"]
+    shown = await chat.send("Can I get any help with money?")
+    assert "Scholarships" in shown.text and "Education loans" in shown.text and "contact_details_form" not in shown.types
+
+
+def test_no_form_is_mentioned_when_none_is_there():
+    from app.sru_agent import details_forms as forms
+    text = ("Your 870 marks meet the 55% needed for B.Tech.\n\n1. **Send your details:** Complete the form with your 10-digit mobile "
+            "number.\n2. **Pick a branch:** Compare CSE and ECE.\n\nPlease fill in the form below so we can go on.")
+    out = forms.without_absent_form(text, [])
+    assert out == "Your 870 marks meet the 55% needed for B.Tech.\n\n1. **Pick a branch:** Compare CSE and ECE."
+    assert forms.without_absent_form(text, [{"type": "contact_details_form"}]) == text
+    kept = "Submit your application through the online form with your details at https://admission.sru.edu.in/."
+    assert forms.without_absent_form(kept, []) == kept
+
+
+def test_nothing_weak_is_said_about_another_university():
+    assert "Never say another university is weaker" in citations.UNSTATED_RULE

@@ -269,7 +269,7 @@ def test_day_scholar_question_vs_the_hostel_step_answer(question, expected):
     assert bool(a) is expected
     if a:
         assert "day scholar" in a.text and "required to stay" not in a.text
-        assert "confirmed at the time of admission" in a.text and "₹30,000" not in a.text
+        assert "confirmed at the time of joining" in a.text and "₹30,000" not in a.text
 
 
 def test_music_band_is_the_sangeetam_club():

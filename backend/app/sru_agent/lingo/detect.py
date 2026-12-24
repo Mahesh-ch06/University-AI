@@ -100,7 +100,7 @@ _ROMAN_WORDS: dict[str, str] = {
     "te": """cheppu cheppandi cheppara chepandi chepu cheppava cheppandii chepthanu cheptanu chepthara enti emiti em emi
           entra ela elaga undi unnayi unnaya unnara unnadi unnav unnaru unte untundi untadi untaya kavali kaavali kavala
           ledu leda ledhu ledha naku naaku meeru miru meru meeku miku nenu memu manam maaku ekkada akkada ikkada enduku
-          endhuku entha enni avtundi avuthundi avutundi avvali cheyali cheyyali chesthe chestha chesanu chesi chestara
+          endhuku eppudu eppudo epudu avutayi avuthayi avthayi avtayi entha enni avtundi avuthundi avutundi avvali cheyali cheyyali chesthe chestha chesanu chesi chestara
           kosam gurinchi inka kuda kooda telusukovali telusu teliyadu telusa avvadaniki kavadaniki chadavali chaduvu
           chaduvutunna istara isthara istaru vastundi vasthundi vastaya vasthaya baagundi bagundi garu emaina edaina
           ippudu appudu ayithe aithe kani kaani vachanu vachindi vachina chusi choosi chusanu oka okka lo tho nundi kada
@@ -313,6 +313,9 @@ def _native(text: str, script: str) -> Detection:
     return Detection(_SCRIPT_DEFAULT.get(script, "hi"), script, 0.95, mixed)
 
 
+_ASKING_WORDS = frozenset("eppudu eppudo epudu ekkada enduku endhuku evaru avutayi avuthayi avthayi avutundi avuthundi".split())
+
+
 def detect(message: str) -> Detection:
     """The language of this message. language=None: nothing of its own (keep the conversation's language)."""
     text = (message or "").strip()
@@ -341,6 +344,10 @@ def detect(message: str) -> Detection:
                 scores[code] = scores.get(code, 0.0) + weight
         if w in _ENGLISH or (len(w) > 3 and _smooth(w) in _ENGLISH_SMOOTH):
             english += 1
+    # "admission eppudu", "last date eppudu": one word that exists in one language only decides a short question
+    asked = _ASKING_WORDS.intersection(content)
+    if asked and len(content) <= 5 and scores and max(scores, key=scores.get) == "te" and len(scores) == 1:
+        scores["te"] = max(scores["te"], 1.5)
     if not scores or max(scores.values()) < 0.7:
         # English (or a language we cannot see): sure when there are real English words
         if english >= 2 or (english >= 1 and len(content) <= 2):

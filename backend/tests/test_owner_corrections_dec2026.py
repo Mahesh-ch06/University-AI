@@ -1,0 +1,256 @@
+"""The five corrections the university gave on 24 Dec 2026, and passage headings that reached a student (docs/116)."""
+import json
+import re
+
+import pytest
+
+from app.sru_agent import (answer_check, citations, counsellor_updates, fact_service, fee_access, fees, focused_answers, language_turn, open_question,
+                           standing, wording)
+from tests.journeys import Chat, public_chat  # noqa: F401
+
+one_loop = pytest.mark.asyncio(loop_scope="session")
+CLOCK = re.compile(r"\d[:.]\d\d|\d ?[ap]\.?m\b", re.I)
+
+
+def ask(message, state=None, history=(), **more):
+    return standing.read(message, state or {}, list(history), source="typed", **more)
+
+
+# ---- 1. admissions are open -------------------------------------------------------------------------------------------
+@pytest.mark.parametrize("said", [
+    "Are admissions open?", "Is admission open for 2027?", "When do admissions start?", "admissions open undha", "can i apply now",
+    "admissions eppudu start avutayi", "admission kab shuru hoga", "అడ్మిషన్లు ఎప్పుడు మొదలవుతాయి?", "एडमिशन कब शुरू होंगे?",
+    "Have admissions started?", "Is the application open now?"])
+def test_admissions_are_open_in_every_wording(said):
+    text = ask(said).text
+    assert "currently open" in text and "2027–28" in text and "start your application today" in text
+    assert text.endswith("Which course are you interested in? I can help you with eligibility, scholarships and fees.")
+
+
+@pytest.mark.parametrize("said", [
+    "last date to apply", "What is the last date for admission?", "admission deadline", "When will admissions close?", "Did admissions close?",
+    "एडमिशन की अंतिम तिथि क्या है"])
+def test_no_closing_date_is_made_up(said):
+    text = ask(said).text
+    assert text == ("Admissions are currently open. However, I don’t have a confirmed application closing date yet. "
+                    "You can still start your application now.")
+
+
+@pytest.mark.parametrize("said", [
+    "What documents are needed for admission?", "How do I apply?", "Is admission open for LLB?", "is the 2028 intake open?", "admission fee last date",
+    "Is hostel admission open?", "PhD admissions open?", "When do classes start?", "last date to pay exam fee"])
+def test_other_questions_keep_their_own_answer(said):
+    assert ask(said) is None
+
+
+def test_too_late_is_not_answered_yes():
+    assert ask("Is it too late to apply?").text.startswith("Admissions are currently open")
+
+
+def test_a_known_course_is_not_asked_again():
+    shown = ask("Are admissions open?", {"active_program": "btech_cse"})
+    assert "**B.Tech CSE**" in shown.text and "Which course" not in shown.text and shown.agreed == "B.Tech CSE eligibility"
+
+
+def test_another_year_says_what_is_open_now():
+    text = focused_answers.read("Is the 2028 intake open?", [], source="typed").text
+    assert text.startswith("Admissions are currently open for the **2027–28** academic year.") and "2028" in text
+
+
+def test_the_answer_stops_when_the_fact_is_withdrawn(monkeypatch):
+    monkeypatch.setattr(standing.fact_service, "get_fact", lambda key: None)
+    assert ask("Are admissions open?") is None and standing.closing_line() is None
+    assert answer_check.check("Admissions open in March.", sources=[])[0] == answer_check.INTAKE_GAP
+
+
+@pytest.mark.parametrize("said", [
+    "Admissions typically begin in July.", "SR University hasn’t confirmed when admissions open.", "I don't know whether admissions are open yet."])
+def test_the_model_cannot_say_otherwise(said):
+    out, problems = answer_check.check(said, sources=[])
+    assert out.startswith("Admissions are currently open") and problems
+
+
+def test_a_made_up_closing_month_becomes_the_owner_line():
+    out, _ = answer_check.check("The last date for applications is usually in June.", sources=[])
+    assert out == standing.closing_line()[0]
+
+
+# ---- 2. online reviews ------------------------------------------------------------------------------------------------
+@pytest.mark.parametrize("said", [
+    "why does google reviews show bad comments", "Google reviews are bad", "I saw negative reviews online", "google lo bad reviews unnayi",
+    "गूगल पर रिव्यू खराब हैं", "గూగుల్ రివ్యూలు బాగోలేవు", "The reviews are terrible"])
+def test_reviews_are_taken_seriously(said):
+    text = ask(said).text
+    assert text.startswith("I understand your concern. Reviews can reflect different individual experiences. I haven’t reviewed those specific comments")
+    assert text.endswith("Are you concerned about placements, academics, hostel facilities or campus life?")
+
+
+def test_the_name_is_used_when_it_is_known():
+    assert ask("Google reviews are bad", name="Asha").text.startswith("Asha, I understand your concern.")
+
+
+@pytest.mark.parametrize("said", ["reviews say hostel food is bad", "Can I give feedback?", "literature review format", "complaint box location"])
+def test_reviews_about_one_subject_are_answered_about_it(said):
+    assert ask(said) is None
+
+
+# ---- 3. a missing detail has a name -----------------------------------------------------------------------------------
+@pytest.mark.parametrize(("asked", "office"), [
+    ("Is there a swimming coach?", "Admissions Office (833 100 3030)"), ("Do hostel rooms have balconies?", "hostel office"),
+    ("Which companies hire MBA interns in May?", "placement cell"), ("How long does revaluation take?", "examination office"),
+    ("Does the bus have AC?", "transport department (transport@sru.edu.in)")])
+def test_a_gap_says_what_is_missing_and_who_knows(asked, office):
+    out = counsellor_updates.name_missing(f"The campus has 150 acres.\n\n{counsellor_updates.MISSING}", asked)
+    assert out.startswith("The campus has 150 acres.") and f"“{asked.rstrip('?')}”" in out and office in out
+    assert counsellor_updates.MISSING not in out
+
+
+@one_loop
+async def test_the_nameless_sentence_never_reaches_a_student(public_chat):  # noqa: F811
+    public_chat.answers.append(f"The campus has a gymnasium beside Block 1. {counsellor_updates.MISSING}")
+    shown = await Chat().send("Is there a personal trainer for beginners at the gym and is it free on Sundays")
+    assert "needs confirmation" not in shown.text and "gymnasium" in shown.text
+
+
+# ---- 4. money worries -------------------------------------------------------------------------------------------------
+@pytest.mark.parametrize("said", [
+    "We cannot afford the fees", "The fees are too high for my family", "I don't have enough money", "we are poor", "My father can't pay the fees",
+    "SRU is very expensive", "fees chala ekkuva, dabbulu levu", "maa parents katta leru", "paise nahi hai", "fees bahut zyada hai",
+    "ఫీజు చాలా ఎక్కువ, కట్టలేము", "पैसे नहीं हैं", "फीस बहुत ज्यादा है", "financial problem at home"])
+def test_a_money_worry_is_heard_in_every_language(said):
+    assert fee_access.worries_about_cost(said)
+
+
+@pytest.mark.parametrize("said", ["How much is the B.Tech fee?", "CSE fees entha", "फीस कितनी है", "ఫీజు ఎంత", "What is the highest package?"])
+def test_a_price_question_is_not_a_worry(said):
+    assert not fee_access.worries_about_cost(said)
+
+
+@one_loop
+async def test_the_ways_to_pay_less_then_the_course(public_chat):  # noqa: F811
+    chat = Chat()
+    shown = await chat.send("My family cannot afford the fees")
+    assert shown.text.startswith("I understand that managing education expenses can be challenging.")
+    for line in ("**Scholarships** based on your academic performance.", "**Special concessions** based on your eligibility.",
+                 "**Education loans** through banks, subject to approval."):
+        assert line in shown.text
+    assert shown.text.endswith("Which course are you planning to join? I’ll help you explore the financial assistance you may qualify for.")
+    assert "₹" not in shown.text and "contact_details_form" not in shown.types
+    assert "scholarship" in (await chat.send("yes")).text.lower()
+
+
+@one_loop
+async def test_the_course_and_then_the_marks_are_used(public_chat):  # noqa: F811
+    chat = Chat()
+    shown = await chat.send("I like CSE but we cannot afford it")
+    assert "Which course" not in shown.text and "What marks or entrance rank do you have?" in shown.text and "**B.Tech CSE**" in shown.text
+    step = await chat.send("870 marks")
+    assert "B.Tech CSE" in step.text and "870" in step.text and "Which course" not in step.text
+
+
+# ---- 5. the bus -------------------------------------------------------------------------------------------------------
+BUS = ("SR University provides bus transportation facilities for students across several locations. Bus schedules and transportation charges can be "
+       "confirmed with the transport department at the time of joining.\n\nWhich location would you be travelling from?")
+
+
+@pytest.mark.parametrize("said", [
+    "bus timings", "What time does the bus leave?", "bus fee", "How much is the bus fee per year?", "Is there a bus facility?", "bus undha",
+    "bus eppudu vastundi", "बस का समय क्या है", "బస్సు ఛార్జీ ఎంత", "I need transport", "When does the evening bus return?", "transport charges"])
+def test_no_bus_time_or_fee_and_the_place_is_asked(said):
+    assert ask(said).text == BUS
+
+
+@pytest.mark.parametrize("said", ["Is there a bus from Hanamkonda?", "bus routes", "Does the bus run on Saturday?", "B.Tech CSE fee and bus fee",
+                                  "Where is the bus stop?", "RTC bus timings"])
+def test_routes_and_days_keep_their_answer(said):
+    assert ask(said) is None
+
+
+@pytest.mark.parametrize(("said", "meaning"), [
+    ("Hanamkonda", "Is there a bus from Hanamkonda?"), ("I am from Nizamabad", "Is there a bus from Nizamabad?"),
+    ("Karimnagar nunchi", "Is there a bus from Karimnagar?"), ("Hanumakonda", "Is there a bus from Hanamkonda?"), ("no thanks", None),
+    ("What about placements?", None)])
+def test_the_place_is_understood_as_the_answer(said, meaning):
+    history = [{"role": "user", "text": "bus timings"}, {"role": "model", "text": BUS}]
+    assert open_question.about_the_bus(said, history) == meaning
+
+
+@one_loop
+async def test_the_bus_fee_needs_no_number(public_chat):  # noqa: F811
+    chat = Chat()
+    shown = await chat.send("What is the bus fee?")
+    assert shown.text == BUS and not shown.types
+    town = await chat.send("Karimnagar")
+    assert "**Karimnagar**" in town.text and "at the time of joining" in town.text and not CLOCK.search(town.text)
+
+
+@pytest.mark.parametrize("said", [
+    "Buses leave their starting points at 7:30 AM and reach the campus at 8:50 AM.", "The bus departs campus at 5:00 PM or 5:40 PM.",
+    "Yes, there is a bus from Hanamkonda. It leaves at 7.30 am.", "* **Buses**: morning pick-up at 7:30 AM\n* **Return:** 5:40 PM departure from campus"])
+def test_a_bus_time_from_the_model_is_taken_out(said):
+    out, problems = answer_check.check(said, said="bus timings", sources=[said])
+    assert not CLOCK.search(out) and "at the time of joining" in out and problems
+
+
+def test_other_times_stay_beside_the_bus():
+    said = "Classes run from 9:00 AM to 5:00 PM. University buses run Monday to Friday. Breakfast is from 7:30 AM to 8:30 AM."
+    assert answer_check.check(said, said="class timings and bus days", sources=[said]) == (said, [])
+
+
+def test_no_source_holds_a_bus_time_or_an_old_fee_line():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    bus = fact_service.get_fact("fact.campus.transport")
+    assert not CLOCK.search(json.dumps([bus.statement, bus.metadata]))
+    for file in (root / "data" / "handbook").glob("*.md"):
+        for line in file.read_text(encoding="utf-8").splitlines():
+            if re.search(r"\bbus(?:es)?\b", line, re.I):
+                assert not CLOCK.search(line) and "every 20 minutes" not in line and "at admission" not in line, (file.name, line)
+    assert fees.transport_fee_notice().endswith("at the time of joining.")
+
+
+# ---- the same words in every reviewed language ------------------------------------------------------------------------
+def test_every_line_is_there_in_every_language():
+    book = wording.book(standing.BOOK)
+    for key, lines in book["lines"].items():
+        assert set(lines) == set(book["languages"]), key
+        fields = {code: set(re.findall(r"{(\w+)}", text)) for code, text in lines.items()}
+        assert len({frozenset(f) for f in fields.values()}) == 1, key
+        assert not any(CLOCK.search(t) or "₹" in t for t in lines.values()), key
+
+
+@one_loop
+@pytest.mark.parametrize(("said", "part"), [
+    ("admissions eppudu start avutayi", "admissions ippudu open lo unnayi"), ("fees chala ekkuva, dabbulu levu", "education loans"),
+    ("bus eppudu vastundi", "Meeru ye place nunchi vastaru?"), ("paise nahi hai, fees bahut zyada hai", "Aap kaunsa course join karna chahte hain?")])
+async def test_the_answer_comes_in_the_language_of_the_question(public_chat, said, part):  # noqa: F811
+    assert part in (await Chat().send(said)).text
+
+
+# ---- passage headings and ids -----------------------------------------------------------------------------------------
+@pytest.mark.parametrize("tag", [
+    "[10. Sports & Recreation Facilities | id: P1ab7]", "[10. Sports & Recreation Facilities | source: 01_campus.md | id: P1ab7]", "[Sports, id: P1ab7]",
+    "(id: P1ab7)", "[10. Sports & Recreation Facilities]", "【P1ab7】", "[P1ab7]", "[source: P1ab7]"])
+def test_no_heading_or_id_is_shown(tag):
+    said = f"Cricket, Football, and Basketball {tag}. There is also a gymnasium beside Block 1 {tag}."
+    out = citations.strip_markers(said)
+    assert "P1ab7" not in out and "Recreation Facilities" not in out and "[" not in out and "【" not in out
+    assert out.startswith("Cricket, Football, and Basketball") and "gymnasium beside Block 1" in out
+
+
+def test_links_and_ordinary_brackets_stay():
+    said = "Apply at [the 2027 portal](https://admission.sru.edu.in/) [optional] and see [1. How to apply](https://sru.edu.in/a)."
+    assert citations.strip_markers(said) == said
+
+
+def test_a_heading_is_never_streamed_half_written():
+    said = "Outdoor: cricket and football [10. Sports & Recreation Facilities | id: P1ab7]. Indoor: chess."
+    shown = ""
+    for n in range(1, len(said) + 1):
+        shown = said[:citations.safe_stream_cut(said[:n], n)]
+        assert "[10" not in citations.strip_markers(shown) and "Recreation" not in citations.strip_markers(shown), shown
+
+
+def test_the_id_in_a_heading_still_proves_its_sentence():
+    claims = citations.claims("The gym is beside Block 1 [10. Sports & Recreation Facilities | id: P1ab7].")
+    assert claims == [("The gym is beside Block 1.", ["p1ab7"])]

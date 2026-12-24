@@ -252,7 +252,7 @@ async def test_flow04_special_consideration_is_explained_first(public_chat):
 async def test_talk14_a_cost_worry_gets_support_options(public_chat, message):
     shown = await Chat().say(message)
     body = shown.text.lower()
-    assert "scholarship" in body and "loan" in body and "special consideration" in body
+    assert "scholarship" in body and "loan" in body and "special concessions" in body
     assert not shown.phone_form and not shown.name_asked and shown.text.count("?") == 1
     assert 1 <= len(shown.chips) <= 3
     assert not re.search(r"congrat|guarantee|great|don.t worry|call you", body)

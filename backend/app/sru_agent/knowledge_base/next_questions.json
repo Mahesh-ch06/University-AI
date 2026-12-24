@@ -93,7 +93,7 @@
    ]
   },
   {
-   "when": "\\b(?:exams?|grad(?:es?|ing)|cgpa|credits?)\\b",
+   "when": "\\b(?:(?<!entrance\\s)(?<!admission\\s)exams?|grad(?:es?|ing)|cgpa|credits?)\\b",
    "ask": [
     "attendance"
    ]

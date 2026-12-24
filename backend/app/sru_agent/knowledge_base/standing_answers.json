@@ -1,0 +1,117 @@
+{
+ "about": "The university's own standing answers (owner, 24 December 2026), word for word where the owner wrote them: admissions status, online reviews, the bus, and what to say when a detail is missing. standing.py chooses the line; the facts behind it are in verified_facts.json. No bus time, no bus fee and no closing date belongs here.",
+ "languages": [
+  "en",
+  "te-Latn",
+  "te",
+  "hi-Latn",
+  "hi"
+ ],
+ "lines": {
+  "yes": {
+   "en": "Yes!",
+   "te-Latn": "Avunu!",
+   "te": "అవును!",
+   "hi-Latn": "Haan!",
+   "hi": "हाँ!"
+  },
+  "admissions_open": {
+   "en": "Admissions are currently open at SR University for the **{year}** academic year. You can start your application today.",
+   "te-Latn": "SR University lo **{year}** academic year ki admissions ippudu open lo unnayi. Mee application ni ee roje start cheyyochu.",
+   "te": "SR University లో **{year}** విద్యా సంవత్సరానికి అడ్మిషన్లు ఇప్పుడు ఓపెన్‌లో ఉన్నాయి. మీ అప్లికేషన్‌ను ఈరోజే మొదలుపెట్టవచ్చు.",
+   "hi-Latn": "SR University mein **{year}** academic year ke admissions abhi khule hain. Aap aaj hi apna application shuru kar sakte hain.",
+   "hi": "SR University में **{year}** शैक्षणिक वर्ष के एडमिशन अभी खुले हैं। आप आज ही अपना आवेदन शुरू कर सकते हैं।"
+  },
+  "admissions_open_course": {
+   "en": "Admissions are currently open at SR University for the **{year}** academic year. You can start your application for **{course}** today.",
+   "te-Latn": "SR University lo **{year}** academic year ki admissions ippudu open lo unnayi. **{course}** ki ee roje apply cheyyochu.",
+   "te": "SR University లో **{year}** విద్యా సంవత్సరానికి అడ్మిషన్లు ఇప్పుడు ఓపెన్‌లో ఉన్నాయి. **{course}** కి ఈరోజే అప్లై చేయవచ్చు.",
+   "hi-Latn": "SR University mein **{year}** academic year ke admissions abhi khule hain. Aap **{course}** ke liye aaj hi apply kar sakte hain.",
+   "hi": "SR University में **{year}** शैक्षणिक वर्ष के एडमिशन अभी खुले हैं। आप **{course}** के लिए आज ही आवेदन कर सकते हैं।"
+  },
+  "admissions_closing": {
+   "en": "Admissions are currently open. However, I don’t have a confirmed application closing date yet. You can still start your application now.",
+   "te-Latn": "Admissions ippudu open lo unnayi. Kaani application last date inka naa daggara confirm ga ledu. Meeru ippude application start cheyyochu.",
+   "te": "అడ్మిషన్లు ఇప్పుడు ఓపెన్‌లో ఉన్నాయి. కానీ అప్లికేషన్ చివరి తేదీ ఇంకా నా దగ్గర కన్ఫర్మ్‌గా లేదు. మీరు ఇప్పుడే అప్లికేషన్ మొదలుపెట్టవచ్చు.",
+   "hi-Latn": "Admissions abhi khule hain. Lekin application ki last date abhi mere paas confirm nahi hai. Aap abhi apna application shuru kar sakte hain.",
+   "hi": "एडमिशन अभी खुले हैं। लेकिन आवेदन की अंतिम तिथि अभी मेरे पास कन्फर्म नहीं है। आप अभी अपना आवेदन शुरू कर सकते हैं।"
+  },
+  "ask_course": {
+   "en": "Which course are you interested in? I can help you with eligibility, scholarships and fees.",
+   "te-Latn": "Meeku ye course meeda interest undi? Eligibility, scholarships, fees vishayamlo nenu help chestanu.",
+   "te": "మీకు ఏ కోర్సుపై ఆసక్తి ఉంది? అర్హత, స్కాలర్‌షిప్‌లు, ఫీజుల విషయంలో నేను సహాయం చేస్తాను.",
+   "hi-Latn": "Aapko kis course mein interest hai? Eligibility, scholarships aur fees mein main aapki madad kar sakta hoon.",
+   "hi": "आपको किस कोर्स में रुचि है? पात्रता, स्कॉलरशिप और फीस में मैं आपकी मदद कर सकता हूँ।"
+  },
+  "ask_eligibility": {
+   "en": "Would you like to check your eligibility for it?",
+   "te-Latn": "Daaniki mee eligibility check cheddama?",
+   "te": "దానికి మీ అర్హతను చూద్దామా?",
+   "hi-Latn": "Kya aap iske liye apni eligibility check karna chahenge?",
+   "hi": "क्या आप इसके लिए अपनी पात्रता देखना चाहेंगे?"
+  },
+  "concerned": {
+   "en": "I understand your concern.",
+   "te-Latn": "Mee concern naaku ardhamaindi.",
+   "te": "మీ ఆందోళన నాకు అర్థమైంది.",
+   "hi-Latn": "Main aapki chinta samajhta hoon.",
+   "hi": "मैं आपकी चिंता समझता हूँ।"
+  },
+  "reviews": {
+   "en": "Reviews can reflect different individual experiences. I haven’t reviewed those specific comments, but I can help you understand the university better.",
+   "te-Latn": "Reviews okkokkari anubhavam batti vere vere ga undochu. Aa comments ni nenu chudaledu, kaani university gurinchi baaga telusukodaniki help chestanu.",
+   "te": "రివ్యూలు ఒక్కొక్కరి అనుభవాన్ని బట్టి వేరుగా ఉండవచ్చు. ఆ కామెంట్లను నేను చూడలేదు, కానీ యూనివర్సిటీ గురించి బాగా తెలుసుకోవడానికి సహాయం చేస్తాను.",
+   "hi-Latn": "Reviews alag-alag logon ke apne anubhav ho sakte hain. Maine woh comments nahi dekhe hain, lekin university ko behtar samajhne mein aapki madad kar sakta hoon.",
+   "hi": "रिव्यू अलग-अलग लोगों के अपने अनुभव हो सकते हैं। मैंने वे कमेंट नहीं देखे हैं, लेकिन यूनिवर्सिटी को बेहतर समझने में आपकी मदद कर सकता हूँ।"
+  },
+  "ask_concern": {
+   "en": "Are you concerned about placements, academics, hostel facilities or campus life?",
+   "te-Latn": "Meeku placements, academics, hostel facilities, campus life lo deni gurinchi concern undi?",
+   "te": "ప్లేస్‌మెంట్లు, చదువు, హాస్టల్ సౌకర్యాలు, క్యాంపస్ లైఫ్‌లో దేని గురించి మీకు ఆందోళన ఉంది?",
+   "hi-Latn": "Aapki chinta placements, padhai, hostel facilities ya campus life ke baare mein hai?",
+   "hi": "आपकी चिंता प्लेसमेंट, पढ़ाई, हॉस्टल की सुविधाओं या कैंपस लाइफ के बारे में है?"
+  },
+  "bus": {
+   "en": "SR University provides bus transportation facilities for students across several locations. Bus schedules and transportation charges can be confirmed with the transport department at the time of joining.",
+   "te-Latn": "SR University chala places nunchi students ki bus facility istundi. Bus schedule, transport charges ni join ayyetappudu transport department confirm chestundi.",
+   "te": "SR University చాలా ప్రాంతాల నుంచి విద్యార్థులకు బస్సు సౌకర్యం అందిస్తోంది. బస్సు షెడ్యూల్, ఛార్జీలను జాయిన్ అయ్యేటప్పుడు ట్రాన్స్‌పోర్ట్ డిపార్ట్‌మెంట్ కన్ఫర్మ్ చేస్తుంది.",
+   "hi-Latn": "SR University kai jagahon se students ke liye bus facility deti hai. Bus ka schedule aur transport charges joining ke samay transport department confirm karta hai.",
+   "hi": "SR University कई जगहों से छात्रों के लिए बस सुविधा देती है। बस का शेड्यूल और शुल्क जॉइनिंग के समय ट्रांसपोर्ट विभाग कन्फर्म करता है।"
+  },
+  "ask_town": {
+   "en": "Which location would you be travelling from?",
+   "te-Latn": "Meeru ye place nunchi vastaru?",
+   "te": "మీరు ఏ ప్రాంతం నుంచి వస్తారు?",
+   "hi-Latn": "Aap kis jagah se aayenge?",
+   "hi": "आप किस जगह से आएँगे?"
+  },
+  "bus_town": {
+   "en": "The transport department confirms the bus schedule and charges for **{town}** at the time of joining. You can also write to them at **{email}**.",
+   "te-Latn": "**{town}** bus schedule, charges ni join ayyetappudu transport department confirm chestundi. Vaallaki **{email}** ki kuda raayochu.",
+   "te": "**{town}** బస్సు షెడ్యూల్, ఛార్జీలను జాయిన్ అయ్యేటప్పుడు ట్రాన్స్‌పోర్ట్ డిపార్ట్‌మెంట్ కన్ఫర్మ్ చేస్తుంది. వారికి **{email}** కు కూడా రాయవచ్చు.",
+   "hi-Latn": "**{town}** ki bus ka schedule aur charges joining ke samay transport department confirm karta hai. Aap unhe **{email}** par bhi likh sakte hain.",
+   "hi": "**{town}** की बस का शेड्यूल और शुल्क जॉइनिंग के समय ट्रांसपोर्ट विभाग कन्फर्म करता है। आप उन्हें **{email}** पर भी लिख सकते हैं।"
+  },
+  "bus_schedule": {
+   "en": "The transport department confirms the bus schedule at the time of joining.",
+   "te-Latn": "Bus schedule ni join ayyetappudu transport department confirm chestundi.",
+   "te": "బస్సు షెడ్యూల్‌ను జాయిన్ అయ్యేటప్పుడు ట్రాన్స్‌పోర్ట్ డిపార్ట్‌మెంట్ కన్ఫర్మ్ చేస్తుంది.",
+   "hi-Latn": "Bus ka schedule joining ke samay transport department confirm karta hai.",
+   "hi": "बस का शेड्यूल जॉइनिंग के समय ट्रांसपोर्ट विभाग कन्फर्म करता है।"
+  },
+  "missing": {
+   "en": "I don’t have a confirmed answer to “{asked}” yet. {office} can confirm it for you.",
+   "te-Latn": "“{asked}” ki confirm ayina javabu inka naa daggara ledu. {office} meeku confirm chestaru.",
+   "te": "“{asked}” కి కన్ఫర్మ్ అయిన జవాబు ఇంకా నా దగ్గర లేదు. {office} మీకు కన్ఫర్మ్ చేస్తారు.",
+   "hi-Latn": "“{asked}” ka confirmed jawab abhi mere paas nahi hai. {office} aapko confirm kar denge.",
+   "hi": "“{asked}” का कन्फर्म जवाब अभी मेरे पास नहीं है। {office} आपको कन्फर्म कर देंगे।"
+  },
+  "missing_part": {
+   "en": "I don’t have a confirmed answer to one part of your question yet. {office} can confirm it for you.",
+   "te-Latn": "Mee prasna lo oka bhaganiki confirm ayina javabu inka naa daggara ledu. {office} meeku confirm chestaru.",
+   "te": "మీ ప్రశ్నలో ఒక భాగానికి కన్ఫర్మ్ అయిన జవాబు ఇంకా నా దగ్గర లేదు. {office} మీకు కన్ఫర్మ్ చేస్తారు.",
+   "hi-Latn": "Aapke sawal ke ek hisse ka confirmed jawab abhi mere paas nahi hai. {office} aapko confirm kar denge.",
+   "hi": "आपके सवाल के एक हिस्से का कन्फर्म जवाब अभी मेरे पास नहीं है। {office} आपको कन्फर्म कर देंगे।"
+  }
+ }
+}

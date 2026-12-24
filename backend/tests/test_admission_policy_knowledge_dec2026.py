@@ -99,7 +99,7 @@ def test_a_bus_question_is_transport_not_a_tuition_card():
     got = quick_facts.answer("bus fee for my route")
     assert got is not None and not got.cards
     assert fees.transport_fee_notice() in got.text and "₹" not in got.text
-    assert "transport@sru.edu.in" in got.text and "based on your route" in got.text
+    assert "transport@sru.edu.in" in got.text and "at the time of joining" in got.text
     assert "varies by distance" not in got.text
 
 

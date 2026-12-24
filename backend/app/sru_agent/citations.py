@@ -36,6 +36,12 @@ UNSTATED_RULE = ("When a rule, date, refund, document, exam, duty or service is 
                  "University hasn’t confirmed it and who can. Never describe what colleges usually do as SRU's practice. "
                  "The months of a semester are not the dates admissions open or close. You have read no online reviews: never "
                  "guess why one is good or bad; say so, and give a verified fact about what worries the student. "
+                 "Never say another university is weaker or has less of something unless a passage says it. "
+                 "Take a bad experience or review seriously: say you understand the concern, never dismiss it. "
+                 "To a student worried about money, name the merit scholarships, special category concessions and education loans "
+                 "through banks (subject to approval), without amounts. "
+                 "Never give a bus time or bus fee, not even an estimate: the transport department confirms the schedule and "
+                 "charges at the time of joining. Never copy a passage heading or its id into the answer. "
                  "Totals of the SR group (185 institutions, 5 lakh alumni) are the group's, not the university's.")
 # Legacy transcript marker only. Never append this to a new answer.
 INSUFFICIENT_NOTE = ("I couldn't verify this in SR University's official sources, so please confirm it with the "
@@ -95,8 +101,25 @@ _WORDED_TAG = re.compile(
 _NUMBERED_TAG = re.compile(r"(?<=[\w)%*.!?])[ \t]?\[\d{1,2}(?:\s*,\s*\d{1,2})*\](?!\()(?=[\s.,;:!?*]|$)")
 
 
+# 24 Dec 2026: the model copies the whole heading of a passage, "[10. Sports & Recreation Facilities | id: P1ab7]", or only
+# its title, "[10. Sports & Recreation Facilities]". Any bracket that names an id is a reference; so is a numbered title.
+_PASSAGE_HEADER = re.compile(rf"\[[^\[\]\n]{{1,300}}?[|,;][ \t]*(?:(?:source|id)[ \t]*:[ \t]*)?({_ID})[ \t]*\](?!\()", re.I)
+_OTHER_BRACKETS = re.compile(rf"[(\[【]\s*(?:(?:source|passage|id)\s*:?\s*)+({_ID})\s*[)\]】]|【\s*({_ID})\s*】", re.I)
+_TITLE_TAG = re.compile(r"[ \t]?\[(?:\d{1,2}(?:\.\d{1,2})*\.?[ \t]+[A-Z][^\[\]\n|]{2,120}|[^\[\]\n|]{2,160}\|[ \t]*(?:source|id)[ \t]*:[^\[\]\n]{0,200})\](?!\()")
+
+
+def _short_tags(text: str) -> str:
+    """Every way of writing a reference as its id alone: "[P1ab7]"."""
+    text = _FACT_HEADER.sub(r"[\1]", text or "")
+    return _OTHER_BRACKETS.sub(lambda m: f"[{m[1] or m[2]}]", _PASSAGE_HEADER.sub(r"[\1]", text))
+
+
 def strip_markers(text: str) -> str:
-    return _NUMBERED_TAG.sub("", _WORDED_TAG.sub("", _ANY_MARKER.sub("", _FACT_HEADER.sub(r"[\1]", text or ""))))
+    return _NUMBERED_TAG.sub("", _WORDED_TAG.sub("", _TITLE_TAG.sub("", _ANY_MARKER.sub("", _short_tags(text)))))
+
+
+# "[10. Sports & Recr", "[Transport | source: 01_cam": a copied heading that is still being written.
+_HEADER_TAIL = re.compile(r"(?:\d[^\[\]\n]{0,400}|[^\[\]\n|]{1,160}\|[^\[\]\n]{0,300})?")
 
 
 def safe_stream_cut(text: str, limit: int) -> int:
@@ -104,7 +127,7 @@ def safe_stream_cut(text: str, limit: int) -> int:
     head = text[:limit]
     # Only the last "[" can open a tail that runs to the end ("[" is not an id character), so check just that one.
     start = head.rfind("[", max(0, limit - 512))
-    if start >= 0 and (_FACT_TAIL.fullmatch(head, start + 1) or
+    if start >= 0 and (_FACT_TAIL.fullmatch(head, start + 1) or _HEADER_TAIL.fullmatch(head, start + 1) or
                        (limit - start <= 160 and _OPEN_BRACKET_TAIL.fullmatch(head, start + 1))):
         return start
     return limit
@@ -121,7 +144,7 @@ def claims(text: str) -> list[tuple[str, list[str]]]:
     """(sentence without markers, the passage ids it names) for each sentence; a marker placed right after the
     sentence's full stop ("... evenings. [Pa3f1]") belongs to that sentence."""
     out: list[tuple[str, list[str]]] = []
-    for raw in _SENTENCE_END.split(_LIST_MARK.sub("", _FACT_HEADER.sub(r"[\1]", text or ""))):
+    for raw in _SENTENCE_END.split(_LIST_MARK.sub("", _short_tags(text))):
         raw = raw.strip()
         if not raw:
             continue
@@ -146,7 +169,7 @@ def without(text: str, wrong: set[str], supported: set[str] = frozenset()) -> st
     leans on a removed one ("This is the highest in ...") goes with it unless it is supported on its own."""
     from .fee_access import renumbered, without_orphans
     out = []
-    for line in _FACT_HEADER.sub(r"[\1]", text or "").split("\n"):
+    for line in _short_tags(text).split("\n"):
         mark = _LIST_MARK.match(line)[0]
         kept, cut, last = [], False, False
         for piece in _WITHIN_LINE.split(line[len(mark):]):

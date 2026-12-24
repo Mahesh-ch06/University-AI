@@ -64,7 +64,7 @@
   - Campus Address: Ananthasagar, Hasanparthy (M), Warangal, Telangana 506371.
   - Distance: 14 km from Hanumakonda (main city), 16 km from Kazipet Railway Station (KZJ), 29 km from Warangal Railway Station.
   - Nearest Airport: Rajiv Gandhi International Airport (RGIA), Hyderabad (approx. 3 hours drive).
-  - Highway & Public Transit: Situated on the Warangal – Karimnagar Highway. Dedicated university bus stop served by TSRTC buses running every 20 minutes in both directions.
+  - Highway & Public Transit: Situated on the Warangal – Karimnagar Highway. Dedicated university bus stop served by TSRTC buses in both directions.
 * **Key Campus Locations & Portals**:
   - **Main Residential Campus**: Ananthasagar, Hasanparthy, Warangal, Telangana - 506371.
   - **Corporate Office**: 604, 6th Floor, Sonthalia Emerald, Raj Bhavan Road, Somajiguda, Hyderabad, Telangana - 500082.
@@ -84,9 +84,6 @@
 ## 2. Institutional Timings & Daily Schedule
 * **Academic Class Timings**:
   - For all UG and PG courses: **9:00 AM to 5:00 PM** (Monday to Friday).
-* **College Bus Timings (Day-Scholars)**:
-  - Arrival at Campus: **8:50 AM**.
-  - Departure from Campus: **5:00 PM**.
 * **Administrative & Student Support Office Hours**:
   - Functions till **5:30 PM** at the main office.
 * **Campus Facilities Timings**:
@@ -131,7 +128,7 @@
 
 ## 6. Transportation Services
 * **Routes**: Operates Monday through Friday covering all areas of the tri-cities (Kazipet, Hanamkonda, Warangal) and neighboring towns: Karimnagar, Husnabad, Jammikunta, and Huzurabad.
-* **Schedule**: Buses depart starting points at **7:30 AM** and depart the university campus at **5:40 PM**.
+* **Schedule and charges**: The transport department confirms the bus schedule and the charges at the time of joining.
 * **Policy**: Available on a chargeable annual basis. No refund for unused portions if opting out mid-year. Day-scholars must board and deboard only at designated points.
 * **Transport Complaints reach out them through (`transport@sru.edu.in`)**
   - Mr. T. Surendar : **9177302052**

@@ -190,7 +190,53 @@
    "en": "SRU’s merit scholarship is a percentage off the standard tuition fee. What counts is your {scores}: the score that gives you the most is used, and scholarships are not added together.\n\nWould you like me to check yours? I only need your marks or rank."
   },
   "cost_worry": {
-   "en": "It makes sense to settle the cost before you choose. These are the kinds of support you can check{course}:\n\n{options}\n\nWould you like to start with the scholarship? I only need your marks for that."
+   "en": "I understand that managing education expenses can be challenging. Let’s explore ways to make your education more affordable.\n\n{options}\n\n{next}",
+   "te-Latn": "Chaduvu kharchulu manage cheyyadam kashtame ani naaku telusu. Mee chaduvu kharchu tagginche margalu chuddam.\n\n{options}\n\n{next}",
+   "te": "చదువు ఖర్చులను భరించడం కష్టంగా ఉండవచ్చని నాకు అర్థమైంది. మీ చదువు ఖర్చును తగ్గించే మార్గాలు చూద్దాం.\n\n{options}\n\n{next}",
+   "hi-Latn": "Main samajhta hoon ki padhai ka kharch uthana mushkil ho sakta hai. Chaliye, padhai ka kharch kam karne ke tareeke dekhte hain.\n\n{options}\n\n{next}",
+   "hi": "मैं समझता हूँ कि पढ़ाई का खर्च उठाना मुश्किल हो सकता है। चलिए, पढ़ाई का खर्च कम करने के तरीके देखते हैं।\n\n{options}\n\n{next}"
+  },
+  "support_merit": {
+   "en": "**Scholarships** based on your academic performance.",
+   "te-Latn": "Mee marks batti **scholarships**.",
+   "te": "మీ మార్కుల ఆధారంగా **స్కాలర్‌షిప్‌లు**.",
+   "hi-Latn": "Aapke marks ke hisaab se **scholarships**.",
+   "hi": "आपके अंकों के आधार पर **स्कॉलरशिप**।"
+  },
+  "support_special": {
+   "en": "**Special concessions** based on your eligibility.",
+   "te-Latn": "Mee eligibility batti **special concessions**.",
+   "te": "మీ అర్హత ఆధారంగా **ప్రత్యేక రాయితీలు**.",
+   "hi-Latn": "Aapki eligibility ke hisaab se **special concessions**.",
+   "hi": "आपकी पात्रता के आधार पर **विशेष रियायतें**।"
+  },
+  "support_loan": {
+   "en": "**Education loans** through banks, subject to approval.",
+   "te-Latn": "Bank approval meeda **education loans**.",
+   "te": "బ్యాంకు ఆమోదంపై **విద్యా రుణాలు**.",
+   "hi-Latn": "Bank ki manzoori par **education loans**.",
+   "hi": "बैंक की मंज़ूरी पर **एजुकेशन लोन**।"
+  },
+  "support_ask_course": {
+   "en": "Which course are you planning to join? I’ll help you explore the financial assistance you may qualify for.",
+   "te-Latn": "Meeru ye course lo join avvalani anukuntunnaru? Meeku vachche financial help ni chuddam.",
+   "te": "మీరు ఏ కోర్సులో చేరాలనుకుంటున్నారు? మీకు వర్తించే ఆర్థిక సహాయాన్ని చూద్దాం.",
+   "hi-Latn": "Aap kaunsa course join karna chahte hain? Aapko mil sakne wali financial help dekhte hain.",
+   "hi": "आप कौन सा कोर्स जॉइन करना चाहते हैं? आपको मिल सकने वाली आर्थिक सहायता देखते हैं।"
+  },
+  "support_ask_marks": {
+   "en": "What marks or entrance rank do you have? I’ll help you explore the financial assistance you may qualify for in **{course}**.",
+   "te-Latn": "Mee marks leda entrance rank entha? **{course}** lo meeku vachche financial help ni chuddam.",
+   "te": "మీ మార్కులు లేదా ఎంట్రన్స్ ర్యాంక్ ఎంత? **{course}** లో మీకు వర్తించే ఆర్థిక సహాయాన్ని చూద్దాం.",
+   "hi-Latn": "Aapke marks ya entrance rank kitni hai? **{course}** mein aapko mil sakne wali financial help dekhte hain.",
+   "hi": "आपके अंक या एंट्रेंस रैंक कितनी है? **{course}** में आपको मिल सकने वाली आर्थिक सहायता देखते हैं।"
+  },
+  "support_ask_check": {
+   "en": "I already have your **{score}** for **{course}**. Shall I check the scholarship you may qualify for?",
+   "te-Latn": "**{course}** ki mee **{score}** naa daggara unnayi. Meeku vachche scholarship check cheyyana?",
+   "te": "**{course}** కోసం మీ **{score}** నా దగ్గర ఉన్నాయి. మీకు వర్తించే స్కాలర్‌షిప్‌ను చూడనా?",
+   "hi-Latn": "**{course}** ke liye aapke **{score}** mere paas hain. Kya main aapko mil sakne wali scholarship check karoon?",
+   "hi": "**{course}** के लिए आपके **{score}** मेरे पास हैं। क्या मैं आपको मिल सकने वाली स्कॉलरशिप देखूँ?"
   },
   "have_it": {
    "en": "You’re right, sorry. I have {details}.",
@@ -221,7 +267,10 @@
    "hi": "मैं यहीं हूँ, आराम से। SR University के बारे में क्या जानना चाहेंगे?"
   },
   "no_rush": {
-   "en": ["No rush. I’m here whenever you have a question.", "Okay, take your time. Ask me anything when you’re ready."],
+   "en": [
+    "No rush. I’m here whenever you have a question.",
+    "Okay, take your time. Ask me anything when you’re ready."
+   ],
    "te-Latn": "Tondara ledu. Prasna unnappudu adagandi, nenu ikkade untanu.",
    "te": "తొందర లేదు. ప్రశ్న ఉన్నప్పుడు అడగండి, నేను ఇక్కడే ఉంటాను.",
    "hi-Latn": "Koi jaldi nahi. Jab bhi sawal ho, poochhiye, main yahin hoon.",

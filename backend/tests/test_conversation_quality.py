@@ -151,7 +151,7 @@ def test_substantive_negative_or_partial_answer_survives(answer):
     ("Can a BiPC student join IEP?", ("prerequisites", "credit")),
     ("How many IEP students went to the USA?", ("cohort", "graduated")),
     ("Where is the robotics lab?", ("campus map", "entrance")),
-    ("Which shuttle route has a pickup near me?", ("pickup", "timetable")),
+    ("Which shuttle route has a pickup near me?", ("boarding point", "transport department")),
     ("How many students are in CSE?", ("intake", "enrolment")),
     ("Can I get a refund if I withdraw?", ("refundable", "timeline")),
 ])

@@ -121,7 +121,9 @@ def concern(query: str) -> Concern | None:
     if has(r"refund|withdrawal|cancell?ation"):
         return Concern("the refund that would apply", "the withdrawal date, refundable items and processing timeline in the written fee policy")
     if has(r"pickup|bus stop|route|shuttle"):
-        return Concern("the route for that stop", "the nearest pickup point, direction and current timetable with transport staff")
+        return Concern("the route for that stop", "the boarding point and schedule with the transport department (transport@sru.edu.in) at the time of joining")
+    if has(r"\bbus(?:es)?\b|transport") and has(r"when|time|timings?|schedule|start|leave|reach|return"):
+        return Concern("the bus schedule", "it with the transport department (transport@sru.edu.in) at the time of joining")
     if has(r"placement|recruiter|salary|package|median"):
         return Concern("that placement figure", "the graduating year, branch and number of eligible students behind the figure")
     if has(r"library") and has(r"access|hours|open|weekend|saturday|sunday|timing|eppudu"):
@@ -271,12 +273,21 @@ def conflict_reply(query: str, cite: dict, passages: str, *, repeated=False, eng
         gap = "Your board, final marks and programme decide the merit band. Tell me your marks and I’ll check it on the fee card."
     elif asked == {"pay"} and kept and (record := _placement_record()):
         gap = record                     # a wrong package is replaced by the ones SRU has published
+    elif "deadline" in asked and (closing := _application_deadline(query)):
+        gap = closing
     elif "deadline" in asked:
         gap = ("I can’t confirm the deadline. Check the dated notice for your programme and intake before "
                "planning around it.")
     else:
         gap = helpful_gap(query, passages or "", repeated=repeated)
     return "\n\n".join(filter(None, (kept, gap)))
+
+
+def _application_deadline(query: str) -> str | None:
+    """"When do admissions close?" in the university's own words; None for any other deadline."""
+    from . import standing
+    line = standing.closing_line() if standing.asks_admissions(query) == "closing" else None
+    return line[0] if line else None
 
 
 def helpful_gap(query: str, passages: str, *, repeated: bool = False) -> str:

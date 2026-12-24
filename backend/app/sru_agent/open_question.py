@@ -15,7 +15,7 @@ from __future__ import annotations
 import re
 from functools import lru_cache
 
-from . import comparisons, fees
+from . import comparisons, fees, wording
 
 KEY = "open_question"
 
@@ -88,7 +88,8 @@ def _flat(text: str) -> str:
 
 def _read(message: str) -> tuple[str, str] | None:
     text = " ".join((message or "").split())
-    if not text or len(text) > 80:
+    from . import followups
+    if not text or len(text) > 80 or followups._ASKS_WHAT_IT_IS.search(text):
         return None
     for native, name in _SCRIPT_NAMES:
         text = text.replace(native, f" {name} ")
@@ -104,7 +105,6 @@ def _read(message: str) -> tuple[str, str] | None:
     key = fees.find_program(left) or fees.find_program(text)
     if not key or key not in fees.load_data()["programs"]:
         return None
-    from . import followups
     return (key, fees.short_name(key)) if followups._only_names_a_programme(_AROUND.sub(" ", text)) else None
 
 
@@ -255,16 +255,47 @@ def about_money(message: str, state: dict, history: list, *, waiting: str | None
     return None
 
 
+_A_SCORE = re.compile(r"\W*(?:(?:i\s+(?:have|got|scored|secured)|my\s+(?:marks?|percentage|percent|rank|score)(?:\s+(?:is|are|was))?|it['’]?s|around|about)\s+)*"
+                      r"\d[\d,.]*(?:\s*(?:/|out\s+of)\s*\d+)?\s*(?:%|per\s?cent(?:age)?|marks?|cgpa|gpa|(?:(?:tg|ts|ap)\s+)?(?:eapcet|eamcet|jee(?:\s+main)?)?\s*rank)?"
+                      r"(?:\s+(?:in|for)\s+(?:inter(?:mediate)?|12th|class\s*12|degree|(?:(?:tg|ts|ap)\s+)?(?:eapcet|eamcet)|jee(?:\s+main)?))?\W*", re.I)
+
+
+def about_support(message: str, state: dict, history: list) -> str | None:
+    """"87%" after "What marks or entrance rank do you have? I’ll help you explore the financial assistance ..."."""
+    last = next((h.get("text") or "" for h in reversed(history or []) if h.get("role") in ("model", "assistant")), "").strip().rsplit("\n", 1)[-1]
+    course = state.get("active_program")
+    if course not in fees.load_data()["programs"] or not _A_SCORE.fullmatch(message or ""):
+        return None
+    asked = any(last.startswith(line.split("{course}")[0]) or line.split("{course}")[0] == "**" and last.endswith(line.split("{course}")[1])
+                for line in wording.book(wording.PHRASES)["lines"]["support_ask_marks"].values())
+    return f"I have {message.strip(' .!?')}. What scholarship will I get for {fees.short_name(course)}?" if asked else None
+
+
 _FROM_A_PLACE = re.compile(r"^\W*(?:from\s+(?P<a>[a-z][a-z ]{2,24}?)|(?P<b>[a-z][a-z ]{2,24}?)\s+(?:nundi|nunchi|nunci|se|side))\W*$", re.I)
 _COMES_TO = re.compile(r"^\W*(?:does|do|will|can)\s+(?:it|they|that|this|the\s+bus(?:es)?)\s+(?:also\s+)?(?:come|go|stop|reach|run|pass|cover)"
                        r"(?:\s+(?:to|at|near|from|through|via|by|till|until|up\s+to))?\s+(?:the\s+)?(?P<c>[a-z][a-z ]{2,30}?)"
                        r"(?:\s+(?:(?:railway|bus)\s+)?(?:station|stand|stop|junction))?(?:\s+(?:also|too))?\W*$", re.I)
 _BUS = re.compile(r"\b(?:bus(?:es)?|transport|shuttle)\b|బస్|बस", re.I)
+_ITS_TIME = re.compile(r"\W*(?:(?:and|so|ok|but)\s+)?(?:(?:what|which)\s+times?|when)\s+(?:does|do|will|is|are)\s+(?:it|they|that|this|the\s+bus(?:es)?)\b[^.?!]{0,40}"
+                       r"[?.! ]*|\W*(?:what\s+about\s+|and\s+)?(?:the\s+|its\s+)?(?:timings?|schedule|time)\W*", re.I)
+# The answer to "Which location would you be travelling from?": "Hanamkonda", "I'm from Karimnagar", "Warangal nunchi".
+_HOME_TOWN = re.compile(r"\W*(?:(?:i\s*['’]?\s*a?m|we\s+are|i\s+(?:live|stay)|i\s+(?:will|would)\s+(?:come|travel|be\s+travell?ing)|my\s+(?:place|town|location)\s+is|it['’]?s|"
+                        r"main|nenu|memu)\s+)?(?:(?:coming|travell?ing)\s+)?(?:from|in|at)?\s*(?P<town>[a-z][a-z ]{2,28}?)"
+                        r"(?:\s+(?:nundi|nunchi|nunci|se|side|lo|town|city|village))?(?:\s+(?:sir|madam|andi|please))?\W*", re.I)
+_NO_TOWN = re.compile(r"\b(?:yes|no|not|don['’]?t|okay?|thanks?|hostel|later|skip|fees?|what|when|how|why|which|where|who|is|are|can|do|does|tell|"
+                      r"about|courses?|placements?|admissions?|b\.?tech|mba|cse|ece)\b", re.I)
 
 
 def about_the_bus(message: str, history: list) -> str | None:
     """"From Hanamkonda?" or "Does it come to Kazipet station?" while the bus is the subject asks for that bus, not for
     the distance. "What time does it start?" in between changes nothing."""
+    from . import standing
+    last = next((h.get("text") or "" for h in reversed(history or []) if h.get("role") in ("model", "assistant")), "")
+    if standing.asked_for_town(last) and (town := _HOME_TOWN.fullmatch(" ".join((message or "").split()))) and not _NO_TOWN.search(message):
+        return f"Is there a bus from {(standing.town_in(message) or town['town']).strip().title()}?"
+    if _ITS_TIME.fullmatch(message or "") and any(_BUS.search(h.get("text") or "") for h in [
+            h for h in history or [] if h.get("role") == "user"][-2:]):
+        return "What are the bus timings?"
     place = _FROM_A_PLACE.match(message or "") or _COMES_TO.match(message or "")
     said = [h.get("text") or "" for h in history or [] if h.get("role") == "user"][-3:]
     while said and not _BUS.search(said[-1]) and re.search(r"\b(?:it|that|they)\b", said[-1], re.I):

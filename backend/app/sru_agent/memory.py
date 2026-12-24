@@ -896,7 +896,7 @@ def relevant_profile_hash(profile: dict | None) -> str:
 
 
 # Bump when cached answers would be wrong for the current code (e.g. an answer now comes with a new card).
-ANSWER_CACHE_VERSION = "4.21.0"  # 4.21.0: fee card of 12 Dec 2026 and loan answers without figures (docs/93, 94)
+ANSWER_CACHE_VERSION = "4.22.0"  # 4.22.0: no bus times, admissions open, no passage headings (docs/116)
 
 
 def faq_cache_key(

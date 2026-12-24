@@ -307,17 +307,70 @@ def _drop_loan_figures(text: str, keep: set[int]) -> tuple[str, list[str]]:
 
 _MONTH = re.compile(r"\b(january|february|march|april|may|june|july|august|september|october|november|december)\b", re.I)
 _INTAKE = re.compile(r"\b(?:admissions?|applications?|registrations?)\b[^.!?\n]{0,70}\b(?:open|start|begin|commence|close|end)(?:s|ing|ed)?\b|"
-                     r"\b(?:open|start|begin|commence|close|end)(?:s|ing)?\b[^.!?\n]{0,30}\b(?:admissions?|applications?|registrations?)\b", re.I)
+                     r"\b(?:open|start|begin|commence|close|end)(?:s|ing)?\b[^.!?\n]{0,30}\b(?:admissions?|applications?|registrations?)\b|"
+                     r"\b(?:last\s+da(?:te|y)|deadline|closing\s+date)\b[^.!?\n]{0,25}\b(?:admissions?|applications?|apply(?:ing)?)\b|"
+                     r"\b(?:admissions?|applications?)\s+(?:last\s+date|deadline|closing\s+date)\b", re.I)
+# "hasn't confirmed when admissions open", not "hasn't confirmed whether NRI applications close earlier"
+_ABOUT_INTAKE = re.compile(r"\b(?:when|whether|if|that|the\s+dates?)\b[^.!?\n]{0,25}\b(?:the\s+)?(?:admissions?|applications?|registrations?)\b", re.I)
 _REVIEWS_GUESS = re.compile(r"\breviews?\b[^.!?\n]{0,80}\b(?:reflects?|stems?|comes?\s+from|arises?|results?\s+from|due\s+to|because|"
                             r"based\s+on|influenced\s+by|vary|varies)\b", re.I)
-INTAKE_GAP = "SR University hasn’t confirmed when admissions open."
-REVIEWS_GAP = "I haven’t read those reviews, so I can’t say what is behind them."
+INTAKE_GAP = "SR University hasn’t confirmed when admissions open."      # only once the university stops saying they are open
+_UNSURE = re.compile(r"\b(?:hasn['’]?t|has\s+not|haven['’]?t|not\s+yet|isn['’]?t|can['’]?t|cannot|don['’]?t)\b[^.!?\n]{0,60}"
+                     r"\b(?:confirm\w*|announc\w*|publish\w*|open\w*|know)\b", re.I)
+_ENDS = re.compile(r"\b(?:clos(?:e|es|ing)|ends?|last\s+da(?:te|y)|deadline)\b", re.I)
+_OPINION = re.compile(r"\breviews?\b[^.!?\n]{0,30}\breflects?\s+(?:different\s+|personal\s+|people['’]s\s+)*individual\s+(?:personal\s+)?experiences?[.!]?\s*$", re.I)
+
+
+def _intake_line(sentence: str) -> str:
+    """The university's own words: admissions are open, and no closing date is announced yet."""
+    from . import standing
+    if not standing.admissions_year():
+        return INTAKE_GAP
+    if _ENDS.search(sentence) and (line := standing.closing_line()):
+        return line[0]
+    return standing._say("admissions_open", year=standing.admissions_year())[0]
+
+
+def _reviews_line() -> str:
+    from . import standing
+    return standing._say("reviews")[0]
+
+
+_BUS_WORD = re.compile(r"\b(?:bus(?:es)?|shuttles?|transport(?:ation)?)\b|బస్సు?|बस(?:ें|ों)?(?!\w)", re.I)
+_CLOCK = re.compile(r"(?<![\d:])\d{1,2}[:.]\d{2}(?!\d)(?:\s*(?:[ap]\.?\s?m\b\.?|गंटల|बजे))?|\b\d{1,2}\s*(?:[ap]\.?\s?m\b\.?|o['’]?clock\b|gantalaki|baje)|"
+                    r"\d{1,2}\s*(?:గంటల|बजे)", re.I)
+_RIDE = re.compile(r"\b(?:leaves?|leaving|depart\w*|return\w*|arriv\w*|reach\w*|pick\w*|drop\w*|starting\s+points?|evening|morning|trip|board\w*|route)\b|"
+                   r"బయలుదేర|తిరుగు|చేరు|निकल|लौट|वापस|पहुंच|पहुँच", re.I)
+_OTHER_HOURS = re.compile(r"\b(?:class(?:es)?|librar\w*|reading\s+hall|mess|breakfast|lunch|dinner|canteen|kiosk|cafeteria|hostel|curfew|gym|office|counter|visit\w*)\b", re.I)
+
+
+def _without_bus_times(text: str, said: str = "") -> tuple[str, list[str]]:
+    """No reply gives a departure, arrival or return time of the university bus (owner, 24 Dec 2026): the transport
+    department confirms the schedule when a student joins. Older chats and the model's memory still hold some."""
+    if not _CLOCK.search(text) or not (_BUS_WORD.search(text) or _BUS_WORD.search(said)):
+        return text, []
+    from . import standing
+    problems, lines, on_bus = [], [], bool(_BUS_WORD.search(said))
+    note = standing._say("bus_schedule")[0]
+    for line in text.split("\n"):
+        kept = []
+        for sentence in _sentences(line) if line.strip() else [line]:
+            mentions = bool(_BUS_WORD.search(sentence))
+            on_bus = on_bus or mentions
+            if _CLOCK.search(sentence) and (mentions or on_bus and _RIDE.search(sentence)) and (mentions or not _OTHER_HOURS.search(sentence)):
+                problems.append("a bus time")
+                if not any(note in done for done in (*lines, *kept) if done):
+                    kept.append(re.match(r"\s*(?:>\s*)?(?:(?:[-*•]|\d{1,2}[.)])\s+)?", sentence)[0] + note)
+            else:
+                kept.append(sentence)
+        lines.append(" ".join(s.strip() if i else s for i, s in enumerate(kept)) if kept else None)
+    return ("\n".join(ln for ln in lines if ln is not None), problems) if problems else (text, [])
 
 
 def _replace_guesses(text: str, sources: list | None) -> tuple[str, list[str]]:
     """Two things the model makes up although it is told not to (24 Dec 2026): the month admissions open, taken from
     the months of a semester, and why online reviews are good or bad. The month stays when a source gives it."""
-    if not (_INTAKE.search(text) and _MONTH.search(text) or _REVIEWS_GUESS.search(text)):
+    if not (_INTAKE.search(text) and (_MONTH.search(text) or _UNSURE.search(text)) or _REVIEWS_GUESS.search(text)):
         return text, []
     known = {m.casefold() for src in sources or []
              for s in re.split(r"(?<=[.!?])\s+|\\n|\n", src if isinstance(src, str) else json.dumps(src, ensure_ascii=False, default=str))
@@ -328,10 +381,13 @@ def _replace_guesses(text: str, sources: list | None) -> tuple[str, list[str]]:
         for sentence in _sentences(line) if line.strip() else [line]:
             gap = None
             if _INTAKE.search(sentence) and (made_up := {m.casefold() for m in _MONTH.findall(sentence)} - known):
-                gap = INTAKE_GAP
+                gap = _intake_line(sentence)
                 problems.append("admission month in no source: " + ", ".join(sorted(made_up)))
-            elif _REVIEWS_GUESS.search(sentence):
-                gap = REVIEWS_GAP
+            elif _INTAKE.search(sentence) and _UNSURE.search(sentence) and _intake_line(sentence) != INTAKE_GAP and _ABOUT_INTAKE.search(sentence):
+                gap = _intake_line(sentence)
+                problems.append("admissions are open")
+            elif _REVIEWS_GUESS.search(sentence) and not _OPINION.search(sentence):
+                gap = _reviews_line()
                 problems.append("a guess about online reviews")
             if gap is None:
                 kept.append(sentence)
@@ -339,6 +395,35 @@ def _replace_guesses(text: str, sources: list | None) -> tuple[str, list[str]]:
                 kept.append(re.match(r"\s*(?:>\s*)?(?:(?:[-*•]|\d{1,2}[.)])\s+)?", sentence)[0] + gap)
         lines.append(" ".join(s.strip() if i else s for i, s in enumerate(kept)) if kept else None)
     return "\n".join(ln for ln in lines if ln is not None), problems
+
+
+_TUITION = re.compile(r"\b(?P<what>(?:(?:full|whole|entire|complete|total)[- ]?(?:course)?\s+)*)tuition(?:\s+(?:fees?|total|cost|amount))?\b", re.I)
+_OTHER_CHARGES = re.compile(r"\b(?:charges|includ\w*|cover\w*|enrol\w*|exam\w*|excluding|plus|along\s+with)\b", re.I)
+
+
+def _total_is_not_tuition(text: str, fee: dict) -> tuple[str, list[str]]:
+    """"The full-course tuition is ₹14,99,000": that total also holds enrolment, examination and other charges, so a
+    sentence whose only amount is such a total calls it a total (24 Dec 2026)."""
+    totals = {_numbers(fee.get(key)).pop() for key in ("full_course_total", "first_year_total_payable", "sem1_total_payable",
+                                                       "sem2_total_payable") if _numbers(fee.get(key))}
+    totals -= _numbers([fee.get(k) for k in ("tuition_first_year", "tuition_first_year_after_scholarship",
+                                             "per_semester_after_scholarship")] + list(fee.get("year_by_year") or []))
+    totals |= _numbers(fee.get("full_course_total"))
+    lines, changed = [], []
+    for line in text.split("\n"):
+        out = []
+        for sentence in _sentences(line) if line.strip() else [line]:
+            amounts = _amounts(sentence)
+            if len(amounts) == 1 and amounts <= totals and _TUITION.search(sentence) and not _OTHER_CHARGES.search(sentence):
+                course = "full-course " if re.search(r"course|whole|entire", _TUITION.search(sentence)["what"], re.I) else ""
+                label = f"{course}total"
+                sentence = _TUITION.sub(lambda m, label=label: label.capitalize() if m[0][0].isupper() else label, sentence, count=1)
+                if re.search(r"\bthe\b", sentence, re.I):
+                    sentence = sentence.rstrip() + " That covers tuition and the university’s other charges."
+                changed.append("a total was called tuition")
+            out.append(sentence)
+        lines.append(" ".join(s.strip() if i else s.rstrip() for i, s in enumerate(out)))
+    return ("\n".join(lines), changed) if changed else (text, [])
 
 
 def check(text: str, *, fee_result: dict | None = None, sources: list | None = None,
@@ -355,6 +440,8 @@ def check(text: str, *, fee_result: dict | None = None, sources: list | None = N
         problems.append("internal tool name removed")
     out, guesses = _replace_guesses(out, sources)
     problems += guesses
+    out, times = _without_bus_times(out, said)
+    problems += times
     if fee_result and fee_result.get("status") == "ok":
         right = int(fee_result.get("scholarship_percent") or 0)
 
@@ -416,6 +503,8 @@ def check(text: str, *, fee_result: dict | None = None, sources: list | None = N
             return exact or _fee_gap(text), problems
         if dropped and exact and not (_amounts(out) & engine):
             out = f"{exact}\n\n{out}"           # the wrong figure is gone; the right one answers the question
+        out, misnamed = _total_is_not_tuition(out, fee_result)
+        problems += misnamed
         turn_verified |= engine
     verified = set(_fee_data_amounts()) | turn_verified
     unknown = sorted(a for a in _amounts(out) if a not in verified)

@@ -192,7 +192,7 @@ def fee_topic(question: str, state: dict | None = None, *, article: bool = False
         words = f"{course}scholarship and fee breakdown"
     elif re.search(r"\b(?:hostel|mess|rooms?)\b", text, re.I):
         words = "hostel fee"
-    elif re.search(r"\b(?:transport\w*|bus)\b", text, re.I):
+    elif re.search(r"\b(?:transport\w*|bus)\b", text, re.I) and not fees.find_program(text):
         words = "transport fee"
     elif re.search(r"\b(?:concessions?|considerations?)\b", text, re.I):
         words = "concession details"
@@ -300,6 +300,24 @@ def contact_gate_text(profile: dict | None, bad_digits: int = 0, pending: bool =
 
 def asks_contact(text: str) -> bool:
     return bool(_ASKS_CONTACT.search(text or ""))
+
+
+_POINTS_AT_FORM = re.compile(
+    r"\bform\s+(?:just\s+|right\s+)?below\b|"
+    r"\b(?:fill(?:\s+(?:in|out|up))?|complete|submit|use)\b(?![^.?!\n]*\b(?:application|online|portal|official)\b)[^.?!\n]{0,30}\bform\b"
+    r"[^.?!\n]{0,60}\b(?:mobile|phone|number|details)\b", re.I)
+
+
+def without_absent_form(text: str, cards: list | None) -> str:
+    """The reply without "fill in the form below" when no form is under it. A reply that says only that stays."""
+    if not _POINTS_AT_FORM.search(text or ""):
+        return text
+    kinds = {c.get("type") or "" for c in cards or [] if isinstance(c, dict)}
+    if kinds & _ACADEMIC_CARDS or any(re.search(r"form|input|counsellor|visit|callback", kind) for kind in kinds):
+        return text
+    from . import citations, fee_access
+    kept = fee_access.renumbered(citations.without(text, {s for s, _ in citations.claims(text) if _POINTS_AT_FORM.search(s)}))
+    return kept if fee_access.says_something(kept) else text
 
 
 _USER_CONTACT_NEGATION = re.compile(

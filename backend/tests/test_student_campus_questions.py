@@ -1,4 +1,6 @@
 """Information-only questions must never create a visit or offer an unwanted call."""
+import re
+
 import pytest
 
 from app.sru_agent import config, focused_answers
@@ -9,20 +11,21 @@ from tests.test_applicant_context import chat  # noqa: F401
     "What time do the college buses leave the campus in the evening?",
     "When does the bus depart from campus after classes?",
 ])
-async def test_evening_departure_discloses_the_conflict_without_picking_a_time(chat, question):
+async def test_a_bus_time_is_never_given(chat, question):
     done = await chat(question, phone=False)
     answer = done["answer"]
-    assert "5:00 PM" in answer and "5:40 PM" in answer
-    assert "confirm" in answer and "transport@sru.edu.in" in answer
+    assert not re.search(r"\d[:.]\d\d", answer) and "at the time of joining" in answer
+    assert answer.endswith("Which location would you be travelling from?")
     assert done["sources"][0]["document_id"] == "fact.campus.transport"
     assert not done["cards"] and chat.model.calls == 0
 
 
 def test_missing_transport_source_never_promises_a_departure(monkeypatch):
-    monkeypatch.setattr(focused_answers.fact_service, "get_fact", lambda key: None)
-    result = focused_answers.read("When do buses leave campus?", [], source="typed")
-    assert "can’t confirm" in result.text and "PM" not in result.text
-    assert focused_answers.read("When do city buses leave the station?", [], source="typed") is None
+    from app.sru_agent import standing
+    assert standing.read("When do buses leave campus?", {}, [], source="typed")
+    assert standing.read("When do city buses leave the station?", {}, [], source="typed") is None
+    monkeypatch.setattr(standing.fact_service, "get_fact", lambda key: None)
+    assert standing.read("When do buses leave campus?", {}, [], source="typed") is None
 
 
 @pytest.mark.parametrize(("question", "phrase"), [
