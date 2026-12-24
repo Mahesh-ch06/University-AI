@@ -19,6 +19,9 @@ services:
         value: "22"
       - key: VITE_API_BASE_URL
         value: https://university-ai-luwe.onrender.com
+      # The commit srubuddy.in/testing=1 shows (docs/119). Not set: there is no testing version.
+      - key: TESTING_COMMIT
+        sync: false
       # The same values as on Vercel (not stored in the repository).
       - key: VITE_ADMIN_PATH
         sync: false

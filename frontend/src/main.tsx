@@ -10,6 +10,7 @@ import { startFreshSession } from './hooks/useSession'
 import { safeSession } from './utils/safeStorage'
 import { applySurface, initialSurface } from './utils/surface'
 import { captureAttribution } from './utils/attribution'
+import { testingAddress } from './utils/testingAddress'
 import { installRevokedSessionGuard, recoverFromRevokedSession } from './utils/revokedSession'
 
 // A session ID the API has revoked (HTTP 410, utils/revokedSession.ts) starts a new session and reloads once.
@@ -68,8 +69,14 @@ if (import.meta.env.PROD) {
   });
 }
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+// srubuddy.in/testing=1 opens the version under test instead of this one (docs/119).
+const testing = testingAddress(window.location)
+if (testing) {
+  window.location.replace(testing)
+} else {
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  )
+}
