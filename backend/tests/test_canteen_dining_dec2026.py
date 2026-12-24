@@ -365,6 +365,15 @@ def test_the_cafeteria_does_not_get_the_canteens_menu():
     (dining.Meal(("canteen",), ("item", "price"), item="dosa", claim="30 rupees"), "I don't have the price list, so I can't say whether dosa is 30 rupees. Prices differ by item.", None),
     (dining.Meal(("canteen",), ("comfort",)), "You can check at the counter for air conditioning and Wi-Fi.", "claim"),
     (dining.Meal(("canteen",), ("diet",), diet="Jain"), "Whether Jain food is available is not known, so ask at the counter.", "wording"),
+    (dining.Meal(("mess",), ("price",)), "- **Hostel fee:** the mess meals are included in it.", "bullet"),
+    (dining.Meal(("canteen",), ("comfort",)), "I don't have air conditioning or Wi-Fi in the canteen, so ask the dining staff.", "denial"),
+    (dining.Meal(("canteen",), ("comfort",)), "I don't know whether the canteen has air conditioning or Wi-Fi.", None),
+    (dining.Meal(("canteen",), ("payment",)), "The canteen does not accept UPI.", "denial"),
+    (dining.Meal(("canteen",), ("payment",)), "I don't know whether the canteen accepts UPI, so ask at the counter.", None),
+    (dining.Meal(("canteen",), ("seats",)), "The seating capacity of the canteen is not specified.", "wording"),
+    (dining.Meal(("canteen",), ("allergy",)), "You can choose from salads and soups, but ask the dining staff about ingredients since menus vary.", "not asked"),
+    (dining.Meal(("canteen",), ("item",), item="paneer dishes"), "Whether paneer is on the menu depends on the day, so ask at the counter.", None),
+    (dining.Meal(("mess",), ("mess",)), "The mess serves Indian, Chinese and Western food with salads, soups and desserts.", None),
     (dining.Meal(("canteen",), ("allergy",)), "The Central Cafeteria offers snacks and fruit juices, so ask the staff there about ingredients.", "menu of"),
 ])
 def test_answers_that_miss_the_question_are_replaced(meal, words, fault):
@@ -394,3 +403,11 @@ async def test_where_the_canteen_is_never_leads_to_the_admissions_office(public_
 def test_a_telugu_food_question_is_read_as_telugu(question):
     from app.sru_agent.lingo.resolve import resolve
     assert resolve(question).language == "te", question
+
+
+def test_a_day_is_answered_with_that_day():
+    first, chips = _talk("What time does the canteen open?")
+    sunday, _ = _talk("What time does the canteen open?", "Is it open on Sundays?")
+    assert "on Sunday" in dining.plain(sunday)[0] and dining.plain(first)[0] != dining.plain(sunday)[0]
+    holiday, _ = _talk("Is the canteen open on holidays?")
+    assert "on holidays" in dining.plain(holiday)[0]

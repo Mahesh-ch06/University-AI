@@ -42,7 +42,7 @@ _DISH = re.compile(
     r"bhature?|dal makh?ani|dal|paneer(?: [a-z]+ masala| curry)?|naan|rotis?|chapatis?|chapathi|parat?thas?|parott?as?|dhokla|thepla|khakhra|undhiyu|pulao|pulav|biriyani|"
     r"b[iy]+r+[iy]*y?an+[iy]+|curd rice|fried rice|lemon rice|noodles|manchurian?|maggi|pasta|momos?|shawarma|samosas?|kachori|pani ?puri|gol ?gappa|chaat|puffs?|pizzas?|burgers?|"
     r"sandwich(?:es)?|french fries|fries|kebabs?|tandoori|omelett?e?s?|eggs?|chicken|mutton|fish|prawns?|gulab jamuns?|jalebi|rasgulla|rasmalai|sweets?|desserts?|cakes?|ice ?creams?|"
-    r"litti chokha|dal baati|rasam|sambar|gongura|pesarattu)\b", re.I)
+    r"litti chokha|dal baati|rasam|sambar|gongura|pesarattu|salads?|soups?)\b", re.I)
 _DRINK = re.compile(
     r"\b((?:fresh )?(?:orange|water ?melon|mosambi|sweet lime|pine ?apple|mango|apple|grape|pomegranate|lemon|lime|sugar ?cane|carrot|papaya|fruit|seasonal)(?: fruit)? juices?|juices?|"
     r"milk ?shakes?|shakes?|smoothies?|lassi|butter ?milk|coffee|tea|chai|cool ?drinks?|cold ?drinks?|soft ?drinks?|beverages?|drinks|soda|lemonade|badam milk)\b|జ్యూస్\w*|जूस|రసం|शरबत|கரும்பு|ஜூஸ்", re.I)
@@ -405,7 +405,9 @@ _DAILY = re.compile(r"\b(?:open|opens|operat\w+)\b[^.!?]*\b(?:daily|every ?day|a
 _ELSEWHERE = re.compile(r"\b(?:cafeteria|kiosks?|tasty treat|meet and eat|bharat foods)\b", re.I)
 _SERVES = re.compile(r"\b(?:multi[\s-]?cuisine|veg\w*|non[\s-]?veg\w*|traditional|fast food|quick bites|snacks?|juices?|beverages|biryani|indian)\b", re.I)
 _ROOMY = re.compile(r"\b(?:spacious|roomy|large enough|big enough|plenty of (?:seat\w*|space|room)|(?:enough|ample) (?:seat\w*|space|room))\b", re.I)
-_OFFICIAL = re.compile(r"\bconfirmed update\b|\b(?:is|are) not known\b|\b(?:has not|hasn['’]t|have not|haven['’]t) (?:yet )?(?:been )?confirmed\b|\bofficial information\b", re.I)
+_OFFICIAL = re.compile(r"\bconfirmed update\b|\b(?:is|are) not known\b|\b(?:has not|hasn['’]t|have not|haven['’]t) (?:yet )?(?:been )?confirmed\b|\bofficial information\b|"
+                       r"\b(?:is|are) not (?:yet )?(?:specified|mentioned|listed|provided|published|available here)\b", re.I)
+_DENIES = re.compile(r"\b(?:(?:do|does)(?:n['’]t| not) (?:have|offer|accept|take|provide|use)|there (?:is|are)(?: no|n['’]t(?: any)?)|(?:has|have|with) no)\s+(?:an? |any |the |separate |free )*" + _CLAIMS.pattern[2:], re.I)
 _ADMISSION = re.compile(r"\b(?:your|chosen|preferred|which) (?:chosen |preferred )?(?:programme|program|course|branch)\b|\badmissions? (?:office|team|department|desk)\b|\b833 ?100 ?3030\b", re.I)
 _OPENLY = re.compile(r"n['’]t\b|\bcannot\b|\bnot\b|\bno (?:details?|information)\b|\bwhether\b|\bledu\b|\bteliyadu\b|\btelidu\b|\bnahi\w*|\bpata\b|లేదు|తెలియ|नहीं", re.I)
 _INCLUDED = re.compile(r"\binclu\w*|\bcover(?:s|ed)\b|\bpart of\b|\bshamil\b|\bkali[ps]\w*|కలి|शामिल", re.I)
@@ -423,6 +425,10 @@ def faults(words: str, meal: Meal) -> list[str]:
         found.append(f"visitors: {host[0][:60]}")
     if (daily := _DAILY.search(words)) and not re.search(r"\bnot\b|n['’]t\b|\bwhether\b|\bif\b", _sentence(words, daily.start()), re.I):
         found.append(f"days: {daily[0][:60]}")
+    if denied := _DENIES.search(words):
+        found.append(f"denial: {denied[0]}")              # "not known" is not "there is none"
+    if "difference" not in meal.topics and re.match(r"\s*[-*•]\s", words) and len(re.findall(r"^\s*[-*•]\s", words, re.M)) == 1:
+        found.append("layout: one bullet point")
     if office := _ADMISSION.search(words):
         found.append(f"admission: {office[0]}")
     if official := _OFFICIAL.search(words):
@@ -451,7 +457,9 @@ def faults(words: str, meal: Meal) -> list[str]:
         if name in known or _GENERIC_DRINK.fullmatch(dish[0]) or re.search(places._BIRYANI, name, re.I) and "biryani" in " ".join(_confirmed("biryani")[0]).casefold():
             continue
         around = _sentence(words, dish.start())
-        if not _HEDGE.search(around) and not _HEDGE.search(_sentence(words, dish.start(), after=1)):
+        if name not in (meal.item or "").casefold() and _DISH.fullmatch(dish[0]) and not _OPENLY.search(around):
+            found.append(f"dish: {dish[0]} (not asked)")       # an example of the model's own, even with "it depends"
+        elif not _HEDGE.search(around) and not _HEDGE.search(_sentence(words, dish.start(), after=1)):
             found.append(f"dish: {dish[0]}")
     return found
 
@@ -467,6 +475,9 @@ def _sentence(text: str, at: int, *, after: int = 0) -> str:
 
 
 # ---- without the model ----
+
+_ON = {"today": "today", "tomorrow": "tomorrow", "weekend": "at weekends", "weekday": "on weekdays", "holiday": "on holidays", "festival": "on festival days"}
+
 
 def plain(meal: Meal) -> tuple[str, bool]:
     """(a checked sentence for this question, whether it is in the student's language)."""
@@ -488,6 +499,8 @@ def plain(meal: Meal) -> tuple[str, bool]:
             key = "drink_item"
         elif topic == "regional":
             key = "regional" if region in _CONFIRMED_REGIONS else "international" if region == "international" else "region_other"
+        elif topic == "hours" and meal.day and meal.day != "daily":
+            key = "hours_day"
         elif topic == "price":
             key = "price_mess" if meal.places == ("mess",) else "price_item" if meal.item else "price"
         elif topic == "taste" and "mess" in meal.places:
@@ -500,7 +513,8 @@ def plain(meal: Meal) -> tuple[str, bool]:
             continue
         if key not in book:
             continue
-        text, ok = wording.line(key, book=BOOK, item=meal.item or "that dish", region=region, diet=meal.diet or "that kind of", hours=" ".join(_confirmed("hours")[0]))
+        text, ok = wording.line(key, book=BOOK, item=meal.item or "that dish", region=region, diet=meal.diet or "that kind of", hours=" ".join(_confirmed("hours")[0]),
+                                day=_ON.get(meal.day or "", f"on {(meal.day or '').title()}"))
         lines.append(text)
         native = native and ok
         if len(lines) == 2 or key in ("about", "menu", "mess", "difference"):

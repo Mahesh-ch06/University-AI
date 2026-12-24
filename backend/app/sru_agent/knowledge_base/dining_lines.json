@@ -58,6 +58,9 @@
   "hours": {
    "en": "I don’t have the canteen counter’s own timings. {hours}"
   },
+  "hours_day": {
+   "en": "I don’t know whether the canteen, the Central Cafeteria and the kiosks keep their usual hours {day}. The canteen staff can tell you."
+  },
   "where": {
    "en": "The canteen is on the SRU campus. I don’t have its exact spot, but anyone at the entrance can point you to it."
   },
