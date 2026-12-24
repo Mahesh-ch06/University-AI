@@ -117,6 +117,12 @@
 tr.crm-new > td {
   animation: crm-glow 2.4s ease-out;
 }
+/* On a phone each row is a card (AdminMobile.css): the card lights up once, not its cells as well. */
+@media (max-width: 720px) {
+  .admin-clean-table tr.crm-new > td {
+    animation: none;
+  }
+}
 
 .crm-skeleton {
   display: grid;
