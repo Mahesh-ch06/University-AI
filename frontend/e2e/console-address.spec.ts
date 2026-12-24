@@ -23,6 +23,9 @@ async function serve(page: Page, { ready = true, more = {} }: { ready?: boolean;
   });
 }
 
+// "Open student chat" opens a second tab. Whatever it still loads when a test is over is not part of the test.
+test.afterEach(({ context }) => context.unrouteAll({ behavior: "ignoreErrors" }));
+
 const signIn = (page: Page) => page.getByRole("heading", { name: "Sign in" });
 
 test("the console's address opens the sign-in page, for staff and not for search engines", async ({ page }) => {
@@ -65,7 +68,7 @@ test("a copied chat link opens that chat after the email sign-in", async ({ page
   // The student chat opens beside the console, which stays signed in.
   const opened = page.context().waitForEvent("page");
   await page.getByRole("button", { name: "Open student chat" }).click();
-  await opened;
+  await expect(await opened).toHaveURL("https://srubuddy.in/");
   await expect(page.getByRole("heading", { name: "Student chats", level: 1 })).toBeVisible();
 });
 
