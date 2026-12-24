@@ -1,5 +1,7 @@
 # Security and Authorization Architecture
 
+[Email sign-in, MFA and staff roles](119-crm-staff-access.md) replace shared key authentication when `CRM_EMAIL_AUTH=true`. The legacy ADMIN description below applies only with email sign-in off.
+
 This document defines the production security standards, defense-in-depth architecture, and threat mitigation controls for **SRU Buddy – SR University AI Companion**.
 
 ## Roles & Access Control

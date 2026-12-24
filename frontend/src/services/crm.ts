@@ -40,7 +40,7 @@ export type Report = {
   funnel: Record<string, number>;
   work: Record<string, number>;
 };
-export type Permissions = { actor: string; cleanup: boolean; private: boolean };
+export type Permissions = { role?:string;owner?:boolean;permissions?:string[];expires?:string; actor: string; cleanup: boolean; private: boolean };
 export const isoDay = (offset = 0, stamp = Date.now()) =>
   new Date(stamp + 19800000 + offset * 86400000).toISOString().slice(0, 10);
 export function period(preset = "Today"): Span {

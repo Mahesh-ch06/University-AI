@@ -67,6 +67,7 @@ async def report(
 async def permissions(key: StaffKey) -> dict:
     person = crm_work.staff(key)
     return {
+        **({"role":key.role,"permissions":sorted(key.grants),"owner":key.primary} if settings.CRM_EMAIL_AUTH else {}),
         "actor": crm_work.actor(key),
         "private": crm_work.can_export_private(key),
         "cleanup": bool(settings.CRM_CLEANUP and person and person[1] == "admin" and len(person[2]) >= 32),
