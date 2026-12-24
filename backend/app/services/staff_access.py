@@ -189,6 +189,15 @@ async def authenticate(key, route):
     return who
 
 
+def enrollment(member):
+    """The authenticator key of a first setup, to type in or to scan. A password reset keeps the old one."""
+    if not member.enrollment:
+        return {}
+    secret = decrypt(member.enrollment)
+    uri = pyotp.TOTP(secret).provisioning_uri(member.email, issuer_name="SRU Buddy")
+    return {"secret": secret, "uri": uri}
+
+
 async def remembered(db, uid, token):
     """This browser gave this person's authenticator code in the last few days."""
     return bool(

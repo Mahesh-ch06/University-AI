@@ -97,6 +97,8 @@ class SessionInfo(BaseModel):
 class LinkInfo(BaseModel):
     kind: Literal["invite", "reset"]
     secret: str | None = Field(default=None, repr=False)
+    # The same key as an otpauth:// address. The staff page draws it as a QR code.
+    uri: str | None = Field(default=None, repr=False)
 
 
 class MailCopy(Strict):

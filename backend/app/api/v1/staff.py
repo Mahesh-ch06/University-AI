@@ -72,10 +72,7 @@ async def request_link(
 @router.post("/crm-auth/link")
 async def check_link(request: Request, data: Ticket, db: DB) -> LinkInfo:
     member = await access.lookup(db, data.token, security.ip_bucket(request))
-    return LinkInfo(
-        kind=member.kind,
-        secret=access.decrypt(member.enrollment) if member.enrollment else None,
-    )
+    return LinkInfo(kind=member.kind, **access.enrollment(member))
 
 
 @router.post("/crm-auth/activate", status_code=204)

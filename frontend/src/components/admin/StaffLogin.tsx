@@ -3,6 +3,9 @@ import { API_BASE } from "../../services/api";
 import type { Permissions } from "../../services/crm";
 import { forgetBrowser, rememberBrowser, rememberedBrowser } from "../../utils/staffBrowser";
 import AdminLogin from "./AdminLogin";
+import StaffBrand from "./StaffBrand";
+import StaffSetup from "./StaffSetup";
+import StaffCode from "./StaffCode";
 import "./Staff.css";
 
 type Props = {
@@ -10,7 +13,11 @@ type Props = {
   onBackToChat: () => void;
   initialError?: string | null;
 };
-type Link = { kind: "invite" | "reset"; secret: string | null };
+type Link = {
+  kind: "invite" | "reset";
+  secret: string | null;
+  uri?: string | null;
+};
 type Session = {
   token: string;
   browser?: string | null;
@@ -64,6 +71,7 @@ export default function StaffLogin(props: Props) {
   >("checking");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [shown, setShown] = useState(false);
   const [again, setAgain] = useState("");
   const [code, setCode] = useState("");
   // Days this server remembers a browser. 0 while the server does not offer it: the code is then always asked.
@@ -132,6 +140,18 @@ export default function StaffLogin(props: Props) {
     setAgain("");
     setCode("");
   };
+  async function activate(newPassword: string, newCode: string) {
+    await auth("activate", {
+      token: ticket,
+      password: newPassword,
+      code: newCode,
+    });
+    setTicket(null);
+    setLink(undefined);
+    setPassword("");
+    setAgain("");
+    setStage("login");
+  }
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (busy) return;
@@ -150,12 +170,7 @@ export default function StaffLogin(props: Props) {
         );
       } else if (setup) {
         if (password !== again) throw new Error("The passwords must match.");
-        await auth("activate", { token: ticket, password, code });
-        setTicket(null);
-        setLink(undefined);
-        setPassword("");
-        setAgain("");
-        setStage("login");
+        await activate(password, code);
         setNotice(
           "Password saved. Wait for the next authenticator code, then sign in.",
         );
@@ -190,27 +205,26 @@ export default function StaffLogin(props: Props) {
   }
   return (
     <div className="al-page staff-login">
-      <aside className="al-brand">
-        <div className="al-brand-top">
-          <img className="al-logo" src="/sru-logo.png" alt="" />
-          <span className="al-brand-name">SRU Buddy</span>
-        </div>
-        <div className="al-brand-body">
-          <div className="staff-eyebrow">ADMISSIONS CRM</div>
-          <h1 className="al-brand-title">Staff workspace</h1>
-          <p className="al-brand-text">
-            Follow each student’s enquiry, coordinate callbacks and review
-            today’s admissions activity.
-          </p>
-        </div>
-        <p className="al-brand-foot">SR University · Staff access only</p>
-      </aside>
+      <StaffBrand setup={setup && !!link?.secret} />
       <main className="al-main">
         <button type="button" className="al-back" onClick={props.onBackToChat}>
           ← Student chat
         </button>
+        {setup && link?.secret ? (
+          <StaffSetup
+            secret={link.secret}
+            uri={link.uri}
+            onNewLink={() => switchMode(true)}
+            onFinish={async (newPassword, newCode, account) => {
+              await activate(newPassword, newCode);
+              setEmail(account);
+              setNotice(
+                "Your account is ready. Wait until the app shows a new code, then sign in.",
+              );
+            }}
+          />
+        ) : (
         <form className="al-card staff-form" onSubmit={submit}>
-          <div className="staff-eyebrow">SRU BUDDY · SECURE ACCESS</div>
           <h2 className="al-title">
             {checking
               ? "Connecting…"
@@ -221,9 +235,7 @@ export default function StaffLogin(props: Props) {
                     ? "First sign-in"
                     : "Forgot password?"
                   : setup
-                    ? link?.secret
-                      ? "Activate your account"
-                      : "Reset your password"
+                    ? "Reset your password"
                     : "Staff sign-in"}
           </h2>
           {request ? (
@@ -234,9 +246,8 @@ export default function StaffLogin(props: Props) {
             </p>
           ) : setup ? (
             <p>
-              Choose a password with at least 12 characters. If you already use
-              Supabase Auth here, enter your existing password for your first
-              activation.
+              Choose a new password with at least 12 characters, then enter a
+              code from your authenticator app.
             </p>
           ) : (
             !checking &&
@@ -256,41 +267,42 @@ export default function StaffLogin(props: Props) {
                 required
                 maxLength={254}
                 autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
             </label>
           )}
-          {setup && link?.secret && (
-            <div className="staff-inset">
-              <b>Set up your authenticator</b>
-              <p>
-                Add a time-based account in your authenticator app. Enter this
-                private setup key and keep it secure.
-              </p>
-              <code>{link.secret}</code>
-            </div>
-          )}
           {!request && !checking && !unavailable && (
             <>
-              <label>
-                {setup ? "New password" : "Password"}
-                <input
-                  required
-                  type="password"
-                  autoComplete={setup ? "new-password" : "current-password"}
-                  minLength={setup ? 12 : 1}
-                  maxLength={128}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-              </label>
+              <div className="staff-field">
+                <label htmlFor="staff-password">{setup ? "New password" : "Password"}</label>
+                <span className="staff-reveal">
+                  <input
+                    id="staff-password"
+                    required
+                    type={shown ? "text" : "password"}
+                    autoComplete={setup ? "new-password" : "current-password"}
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    minLength={setup ? 12 : 1}
+                    maxLength={128}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                  <button type="button" onClick={() => setShown(!shown)}>
+                    {shown ? "Hide" : "Show"}
+                    <span className="staff-sr"> what I typed</span>
+                  </button>
+                </span>
+              </div>
               {setup && (
                 <label>
                   Confirm password
                   <input
                     required
-                    type="password"
+                    type={shown ? "text" : "password"}
                     autoComplete="new-password"
                     value={again}
                     onChange={(e) => setAgain(e.target.value)}
@@ -298,19 +310,7 @@ export default function StaffLogin(props: Props) {
                 </label>
               )}
               {!skipCode && (
-                <label>
-                  Authenticator code
-                  <input
-                    required
-                    pattern="[0-9]{6}"
-                    inputMode="numeric"
-                    maxLength={6}
-                    autoComplete="one-time-code"
-                    placeholder="6 digits"
-                    value={code}
-                    onChange={(e) => setCode(e.target.value)}
-                  />
-                </label>
+                <StaffCode value={code} onChange={setCode} onProblem={setError} />
               )}
               {!setup && !skipCode && days > 0 && (
                 <label className="staff-check">
@@ -358,7 +358,7 @@ export default function StaffLogin(props: Props) {
               <button
                 type="button"
                 className="staff-link"
-                onClick={() => switchMode(!!link?.secret)}
+                onClick={() => switchMode()}
                 disabled={busy}
               >
                 {request ? "Back to sign in" : "Request another link"}
@@ -384,6 +384,7 @@ export default function StaffLogin(props: Props) {
               </div>
             ))}
         </form>
+        )}
       </main>
     </div>
   );

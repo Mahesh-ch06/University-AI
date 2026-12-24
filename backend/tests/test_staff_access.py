@@ -179,6 +179,14 @@ async def test_staff_lifecycle(isolated, monkeypatch):
         details = await post(AUTH + "/link", token=token)
         seed = details["secret"]
         assert seed and details["kind"] == "invite"
+        # What the QR code holds: the app reads the same key and shows whose account it is.
+        scanned = pyotp.parse_uri(details["uri"])
+        assert (scanned.secret, scanned.name, scanned.issuer) == (
+            seed,
+            email,
+            "SRU Buddy",
+        )
+        assert (scanned.digits, scanned.interval) == (6, 30)
         code = pyotp.TOTP(seed).now()
         await post(AUTH + "/activate", 204, token=token, password=password, code=code)
         await post(AUTH + "/link", 410, token=token)
@@ -370,7 +378,11 @@ async def test_staff_lifecycle(isolated, monkeypatch):
         manage, 200, owner, action="reset", user_id=uid, code=await fresh("owner", seed)
     )
     link = inbox["staff@example.org"]
-    assert (await post(AUTH + "/link", token=link)) == {"kind": "reset", "secret": None}
+    assert (await post(AUTH + "/link", token=link)) == {
+        "kind": "reset",
+        "secret": None,
+        "uri": None,
+    }
     await post(
         manage,
         200,
