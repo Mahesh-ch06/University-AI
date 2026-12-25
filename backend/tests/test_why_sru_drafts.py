@@ -17,6 +17,7 @@ from app.sru_agent import (
     memory,
     why_sru,
 )
+from tests.journeys import only_the_tour
 
 TILE = "Why should I choose SR University?"
 RENDERED = {why_sru.render(d) for d in why_sru.drafts()}
@@ -57,7 +58,8 @@ async def test_tile_and_typed_asks_rotate_across_conversations():
     third = [e async for e in agent.run_agent("Why choose SRU?", sid)][-1]           # a new conversation
     answers = [d["answer"] for d in (first, second, third)]
     assert all(a in RENDERED for a in answers) and len(set(answers)) == 3
-    assert not (first["sources"] or first["suggestions"] or first["cards"]) and first["protected"] == why_sru.KIND
+    assert not (first["sources"] or first["suggestions"]) and first["protected"] == why_sru.KIND
+    assert only_the_tour(first["cards"])
     assert first["_provenance"]["document_id"] == why_sru.SOURCE["document_id"]      # kept with the saved message
     assert (await memory.get_profile(sid))[why_sru.PROFILE_KEY]["last"] in range(1, 7)
 

@@ -1,7 +1,8 @@
 """The six approved "Why Choose SR University?" answers, shown exactly as SRU approved them (docs/115, docs/116).
 
 A standalone "why SRU?" question, or its tile, gets one of the six: its title, its introduction and its ten points, and
-nothing else. No translation, name, video, button or next question. The six are drawn like cards from a shuffled bag
+nothing else in the text. No translation, name, button or next question. Since 25 Dec 2026 SRU's campus tour video is
+shown under it (agent._approved_reply), and that is the only thing under it. The six are drawn like cards from a shuffled bag
 that belongs to the student's session: none comes back until all six were shown, and the first card of the next bag is
 never the last one of the previous bag. The same send keeps the same card, so a retry never moves the bag on.
 

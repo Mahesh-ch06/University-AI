@@ -2,6 +2,7 @@
 
 import pytest
 from app.sru_agent import intents, agent
+from tests.journeys import only_the_tour
 
 
 def test_about_and_why_choose_intent_classification():
@@ -53,7 +54,7 @@ async def test_about_sru_bullet_points_and_highlights():
 
 @pytest.mark.asyncio
 async def test_why_choose_sru_rotates_the_owner_drafts():
-    """Why SRU (owner, 22 Dec 2026): one of the six drafts word for word, with nothing under it (docs/116: no video);
+    """Why SRU (owner, 22 Dec 2026): one of the six drafts word for word, with only the campus tour video under it (docs/115);
     asked again, another draft, so all six are shown before any repeats."""
     from app.sru_agent import why_sru
     sid = "test_why_sess_1"
@@ -61,13 +62,13 @@ async def test_why_choose_sru_rotates_the_owner_drafts():
     first = [e async for e in agent.run_agent("why choose sru", sid)][-1]
     assert first["type"] == "done"
     assert first["answer"].strip() in texts
-    assert not first["cards"] and not first["suggestions"]
+    assert only_the_tour(first["cards"]) and not first["suggestions"]
     seen = [first["answer"].strip()]
     for question in ("Why should I choose SR University?", "why only sru", "Why to choose SR University?",
                      "why sru", "why should i join sru"):
         done = [e async for e in agent.run_agent(question, sid, first["conversation_id"])][-1]
         assert done["answer"].strip() in texts
-        assert not any(c.get("type") == "video_recommendations" for c in done.get("cards", []))
+        assert only_the_tour(done["cards"])
         seen.append(done["answer"].strip())
     assert len(set(seen)) == 6                            # all six drafts, none repeated
     again = [e async for e in agent.run_agent("why choose sru", sid, first["conversation_id"])][-1]

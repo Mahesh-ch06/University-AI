@@ -18,7 +18,7 @@ Not merged and not deployed. All checks used made-up students, disposable databa
 | “Not now” was followed by the next request | Every form had its own rule. | A refusal gets “No problem.” and no other request on that turn. A call offer then waits for five more questions. |
 | A call was offered with nothing missing, with the fields already open | The offer depended on a phrase in the reply. | An offer needs a stated gap or a request. It shows the exact question first; the fields open only after “Request a call”. One offer gives one receipt, also after a retry or a lost connection. |
 | The fourth “CSE placements” brought hostel and library buttons | Empty button rows were filled from a fixed list. | No filling. At most three suggestions, from the neighbouring subject only. Form and catalogue options are kept in full. |
-| “Why choose SRU?” came with a video, buttons and a name question | The approved answer went through the general reply path. | A protected path shows one approved answer and nothing else, on every route, on retry and on reload. |
+| “Why choose SRU?” came with a video, buttons and a name question | The approved answer went through the general reply path. | A protected path shows one approved answer and nothing else, on every route, on retry and on reload. Since 25 Dec 2026 SRU's campus tour video is shown under it, at SRU's request, and nothing else is. |
 | “Please tap Retry” without a button; different replies for tap, type and history | The page and the server each had their own rules. | “Try again” is the only button under a technical failure, and it sends the same question once. Typed, tapped, quoted and spoken text take the same path. |
 
 ## Changes the owner asked for after the first review (23 Dec 2026)
@@ -351,7 +351,7 @@ Replies recorded from the server of each version. In these examples the AI is do
 | What is the price of biryani at the canteen? | “Please enter your 10-digit mobile number…” | “SR University hasn’t confirmed the current price of biryani at the canteen.” with no call offer |
 | Not now → Tell me about campus sports → I only want badminton facilities. | Busy reply and fee buttons | “The badminton court is beside Block 3.” |
 | I completed Telangana Intermediate MPC with 925/1000… | Mobile form at once | “I’ve got your MPC score as 925 out of 1,000. Which admission route…?” |
-| Why should I choose SR University? | Approved answer plus a video card | The approved answer alone |
+| Why should I choose SR University? | Approved answer plus a video card | The approved answer alone (since 25 Dec 2026 with SRU's campus tour video, docs/115) |
 
 ## What is not solved
 

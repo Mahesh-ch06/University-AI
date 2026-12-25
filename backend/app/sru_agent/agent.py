@@ -2943,10 +2943,11 @@ async def _name_comes_first(message: str, session_id: str, conversation_id, *, s
 
 async def _approved_reply(message: str, session_id: str, conversation_id, *, source=None, turn_id=None,
                           turn_key=None, require_contact_details=False, **_unused):
-    """One of the six approved "Why choose SRU?" answers, exactly as approved, and nothing with it (why_sru.py).
+    """One of the six approved "Why choose SRU?" answers, exactly as approved, with the campus tour video under it and
+    nothing else (why_sru.py).
 
-    It does not pass through the normal reply builder on purpose: that one may translate, polish, shorten, add a
-    video or a next step. Whatever was open stays open and is not mentioned; an unanswered offer or invitation from
+    It does not pass through the normal reply builder on purpose: that one may translate, polish, shorten, choose
+    other videos or add a next step. Whatever was open stays open and is not mentioned; an unanswered offer or invitation from
     the reply before is dropped, so a later "yes" cannot be read as an answer to it."""
     started = time.perf_counter()
     yield {"type": "start", "conversation_id": conversation_id}
@@ -2966,8 +2967,14 @@ async def _approved_reply(message: str, session_id: str, conversation_id, *, sou
     except why_sru.NotApproved:
         log.exception("the approved why-SRU answers failed their check")
         text = why_sru.UNAVAILABLE
+    from app.services import video_service
+    tour = video_service.lead_video(video_service.CAMPUS_TOPIC) if number else None     # None: hidden by staff
+    cards = [video_service.create_video_card([tour], topic=video_service.CAMPUS_TOPIC)] if tour else []
     menu = state.get("dialogue") or {}
     changes = {"intro_pending": None, "offer": None, "campus_offer": None, "update_offer": None}
+    if tour:        # the next answers do not bring it, or another campus video, again
+        changes["video_topics"] = [*dict.fromkeys([*(state.get("video_topics") or []), video_service.CAMPUS_TOPIC])][-12:]
+        changes["videos_shown"] = [*dict.fromkeys([*(state.get("videos_shown") or []), tour["id"]])][-30:]
     if menu.get("step") in ("topic_aspect", "program_aspect") or menu.get("catalogue"):
         changes["dialogue"] = {k: v for k, v in menu.items() if k not in ("step", "catalogue")}
     if state.get("gate_pending"):
@@ -2983,10 +2990,10 @@ async def _approved_reply(message: str, session_id: str, conversation_id, *, sou
         session_id=session_id, conversation_id=conversation_id, message=message, detected_intent="WHY_SRU_APPROVED",
         response_mode="deterministic", selected_policy_id=f"{why_sru.KIND}:{number}" if number else None,
         first_token_ms=first_token, total_latency_ms=round((time.perf_counter() - started) * 1000, 2))
-    observability.attach_response_metadata(record, answer=text, cards=[], suggestions=[], sources=[], used=())
+    observability.attach_response_metadata(record, answer=text, cards=cards, suggestions=[], sources=[], used=())
     observability.record_policy_telemetry(record, persist_db=_should_persist_telemetry_db())
     yield {"type": "done", "conversation_id": conversation_id, "answer": text, "tools_used": [],
-           "model": config.AGENT_MODEL, "sources": [], "suggestions": [], "cards": [], "flow": None,
+           "model": config.AGENT_MODEL, "sources": [], "suggestions": [], "cards": cards, "flow": None,
            "telemetry": record.to_dict(), "protected": why_sru.KIND,
            # which approved answer was shown and where it comes from: saved for staff, never sent to the page
            "_provenance": {**why_sru.SOURCE, "answer": number} if number else None}
@@ -5778,8 +5785,8 @@ async def _run_turn(
             scope = f"{session_id}:{conversation_id or ''}"
             cards_to_show = []
             if intent in ("WHY_CHOOSE_SRU_QUERY", "ABOUT_SRU_QUERY") and "why_sru_video" not in get_session_shown_cards(scope):
-                from app.services.video_service import get_keyword_videos, create_video_card
-                vids = get_keyword_videos(message, limit=2, prefer_campus=True)
+                from app.services.video_service import create_video_card, get_keyword_videos, topic_videos
+                vids = topic_videos(message, about_sru=True)[1] or get_keyword_videos(message, limit=2, prefer_campus=True)
                 vid_card = create_video_card(vids) if vids else None
                 if vid_card:
                     cards_to_show = [vid_card]
@@ -6433,8 +6440,11 @@ async def _run_turn(
             _apply_rounds_telemetry(turn_telemetry, model_link)
         turn_telemetry.fallback_decision = True
         turn_telemetry.fallback_reason = reason
+        # the same official videos as under an answer the model wrote
+        shown_cards = await _with_topic_videos(message, text, list(cards), session_id, conversation_id)
         async for event in _say(text, message, session_id, conversation_id, profile=profile, plain=True,
-                                suggestions=overview.chips(text), cards=cards, sources=sources, telemetry=turn_telemetry):
+                                suggestions=overview.chips(text), cards=shown_cards, sources=sources,
+                                telemetry=turn_telemetry):
             yield event
 
     if overview and client is None and get_client is _DEFAULT_GET_CLIENT and not _use_model():

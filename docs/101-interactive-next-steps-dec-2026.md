@@ -189,7 +189,7 @@ the student comes again, greet them."
   you like to know about placements?" question, the keyword cards): `card_service.placement_poster_once`.
 * A general placement question leads with the topic's **featured** video (`"featured": true` in
   `app/data/university_videos.json`; for placements "Highlights of the Past Three Years", the same story as the
-  poster), then one more at random. A named question ("PayPal 34.4 LPA") gets the videos that name it.
+  poster; for the campus "SRU Campus Life | 1st Year Student Experience"), then one more at random. A named question ("PayPal 34.4 LPA") gets the videos that name it.
 
 ### When videos are suggested, and when not
 
@@ -197,7 +197,10 @@ the student comes again, greet them."
 | --- | --- |
 | a general topic question ("how are placements?", "how is hostel life?", "tell me about the fests") | yes, once per topic per chat |
 | a yes/no question about placements, rankings, the founder or SRU itself ("Is placement good?", "Is SRU good?") | yes: these are topics of their own |
-| "is SRU good?", "should I join SRU?", "would you recommend SRU?" | testimonial videos (what students and parents say) |
+| "why should I choose SR University?" (one of the six approved answers) | the campus tour video, every time (25 Dec 2026, docs/115) |
+| "tell me about SRU", "why this university?", "what makes SRU different?" | the campus tour video |
+| "is SRU good?", "should I join SRU?", "would you recommend SRU?" | the campus tour video, then a testimonial (what students and parents say) |
+| "how is the campus?", "campus tour", "what is student life like?", "first-year experience" | the campus tour video, then another campus video |
 | numbers that are part of a placement question ("highest package in 2025", "placement percentage", "51 LPA") | yes: the numbers are the topic |
 | the student's own marks or rank ("I got 85%, will I get placed?", "my rank is 5000") | no |
 | fees, applications, callbacks, locations | no |

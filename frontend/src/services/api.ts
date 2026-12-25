@@ -58,7 +58,7 @@ export interface ChatResponse {
   cards?: any[];
   flow?: any;
   model?: string;
-  /** docs/116: an answer the university approved word for word ("why_sru"). It is shown alone, with nothing added. */
+  /** docs/116: an answer the university approved word for word ("why_sru"). Only the campus tour video may follow it. */
   protected?: string | null;
   /** The open mobile number form stays as it is under this reply (the student asked about it). */
   keep_form?: boolean;
@@ -91,7 +91,7 @@ export interface MessageData {
   edited?: boolean;
   reply_to?: string | null;
   action_done?: boolean;
-  /** docs/116: an approved answer, shown alone, also when the chat is reopened. */
+  /** docs/116: an approved answer, shown the same way when the chat is reopened. */
   protected?: string | null;
 }
 

@@ -1,4 +1,5 @@
-"""WHY-01 to WHY-10 (docs/116): a standalone "Why choose SRU?" gets one approved answer, exactly, and nothing else.
+"""WHY-01 to WHY-10 (docs/116): a standalone "Why choose SRU?" gets one approved answer, exactly, with SRU's campus tour
+video under it (SRU, 25 Dec 2026) and nothing else.
 
 The texts are compared with tests/fixtures/why_sru_approved_answers.json, a copy taken when SRU approved the wording.
 Never regenerate that copy from a changed source file: change it only when SRU has approved new wording."""
@@ -11,22 +12,24 @@ from pathlib import Path
 import pytest
 
 from app.sru_agent import why_sru
-from tests.journeys import Chat, phone, public_chat  # noqa: F401
+from tests.journeys import Chat, only_the_tour, phone, public_chat  # noqa: F401
 
 pytestmark = [pytest.mark.asyncio(loop_scope="session"), pytest.mark.usefixtures("public_chat")]
 
 TILE = "Why should I choose SR University?"
 APPROVED = json.loads((Path(__file__).parent / "fixtures" / "why_sru_approved_answers.json").read_text("utf-8"))
 TEXTS = set(APPROVED.values())
+TOUR = "tEeZIPsLp4E"          # SRU's campus tour video
 
 
 def alone(shown):
-    """Exactly one approved text in the stream and in the final event, and nothing under it."""
+    """Exactly one approved text in the stream and in the final event, the campus tour under it, and nothing else."""
     done = shown.done
     assert done["type"] == "done"
     assert shown.text in TEXTS and shown.streamed == shown.text
     assert done["protected"] == "why_sru"
-    assert not (shown.cards or shown.chips or done["sources"] or done.get("name_invitation") or done["tools_used"])
+    assert only_the_tour(shown.cards)
+    assert not (shown.chips or done["sources"] or done.get("name_invitation") or done["tools_used"])
     assert not done.get("suggestion_labels") and "_provenance" not in done
     assert {e["type"] for e in shown.events} == {"start", "token", "done"}
 
@@ -104,6 +107,22 @@ async def test_the_tile_shows_one_approved_answer_and_nothing_else():      # WHY
     alone(await Chat().tap(TILE))
 
 
+async def test_a_hidden_video_leaves_the_approved_answer_by_itself(monkeypatch):
+    from app.services import app_settings
+    real = app_settings.get
+    monkeypatch.setattr(app_settings, "get", lambda key: {"hidden": [TOUR]} if key == "videos" else real(key))
+    shown = await Chat().tap(TILE)
+    assert shown.text in TEXTS and shown.done["protected"] == "why_sru" and not shown.cards
+
+
+async def test_the_next_answer_does_not_bring_the_same_video_again():
+    chat = Chat()
+    alone(await chat.tap(TILE))
+    await chat.give(name="Asha")
+    for question in ("Tell me about SRU", "How is the campus?"):
+        assert TOUR not in json.dumps((await chat.say(question)).cards), question
+
+
 @pytest.mark.parametrize("question", [
     "Why should I join SR University?", "Why SRU?", "why only sru", "SRU ni enduku choose cheyali?",
     "SRU ko kyu choose karna?", "SRU ని ఎందుకు ఎంచుకోవాలి?", "SRU को क्यों चुनें?"])
@@ -157,7 +176,7 @@ async def test_a_retry_a_reload_and_a_reopened_chat_keep_the_answer():     # WHY
     assert [m.role for m in messages] == ["user", "assistant"]
     answer = messages[-1]
     assert answer.content == first.text and answer.protected == "why_sru"
-    assert not (answer.cards or answer.suggestions or answer.sources)
+    assert only_the_tour(answer.cards) and not (answer.suggestions or answer.sources)
     second = await chat.tap(TILE)
     alone(second)
     assert second.text != first.text
