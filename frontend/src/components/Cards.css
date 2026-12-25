@@ -4636,6 +4636,9 @@
 .video-recommendations-card .yt-card-item {
   flex: 0 0 calc(50% - 5px); width: calc(50% - 5px); min-width: 132px; max-width: 220px; scroll-snap-align: start;
 }
+/* One video by itself uses the whole card, and the card is no wider than that video needs. */
+.message-cards-container .rich-card.video-recommendations-card:has(.yt-card-item:only-child) { max-width: 420px !important; }
+.video-recommendations-card .yt-card-item:only-child { flex: 1 1 100%; width: 100%; max-width: none; }
 .video-recommendations-card .yt-thumb-wrapper {
   border-radius: 8px; background: #e8edf4; box-shadow: 0 0 0 1px rgba(15, 47, 87, 0.08);
 }

@@ -562,6 +562,7 @@ def _select_semantic_results(
 # specific topic first ("hostel night" is an event, "placements for CSE" is placements).
 RANKINGS_TOPIC = "Rankings & Achievements"
 FOUNDER_TOPIC = "Founder & Leadership"
+CAMPUS_TOPIC = "Campus Tour & Infrastructure"
 _TOPIC_CATEGORIES = (
     # 15 Dec 2026: ranking questions got no video at all (no such topic, and "rank" or a year blocked videos)
     (r"\b(?:rankings?|ranked|nirf|qs\s+(?:asia|world|rank\w*)|times\s+higher(?:\s+education)?|greenmetric|"
@@ -585,6 +586,8 @@ _TOPIC_CATEGORIES = (
     (r"\b(?:international\s+students?|foreign\s+students?|students?\s+from\s+(?:other\s+countries|abroad)|nri)\b",
      "International Student Experience"),
     (r"\b(?:study\s+abroad|iep|twinning|2\s*\+\s*2|3\s*\+\s*1|abroad|foreign\s+universit\w*)\b", "International Programs"),
+    # 25 Dec 2026: "what is student life like?", "how is the first year experience?": the campus tour a student gives
+    (r"\b(?:student\s+life|(?:first|1st)[- ]year\s+(?:students?\s+)?(?:experiences?|life))\b", CAMPUS_TOPIC),
     (r"\b(?:reviews?|testimonials?|student\s+voices?|experiences?|parents?\s+(?:say|reviews?|opinion)|why\s+(?:sru|choose)|"
      r"worth\s+it|toppers?|gold\s+medal\w*|rank\s+holders?|academic\s+excellence|achievers?|"
      # 16 Dec 2026: "is SRU good?", "should I join SRU?" ask what students and parents think: their own words, not a
@@ -597,7 +600,7 @@ _TOPIC_CATEGORIES = (
      "Testimonials & Reviews"),
     (r"\b(?:hostels?|mess|food|dining|rooms?|accommodation|stay(?:ing)?\s+(?:on|in)\s+campus)\b", "Hostels & Living"),
     (r"\b(?:campus|tour|infrastructure|buildings?|library|labs?|laborator\w*|classrooms?|green\s+campus|night\s+view)\b",
-     "Campus Tour & Infrastructure"),
+     CAMPUS_TOPIC),
 )
 _TOPIC_RX = [(re.compile(rx, re.IGNORECASE), cat) for rx, cat in _TOPIC_CATEGORIES]
 # Questions that are about a fee, an application, an eligibility check or a request are not answered with videos.
@@ -636,6 +639,8 @@ def no_video_question(text: str) -> bool:
         text = _PLACEMENT_NUMBERS.sub(" ", text)
     elif topic == COMPUTING_TOPIC and _WEIGHING_UP.search(text):
         return True
+    elif topic == CAMPUS_TOPIC:
+        text = re.sub(r"\b1st(?=[- ]year\b)", " ", text, flags=re.IGNORECASE)     # a year of study, not marks
     return bool(_NO_VIDEO_Q.search(text))
 
 
@@ -652,13 +657,27 @@ def _same_category(video_category: str, wanted: str) -> bool:
     return bool(a) and bool(b) and (a.startswith(b[:14]) or b.startswith(a[:14]))
 
 
-def topic_videos(question: str, exclude: "set[str] | frozenset[str]" = frozenset(), limit: int = 2
-                 ) -> tuple[str | None, list[dict]]:
+def lead_video(topic: str, exclude: "set[str] | frozenset[str]" = frozenset()) -> dict | None:
+    """The topic's lead video ("featured" in the catalog), or None when staff have hidden it or it is excluded."""
+    return next((v for v in catalog() if v.get("featured") and _same_category(v.get("category"), topic)
+                 and v.get("id") not in exclude), None)
+
+
+def topic_videos(question: str, exclude: "set[str] | frozenset[str]" = frozenset(), limit: int = 2, *,
+                 about_sru: bool = False) -> tuple[str | None, list[dict]]:
     """(topic, up to `limit` videos) for an informational question, only from that topic's own videos; (None, [])
-    when the question is about a fee / application / request or has no clear video topic (v4.15.1)."""
+    when the question is about a fee / application / request or has no clear video topic (v4.15.1).
+    about_sru: a general question about the university ("why this university?", "is SRU good?"). It gets the campus
+    tour (SRU, 25 Dec 2026), and beside it what a student or parent says when the question asks for an opinion."""
     if no_video_question(question):
         return None, []
     topic = video_topic(question)
+    if about_sru and topic in (None, TESTIMONIALS_TOPIC):
+        tour = lead_video(CAMPUS_TOPIC, exclude)
+        if topic is None:
+            return (CAMPUS_TOPIC, [tour]) if tour else (None, [])
+        if tour:
+            return topic, [tour, *topic_videos(question, exclude, limit)[1]][:limit]
     if not topic:
         return None, []
     words = [w for w in re.findall(r"[a-z0-9]{3,}", (question or "").lower()) if w not in _VIDEO_STOP and _rare(w)]
@@ -674,8 +693,7 @@ def topic_videos(question: str, exclude: "set[str] | frozenset[str]" = frozenset
         # A general question about the topic ("how are placements?"): the topic's featured video first (marked
         # "featured" in the catalog: for placements the three-year highlights, the same story as the poster), then
         # one of the others at random (16 Dec 2026).
-        lead = next((v for v in catalog() if v.get("featured") and _same_category(v.get("category"), topic)
-                     and v.get("id") not in exclude), None)
+        lead = lead_video(topic, exclude)
         if lead:
             vids = [lead] + [v for v in vids if v.get("id") != lead.get("id")]
     fresh = [v for v in vids if v.get("id") not in exclude]
@@ -727,7 +745,7 @@ def get_keyword_videos(text: str, limit: int = 2, prefer_campus: bool = False,
     topic = video_topic(text)
     wanted = {topic} if topic else set()
     if prefer_campus and not wanted:
-        wanted = {"Campus Tour & Infrastructure"}
+        wanted = {CAMPUS_TOPIC}
     events_asked = topic == "Campus Life & Fests"
     scored = []
     for order, video in enumerate(catalog()):
@@ -766,6 +784,11 @@ def get_keyword_videos(text: str, limit: int = 2, prefer_campus: bool = False,
         fresh = [item for item in pool if item[2].get("id") not in exclude] or pool
         rest = [item for item in pool if item not in fresh]
         picked = _rng.sample(fresh, min(limit, len(fresh)))
+        # "Show me the campus" opens with the campus tour; "the campus at night" keeps the videos that show that.
+        tour = next((item for item in fresh if item[2].get("featured")
+                     and _same_category(item[2].get("category"), CAMPUS_TOPIC)), None) if CAMPUS_TOPIC in wanted else None
+        if tour:
+            picked = [tour, *(item for item in picked if item is not tour)][:limit]
         scored = picked + rest + [item for item in scored if item not in picked and item not in rest]
     seen, out = set(), []
     for _score, _order, video in scored:

@@ -47,6 +47,12 @@ class Overloaded(Exception):
     code = 503
 
 
+def only_the_tour(cards) -> bool:
+    """An approved "Why choose SRU?" answer brings one card: SRU's campus tour video (SRU, 25 Dec 2026)."""
+    return [(c["type"], c["title"], [v["id"] for v in c["videos"]]) for c in cards or []] == [
+        ("video_recommendations", "Campus tour", ["tEeZIPsLp4E"])]
+
+
 def phone() -> str:
     """A made-up mobile number that no other test uses."""
     return "9" + "".join(random.choice("0123456789") for _ in range(9))

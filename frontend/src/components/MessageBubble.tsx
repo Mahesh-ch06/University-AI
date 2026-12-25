@@ -62,7 +62,8 @@ interface Props {
   edited?: boolean;
   /** Application preview (src/config/applicationPreview.ts): "Preview application" under the latest fee card. */
   applyCta?: { done: boolean; onClick: () => void } | null;
-  /** docs/116: an answer approved word for word. Its text is shown exactly, with no card, button or rating under it. */
+  /** docs/116: an answer approved word for word. Its text is shown exactly. Only the campus tour video may follow it:
+   *  no other card, no button and no rating. */
   isProtected?: boolean;
 }
 
@@ -91,7 +92,10 @@ function MessageBubble({
   isProtected = false,
 }: Props) {
   const suggestions = isProtected ? undefined : givenSuggestions;
-  const cards = isProtected ? undefined : givenCards;
+  const cards = useMemo(
+    () => (isProtected ? givenCards?.filter((card) => card?.type === "video_recommendations") : givenCards),
+    [isProtected, givenCards],
+  );
   const [copied, setCopied] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState("");

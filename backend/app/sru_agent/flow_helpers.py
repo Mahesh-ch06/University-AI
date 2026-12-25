@@ -50,7 +50,7 @@ async def _with_topic_videos(message: str, text: str, cards: list, session_id: s
     another path keep to the same rule unless the student asked for videos: never a video or a video topic the
     chat has already shown (Dec 2026: hostel follow-ups showed the same hostel videos again)."""
     from app.services import video_service
-    from . import card_budget
+    from . import card_budget, university_overview
     if card_budget.focused(message) and not video_service.is_explicit_video_query(message or ""):
         return card_budget.relevant(cards, message)
 
@@ -97,8 +97,11 @@ async def _with_topic_videos(message: str, text: str, cards: list, session_id: s
     # A question about SRU's rankings or its founder is a new topic of its own: its videos show even when it is put as
     # yes / no ("Is SRU ranked in NIRF?") or comes after fee questions (15 Dec 2026: ranking answers had no videos).
     # Placements ("Is placement good at SRU?") and what students and parents say ("Is SRU good?") too (16 Dec 2026).
-    own_topic = video_service.video_topic(message) in (video_service.RANKINGS_TOPIC, video_service.FOUNDER_TOPIC,
-                                                       video_service.PLACEMENTS_TOPIC, video_service.TESTIMONIALS_TOPIC)
+    # A general question about SRU ("Tell me about SRU", "Why this university?") too: the campus tour (25 Dec 2026).
+    about_sru = university_overview.matches(message or "")
+    own_topic = about_sru or video_service.video_topic(message) in (
+        video_service.RANKINGS_TOPIC, video_service.FOUNDER_TOPIC, video_service.PLACEMENTS_TOPIC,
+        video_service.TESTIMONIALS_TOPIC)
     if _CLOSED_QUESTION.match(message or "") and not explicit and not own_topic:
         return cards
     state = await memory.get_conversation_state(session_id, conversation_id)
@@ -110,11 +113,8 @@ async def _with_topic_videos(message: str, text: str, cards: list, session_id: s
         return cards
     topics = list(state.get("video_topics") or [])
     shown = set(state.get("videos_shown") or [])
-    topic = video_service.video_topic(message)
-    if not topic or topic in topics:
-        return cards
-    topic, vids = video_service.topic_videos(message, exclude=shown, limit=2)
-    if not vids:
+    topic, vids = video_service.topic_videos(message, exclude=shown, limit=2, about_sru=about_sru)
+    if not vids or topic in topics:
         return cards
     await memory.update_conversation_state(
         session_id,

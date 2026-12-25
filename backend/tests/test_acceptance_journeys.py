@@ -7,7 +7,7 @@ import pytest
 
 from app.services import app_settings
 from app.sru_agent import ai_guard, fact_service, knowledge, why_sru
-from tests.journeys import PUBLIC, Chat, phone, public_chat  # noqa: F401
+from tests.journeys import PUBLIC, Chat, only_the_tour, phone, public_chat  # noqa: F401
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
@@ -139,7 +139,7 @@ async def test_TALK_22_three_turns_each_answer_only_themselves(public_chat):
     _nothing_asked(food)
     draft = await chat.tap("Why should I choose SR University?")
     assert draft.text in {why_sru.render(d) for d in why_sru.drafts()}
-    _nothing_asked(draft)
+    assert only_the_tour(draft.cards) and not draft.chips and not draft.name_asked, draft
     price = await chat.say("What is the price of biryani at the canteen?")
     assert "biryani" in price.text and "price" in price.text and not AMOUNT.search(price.text)
     assert not price.phone_form and not price.name_asked

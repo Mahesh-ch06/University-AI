@@ -1441,7 +1441,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   };
 
   // ---- v4.17.1 Reply and Edit ----------------------------------------------------------------------------
-  // An approved answer is shown alone: no ad beside it either (docs/116).
+  // An approved answer has only the campus tour video under it: no ad beside it either (docs/116).
   const hideAds = Boolean(messages.at(-1)?.protected) || messages.at(-1)?.cards?.some((card) => card?.campus_links);
   const messagesById = useMemo(() => new Map(messages.map((m) => [m.id, m])), [messages]);
   const editable = useMemo(() => editableMessage(messages), [messages]);

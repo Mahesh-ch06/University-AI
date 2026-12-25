@@ -165,11 +165,20 @@ test("the message box has the focus again after a reply and after Not now", asyn
 // ------------------------------------------------------------------------------------------ an approved answer
 const APPROVED = JSON.parse(readFileSync(new URL("../../backend/tests/fixtures/why_sru_approved_answers.json", import.meta.url), "utf8"));
 const answers: string[] = Object.values(APPROVED);
+const TOUR = {
+  type: "video_recommendations", title: "Campus tour", channel_name: "SR University Official",
+  channel_url: "https://www.youtube.com/@SRUniversity/videos",
+  videos: [{ id: "tEeZIPsLp4E", type: "video", url: "https://www.youtube.com/watch?v=tEeZIPsLp4E",
+    title: "SRU Campus Life | 1st Year Student Experience | Best Private University in Telangana" }],
+};
 
 for (const [index, answer] of answers.entries()) {
-  test("UX-03 approved answer " + (index + 1) + " is shown whole and alone, also after a reload", async ({ page }) => {
+  test("UX-03 approved answer " + (index + 1) + " is shown whole, with only the campus tour video, also after a reload", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 640 });
-    const extra = { protected: "why_sru", suggestions: ["Explore programmes"], cards: [{ type: "video_recommendations", videos: [] }] };
+    await page.route("https://i.ytimg.com/**", route => route.fulfill({ contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360"/>' }));
+    const extra = { protected: "why_sru", suggestions: ["Explore programmes"], cards: [
+      { type: "library_showcase", stats: [{ value: "1", label: "Not for this answer" }] }, TOUR] };
     await open(page, () => sseAnswer(answer, extra));
     await chatBox(page).fill("Why should I choose SR University?");
     await chatBox(page).press("Enter");
@@ -180,6 +189,11 @@ for (const [index, answer] of answers.entries()) {
       for (const line of words) expect(shown).toContain(line.replace(/\s+/g, " "));
       expect(await row.getByRole("listitem").count()).toBe(10);
       await expect(row.getByRole("button")).toHaveCount(0);
+      const video = row.getByRole("link", { name: "SRU Campus Life · 1st Year Student Experience" });
+      await expect(video).toHaveAttribute("href", "https://www.youtube.com/watch?v=tEeZIPsLp4E");
+      await expect(row.locator(".rich-card")).toHaveCount(1);
+      expect(await video.evaluate((el, text) => Boolean(
+        el.closest(".message-bubble-row")!.querySelector(text)!.compareDocumentPosition(el) & 4), "li")).toBe(true);
       await expect(page.locator(".suggestion-chips-list")).toHaveCount(0);
       await expect(page.getByRole("region", { name: "Your name" })).toHaveCount(0);
       expect(await row.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
