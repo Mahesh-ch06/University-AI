@@ -36,6 +36,10 @@ plagiarism) stays in handbook 03. The fee amounts are only in the facts file, be
 6. "What if I don't get that one?" is asked again with its subject ("PhD fellowships: ..."), and "What about part time?" repeats the
    question before it. "Can I do a part-time Ph.D.?" is a question of its own.
 
+From the Ph.D. regulations Buddy also gives, only when asked: the fellowship runs for 3 years, and the scholar gives 8 hours a week of teaching or
+laboratory assistance. The page of 29 Dec 2026 doesn't repeat this, so the answer names the regulations and the PhD office. Not known and never guessed:
+whether the fellowship is taxable and on which day it is paid.
+
 The duration is always 3–4 years, as on the Ph.D. page; the 6 years in the regulations are only the limit.
 
 **Fee and fellowship.** The Ph.D. fee opens the mobile number form like any other fee. A fellowship is paid *to* the scholar, so

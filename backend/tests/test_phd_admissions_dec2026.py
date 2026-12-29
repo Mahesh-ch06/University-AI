@@ -283,6 +283,16 @@ def test_what_if_goes_back_to_the_fellowship_not_to_the_earlier_degree():
     assert full == "PhD fellowships: What if I don't get that one?" and answer(full).kinds == ("fellowship",)
 
 
+def test_the_teaching_hours_of_the_regulations_reach_the_model():
+    """The model said the regulations name no teaching hours; they do (handbook 03)."""
+    ask = phd.read("How many hours a week must a PhD fellowship scholar teach?")
+    brief, facts = phd.brief(ask)
+    handbook = (BACKEND / "data/handbook/03_phd_and_research_regulations.md").read_text(encoding="utf-8")
+    assert "**8 hours per week**" in handbook and "8 hours a week of teaching" in facts and "runs for 3 years" in facts
+    assert "taxable" in brief and "taxable" not in facts and "doesn't exist" in brief
+    assert "8 hours" in phd.note("How many hours does a PhD scholar teach?")
+
+
 def test_the_own_share_after_a_fellowship_is_the_full_time_fee():
     said = answer("After the PhD fellowship, how much do I spend from my pocket?").reply.text
     assert "₹60,000" in said and "₹35,000" not in said

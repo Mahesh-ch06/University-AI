@@ -608,6 +608,8 @@ def _facts(*, fees: bool) -> list[str]:
               f"a part-time scholar is {reg['part_time']}.",
               f"The Ph.D. takes {_years()}, full-time or part-time: give this as the duration. {reg['max_years']} years is only the limit in the regulations.",
               "The fellowships are for full-time scholars only.",
+              f"Ph.D. regulations on the fellowship: it runs for {reg['fellowship_years']} years from registration, and the scholar gives {reg['fellowship_teaching_hours_per_week']} hours a week of teaching or "
+              "laboratory assistance. Only when the student asks about it; say it is from the regulations and that the PhD office can confirm it.",
               f"The Ph.D. page lists at least {p['eligibility']['experience_years_listed']} years of full-time work experience, without saying who needs it.",
               f"The PhD office's number is {c['phd_office']}. The PDF (post-doctoral) office's number is {c['pdf_office']}.",
               f"Application forms: Chancellor's Fellowship {c['apply_chancellor']} ; every other Ph.D. applicant {c['apply_regular']}"]

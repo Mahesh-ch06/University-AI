@@ -2070,7 +2070,9 @@
           "interview_share": 30,
           "min_years": 3,
           "max_years": 6,
-          "part_time": "employed in a recognised university, college, research institution or industry, with a No Objection Certificate (NOC) from the employer"
+          "part_time": "employed in a recognised university, college, research institution or industry, with a No Objection Certificate (NOC) from the employer",
+          "fellowship_years": 3,
+          "fellowship_teaching_hours_per_week": 8
         },
         "not_known": [
           "last date to apply",
@@ -2079,7 +2081,9 @@
           "number of seats",
           "documents to submit",
           "names of the programmes outside the School of Computer Science & Artificial Intelligence",
-          "for whom the 3 years of work experience are required"
+          "for whom the 3 years of work experience are required",
+          "whether the fellowship is taxable",
+          "on which day of the month the fellowship is paid"
         ]
       }
     },
