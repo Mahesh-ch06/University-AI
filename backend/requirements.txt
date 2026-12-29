@@ -49,7 +49,7 @@ pytest-asyncio==1.5.0
 google-genai==3.9.0
 
 # Fresh authenticator-app verification for restricted data cleanup.
-pyotp==2.9.0
+pyotp==2.12.5
 
 # Server-only transactional mail, email validation and encryption of TOTP seeds.
 resend==2.61.1
