@@ -311,7 +311,7 @@ def _settled(kinds: list[str], text: str, *, part: bool, chancellor: bool, field
     if part and not set(kinds) - {"overview", "duration", *(() if _PERCENT.search(text) or re.search(r"\beligib|\bcriteria|\bqualif|\brequire", text, re.I) else ("eligibility",))}:
         return ["part_time"]
     if field and (not set(kinds) - {"overview", "subjects", "research"}):
-        return ["subjects"]
+        return ["subjects", *(["research"] if re.search(r"\bgood\b|\bbest\b|\bbetter\b|\bworth\b|\bwhy\b|\bcompar|\bbenefits?\b|\badvantages?\b|\bchoose\b", text, re.I) else [])]
     return kinds or ["overview"]
 
 

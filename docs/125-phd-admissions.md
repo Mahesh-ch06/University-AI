@@ -73,6 +73,8 @@ The information names four subjects (CSE, AI, Mathematics, Statistics) and only 
 "PhD in law" Buddy names the five schools and sends the student to the PhD office (`phd._topic`). A model reply that says such a subject is offered or
 "covered" by a school is not shown; the checked answer is sent instead (`phd.faults`).
 
+A Ph.D. answer that leaves a detail open never offers a call from admissions: the PhD office answers it (`agent.py`, before `counsellor_updates.offer_for`).
+
 ## Real Gemini
 
 `evals/student_questions.py --phd` (GitHub: Actions, Live eval, `students-phd`) asks 32 questions about the Ph.D. in English, Telugu and Hindi

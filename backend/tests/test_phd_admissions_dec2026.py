@@ -394,3 +394,18 @@ def test_a_place_a_time_or_a_known_subject_is_not_an_unknown_subject(question):
 def test_can_i_do_a_phd_in_a_named_subject_is_about_that_subject():
     ask = phd.read("Can I do PhD in mechanical engineering?")
     assert ask.kinds == ("subjects",) and "**Mechanical Engineering** is open" in ask.reply.text and "55%" in ask.reply.text
+
+
+def test_is_a_named_subject_good_here_also_says_what_the_student_gets():
+    ask = phd.read("Is SRU good for a PhD in agriculture compared to other universities?")
+    assert ask.kinds == ("subjects", "research") and "School of Agriculture" in ask.reply.text and "450+" in ask.reply.text
+    assert phd.read("PhD in agriculture").kinds == ("subjects",)
+
+
+async def test_a_detail_left_open_about_the_phd_brings_no_admissions_call(public_chat, monkeypatch):
+    """"Can I stay in the hostel during my PhD?" ended with the form for a call from admissions. The PhD office answers that."""
+    monkeypatch.setattr(agent, "_use_model", lambda client=None: True)
+    open_answer = "There are separate hostels for boys and girls. We don’t have a confirmed update from SR University on hostel places for Ph.D. scholars yet. Please call the PhD office (9618027788)."
+    public_chat.answers += [open_answer] * 3
+    shown = await Chat().say("Can I stay in the hostel during my PhD?")
+    assert "9618027788" in shown.text and "counsellor_update" not in shown.types, (shown.text, shown.types)

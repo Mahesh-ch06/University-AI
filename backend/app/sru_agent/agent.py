@@ -2833,7 +2833,7 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                 # A failed look-up is never an enquiry for SRU; an answer cut short after "SRU hasn’t confirmed …" is.
                 if ((not failed or counsellor_updates.MISSING in (ev.get("answer") or "")) and not direct and not guided_card
                         and kwargs.get("require_contact_details") and not blocked and act.kind in _EXCHANGES
-                        and (not fee_lock.get("settled") or fee_lock.get("call_about"))):
+                        and (fee_lock.get("call_about") or not (fee_lock.get("settled") or phd.about(question)))):     # the PhD office answers that
                     wanted = fee_lock.get("call_about")
                     update = await counsellor_updates.offer_for(
                         ev, wanted or question, session_id, conv, unresolved=_TURN_GAP.get() or bool(wanted), requested=bool(wanted))
