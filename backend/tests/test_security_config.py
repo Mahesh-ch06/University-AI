@@ -29,7 +29,8 @@ def _csp() -> dict[str, str]:
 
 def test_csp_blocks_inline_script_and_plugins():
     csp = _csp()
-    assert csp["script-src"] == "script-src 'self'"
+    # The one other host is Google Analytics on srubuddy.in (docs/124-google-analytics.md). Inline scripts stay refused.
+    assert csp["script-src"] == "script-src 'self' https://www.googletagmanager.com"
     assert csp["object-src"] == "object-src 'none'"
     assert "base-uri" in csp and "'self'" in csp["base-uri"]
 
@@ -43,6 +44,14 @@ def test_csp_frame_ancestors_only_the_university():
 def test_csp_connect_src_has_no_third_party_ai_or_any_vercel_site():
     connect = _csp()["connect-src"]
     assert "vercel.app" not in connect and "googleapis" not in connect
+
+
+def test_csp_sends_data_only_to_our_server_and_google_analytics():
+    """A tag for another service added in Google Tag Manager cannot send anything from this site."""
+    assert set(_csp()["connect-src"].split()[1:]) == {
+        "'self'", "https://university-ai-luwe.onrender.com", "https://www.googletagmanager.com",
+        "https://*.google-analytics.com", "https://analytics.google.com",
+    }
 
 
 def test_cors_default_does_not_allow_any_vercel_site():

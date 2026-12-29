@@ -6,7 +6,7 @@
 export const CRM_HOST = "crm.srubuddy.in";
 /** Where "Open student chat" leads from there: that address shows only the console. */
 export const CHAT_HOME = "https://srubuddy.in/";
-const STUDENT_HOSTS = ["srubuddy.in", "www.srubuddy.in"];
+export const STUDENT_HOSTS = ["srubuddy.in", "www.srubuddy.in"];
 
 export function isCrmHost(host: string = window.location.hostname): boolean {
   return host.toLowerCase() === CRM_HOST;

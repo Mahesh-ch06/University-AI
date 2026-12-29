@@ -97,6 +97,21 @@ def _agent_callbacks_are_put_back():
         setattr(tools, name, value)
 
 
+def _finish_background_saves():
+    """Run what this test still had to save. Many chat tests share one event loop, and it stands still as soon as a test
+    ends: a save that was a little slower than its test stayed half done, and the next test that waits for saves on a
+    loop of its own failed (GitHub, 29 Dec 2026: 5 failures and 19 minutes instead of 4, only because saves were slow)."""
+    import asyncio
+    from app.sru_agent import memory
+
+    for loop in {task.get_loop() for task in memory._tasks}:
+        if loop.is_closed() or loop.is_running():
+            continue
+        while mine := [task for task in memory._tasks if task.get_loop() is loop]:
+            _done, stuck = loop.run_until_complete(asyncio.wait(mine, timeout=30))
+            assert not stuck, f"a background save of this test never finished: {stuck}"
+
+
 @pytest.fixture(autouse=True)
 def _agent_memory_stays_in_the_test():
     """The live app keeps student profiles and chat context in PostgreSQL (app/main.py wires the
@@ -117,6 +132,7 @@ def _agent_memory_stays_in_the_test():
     memory._pending_writes.clear()
     _clear_test_redis()
     yield
+    _finish_background_saves()
     memory._profile_loading.clear()
     memory._local.clear()
     memory._hot.clear()

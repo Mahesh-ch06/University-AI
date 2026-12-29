@@ -35,12 +35,12 @@ This document defines the production security standards, defense-in-depth archit
 ### 5. Security Misconfiguration & HTTP Headers - OWASP Top 10 A05
 - **Content-Security-Policy (CSP)**:
   - `default-src 'self'`
-  - `script-src 'self'`
+  - `script-src 'self' https://www.googletagmanager.com` (Google Analytics on srubuddy.in only, [124](124-google-analytics.md); no inline scripts)
   - `style-src 'self' 'unsafe-inline' https://fonts.googleapis.com`
   - `font-src 'self' https://fonts.gstatic.com data:`
   - `img-src 'self' data: https: blob:`
-  - `connect-src 'self' https://*.onrender.com https://*.vercel.app https://generativelanguage.googleapis.com`
-  - `frame-ancestors 'self' https://*.vercel.app https://sru.edu.in https://*.sru.edu.in http://localhost:* http://127.0.0.1:*`
+  - `connect-src 'self' https://university-ai-luwe.onrender.com https://www.googletagmanager.com https://*.google-analytics.com https://analytics.google.com`
+  - `frame-ancestors 'self' https://sru.edu.in https://*.sru.edu.in`
 - **Transport Security**: HSTS enabled with `Strict-Transport-Security: max-age=31536000; includeSubDomains; preload`.
 - **CORS Configuration**: Default whitelist allows `localhost`, `vercel.app`, and `sru.edu.in` (`https://(www\.)?sru\.edu\.in`). Credentials are disabled (`allow_credentials=False`).
 

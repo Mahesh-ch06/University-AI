@@ -86,6 +86,7 @@ async def _everything_saved() -> None:
             break
         await asyncio.sleep(0.02)
     await memory.flush_state_writes()
+    await memory.flush()                 # telemetry, shown cards and the other saves too
 
 
 async def _always(*_a, **_k):
