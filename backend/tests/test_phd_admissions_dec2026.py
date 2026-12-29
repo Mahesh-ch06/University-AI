@@ -184,6 +184,29 @@ def test_for_phd_repeats_the_question_before(before, then, wanted):
     assert phd.follow_up(then, {}, [{"role": "user", "text": before}]) == wanted
 
 
+@pytest.mark.parametrize("before, then, wanted", [
+    ("Can I do a part time PhD?", "Will I get any stipend then?", "no fellowship listed for the part-time Ph.D."),
+    ("PhD stipend", "Is it the same for part time?", "no fellowship listed for the part-time Ph.D."),
+    ("पीएचडी में स्टाइपेंड कितना मिलता है?", "पार्ट टाइम पीएचडी में भी मिलेगा?", "no fellowship listed for the part-time Ph.D."),
+    ("Tell me about PhD", "Is the 3 years experience compulsory for me? I am a fresher", "3 years"),
+    ("Job chestu PhD cheyocha?", "Evarini contact cheyali?", PHD_OFFICE),
+    ("How to apply for PhD?", "what about part time", REGULAR_FORM),
+])
+def test_a_follow_up_keeps_how_the_student_wants_to_study(before, then, wanted):
+    full = phd.follow_up(then, {"study_focus": "phd"}, [{"role": "user", "text": before}])
+    assert full and wanted in answer(full).reply.text
+
+
+def test_a_question_about_the_own_share_is_about_the_fee():
+    assert answer("After the PhD fellowship, how much do I spend from my pocket?").priced
+    assert not answer("How much is the PhD fellowship?").priced
+
+
+def test_an_earlier_degree_is_not_the_course_asked_for():
+    for question in ("Mera MBA hai, kya main management mein PhD kar sakta hoon?", "Nenu M.Tech chesanu, PhD cheyali anukuntunna"):
+        assert phd.about(question) == phd.AREA
+
+
 def test_a_new_subject_ends_the_phd():
     about_phd = [{"role": "user", "text": "PhD eligibility"}]
     assert phd.follow_up("B.Tech CSE fees", {}, about_phd) is None and phd.follow_up("Where is the hostel?", {}, about_phd) is None

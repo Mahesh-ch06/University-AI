@@ -47,7 +47,7 @@ _DEGREE = (r"(?:b\.?\s?tech|m\.?\s?tech|b\.e\.?|m\.e\.?|mba|mca|bba|bca|b\.?\s?s
 _BACKGROUND = re.compile(
     rf"\b(?:after|completed?|complet(?:ing)|finish\w*|done|did|have|having|has|with|hold\w*|pursuing|studying|passed|got|scored|my|in|of|from|for|a|an|direct\w*)\s+(?:my |a |an |the |his |her |only |just )*"
     rf"{_DEGREE}\b(?:\s+(?:degree|student|graduate|holder|cse|ece|eee|mechanical|civil|agriculture|physics|chemistry|maths?)s?)?|\b{_DEGREE}\s+(?:students?|graduates?|holders?|degree|tarvata|tarwata|taruvata|"
-    rf"ke baad|completed|with|lo|mein|me)\b", re.I)
+    rf"ke baad|completed|with|lo|mein|me|hai|kiya|ki hai|undi|chesanu|chesaanu|chesina|aipoyindi|ayindi)\b|\b(?:mera|meri|naa|naadi)\s+{_DEGREE}\b", re.I)
 _COURSE = re.compile(r"\b(?:[bm]\.?\s?tech|bba|mba|mca|bca|[bm]\.?\s?sc|b\.?com|b\.?des|polytechnic|diploma|intermediate|inter|10\+2)\b", re.I)
 # Not about joining the Ph.D.: the handbook (regulations, library) or another part of the chat knows these.
 _ELSEWHERE = re.compile(
@@ -75,7 +75,7 @@ _FIELDS: tuple[tuple[str, str, str], ...] = (          # what is written, the su
     (r"\bagricultur\w*\b|\bagri\b", "", "School of Agriculture"),
 )
 
-_FEE = (r"(?<!cof)fees?(?=\b|structure|details?)|\bfess\b|\bfeez\b|\btuition\b|\bcosts?\b|\bcharges?\b|\bpric(?:e|ing)\b|\bpayable\b|\binstal+ments?\b|\bkharch\w*|\bshulk\w*|"
+_FEE = (r"(?<!cof)fees?(?=\b|structure|details?)|\bfess\b|\bfeez\b|\btuition\b|\bcosts?\b|\bcharges?\b|\bpric(?:e|ing)\b|\bpayable\b|\b(?:out of|from) (?:my |our |own )*pocket\b|\binstal+ments?\b|\bkharch\w*|\bshulk\w*|"
         r"\bhow much (?:do|does|should|will|to|is) (?:i|we|it|the|pay|a)\b(?: (?:need to |have to )?pay)?|ఫీజు\w*|ఫీస్\w*|ఖర్చు\w*|फीस|फ़ीस|शुल्क|खर्च|கட்டண\w*|ಶುಲ್ಕ|ഫീസ്")
 # In reading order: what an earlier line takes is not read again by a later one ("last date to apply" is about a date).
 _KINDS: tuple[tuple[str, re.Pattern], ...] = tuple((name, re.compile(pattern, re.I)) for name, pattern in (
@@ -124,7 +124,7 @@ university college sruni warangal telangana kindly thanks thank okay sure hi hey
 currently presently already possible possibly must being been were very really exactly basically actually still give gives
 much many total full high write writing fill filled compulsory mandatory necessary needed without direct directly semester yearly company program programme programmes programs programparttime time
 india indian student students candidate candidates scholar scholars person people anyone someone everyone holder holders
-entha enta enti emiti ela evaru undi unda undha untundi unnaya cheyali cheyyali cheyyalante cheyalante kavali cheppandi cheppu naaku naku meeru mari chesanu chesaanu avthunda avutunda istaru isthara istara vastundi
+same also spend after evarini evariki evarni kisko kisse kisi leaving fresher weekends weekend entha enta enti emiti ela evaru undi unda undha untundi unnaya cheyali cheyyali cheyyalante cheyalante kavali cheppandi cheppu naaku naku meeru mari chesanu chesaanu avthunda avutunda istaru isthara istara vastundi
 kitna kitni kitne kaise kaun kaunsa kahan karna karne karu kare karni chahiye hain liye mujhe mera meri baad milta milti milega hota hoti sakta sakte sakti batao bataiye bataye kyun wala wali
 eppadi evlo irukka venum enna panna mudiyuma kaay kasa kashi aahe pahije
 2027 2028 year
@@ -214,7 +214,7 @@ def read(message: str, state: dict | None = None, history: list | None = None, *
     from . import fee_access
     if "fees" in kinds and fee_access.worries_about_cost(message):
         kinds = [k for k in kinds if k not in ("fees", "fellowship")] + ["fellowship"]      # a worry: what helps, not the price again
-    if "fellowship" in kinds and "fees" in kinds and not re.search(_FEE, re.sub(r"\bhow much\b.*", "", text, flags=re.I), re.I):
+    if "fellowship" in kinds and "fees" in kinds and not re.search(r"\bpocket\b", text, re.I) and not re.search(_FEE, re.sub(r"\bhow much\b.*", "", text, flags=re.I), re.I):
         kinds.remove("fees")                                                # "how much is the fellowship?"
     part, full, field = bool(_PART.search(text)), bool(_FULL.search(text)), _field(text)
     chancellor = bool(_CHANCELLOR.search(text))
@@ -273,11 +273,11 @@ def _settled(kinds: list[str], text: str, *, part: bool, chancellor: bool, field
 
 def follow_up(message: str, state: dict, history: list | None) -> str | None:
     """"fees", "how to apply", "Mathematics" or "contact number" after a Ph.D. answer, as the complete question."""
-    if not (message or "").strip() or len(message.split()) > 9:
+    if not (message or "").strip() or len(message.split()) > 14:
         return None
     last = next((h.get("text") or "" for h in reversed(history or []) if h.get("role") == "user"), "")
     if about(message):
-        return _same_question(message, last)
+        return _same_question(message, last) or _other_way(message, last)
     area = state.get("study_focus") if state.get("study_focus") in (AREA, POSTDOC) else about(last)
     if not area or _ELSEWHERE.search(message) or _COURSE.search(_BACKGROUND.sub(" ", message)):
         return None
@@ -288,11 +288,28 @@ def follow_up(message: str, state: dict, history: list | None) -> str | None:
     named = bool(_PART.search(said) or _FULL.search(said) or _CHANCELLOR.search(said) or _REGULAR.search(said))
     if any(w.lower().strip("'’") not in _FILLER for w in _WORD.findall(rest)):
         return None
+    if area == AREA and (way := _other_way(message, last)):
+        return way
     if area == AREA and _field(said) and not set(kinds) - {"overview", "subjects"}:           # the answer to "Which subject are you planning?"
         return f"PhD in {message.strip(' .!?')}" + (" syllabus" if re.search(r"syllab", last, re.I) else "")
     if not (set(kinds) - {"overview"} or named) or re.fullmatch(r"\W*(?:but |and |ok(?:ay)? )?(?:why|good|best|support)\W*", message, re.I):
         return None                                                          # "Why?" asks about the answer, not about the Ph.D.
-    return f"{'Post-doctoral fellowship' if area == POSTDOC else 'PhD'} {message.strip()}"
+    # "Will I get a stipend then?" after a question about the part-time Ph.D.
+    way = " part-time" if _PART.search(lingo_normalize.understood(last)) and not named and set(kinds) & {"fellowship", "fees", "apply"} else ""
+    return f"{'Post-doctoral fellowship' if area == POSTDOC else 'PhD'} {message.strip()}{way}"
+
+
+def _other_way(message: str, last: str) -> str | None:
+    """"Is it the same for part time?" after a question about the fee or the stipend: that question, for the other way to study."""
+    said, before = lingo_normalize.understood(message), lingo_normalize.understood(last)
+    part, full = bool(_PART.search(said)), bool(_FULL.search(said))
+    if part == full or about(last) != AREA and not _FOR_PHD.fullmatch(last):
+        return None
+    kinds, rest = _read(_PART.sub(" ", _FULL.sub(" ", message)))
+    if set(kinds) - {"overview"} or any(w.lower().strip("'’") not in _FILLER for w in _WORD.findall(rest)):
+        return None
+    asked = [k for k in _read(before)[0] if k in ("fellowship", "fees", "apply")]
+    return f"{_CHIPS[asked[0]]} {'part-time' if part else 'full-time'}" if len(asked) == 1 else None
 
 
 _FOR_PHD = re.compile(r"\W*(?:(?P<go>(?:and|ok(?:ay)?|what about|how about|then|for|in|i mean|i meant)\s+)*)(?:for |in |the |a |my )*ph\.?\s?d\.?(?: (?:program(?:me)?|admissions?|course|ki|ke liye|kosam|lo))?\W*", re.I)
