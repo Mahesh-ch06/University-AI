@@ -224,6 +224,8 @@ def read(message: str, state: dict | None = None, history: list | None = None, *
     if chancellor and _REGULAR.search(text) or "fellowship" in kinds and _BOTH.search(text) and not part:
         chancellor = False                                                  # both of them
         kinds = ["fellowship", *[k for k in kinds if k not in ("fellowship", "overview", "eligibility", "apply")], *(["apply"] if re.search(r"\b(?:forms?|links?|appl)", text, re.I) else [])]
+    if _PERCENT.search(text) and re.search(_DEGREE, text, re.I) and "eligibility" not in kinds and set(kinds) & {"fellowship", "apply"}:
+        kinds = ["eligibility", *kinds]                                     # "I have 52% in M.Tech, which fellowship can I get?"
     kinds = _settled(kinds, text, part=part, chancellor=chancellor, field=field)
     for used in (_PART, _FULL, _CHANCELLOR, _REGULAR, _BOTH, *(re.compile(p, re.I) for p, _, _ in _FIELDS)):
         rest = used.sub(" ", rest)
@@ -298,7 +300,8 @@ def follow_up(message: str, state: dict, history: list | None) -> str | None:
         rest = used.sub(" ", rest)
     named = bool(_PART.search(said) or _FULL.search(said) or _CHANCELLOR.search(said) or _REGULAR.search(said))
     if area == AREA and not set(kinds) - {"overview"} and not named and not _field(said) and _POINTS_BACK.search(message) and not _ABOUT_THE_CHAT.search(message):
-        before = [k for k in _read(last)[0] if k in _CHIPS]
+        ask = read(last)
+        before = sorted((k for k in ask.kinds if k in _CHIPS), key=lambda k: k != "fellowship") if ask else []     # what a student can "get"
         return f"{_CHIPS[before[0]] if before else 'PhD'}: {message.strip()}"
     if any(w.lower().strip("'’") not in _FILLER for w in _WORD.findall(rest)):
         return None
@@ -628,9 +631,9 @@ _ADMISSIONS = re.compile(r"\badmissions?\s+(?:office|team|department|desk|cell|h
 _LINK = re.compile(r"https?://[^\s)>\]*]+", re.I)
 
 
-def faults(words: str, ask: Ask, facts: str) -> list[str]:
-    """What the facts and the question don't support. Any of it sends the checked answer instead."""
-    known = {f.replace(",", "") for f in _FIGURE.findall(facts)} | {f.replace(",", "") for f in _FIGURE.findall(ask.reply.text)}
+def faults(words: str, ask: Ask, facts: str, said: str = "") -> list[str]:
+    """What the facts and the student's own words (`said`) don't support. Any of it sends the checked answer instead."""
+    known = {f.replace(",", "") for text in (facts, ask.reply.text, said) for f in _FIGURE.findall(text)}
     found = [f"figure: {f}" for f in _FIGURE.findall(_LINK.sub(" ", words)) if len(f.replace(",", "")) >= 2 and f.replace(",", "") not in known]
     links = set(_LINK.findall(facts))
     found += [f"link: {u[:60]}" for u in _LINK.findall(words) if u.rstrip(".,;") not in links]

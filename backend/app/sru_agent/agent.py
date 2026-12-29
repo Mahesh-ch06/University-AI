@@ -1255,7 +1255,8 @@ async def _phd_words(ask, message, session_id, telemetry, **kw) -> str | None:
     brief, facts = phd.brief(ask)
     words = await _model_words(brief, message, session_id, facts=facts, link_used=used, **kw)
     _apply_rounds_telemetry(telemetry, used.get("link"))
-    if words and (wrong := [*phd.faults(words, ask, facts), *(["gap sentence"] if counsellor_updates.MISSING in counsellor_updates.polish(words) else []),
+    said = " ".join([message, *(str(h.get("text") or "") for h in (kw.get("history") or [])[-6:] if h.get("role") == "user")])    # "68%": the student's own
+    if words and (wrong := [*phd.faults(words, ask, facts, said), *(["gap sentence"] if counsellor_updates.MISSING in counsellor_updates.polish(words) else []),
                             *(["amount"] if not ask.priced and fee_access.withhold(words, phd.pay())[1] else [])]):
         log.info("phd words rejected for session %s: %s", (session_id or "")[:8], "; ".join(wrong)[:200])
         telemetry.fallback_reason = f"phd words: {wrong[0]}"[:200]

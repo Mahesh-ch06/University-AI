@@ -262,6 +262,27 @@ def test_a_whole_question_about_working_is_not_the_question_before():
     assert phd.follow_up("What about a part time PhD?", {"study_focus": "phd"}, history) == "PhD fellowships part-time"
 
 
+def test_the_model_may_repeat_the_students_own_marks_only():
+    question = "I scored 68 in the entrance test of another university, which PhD fellowship should I go for?"
+    ask = phd.read(question)
+    facts, words = phd.brief(ask)[1], "With 68 in that test you can apply for the Chancellor's Fellowship of ₹1,00,000 a month."
+    assert not phd.faults(words, ask, facts, question)
+    assert phd.faults(words, ask, facts) and phd.faults(words.replace("68", "72"), ask, facts, question)
+
+
+@pytest.mark.parametrize("question, first", [
+    ("I have 52% in M.Tech, which fellowship can I get?", "55%"), ("I finished M.Tech CSE with 68%, which fellowship should I go for?", "68%")])
+def test_marks_beside_a_fellowship_question_are_checked_first(question, first):
+    ask = answer(question)
+    assert ask.kinds == ("eligibility", "fellowship") and first in ask.reply.text.split("\n")[0] and "₹40,000" in ask.reply.text
+
+
+def test_what_if_goes_back_to_the_fellowship_not_to_the_earlier_degree():
+    before = [{"role": "user", "text": "I finished M.Tech CSE with 68% and I love building AI apps in Python, which PhD fellowship should I go for?"}]
+    full = phd.follow_up("What if I don't get that one?", {"study_focus": "phd"}, before)
+    assert full == "PhD fellowships: What if I don't get that one?" and answer(full).kinds == ("fellowship",)
+
+
 def test_the_own_share_after_a_fellowship_is_the_full_time_fee():
     said = answer("After the PhD fellowship, how much do I spend from my pocket?").reply.text
     assert "₹60,000" in said and "₹35,000" not in said
