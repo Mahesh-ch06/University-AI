@@ -248,6 +248,9 @@ async def flush():
     straight after a write)."""
     while _tasks:
         await asyncio.gather(*list(_tasks), return_exceptions=True)
+        # gather() returns without a pause when all of them are done already, so their own clean-up never gets a turn:
+        # without this line the wait could go round forever (a restart that hangs, 29 Dec 2026)
+        _tasks.difference_update([task for task in _tasks if task.done()])
 
 
 async def _flush_key(key):
