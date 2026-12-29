@@ -10,7 +10,7 @@ from . import config, names
 
 # Change this whenever the wording below changes, so a chat log can be matched to the prompt
 # that produced it (AGENTS.md rule 13: prompts are versioned).
-PROMPT_VERSION = "2026-12-24.1"  # docs/121: a ranking's global and national results never share a sentence.
+PROMPT_VERSION = "2026-12-29.1"  # docs/125: Ph.D. facts and the PhD and PDF offices.
 
 _HIDDEN_PROFILE_KEYS = ("phone_saved", "last_lead_id", "last_lead_key", "last_lead_type", "last_fee",
                        # details from an EARLIER conversation: never used unless the student asks to reuse them

@@ -123,7 +123,8 @@ async def test_unspaced_research_followup_avoids_ug_estimate(chat):
     await chat("B.Tech CSE fees")
     await chat("ecephdprogramparttime")
     result = await chat("whatwillbethefeestructure")
-    assert "part-time Ph.D." in result["answer"] and "₹" not in result["answer"]
+    assert "Part-time Ph.D." in result["answer"] and "₹35,000" in result["answer"]         # docs/125
+    assert "₹60,000" not in result["answer"] and "B.Tech" not in result["answer"]
     assert not focused_answers.read("B.Tech ECE fees", [{"role": "user", "text": "PhD fees"}], source="typed")
 
 

@@ -97,7 +97,7 @@ PG scholarships depend only on the percentage in the qualifying degree. The stan
 | Transportation fee (university bus) | To be confirmed | Optional; the transport department confirms it at the time of joining; not included in fee estimates |
 
 Merit scholarships reduce tuition only; they never apply to these charges. There is no separate "admission fee".
-The 2027-28 fee card lists no application form fee and no Ph.D. fee; the Admissions Office confirms those.
+The 2027-28 fee card lists no application form fee for UG and PG; the Admissions Office confirms it. The Ph.D. has its own fees; contact the PhD office (9618027788).
 Hostel charges are in section 5.
 
 ### Semester-wise fee, Year 1 (standard fee, day scholar)
@@ -225,7 +225,7 @@ hostel is added to a fee only when the student chooses it.
 
 ## 7. Official admissions contacts
 
-- **Admissions Helpline**: 833 100 3030 (+91 833 100 3030)
+- **Admissions Helpline**: 833 100 3030 (+91 833 100 3030). Not for the Ph.D.: PhD office 9618027788, PDF (post-doctoral) office 8008826673
 - **Campus Visit Number**: 833 100 4040 (+91 833 100 4040)
 - **Email**: `admissions@sru.edu.in` / `info@sru.edu.in`
 - **Application Portal**: [https://admission.sru.edu.in/](https://admission.sru.edu.in/)
@@ -236,6 +236,6 @@ hostel is added to a fee only when the student chooses it.
 
 ## 8. Not on the fee card (ask the Admissions Office)
 
-The application form fee, the Ph.D. fee, the list of documents required at admission, the fee refund policy,
+The application form fee, the list of documents required at admission, the fee refund policy,
 payment dates and instalment rules, and scholarship continuation rules are not printed on the 2027-28 fee card.
 The agent must say these are confirmed by the Admissions Office rather than state them.

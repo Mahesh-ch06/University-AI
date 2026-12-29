@@ -95,7 +95,7 @@ def test_training_skills_are_distinct_from_the_mca_curriculum():
     ("School of Agriculture faculty and labs", ["19 School", "16 with PhDs", "soil science", "Mohana"]),
     ("IBAP", ["3+2", "UMass Lowell", "Finance or Business Analytics"]),
     ("MTech in CSE a masters?", ["two-year", "Power Electronics", "Data Science"]),
-    ("PhD Chancellor Fellowship", ["own notice", "full-time", "55%"]),
+    ("PhD Chancellor Fellowship", ["own application form", "full-time", "55%", "9618027788"]),
 ])
 def test_indexed_topics_from_the_two_uploads(question, terms):
     assert any(p["source"].startswith(("21_", "22_")) and all(t in p["text"] for t in terms)

@@ -290,27 +290,7 @@ def _schools(q: str, area: str) -> Guide | None:
 
 
 def _research(q: str, area: str) -> Guide | None:
-    if re.fullmatch(r"(?:cse)?phd(?:program(?:me)?)?parttime|parttimephd(?:incse)?", q.replace(" ", "")):
-        return Guide("phd", Reply("For a **part-time Ph.D.**, SRU requires employment at a recognised institution "
-                     "or industry and an employer NOC releasing you for coursework. Are you checking eligibility "
-                     "or funding?", (_RESEARCH,), chips=("PhD eligibility", "PhD assistantships")))
-    if re.fullmatch(r"difference between phd (?:application form )?chancellor fellowship(?: program)?"
-                     r"(?: only for cse)?(?: apply here)?(?: and)? phd (?:application form )?full time (?:and )?part time", q):
-        return Guide("phd", Reply("The regular **Ph.D.** application covers full-time and employed part-time study. "
-                     "The **Chancellor Fellowship** form you mention is labelled for CSE. We don’t have a confirmed "
-                     "update on that fellowship’s award or eligibility terms yet.", (_RESEARCH,),
-                     chips=("PhD assistantships", "PhD eligibility")))
-    if q in {"phd assistantships", "what is the targeted financial assistantships", "phd financial assistantships"}:
-        return Guide("phd", Reply("SRU offers competitive **monthly assistantships** to full-time Ph.D. scholars. "
-                     "They normally run for three years and require eight hours of teaching or lab assistance "
-                     "each week, progress reports and satisfactory teaching feedback. An award is separate from admission.",
-                     (_RESEARCH,), chips=("PhD eligibility", "Part-time PhD")))
-    if q == "phd eligibility" or area == "phd" and q in {"is there any eligibility criteria for this",
-                                                        "eligibility criteria", "eligibility"}:
-        return Guide("phd", Reply("One Ph.D. entry route is a qualifying **master’s with 55% aggregate** or "
-                     "equivalent, with category relaxations. Selection weighs the qualifying exam at 70% and "
-                     "the interview and proposal at 30%. Assistantships are competitive and for full-time scholars.",
-                     (_RESEARCH,), chips=("PhD assistantships", "Part-time PhD")))
+    # Questions about the Ph.D. itself are answered in phd.py (docs/125).
     if re.fullmatch(r"(?:is )?masters? in cse and (?:post graduation )?mtech (?:the )?same|masters? in cse vs mtech", q):
         return Guide("mtech", Reply("An **M.Tech in CSE** is one type of master’s degree. The term “master’s in "
                      "computer science” is broader and can also mean an M.Sc. SRU’s two-year M.Tech CSE offers "

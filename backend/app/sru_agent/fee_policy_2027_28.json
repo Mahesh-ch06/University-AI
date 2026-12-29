@@ -851,7 +851,7 @@
     "JEE Main: 30% is printed as 90–94.5 percentile and 40% as 95+; a percentile between 94.5 and 95 is not covered and is flagged for verification.",
     "Minimum marks: 55% for B.Tech CSE and ECE (and their specialisations), 50% for other UG programmes. B.Tech AI & Robotics and B.Tech IEP (CSE / ECE) are listed on their own rows, so 50% is applied; confirm.",
     "PG minimum (50% in the qualifying degree) is subject to confirmation.",
-    "The fee card lists no application form fee and no Ph.D. fee; the Admissions Office confirms them."
+    "The fee card lists no application form fee for UG and PG; the Admissions Office confirms it. The Ph.D. fee is in verified_facts.json (fact.phd.fees)."
   ],
   "jee_gap_note": "The fee card lists 90–94.5 percentile for 30% and 95+ for 40%; a JEE percentile between 94.5 and 95 is not covered, so no scholarship is applied for it and the Admissions Office confirms.",
   "transport_note": "The university bus fee will be confirmed at the time of joining.",

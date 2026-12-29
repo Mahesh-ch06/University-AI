@@ -38,7 +38,7 @@ from app.config import GEMINI_FALLBACK_MODELS as _FALLBACK_MODELS
 from app.services import card_service, video_service
 from .lingo import registry as lingo_registry, localize as lingo_localize, normalize as lingo_normalize, quality as lingo_quality
 from . import university_overview
-from . import companion, dining, places, placement_answers, study_guidance, conversation, focused_answers, guidance, merit, rankings, social_suggestions, counsellor_updates, why_sru
+from . import companion, dining, phd, places, placement_answers, study_guidance, conversation, focused_answers, guidance, merit, rankings, social_suggestions, counsellor_updates, why_sru
 from . import estimates, fee_access, interaction, next_question, open_question, reviewed, standing, wording
 from . import campus_life, citations, conduct, programme_catalogue, education_loans, language, names, language_turn, compound, library, fact_service, fee_coordinator, fee_journey, fee_plan, llm_loop, observability, policy_engine, policy_models, policy_service, postprocess, semantic_router, structured_flows, suggestion_policy, tool_runner, understanding
 from .llm_loop import (
@@ -785,6 +785,7 @@ async def _say(text, message, session_id, conversation_id, used=(), cards=(), su
             suggestions = [s for s in suggestions if s.startswith("Use my saved")]
     if not any(t.get("is_action") for t in used or ()):
         text = counsellor_updates.polish(text)
+    text = phd.own_office(text, lock.get("meaning") or message)
     cards = _with_marks_form(text, list(cards or []), session_id, profile=profile)
     note = _MARKS_NOTE.get()
     if note:
@@ -1242,6 +1243,23 @@ async def _dining_words(meal, message, session_id, telemetry, **kw) -> str | Non
                             *(["amount"] if fee_access.withhold(words)[1] else [])]):
         log.info("dining words rejected for session %s: %s", (session_id or "")[:8], "; ".join(wrong)[:200])
         telemetry.fallback_reason = f"dining words: {wrong[0]}"[:200]
+        words = None
+    return words
+
+
+async def _phd_words(ask, message, session_id, telemetry, **kw) -> str | None:
+    """The model's answer to a Ph.D. question, or None when it can't be used or says more than the facts do."""
+    if not _use_model(kw.get("client")):
+        return None
+    used = {}
+    brief, facts = phd.brief(ask, message)
+    words = await _model_words(brief, message, session_id, facts=facts, link_used=used, **kw)
+    _apply_rounds_telemetry(telemetry, used.get("link"))
+    said = " ".join([message, *(str(h.get("text") or "") for h in (kw.get("history") or [])[-6:] if h.get("role") == "user")])    # "68%": the student's own
+    if words and (wrong := [*phd.faults(words, ask, facts, said), *(["gap sentence"] if counsellor_updates.MISSING in counsellor_updates.polish(words) else []),
+                            *(["amount"] if not ask.priced and fee_access.withhold(words, phd.pay())[1] else [])]):
+        log.info("phd words rejected for session %s: %s", (session_id or "")[:8], "; ".join(wrong)[:200])
+        telemetry.fallback_reason = f"phd words: {wrong[0]}"[:200]
         words = None
     return words
 
@@ -2797,7 +2815,8 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                     } if failed else None)
                 if fee_lock["on"]:
                     ev, form = await _fee_locked(ev, message, session_id, conv, source=kwargs.get("source"),
-                                                 held=fee_lock.get("held_question"), asked=fee_lock.get("asked"), failed=failed)
+                                                 held=fee_lock.get("held_question"), asked=fee_lock.get("asked"), failed=failed,
+                                                 paid=fee_lock.get("paid") or ())
                     if form:
                         yield {"type": "card", "card": form}
                 view, written = applicants.current(session_id, conv), ev.get("answer") or ""
@@ -2814,7 +2833,7 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                 # A failed look-up is never an enquiry for SRU; an answer cut short after "SRU hasn’t confirmed …" is.
                 if ((not failed or counsellor_updates.MISSING in (ev.get("answer") or "")) and not direct and not guided_card
                         and kwargs.get("require_contact_details") and not blocked and act.kind in _EXCHANGES
-                        and (not fee_lock.get("settled") or fee_lock.get("call_about"))):
+                        and (fee_lock.get("call_about") or not (fee_lock.get("settled") or phd.about(question)))):     # the PhD office answers that
                     wanted = fee_lock.get("call_about")
                     update = await counsellor_updates.offer_for(
                         ev, wanted or question, session_id, conv, unresolved=_TURN_GAP.get() or bool(wanted), requested=bool(wanted))
@@ -3019,7 +3038,7 @@ def _fee_prompt(card) -> bool:
 
 
 async def _fee_locked(ev: dict, message: str, session_id: str, conversation_id, *, source: str | None = None,
-                      held: str | None = None, asked: str | None = None, failed: bool = False) -> tuple[dict, dict | None]:
+                      held: str | None = None, asked: str | None = None, failed: bool = False, paid: tuple = ()) -> tuple[dict, dict | None]:
     """Withhold prices without a mobile. Only hold a question when it needs a fee lookup.
 
     held: the protected part of a mixed message (asked), whose public part ev answers."""
@@ -3031,7 +3050,7 @@ async def _fee_locked(ev: dict, message: str, session_id: str, conversation_id, 
         if ev.get(field):
             ev[field] = [v for v in details_forms.safe_payload(ev[field]) if not details_forms.priced_payload(v)]
     answer = ev.get("answer") or ""
-    public, has_amount = fee_access.withhold(answer)
+    public, has_amount = fee_access.withhold(answer, paid)
     fee_form = any(_fee_prompt(c) for c in kept)
     has_price = has_amount or len(kept) != len(cards)
     if not (has_price or fee_form or held):
@@ -3256,7 +3275,7 @@ async def _with_next_question(ev: dict, message: str, meaning: str | None, sessi
     try:
         said = str(ev.get("answer") or "")
         state = await memory.get_conversation_state(session_id, conversation_id)
-        busy = quiet or dining.answered(message, state) or interaction.step_waiting(state) or state.get("confirm_lead") or any(
+        busy = quiet or phd.about(meaning or message) or dining.answered(message, state) or interaction.step_waiting(state) or state.get("confirm_lead") or any(
             re.match(r"contact_details_form|counsellor_|home_state|fee_|calculate_fee|get_special_concessions", str(c.get("type") or ""))
             or c.get("campus_links") for c in ev.get("cards") or [])
         question, changes = next_question.follow(message, meaning, said, state, seed=str(conversation_id or session_id), quiet=bool(busy))
@@ -3544,8 +3563,13 @@ async def _run_turn(
             if conv_state.get("active_applicant", "self") != "self":
                 mine = (conv_state.get("other_applicants") or {}).get("self") or {}
         asked_before = wording.without_introductions(history)
-        full = open_question.resolve(message, mine, waiting=act.step if mine is conv_state else None,
-                                     answers_step=bool(_answers_open_step(message, conv_state)))
+        # "Fees?" or "contact number" after a Ph.D. answer is about the Ph.D., not about a course from earlier (docs/125).
+        full = None
+        if source == "typed" and not going_back and act.step in (None, "phone") and act.kind != interaction.DECLINE \
+                and not (tools.find_phone(message) or intents.is_callback_request(message)):
+            full = phd.follow_up(message, conv_state, asked_before)
+        full = full or open_question.resolve(message, mine, waiting=act.step if mine is conv_state else None,
+                                             answers_step=bool(_answers_open_step(message, conv_state)))
         if not full and not going_back and source == "typed":
             # "Is it per year or semester?" after the CSE fee: the same rule for an amount without its subject.
             full = open_question.about_the_bus(message, asked_before) \
@@ -3563,7 +3587,7 @@ async def _run_turn(
 
         # "Is non-veg served, and what is the CSE fee?": the first half is answered now, the second waits for the number.
         if (lock is not None and lock["on"] and source != "button" and not (conv_state.get("pending_action") or conv_state.get("confirm_lead"))
-                and (mixed := fee_access.split(message))):
+                and (mixed := phd.both_halves(message, fee_access.split(message)))):
             lock.update(held_question=mixed.held, asked=message, meaning=mixed.public)
             message = mixed.public
             if conv_state.get("gate_pending"):
@@ -3678,19 +3702,24 @@ async def _run_turn(
             return
     # A bus destination, payment method or scheme question cannot select a
     # programme or supply a score. Resolve before writes, reply after the gate.
-    focused = report = study = settled = None
+    focused = report = study = settled = scholar = None
     if not (form or reply_context or conv_state.get("pending_action") or conv_state.get("confirm_lead")
             or tools.find_phone(topic) or intents.is_callback_request(topic)):
         lang = language_turn.current()
-        if require_contact_details and not held and not details_forms.needs_phone(topic):
+        if require_contact_details:
+            scholar = phd.read(topic, conv_state, history, source=source)      # the Ph.D. and post-doctoral fellowships (docs/125)
+        if require_contact_details and not scholar and not held and not details_forms.needs_phone(topic):
             report = placement_answers.read(topic, conv_state)
-        if require_contact_details and not report and (not held or held == topic):
+        if scholar:
+            study = study_guidance.Guide(scholar.area, scholar.reply)
+        elif require_contact_details and not report and (not held or held == topic):
             study = study_guidance.read(topic, conv_state, history, source=source)
-        settled = standing.read(topic, conv_state, history, source=source, name=companion.first_name(profile, history)
+        settled = None if scholar else standing.read(topic, conv_state, history, source=source, name=companion.first_name(profile, history)
                                 ) if require_contact_details and not _answers_open_step(topic, conv_state) else None
         study, report = (None, None) if settled else (study, report)
-        if lock is not None and settled:
+        if lock is not None and (settled or scholar):
             lock["settled"] = True                       # it names what is open and who can tell: no call offer, in any language
+            lock["paid"] = phd.pay() if scholar and not scholar.priced else ()
         focused = settled or (study.reply if study else report.reply if report else focused_answers.read(
             topic, history, source=source, roman=lang.language if lang and lang.script == "Latn" else ""))
     # A course-code lookup is a continuation only when it uses the current
@@ -3699,7 +3728,9 @@ async def _run_turn(
             and re.search(r"\b\d{2}EE\d{3}[A-Z]{2}\d{3}\b", topic, re.I)
             and any(s.get("document_id") == focused_answers._CURRICULUM for s in focused.sources)):
         study = study_guidance.Guide("btech_eee", focused)
-    if conv_state.get("study_focus") and not study and not (form and conv_state.get("gate_pending")):
+    # Leaving the mobile form open or saying no to it is not a new subject.
+    if conv_state.get("study_focus") and not study and not (conv_state.get("gate_pending") and (
+            form or contact_action or act.kind == interaction.DECLINE)):
         conv_state["study_focus"] = None
         await memory.update_conversation_state(session_id, conversation_id, study_focus=None)
     view = None
@@ -3920,13 +3951,15 @@ async def _run_turn(
                         ) or bare_name_only
         # Entry and general questions stay anonymous. Only fee-related requests use this policy.
         guided = (not (form or reply_context or (view and view.temporary) or intents.is_callback_request(message))
-                  and fee_coordinator.scholarship_request(message, phone_saved=bool(existing_phone)))
+                  and not scholar and fee_coordinator.scholarship_request(message, phone_saved=bool(existing_phone)))
         ctx["guided"] = guided
         resuming_academics = (fee_journey._CONTINUE.search(message) and
                               (conv_state.get("fee_intake") or {}).get("waiting_for") not in (None, "done"))
-        worried = fee_access.worries_about_cost(message)
+        worried = not scholar and fee_access.worries_about_cost(message)
         # The bus has no published charge, so its answer (standing.py) holds no amount and needs no number.
-        fee_ask = (details_forms.needs_phone(message) and not (guided or resuming_academics or worried or settled)) or bool(
+        # A Ph.D. fellowship is paid to the scholar: only a question about the Ph.D. fee waits for the number.
+        fee_ask = (details_forms.needs_phone(message) and not (guided or resuming_academics or worried or settled)
+                   and (not scholar or scholar.priced)) or bool(scholar and scholar.priced) or bool(
             view and view.scenario and conv_state.get("active_program") and re.search(r"%|rank|marks?", message, re.I)
             and not re.search(r"eligib|qualify", message, re.I))
         locked = details_forms.contact_required(profile)
@@ -3951,7 +3984,7 @@ async def _run_turn(
             async for ev in _support_options(message, session_id, conversation_id, profile, conv_state, history):
                 yield ev
             return
-        if locked and not (form or reply_context) and fee_access.asks_how_scholarships_are_decided(message):
+        if locked and not (form or reply_context or scholar) and fee_access.asks_how_scholarships_are_decided(message):
             async for ev in _scholarship_basis(message, session_id, conversation_id, profile, conv_state):
                 yield ev
             return
@@ -3979,7 +4012,8 @@ async def _run_turn(
             # Preserve the request so either a mobile or a refusal answers this form.
             if fee_ask and not bad_phone:
                 conv_state["gate_pending"] = message
-                await memory.update_conversation_state(session_id, conversation_id, gate_pending=message)
+                await memory.update_conversation_state(session_id, conversation_id, gate_pending=message,
+                                                       **({"study_focus": scholar.area} if scholar else {}))
             if not contact_action and not bad_phone:
                 await memory.update_conversation_state(session_id, conversation_id, gate_source=source)
             # Remembered so the number given next is read as the answer to THIS question, not as a callback
@@ -4130,9 +4164,17 @@ async def _run_turn(
                 "fee_eval", "fee_intake", "last_fee_args", "selected_program", "applicant_details", "active_applicant")):
             changes.update(active_program=study.area, active_level=fees.program_level(study.area))
         await memory.update_conversation_state(session_id, conversation_id, **changes)
-        async for ev in _say(study.reply.text, message, session_id, conversation_id, plain=True, resume=False,
+        text, native, told = study.reply.text, False, None
+        if scholar and not scholar.exact:
+            # Something more than the checked answers cover: the model answers it from the same facts.
+            told = observability.PolicyTurnTelemetry(session_id=session_id, conversation_id=conversation_id, message=message,
+                                                     detected_intent="PHD", response_mode="generated")
+            words = await _phd_words(scholar, message, session_id, told, history=history, profile=profile, conv_state=conv_state, client=client)
+            text, native = (words, True) if words else (phd.plain(scholar), False)
+            told.response_mode = "generated" if words else "deterministic"
+        async for ev in _say(text, message, session_id, conversation_id, plain=True, resume=False, localised=native,
                              profile=profile, sources=study.reply.sources, suggestions=study.reply.chips,
-                             exact_chips=True, auto_videos=False):
+                             exact_chips=True, auto_videos=False, telemetry=told):
             yield ev
         return
 
@@ -6605,7 +6647,7 @@ async def _run_turn(
         passages = guide.passage + ("\n\n" + passages if passages else "")
         if isolated_guide:
             facts_note = None
-    place_note = "\n".join(filter(None, (places.scope_note(message), dining.note(message))))
+    place_note = "\n".join(filter(None, (places.scope_note(message), dining.note(message), phd.note(message))))
     if place_note:
         facts_note = place_note + ("\n" + facts_note if facts_note else "")
     if facts_note:
@@ -6750,8 +6792,8 @@ async def _run_turn(
         planned_parts = ([a["ask"] for a in plan.asks] + plan.additional) if plan else []
         asks = planned_parts if len(planned_parts) > len(turn.asks) else turn.asks
         # Avoid streaming an incomplete first draft during a narrow correction.
-        if overview or repeated or multiple or issue or placement_question or isolated_guide or button_facts:
-            live_ok = False
+        if overview or repeated or multiple or issue or placement_question or isolated_guide or button_facts or phd.about(message):
+            live_ok = False                        # a Ph.D. answer: its office is checked before anything is shown
         turn_telemetry.understanding.update({
             "history_chars": sum(len(h.get("text") or "") for h in model_history),
             "repeat": repeated, "parts": len(asks), "strategy": (plan.strategy or "general") if plan else "general",
@@ -7371,6 +7413,7 @@ async def _run_turn(
         final = companion.shape(final, history, program=_focus_prog_name, name=first_name,
                                 board_known=bool(ctx["profile"].get("board_key") and _act_lvl != "pg"),
                                 english=not lang or lang.is_english, shown=citations.strip_markers(streamed[:shown]))
+    final = phd.own_office(final, message)
     if not streamed:
         for piece in _chunks(final):
             yield {"type": "token", "delta": piece}
@@ -7470,6 +7513,8 @@ async def _run_turn(
             history=history, active_topic=active_topic, answer=final,
             active_level=act_level,
         )
+        if not (spec_chips or target_chips) and phd.about(message):
+            base_suggestions = phd.buttons(message)
 
         if guide and not (offered_chart or any(details_forms.is_fee_card(c) for c in cards)):
             # Only one compact guide. Keep actionable forms and put the optional poster behind a disclosure.

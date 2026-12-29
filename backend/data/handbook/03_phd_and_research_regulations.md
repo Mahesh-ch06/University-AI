@@ -7,12 +7,12 @@
 
 ---
 
-## 2. Competitive Ph.D. Assistantships / Fellowships
-SR University provides competitive monthly financial assistantships for full-time research scholars:
-* **₹50,000 per month**: For full-time scholars whose immediately preceding degree is from premier institutes (**IITs, NITs, or IIITs**).
-* **₹40,000 per month**: For all other eligible full-time scholars.
-* **₹25,000 per month + Free Campus Accommodation & Meals**: For full-time scholars who choose to stay in university hostels. Includes room, three meals daily, snacks, and laundry facility without any additional charges.
-* **Tenure**: Valid for a period of **3 years** from the date of admission registration (extendable up to two times for 6 months in exceptional cases).
+## 2. Ph.D. Fellowships (Assistantships) for Full-Time Scholars
+SR University provides competitive monthly fellowships for full-time research scholars (updated by SR University on 29 Dec 2026; these two replace all earlier assistantship amounts):
+* **Regular Fellowship: ₹40,000 per month**. For full-time Ph.D. scholars in Engineering, Agriculture, Sciences and Humanities and Management. All full-time applicants, also in CSE & AI, can apply for it.
+* **Chancellor's Fellowship: ₹1,00,000 per month**. Only for full-time Ph.D. scholars in CSE & AI with strong coding skills and good knowledge of AI/ML applications. It has its own application form.
+* The fellowships are for full-time scholars. No fellowship is listed for part-time scholars.
+* **Tenure** (Ph.D. regulations): Valid for a period of **3 years** from the date of admission registration (extendable up to two times for 6 months in exceptional cases).
 * **Assistantship Conditions**:
   - Scholars must provide **8 hours per week** of teaching/laboratory assistance.
   - Must maintain a student teaching feedback score of **$\ge 4.0$ out of 5.0**.
@@ -29,8 +29,12 @@ SR University provides competitive monthly financial assistantships for full-tim
 ---
 
 ## 4. Selection Process & Weightage
-* **Application**: Online via `https://admission.sru.edu.in/`.
-* **Entrance Test Exemption**: Candidates with valid qualification in **UGC-NET, UGC-CSIR NET, GATE, CEED, or SET** are exempt from the written entrance exam.
+* **Application**: Online, with a form of its own for each case:
+  - Full-time and part-time Ph.D., all subjects: `https://sraap.in/phd/student_login.php`
+  - Chancellor's Fellowship, only full-time in CSE & AI: `https://sraap.in/cphd/student_login.php`
+* **Contact for the Ph.D.**: PhD office **9618027788**. For a post-doctoral fellowship (PDF): PDF office **8008826673**. The admissions helpline is not for Ph.D. questions.
+* **Entrance Test Pattern**: 100 multiple-choice questions, about 2 hours, no negative marking.
+* **Entrance Test Exemption**: Candidates with valid qualification in **UGC-NET, UGC-CSIR NET, GATE, CEED, or SET** are exempt from the written entrance exam. The Ph.D. page names CSIR, NET, GATE or equivalent qualifications.
 * **SRU Written Eligibility Test**: For other candidates; consists of 50% Research Methodology and 50% subject-specific syllabus.
 * **Selection Weightage**:
   - **70% Weightage**: Performance in SRU Eligibility Test / National Qualifying Exam.

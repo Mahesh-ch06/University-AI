@@ -154,4 +154,4 @@ are not offered as such; the Admissions Office confirms anything not listed here
 - CE: Construction Technology & Management
 
 ### Doctoral studies
-- Ph.D.: offered; its fee, dates and entrance process are not on the fee card and are confirmed by the Admissions Office.
+- Ph.D.: full-time and part-time, 3-4 years, in the Schools of Computer Science & Artificial Intelligence (4 programmes), Engineering (7), Business (2), Sciences and Humanities (10) and Agriculture (9). Its fee is not on the fee card. Contact: PhD office **9618027788**.

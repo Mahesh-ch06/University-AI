@@ -78,7 +78,7 @@ async def test_five_part_question_or_no_shortcut(chat):
     ("CSE AIML subjects", ["generative AI", "machine learning"]),
     ("M.Sc Agriculture branches", ["Agronomy", "Soil Science"]),
     ("BBA IBAP", ["3+2", "UMass Lowell"]),
-    ("Part time PhD", ["NOC", "employment"]),
+    ("Part time PhD", ["NOC", "employed in a recognised"]),
     ("School of Design", ["Interior Design", "Fashion Design"]),
     ("CSE Cyber Security", ["secure coding", "digital forensics"]),
     ("What is quantum computing and AI? Is it available as a B.Tech programme?", ["Quantum AI", "B.Tech CSE"]),

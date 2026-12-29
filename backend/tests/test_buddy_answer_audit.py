@@ -131,7 +131,7 @@ def test_skills_and_funding_get_source_passages_for_the_model():
     assert "MCA R23" in skills and "coding assessments" in skills and "id: " in skills
     assert "MCA R23" not in campus_guide.study_evidence("technical skills", "mba", "")
     funding = campus_guide.study_evidence("is there eligibility for this?", None, "PhD assistantships")
-    assert "full-time" in funding and "Chancellor" not in funding
+    assert "full-time" in funding and "₹40,000" in funding and "Chancellor's Fellowship" in funding      # docs/125
     assert "Master's Degree" in campus_guide.study_evidence("PhD with a master's degree?", None, "")
     assert campus_guide.study_evidence("is there eligibility for this?", None, "Hostel food") == ""
     instructions = prompt.build_system_prompt()

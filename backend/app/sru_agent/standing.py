@@ -298,7 +298,10 @@ _OFFICES = (
 
 
 def office(question: str) -> str:
+    from . import phd
     text = understood(question or "")
+    if (area := phd.about(question)) and not re.search(r"\b(?:hostels?|mess|bus(?:es)?|transport\w*|librar\w*|placements?)\b", text, re.I):
+        return re.sub(r"\*", "", phd.office(area)).replace("the ", "The ", 1)      # never the admissions helpline for the Ph.D. (docs/125)
     return next((name for words, name in _OFFICES if re.search(words, text, re.I)), "The Admissions Office (833 100 3030)")
 
 

@@ -493,9 +493,9 @@ def _pg_research(message: str) -> QuickAnswer | None:
     if _PG_OTHER_TOPIC.search(low):
         return None
     if "phd" in low or "ph.d" in low or "doctor" in low:
-        return QuickAnswer("Yes, SR University offers the **Ph.D.** We’re waiting for SR University to confirm "
-                           f"the {config.ADMISSION_YEAR} Ph.D. fee, admission dates and entrance process.",
-                           ["Research at SRU", "Talk to a counsellor"], entity_rule=True)
+        from . import phd
+        found = phd.read(message)                                  # docs/125
+        return QuickAnswer(found.reply.text, list(found.reply.chips), entity_rule=True) if found and found.exact else None
     p = d["programs"]["mtech"]
     specs = fees.specialisations("mtech")
     return QuickAnswer(f"Yes. **M.Tech** (2 years) is offered in {', '.join(specs) if specs else 'several specialisations'}. "
@@ -749,13 +749,9 @@ def _design_interest(message: str) -> QuickAnswer | None:
 
 def _entrance_test(message: str) -> QuickAnswer:
     lines = []
-    try:
-        text = (_HANDBOOK / "03_phd_and_research_regulations.md").read_text(encoding="utf-8")
-        if "SRU Written Eligibility Test" in text and "UGC-NET" in text:
-            lines.append("For the **Ph.D.**, SRU holds a written eligibility test (50% research methodology, 50% "
-                         "subject); candidates with UGC-NET, UGC-CSIR NET, GATE, CEED or SET are exempt.")
-    except OSError:
-        pass
+    from . import phd
+    if test := phd.read("PhD entrance test"):
+        lines.append(test.reply.text.split("\n\n")[0])
     named = re.search(r"\bsrsat\b", message or "", re.I)
     text = (("We’re waiting for SR University to confirm whether SRSAT applies to this intake. "
              if named else "") +
