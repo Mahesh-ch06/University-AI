@@ -42,6 +42,8 @@ _NAME = re.compile(
     r"పీ? ?హెచ్\W? ?డీ?|పి ?హెచ్\W? ?డి|డాక్టరేట్|पी\.? ?एच\.? ?डी\.?|पीएच\.?डी|डॉक्टरेट|பி\.? ?எச்\.? ?டி|ಪಿ\.? ?ಎಚ್\.? ?ಡಿ|പി\.? ?എച്ച്\.? ?ഡി|পি\.? ?এইচ\.? ?ডি", re.I)
 _FELLOWSHIP_NAME = re.compile(r"\bchancell?or(?:['’]?s)? (?:ph\.?d\.? )?fell?ow\s?ship\w*|\bcphd\b|\bphd office\b", re.I)
 _ANY_FELLOWSHIP = re.compile(r"\bfell?ow\s?ships?\b|ఫెలోషిప్\w*|फ[ेै]लोशिप", re.I)      # SR University has fellowships only for these two
+_AMOUNT = r"(?:₹ ?|rs\.? ?)?(?:40,?000|40 ?k|1,?00,?000|(?:1|one) lakh)\b"
+_STIPEND_OF = re.compile(rf"\b{_AMOUNT}[^?.]{{0,25}}\bstip+[ea]nds?\b|\bstip+[ea]nds?\b[^?.]{{0,25}}{_AMOUNT}", re.I)       # "Is the 40000 stipend taxable?"
 _DEGREE = (r"(?:b\.?\s?tech|m\.?\s?tech|b\.e\.?|m\.e\.?|mba|mca|bba|bca|b\.?\s?sc|m\.?\s?sc|m\.?\s?phil|m\.?\s?com|b\.?\s?com|m\.a\.?|bachelor\w*|master\w*|"
            r"(?:post[\s-]?)?graduat\w+|p\.?g|u\.?g|degree)")
 _BACKGROUND = re.compile(
@@ -82,7 +84,7 @@ _KINDS: tuple[tuple[str, re.Pattern], ...] = tuple((name, re.compile(pattern, re
     ("exempt", r"\b(?:ugc|csir)[\s/-]*(?:ugc|csir)?[\s-]*net\b(?:[\s/-]*jrf)?|\bnet(?:[\s/-]+jrf)?\b|\bcsir\b|\bgate\b(?: (?:score|rank|qualified|exam))?|\bceed\b|\bjrf\b|\bslet\b|\bexempt\w*|\b(?:without|skip) (?:an? |the )?(?:entrance|exam|test)\w*(?: (?:test|exam))?"),
     ("experience", r"\b(?:\d+|one|two|three|four|five)\+? ?(?:years?|yrs?) (?:of )?(?:full[\s-]?time )?(?:work|working|teaching|industry|industrial|job|research)?\s*experience\b|\b(?:work|working|teaching|industry|industrial|job|professional)\s*experience\b|\bexperience\b|\bfreshers?\b|అనుభవం|अनुभव"),
     ("dates", r"\b(?:last|closing|due|start(?:ing)?|opening|end|final|exam|test|interview|admission|application|entrance(?: test| exam)?)\s*(?:date|day)s?\b(?:\s+(?:to|of|for)\s+(?:the\s+)?(?:apply\w*|appl\w+|admissions?|registration|submi\w+))?|\bdead ?lines?\b|"
-              r"\bwhen\b[^?.]{0,60}|\bnotification\b|\bresults?\b|\b(?:applications?|admissions?|registrations?) (?:are |is )?(?:still |now )?(?:open|opened|closed|started)\b|\b(?:are|is) (?:the )?(?:applications?|admissions?|registrations?) (?:still |now )?(?:open|closed|started)\b|"
+              r"\bwhen\b(?:(?! and )[^?.]){0,60}|\bnotification\b|\bresults?\b|\b(?:applications?|admissions?|registrations?) (?:are |is )?(?:still |now )?(?:open|opened|closed|started)\b|\b(?:are|is) (?:the )?(?:applications?|admissions?|registrations?) (?:still |now )?(?:open|closed|started)\b|"
               r"\bstill open\b|\bschedule\b|\bnext (?:batch|intake|session)\b|\bdates?\b|\beppudu\b|\bkab\b|చివరి తేదీ|ఎప్పుడు|अंतिम (?:तिथि|तारीख)|लास्ट डेट|कब"),
     ("seats", r"\b(?:how many |number of |no\.? of |total )?(?:seats?|vacanc\w*|positions|openings?|slots?)\b|\bintake\b|సీట్లు|सीट\w*"),
     ("documents", r"\b(?:documents?|certificates?|marks ?(?:memos?|sheets?))\b(?: (?:are |is )?(?:required|needed|necessary))?|\brequired documents?\b|పత్రాలు|दस्तावेज़?"),
@@ -124,7 +126,7 @@ university college sruni warangal telangana kindly thanks thank okay sure hi hey
 currently presently already possible possibly must being been were very really exactly basically actually still give gives
 much many total full high write writing fill filled compulsory mandatory necessary needed without direct directly semester yearly company program programme programmes programs programparttime time
 india indian student students candidate candidates scholar scholars person people anyone someone everyone holder holders
-same also spend after evarini evariki evarni kisko kisse kisi leaving fresher weekends weekend entha enta enti emiti ela evaru undi unda undha untundi unnaya cheyali cheyyali cheyyalante cheyalante kavali cheppandi cheppu naaku naku meeru mari chesanu chesaanu avthunda avutunda istaru isthara istara vastundi
+same also spend after evarini evariki evarni kisko kisse kisi leaving fresher weekends weekend entha enta enti emiti ela evaru undi unda undha untundi unnaya cheyali cheyyali cheyyalante cheyalante kavali cheppandi cheppu naaku naku meeru mari nenu nenoo chestu chesthu cheyocha cheyyocha cheyochha cheyyochha cheyacha chadivanu anukuntunna anukuntunnanu anukunna chesanu chesaanu avthunda avutunda istaru isthara istara vastundi
 kitna kitni kitne kaise kaun kaunsa kahan karna karne karu kare karni chahiye hain liye mujhe mera meri baad milta milti milega hota hoti sakta sakte sakti batao bataiye bataye kyun wala wali
 eppadi evlo irukka venum enna panna mudiyuma kaay kasa kashi aahe pahije
 2027 2028 year
@@ -151,7 +153,7 @@ def about(message: str) -> str | None:
     text = lingo_normalize.understood(message or "")
     if _POSTDOC.search(text):
         return POSTDOC
-    if not (_NAME.search(text) or _FELLOWSHIP_NAME.search(text) or _ANY_FELLOWSHIP.search(text)):
+    if not (_NAME.search(text) or _FELLOWSHIP_NAME.search(text) or _ANY_FELLOWSHIP.search(text) or _STIPEND_OF.search(text)):
         return None
     return None if _COURSE.search(_BACKGROUND.sub(" ", text)) else AREA
 
@@ -217,6 +219,7 @@ def read(message: str, state: dict | None = None, history: list | None = None, *
     if "fellowship" in kinds and "fees" in kinds and not re.search(r"\bpocket\b", text, re.I) and not re.search(_FEE, re.sub(r"\bhow much\b.*", "", text, flags=re.I), re.I):
         kinds.remove("fees")                                                # "how much is the fellowship?"
     part, full, field = bool(_PART.search(text)), bool(_FULL.search(text)), _field(text)
+    full = full or {"fees", "fellowship"} <= set(kinds) and not part and bool(re.search(r"\bpocket\b", text, re.I))
     chancellor = bool(_CHANCELLOR.search(text))
     if chancellor and _REGULAR.search(text) or "fellowship" in kinds and _BOTH.search(text) and not part:
         chancellor = False                                                  # both of them
@@ -232,6 +235,9 @@ def read(message: str, state: dict | None = None, history: list | None = None, *
 def _settled(kinds: list[str], text: str, *, part: bool, chancellor: bool, field) -> list[str]:
     """One answer for what several words ask together."""
     has = set(kinds)
+    if "eligibility" in has and has & {"fellowship", "fees", "apply", "test", "syllabus"} and not _PERCENT.search(text) \
+            and not dict(_KINDS)["eligibility"].search(_BACKGROUND.sub(" ", text)):
+        kinds = [k for k in kinds if k != "eligibility"]                    # "I finished M.Tech, how much is the stipend?"
     if "exempt" in has:
         kinds = [k for k in kinds if k != "test"]                           # "I have GATE, do I need to write the exam?"
         if not _PERCENT.search(text) and not re.search(r"\beligib", text, re.I):
@@ -271,13 +277,18 @@ def _settled(kinds: list[str], text: str, *, part: bool, chancellor: bool, field
     return kinds or ["overview"]
 
 
+_POINTS_BACK = re.compile(r"^\W*(?:and |but |so |ok(?:ay)?,? )?(?:what (?:if|happens)|(?=[^?]*\?)(?=.*\b(?:that|this|it|those|these) one\b|.*\b(?:that|it|those|them)\b)(?:can|could|will|would|is|are|does|do|how|what|which|when|should|must)\b)", re.I)
+_ALSO = re.compile(r"\b(?:same|also|too|as well|what about|how about|and|for|bhi|kuda|kooda|koodaa)\b|కూడా|भी", re.I)      # "What about a part-time PhD?"
+_ABOUT_THE_CHAT = re.compile(r"\b(?:telugu|hindi|english|tamil|language|translate|explain|repeat|again|mean|sure|name|you|your)\b", re.I)
+
+
 def follow_up(message: str, state: dict, history: list | None) -> str | None:
     """"fees", "how to apply", "Mathematics" or "contact number" after a Ph.D. answer, as the complete question."""
     if not (message or "").strip() or len(message.split()) > 14:
         return None
     last = next((h.get("text") or "" for h in reversed(history or []) if h.get("role") == "user"), "")
     if about(message):
-        return _same_question(message, last) or _other_way(message, last)
+        return _same_question(message, last) or (_other_way(message, last) if _ALSO.search(message) else None)
     area = state.get("study_focus") if state.get("study_focus") in (AREA, POSTDOC) else about(last)
     if not area or _ELSEWHERE.search(message) or _COURSE.search(_BACKGROUND.sub(" ", message)):
         return None
@@ -286,6 +297,9 @@ def follow_up(message: str, state: dict, history: list | None) -> str | None:
     for used in (_PART, _FULL, _CHANCELLOR, _REGULAR, _BOTH, *(re.compile(p, re.I) for p, _, _ in _FIELDS)):
         rest = used.sub(" ", rest)
     named = bool(_PART.search(said) or _FULL.search(said) or _CHANCELLOR.search(said) or _REGULAR.search(said))
+    if area == AREA and not set(kinds) - {"overview"} and not named and not _field(said) and _POINTS_BACK.search(message) and not _ABOUT_THE_CHAT.search(message):
+        before = [k for k in _read(last)[0] if k in _CHIPS]
+        return f"{_CHIPS[before[0]] if before else 'PhD'}: {message.strip()}"
     if any(w.lower().strip("'’") not in _FILLER for w in _WORD.findall(rest)):
         return None
     if area == AREA and (way := _other_way(message, last)):
@@ -428,9 +442,8 @@ def _fellowship(chancellor: bool = False, part: bool = False, field=None, **_) -
                 f"**{regular} a month** if you join full-time.")
     if chancellor:
         return (f"The **Chancellor's Fellowship** is **{top} a month**. You can apply for it if:\n\n"
-                "- you join the Ph.D. **full-time**\n- your Ph.D. is in **CSE & AI**\n- you have **strong coding skills** and good knowledge of **AI/ML applications**\n\n"
-                f"It has its own form: **[Apply here]({_meta('contacts')['apply_chancellor']})**. All other full-time applicants, also in CSE & AI, can apply for the "
-                f"Regular Fellowship of **{regular} a month**.")
+                "- you join the Ph.D. full-time\n- your Ph.D. is in CSE & AI\n- you have strong coding skills and good knowledge of AI/ML applications\n\n"
+                f"It has its own form: [Apply here]({_meta('contacts')['apply_chancellor']}). All other full-time applicants can apply for the Regular Fellowship of **{regular} a month**.")
     if field and field[1] != _CSAI:
         return (f"Full-time Ph.D. scholars in {_short(field[1])} can apply for the Regular Fellowship of **{regular} a month**. The Chancellor's Fellowship is only for CSE & AI.")
     return ("SR University has two fellowships for **full-time** Ph.D. scholars:\n\n"
@@ -588,8 +601,9 @@ def _facts(*, fees: bool) -> list[str]:
     reg = p["regulations"]
     lines = [fact_service.get_fact(_IDS[n]).statement for n in ("programme", "fellowships", "research")]
     lines += [f"Ph.D. regulations: {reg['relaxation_percent']}% lower minimum for {reg['relaxation_for']}; direct entry after a four-year bachelor's degree needs {reg['direct_entry_min_percent']}% and extra coursework; "
-              f"the entrance test counts for {reg['test_share']}% and the interview with the research proposal for {reg['interview_share']}%; at least {reg['min_years']} and at most {reg['max_years']} years; "
+              f"the entrance test counts for {reg['test_share']}% and the interview with the research proposal for {reg['interview_share']}%; "
               f"a part-time scholar is {reg['part_time']}.",
+              f"The Ph.D. takes {_years()}, full-time or part-time: give this as the duration. {reg['max_years']} years is only the limit in the regulations.",
               "The fellowships are for full-time scholars only.",
               f"The Ph.D. page lists at least {p['eligibility']['experience_years_listed']} years of full-time work experience, without saying who needs it.",
               f"The PhD office's number is {c['phd_office']}. The PDF (post-doctoral) office's number is {c['pdf_office']}.",
@@ -620,6 +634,11 @@ def faults(words: str, ask: Ask, facts: str) -> list[str]:
     found = [f"figure: {f}" for f in _FIGURE.findall(_LINK.sub(" ", words)) if len(f.replace(",", "")) >= 2 and f.replace(",", "") not in known]
     links = set(_LINK.findall(facts))
     found += [f"link: {u[:60]}" for u in _LINK.findall(words) if u.rstrip(".,;") not in links]
+    reg = (_meta("programme").get("regulations") or {})
+    if re.search(rf"\b{reg.get('min_years')}\s*(?:-|–|to|se|nunchi)\s*{reg.get('max_years')}\b", words):
+        found.append("duration: the limits of the regulations")
+    if re.search(rf"\bup ?to\s*\**{_AMOUNT}|{_AMOUNT}\**\s*(?:(?:a|per|/) ?month\s*|/month\s*|monthly\s*)?(?:varaku|tak|వరకు|तक)", words, re.I):
+        found.append("amount: 'up to'")
     if _HELPLINE.search(words) or _ADMISSIONS.search(words):
         found.append("office: the admissions helpline")
     return found
@@ -631,6 +650,13 @@ def plain(ask: Ask) -> str:
     return ask.reply.text if re.sub(r"\D", "", office()) in re.sub(r"\D", "", ask.reply.text) else f"{ask.reply.text}\n\n{more}"
 
 
+def buttons(message: str) -> list[str]:
+    """The next steps under a Ph.D. answer the model wrote from the handbook (hostel, thesis, coursework)."""
+    if about(message) == POSTDOC:
+        return ["Tell me about PhD"]
+    return [_CHIPS[k] for k in ("eligibility", "fellowship", "apply")]
+
+
 def note(message: str) -> str:
     """For a reply the model writes from the handbook (coursework, thesis, library): the facts and the right office."""
     area = about(message)
@@ -640,12 +666,19 @@ def note(message: str) -> str:
             + f"\nFor a Ph.D. question name {office()} as the contact, for a post-doctoral one {office(POSTDOC)}. Never give the admissions helpline, the Admissions Office or the admission portal for them.")
 
 
+def _written_about(text: str, question: str, contacts: dict) -> str | None:
+    """A reply that gives the PhD office and names no other course is about the Ph.D., also when the question didn't say so."""
+    if not contacts or _COURSE.search(text) or _COURSE.search(question) or dict(_KINDS)["contact"].search(question):
+        return None
+    return next((area for area, key in ((AREA, "phd_office"), (POSTDOC, "pdf_office")) if str(contacts[key]) in re.sub(r"[\s-]", "", text)), None)
+
+
 def own_office(text: str, question: str) -> str:
     """The last check on any reply about the Ph.D. or a post-doctoral fellowship: the right office, not the admissions helpline."""
     if not text or not (_HELPLINE.search(text) or _ADMISSIONS.search(text)):
         return text
-    area = about(question)
     contacts = _meta("contacts")
+    area = about(question) or _written_about(text, question, contacts)
     if not area or not contacts:
         return text
     number = contacts["pdf_office" if area == POSTDOC else "phd_office"]

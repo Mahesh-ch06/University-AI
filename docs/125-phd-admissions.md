@@ -31,7 +31,12 @@ plagiarism) stays in handbook 03. The fee amounts are only in the facts file, be
    entrance test?" repeats that question for the Ph.D.
 4. Questions about the library, thesis, coursework, hostel, placements and the like take the usual path, with these facts beside
    the handbook (`phd.note`).
-5. `phd.own_office` is the last check on every reply: a Ph.D. answer never leaves with the admissions helpline.
+5. `phd.own_office` is the last check on every reply: a Ph.D. answer never leaves with the admissions helpline. This also holds when
+   the question didn't say "Ph.D." ("Is my stipend taxable?"). A reply about several offices keeps them all.
+6. "What if I don't get that one?" is asked again with its subject ("PhD fellowships: ..."), and "What about part time?" repeats the
+   question before it. "Can I do a part-time Ph.D.?" is a question of its own.
+
+The duration is always 3–4 years, as on the Ph.D. page; the 6 years in the regulations are only the limit.
 
 **Fee and fellowship.** The Ph.D. fee opens the mobile number form like any other fee. A fellowship is paid *to* the scholar, so
 its amount is public. `fee_access.withhold` gets the two amounts as `paid`, so they stay in every language while a fee is cut.
@@ -57,6 +62,12 @@ Science & AI were not in the text. Buddy says so and gives the PhD office's numb
   patents filed, 159 granted, 9,300+ papers), so the Ph.D. page's two figures are not shown.
 - **Fellowship conditions.** Handbook 03 still has the conditions of the regulations (three years, eight hours of teaching a week, monthly
   report). They were not in the new text.
+
+## Real Gemini
+
+`evals/student_questions.py --phd` (GitHub: Actions, Live eval, `students-phd`) asks 32 questions about the Ph.D. in English, Telugu and Hindi
+and prints every answer. The flag `wrong_office` marks an answer with the admissions helpline. The first run (29 Dec 2026) showed one such answer, a
+duration of "3 to 6 years", a date question answered without its second half, and one Telugu question answered in English. All four have tests now.
 
 Tests: `tests/test_phd_admissions_dec2026.py`. A question that names a B.Tech or other fee and the Ph.D. fee together gets the
 first fee; the Ph.D. fee is then a second question.

@@ -944,7 +944,7 @@ def generate_cards(
             "schools and courses", "which courses", "all courses", "list of courses",
             "what to study", "fields of study", "specializations offered", "schools offered"
         )
-    ) and not any(k in msg_lower for k in ("fee", "fees", "cost", "how much", "tuition", "vs", "compare", "curriculum", "syllabus"))
+    ) and not any(k in msg_lower for k in ("fee", "fees", "cost", "how much", "tuition", "vs", "compare", "curriculum", "syllabus")) and not re.search(r"\bcourse ?work\b|\bph\.?\s?d\b", msg_lower)
     if is_courses_query:
         if _can_show("programs_offered"):
             cards.append(PROGRAMS_OFFERED_CARD)

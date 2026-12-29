@@ -7512,6 +7512,8 @@ async def _run_turn(
             history=history, active_topic=active_topic, answer=final,
             active_level=act_level,
         )
+        if not (spec_chips or target_chips) and phd.about(message):
+            base_suggestions = phd.buttons(message)
 
         if guide and not (offered_chart or any(details_forms.is_fee_card(c) for c in cards)):
             # Only one compact guide. Keep actionable forms and put the optional poster behind a disclosure.

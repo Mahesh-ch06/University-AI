@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from app.sru_agent import agent, fact_service, fee_access, fees, phd
+from app.sru_agent import agent, fact_service, fee_access, fees, interaction, phd
 from tests.journeys import Chat, phone, public_chat  # noqa: F401
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
@@ -205,6 +205,84 @@ def test_a_question_about_the_own_share_is_about_the_fee():
 def test_an_earlier_degree_is_not_the_course_asked_for():
     for question in ("Mera MBA hai, kya main management mein PhD kar sakta hoon?", "Nenu M.Tech chesanu, PhD cheyali anukuntunna"):
         assert phd.about(question) == phd.AREA
+
+
+# ---- what real Gemini's answers showed (29 Dec 2026) -------------------------------------------------------------
+@pytest.mark.parametrize("question", ["Is the 40000 stipend taxable and is it paid every month on time?", "Will I get the stipend of ₹1,00,000 in the first month?"])
+def test_the_stipend_with_its_amount_is_the_phd_fellowship(question):
+    assert phd.about(question) == phd.AREA and not answer(question).priced
+
+
+@pytest.mark.parametrize("question", ["What stipend do interns get?", "Is there a stipend during the internship?", "Can I get a 40000 salary job after B.Tech?", "M.Tech stipend 40000"])
+def test_another_stipend_is_not_the_phd(question):
+    assert phd.about(question) is None
+
+
+def test_a_reply_that_names_the_phd_office_never_adds_the_admissions_helpline():
+    said = f"The fellowship is paid every month. The Admissions Office (833 100 3030) can confirm the tax. For more, call the PhD office at {PHD_OFFICE}."
+    checked = phd.own_office(said, "Is my stipend taxable?")
+    assert "833" not in checked and "Admissions" not in checked and checked.count(PHD_OFFICE) == 2
+
+
+@pytest.mark.parametrize("question, said", [
+    ("What are the contact numbers?", f"Admissions helpline: 833 100 3030. PhD office: {PHD_OFFICE}."),
+    ("Which scholarships are there?", f"For B.Tech, call the Admissions Office (833 100 3030). For the Ph.D., call the PhD office ({PHD_OFFICE})."),
+])
+def test_a_reply_about_both_keeps_both_offices(question, said):
+    assert phd.own_office(said, question) == said
+
+
+def test_date_and_syllabus_are_both_answered():
+    ask = answer("When is the PhD entrance exam and what should I study for it?")
+    assert ask.kinds == ("dates", "syllabus") and "sru.edu.in/wp-content" in ask.reply.text and ask.reply.text.count(PHD_OFFICE) == 1
+
+
+@pytest.mark.parametrize("words", ["The Ph.D. takes 3 to 6 years.", "Duration: 3–6 years", "Fellowship ₹40,000 a month varaku istaru.", "You get up to ₹1,00,000 a month."])
+def test_the_model_may_not_stretch_the_duration_or_the_amount(words):
+    ask = phd.read("Can I do my PhD in Warangal while I teach in a college?")
+    assert phd.faults(words, ask, phd.brief(ask)[1])
+
+
+def test_three_to_four_years_and_the_plain_amount_are_fine():
+    ask = phd.read("Can I do my PhD in Warangal while I teach in a college?")
+    assert not phd.faults("It takes 3–4 years. The fellowship is ₹40,000 a month, up to the thesis.", ask, phd.brief(ask)[1])
+
+
+@pytest.mark.parametrize("then, wanted", [("What if I don't get that one?", True), ("Can I change it later?", True), ("Why?", False), ("Thanks", False),
+                                          ("Can you explain that in Telugu?", False), ("What is that hostel like?", False)])
+def test_a_question_that_points_back_stays_with_the_phd(then, wanted):
+    full = phd.follow_up(then, {"study_focus": "phd"}, [{"role": "user", "text": "Which PhD fellowship should I choose?"}])
+    assert bool(full) == wanted and (not full or phd.about(full) == phd.AREA and then in full)
+
+
+def test_a_whole_question_about_working_is_not_the_question_before():
+    history = [{"role": "user", "text": "Nenu M.Tech chesanu, PhD stipend entha?"}]
+    for question in ("Job chestu PhD cheyocha?", "Can I do a part time PhD?"):
+        assert phd.follow_up(question, {"study_focus": "phd"}, history) is None and answer(question).kinds == ("part_time",)
+    assert phd.follow_up("What about a part time PhD?", {"study_focus": "phd"}, history) == "PhD fellowships part-time"
+
+
+def test_the_own_share_after_a_fellowship_is_the_full_time_fee():
+    said = answer("After the PhD fellowship, how much do I spend from my pocket?").reply.text
+    assert "₹60,000" in said and "₹35,000" not in said
+
+
+def test_an_earlier_degree_beside_a_question_is_not_a_question():
+    ask = answer("Nenu M.Tech chesanu, PhD cheyali anukuntunna, stipend entha vastundi?")
+    assert ask.kinds == ("fellowship",) and ask.exact
+
+
+async def test_the_name_question_and_the_buttons_stay_with_the_phd():
+    assert interaction.subject("Which one is for M.Tech graduates?", {}, {"study_focus": "phd"}) == "phd"
+    assert interaction.subject("I finished M.Tech CSE, which PhD fellowship is for me?", {}, {}) == "phd"
+    assert interaction.subject_name("phd") == "the Ph.D."
+    assert phd.buttons("How many coursework credits are required for a Ph.D.?") == ["PhD eligibility", "PhD fellowships", "How to apply for PhD"]
+
+
+def test_coursework_does_not_bring_the_course_list():
+    from app.services import card_service
+    cards = card_service.generate_cards("How many coursework credits are required for a Ph.D.?", "12 credits", session_id="phd-coursework")
+    assert "programs_offered" not in {c.get("type") for c in cards}
 
 
 def test_a_new_subject_ends_the_phd():

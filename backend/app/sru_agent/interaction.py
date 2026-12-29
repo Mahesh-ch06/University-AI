@@ -14,7 +14,7 @@ import hashlib
 import re
 from dataclasses import dataclass
 
-from . import details_forms, fees, followups, home_states, intents, memory, names, suggestion_policy, tools, wording
+from . import details_forms, fees, followups, home_states, intents, memory, names, phd, suggestion_policy, tools, wording
 
 ASK = "ask"                  # a question, or a choice the student made: a real exchange
 STEP = "step"                # the answer to a form or question that was waiting
@@ -422,6 +422,8 @@ _SUBJECTS = {"visit": "campus", "tour_choice": "campus", "virtual_tour": "campus
 def subject(message: str, done: dict, state: dict) -> str | None:
     """What the student is talking about, for the name question and the line after it: a key of the phrase book's
     topics, or a course ("course:btech_cse")."""
+    if area := phd.about(message) or (state.get("study_focus") if state.get("study_focus") in (phd.AREA, phd.POSTDOC) else None):
+        return phd.AREA if area == phd.AREA else None
     topic = suggestion_policy._browse_topic(message, None) or followups.topic_of(
         message, done.get("tools_used"), state.get("active_topic"))
     topic = _SUBJECTS.get(topic, topic)
