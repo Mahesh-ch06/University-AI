@@ -366,10 +366,10 @@ def _overview(**_) -> str:
     p, pay = _meta("programme"), _meta("fellowships")
     return (f"Yes, SR University offers the **Ph.D.**, full-time and part-time, over **{_years()}**. It's open in five areas: "
             f"{_listed([_short(s['name']) for s in p['schools']])}.\n\n"
-            f"- **Who can apply:** you need a relevant master's degree with at least **{p['eligibility']['masters_min_percent']}%**.\n"
-            f"- **Fellowship:** full-time scholars can apply for a fellowship of **{_inr(pay['regular_per_month'])} a month**. In CSE & AI there is also the "
+            f"- **Who can apply:** You need a relevant master's degree with at least **{p['eligibility']['masters_min_percent']}%**.\n"
+            f"- **Fellowship:** Full-time scholars can apply for a fellowship of **{_inr(pay['regular_per_month'])} a month**. In CSE & AI there is also the "
             f"Chancellor's Fellowship of **{_inr(pay['chancellor_per_month'])} a month**.\n"
-            f"- **Selection:** there is an entrance test, unless you have qualified in {_exams()}.\n\n"
+            f"- **Selection:** There is an entrance test, unless you have qualified in {_exams()}.\n\n"
             "What would you like to know more about?")
 
 
@@ -397,10 +397,10 @@ def _eligibility(text: str = "", exempt: bool = False, part: bool = False, **_) 
                 f"To check your own case, call {office()}.")
     if _ALLOWANCE.search(text):
         return (f"The minimum in the master's degree is **{need}%**. The Ph.D. regulations allow **{reg['relaxation_percent']}%** less, so **{eased}%**, for {reg['relaxation_for']}.")
-    lines = [f"- **Master's degree:** you need a relevant master's degree with at least **{need}%** marks.",
-             "- **Bachelor's degree:** with an exceptional academic record you may be eligible for direct entry.",
-             *([] if exempt else [f"- **Entrance test:** you don't have to write it if you have qualified in {_exams()}."]),
-             *([f"- **Part-time:** you need to be {reg['part_time']}."] if part else [])]
+    lines = [f"- **Master's degree:** You need a relevant master's degree with at least **{need}%** marks.",
+             "- **Bachelor's degree:** With an exceptional academic record you may be eligible for direct entry.",
+             *([] if exempt else [f"- **Entrance test:** You don't have to write it if you have qualified in {_exams()}."]),
+             *([f"- **Part-time:** You need to be {reg['part_time']}."] if part else [])]
     return ("Here's who can apply for the Ph.D. at SR University:\n\n" + "\n".join(lines) + f"\n\nThe Ph.D. page also lists at least {rule['experience_years_listed']} years of full-time work experience. "
             f"{office()[0].upper() + office()[1:]} can tell you whether you need it.")
 
@@ -522,8 +522,8 @@ def _research(**_) -> str:
     r = _meta("research")
     return ("Here's what you get as a Ph.D. scholar at SR University:\n\n"
             f"- **Guidance:** {r['phd_faculty']} Ph.D. faculty, including postdocs from top universities, IITs and NITs, guide you from the first idea to the final thesis.\n"
-            f"- **Real projects:** the university has {r['sponsored_projects']} sponsored projects and programmes, with {r['research_funding']} in research funding.\n"
-            "- **Support around you:** you work with advanced labs, interdisciplinary centres, and global and industry partners.\n\n"
+            f"- **Real projects:** The university has {r['sponsored_projects']} sponsored projects and programmes, with {r['research_funding']} in research funding.\n"
+            "- **Support around you:** You work with advanced labs, interdisciplinary centres, and global and industry partners.\n\n"
             "Which area would you like to do your research in?")
 
 
