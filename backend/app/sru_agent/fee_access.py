@@ -25,7 +25,7 @@ _MONEY = re.compile(
 _PAY_UNIT = re.compile(r"\b(?:lpa|lpm)\b", re.I)
 _ROUND_UNIT = re.compile(r"\b(?:crores?|cr)\b|\b(?:lakhs?|lacs?|l)\s*(?:/|per|a)\s*month", re.I)
 # What a public amount is an amount of: pay, money raised or granted, a family income limit, food.
-_PAY = re.compile(r"\b(?:stipends?|salar(?:y|ies)|packages?|ctc|lpa|lpm|funds?|funding|funded|raised|grants?|invest\w*|"
+_PAY = re.compile(r"\b(?:stipends?|fellowships?|salar(?:y|ies)|packages?|ctc|lpa|lpm|funds?|funding|funded|raised|grants?|invest\w*|"
                   r"turnover|revenue|income)\b|स्टाइपेंड|स्टाइपंड|वेतन|पैकेज|స్టైపెండ్|జీతం|ప్యాకేజీ", re.I)
 _FOOD = re.compile(r"\b(?:coffee|tea|meals?|snacks?|biryani|dosa|idli|juice|canteen|cafeteria|menu)\b", re.I)
 _FEE = re.compile(r"\b(?:fees?|tuition|scholar\s*ships?|concessions?|waivers?|discounts?|charges?|payable|costs?|costing|"
@@ -85,7 +85,8 @@ def priced(text: str, heading: str = "") -> bool:
             for figure in _MONEY.finditer(clause):
                 if _PAY_UNIT.search(figure[0]):
                     continue
-                own = _PAY.search(clause) and not _FEE.search(clause)
+                # "Regular Fellowship: ₹40,000 a month": the word stands in the clause before, and no fee is charged by the month.
+                own = (_PAY.search(clause) or _PAY.search(clean) and _MONTHLY.match(clause[figure.end():])) and not _FEE.search(clause)
                 if not own and (both or _on_the_card(figure[0])):
                     return True
         return False if not both else _percent_or_label(clean)
@@ -134,8 +135,16 @@ def _table(rows: list[str]) -> tuple[list[str], bool]:
 _WORTH = re.compile(r"\s+worth\s+(?:₹|rs\.?\s*)\s*[\d,]+(?:\.\d+)?(?:\s*(?:lakhs?|crores?))?(?!\s*(?:lpa|per|/|a\s+month))\b", re.I)
 
 
-def withhold(text: str) -> tuple[str, bool]:
-    """The reply without its protected figures, and whether there were any."""
+def withhold(text: str, paid: tuple[int, ...] = ()) -> tuple[str, bool]:
+    """The reply without its protected figures, and whether there were any.
+
+    paid: amounts this answer states as paid to the student (a Ph.D. fellowship). They are public in every language."""
+    if paid:
+        figures = "|".join(f"{a:,}|{a}|" + (f"{a // 100000},{a % 100000 // 1000:02d},{a % 1000:03d}" if a >= 100000 else f"{a:,}") for a in paid)
+        held: list[str] = []
+        marked = re.sub(rf"(?:₹|\b(?:inr|rs\.?))\s*(?:{figures})(?![\d,]*\d)", lambda m: held.append(m[0]) or f"\ue000{chr(len(held) - 1 + 0xE100)}\ue001", text or "", flags=re.I)
+        public, cut = withhold(marked)
+        return re.sub("\ue000(.)\ue001", lambda m: held[ord(m[1]) - 0xE100], public, flags=re.S), cut
     valued = _WORTH.sub("", text or "")
     lines, out, removed, heading, gap, i = valued.split("\n"), [], valued != (text or ""), "", True, 0
     while i < len(lines):

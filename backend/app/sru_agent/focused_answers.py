@@ -636,9 +636,9 @@ def _one(text: str, previous: str, *, roman: str = "") -> Reply | None:
                                 r"(?:fees?|cost|tuition)(?:structure+|details?|please)?", compact)
     if not _COURSE.search(text) and (
             (_PHD.search(text) and ("fee" in compact or money)) or (fee_followup and _PHD.search(previous))):
-        mode = "part-time " if re.search(r"part[- ]?time", text + " " + previous, re.I) else ""
-        return Reply(f"I can't verify the **{mode}Ph.D. fee**. Ask the research office for the current "
-                     "registration fee, recurring semester charges and thesis evaluation fee for your department.")
+        from . import phd                                           # docs/125: the fee waits for the number like any other
+        mode = " part-time" if re.search(r"part[- ]?time|parttime", text + " " + previous, re.I) else ""
+        return phd.read(f"PhD fees{mode}").reply
     if guidance.international(text) and not money and "award ceremony" not in text:
         issue = guidance.concern(text)
         if issue and issue.kind == "outcomes":

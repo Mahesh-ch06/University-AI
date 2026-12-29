@@ -7,7 +7,7 @@ The checks below only point to answers worth reading first; they are not a grade
 reported as incomplete (exit 2), never as passed. `--part 2/4` asks every fourth chat, starting with the second, so each
 part covers all topics. `--again` asks only the chats that had a faulty answer before,
 `--owner` only those on the university's corrections of 24 December 2026, `--canteen` only those on food on campus,
-`--ranking` only those on its rankings.
+`--ranking` only those on its rankings, `--phd` only those on the Ph.D. and post-doctoral fellowships.
 """
 import argparse
 import asyncio
@@ -31,13 +31,13 @@ SPORT = r"kho.?kho|badminton|cricket|running|volleyball|football|kabaddi|sports?
 
 
 def load(text: str) -> list[dict]:
-    """[{topic, language, number, again, owner, canteen, ranking, turns: [(question, expected pattern or None)]}]"""
+    """[{topic, language, number, again, owner, canteen, ranking, phd, turns: [(question, expected pattern or None)]}]"""
     chats = []
     for line in text.splitlines():
         line = line.strip()
         if line.startswith("## "):
             topic, language, *rest = [part.strip() for part in line[3:].split("|")]
-            chats.append(dict(topic=topic, language=language, number="number" in rest, again="again" in rest, owner="owner" in rest, canteen="canteen" in rest, ranking="ranking" in rest, turns=[]))
+            chats.append(dict(topic=topic, language=language, number="number" in rest, again="again" in rest, owner="owner" in rest, canteen="canteen" in rest, ranking="ranking" in rest, phd="phd" in rest, turns=[]))
         elif line and not line.startswith("#"):
             question, _, expected = line.partition(" ~ ")
             chats[-1]["turns"].append((question, expected or None))
@@ -65,6 +65,7 @@ def checks(answer: str, *, question: str, expected: str | None, language: str, n
                         and bool(re.search(r"canteen|food|juice", question, re.I)),
         "ranks_mixed": any(re.search(r"801\W{1,3}1000|701\W{1,3}710", part) and re.search(r"\b(?:7|19)(?:st|nd|rd|th|వ|వీ|वी|वे|वा)|#\s?(?:7|19)\b", part)
                            for part in re.split(r"(?<=[.!?।;])\s+|\n", answer.replace("*", ""))),
+        "wrong_office": bool(re.search(r"ph\.?\s?d|పీహెచ్|पीएचडी|post.?doc|stipend|fellowship", question, re.I) and re.search(r"833[ -]?100|admissions? (?:office|helpline)", answer, re.I)),
         "call_offered": "counsellor_update" in cards,
         "video": "video_recommendations" in cards,
         "form": "contact_details_form" in cards,
@@ -84,6 +85,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--owner", action="store_true", help="only the chats marked 'owner'")
     ap.add_argument("--canteen", action="store_true", help="only the chats marked 'canteen'")
     ap.add_argument("--ranking", action="store_true", help="only the chats marked 'ranking'")
+    ap.add_argument("--phd", action="store_true", help="only the chats marked 'phd'")
     ap.add_argument("--pause", type=float, default=2, help="minimum seconds after a question that used the model")
     ap.add_argument("--model-pause", type=float, default=6, help="minimum seconds for each model call of the question")
     ap.add_argument("--max-minutes", type=float, default=80)
@@ -99,7 +101,8 @@ async def run(args: argparse.Namespace) -> int:
     part, parts = map(int, args.part.split("/"))
     chats = [chat for chat in load(QUESTIONS.read_text(encoding="utf-8")) if (chat["again"] or not args.again) and (chat["owner"] or not args.owner)
              and (chat["canteen"] or not args.canteen)
-             and (chat["ranking"] or not args.ranking)]
+             and (chat["ranking"] or not args.ranking)
+             and (chat["phd"] or not args.phd)]
     chats = chats[part - 1::parts]
     planned = sum(len(chat["turns"]) for chat in chats)
     os.chdir(BACKEND)

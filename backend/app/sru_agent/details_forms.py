@@ -188,8 +188,10 @@ def needs_phone(message: str) -> bool:
 
 def fee_topic(question: str, state: dict | None = None, *, article: bool = False) -> str:
     """What the mobile form opens: "the B.Tech CSE fee details", "the hostel fee"."""
-    from . import fees
+    from . import fees, phd
     state, text = state or {}, question or ""
+    if phd.about(text) == phd.AREA and not re.search(r"\b(?:hostel|mess|bus|transport|room)\b", text, re.I):     # not a course from earlier
+        return "the Ph.D. fee details" if article else "Ph.D. fee details"
     # "Which one has the lowest fee?" compares courses: it is not about the one the chat was on.
     comparing = re.search(r"\bwhich\b.{0,40}\b(?:lowest|cheapest|least|low|less|highest|costl\w*|cheap(?:er)?)\b", text, re.I)
     program = fees.find_program(text) or (None if comparing else state.get("active_program"))

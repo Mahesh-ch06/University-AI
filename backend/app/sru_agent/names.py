@@ -70,7 +70,9 @@ _REPLY_WORDS = frozenset({"kaise", "kaisey", "kaisa", "kaisi", "kya", "kyaa", "u
                           "enti", "endi", "emiti", "ledu", "kavali", "vaddu", "naam", "peru", "hai", "hain"})
 # Brands and topics typed where a name was asked.
 _NOT_A_PERSON = frozenset({"youtube", "google", "instagram", "whatsapp", "facebook", "telegram", "snapchat",
-                           "aiml", "phd", "btech", "mtech", "mba", "bba", "cse", "ece", "eee"})
+                           "aiml", "phd", "btech", "mtech", "mba", "bba", "cse", "ece", "eee",
+                           "entrance", "exam", "syllabus", "fellowship", "fellowships", "stipend", "scholarship", "duration", "interview",
+                           "mathematics", "maths", "statistics", "physics", "chemistry", "engineering", "agriculture", "management", "research"})
 
 # Words people type into a name field when they do not want to give one, or that greet or answer instead.
 _PLACEHOLDER = frozenset("""

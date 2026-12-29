@@ -180,7 +180,7 @@ PG scholarships depend only on the percentage in the qualifying degree. The stan
 | {ch['bus']['label']} | To be confirmed | Optional; the transport department confirms it at the time of joining; not included in fee estimates |
 
 Merit scholarships reduce tuition only; they never apply to these charges. There is no separate "admission fee".
-The {year} fee card lists no application form fee and no Ph.D. fee; the Admissions Office confirms those.
+The {year} fee card lists no application form fee for UG and PG; the Admissions Office confirms it. The Ph.D. has its own fees; contact the PhD office (9618027788).
 Hostel charges are in section 5.
 
 ### Semester-wise fee, Year 1 (standard fee, day scholar)
@@ -239,7 +239,7 @@ hostel is added to a fee only when the student chooses it.
 
 ## 7. Official admissions contacts
 
-- **Admissions Helpline**: 833 100 3030 (+91 833 100 3030)
+- **Admissions Helpline**: 833 100 3030 (+91 833 100 3030). Not for the Ph.D.: PhD office 9618027788, PDF (post-doctoral) office 8008826673
 - **Campus Visit Number**: 833 100 4040 (+91 833 100 4040)
 - **Email**: `admissions@sru.edu.in` / `info@sru.edu.in`
 - **Application Portal**: [https://admission.sru.edu.in/](https://admission.sru.edu.in/)
@@ -250,7 +250,7 @@ hostel is added to a fee only when the student chooses it.
 
 ## 8. Not on the fee card (ask the Admissions Office)
 
-The application form fee, the Ph.D. fee, the list of documents required at admission, the fee refund policy,
+The application form fee, the list of documents required at admission, the fee refund policy,
 payment dates and instalment rules, and scholarship continuation rules are not printed on the {year} fee card.
 The agent must say these are confirmed by the Admissions Office rather than state them.
 """
@@ -284,7 +284,7 @@ def render_facts_sections() -> str:
 {chr(10).join(line(p) for _k, p in ug)}
   - **Postgraduate programs (tuition per year)**:
 {chr(10).join(line(p) for _k, p in pg)}
-  - **Other fees**: enrolment fee {fees.inr(ch['enrollment_fee']['amount'])} (one-time, at registration); examination fee {fees.inr(ch['exam_fee']['amount'])} every semester; other academic / university charges {fees.inr(ch['other_fee']['amount'])} per year (Semester 1); transportation fee (university bus) confirmed at the time of joining; not included in fee estimates; specialisation fee {fees.inr(ch['specialization_fee']['amount'])} per year from Year 2 for those who take a specialisation. The fee card lists no application form fee and no Ph.D. fee.
+  - **Other fees**: enrolment fee {fees.inr(ch['enrollment_fee']['amount'])} (one-time, at registration); examination fee {fees.inr(ch['exam_fee']['amount'])} every semester; other academic / university charges {fees.inr(ch['other_fee']['amount'])} per year (Semester 1); transportation fee (university bus) confirmed at the time of joining; not included in fee estimates; specialisation fee {fees.inr(ch['specialization_fee']['amount'])} per year from Year 2 for those who take a specialisation. The fee card lists no application form fee for UG and PG. The Ph.D. has its own fees (PhD office: 9618027788).
   - **Hostel (optional, per year, boys and girls)**: {'; '.join(f"{fees.HOSTEL_LABELS[k]} {fees.inr(v)}" for k, v in fees.hostel_per_year().items())}. One-time: hostel registration fee {fees.inr(ch['hostel_registration_fee']['amount'])}, electricity deposit {fees.inr(ch['electricity_deposit']['non_ac'])} (Non-AC) / {fees.inr(ch['electricity_deposit']['ac'])} (AC), refundable caution deposit {fees.inr(ch['caution_deposit']['amount'])}. The hostel fee can increase by up to {fees.inr(d['hostel']['yearly_increase_up_to'])} every year.
   - Only tuition is split equally between the two semesters; merit scholarships reduce tuition only. Example: B.Tech CSE standard fee is Semester 1 {fees.calculate_fee('btech_cse')['sem1_total_payable']}, Semester 2 {fees.calculate_fee('btech_cse')['sem2_total_payable']}, Year 1 {fees.calculate_fee('btech_cse')['first_year_total_payable']}.
   - There is no separate admission fee on the {year} fee card.

@@ -558,7 +558,7 @@ def _programs_offered_card() -> dict:
               ["bca", "bsc_cs", "bsc_maths_ai", "bsc_physics", "bsc_chemistry"], ["mca", "msc"]),
         group("Design", "Design", "🎨", "Programme on the 2027-28 fee card", ["bdes"], []),
         {"name": "Doctoral Studies & Research", "short_name": "Ph.D.", "icon": "🎓",
-         "highlight": "Ph.D. programmes: fee and dates from the Admissions Office (not on the fee card)",
+         "highlight": "Full-time and part-time Ph.D., with fellowships for full-time scholars",
          "programs": [{"level": "Doctoral", "degrees": ["Ph.D."]}]},
     ]
     return {"type": "programs_offered", "title": "Programmes offered by SR University (2027-28 fee card)",

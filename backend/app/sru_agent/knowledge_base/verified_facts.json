@@ -1,7 +1,7 @@
 {
-  "version": "2027-28.11",
+  "version": "2027-28.12",
   "academic_year": "2027-28",
-  "last_updated": "2026-12-24T06:00:00Z",
+  "last_updated": "2026-12-29T06:00:00Z",
   "facts": [
     {
       "fact_id": "fact.rankings.the_2027_research",
@@ -1967,6 +1967,205 @@
         ],
         "aspect": "about",
         "priority": 8
+      }
+    },
+    {
+      "fact_id": "fact.phd.programme",
+      "category": "admissions",
+      "academic_year": "2027-28",
+      "statement": "SR University offers full-time and part-time Ph.D. programmes (3-4 years) in five schools: Computer Science & Artificial Intelligence (4), Engineering (7), Business (2), Sciences and Humanities (10) and Agriculture (9). Eligibility: a master's degree in a relevant discipline with at least 55% marks; bachelor's degree holders with exceptional academic records may be eligible for direct entry; CSIR, NET, GATE or equivalent qualifications exempt a candidate from the entrance test. The entrance test has 100 multiple choice questions, about 2 hours and no negative marking. The programme has an Induction, an Acceleration and an Achievement phase.",
+      "source": "SR University Ph.D. page and application pages (sru.edu.in, sraap.in), sent by SR University on 29 Dec 2026; Ph.D. Regulations (handbook 03) for the entries under \"regulations\"",
+      "verification_status": "verified",
+      "valid_from": "2026-12-29",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-12-29",
+      "metadata": {
+        "tags": [
+          "phd",
+          "ph.d",
+          "doctorate"
+        ],
+        "years": [
+          3,
+          4
+        ],
+        "schools": [
+          {
+            "name": "School of Computer Science & Artificial Intelligence",
+            "programmes": 4
+          },
+          {
+            "name": "School of Engineering",
+            "programmes": 7
+          },
+          {
+            "name": "School of Business",
+            "programmes": 2
+          },
+          {
+            "name": "School of Sciences and Humanities",
+            "programmes": 10
+          },
+          {
+            "name": "School of Agriculture",
+            "programmes": 9
+          }
+        ],
+        "syllabus": [
+          {
+            "subject": "Computer Science and Engineering",
+            "school": "School of Computer Science & Artificial Intelligence",
+            "url": "https://sru.edu.in/wp-content/uploads/2026/11/Department-of-Computer-Science-and-Engineering.pdf"
+          },
+          {
+            "subject": "Artificial Intelligence",
+            "school": "School of Computer Science & Artificial Intelligence",
+            "url": "https://sru.edu.in/wp-content/uploads/2026/11/ARTIFICIAL-INTELLIGENCE.pdf"
+          },
+          {
+            "subject": "Mathematics",
+            "school": "School of Computer Science & Artificial Intelligence",
+            "url": "https://sru.edu.in/wp-content/uploads/2026/11/Mathematics-CSAI.pdf"
+          },
+          {
+            "subject": "Statistics",
+            "school": "School of Computer Science & Artificial Intelligence",
+            "url": "https://sru.edu.in/wp-content/uploads/2026/11/StatisticsCS-AI.pdf"
+          }
+        ],
+        "eligibility": {
+          "masters_min_percent": 55,
+          "exempt_from_test": [
+            "CSIR",
+            "NET",
+            "GATE"
+          ],
+          "experience_years_listed": 3,
+          "experience_note": "The page lists \"Minimum of 3 years of full-time work experience in industry, academia, research organizations, or government agencies\" without saying to whom it applies. Never stated as a rule for everyone."
+        },
+        "test": {
+          "questions": 100,
+          "hours": 2,
+          "negative_marking": false
+        },
+        "phases": [
+          {
+            "name": "Induction",
+            "what": "research methodology, literature review and choosing your faculty mentor"
+          },
+          {
+            "name": "Acceleration",
+            "what": "research work, publishing papers and collaborations"
+          },
+          {
+            "name": "Achievement",
+            "what": "thesis submission, career guidance and placement support"
+          }
+        ],
+        "regulations": {
+          "relaxation_percent": 5,
+          "relaxation_for": "SC, ST, OBC (non-creamy layer), differently-abled and EWS candidates",
+          "direct_entry_min_percent": 75,
+          "test_share": 70,
+          "interview_share": 30,
+          "min_years": 3,
+          "max_years": 6,
+          "part_time": "employed in a recognised university, college, research institution or industry, with a No Objection Certificate (NOC) from the employer"
+        },
+        "not_known": [
+          "last date to apply",
+          "entrance test date",
+          "interview dates",
+          "number of seats",
+          "documents to submit",
+          "names of the programmes outside the School of Computer Science & Artificial Intelligence",
+          "for whom the 3 years of work experience are required"
+        ]
+      }
+    },
+    {
+      "fact_id": "fact.phd.fellowships",
+      "category": "admissions",
+      "academic_year": "2027-28",
+      "statement": "Fellowships for full-time Ph.D. scholars at SR University: the Regular Fellowship of ₹40,000 a month (Engineering, Agriculture, Sciences and Humanities, Management, and also CSE & AI) and the Chancellor's Fellowship of ₹1,00,000 a month, only for full-time scholars in CSE & AI with strong coding skills and good knowledge of AI/ML applications. Every other full-time applicant, including in CSE & AI, can apply for the Regular Fellowship.",
+      "source": "SR University Ph.D. page and application pages (sru.edu.in, sraap.in), sent by SR University on 29 Dec 2026",
+      "verification_status": "verified",
+      "valid_from": "2026-12-29",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-12-29",
+      "metadata": {
+        "tags": [
+          "phd fellowship",
+          "chancellor's fellowship",
+          "stipend"
+        ],
+        "regular_per_month": 40000,
+        "chancellor_per_month": 100000,
+        "replaces": "The three assistantship amounts in the older Ph.D. Regulations (50,000, 40,000 and 25,000 with hostel) are no longer given to students (SR University, 29 Dec 2026)."
+      }
+    },
+    {
+      "fact_id": "fact.phd.fees",
+      "category": "fees",
+      "academic_year": "2027-28",
+      "statement": "Ph.D. fees at SR University: application fee ₹1,000; one-time enrolment fee ₹5,000; tuition per semester ₹60,000 (full-time) or ₹35,000 (part-time). A one-time thesis fee and viva-voce fee apply as per the University's fee policy.",
+      "source": "SR University Ph.D. page and application pages (sru.edu.in, sraap.in), sent by SR University on 29 Dec 2026",
+      "verification_status": "verified",
+      "valid_from": "2026-12-29",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-12-29",
+      "metadata": {
+        "tags": [
+          "phd fee"
+        ],
+        "application": 1000,
+        "enrolment_one_time": 5000,
+        "tuition_per_semester": {
+          "full_time": 60000,
+          "part_time": 35000
+        },
+        "also_apply": "a one-time thesis fee and viva-voce fee, as per the University's fee policy"
+      }
+    },
+    {
+      "fact_id": "fact.phd.contacts",
+      "category": "admissions",
+      "academic_year": "2027-28",
+      "statement": "Ph.D. questions go to the PhD office (9618027788) and post-doctoral fellowship (PDF) questions to the PDF office (8008826673), never to the admissions helpline. Application forms: Chancellor's Fellowship (full-time, CSE & AI only) https://sraap.in/cphd/student_login.php; all other full-time and part-time Ph.D. applicants https://sraap.in/phd/student_login.php.",
+      "source": "SR University Ph.D. page and application pages (sru.edu.in, sraap.in), sent by SR University on 29 Dec 2026",
+      "verification_status": "verified",
+      "valid_from": "2026-12-29",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-12-29",
+      "metadata": {
+        "tags": [
+          "phd office",
+          "pdf office"
+        ],
+        "phd_office": "9618027788",
+        "pdf_office": "8008826673",
+        "apply_chancellor": "https://sraap.in/cphd/student_login.php",
+        "apply_regular": "https://sraap.in/phd/student_login.php"
+      }
+    },
+    {
+      "fact_id": "fact.phd.research",
+      "category": "research",
+      "academic_year": "2027-28",
+      "statement": "Ph.D. scholars at SR University are guided by 450+ Ph.D. faculty, including postdocs from top universities, IITs and NITs, with interdisciplinary centres, global and industry partnerships, 50+ sponsored projects and programmes and ₹39 crore+ in research funding.",
+      "source": "SR University Ph.D. page and application pages (sru.edu.in, sraap.in), sent by SR University on 29 Dec 2026",
+      "verification_status": "verified",
+      "valid_from": "2026-12-29",
+      "valid_until": "2027-10-31",
+      "last_audited": "2026-12-29",
+      "metadata": {
+        "tags": [
+          "phd research"
+        ],
+        "phd_faculty": "450+",
+        "sponsored_projects": "50+",
+        "research_funding": "₹39 crore+",
+        "internal_note": "The same page says 400+ patents and 3,700+ publications; the approved ranking and research facts give other figures, so those two are not shown until SR University confirms them."
       }
     }
   ],

@@ -474,7 +474,7 @@ def study_evidence(message: str, active_program: str | None, previous: str) -> s
         lines = quick_facts._lines(research, "competitive monthly", "per month", "**Tenure**", "hours per week",
                                   "student teaching feedback", "monthly progress report")
         if lines:
-            return _passage_block("Competitive full-time Ph.D. assistantships", research, "\n".join(lines))
+            return _passage_block("Fellowships for full-time Ph.D. scholars", research, "\n".join(lines))
     if re.search(r"\b(?:ph\.?\s*d|doctoral|doctorate)\b", text) and re.search(
             r"eligib|master|degree|qualif|marks|%", text):
         lines = quick_facts._lines(research, "Pathway**", "**Relaxation**")

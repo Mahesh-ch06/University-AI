@@ -99,7 +99,7 @@ URL_PATTERN = re.compile(
     re.I,
 )
 
-OFFICIAL_ALLOWED_DOMAINS = ("sru.edu.in", "admission.sru.edu.in", "wa.me", "maps.google.com")
+OFFICIAL_ALLOWED_DOMAINS = ("sru.edu.in", "admission.sru.edu.in", "sraap.in", "wa.me", "maps.google.com")
 
 
 def normalize_official_links(text: str) -> str:

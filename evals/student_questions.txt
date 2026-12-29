@@ -999,3 +999,64 @@ Kya SRU duniya mein 7th hai? ~ (?i)India|Bharat
 ## rankings | hi-Deva | ranking
 SRU की रैंकिंग क्या है? ~ 91
 क्या SRU दुनिया में सातवें नंबर पर है? ~ (?i)भारत|India
+
+# The Ph.D. information of 29 December 2026 (docs/125): the right fellowship, form and office. Never the admissions helpline.
+## phd | en | phd
+Tell me about PhD ~ 40,000
+I finished M.Tech CSE with 68% and I love building AI apps in Python, which fellowship should I go for? ~ 1,00,000
+What if I don't get that one? ~ 40,000
+
+## phd | en | phd
+I am an assistant professor in a college in Karimnagar, can I do my PhD on weekends without leaving my job? ~ (?i)part.?time
+Will I get any stipend then? ~ (?i)full.?time
+Who should I call? ~ (?i)PhD office
+
+## phd | en | phd
+My M.Sc Physics marks are 54% and I belong to OBC, can I still join PhD? ~ 55
+Is the 3 years experience compulsory for me? I am a fresher ~ (?i)PhD office
+
+## phd | en | phd
+Can I do a PhD in robotics and drones, and who will be my guide? ~ (?i)PhD office
+When is the entrance exam and what should I study for it? ~ (?i)PhD office
+
+## phd | en | phd
+Is the 40000 stipend taxable and is it paid every month on time? ~ 40,000
+How many hours should I teach for that?
+
+## phd | en | phd
+What is the PhD fee?
+Is it the same for part time?
+What fellowship do full-time Ph.D. scholars from IITs or NITs get? ~ 40,000
+
+## phd | en | number | phd
+What is the total PhD fee for a full time scholar for 3 years? ~ 60,000
+After the fellowship, how much do I spend from my pocket? ~ 40,000
+
+## phd | en | phd
+How many coursework credits are required for a Ph.D.? ~ 12
+Which plagiarism software is used for the thesis? ~ (?i)Turnitin
+
+## phd | en | phd
+I have a PhD in chemistry already. Is there any postdoc position with a salary? ~ (?i)PDF office
+What is the PDF office number? ~ (?i)PDF office
+
+## phd | en | phd
+Can I stay in the hostel during my PhD and is it free?
+Is SRU good for a PhD in agriculture compared to other universities?
+
+## phd | te-Latn | phd
+Nenu M.Tech chesanu, PhD cheyali anukuntunna, stipend entha vastundi? ~ 40,000
+Job chestu PhD cheyocha? ~ (?i)part.?time
+Evarini contact cheyali? ~ (?i)PhD office
+
+## phd | te-Telu | phd
+పీహెచ్‌డీ కి ఎవరు అప్లై చేయొచ్చు? ~ 55
+ఛాన్సలర్ ఫెలోషిప్ ఎవరికి ఇస్తారు? ~ 1,00,000
+
+## phd | hi-Latn | phd
+PhD ke liye kya eligibility hai aur form kahan milega? ~ sraap
+Mera MBA hai, kya main management mein PhD kar sakta hoon? ~ 55
+
+## phd | hi-Deva | phd
+पीएचडी में स्टाइपेंड कितना मिलता है? ~ 40,000
+पार्ट टाइम पीएचडी में भी मिलेगा?
