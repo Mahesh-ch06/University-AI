@@ -10,6 +10,7 @@ import { startFreshSession } from './hooks/useSession'
 import { safeSession } from './utils/safeStorage'
 import { applySurface, initialSurface } from './utils/surface'
 import { captureAttribution } from './utils/attribution'
+import { startGoogleTag } from './utils/googleTag'
 import { testingAddress } from './utils/testingAddress'
 import { installRevokedSessionGuard, recoverFromRevokedSession } from './utils/revokedSession'
 
@@ -74,6 +75,7 @@ const testing = testingAddress(window.location, import.meta.env.BASE_URL)
 if (testing) {
   window.location.replace(testing)
 } else {
+  startGoogleTag()
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <App />

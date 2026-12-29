@@ -27,6 +27,7 @@ import { applicationPreviewEnabled, loadPreviewApplication, offerDismissed, rese
 import { applyServerProfile, cleanPhone, forgetStudentDetails, keepContactOnly, readStudentDetails, saveStudentDetails, syncStudentDetails } from "../utils/studentProfile";
 import { deduplicateCards } from "../utils/deduplicateCards";
 import { forgetDismissedOffer, isOfferDismissed } from "../utils/dismissedOffer";
+import { replaceAddress } from "../utils/googleTag";
 import { clearPendingSend, keepPendingSend, unansweredSend } from "../utils/pendingSend";
 import { stripObsoleteFormPrompt } from "../utils/stripFormPrompt";
 import type { AcademicFormPayload } from "../components/Cards";
@@ -307,7 +308,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
         const url = new URL(window.location.href);
         if (url.searchParams.get("chat") !== activeConvId) {
           url.searchParams.set("chat", activeConvId);
-          window.history.replaceState(null, "", url.toString());
+          replaceAddress(url);
         }
       } catch {}
     }
@@ -326,7 +327,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
         try {
           const url = new URL(window.location.href);
           url.searchParams.delete("admin_key");
-          window.history.replaceState(null, "", url.toString());
+          replaceAddress(url);
         } catch {}
       }
       let adminKeyParam = "";
@@ -1407,7 +1408,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
       url.searchParams.delete("chat");
       url.searchParams.delete("cid");
       url.searchParams.delete("chat_id");
-      window.history.replaceState(null, "", url.toString());
+      replaceAddress(url);
     } catch {}
     setMessages([getInitialWelcomeMessage(sessionId + Date.now().toString())]);
     setVisibleMessageCount(MESSAGE_RENDER_WINDOW);

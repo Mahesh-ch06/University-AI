@@ -29,10 +29,12 @@ The core duties therefore apply from about **May 2027**. The DPDP Act's definiti
 | IP address | Not stored by the application; hashed in rate-limit counter keys and audit log lines | Abuse prevention | Platform logs (Render / Vercel) hold raw IPs: NOT VERIFIED |
 | Data sent to Gemini | Messages, recent history, profile **without** the full mobile number, passages | Answers | Google, under its API terms: NOT VERIFIED (data residency / retention) |
 | Voice (when the student taps the mic) | Not stored by SRU Buddy. The browser sends the audio to its own speech service (Chrome and Edge: Google / Microsoft; Safari: Apple) and gives the page only the text, which stays in the box until the student sends it | Voice typing | The browser vendor, under the browser's terms: NOT VERIFIED (retention) |
+| Visits to srubuddy.in (page address without chat id, device, approximate place, Google's cookies) | Google Analytics, since Dec 2026 ([docs/124](../docs/124-google-analytics.md)). Not on the widget or the staff console, not with Do Not Track / Global Privacy Control, advertising use denied | Visit counts | Staff with access to the Analytics property; Google, under its terms: NOT VERIFIED (retention, region) |
 
 Students are mostly 12th-standard applicants. **Many are under 18** (children under the DPDP Act: verifiable
 parental consent, no tracking or targeted advertising). The application has no age or guardian-consent step.
-This is a legal decision for the university (R-11).
+This is a legal decision for the university (R-11). It also covers the use of Google Analytics, which has no
+consent question in the chat.
 
 ## 3. What the code does now
 

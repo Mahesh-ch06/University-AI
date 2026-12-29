@@ -535,4 +535,4 @@ automatic suggestions. This uses existing settings and conversation JSON storage
 Deploy the frontend before the backend so clients understand the new item. No migration, credentials
 or required environment changes. Click events are off by default. Setting the optional build variable
 `VITE_CAMPUS_LINK_EVENTS=true` emits a local `sru:campus-link` event on the chat window with only
-`detail.platform`. There is no analytics service or cross-frame forwarding.
+`detail.platform`. It is not sent to an analytics service or another frame.
