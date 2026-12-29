@@ -37,7 +37,7 @@ _INDIAN = re.compile(r"(?<![\d,.])\d{1,2},\d{2},\d{3}(?![\d,])(?!\s*\+?\s*[^\W\d
 _COUNTED = re.compile(r"\b(?:ranks?|books?|volumes?|students?|alumni|visitors?|followers|citations?|area|sq|members?)\b", re.I)
 _BARE = re.compile(r"\s*(?:[-*•]\s+)?[-+−]?\s*(?:\d{1,3}(?:,\d{2,3})+|\d{4,7}|\d{1,3}(?:\.\d+)?\s*%)(?:\s*/-)?\s*\.?\s*")
 _CLAUSE = re.compile(r",\s+|[;:()|]|\s+[-–—]\s+|\s+(?:and|while|whereas|but|vs\.?|versus|against|compared\s+(?:to|with)|plus)\s+", re.I)
-_SENTENCE = re.compile(r"(?<=[.!?।])(?<![Rr]s\.)(?<!\s[A-Z]\.)\s+(?=\S)")
+_SENTENCE = re.compile(r"(?<=[.!?।])(?<![Rr]s\.)(?<!\s[A-Z]\.)(?<!\bPh\.D\.)(?<!\b[BM]\.Sc\.)\s+(?=\S)")
 
 
 @functools.lru_cache(maxsize=1)

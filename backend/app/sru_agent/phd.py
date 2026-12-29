@@ -599,7 +599,11 @@ def _answer(kinds: list[str], text: str, **how) -> Reply:
 
 
 # ------------------------------------------------------------------------------------------ the model's part
-def _facts(*, fees: bool) -> list[str]:
+_CONDITIONS = re.compile(r"\bteach\w*|\bhours?\b|\blab(?:oratory)? (?:assist|dut|work)\w*|\bcondition\w*|\bdut(?:y|ies)\b|\bhow (?:long|many (?:years|months))\b|\btenure\b|\brenew\w*|\bextend\w*|\bextension\b|"
+                         r"\bfull (?:duration|course)\b|\b(?:all|every) (?:the )?years?\b|\bbond\b|\brules?\b", re.I)
+
+
+def _facts(*, fees: bool, question: str = "") -> list[str]:
     p, c, m = _meta("programme"), _meta("contacts"), _meta("fees")
     reg = p["regulations"]
     lines = [fact_service.get_fact(_IDS[n]).statement for n in ("programme", "fellowships", "research")]
@@ -608,8 +612,8 @@ def _facts(*, fees: bool) -> list[str]:
               f"a part-time scholar is {reg['part_time']}.",
               f"The Ph.D. takes {_years()}, full-time or part-time: give this as the duration. {reg['max_years']} years is only the limit in the regulations.",
               "The fellowships are for full-time scholars only.",
-              f"Ph.D. regulations on the fellowship: it runs for {reg['fellowship_years']} years from registration, and the scholar gives {reg['fellowship_teaching_hours_per_week']} hours a week of teaching or "
-              "laboratory assistance. Only when the student asks about it; say it is from the regulations and that the PhD office can confirm it.",
+              *([f"Ph.D. regulations on the fellowship: it runs for {reg['fellowship_years']} years from registration, and the scholar gives {reg['fellowship_teaching_hours_per_week']} hours a week of teaching or "
+              "laboratory assistance. Say it is from the regulations and that the PhD office can confirm it."] if _CONDITIONS.search(question) else []),
               f"The Ph.D. page lists at least {p['eligibility']['experience_years_listed']} years of full-time work experience, without saying who needs it.",
               f"The PhD office's number is {c['phd_office']}. The PDF (post-doctoral) office's number is {c['pdf_office']}.",
               f"Application forms: Chancellor's Fellowship {c['apply_chancellor']} ; every other Ph.D. applicant {c['apply_regular']}"]
@@ -620,10 +624,10 @@ def _facts(*, fees: bool) -> list[str]:
     return lines
 
 
-def brief(ask: Ask) -> tuple[str, str]:
+def brief(ask: Ask, question: str = "") -> tuple[str, str]:
     """(the reply brief for the model, the facts its words are checked against)."""
-    facts = "\n".join(f"- {line}" for line in _facts(fees=ask.priced))
-    unknown = "\n".join(f"- {line}" for line in [*_meta("programme")["not_known"], *([] if ask.priced else ["(the fee is not part of this question: do not mention it)"])])
+    facts = "\n".join(f"- {line}" for line in _facts(fees=ask.priced, question=question))
+    unknown = "\n".join(f"- {line}" for line in [*_meta("programme")["not_known"], *([] if _CONDITIONS.search(question) else ["the conditions of the fellowship"]), *([] if ask.priced else ["(the fee is not part of this question: do not mention it)"])])
     return f"{load_prompt(PROMPT)}\n\nCONFIRMED:\n{facts}\n\nNOT KNOWN:\n{unknown}", facts
 
 
@@ -667,7 +671,7 @@ def note(message: str) -> str:
     area = about(message)
     if not area or not _meta("programme"):
         return ""
-    return ("SR UNIVERSITY PH.D. FACTS (29 Dec 2026; they replace older Ph.D. amounts, links and contacts):\n" + "\n".join(f"- {line}" for line in _facts(fees=False))
+    return ("SR UNIVERSITY PH.D. FACTS (29 Dec 2026; they replace older Ph.D. amounts, links and contacts):\n" + "\n".join(f"- {line}" for line in _facts(fees=False, question=message))
             + f"\nFor a Ph.D. question name {office()} as the contact, for a post-doctoral one {office(POSTDOC)}. Never give the admissions helpline, the Admissions Office or the admission portal for them.")
 
 

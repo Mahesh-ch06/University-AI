@@ -1252,7 +1252,7 @@ async def _phd_words(ask, message, session_id, telemetry, **kw) -> str | None:
     if not _use_model(kw.get("client")):
         return None
     used = {}
-    brief, facts = phd.brief(ask)
+    brief, facts = phd.brief(ask, message)
     words = await _model_words(brief, message, session_id, facts=facts, link_used=used, **kw)
     _apply_rounds_telemetry(telemetry, used.get("link"))
     said = " ".join([message, *(str(h.get("text") or "") for h in (kw.get("history") or [])[-6:] if h.get("role") == "user")])    # "68%": the student's own

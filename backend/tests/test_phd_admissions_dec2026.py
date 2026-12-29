@@ -285,12 +285,23 @@ def test_what_if_goes_back_to_the_fellowship_not_to_the_earlier_degree():
 
 def test_the_teaching_hours_of_the_regulations_reach_the_model():
     """The model said the regulations name no teaching hours; they do (handbook 03)."""
-    ask = phd.read("How many hours a week must a PhD fellowship scholar teach?")
-    brief, facts = phd.brief(ask)
+    question = "How many hours a week must a PhD fellowship scholar teach?"
+    brief, facts = phd.brief(phd.read(question), question)
     handbook = (BACKEND / "data/handbook/03_phd_and_research_regulations.md").read_text(encoding="utf-8")
     assert "**8 hours per week**" in handbook and "8 hours a week of teaching" in facts and "runs for 3 years" in facts
     assert "taxable" in brief and "taxable" not in facts and "doesn't exist" in brief
-    assert "8 hours" in phd.note("How many hours does a PhD scholar teach?")
+    assert "8 hours" in phd.note("How many hours does a PhD scholar teach?") and "8 hours" not in phd.note("Is the hostel free during a PhD?")
+    other = "Which PhD fellowship should I choose?"
+    brief, facts = phd.brief(phd.read(other), other)
+    assert "8 hours" not in facts and "conditions of the fellowship" in brief       # given only when asked
+
+
+def test_a_sentence_is_never_cut_after_phd():
+    """"If you are a full-time Ph.D. scholar, you can apply for Rs 40,000" left "If you are a full-time Ph.D." behind."""
+    said = "Yes, there is a hostel. If you are a full-time Ph.D. scholar, the room is ₹45,000 a year. The B.Sc. (Hons.) fee is ₹90,000. Call the PhD office."
+    assert fee_access.withhold(said) == ("Yes, there is a hostel. Call the PhD office.", True)
+    fellowship = "If you are a full-time Ph.D. scholar, you can apply for ₹40,000 a month."
+    assert fee_access.withhold(fellowship, phd.pay()) == (fellowship, False)
 
 
 def test_the_own_share_after_a_fellowship_is_the_full_time_fee():
