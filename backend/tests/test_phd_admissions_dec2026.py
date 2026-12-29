@@ -367,3 +367,30 @@ def test_the_phd_fee_is_only_in_the_facts_file():
         for line in page.read_text(encoding="utf-8").splitlines():
             assert not (re.search(r"Ph\.D", line) and re.search(r"60,000|35,000", line)), page.name
     assert fees.inr(60000) in phd.read("PhD fees").reply.text
+
+
+@pytest.mark.parametrize("question,topic", [
+    ("PhD in robotics?", "robotics"), ("Do you offer PhD in law?", "law"), ("Is there a PhD in cyber security?", "cyber security"), ("I want to do a PhD on drones", "drones"),
+    ("Can I do a PhD in robotics and drones, and who will be my guide?", "robotics and drones"), ("My M.Sc is in Physics 60%, can I do PhD in nanotechnology?", "nanotechnology"),
+    ("How to apply for PhD in economics?", "economics"), ("What is the stipend for PhD in pharmacy?", "pharmacy"),
+    ("Law lo PhD unda?", "Law"), ("Kya SRU mein law mein PhD hai?", "law"), ("Meeru robotics lo PhD istara?", "robotics")])
+def test_a_subject_the_information_does_not_name_is_left_to_the_phd_office(question, topic):
+    """Real Gemini said once that Engineering "covers" robotics and drones. Nothing says so."""
+    ask = phd.read(question)
+    assert ask.topic == topic and "whether" in ask.reply.text and f"**{topic}**" in ask.reply.text and "9618027788" in ask.reply.text
+    facts = phd.brief(ask, question)[1]
+    word = topic.split()[-1]
+    assert "subject: not in the facts" in phd.faults(f"SR University offers a Ph.D. in Engineering, which covers {word}.", ask, facts)
+    assert "subject: not in the facts" not in phd.faults(f"The PhD office can tell you whether {word} is open.", ask, facts)
+
+
+@pytest.mark.parametrize("question", ["PhD in Warangal while I teach", "PhD in 3 years possible?", "PhD in part time mode", "PhD in Telugu medium?", "I have a PhD in law already, can I teach here?",
+                                      "PhD in SRU admission process", "PhD in this university is good?", "PhD in other subjects", "PhD in progress, can I transfer?", "PhD in data science", "Is PhD in Physics available?",
+                                      "SRU lo PhD unda?", "Nijamga SRU lo PhD unda?", "Weekends lo PhD cheyocha?", "India mein PhD kaise kare?", "CSE lo PhD unda?", "Part time lo PhD cheyocha?"])
+def test_a_place_a_time_or_a_known_subject_is_not_an_unknown_subject(question):
+    assert phd.read(question).topic == ""
+
+
+def test_can_i_do_a_phd_in_a_named_subject_is_about_that_subject():
+    ask = phd.read("Can I do PhD in mechanical engineering?")
+    assert ask.kinds == ("subjects",) and "**Mechanical Engineering** is open" in ask.reply.text and "55%" in ask.reply.text

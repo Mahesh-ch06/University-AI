@@ -67,6 +67,12 @@ Science & AI were not in the text. Buddy says so and gives the PhD office's numb
 - **Fellowship conditions.** Handbook 03 still has the conditions of the regulations (three years, eight hours of teaching a week, monthly
   report). They were not in the new text.
 
+## A subject the information does not name
+
+The information names four subjects (CSE, AI, Mathematics, Statistics) and only the number of programmes in the other schools. For "PhD in robotics" or
+"PhD in law" Buddy names the five schools and sends the student to the PhD office (`phd._topic`). A model reply that says such a subject is offered or
+"covered" by a school is not shown; the checked answer is sent instead (`phd.faults`).
+
 ## Real Gemini
 
 `evals/student_questions.py --phd` (GitHub: Actions, Live eval, `students-phd`) asks 32 questions about the Ph.D. in English, Telugu and Hindi

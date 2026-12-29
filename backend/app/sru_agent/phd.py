@@ -141,6 +141,7 @@ class Ask:
     reply: Reply
     exact: bool                       # every word was understood: the checked answer is the whole answer
     priced: bool = False              # it asks for a price, which waits for the mobile number
+    topic: str = ""                   # a subject the student names that the University's information does not
 
 
 def _meta(name: str) -> dict:
@@ -199,6 +200,32 @@ def _field(text: str) -> tuple[str, str] | None:
     return None
 
 
+_TOPIC = re.compile(r"\b(?:ph\.?\s?d\.?|doctorate)(?: (?:program(?:me)?|degree|course|admission))? (?:in|on)\s+(?:the |a |an )?(?:(?:field|area|subject|topic) of )?([a-z][a-z&/ -]{1,60})", re.I)
+_TOPIC_ENDS = re.compile(r"\s*\b(?:and|or|but)\s+(?:who|what|how|when|where|which|is|are|can|will|do|does|i|my)\b.*|\s*\b(?:with|without|at|from|while|as|for|by|to|is|are|was|can|will|would|should|when|if|after|before|offered|offer|available|possible|please|fees?|admissions?|"
+                         r"syllabus|stipend|fellowships?|eligib\w*|here|there|because|since|who|what|how|which|sru?|entrance|details?|program(?:me)?s?|courses?|under|also|too|now|soon|through|using|undi|unda|undha|hai|kya|cheyocha|cheyyocha)\b.*", re.I)
+_TOPIC_FIRST = re.compile(r"(?:^|[,.?!])([^,.?!]*?)\s+(?:lo|mein|me|main)\s+(?:ph\.?\s?d\b|doctorate)", re.I)                    # "Law lo PhD unda?", "Kya law mein PhD hai?"
+_NO_TOPIC = re.compile(r"\b(?:sru?|warangal|hanamkonda|hyderabad|telangana|andhra|india|abroad|university|college|campus|institute|state|country|city|years?|months?|days?|time|regular|mode|online|offline|distance|future|this|that|these|those|your|our|my|any|some|same|it|general|"
+                       r"english|telugu|hindi|medium|weekends?|evenings?|jobs?|service|january|february|march|april|may|june|july|august|september|october|november|december|short|detail|brief|private|good|best|top|subjects?|branch(?:es)?|departments?|fields?|areas?|streams?|speciali[sz]ations?|relevant|related|other|another|different|both|one|two|which|what|"
+                       r"progress|parallel|order|case|depth|scholarship|total|addition|person|semesters?|holidays?)\b", re.I)
+
+
+def _topic(text: str) -> str:
+    """"PhD in robotics and drones": a subject the University's information does not name. Never confirmed, never denied."""
+    asked = _BACKGROUND.sub(" ", text)
+    if re.search(r"\b(?:have|has|having|hold|holding|completed|finished|did|done|got|pursuing)\s+(?:an? |my |already )*(?:ph\.?\s?d|doctorate)", asked, re.I) and not re.search(r"\bdo you have\b", asked, re.I):
+        return ""
+    found = _TOPIC.search(asked)
+    name = _TOPIC_ENDS.sub("", found[1]).strip(" -/&") if found else ""
+    if not found and (first := _TOPIC_FIRST.search(asked)):
+        words = re.split(r"\b(?:lo|mein|me|main|kya|ki|ke|ka)\b", first[1], flags=re.I)[-1].split()
+        while words and (words[0].lower() in _FILLER or len(words[0]) < 3):
+            words.pop(0)
+        name = " ".join(words)
+        if len(words) > 3 or re.search(r"[^a-z&/ -]", name, re.I):
+            return ""
+    return "" if not 3 <= len(name) <= 40 or len(name.split()) > 5 or _NO_TOPIC.search(name) else name
+
+
 def read(message: str, state: dict | None = None, history: list | None = None, *, source: str = "typed") -> Ask | None:
     """The question about the Ph.D. or a post-doctoral fellowship with its answer, or None when it is not one for here."""
     if source not in ("typed", "button") or not (message or "").strip() or len(message) > 500:
@@ -219,6 +246,10 @@ def read(message: str, state: dict | None = None, history: list | None = None, *
     if "fellowship" in kinds and "fees" in kinds and not re.search(r"\bpocket\b", text, re.I) and not re.search(_FEE, re.sub(r"\bhow much\b.*", "", text, flags=re.I), re.I):
         kinds.remove("fees")                                                # "how much is the fellowship?"
     part, full, field = bool(_PART.search(text)), bool(_FULL.search(text)), _field(text)
+    topic = _topic(text)
+    if any(re.search(p, topic, re.I) for p, _, _ in _FIELDS):
+        topic = ""
+    field = None if topic else field                                        # "My M.Sc is in Physics, can I do a PhD in nanotechnology?"
     full = full or {"fees", "fellowship"} <= set(kinds) and not part and bool(re.search(r"\bpocket\b", text, re.I))
     chancellor = bool(_CHANCELLOR.search(text))
     if chancellor and _REGULAR.search(text) or "fellowship" in kinds and _BOTH.search(text) and not part:
@@ -227,11 +258,16 @@ def read(message: str, state: dict | None = None, history: list | None = None, *
     if _PERCENT.search(text) and re.search(_DEGREE, text, re.I) and "eligibility" not in kinds and set(kinds) & {"fellowship", "apply"}:
         kinds = ["eligibility", *kinds]                                     # "I have 52% in M.Tech, which fellowship can I get?"
     kinds = _settled(kinds, text, part=part, chancellor=chancellor, field=field)
-    for used in (_PART, _FULL, _CHANCELLOR, _REGULAR, _BOTH, *(re.compile(p, re.I) for p, _, _ in _FIELDS)):
+    if (topic or field) and "eligibility" in kinds and not _PERCENT.search(text) and not set(kinds) - {"overview", "subjects", "research", "eligibility"} \
+            and not re.search(r"\beligib|\bcriteria|\bqualif|\brequire|\bwho can\b|\bminimum\b|\bmarks?\b", _BACKGROUND.sub(" ", text), re.I):
+        kinds = ["subjects"]                                                # "Can I do a PhD in Mechanical Engineering?"
+    if topic and not set(kinds) - {"overview", "subjects", "research", "part_time", "phases"}:
+        kinds = ["subjects"]
+    for used in (_PART, _FULL, _CHANCELLOR, _REGULAR, _BOTH, *(re.compile(p, re.I) for p, _, _ in _FIELDS), *([re.compile(re.escape(topic), re.I)] if topic else [])):
         rest = used.sub(" ", rest)
     left = [w for w in _WORD.findall(rest) if w.lower().strip("'’") not in _FILLER]
-    return Ask(AREA, tuple(kinds), _answer(kinds, text, part=part, full=full, chancellor=chancellor, field=field),
-               exact=bool(kinds) and not left and len(kinds) <= 3, priced="fees" in kinds)
+    return Ask(AREA, tuple(kinds), _answer(kinds, text, part=part, full=full, chancellor=chancellor, field=field, topic=topic),
+               exact=bool(kinds) and not left and len(kinds) <= 3 and (not topic or kinds == ["subjects"]), priced="fees" in kinds, topic=topic)
 
 
 def _settled(kinds: list[str], text: str, *, part: bool, chancellor: bool, field) -> list[str]:
@@ -517,8 +553,11 @@ def _part_time(**_) -> str:
             f"The fellowships are only for full-time scholars. [Apply for the part-time Ph.D. here]({_meta('contacts')['apply_regular']}).")
 
 
-def _subjects(field=None, **_) -> str:
+def _subjects(field=None, topic="", **_) -> str:
     p = _meta("programme")
+    if topic:
+        return (f"SR University has Ph.D. programmes in five schools: {_listed([_short(s['name']) for s in p['schools']])}. "
+                f"Please ask {office()} whether **{topic}** is open as a Ph.D. subject. They can also tell you about a guide in that area.")
     if field:
         subject, school = field
         row = next((r for r in p["syllabus"] if r["subject"] == subject), None)
@@ -588,6 +627,8 @@ def _answer(kinds: list[str], text: str, **how) -> Reply:
         parts.append(write(text=text, exempt=exempt, **how))
         names += facts
         chips += _NEXT[kind]
+    if how.get("topic") and "subjects" not in kinds:
+        parts.append(f"Please also ask {office()} whether **{how['topic']}** is open as a Ph.D. subject.")
     said = "\n\n".join(parts)
     once = office()
     if said.count(once) > 1:                                # the number once is enough
@@ -627,7 +668,7 @@ def _facts(*, fees: bool, question: str = "") -> list[str]:
 def brief(ask: Ask, question: str = "") -> tuple[str, str]:
     """(the reply brief for the model, the facts its words are checked against)."""
     facts = "\n".join(f"- {line}" for line in _facts(fees=ask.priced, question=question))
-    unknown = "\n".join(f"- {line}" for line in [*_meta("programme")["not_known"], *([] if _CONDITIONS.search(question) else ["the conditions of the fellowship"]), *([] if ask.priced else ["(the fee is not part of this question: do not mention it)"])])
+    unknown = "\n".join(f"- {line}" for line in [*_meta("programme")["not_known"], *([] if _CONDITIONS.search(question) else ["the conditions of the fellowship"]), "every subject that CONFIRMED does not name" + (f", here: {ask.topic}" if ask.topic else "") + " (never say that it is offered or that a school covers it; the PhD office can tell)", *([] if ask.priced else ["(the fee is not part of this question: do not mention it)"])])
     return f"{load_prompt(PROMPT)}\n\nCONFIRMED:\n{facts}\n\nNOT KNOWN:\n{unknown}", facts
 
 
@@ -637,10 +678,17 @@ _ADMISSIONS = re.compile(r"\badmissions?\s+(?:office|team|department|desk|cell|h
 _LINK = re.compile(r"https?://[^\s)>\]*]+", re.I)
 
 
+_LEFT_OPEN = re.compile(r"\b(?:whether|if|check|confirm\w*|ask|office|don['’]?t|do not|not|can['’]?t|cannot|adagandi|kanukkondi|poochh?\w*|puchh?\w*)\b|\?", re.I)
+
+
 def faults(words: str, ask: Ask, facts: str, said: str = "") -> list[str]:
     """What the facts and the student's own words (`said`) don't support. Any of it sends the checked answer instead."""
     known = {f.replace(",", "") for text in (facts, ask.reply.text, said) for f in _FIGURE.findall(text)}
-    found = [f"figure: {f}" for f in _FIGURE.findall(_LINK.sub(" ", words)) if len(f.replace(",", "")) >= 2 and f.replace(",", "") not in known]
+    found = []
+    if ask.topic:
+        named = "|".join(re.escape(w) for w in re.findall(r"[a-z]{3,}", ask.topic, re.I) if w.lower() not in ("and", "the", "for"))
+        found += ["subject: not in the facts" for s in re.split(r"(?<=[.!?।\n])\s+", re.sub(r"\bPh\.D\.", "PhD", words)) if named and re.search(rf"\b(?:{named})", s, re.I) and not _LEFT_OPEN.search(s)][:1]
+    found += [f"figure: {f}" for f in _FIGURE.findall(_LINK.sub(" ", words)) if len(f.replace(",", "")) >= 2 and f.replace(",", "") not in known]
     links = set(_LINK.findall(facts))
     found += [f"link: {u[:60]}" for u in _LINK.findall(words) if u.rstrip(".,;") not in links]
     reg = (_meta("programme").get("regulations") or {})
