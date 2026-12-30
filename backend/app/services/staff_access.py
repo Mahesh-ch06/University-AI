@@ -2,6 +2,7 @@
 
 import base64
 import hashlib
+import hmac
 import re
 import secrets
 from datetime import UTC, datetime, timedelta
@@ -18,8 +19,14 @@ from app.services import mail_catalog, mail_versions
 from app.services import staff_delivery as delivery
 
 SUPER = "Super Admin"
-# How long a browser may sign in with the password alone after one authenticator code (owner, 24 Dec 2026).
-REMEMBER = timedelta(days=3)
+# How long a browser may sign in with the password alone after one authenticator code: about twice a month.
+REMEMBER = timedelta(days=14)
+# From the right password to the code. Long enough to open the app, also on the same phone.
+TICKET = timedelta(minutes=10)
+WRONG_DETAILS = "The email or password is not correct."
+CODE_NEEDED = "Enter the 6-digit code from your authenticator app."
+WRONG_CODE = "That code did not match. Enter the 6 digits that your app shows now."
+USED_CODE = "That code was already used. Wait until your app shows a new one (30 seconds at most), then enter it."
 PERMISSIONS = {
     "students",
     "chats",
@@ -138,34 +145,58 @@ async def event(db, action, actor=None, target=None):
     )
 
 
+def buckets(group, ip, subject):
+    return [digest(f"{group}|{label}") for label in [ip, *(["account:" + subject] if subject else [])]]
+
+
 async def throttle(db, group, ip, subject="", limit=8):
-    await db.execute(text("DELETE FROM crm_access_limits WHERE expires_at<now()"))
-    for label, n in [(ip, limit * 4), ("account:" + subject, limit)]:
-        if label == "account:":
-            continue
-        attempts = await db.scalar(
-            text("""INSERT INTO crm_access_limits VALUES(:bucket,1,now()+interval '10 minutes')
-           ON CONFLICT (bucket) DO UPDATE SET attempts=crm_access_limits.attempts+1 RETURNING attempts"""),
-            {"bucket": digest(group + "|" + label)},
-        )
-        if attempts > n:
-            await db.commit()
-            raise HTTPException(429, "Too many attempts. Try again in ten minutes.")
+    """Counts the attempt before anything is checked, so guesses sent together cannot slip past the limit."""
+    keys = buckets(group, ip, subject)
+    rows = await db.execute(
+        text("""WITH old AS (DELETE FROM crm_access_limits WHERE expires_at<now() AND bucket<>ALL(CAST(:keys AS text[])))
+           INSERT INTO crm_access_limits AS l SELECT key,1,now()+interval '10 minutes' FROM unnest(CAST(:keys AS text[])) key
+           ON CONFLICT (bucket) DO UPDATE SET attempts=CASE WHEN l.expires_at<now() THEN 1 ELSE l.attempts+1 END,
+           expires_at=CASE WHEN l.expires_at<now() THEN excluded.expires_at ELSE l.expires_at END
+           RETURNING bucket,attempts"""),
+        {"keys": keys},
+    )
+    attempts = {row.bucket: row.attempts for row in rows}
     await db.commit()
+    if any(attempts[key] > n for key, n in zip(keys, (limit * 4, limit), strict=False)):
+        raise HTTPException(429, "Too many attempts. Try again in ten minutes.")
 
 
-async def fresh(db, handle, encrypted, code):
-    now = datetime.now(UTC)
-    if not pyotp.TOTP(decrypt(encrypted)).verify(code, for_time=now):
-        return False
-    return bool(
-        await db.scalar(
-            text("""INSERT INTO crm_mfa VALUES(:actor,:counter)
+async def not_a_failure(db, group, ip, subject, signed_in=False):
+    """Only failures count. A whole office may share one address, and a full sign-in clears the account."""
+    keys = buckets(group, ip, subject)
+    await db.execute(
+        # Locked in the same order as in throttle(): the address, then the account.
+        text("""WITH mine AS (SELECT bucket FROM crm_access_limits WHERE bucket=ANY(CAST(:keys AS text[]))
+             ORDER BY bucket=:account FOR UPDATE)
+           UPDATE crm_access_limits l SET attempts=CASE WHEN :clear AND l.bucket=:account THEN 0
+           ELSE greatest(attempts-1,0) END FROM mine WHERE l.bucket=mine.bucket"""),
+        {"keys": keys, "account": keys[-1], "clear": signed_in},
+    )
+
+
+async def spend(db, actor, seed, code, at=None):
+    """Uses up one authenticator code. Returns None when it is good, otherwise what the person should do.
+
+    The codes just before and just after the current one are good too (RFC 6238, 5.2): a phone's clock, typing and
+    a slow line all cost seconds. Each code still works only once.
+    """
+    now = int((at or datetime.now(UTC)).timestamp()) // 30
+    app = pyotp.TOTP(seed)
+    steps = [n for n in (now - 1, now, now + 1) if hmac.compare_digest(app.generate_otp(n), code)]
+    if not steps:
+        return WRONG_CODE
+    new = await db.scalar(
+        text("""INSERT INTO crm_mfa VALUES(:actor,:counter)
          ON CONFLICT (actor) DO UPDATE SET last_counter=excluded.last_counter
          WHERE crm_mfa.last_counter<excluded.last_counter RETURNING true"""),
-            {"actor": handle, "counter": int(now.timestamp()) // 30},
-        )
+        {"actor": actor, "counter": max(steps)},
     )
+    return None if new else USED_CODE
 
 
 async def authenticate(key, route):
@@ -213,11 +244,11 @@ async def remembered(db, uid, token):
 
 
 async def remember(db, uid, previous):
-    """One row per browser. The days count from the code, not from the latest sign-in."""
+    """One row per person and browser. The days count from the code, not from the latest sign-in."""
     token = "crmb_" + secrets.token_urlsafe(32)
     await db.execute(
-        text("DELETE FROM crm_browsers WHERE expires_at<=now() OR digest=:d"),
-        {"d": digest(previous)},
+        text("DELETE FROM crm_browsers WHERE expires_at<=now() OR (digest=:d AND user_id=:id)"),
+        {"d": digest(previous), "id": uid},
     )
     await db.execute(
         text("INSERT INTO crm_browsers(digest,user_id,expires_at) VALUES(:d,:id,:e)"),
@@ -230,58 +261,78 @@ async def forget_browsers(db, uid):
     await db.execute(text("DELETE FROM crm_browsers WHERE user_id=:id"), {"id": uid})
 
 
-async def login(db, data, ip):
-    enabled()
-    await throttle(db, "login", ip, data.email)
-    row = (
+async def active_member(db, email):
+    return (
         await db.execute(
             text("""SELECT u.*,r.permissions FROM crm_users u JOIN crm_roles r ON r.name=u.role
          WHERE u.email=:email AND u.status='active' FOR UPDATE OF u"""),
-            {"email": data.email},
+            {"email": email},
         )
     ).first()
-    if not data.code and not (row and await remembered(db, row.id, data.browser)):
-        # The same reply for every address, before the password is looked at.
-        raise HTTPException(
-            428, "Enter the 6-digit code from your authenticator app."
-        )
-    if (
-        not row
-        or (
-            data.code
-            and not await fresh(db, row.handle, row.mfa_encrypted, data.code)
-        )
-        or await delivery.credentials(data.email, data.password.get_secret_value())
-        != (row.auth_id, data.email)
-    ):
-        await event(db, "sign_in_failed", row.id if row else None)
-        await db.commit()
-        raise HTTPException(
-            401,
-            "Check your email, password and fresh authenticator code."
-            if data.code
-            else "Check your email and password.",
-        )
+
+
+async def refuse(db, action, row, status, message):
+    await event(db, action, row.id if row else None)
+    await db.commit()
+    raise HTTPException(status, message)
+
+
+async def login(db, data, ip):
+    """Step 1: email and password. A remembered browser is in; any other gets a ticket for step 2, the code."""
+    enabled()
+    at = datetime.now(UTC)
+    await throttle(db, "login", ip, data.email)
+    # No database connection is held while waiting for the provider. It is asked for unknown addresses as well.
+    identity = await delivery.credentials(data.email, data.password.get_secret_value())
+    row = await active_member(db, data.email)
+    if not row or identity != (row.auth_id, data.email):
+        await refuse(db, "sign_in_failed", row, 401, WRONG_DETAILS)
+    if data.code:  # a page from before the two steps sends everything together
+        return await check_code(db, row, data, ip, at)
+    if await remembered(db, row.id, data.browser):
+        return await open_session(db, row, ip, "signed_in_remembered_browser")
+    await not_a_failure(db, "login", ip, data.email)
+    await db.commit()
+    return {"detail": CODE_NEEDED, "ticket": cipher().encrypt(b"sign-in|" + data.email.encode()).decode()}
+
+
+async def finish_login(db, data, ip):
+    """Step 2: the code. The ticket proves the password, so it is not sent or kept again."""
+    enabled()
+    at = datetime.now(UTC)
+    try:
+        purpose, _, email = cipher().decrypt(data.ticket.encode(), ttl=int(TICKET.total_seconds())).decode().partition("|")
+    except InvalidToken:
+        purpose, email = "", ""
+    row = None
+    if purpose == "sign-in":
+        await throttle(db, "login", ip, email)
+        row = await active_member(db, email)
+    if not row:
+        raise HTTPException(401, "That took too long. Enter your password again.")
+    return await check_code(db, row, data, ip, at)
+
+
+async def check_code(db, row, data, ip, at):
+    problem = await spend(db, row.handle, decrypt(row.mfa_encrypted), data.code, at)
+    if problem:
+        action = "sign_in_code_used_before" if problem == USED_CODE else "sign_in_wrong_code"
+        await refuse(db, action, row, 403, problem)
+    browser = await remember(db, row.id, data.browser) if data.remember else None
+    return await open_session(db, row, ip, "signed_in", browser)
+
+
+async def open_session(db, row, ip, action, browser=None):
     key = "crm1_" + secrets.token_urlsafe(32)
     expires = datetime.now(UTC) + timedelta(hours=4)
-    await db.execute(text("DELETE FROM crm_sessions WHERE expires_at<=now()"))
     await db.execute(
-        text(
-            "INSERT INTO crm_sessions(digest,user_id,expires_at) VALUES(:d,:id,:expires)"
-        ),
+        text("""WITH old AS (DELETE FROM crm_sessions WHERE expires_at<=now()),
+           seen AS (UPDATE crm_users SET last_login=now() WHERE id=:id)
+           INSERT INTO crm_sessions(digest,user_id,expires_at) VALUES(:d,:id,:expires)"""),
         {"d": digest(key), "id": row.id, "expires": expires},
     )
-    await db.execute(
-        text("UPDATE crm_users SET last_login=now() WHERE id=:id"), {"id": row.id}
-    )
-    browser = (
-        await remember(db, row.id, data.browser)
-        if data.code and data.remember
-        else None
-    )
-    await event(
-        db, "signed_in" if data.code else "signed_in_remembered_browser", row.id
-    )
+    await not_a_failure(db, "login", ip, row.email, signed_in=True)
+    await event(db, action, row.id)
     await db.commit()
     return {
         "token": key,
@@ -402,10 +453,11 @@ async def lookup(db, token, ip, submit=False):
 async def activate(db, data, ip, tasks):
     member = await lookup(db, data.token, ip, True)
     encrypted = member.enrollment or member.mfa_encrypted
-    if not await fresh(db, member.handle, encrypted, data.code):
+    problem = await spend(db, member.handle, decrypt(encrypted), data.code)
+    if problem:
         await event(db, "activation_denied", target=member.id)
         await db.commit()
-        raise HTTPException(403, "Enter a fresh authenticator code.")
+        raise HTTPException(403, problem)
     auth_id = await delivery.set_password(member, data.password.get_secret_value())
     await db.execute(
         text(

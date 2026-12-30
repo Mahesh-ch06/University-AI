@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { encode } from "uqr";
 import { mockApi } from "./mockApi";
 
@@ -110,7 +110,7 @@ test("setup problems are explained at the step where they can be fixed", async (
     { status: 204 },
   ];
   await mockApi(page, {
-    [auth + "/mode"]: (r) => r.fulfill({ json: { email: true, remember_days: 3 } }),
+    [auth + "/mode"]: (r) => r.fulfill({ json: { email: true, remember_days: 14 } }),
     [auth + "/link"]: (r) => r.fulfill({ json: { kind: "invite", secret, uri } }),
     [auth + "/activate"]: (r, body) => {
       sent.push({ password: body.password, code: body.code });
@@ -153,12 +153,13 @@ test.describe("on a phone", () => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     const codes: string[] = [];
     await mockApi(page, {
-      [auth + "/mode"]: (r) => r.fulfill({ json: { email: true, remember_days: 3 } }),
+      [auth + "/mode"]: (r) => r.fulfill({ json: { email: true, remember_days: 14 } }),
       [auth + "/link"]: (r) => r.fulfill({ json: { kind: "invite", secret, uri } }),
       [auth + "/activate"]: (r, body) => {
         codes.push(body.code);
         return r.fulfill({ status: 204 });
       },
+      [auth + "/login"]: (r) => r.fulfill({ status: 428, json: { detail: "Enter the 6-digit code.", ticket: "t1" } }),
     });
     await page.goto(staff + "?ticket=" + "x".repeat(43));
     // The blue side is only the top of the page here, with the way back to the chat in it.
@@ -192,8 +193,6 @@ test.describe("on a phone", () => {
     await finish.click();
     await expect(page.getByRole("status")).toContainText("Your account is ready");
     expect(codes).toEqual(["123456"]);
-    // The everyday sign-in has the same button.
-    await expect(paste).toBeVisible();
     const typed = page.getByLabel("Password", { exact: true });
     await typed.fill("a long password");
     await expect(typed).toHaveAttribute("type", "password");
@@ -204,6 +203,11 @@ test.describe("on a phone", () => {
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
     ).toBeLessThanOrEqual(0);
+    // The code step of the everyday sign-in has the same button.
+    await page.getByLabel("Email address").fill("staff@example.org");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await paste.click();
+    await expect(code).toHaveValue("123456");
   });
 });
 
@@ -254,7 +258,6 @@ test("assigned accounts only see their roster, and a refresh keeps them signed i
   await page.goto(staff.replace("/#", "/?tab=access#"));
   await page.getByLabel("Email address").fill("staff@example.org");
   await page.getByLabel("Password", { exact: true }).fill("b".repeat(24));
-  await page.getByLabel("Authenticator code").fill("123456");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   const nav = page.locator("aside");
   await expect(nav.getByText("My students", { exact: true })).toBeVisible();
@@ -291,7 +294,6 @@ test("assigned accounts only see their roster, and a refresh keeps them signed i
   const signIn = async () => {
     await page.getByLabel("Email address").fill("staff@example.org");
     await page.getByLabel("Password", { exact: true }).fill("b".repeat(24));
-    await page.getByLabel("Authenticator code").fill("123456");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(nav.getByText("My students", { exact: true })).toBeVisible();
   };
@@ -309,105 +311,184 @@ test("assigned accounts only see their roster, and a refresh keeps them signed i
   expect(calls).toEqual([]);
 });
 
-test("the authenticator code is asked once, then this browser is remembered for three days", async ({
-  page,
-}) => {
-  const browser = "crmb_" + "z".repeat(43);
-  const identity = {
-    actor: "staff",
-    role: "Counsellor",
-    owner: false,
-    permissions: ["assigned"],
+/** A made-up server with the real rules: password first, then a code, then a browser that is remembered per person. */
+async function signInServer(page: Page) {
+  const identity = { actor: "staff", role: "Counsellor", owner: false, permissions: ["assigned"] };
+  const server = {
+    password: "b".repeat(24),
+    logins: [] as Record<string, unknown>[],
+    codes: [] as Record<string, unknown>[],
+    remembered: {} as Record<string, string>,
+    tickets: {} as Record<string, string>,
+    refuse: null as { status: number; detail: string } | null,
   };
-  const logins: Record<string, unknown>[] = [];
-  let forgotten = false;
+  const session = (browser: string | null = null) => ({
+    ...identity,
+    token: "crm1_" + "y".repeat(43),
+    browser,
+    expires: new Date(Date.now() + 4 * 3_600_000).toISOString(),
+  });
   await mockApi(page, {
-    [auth + "/mode"]: (r) =>
-      r.fulfill({ json: { email: true, remember_days: 3 } }),
+    [auth + "/mode"]: (r) => r.fulfill({ json: { email: true, remember_days: 14 } }),
     [auth + "/login"]: (r, body) => {
-      logins.push(body);
-      if (!body.code && (forgotten || body.browser !== browser))
-        return r.fulfill({
-          status: 428,
-          json: { detail: "Enter the 6-digit code from your authenticator app." },
-        });
-      return r.fulfill({
-        json: {
-          ...identity,
-          token: "crm1_" + "y".repeat(43),
-          browser: body.code && body.remember ? browser : null,
-          expires: new Date(Date.now() + 4 * 3_600_000).toISOString(),
-        },
-      });
+      server.logins.push(body);
+      const email = body.email.toLowerCase();
+      if (body.password !== server.password)
+        return r.fulfill({ status: 401, json: { detail: "The email or password is not correct." } });
+      if (body.browser && server.remembered[email] === body.browser) return r.fulfill({ json: session() });
+      const ticket = "ticket-" + server.logins.length;
+      server.tickets[ticket] = email;
+      return r.fulfill({ status: 428, json: { detail: "Enter the 6-digit code from your authenticator app.", ticket } });
     },
-    [crm + "/permissions"]: (r) =>
-      r.fulfill({ json: { ...identity, private: false, cleanup: false } }),
+    [auth + "/code"]: (r, body) => {
+      server.codes.push(body);
+      if (server.refuse) return r.fulfill({ status: server.refuse.status, json: { detail: server.refuse.detail } });
+      const email = server.tickets[body.ticket];
+      const token = body.remember ? "crmb_" + String(server.codes.length % 10).repeat(43) : null;
+      if (token) server.remembered[email] = token;
+      return r.fulfill({ json: session(token) });
+    },
+    [crm + "/permissions"]: (r) => r.fulfill({ json: { ...identity, private: false, cleanup: false } }),
     [crm + "/assigned"]: (r) => r.fulfill({ json: [] }),
     [crm + "/session/logout"]: (r) => r.fulfill({ status: 204 }),
   });
-  const code = page.getByLabel("Authenticator code");
-  const remember = page.getByRole("checkbox", {
-    name: /ask for a code on this browser for 3 days/,
-  });
-  const submit = async (digits?: string) => {
-    await page.getByLabel("Email address").fill("staff@example.org");
-    await page.getByLabel("Password", { exact: true }).fill("b".repeat(24));
-    if (digits) await code.fill(digits);
-    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  const button = page.getByRole("button", { name: "Sign in", exact: true });
+  return {
+    server,
+    code: page.getByLabel("Authenticator code"),
+    email: page.getByLabel("Email address"),
+    roster: page.locator("aside").getByText("My students", { exact: true }),
+    remember: page.getByRole("checkbox", { name: /ask for a code on this browser for 14 days/ }),
+    async password(email = "staff@example.org", password = server.password) {
+      await page.getByLabel("Email address").fill(email);
+      await page.getByLabel("Password", { exact: true }).fill(password);
+      await button.click();
+    },
+    async digits(code: string) {
+      await page.getByLabel("Authenticator code").fill(code);
+      await button.click();
+    },
+    async signOut() {
+      await page.locator("aside").getByRole("button", { name: "Sign out" }).click();
+      await expect(page.getByLabel("Email address")).toBeVisible();
+    },
+    stored: () => page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }])),
   };
-  const aside = page.locator("aside");
-  const roster = aside.getByText("My students", { exact: true });
-  const signOut = async () => {
-    await aside.getByRole("button", { name: "Sign out" }).click();
-    await expect(page.getByLabel("Email address")).toBeVisible();
-  };
+}
 
+test("each step names its own problem, and the code is asked once for two weeks", async ({ page }) => {
+  const form = await signInServer(page);
+  const { server, code, email, roster, remember } = form;
+  const problem = page.getByRole("alert");
   await page.goto(staff);
+
+  // The password first. A wrong one is called wrong, before any code is asked.
+  await expect(code).toHaveCount(0);
+  await form.password("staff@example.org", "mistyped");
+  await expect(problem).toHaveText("The email or password is not correct.");
+  await expect(code).toHaveCount(0);
+  await form.password();
+
+  // Then the code, for the right account. A problem here is about the code only, and nothing is typed twice.
+  await expect(code).toBeFocused();
+  await expect(page.getByText("find SRU Buddy for staff@example.org")).toBeVisible();
   await expect(remember).toBeChecked();
-  await submit("123456");
+  await form.digits("123");
+  await expect(problem).toContainText("Type the 6 digits");
+  server.refuse = { status: 403, detail: "That code was already used. Wait until your app shows a new one." };
+  await form.digits("111111");
+  await expect(problem).toContainText("already used");
+  await expect(code).toHaveValue("");
+  await expect(code).toBeFocused();
+  server.refuse = null;
+  await form.digits("123456");
   await expect(roster).toBeVisible();
-  expect(logins[0]).toMatchObject({ code: "123456", remember: true });
+  expect(server.codes.at(-1)).toEqual({ ticket: "ticket-2", code: "123456", remember: true, browser: "" });
+  // Neither the password, nor the address, nor the ticket stays behind.
+  for (const secret of [server.password, "staff@example.org", "ticket-2"]) expect(await form.stored()).not.toContain(secret);
 
-  // The next sign-in needs the password only. The password itself is kept nowhere.
-  await signOut();
-  await expect(page.getByText(/This browser is remembered/)).toBeVisible();
-  await expect(code).toHaveCount(0);
-  await submit();
+  // The next sign-ins need the password only.
+  await form.signOut();
+  await form.password();
   await expect(roster).toBeVisible();
-  expect(logins[1]).toMatchObject({ browser });
-  expect(logins[1]).not.toHaveProperty("code");
-  expect(
-    await page.evaluate(() =>
-      JSON.stringify([{ ...localStorage }, { ...sessionStorage }]),
-    ),
-  ).not.toContain("b".repeat(24));
+  expect(server.logins.at(-1)).toMatchObject({ browser: server.remembered["staff@example.org"] });
+  expect(server.codes).toHaveLength(2);
 
-  // When the server has forgotten this browser, the code field comes back with a plain line.
-  await signOut();
-  forgotten = true;
-  await submit();
-  await expect(code).toBeVisible();
-  await expect(
-    page.getByText("Enter the 6-digit code from your authenticator app."),
-  ).toBeVisible();
-  await expect(page.getByRole("alert")).toHaveCount(0);
+  // Another person on the same browser gets a code once as well, and the first one stays remembered.
+  await form.signOut();
+  await form.password("second@example.org");
+  await form.digits("222222");
+  await expect(roster).toBeVisible();
+  for (const person of ["Staff@example.org ", "second@example.org"]) {
+    await form.signOut();
+    await form.password(person);
+    await expect(roster).toBeVisible();
+  }
+  expect(server.codes).toHaveLength(3);
+
+  // Forgotten by the server, and unticked on a shared computer: a code each time.
+  await form.signOut();
+  server.remembered = {};
+  await form.password();
   await remember.uncheck();
-  await submit("654321");
+  await form.digits("333333");
   await expect(roster).toBeVisible();
-  expect(logins.at(-1)).toMatchObject({ code: "654321", remember: false });
-
-  // Unticked: nothing is remembered. After three days the code is asked again as well.
-  await signOut();
+  expect(server.codes.at(-1)).toMatchObject({ remember: false });
+  await form.signOut();
+  await form.password();
   await expect(code).toBeVisible();
-  forgotten = false;
-  await submit("123456");
+  expect(server.logins.at(-1)).toMatchObject({ browser: "" });
+
+  // After two weeks the browser does not even try.
+  await form.digits("444444");
   await expect(roster).toBeVisible();
-  await signOut();
-  await expect(page.getByText(/This browser is remembered/)).toBeVisible();
-  await expect(code).toHaveCount(0);
-  await page.clock.setFixedTime(Date.now() + 3 * 86_400_000 + 1_000);
+  await form.signOut();
+  await page.clock.setFixedTime(Date.now() + 14 * 86_400_000 + 1_000);
+  await page.reload();
+  await expect(email).toBeVisible();
+  await form.password();
+  await expect(code).toBeVisible();
+  expect(server.logins.at(-1)).toMatchObject({ browser: "" });
+});
+
+test("a phone that drops the page while the app is open comes back at the code", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  const form = await signInServer(page);
+  const { server, code, email } = form;
+  await page.goto(staff);
+  await form.password();
+  await expect(code).toBeVisible();
+  expect(await form.stored()).not.toContain(server.password);
   await page.reload();
   await expect(code).toBeVisible();
+  expect(server.logins).toHaveLength(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+
+  // Too late: back to the password with the address filled in and the reason.
+  server.refuse = { status: 401, detail: "That took too long. Enter your password again." };
+  await form.digits("123456");
+  await expect(page.getByRole("alert")).toHaveText("That took too long. Enter your password again.");
+  await expect(email).toHaveValue("staff@example.org");
+  await page.reload();
+  await expect(email).toBeVisible();
+  await expect(code).toHaveCount(0);
+
+  // A wrong account can be left at the code.
+  await form.password();
+  await page.getByRole("button", { name: /Use another account/ }).click();
+  await expect(email).toBeVisible();
+  await expect(code).toHaveCount(0);
+
+  // A browser remembered before this update keeps its three days.
+  server.refuse = null;
+  const old = "crmb_" + "z".repeat(43);
+  server.remembered["staff@example.org"] = old;
+  await page.evaluate(
+    (token) => localStorage.setItem("sru_staff_browser", JSON.stringify({ token, until: Date.now() + 60_000 })),
+    old,
+  );
+  await form.password();
+  await expect(page.getByRole("navigation", { name: "Mobile navigation" }).getByText("My students")).toBeVisible();
 });
 
 test("forgot password and first sign-in request a private link without a password", async ({
@@ -553,7 +634,6 @@ test("Super Admin previews are isolated, student drafts cannot be sent, and upda
   await page.goto(staff);
   await page.getByLabel("Email address").fill("owner@example.org");
   await page.getByLabel("Password", { exact: true }).fill("b".repeat(24));
-  await page.getByLabel("Authenticator code").fill("123456");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page
     .locator("aside")

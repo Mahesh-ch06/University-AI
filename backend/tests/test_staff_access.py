@@ -2,6 +2,8 @@
 
 import os
 import secrets
+import time
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -190,7 +192,7 @@ async def test_staff_lifecycle(isolated, monkeypatch):
         code = pyotp.TOTP(seed).now()
         await post(AUTH + "/activate", 204, token=token, password=password, code=code)
         await post(AUTH + "/link", 410, token=token)
-        await post(AUTH + "/login", 401, email=email, password=password, code=code)
+        await post(AUTH + "/login", 403, email=email, password=password, code=code)
         auth = await post(
             AUTH + "/login",
             email=email,
@@ -418,11 +420,18 @@ async def test_staff_lifecycle(isolated, monkeypatch):
     assert (await client.get(manage, headers=headers)).status_code == 401
 
 
-@pytest.mark.asyncio
-async def test_a_browser_is_asked_for_the_code_once_in_three_days(isolated, monkeypatch):
+@pytest_asyncio.fixture(loop_scope="function")
+async def team(isolated, monkeypatch):
+    """Two active staff members and a clock that the test sets."""
     conn, client = isolated
     password = secrets.token_urlsafe(24)
     people = {}
+    clock = SimpleNamespace(now=datetime.now(UTC).replace(second=5))
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return clock.now
 
     async def one(sql, **values):
         return (await conn.execute(text(sql), values)).first()
@@ -444,13 +453,175 @@ async def test_a_browser_is_asked_for_the_code_once_in_three_days(isolated, monk
 
     async def credentials(email, given):
         ids = {p.email: p.auth_id for p in people.values()}
-        return (ids[email] if given == password else None), email
+        return (ids[email], email) if email in ids and given == password else None
 
     async def quiet(*args, **kwargs):
         return str(uuid4())
 
     monkeypatch.setattr(delivery, "credentials", credentials)
     monkeypatch.setattr(delivery, "send", quiet)
+
+    async def post(path, status, body):
+        res = await client.post(AUTH + path, json=body)
+        assert res.status_code == status, (path, res.status_code, res.text[:180])
+        return res.json()
+
+    async def step1(handle="first", status=428, **extra):
+        email = people[handle].email if handle in people else handle
+        return await post("/login", status, {"email": email, "password": password, **extra})
+
+    async def step2(ticket, code, status=200, **extra):
+        return await post("/code", status, {"ticket": ticket, "code": code, **extra})
+
+    def shown(handle="first", seconds=0):
+        """What the authenticator app shows, on a phone whose clock is this many seconds off."""
+        return pyotp.TOTP(people[handle].seed).at(clock.now + timedelta(seconds=seconds))
+
+    def later(seconds):
+        clock.now += timedelta(seconds=seconds)
+
+    def use_clock():
+        monkeypatch.setattr(access, "datetime", Clock)
+
+    return SimpleNamespace(
+        conn=conn, client=client, one=one, people=people, password=password,
+        step1=step1, step2=step2, shown=shown, later=later, use_clock=use_clock,
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_second_phone_signs_in_and_both_stay_signed_in(team):
+    team.use_clock()
+    laptop = await team.step2((await team.step1())["ticket"], team.shown())
+
+    # Ten seconds later the app still shows the same code. It works once, and the reply says what to do.
+    team.later(10)
+    ticket = (await team.step1())["ticket"]
+    refused = await team.step2(ticket, team.shown(), 403)
+    assert refused["detail"] == access.USED_CODE and "Wait until your app shows a new one" in refused["detail"]
+    # The next code is enough: the password is not asked again.
+    team.later(20)
+    phone = await team.step2(ticket, team.shown())
+
+    assert laptop["token"] != phone["token"]
+    for info in (laptop, phone):
+        res = await team.client.get(CRM + "/permissions", headers={"X-Admin-Key": info["token"]})
+        assert res.status_code == 200
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("seconds", [-30, -4, 0, 25, 30])
+async def test_a_code_that_is_a_little_late_or_early_is_accepted(team, seconds):
+    team.use_clock()
+    await team.step2((await team.step1())["ticket"], team.shown(seconds=seconds))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("seconds", [-90, 90])
+async def test_an_old_or_future_code_is_refused_as_a_wrong_code(team, seconds):
+    team.use_clock()
+    refused = await team.step2((await team.step1())["ticket"], team.shown(seconds=seconds), 403)
+    assert refused["detail"] == access.WRONG_CODE
+    assert (await team.one("SELECT count(*) AS n FROM crm_mfa WHERE actor='first'")).n == 0
+
+
+@pytest.mark.asyncio
+async def test_a_mistyped_password_is_named_and_costs_no_code(team):
+    team.use_clock()
+    code = team.shown()
+    wrong = await team.step1(status=401, password="mistyped")
+    assert wrong == {"detail": "The email or password is not correct."}
+    # Nobody learns which addresses have access.
+    assert await team.step1("stranger@example.org", status=401) == wrong
+    # A page that was opened before the update sends everything together. The code is still good after the mistake.
+    assert await team.step1(status=401, password="mistyped", code=code) == wrong
+    assert (await team.step1(status=200, code=code))["token"].startswith("crm1_")
+    log = await team.conn.execute(text("SELECT action FROM crm_security_events ORDER BY occurred_at"))
+    assert set(log.scalars()) == {"sign_in_failed", "signed_in"}
+
+
+@pytest.mark.asyncio
+async def test_a_ticket_works_for_one_account_for_ten_minutes(team):
+    team.use_clock()
+    ticket = (await team.step1())["ticket"]
+    assert team.people["first"].email not in ticket and team.password not in ticket
+    await team.step2(ticket, team.shown("second"), 403)
+
+    lock, email = access.cipher(), team.people["first"].email
+    now = int(time.time())
+    for bad in (
+        lock.encrypt_at_time(b"sign-in|" + email.encode(), now - 601).decode(),
+        lock.encrypt(email.encode()).decode(),
+        lock.encrypt(team.people["first"].seed.encode()).decode(),
+        ticket[:-4] + "AAAA",
+        "nonsense",
+    ):
+        gone = await team.step2(bad, team.shown(), 401)
+        assert gone["detail"] == "That took too long. Enter your password again."
+    await team.conn.execute(text("UPDATE crm_users SET status='suspended' WHERE handle='first'"))
+    await team.step2(ticket, team.shown(), 401)
+
+
+@pytest.mark.asyncio
+async def test_only_failures_count_towards_the_limit(team):
+    team.use_clock()
+    # One office, one internet address: many sign-ins in ten minutes are normal.
+    for _ in range(20):
+        await team.step2((await team.step1())["ticket"], team.shown())
+        team.later(30)
+    # A full sign-in clears the mistakes before it.
+    for _ in range(2):
+        for _ in range(6):
+            await team.step1(status=401, password="mistyped")
+        await team.step2((await team.step1())["ticket"], team.shown())
+        team.later(30)
+    # Knowing the password gives no extra guesses at the code.
+    ticket = (await team.step1())["ticket"]
+    wrong = f"{(int(team.shown()) + 1) % 10**6:06d}"
+    for _ in range(7):
+        await team.step2(ticket, wrong, 403)
+        ticket = (await team.step1())["ticket"]
+    await team.step2(ticket, wrong, 403)
+    blocked = await team.step2(ticket, team.shown(), 429)
+    assert blocked["detail"] == "Too many attempts. Try again in ten minutes."
+    await team.step1(status=429)
+    await team.step1("second")
+    await team.conn.execute(text("UPDATE crm_access_limits SET expires_at=now()-interval '1 second'"))
+    await team.step2((await team.step1())["ticket"], team.shown())
+
+
+@pytest.mark.asyncio
+async def test_an_administrator_can_invite_many_colleagues_in_a_row(team):
+    team.use_clock()
+    info = await team.step2((await team.step1())["ticket"], team.shown())
+    for n in range(18):
+        team.later(30)
+        res = await team.client.post(
+            CRM + "/access",
+            headers={"X-Admin-Key": info["token"]},
+            json={"action": "invite", "code": team.shown(), "email": f"new{n}@example.org", "name": f"New {n}",
+                  "handle": f"new{n}", "role": "Counsellor"},
+        )
+        assert res.status_code == 200, (n, res.text[:180])
+
+
+@pytest.mark.asyncio
+async def test_two_people_can_be_remembered_on_one_browser(team):
+    team.use_clock()
+    tokens = {}
+    for handle, other in (("first", "second"), ("second", "first")):
+        # The second person's page may still send the token of the first.
+        info = await team.step2(
+            (await team.step1(handle))["ticket"], team.shown(handle), remember=True, browser=tokens.get(other, "")
+        )
+        tokens[handle] = info["browser"]
+    for handle, token in tokens.items():
+        assert (await team.step1(handle, 200, browser=token))["actor"] == handle
+
+
+@pytest.mark.asyncio
+async def test_a_browser_is_asked_for_the_code_about_twice_a_month(team, monkeypatch):
+    conn, client, one, people, password = team.conn, team.client, team.one, team.people, team.password
 
     async def code(handle):
         await conn.execute(
@@ -462,12 +633,7 @@ async def test_a_browser_is_asked_for_the_code_once_in_three_days(isolated, monk
     async def sign_in(handle="first", status=200, **extra):
         # This test is not about the attempt limit.
         await conn.execute(text("DELETE FROM crm_access_limits"))
-        res = await client.post(
-            AUTH + "/login",
-            json={"email": people[handle].email, "password": password, **extra},
-        )
-        assert res.status_code == status, (res.status_code, res.text[:180])
-        return res.json()
+        return await team.step1(handle, status, **extra)
 
     async def known():
         """Sign in with a code and have this browser remembered."""
@@ -476,7 +642,7 @@ async def test_a_browser_is_asked_for_the_code_once_in_three_days(isolated, monk
         return info
 
     mode = await client.get(AUTH + "/mode")
-    assert mode.json() == {"email": True, "remember_days": 3}
+    assert mode.json() == {"email": True, "remember_days": 14}
 
     # Without the box ticked nothing is remembered.
     assert (await sign_in(code=await code("first")))["browser"] is None
@@ -486,9 +652,9 @@ async def test_a_browser_is_asked_for_the_code_once_in_three_days(isolated, monk
     info = await known()
     browser = info["browser"]
     saved = await one("SELECT digest, expires_at - created_at AS days FROM crm_browsers")
-    assert browser not in saved.digest and round(saved.days.total_seconds() / 86400) == 3
+    assert browser not in saved.digest and round(saved.days.total_seconds() / 86400) == 14
 
-    # The password alone is enough now, as often as needed, and it does not push the three days further.
+    # The password alone is enough now, as often as needed, and it does not push the days further.
     for _ in range(2):
         again = await sign_in(browser=browser)
         assert again["token"].startswith("crm1_") and again["browser"] is None
@@ -510,7 +676,7 @@ async def test_a_browser_is_asked_for_the_code_once_in_three_days(isolated, monk
     )
     assert refused.status_code == 403
 
-    # After three days the code is asked again, and the new one takes the place of the old.
+    # After those days the code is asked again, and the new one takes the place of the old.
     await conn.execute(text("UPDATE crm_browsers SET expires_at=now()"))
     await sign_in(browser=browser, status=428)
     renewed = await sign_in(browser=browser, code=await code("first"), remember=True)

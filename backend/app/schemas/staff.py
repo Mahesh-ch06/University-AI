@@ -20,14 +20,22 @@ class Email(Strict):
         return value.lower()
 
 
-class Login(Email):
-    password: SecretStr = Field(min_length=1, max_length=128)
-    # Empty only on a browser that is still remembered.
-    code: str = Field(default="", pattern=r"^([0-9]{6})?$", repr=False)
+class Browser(Strict):
     browser: str = Field(
         default="", pattern=r"^(crmb_[a-zA-Z0-9_-]{43})?$", repr=False
     )
     remember: bool = False
+
+
+class Login(Email, Browser):
+    password: SecretStr = Field(min_length=1, max_length=128)
+    # Asked in a second step (LoginCode). Pages from before that send it here.
+    code: str = Field(default="", pattern=r"^([0-9]{6})?$", repr=False)
+
+
+class LoginCode(Browser):
+    ticket: str = Field(max_length=700, pattern=r"^[a-zA-Z0-9_=-]+$", repr=False)
+    code: str = Field(pattern=r"^[0-9]{6}$", repr=False)
 
 
 class Ticket(Strict):
@@ -92,6 +100,13 @@ class SessionInfo(BaseModel):
     role: str
     permissions: list[str]
     owner: bool
+
+
+class CodeNeeded(BaseModel):
+    """The password was right. The ticket stands for it in the second step."""
+
+    detail: str
+    ticket: str = Field(repr=False)
 
 
 class LinkInfo(BaseModel):
