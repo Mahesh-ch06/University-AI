@@ -50,7 +50,6 @@ const byEmail = {
 async function signInByEmail(page: Page) {
   await page.getByLabel("Email").fill("staff@example.org");
   await page.getByLabel("Password", { exact: true }).fill("a".repeat(24));
-  await page.getByLabel("Authenticator code").fill("123456");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
 }
 

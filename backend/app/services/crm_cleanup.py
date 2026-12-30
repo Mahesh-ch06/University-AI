@@ -6,7 +6,6 @@ import secrets
 from datetime import UTC, datetime, time, timedelta
 from uuid import uuid4
 
-import pyotp
 from fastapi import HTTPException
 from sqlalchemy import text
 
@@ -14,6 +13,7 @@ from app.config import settings
 from app.schemas.crm import Confirm, Impact, Receipt, Scope
 from app.services.crm_reports import IST
 from app.services.crm_work import audit, staff
+from app.services.staff_access import spend
 
 # Foreign keys with SET NULL can silently retain copied content. Exclude linked records instead.
 ROOTS = {
@@ -172,22 +172,14 @@ async def confirm(db, data: Confirm, key):
     if row["expires_at"] <= now or row["attempts"] >= 3:
         raise HTTPException(409, "Preview expired. Review again.")
     try:
-        verified = pyotp.TOTP(seed).verify(data.code, for_time=now)
+        problem = await spend(db, who, seed, data.code, now)
     except (TypeError, ValueError):
-        verified = False
-    if verified:
-        counter = int(now.timestamp()) // 30
-        verified = await db.scalar(
-            text("""INSERT INTO crm_mfa VALUES (:who,:counter)
-             ON CONFLICT (actor) DO UPDATE SET last_counter=excluded.last_counter
-             WHERE crm_mfa.last_counter<excluded.last_counter RETURNING true"""),
-            {"who": who, "counter": counter},
-        )
-    if not verified:
+        problem = "Enter a fresh authenticator code."
+    if problem:
         await db.execute(text("UPDATE crm_previews SET attempts=attempts+1 WHERE id=:id"), args)
         await audit(db, who, "cleanup", "denied", {}, data.id)
         await db.commit()
-        raise HTTPException(403, "Enter a fresh authenticator code.")
+        raise HTTPException(403, problem)
     await db.execute(text("UPDATE crm_previews SET consumed=true WHERE id=:id"), args)
     scope = data.scope
     table = ROOTS[scope.resource][0]

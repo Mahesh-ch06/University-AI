@@ -44,7 +44,7 @@ Enable the email provider in Supabase Auth. If the Auth project is dedicated to 
 
 1. Save and deploy. Check `GET /api/v1/crm-auth/mode` over HTTPS returns `"email":true`. Confirm the shared key is rejected. Remove obsolete shared secrets and the legacy staff registry once cutover is confirmed. Protect against rolling back to a build with legacy keys enabled.
 2. Open the staff page directly in a new tab. Select **First sign-in** and enter the configured owner email. The response is deliberately the same for unknown addresses. Verify the message in Resend and the inbox. Follow the most recent link on the expected domain, set a unique password of at least 12 characters and at most 72 UTF-8 bytes, select **Continue**, scan the QR code with a trusted TOTP app (Google Authenticator, Microsoft Authenticator or similar) and enter its six digits. **Can’t scan?** shows the same key to type in. On a phone, **Open authenticator app** adds the account without scanning, and **Paste** fills in the code copied from the app, here and at every sign-in. Store an encrypted recovery copy of the setup key. Avoid shared devices.
-3. Wait for the next 30-second authenticator code and sign in. A code is accepted once across setup, sign-in, staff changes and permanent cleanup. Keep clocks synchronized. Verify one primary owner under **Staff access**. Changing the owner environment value later cannot create another owner or transfer control.
+3. Sign in with the email and password, then with the next 30-second authenticator code. See [signing in](#signing-in). Verify one primary owner under **Staff access**. Changing the owner environment value later cannot create another owner or transfer control.
 4. After the initial owner is verified, invite a trusted second Super Admin if needed. Test an assigned-only account with synthetic records. Verify it sees only assigned students, lacks staff controls and loses access after suspension. Test password reset and sign-out on all devices. Check that student chat still works.
 5. If setup fails, check deployment versions, origin, clock, sender, API key permissions and Resend events. Each new request replaces previous links. A pending invitation may be resent. Revocation cancels current links and sessions. Suspend an account to prevent future sign-ins and requests. For a lost authenticator, use the secured backup or a separately verified operator recovery process. Password reset retains MFA. There is no built-in bypass. Losing the encryption key prevents authentication. Rotate it only with a tested re-encryption or re-enrollment plan.
 
@@ -61,15 +61,32 @@ Enable the email provider in Supabase Auth. If the Auth project is dedicated to 
 
 Treat student, chats, follow-up, knowledge and settings permissions as sensitive. Team names are labels. They do not restrict row access. Sign-in history is available under **My security**. Privilege changes invalidate sessions.
 
+## Signing in
+
+1. **Email and password.** A wrong one gets "The email or password is not correct.", also for an address without access. A remembered browser is in now.
+2. **The code**, on every other phone, computer or browser. The server hands out a ticket for this step, which stands for the right password: it is encrypted, belongs to one account and is good for ten minutes. The page keeps it in `sessionStorage`, so a phone that drops the page while the authenticator app is open comes back at the code. The password is not kept.
+
+Rules for a code (`staff_access.spend`), the same for sign-in, setup, staff changes, email publishing and permanent cleanup:
+
+- The current code is good, and so are the one before and the one after it. This covers typing time, a slow line and a clock that is up to 30 seconds off.
+- Each code works once per person. On a second device within the same 30 seconds the reply is "That code was already used. Wait until your app shows a new one…". A code that does not belong to the account gets "That code did not match…". The person stays at the code in both cases.
+- A wrong password does not use up a code.
+
+Every person can be signed in on several phones and computers at the same time. Two accounts can be remembered in the same browser.
+
+**Limits:** after eight failures for an account, or 32 from one internet address, within ten minutes, the server answers 429 until the ten minutes are over. Only failures count, and a complete sign-in clears those of the account.
+
+**When someone cannot sign in**, the security history tells which step failed: `sign_in_failed` (password or address), `sign_in_wrong_code` or `sign_in_code_used_before`. Repeated wrong codes mostly mean an old **SRU Buddy** entry in the app (use the one that was added last) or a phone that does not set its time automatically.
+
 ## Staying signed in
 
 | What | How long | Where it is kept |
 | --- | --- | --- |
 | Session | Four hours at most. A page refresh keeps it. A tab that was away for more than ten minutes, or was closed, asks for the sign-in again. | `sessionStorage` of that tab (`sru_staff_session`), and a SHA-256 digest in `crm_sessions` |
-| Remembered browser | Three days from the last authenticator code (`staff_access.REMEMBER`). Later sign-ins do not extend it. | `localStorage` (`sru_staff_browser`), and a SHA-256 digest in `crm_browsers` |
+| Remembered browser | 14 days from the last authenticator code (`staff_access.REMEMBER`), so about two codes a month. Later sign-ins do not extend it. | `localStorage` (`sru_staff_browser`, one entry per account under a digest of its email address), and a SHA-256 digest in `crm_browsers` |
 
-- The sign-in page offers **Don't ask for a code on this browser for 3 days**, ticked at first. Untick it on a shared computer. While the browser is remembered, the email and password are enough. The password is always asked and is never stored.
-- The remembered browser belongs to one account. It is refused for any other account and for a wrong password, under the same limit on attempts.
+- The code step offers **Don't ask for a code on this browser for 14 days**, ticked at first. Untick it on a shared computer. While the browser is remembered, the email and password are enough. The password is always asked and is never stored.
+- The token of a remembered browser belongs to one account. It is refused for any other account and for a wrong password, under the same limit on attempts.
 - These forget the remembered browsers of an account: **Sign out everywhere**, a new password, a suspension, a role change and revoked access. A normal sign-out keeps them. Editing the permissions of a custom role ends its sessions only.
 - Staff changes, email template publishing and permanent cleanup always need a fresh code.
 - Only a refusal by the server ends an open session. A lost connection or a restarting server does not send staff to the sign-in page.
@@ -85,7 +102,8 @@ All paths are relative to `/api/v1`. Staff sessions are opaque tokens in `X-Admi
 | POST `/crm-auth/request` | Request first setup or a reset by email. Rate limited, generic 202. |
 | POST `/crm-auth/link` | Validate a ticket without consuming it. Enrollment returns a temporary authenticator setup key (`secret`) and the same key as an `otpauth://` address (`uri`). The page draws the QR code itself with the `uqr` package (MIT, no further packages), so the key is never sent to another website. |
 | POST `/crm-auth/activate` | Consume ticket with password and fresh TOTP. Revoke sessions. |
-| POST `/crm-auth/login` | Email, password and TOTP (`code`) to a short-lived CRM session. With `remember` the answer holds a `browser` token, which later replaces `code`. 428 means that a code is needed, 401 that the details are wrong. |
+| POST `/crm-auth/login` | Email and password, with the `browser` token if there is one. A remembered browser gets a short-lived CRM session. Otherwise 428 with a `ticket` for the next step. 401 means that the email or password is wrong. Pages from before 30 Dec 2026 also send `code` and `remember` here and get the session directly. |
+| POST `/crm-auth/code` | `ticket` and TOTP (`code`) to a short-lived CRM session. With `remember` the answer holds a `browser` token. 403 means that the code was wrong or already used, 401 that the ticket is over. |
 | GET `/admin/crm/permissions`, `/admin/crm/session/log` | Current permissions and personal security events. |
 | POST `/admin/crm/session/logout` | Revoke this session or use `?everywhere=true`. |
 | GET or POST `/admin/crm/access` | Super Admin panel or MFA-protected action. Actions are invite, resend, reset, edit, suspend, restore, revoke, role, transfer, details, notice and test. |

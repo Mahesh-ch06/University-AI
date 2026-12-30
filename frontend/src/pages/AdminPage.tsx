@@ -316,7 +316,7 @@ export default function AdminPage({ onBackToChat }: Props) {
 
   const handleLogout = (all=false) => {
     if(adminKey.startsWith("crm1_")) void crm(adminKey,"session/logout?everywhere="+all,{}).catch(()=>setError("Server sign-out could not be confirmed. This tab is signed out."));
-    if(all)forgetBrowser();
+    if(all)void forgetBrowser();
     endStaffSession();
     safeSession.removeItem("university_ai_admin_key");
     safeSession.removeItem("sru_admission_view");

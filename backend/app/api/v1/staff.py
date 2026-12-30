@@ -4,6 +4,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,9 +15,11 @@ from app.db.session import get_db
 from app.schemas.staff import (
     Activate,
     AssignedNote,
+    CodeNeeded,
     Email,
     LinkInfo,
     Login,
+    LoginCode,
     MailCopy,
     MailLibrary,
     MailPublish,
@@ -51,9 +54,15 @@ async def mode() -> SignInMode:
     )
 
 
-@router.post("/crm-auth/login")
-async def login(request: Request, data: Login, db: DB) -> SessionInfo:
-    return await access.login(db, data, security.ip_bucket(request))
+@router.post("/crm-auth/login", response_model=SessionInfo, responses={428: {"model": CodeNeeded}})
+async def login(request: Request, data: Login, db: DB):
+    result = await access.login(db, data, security.ip_bucket(request))
+    return JSONResponse(CodeNeeded(**result).model_dump(), 428) if "ticket" in result else result
+
+
+@router.post("/crm-auth/code")
+async def login_code(request: Request, data: LoginCode, db: DB) -> SessionInfo:
+    return await access.finish_login(db, data, security.ip_bucket(request))
 
 
 @router.post("/crm-auth/request", status_code=202)

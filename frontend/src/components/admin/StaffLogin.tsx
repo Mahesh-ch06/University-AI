@@ -2,10 +2,12 @@ import { useEffect, useState, type FormEvent } from "react";
 import { API_BASE } from "../../services/api";
 import type { Permissions } from "../../services/crm";
 import { forgetBrowser, rememberBrowser, rememberedBrowser } from "../../utils/staffBrowser";
+import { dropTicket, keepTicket, pendingTicket, type Pending } from "../../utils/staffTicket";
 import AdminLogin from "./AdminLogin";
 import StaffBrand from "./StaffBrand";
 import StaffSetup from "./StaffSetup";
 import StaffCode from "./StaffCode";
+import StaffCodeStep from "./StaffCodeStep";
 import "./Staff.css";
 
 type Props = {
@@ -30,12 +32,14 @@ type Session = {
 
 class AuthError extends Error {
   status: number;
-  constructor(message: string, status: number) {
+  /** The password was right and only the code is missing. */
+  ticket?: string;
+  constructor(message: string, status: number, ticket?: string) {
     super(message);
     this.status = status;
+    this.ticket = ticket;
   }
 }
-const CODE_NEEDED = 428;
 
 async function auth<T>(action: string, data?: unknown): Promise<T> {
   const result = await fetch(API_BASE + "/api/v1/crm-auth/" + action, {
@@ -54,6 +58,7 @@ async function auth<T>(action: string, data?: unknown): Promise<T> {
         ? info.detail
         : "Check the fields and try again.",
       result.status,
+      info.ticket,
     );
   }
   return result.status === 204 ? (undefined as T) : result.json();
@@ -74,10 +79,9 @@ export default function StaffLogin(props: Props) {
   const [shown, setShown] = useState(false);
   const [again, setAgain] = useState("");
   const [code, setCode] = useState("");
-  // Days this server remembers a browser. 0 while the server does not offer it: the code is then always asked.
   const [days, setDays] = useState(0);
-  const [known, setKnown] = useState(() => !!rememberedBrowser());
-  const [remember, setRemember] = useState(true);
+  // Set between the password and the code, also after a refresh.
+  const [pending, setPending] = useState<Pending | null>(() => (ticket ? null : pendingTicket()));
   const [link, setLink] = useState<Link>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -127,8 +131,7 @@ export default function StaffLogin(props: Props) {
   const request = stage === "request",
     setup = stage === "activate",
     checking = stage === "checking",
-    unavailable = stage === "unavailable",
-    skipCode = !setup && days > 0 && known;
+    unavailable = stage === "unavailable";
   const switchMode = (setupRequest = false) => {
     setFirst(setupRequest);
     setStage(request ? "login" : "request");
@@ -151,6 +154,40 @@ export default function StaffLogin(props: Props) {
     setPassword("");
     setAgain("");
     setStage("login");
+  }
+  function backToPassword(message = "") {
+    dropTicket();
+    setPending(null);
+    setError(message);
+  }
+  function signedIn(info: Session) {
+    dropTicket();
+    props.onSuccess(info.token, {
+      actor: info.actor,
+      role: info.role,
+      owner: info.owner,
+      permissions: info.permissions,
+      expires: info.expires,
+      private: false,
+      cleanup: false,
+    });
+  }
+  async function sendCode({ email, ticket }: Pending, digits: string, remember: boolean) {
+    try {
+      const info = await auth<Session>("code", {
+        ticket,
+        code: digits,
+        remember,
+        browser: await rememberedBrowser(email),
+      });
+      if (info.browser) await rememberBrowser(email, info.browser, days);
+      else await forgetBrowser(email);
+      signedIn(info);
+    } catch (e) {
+      if ((e as AuthError).status !== 401) throw e;
+      setEmail(email);
+      backToPassword((e as Error).message);
+    }
   }
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -175,29 +212,19 @@ export default function StaffLogin(props: Props) {
           "Password saved. Wait for the next authenticator code, then sign in.",
         );
       } else {
-        const info = await auth<Session>("login", {
-          email: email.trim(),
-          password,
-          ...(skipCode ? {} : { code }),
-          ...(days > 0 ? { browser: rememberedBrowser(), remember } : {}),
-        });
-        if (info.browser) rememberBrowser(info.browser, days);
-        else if (!skipCode) forgetBrowser();
-        props.onSuccess(info.token, {
-          actor: info.actor,
-          role: info.role,
-          owner: info.owner,
-          permissions: info.permissions,
-          expires: info.expires,
-          private: false,
-          cleanup: false,
-        });
+        const account = email.trim();
+        signedIn(
+          await auth<Session>("login", { email: account, password, browser: await rememberedBrowser(account) }),
+        );
       }
     } catch (e) {
-      if (e instanceof AuthError && e.status === CODE_NEEDED) {
-        setKnown(false);
-        setNotice(e.message);
-      } else setError((e as Error).message);
+      const { message, ticket: next } = e as AuthError;
+      if (next) {
+        const step = { email: email.trim(), ticket: next };
+        keepTicket(step);
+        setPending(step);
+        setPassword("");
+      } else setError(message);
     } finally {
       setBusy(false);
       setCode("");
@@ -222,6 +249,13 @@ export default function StaffLogin(props: Props) {
                 "Your account is ready. Wait until the app shows a new code, then sign in.",
               );
             }}
+          />
+        ) : pending && stage === "login" ? (
+          <StaffCodeStep
+            email={pending.email}
+            days={days}
+            onCode={(digits, remember) => sendCode(pending, digits, remember)}
+            onBack={() => backToPassword()}
           />
         ) : (
         <form className="al-card staff-form" onSubmit={submit}>
@@ -252,11 +286,7 @@ export default function StaffLogin(props: Props) {
           ) : (
             !checking &&
             !unavailable && (
-              <p>
-                {skipCode
-                  ? "Use your staff email and password. This browser is remembered, so no code is needed."
-                  : "Use your staff email and authenticator app."}
-              </p>
+              <p>Use your staff email and password.</p>
             )
           )}
           {!setup && !checking && !unavailable && (
@@ -309,21 +339,8 @@ export default function StaffLogin(props: Props) {
                   />
                 </label>
               )}
-              {!skipCode && (
+              {setup && (
                 <StaffCode value={code} onChange={setCode} onProblem={setError} />
-              )}
-              {!setup && !skipCode && days > 0 && (
-                <label className="staff-check">
-                  <input
-                    type="checkbox"
-                    checked={remember}
-                    onChange={(e) => setRemember(e.target.checked)}
-                  />
-                  <span>
-                    Don’t ask for a code on this browser for {days} days
-                    <small>Untick this on a shared computer.</small>
-                  </span>
-                </label>
               )}
             </>
           )}

@@ -79,10 +79,16 @@ async def authorize(db, who, code, ip):
                 AND s.digest=:d AND expires_at>now()"""),
         {"id": who.uid, "d": access.digest(who)},
     )
-    if not current or not await access.fresh(db, who.actor, who.encrypted, code):
+    problem = (
+        await access.spend(db, who.actor, access.decrypt(who.encrypted), code)
+        if current
+        else "Your access has changed. Sign in again."
+    )
+    if problem:
         await access.event(db, "staff_change_denied", who.uid)
         await db.commit()
-        raise HTTPException(403, "Wait for a fresh authenticator code and try again.")
+        raise HTTPException(403, problem)
+    await access.not_a_failure(db, "staff_change", ip, str(who.uid))
 
 
 async def manage(db, who, data, ip, tasks):
