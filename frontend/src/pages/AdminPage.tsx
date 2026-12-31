@@ -78,7 +78,8 @@ function prettyPhone(p?: string | null): string {
   return d.length === 10 ? `${d.slice(0, 5)} ${d.slice(5)}` : (p || "");
 }
 function requestLabel(r?: string | null): string {
-  return r === "campus_visit" ? "Visit request" : r === "callback" ? "Callback requested" : r ? "Request" : "";
+  const known: Record<string, string> = { campus_visit: "Visit request", callback: "Callback requested", registration: "Registration" };
+  return r ? known[r] || "Request" : "";
 }
 
 function NavIcon({ d }: { d: string }) {

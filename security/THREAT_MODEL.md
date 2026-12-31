@@ -39,6 +39,7 @@ FastAPI --> Gemini API (prompt incl. profile, tool results, passages)    [B4]
 Admin browser --X-Admin-Key--> FastAPI /admin                            [B5]
 Admin upload / website scrape --> ingestion --> ChromaDB --> prompt      [B6]
 Host page (sru.edu.in) <--postMessage--> widget iframe                   [B7]
+FastAPI --> SR University's CRM (a registration, with consent)           [B8]
 ```
 
 ## 4. STRIDE
@@ -58,6 +59,9 @@ Host page (sru.edu.in) <--postMessage--> widget iframe                   [B7]
 | B3 | **I**nformation disclosure | PII in application logs | SEC-07 |
 | B2 | **D**enial of service | Session rotation for unlimited AI calls; huge request bodies | SEC-04, SEC-14 |
 | B7 | **D**enial of service / UI abuse | Any window posts `sru-buddy:register`; clickjacking from any `*.vercel.app` | SEC-15, SEC-12 |
+| B8 | **I**nformation disclosure | The CRM's key or a student's sign-in link leaks through a log, the database, a redirect or the staff console | One https address without redirects; neither is logged, stored or shown to staff; the link goes only to the browser that registered (docs/126) |
+| B8 | **S**poofing | Somebody registers a mobile number that is not theirs | Consent box, six attempts a day per browser and number. The number is not checked with a code: accepted, as staff call the student |
+| B8 | **D**enial of service | Invented registrations use up SRU Buddy's daily limit in the CRM | Limits per browser, number and network; the switch in the staff console closes registration at once |
 | B5 | **E**levation of privilege | Admin bypass parameter on a public endpoint | SEC-02 |
 | B4 | **E**levation of privilege | Prompt injection makes the model call a write tool (save a lead with someone else's number) | Consent flag and tool allowlist exist; tools act only on the caller's session |
 

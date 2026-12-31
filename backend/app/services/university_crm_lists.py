@@ -1,7 +1,7 @@
 """The course, state and city menus of the university's own registration form, as the CRM knows them (docs/126).
 
-The CRM refuses a course name it does not know, so the chat offers these names only. Read from the public form on
-https://admission.sru.edu.in/ on 31 Dec 2026."""
+The CRM refuses a course name it does not know, so the chat offers these names only. Courses and states: the CRM team's
+lists of 31 Dec 2026. Cities: the public form on https://admission.sru.edu.in/, read on the same day."""
 
 import json
 from pathlib import Path

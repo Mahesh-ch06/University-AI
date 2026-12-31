@@ -1,7 +1,7 @@
 """SR University's own CRM (docs/126). Not to be confused with the staff console at crm.srubuddy.in.
 
 SRU Buddy is a "publisher" in that CRM: it may add a lead and gets back the lead's reference and the applicant's own
-sign-in link, where the student finishes the application and pays. No payment passes through SRU Buddy.
+sign-in link, where the student goes on with the application. No payment passes through SRU Buddy.
 
   * One address only, over https, and redirects are not followed: the key and the student's details go nowhere else.
   * The key is a server setting (UNIVERSITY_CRM_TOKEN). It is never logged, returned or put in an error.
@@ -56,8 +56,8 @@ async def create_lead(lead: UniversityLead) -> SavedLead:
 
 
 async def sign_in_again(reference: str) -> SavedLead:
-    """The sign-in link of a lead SRU Buddy added. The CRM returns it with every change, so this one changes nothing:
-    it sets the medium the lead already has."""
+    """The sign-in link of a lead SRU Buddy added. The CRM returns it with every change, so this one only sends the medium
+    again, which the lead already has."""
     return await _send({"publisher_lead_id": reference, "utm_medium": UniversityLead.model_fields["utm_medium"].default},
                        (reference,))
 
@@ -126,7 +126,7 @@ def _not_saved(what: str, why: str, outcome: Outcome = "refused") -> LeadNotSave
 
 
 def _own_link(value) -> str | None:
-    """The applicant's sign-in link, only when it is a page of the university: a student is sent there to pay."""
+    """The applicant's sign-in link, only when it is a page of the university: a student signs in there."""
     try:
         parts = urlsplit(value or "")
         host = (parts.hostname or "").lower()

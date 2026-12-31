@@ -1,7 +1,7 @@
 """A student registers with SR University from the chat (docs/126).
 
 The details are saved as our own lead first, so the admissions team has them whatever happens next, and then go to the
-university's CRM. It answers with the student's own sign-in link, where the application is completed and paid.
+university's CRM. It answers with the student's own sign-in link, where the application is completed.
 
   * Nothing is sent without the student's consent, and only the form's routes send it: the AI model has no tool for it.
   * One attempt at a time per mobile number, also with two tabs or two servers: the row in university_registrations is

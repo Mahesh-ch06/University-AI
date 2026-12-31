@@ -1,5 +1,5 @@
 {
-  "source": "The course and state menus of the public form on https://admission.sru.edu.in/, read on 31 Dec 2026",
+  "source": "The CRM team's own lists of 31 Dec 2026, the same as the menus of the public form on https://admission.sru.edu.in/",
   "courses": [
     {"name": "B.Com.", "level": "ug", "programs": ["bcom"]},
     {"name": "B.Des", "level": "ug", "programs": ["bdes"]},

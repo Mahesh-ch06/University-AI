@@ -1,6 +1,6 @@
 /**
  * Register with SR University from the chat (docs/126): the student's details, a look over them, and then the way to
- * their own application, where the rest is filled in and the application fee is paid on the university's page.
+ * their own application on the university's page.
  *
  * Full height on phones, so the fields stay above the keyboard. A card on wider screens.
  */
@@ -192,8 +192,8 @@ export default function RegistrationDialog(props: Props) {
       {step === "form" && (
         <form className="reg-body" onSubmit={review} noValidate>
           {title("Register with SR University")}
-          <p>Fill this in once. Your application then opens on the university's own page, where you complete it and pay the
-            application fee.</p>
+          <p>Fill this in once. Your details go to SR University's admissions team, and you can go on with your
+            application on the university's own page.</p>
 
           <label htmlFor={`${uid}-course`}>Programme</label>
           <select {...field("course")} value={details.course} onChange={(e) => change({ course: e.target.value })}>
@@ -302,13 +302,13 @@ export default function RegistrationDialog(props: Props) {
             <button type="button" className="reg-main" disabled={busy} aria-busy={busy}
               onClick={() => setNotice(openApplication(result.url!) ? "" :
                 "Your browser blocked the new page. Allow pop-ups for this site and tap again, or sign in below.")}>
-              {busy ? "Getting your application…" : before ? "Open my application" : "Complete application and pay"}
+              {busy ? "Getting your application…" : "Open my application"}
             </button>
           ) : (
             <Page className="reg-main" url={options.sign_in_url}>Sign in to your application</Page>
           )}
           {alert}
-          <p className="reg-small">It opens on the university's own page. You see the application fee there before you pay.</p>
+          <p className="reg-small">It opens on the university's own page, where you fill in the rest.</p>
           <p className="reg-small">
             To come back another day, <Page url={options.sign_in_url}>sign in at {new URL(options.sign_in_url).hostname}</Page>
             {" "}with your e-mail address. No password yet? Choose Forgot Password there.

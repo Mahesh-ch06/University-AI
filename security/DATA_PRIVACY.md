@@ -23,6 +23,7 @@ The core duties therefore apply from about **May 2027**. The DPDP Act's definiti
 | Data | Where stored | Purpose | Who can read it |
 |---|---|---|---|
 | Name, mobile number | Agent profile (PostgreSQL `agent profile` rows; Redis cache), leads table, browser `localStorage` (`sru_student_lead`) | Callback / campus-visit requests; personalisation | The browser holding the session ID; staff with the admin key |
+| Registration with SR University: name, mobile number, e-mail address, programme, state, city | Leads table and `university_registrations` (with the result and the CRM's ids), and **the university's own CRM** (api.sru.edu.in), since Dec 2026 ([docs/126](../docs/126-university-crm-leads.md)) | The student's registration, sent only after the student ticks the consent box | Staff in the console; SR University's admissions team in its CRM, and that CRM's provider: NOT VERIFIED (retention, region) |
 | Marks, board, stream, entrance rank | Agent profile (conversation-scoped `academic_conv`, `saved_academic`) | Eligibility and scholarship estimates | Same |
 | Chat transcripts | `conversations` / `messages` tables | Continuity; staff review | Same |
 | Session ID | Browser `localStorage`; database rows; platform access logs (query strings) | Pseudonymous identifier (also the access key) | Browser; platform log readers |
@@ -41,8 +42,8 @@ consent question in the chat.
 | DPDP theme | Implemented | Status |
 |---|---|---|
 | Data minimisation | Full mobile not sent to the model; not echoed by tools; not written to application logs; API keys and session IDs truncated in logs | PASS (code) |
-| Purpose-limited contact | Callback / visit requests need explicit consent in the chat (`consent=true`); "don't call me" cancels; the lead form is separate | PASS (code), wording NOT VERIFIED by legal |
-| Erasure | "Not {name}?" on the welcome-back card (`DELETE /api/v1/agent/profile`) clears the profile and starts a new chat; chats can be deleted by the student. Leads stay with the Admissions Office. The "My details" pop-up was removed in Dec 2026 (students mistook its profile button for a sign-in) | PARTIAL: no erasure for leads; no request workflow; a student who is not shown the welcome-back card has no button for it |
+| Purpose-limited contact | Callback / visit requests need explicit consent in the chat (`consent=true`); "don't call me" cancels; the lead form is separate; registering with the university needs its own consent box | PASS (code), wording NOT VERIFIED by legal |
+| Erasure | "Not {name}?" on the welcome-back card (`DELETE /api/v1/agent/profile`) clears the profile and starts a new chat; chats can be deleted by the student. Leads stay with the Admissions Office, and a registration stays in the university's CRM. The "My details" pop-up was removed in Dec 2026 (students mistook its profile button for a sign-in) | PARTIAL: no erasure for leads; no request workflow; a student who is not shown the welcome-back card has no button for it |
 | Access / correction | The student tells the chat a new name or number, which replaces the saved one; "What is my number?" answers with the last four digits | PARTIAL: no screen that shows all saved details |
 | Security safeguards | This hardening (access control, limits, logging hygiene, encryption in transit via HTTPS / HSTS) | PARTIAL: encryption at rest and backups are provider settings, NOT VERIFIED |
 | Notice | No privacy notice text in the app | FAIL / BLOCKED (legal text needed) |
@@ -65,7 +66,8 @@ consent question in the chat.
 
 ## 5. Browser storage
 
-`localStorage` keeps the session ID and, for convenience, the name and mobile number (`sru_student_lead`).
+`localStorage` keeps the session ID and, for convenience, the name and mobile number (`sru_student_lead`). After a
+registration it also keeps the course and the CRM's number (`sru_registration`), never the sign-in link.
 The server copy is authoritative; "Not {name}?" on the welcome-back card clears both. On shared computers, anyone using the same
 browser profile can see them. Removing the local copy would not help on its own, because the session ID in the
 same storage opens the server profile. Mitigation: privacy notice advice and the "Not {name}?" control.

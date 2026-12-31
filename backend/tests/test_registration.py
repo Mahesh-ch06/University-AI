@@ -314,6 +314,10 @@ async def test_a_registration_joins_the_students_open_lead(web, crm, form):
     assert lead["email"] == "asha.rao@example.com"              # another browser fills in, it does not replace
     assert lead["metadata"]["request_type"] == "callback"       # what staff must act on stays in front
     assert lead["metadata"]["request_types"] == ["fee_enquiry", "registration", "callback"]
+    async with async_session_factory() as db:                   # and staff find it under both
+        for kind, found in (("registration", True), ("callback", True), ("fee_enquiry", False)):
+            total, _ = await lead_service.list_leads(db, search=form["mobile"], request_type=kind)
+            assert total == found, kind
 
 
 def test_a_removed_lead_takes_its_registration_along():

@@ -1,25 +1,92 @@
-# Leads for SR University's own CRM
+# Registering with SR University from the chat
 
 Date: 31 Dec 2026
 
-The CRM team gave SRU Buddy a "publisher" account in the university's CRM (crm.sru.edu.in). SRU Buddy can add a lead
-there and gets back the lead's reference and a sign-in link for the applicant, who finishes the application and pays on
-the university's own pages. No payment passes through SRU Buddy. This CRM is not the staff console at crm.srubuddy.in.
+A student fills in one form in the chat. The details go to the university's own CRM (crm.sru.edu.in), which answers with
+the student's number there and a sign-in link to their own application on applicant.sru.edu.in. The CRM team gave SRU
+Buddy a "publisher" account for this. That CRM is not the staff console at crm.srubuddy.in.
 
-**Status:** the connection works. On 31 Dec 2026 the real CRM saved one test lead with the owner's own details, sent by
-`create_lead`. The chat does not use it yet, so no student's details are sent.
+**Payment is not part of it.** The CRM team has not set it up for SRU Buddy yet (the owner, 31 Dec 2026). The form says
+nothing about paying or an offer, and SRU Buddy never takes card or UPI details. What was started is on the branch
+`feat/application-payment-on-hold`: unfinished, untested and not to be merged as it is.
+
+## What a student sees
+
+1. A button **Register with SR University** under the newest answer that leads to admission: a fee, or an answer that
+   names admission.sru.edu.in. The full-page chat also has it in the side menu. Nothing opens by itself.
+2. One form: programme (the one of the latest fee), full name, mobile number, e-mail address, state, city, and a consent
+   box that starts empty.
+3. **Check your details**, then **Register**.
+4. **You're registered**, with the number in the CRM and **Open my application**, which opens the student's own
+   application in a new tab. From then on the button reads **Continue my application**.
+
+| How it ended | What the student reads |
+|---|---|
+| `registered` | the number and the way to the application |
+| `already_registered` | the CRM knows this mobile number: sign in with e-mail and password at applicant.sru.edu.in |
+| `refused` | the CRM did not take the details: change them, or use the university's own form |
+| `unclear` | no clear answer: try again in a minute, which is safe |
+| `unavailable` | registration is not possible from the chat now: the university's own form |
+
+The form takes Indian mobile numbers. A student abroad gets a link to the university's own form. The CRM would take
+other countries' numbers too (`phone_code`), but nobody has tried it.
+
+## On or off
+
+Registration is open when both are true:
+
+- `UNIVERSITY_CRM_TOKEN`, the publisher key from the CRM team, is set on the Render Web Service. Never write it in code,
+  documents, a pull request or a chat. If others have seen it, ask the CRM team for a new one.
+- The switch **Register with SR University in the chat** is on (staff console, **Agent control**; `registration_enabled`
+  in the settings, on by default).
+
+When it is closed the button and the menu entry are not there, and nothing is sent.
+
+## Parts
 
 | Part | File |
 |---|---|
-| What is sent and what comes back | `backend/app/schemas/university_crm.py` |
-| The call and its safety rules | `backend/app/services/university_crm.py` (`create_lead`) |
-| Tests, against a stand-in | `backend/tests/test_university_crm.py` |
+| The form | `frontend/src/components/registration/`, `frontend/src/services/registration.ts`, `frontend/src/utils/registrationForm.ts` |
+| Routes and limits | `backend/app/api/v1/registration.py` |
+| One registration from start to end | `backend/app/services/registration.py` |
+| The call to the CRM and its safety rules | `backend/app/services/university_crm.py`, `backend/app/schemas/university_crm.py` |
+| Course names, states and cities of the CRM | `backend/app/services/university_crm_lists.py` with its two `.json` files |
+| Tests, all against a stand-in | `backend/tests/test_registration.py`, `backend/tests/test_university_crm.py`, `frontend/scripts/test-registration-form.mjs`, `frontend/e2e/registration.spec.ts` |
 
-## Setting
+| Route | Use |
+|---|---|
+| `GET /api/v1/registrations/options` | whether it is open, the menus, the consent text |
+| `GET /api/v1/registrations/cities/{state_code}` | city names to suggest |
+| `POST /api/v1/registrations` | register: `name`, `mobile`, `email`, `course`, `state_code`, `city`, `consent: true` |
+| `POST /api/v1/registrations/continue` | the sign-in link again, for the browser that registered |
 
-`UNIVERSITY_CRM_TOKEN` is the publisher key from the CRM team. Set it on the Render Web Service only. Never write it in
-code, documents, a pull request or a chat. Without it nothing is sent. If the key has been seen by others, ask the CRM
-team for a new one; references of leads stay valid.
+## Rules
+
+- **Our own lead first.** The details are saved as a lead of SRU Buddy before anything is sent, so the admissions team
+  has them whatever the CRM answers.
+- **Consent.** Nothing is sent without it. Only the form can send: the AI model has no tool for it.
+- **One attempt at a time per mobile number**, also from two tabs. Six attempts a day per browser and per number, and the
+  lead form's limits per network. Every attempt counts towards SRU Buddy's daily limit in the CRM.
+- **The sign-in link works like a password**, and it works again and again. It goes only to the browser that registered,
+  on request again for 7 days. It is never stored, logged or shown to staff. A new chat drops it from the page; "Not
+  {name}?" ends the way back on the server too.
+- **A lead is sent once** and never repeated by the server. When the answer is lost the student may try again: the CRM
+  refuses a number it already has, so there is no second lead.
+- **One address only**, over https, without redirects. The log holds the outcome, never personal details.
+
+## Table
+
+`university_registrations` (migration `u1v2w3x4y567`), one row per mobile number: `phone`, `email`, `course`,
+`session_id`, `lead_id`, `status` (`sending` or a result above), `reference` (the CRM's own id for later changes),
+`system_id`, `reason` (for staff, without personal details), `created_at`, `updated_at`. Row Level Security is on
+without policies. A row goes with its lead.
+
+## Staff console
+
+- **Leads:** the request type **Registration**, also as a filter. The filter finds a student who asked for a call as well.
+- **Details:** "University registration" with the result, the number in the CRM (such as `SRU27…`), the course and, when
+  it did not work, the reason. The activity list has an entry too.
+- "No clear answer from the CRM" means the lead **may** be there: look for the mobile number in the CRM.
 
 ## What is sent
 
@@ -35,28 +102,30 @@ team for a new one; references of leads stay valid.
 | `city` | optional |
 | `state_code` | required for an Indian number, the CRM's own code (below); not sent for other countries |
 | `utm_source` | always `SRU_Buddy` |
-| `utm_medium` | `lead-form` |
+| `utm_medium` | always `chatbot`: the CRM team lets us choose it |
 
 ## What the answer means
 
 | The CRM's answer | SRU Buddy |
 |---|---|
-| One lead saved, with its reference | saved: `publisher_lead_id` is kept exactly as returned; `system_id` (such as `SRU27…`) finds the lead in the CRM |
-| HTTP 200 with "0 saved", or HTTP 4xx | not saved: the CRM's reason, without personal details |
-| No connection | not saved: nothing was sent |
-| Answer lost, HTTP 5xx or unreadable | **may be saved**: look in the CRM before sending the lead again |
+| One lead saved, with its reference | registered: `publisher_lead_id` is kept exactly as returned; `system_id` finds the lead in the CRM |
+| "already registered" | the CRM has this mobile number, from SRU Buddy or from elsewhere |
+| HTTP 200 with "0 saved", or HTTP 400, 409 or 422 | refused: the CRM's reason, without personal details |
+| No connection, or the key or the daily limit refused | unavailable: nothing was saved |
+| Answer lost, HTTP 5xx or unreadable | unclear: it **may** be saved |
 
-A lead is sent once and never repeated automatically. The CRM cannot recognise a repeated request, so a second try could
-create a second lead.
+`direct_login_url` is dropped when it is not an https page of sru.edu.in. Later changes of a lead go to the same address
+with `publisher_lead_id` and only the changed fields. Each attempt, also a change, counts towards the daily limit.
 
-`direct_login_url` opens the applicant's own account on applicant.sru.edu.in. Treat it like a password: show it only to
-that applicant, never log it or show it in a list. It is dropped when it is not an https page of sru.edu.in.
+Seen with the owner's test lead on 31 Dec 2026: the CRM saved it, returned the same link on every change, took `chatbot`
+as the medium, and refused the same mobile number a second time.
 
 ## Exact course names
 
 The example in the CRM team's document, "Bachelor of Science (B.Sc.)", is refused: "Invalid Course Name". The names below
-are the course menu of the public form on admission.sru.edu.in, which uses the same CRM (read on 31 Dec 2026).
-"B.Tech. (CSE)" was accepted; the others have not been tried.
+are the CRM team's own list of 31 Dec 2026, 27 courses, and the same as the menu of the public form on
+admission.sru.edu.in. "B.Tech. (CSE)" was accepted; the others have not been tried. When the CRM team renames a course,
+change `university_crm_lists.json`: a lead with the old name is refused.
 
 | Programme on the fee card | Course name in the CRM |
 |---|---|
@@ -88,7 +157,8 @@ are the course menu of the public form on admission.sru.edu.in, which uses the s
 
 ## State codes
 
-The CRM uses the codes of `backend/app/sru_agent/home_states.py` (Telangana is `TG`) except these:
+The CRM team's list of 31 Dec 2026 has 37 entries. The codes are those of `backend/app/sru_agent/home_states.py`
+(Telangana is `TG`) except these:
 
 | State | CRM | home_states.py |
 |---|---|---|
@@ -98,22 +168,11 @@ The CRM uses the codes of `backend/app/sru_agent/home_states.py` (Telangana is `
 | Odisha | `OR` | `OD` |
 | Uttarakhand | `UT` | `UK` |
 
-## Needed before students' details are sent
+The CRM team also sent a list of countries with three-letter codes. The CRM's API has no field for a country, so nothing
+uses it.
 
-From the CRM team:
+## To ask the CRM team
 
-1. What happens when the same mobile number or e-mail address is sent twice.
-2. The daily limit of leads.
-3. What the applicant sees behind the sign-in link, how long it works, the application fee and whether a discount applies.
-4. Which messages the CRM sends to a new lead.
-5. Notice before a course name changes: a lead with an old name is refused.
-
-In SRU Buddy:
-
-- The CRM requires an e-mail address. The chat asks for name and mobile number only, and an address is never made up, so
-  the student has to give it (the form of [the application preview](97-online-application-preview-dec-2026.md) has it).
-- The student's consent, an entry in [DATA_PRIVACY.md](../security/DATA_PRIVACY.md), and a place for the reference and
-  the result beside the lead in the staff console.
-
-Later changes of a lead go to the same address with `publisher_lead_id` and only the changed fields. Each attempt, also a
-change, counts towards the daily limit. After an application or payment, the course can be changed in the CRM only.
+1. The daily limit of leads for SRU Buddy.
+2. Which messages the CRM sends to a new lead, and how the student gets a password for applicant.sru.edu.in.
+3. Notice before a course name changes.

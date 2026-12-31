@@ -28,7 +28,7 @@ const LEADS = [
     metadata: { request_type: "mobile_shared", attribution: { page_url: "javascript:alert(1)", channel: "widget" } } },
 ];
 
-async function openLeads(page: Page, width: number) {
+async function openLeads(page: Page, width: number, more: Parameters<typeof mockApi>[1] = {}, tab = "leads") {
   await mockApi(page, {
     "/api/v1/admin/stats": (route) => route.fulfill({ json: { total_documents: 0, active_documents: 0,
       total_conversations: 0, total_messages: 0, positive_feedback: 0, negative_feedback: 0 } }),
@@ -38,11 +38,12 @@ async function openLeads(page: Page, width: number) {
     "/api/v1/admin/leads/stats": (route) => route.fulfill({ json: { total_leads: 4, chat_leads: 3,
       calculator_leads: 1, today_leads: 3, enrolled_leads: 0 } }),
     "/api/v1/admin/leads": (route) => route.fulfill({ json: { total: LEADS.length, items: LEADS } }),
+    ...more,
   });
   await page.setViewportSize({ width, height: 1000 });
   await page.addInitScript(() => sessionStorage.setItem("university_ai_admin_key", "test-admin-key"));
-  await page.goto("/?tab=leads#sru-ops-9f4a7c2e");
-  await expect(page.locator("tr.lead-row")).toHaveCount(LEADS.length);
+  await page.goto(`/?tab=${tab}#sru-ops-9f4a7c2e`);
+  if (tab === "leads") await expect(page.locator("tr.lead-row")).toHaveCount(LEADS.length);
   return page.locator("tr.lead-row");
 }
 
@@ -81,4 +82,49 @@ test("on a phone each lead card shows its source link", async ({ page }) => {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);                             // no sideways scrolling
   if (SHOTS) await rows.nth(0).screenshot({ path: `${SHOTS}/admin-leads-source-phone.png` });
+});
+
+for (const width of [1360, 390]) {
+  test(`staff see a registration with the university and its number at ${width}px (docs/126)`, async ({ page }) => {
+    let work: object = { registration: "registered", system_id: "SRU27000001", course: "B.Tech. (CSE)" };
+    const rows = await openLeads(page, width, {
+      [`/api/v1/admin/crm/students/${LEADS[0].id}`]: (route) => route.fulfill({ json: { work: { version: 0, ...work }, items: [] } }),
+    });
+    const dialog = page.getByRole("dialog");
+    const open = () => rows.nth(0).getByRole("button", { name: "Details" }).click();
+    const close = () => dialog.getByRole("button", { name: /close/i }).first().click();
+
+    await open();
+    await expect(dialog).toContainText("Registered · SRU27000001");
+    await expect(dialog).toContainText("B.Tech. (CSE)");
+    if (SHOTS) await dialog.screenshot({ path: `${SHOTS}/registration-${width}.png` });
+    await close();
+
+    work = { registration: "refused", system_id: null, course: "MBA", registration_reason: "The CRM did not take the course name." };
+    await open();
+    await expect(dialog).toContainText("Not accepted by the CRM");
+    await expect(dialog).toContainText("MBA · The CRM did not take the course name.");
+    await close();
+
+    work = { registration: null, system_id: null, course: null, registration_reason: null };
+    await open();
+    await expect(dialog.getByRole("heading", { name: "Activity" })).toBeVisible();
+    await expect(dialog).not.toContainText("University registration");
+  });
+}
+
+test("registration in the chat has its own switch", async ({ page }) => {
+  const saved: unknown[] = [];
+  const settings = { registration_enabled: true, office_days: [], welcome_tiles: [], event_highlights: [], chat_ads: [] };
+  await openLeads(page, 1360, {
+    "/api/v1/admin/settings": (route, body) => {
+      if (route.request().method() === "PUT") saved.push(body);
+      return route.fulfill({ json: { settings: { ...settings, ...body }, descriptions: {} } });
+    },
+  }, "agent");
+  const row = page.locator(".agc-setting", { hasText: "Register with SR University in the chat" });
+  await expect(row.getByRole("switch")).toHaveAttribute("aria-checked", "true");
+  await row.getByRole("switch").click();
+  await expect(row.getByRole("switch")).toHaveAttribute("aria-checked", "false");
+  expect(saved).toEqual([{ registration_enabled: false }]);
 });

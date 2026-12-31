@@ -14,6 +14,7 @@ type LeadLike = { source?: string | null; metadata?: Record<string, unknown> | n
 const REQUEST_LABELS: Record<string, string> = {
   callback: "Callback request",
   campus_visit: "Campus visit",
+  registration: "Registration",
   fee_enquiry: "Fee details",
   mobile_shared: "Number saved",
   conversational_lead: "Chat contact",

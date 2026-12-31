@@ -44,7 +44,7 @@ conversation; docs/101).
   first); the card budget lets the poster and that one video card share a reply.
 
 Unchanged in the widget: forms (name, mobile, marks, home state), fee cards and the fee plan, programme buttons,
-videos, event photos, the application preview and the campus-visit contact card.
+videos, event photos, registering ([126](126-university-crm-leads.md)) and the campus-visit contact card.
 
 ## Colours and alignment
 

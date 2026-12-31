@@ -15,7 +15,22 @@ type Work = {
   hours: string;
   version: number;
 };
-type Timeline = { work: Work; items: { kind: string; detail: string; actor: string; created_at: string }[] };
+/** How a registration with the university's CRM ended (docs/126). Staff look the student up there by the number. */
+type RegisteredWork = Work & {
+  registration?: keyof typeof REGISTRATION | null;
+  system_id?: string | null;
+  course?: string | null;
+  registration_reason?: string | null;
+};
+const REGISTRATION = {
+  registered: "Registered",
+  already_registered: "The CRM already had this number",
+  refused: "Not accepted by the CRM",
+  unclear: "No clear answer from the CRM",
+  unavailable: "Not sent to the CRM",
+  sending: "Being sent",
+};
+type Timeline = { work: RegisteredWork; items: { kind: string; detail: string; actor: string; created_at: string }[] };
 const empty: Work = {
   owner: "",
   next_action: "",
@@ -183,6 +198,13 @@ export function StudentDetails({
           )}
           {origin.student && <p>{origin.student}</p>}
         </div>
+        {data?.work.registration && (
+          <div className="crm-origin">
+            <p>University registration</p>
+            <b>{join(REGISTRATION[data.work.registration], data.work.system_id)}</b>
+            <p>{join(data.work.course, data.work.registration_reason)}</p>
+          </div>
+        )}
         {data && (
           <>
             <div className="crm-fields">

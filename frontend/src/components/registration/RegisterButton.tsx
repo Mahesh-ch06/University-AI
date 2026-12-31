@@ -7,7 +7,7 @@ export default function RegisterButton({ registered, onClick }: { registered: Re
     <button type="button" className="register-button" data-engage="apply" onClick={onClick}>
       <span>
         <strong>{registered ? "Continue my application" : "Register with SR University"}</strong>
-        <small>{registered ? registered.system_id || registered.course : "Start your application and pay online"}</small>
+        <small>{registered ? registered.system_id || registered.course : "Start your application here"}</small>
       </span>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
         <path d="M9 6l6 6-6 6" />

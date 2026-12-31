@@ -508,6 +508,22 @@ existing `messages.metadata` JSON column.
 * A name already stored that fails the check is no longer returned by `GET /api/v1/agent/profile` and is never used
   in replies, greetings or callbacks.
 
+## Registering with SR University (docs/126)
+
+* `GET /api/v1/registrations/options`: `open` (whether the chat may offer the form), `courses` (`name`, `level`,
+  `programs`), `states` (`code`, `name`), `consent` (the text the student agrees to), `sign_in_url`, `apply_url`.
+* `GET /api/v1/registrations/cities/{state_code}`: the city names the university's CRM knows, 404 for another code.
+* `POST /api/v1/registrations` with the `X-Session-Id` header: `name`, `mobile` (Indian), `email`, `course` and
+  `state_code` from the options, optional `city`, `consent: true`, optional `conversation_id` and `attribution`. It
+  returns `status` (`registered`, `already_registered`, `refused`, `unclear`, `unavailable`) and, when registered,
+  `course`, `system_id` and `url`. `url` signs the student in without a password: show it to this browser only, never
+  store or log it. A 422 names the wrong fields without repeating what was typed. 429 after six attempts a day.
+* `POST /api/v1/registrations/continue` with the same header: the same answer for the browser that registered within the
+  last 7 days, otherwise 404. `url` is empty when the CRM gives no link: the student then signs in with a password.
+* `GET /api/v1/admin/leads` and `/leads/export`: `request_type=registration` finds everybody who registered.
+* `GET /api/v1/admin/crm/students/{id}`: `work` also has `registration`, `system_id`, `course`, `registration_reason`.
+* `PUT /api/v1/admin/settings`: `registration_enabled` (default true) turns registering in the chat on or off.
+
 ## Official campus links in SRU Buddy
 
 The final `done.cards` from `POST /api/v1/agent/stream` can include a `campus_links` object on

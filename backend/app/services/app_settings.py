@@ -343,8 +343,8 @@ class ChatSettings(BaseModel):
                           "are (off: no AI call for them, e.g. when the daily AI quota runs low). Cards, numbers and "
                           "workflows are the same either way.")
     registration_enabled: bool = Field(
-        True, description="Students can register with SR University in the chat and go on to the application and its fee "
-                          "on the university's own page. Off: the chat links to admission.sru.edu.in instead.")
+        True, description="Students can register with SR University in the chat: the details go to the university's CRM. "
+                          "Off: the chat links to admission.sru.edu.in instead.")
     connect_wait_seconds: int = Field(30, ge=10, le=120, description="How long the student waits for a counsellor.")
     office_hours_start: str = Field("09:00", description="Counsellors available from (India time, HH:MM).")
     office_hours_end: str = Field("18:00", description="Counsellors available until (India time, HH:MM).")

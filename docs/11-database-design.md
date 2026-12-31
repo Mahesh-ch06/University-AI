@@ -161,9 +161,17 @@ Only adds, so the version before it also runs on this schema. Do not downgrade f
   optional and becomes empty when the request is deleted.
 * Row Level Security is on for both new tables, with no policies.
 
-### Supabase SQL Editor: the complete schema (updated 23 Dec 2026)
+### Registrations with the university (migration `u1v2w3x4y567`, docs/126)
 
-`supabase/full_schema.sql` is the whole schema at the Alembic head (17 migrations, 18 tables plus `alembic_version`),
+`university_registrations`: one row per mobile number that was sent to SR University's CRM from the chat. `phone` (unique),
+`email`, `course`, `session_id` (empty after "Not {name}?"), `lead_id` (the row goes with its lead), `status` (`sending`,
+`registered`, `already_registered`, `refused`, `unclear`, `unavailable`), `reference` and `system_id` (the CRM's ids),
+`reason`, `created_at`, `updated_at`. The student's sign-in link is never stored. Row Level Security is on, with no
+policies. The migration only adds, so the version before it also runs on this schema.
+
+### Supabase SQL Editor: the complete schema (updated 31 Dec 2026)
+
+`supabase/full_schema.sql` is the whole schema at the Alembic head (22 migrations, 36 tables plus `alembic_version`),
 for running by hand in the Supabase SQL Editor. It is generated, not hand-written:
 `backend/scripts/make_supabase_schema_sql.py` turns a `pg_dump --schema-only` of a database built with
 `alembic upgrade head` into additive, re-runnable SQL (the steps are in that script's docstring).

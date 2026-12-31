@@ -20,6 +20,8 @@ const OPTIONS = {
   apply_url: "https://admission.sru.edu.in/",
 };
 const REGISTERED = { status: "registered", course: "B.Tech. (CSE)", system_id: "SRU27000001", url: LINK };
+// The form registers a student. It says nothing about paying until the CRM team has set that up for SRU Buddy.
+const ABOUT_PAYING = /₹|%|discount|offer|\bpay|\bfee/i;
 const ended = (status: string) => ({ status, course: null, system_id: null, url: null });
 const feeCard = (program_key: string, applicant?: string) => ({
   type: "fee_tuition",
@@ -88,7 +90,7 @@ for (const [name, viewport, widget] of [
     await expect(form.getByRole("heading", { name: "Register with SR University" })).toBeFocused();
     await expect(form.getByLabel("Programme")).toHaveValue("B.Tech. (CSE)");
     await expect(form.getByRole("checkbox")).not.toBeChecked();
-    await expect(form).not.toContainText(/₹|50%|discount/i);
+    await expect(form).not.toContainText(ABOUT_PAYING);
     await fillIn(page);
 
     await expect(form.getByRole("heading", { name: "Check your details" })).toBeFocused();
@@ -100,6 +102,7 @@ for (const [name, viewport, widget] of [
 
     await expect(form.getByRole("heading", { name: "You're registered" })).toBeVisible();
     await expect(form).toContainText("SRU27000001");
+    await expect(form).not.toContainText(ABOUT_PAYING);
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({
       name: "Asha Rao", mobile: "9000012345", email: "asha.rao@example.com", course: "B.Tech. (CSE)", state_code: "TG",
@@ -112,7 +115,7 @@ for (const [name, viewport, widget] of [
     expect(stored).not.toContain("secret-of-this-student");
     expect(stored).not.toContain("asha.rao@example.com");
     const [tab] = await Promise.all([
-      context.waitForEvent("page"), form.getByRole("button", { name: "Complete application and pay" }).click(),
+      context.waitForEvent("page"), form.getByRole("button", { name: "Open my application" }).click(),
     ]);
     await expect(tab).toHaveURL(LINK);
     expect(await tab.evaluate(() => window.opener)).toBeNull();

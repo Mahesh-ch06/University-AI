@@ -230,6 +230,27 @@ function SettingsPanel({ adminKey }: { adminKey: string }) {
 
       <div className="agc-setting">
         <div>
+          <div className="agc-setting-title">Register with SR University in the chat</div>
+          <div className="agc-muted">
+            On: a student can fill in the registration form in the chat, and the details go to the university's CRM. Off:
+            the form is not offered, and the chat links to the university's own form.
+          </div>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={settings.registration_enabled}
+          className={`agc-switch ${settings.registration_enabled ? "is-on" : ""}`}
+          disabled={busy}
+          onClick={() => save({ registration_enabled: !settings.registration_enabled })}
+        >
+          <span />
+          {settings.registration_enabled ? "On" : "Off"}
+        </button>
+      </div>
+
+      <div className="agc-setting">
+        <div>
           <div className="agc-setting-title">"Talk to a counsellor" rings this panel</div>
           <div className="agc-muted">
             On: the student waits while this panel rings, then gets a callback if nobody answers. Off: the callback is

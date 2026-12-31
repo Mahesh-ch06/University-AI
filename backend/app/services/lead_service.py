@@ -483,7 +483,9 @@ def lead_query(
             stmt = stmt.where(text("NOT EXISTS (SELECT FROM crm_work WHERE lead_id=prospective_leads.id AND owner IS NOT NULL)"))
         else:
             stmt = stmt.where(text("id IN (SELECT lead_id FROM crm_work WHERE owner=:owner)").bindparams(owner=owner))
-    if request_type:
+    if request_type == "registration":      # also when the student asked for a call as well, which is the stronger type
+        stmt = stmt.where(ProspectiveLead.metadata_.contains({"request_types": ["registration"]}))
+    elif request_type:
         stmt = stmt.where(ProspectiveLead.metadata_["request_type"].astext == request_type)
     if until:
         stmt = stmt.where(ProspectiveLead.created_at < until)
