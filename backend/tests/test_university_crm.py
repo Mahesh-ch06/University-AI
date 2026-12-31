@@ -10,7 +10,7 @@ from pydantic import ValidationError
 from app.config import Settings, settings
 from app.schemas.university_crm import UniversityLead
 from app.services import university_crm
-from app.services.university_crm import LeadNotSaved, create_lead
+from app.services.university_crm import LeadNotSaved, create_lead, sign_in_again
 
 KEY = "test-key-not-a-real-one"
 REFERENCE = "U2FsdGVkX1+a/b=="
@@ -97,12 +97,12 @@ async def test_a_refused_lead_gives_the_reason_without_personal_details(crm, ans
     crm.answer = answer
     with pytest.raises(LeadNotSaved) as error:
         await create_lead(lead())
-    assert "course not found" in error.value.reason and not error.value.may_be_saved
+    assert "course not found" in error.value.reason and error.value.outcome == "refused"
     assert not any(x in error.value.reason for x in ("Asha", "example.com", "98765"))
 
 
 @pytest.mark.parametrize("answer", [
-    httpx.ReadTimeout("late"), httpx.WriteTimeout("late"), httpx.ReadError("cut"), httpx.RemoteProtocolError("cut"),
+    httpx.ReadTimeout("late"), httpx.WriteTimeout("late"), TimeoutError(), httpx.ReadError("cut"), httpx.RemoteProtocolError("cut"),
     httpx.Response(500), httpx.Response(502, text="<html>"), httpx.Response(200, text="<html>"),
     httpx.Response(200, json=[]), httpx.Response(200, json={}),
     httpx.Response(200, json=saved(publisher_lead_id="")), httpx.Response(200, json=saved(action="queued")),
@@ -112,7 +112,28 @@ async def test_without_a_clear_answer_the_lead_is_never_sent_again(crm, answer):
     crm.answer = answer
     with pytest.raises(LeadNotSaved) as error:
         await create_lead(lead())
-    assert error.value.may_be_saved and len(crm.requests) == 1
+    assert error.value.outcome == "unclear" and len(crm.requests) == 1
+
+
+async def test_the_crm_knows_a_student_by_the_mobile_number(crm):
+    """Its real answer when the test lead of 31 Dec 2026 was sent a second time."""
+    crm.answer = httpx.Response(200, json={"message": "Saved 0 out of 1", "totalSavedData": 0, "data": None,
+                                           "errors": ["mobile number 9876501234 is already registered!"]})
+    with pytest.raises(LeadNotSaved, match="mobile number … is already registered") as error:
+        await create_lead(lead())
+    assert error.value.outcome == "already_registered"
+
+
+async def test_the_sign_in_link_comes_again_with_a_change_that_changes_nothing(crm):
+    crm.answer = httpx.Response(200, json=saved(action="updated"))
+    result = await sign_in_again(REFERENCE)
+    [request] = crm.requests
+    assert json.loads(request.content) == {"publisher_lead_id": REFERENCE, "utm_medium": "lead-form"}
+    assert (result.action, result.system_id, result.direct_login_url) == ("updated", "SRU27000001", LOGIN)
+    crm.answer = httpx.Response(200, json={"totalSavedData": 0, "errors": [f"{REFERENCE} is not valid"]})
+    with pytest.raises(LeadNotSaved) as error:
+        await sign_in_again(REFERENCE)
+    assert error.value.outcome == "refused" and REFERENCE not in error.value.reason
 
 
 @pytest.mark.parametrize("answer", [httpx.ConnectError("no"), httpx.ConnectTimeout("no"), httpx.ProxyError("no")])
@@ -120,15 +141,15 @@ async def test_nothing_was_sent_when_the_crm_cannot_be_reached(crm, answer):
     crm.answer = answer
     with pytest.raises(LeadNotSaved, match="Nothing was sent") as error:
         await create_lead(lead())
-    assert not error.value.may_be_saved
+    assert error.value.outcome == "unavailable"
 
 
-@pytest.mark.parametrize("status, words", [(401, "key"), (403, "key"), (429, "limit"), (302, "HTTP 302")])
+@pytest.mark.parametrize("status, words", [(401, "key"), (403, "key"), (429, "limit"), (302, "HTTP 302"), (404, "404")])
 async def test_a_refused_key_a_used_up_limit_and_a_moved_address(crm, status, words):
     crm.answer = httpx.Response(status, headers={"location": "https://elsewhere.example/"}, text="")
     with pytest.raises(LeadNotSaved, match=words) as error:
         await create_lead(lead())
-    assert not error.value.may_be_saved
+    assert error.value.outcome == "unavailable"
     assert [r.url.host for r in crm.requests] == ["api.sru.edu.in"]     # a redirect never receives the key
 
 
@@ -160,5 +181,5 @@ async def test_nothing_private_reaches_the_log_or_a_printout(crm, caplog):
     with pytest.raises(LeadNotSaved) as error:
         await create_lead(lead())
     seen = caplog.text + repr(result) + repr(error.value) + repr(Settings(UNIVERSITY_CRM_TOKEN=KEY))
-    assert "University CRM: lead created" in caplog.text and "may be saved" in caplog.text
+    assert "University CRM: lead created" in caplog.text and "lead not confirmed (unclear)" in caplog.text
     assert not any(x in seen for x in ("Asha", "98765", "asha.rao", KEY, REFERENCE, LOGIN))

@@ -1,6 +1,6 @@
--- SRU Buddy: the complete database schema for the Supabase SQL Editor (generated 2026-12-24
+-- SRU Buddy: the complete database schema for the Supabase SQL Editor (generated 2026-12-31
 -- by backend/scripts/make_supabase_schema_sql.py; do not edit by hand).
--- Same schema as the Alembic migrations up to t0u1v2w3x456 (35 tables + alembic_version).
+-- Same schema as the Alembic migrations up to u1v2w3x4y567 (36 tables + alembic_version).
 --
 -- Safe to run more than once, and safe on a database that already has some or all of it:
 --   * tables, columns and indexes are created only when missing (IF NOT EXISTS); constraints only when missing;
@@ -397,6 +397,21 @@ CREATE TABLE IF NOT EXISTS public.turn_telemetry (
     language_confidence double precision
 );
 
+CREATE TABLE IF NOT EXISTS public.university_registrations (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    phone text NOT NULL,
+    email text NOT NULL,
+    course text NOT NULL,
+    session_id text,
+    lead_id uuid NOT NULL,
+    status text DEFAULT 'sending'::text NOT NULL,
+    reference text,
+    system_id text,
+    reason text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS public.user_memories (
     id uuid NOT NULL,
     session_id character varying(64) NOT NULL,
@@ -729,6 +744,19 @@ ALTER TABLE public.turn_telemetry ADD COLUMN IF NOT EXISTS response_language cha
 ALTER TABLE public.turn_telemetry ADD COLUMN IF NOT EXISTS response_script character varying(8);
 ALTER TABLE public.turn_telemetry ADD COLUMN IF NOT EXISTS language_confidence double precision;
 
+ALTER TABLE public.university_registrations ADD COLUMN IF NOT EXISTS id uuid DEFAULT gen_random_uuid() NOT NULL;
+ALTER TABLE public.university_registrations ADD COLUMN IF NOT EXISTS phone text;
+ALTER TABLE public.university_registrations ADD COLUMN IF NOT EXISTS email text;
+ALTER TABLE public.university_registrations ADD COLUMN IF NOT EXISTS course text;
+ALTER TABLE public.university_registrations ADD COLUMN IF NOT EXISTS session_id text;
+ALTER TABLE public.university_registrations ADD COLUMN IF NOT EXISTS lead_id uuid;
+ALTER TABLE public.university_registrations ADD COLUMN IF NOT EXISTS status text DEFAULT 'sending'::text NOT NULL;
+ALTER TABLE public.university_registrations ADD COLUMN IF NOT EXISTS reference text;
+ALTER TABLE public.university_registrations ADD COLUMN IF NOT EXISTS system_id text;
+ALTER TABLE public.university_registrations ADD COLUMN IF NOT EXISTS reason text;
+ALTER TABLE public.university_registrations ADD COLUMN IF NOT EXISTS created_at timestamp with time zone DEFAULT now() NOT NULL;
+ALTER TABLE public.university_registrations ADD COLUMN IF NOT EXISTS updated_at timestamp with time zone DEFAULT now() NOT NULL;
+
 ALTER TABLE public.user_memories ADD COLUMN IF NOT EXISTS id uuid;
 ALTER TABLE public.user_memories ADD COLUMN IF NOT EXISTS session_id character varying(64);
 ALTER TABLE public.user_memories ADD COLUMN IF NOT EXISTS memory_key character varying(64);
@@ -781,6 +809,9 @@ DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.
 END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.reviewed_answers'::regclass AND conname = 'reviewed_answers_status') THEN
   ALTER TABLE ONLY public.reviewed_answers ADD CONSTRAINT reviewed_answers_status CHECK (((status)::text = ANY ((ARRAY['draft'::character varying, 'approved'::character varying, 'withdrawn'::character varying])::text[])));
+END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.university_registrations'::regclass AND conname = 'university_registration_status') THEN
+  ALTER TABLE ONLY public.university_registrations ADD CONSTRAINT university_registration_status CHECK ((status = ANY (ARRAY['sending'::text, 'registered'::text, 'already_registered'::text, 'refused'::text, 'unclear'::text, 'unavailable'::text])));
 END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.agent_runs'::regclass AND contype = 'p') THEN
   ALTER TABLE ONLY public.agent_runs ADD CONSTRAINT agent_runs_pkey PRIMARY KEY (id);
@@ -896,6 +927,12 @@ END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.turn_telemetry'::regclass AND contype = 'p') THEN
   ALTER TABLE ONLY public.turn_telemetry ADD CONSTRAINT turn_telemetry_pkey PRIMARY KEY (id);
 END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.university_registrations'::regclass AND conname = 'university_registrations_phone_key') THEN
+  ALTER TABLE ONLY public.university_registrations ADD CONSTRAINT university_registrations_phone_key UNIQUE (phone);
+END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.university_registrations'::regclass AND contype = 'p') THEN
+  ALTER TABLE ONLY public.university_registrations ADD CONSTRAINT university_registrations_pkey PRIMARY KEY (id);
+END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.user_memories'::regclass AND conname = 'uq_user_memory_session_key') THEN
   ALTER TABLE ONLY public.user_memories ADD CONSTRAINT uq_user_memory_session_key UNIQUE (session_id, memory_key);
 END IF; END $$;
@@ -986,6 +1023,9 @@ END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.reviewed_answers'::regclass AND conname = 'reviewed_answers_task_id_fkey') THEN
   ALTER TABLE ONLY public.reviewed_answers ADD CONSTRAINT reviewed_answers_task_id_fkey FOREIGN KEY (task_id) REFERENCES public.counsellor_followups(id) ON DELETE SET NULL;
 END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.university_registrations'::regclass AND conname = 'university_registrations_lead_id_fkey') THEN
+  ALTER TABLE ONLY public.university_registrations ADD CONSTRAINT university_registrations_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES public.prospective_leads(id) ON DELETE CASCADE;
+END IF; END $$;
 
 -- 5. Indexes
 CREATE INDEX IF NOT EXISTS idx_lang_events_created ON public.language_preference_events USING btree (created_at);
@@ -1032,6 +1072,7 @@ CREATE INDEX IF NOT EXISTS ix_prospective_leads_phone ON public.prospective_lead
 CREATE INDEX IF NOT EXISTS ix_reviewed_answers_live ON public.reviewed_answers USING btree (status, expires_on);
 CREATE INDEX IF NOT EXISTS ix_turn_telemetry_conversation_id ON public.turn_telemetry USING btree (conversation_id);
 CREATE INDEX IF NOT EXISTS ix_turn_telemetry_session_id ON public.turn_telemetry USING btree (session_id);
+CREATE INDEX IF NOT EXISTS ix_university_registration_lead ON public.university_registrations USING btree (lead_id);
 CREATE INDEX IF NOT EXISTS ix_user_memories_session_id ON public.user_memories USING btree (session_id);
 
 -- 6. Column notes
@@ -1132,14 +1173,14 @@ DO $$ BEGIN IF EXISTS(SELECT FROM pg_roles WHERE rolname='authenticated') THEN R
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM public.alembic_version) THEN
-    UPDATE public.alembic_version SET version_num = 't0u1v2w3x456';
+    UPDATE public.alembic_version SET version_num = 'u1v2w3x4y567';
   ELSE
-    INSERT INTO public.alembic_version (version_num) VALUES ('t0u1v2w3x456');
+    INSERT INTO public.alembic_version (version_num) VALUES ('u1v2w3x4y567');
   END IF;
 END $$;
 
 COMMIT;
 
--- Check (optional, read-only): expect 36 rows, all with rls_on = true, and version t0u1v2w3x456.
+-- Check (optional, read-only): expect 37 rows, all with rls_on = true, and version u1v2w3x4y567.
 -- SELECT tablename, rowsecurity AS rls_on FROM pg_tables WHERE schemaname = 'public' ORDER BY 1;
 -- SELECT version_num FROM public.alembic_version;

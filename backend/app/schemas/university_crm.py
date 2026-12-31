@@ -11,6 +11,13 @@ from app.schemas.lead import normalize_phone
 INDIA = "91"
 
 
+def valid_email(value: str) -> str:
+    try:
+        return validate_email(value, check_deliverability=False).normalized
+    except EmailNotValidError:
+        raise ValueError("Enter a valid e-mail address.") from None
+
+
 class UniversityLead(BaseModel):
     """One new lead. The fields stand in the order of the CRM team's document, which is the order they are sent in.
 
@@ -32,10 +39,7 @@ class UniversityLead(BaseModel):
     @field_validator("email")
     @classmethod
     def _email(cls, value: str) -> str:
-        try:
-            return validate_email(value, check_deliverability=False).normalized
-        except EmailNotValidError:
-            raise ValueError("Enter a valid e-mail address.") from None
+        return valid_email(value)
 
     @field_validator("phone_code")
     @classmethod

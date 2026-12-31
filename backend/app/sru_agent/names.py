@@ -238,6 +238,19 @@ def storable(raw: str | None) -> str | None:
     return result.name if result.status in ("ok", "uncertain") else None
 
 
+def full_name(raw: str | None) -> str | None:
+    """The whole name typed into a registration form (docs/126). It may be longer than a name in the chat, and only
+    what cannot be a name is refused: a spelling that looks odd here is still the student's own."""
+    result = check(raw)
+    if result.name:
+        return result.name
+    text = _normalise(raw)
+    if result.reason not in ("too_long", "too_many_words", "meaningless", "phrase", "not_a_person") \
+            or len(text) > 100 or not _letters_only(text):
+        return None
+    return " ".join(_title(word) for word in text.split())
+
+
 def usable(raw: str | None) -> str | None:
     """The name the bot may greet the student with (only an ok name); None means use a neutral greeting."""
     return valid(raw)

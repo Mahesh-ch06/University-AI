@@ -634,8 +634,15 @@ async def _save_profile_update(body: ProfileUpdate, request: Request | None):
 async def forget_profile(session_id: str = Depends(get_session_id)):
     """The 'Not {name}?' link on the welcome-back card: the agent forgets this student. Saved callback / visit
     requests stay with the Admissions Office; say 'cancel my callback' in the chat to withdraw one.
-    The language preferences are part of the profile, and their change history is deleted too (docs/75)."""
+    The language preferences are part of the profile, and their change history is deleted too (docs/75). This browser
+    can no longer open the application of a student who registered here (docs/126)."""
+    from app.services import registration
+
     await memory.clear_profile(session_id)
+    try:
+        await registration.forget(session_id)
+    except Exception as exc:
+        log.error("registration not detached for a forgotten profile (%s)", type(exc).__name__)
     try:
         from app.db.session import async_session_factory
         from app.services import language_service
