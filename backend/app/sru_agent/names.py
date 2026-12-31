@@ -128,6 +128,16 @@ def _odd_spelling(word: str) -> bool:
     return near <= (len(w) - 1) // 3 and len(re.findall(r"[aeiou]", w)) + len(re.findall(r"[rlhmny]", w)) >= 2
 
 
+def _initials(word: str) -> bool:
+    """Several initials written as one word: "PVSS Raju", "Kvsn Murthy"."""
+    w = word.lower().replace(".", "")
+    return w.isalpha() and len(w) <= 5 and len(set(w)) > 1 and not set(w) & _VOWELS
+
+
+def _rude(text: str) -> bool:
+    return conduct.is_offensive(re.sub(r"\bpornima\b", "purnima", text, flags=re.IGNORECASE))   # the same name
+
+
 def _meaningless(word: str) -> bool:
     """Keyboard mashing or a stretched letter: "aaaa", "xxx", "lafkjkjfdknafk", "qwrtp"."""
     w = word.lower().replace(".", "").replace("'", "").replace("-", "")
@@ -147,17 +157,22 @@ def _meaningless(word: str) -> bool:
 
 # Everyday words that are also common given names, so they never make a name a "phrase".
 _ALSO_GIVEN_NAMES = frozenset({"will", "may", "ela", "han", "joy", "hope", "grace", "mark", "bill", "rose", "sunny",
-                               "lucky", "happy", "prince", "raja", "rani", "adi"})
+                               "lucky", "happy", "prince", "raja", "rani", "adi", "aadi", "adhi", "karna", "meera",
+                               "rahi", "sakthi", "sakti", "valli", "veeru"})
+# Everyday words that are a part of a name beside another one: "Nagur Vali", "Challa Ramesh", "Sanjay Dash".
+_ALSO_PART_OF_A_NAME = frozenset({"bhai", "challa", "dash", "hota", "more", "raha", "vali"})
 
 
 def _phrase(parts: list[str]) -> bool:
     """A sentence or a reply, not a name: an English function word or a Roman Telugu / Hindi word ("Nee Peru Enti",
     "Kaisey Ho", "Etla Unnav")."""
     from .lingo import detect
+    if parts[0] == "kavali" and len(parts) > 1:
+        parts = parts[1:]                    # the surname stands first: "Kavali Ramesh". Last, it means "want"
     for w in parts:
         if w in _REPLY_WORDS:
             return True
-        if w in _ALSO_GIVEN_NAMES:
+        if w in _ALSO_GIVEN_NAMES or (w in _ALSO_PART_OF_A_NAME and len(parts) > 1):
             continue
         english = detect.is_common_word(w, ())
         if english and len(w) >= 3:          # "an", "a" stay: Vietnamese "An", the initial "A."
@@ -170,8 +185,8 @@ def _phrase(parts: list[str]) -> bool:
 def _title(word: str) -> str:
     if not _latin(word):
         return word
-    if word.isupper() and len(word.replace(".", "")) <= 3:
-        return word                                 # initials: "K", "KS", "K.S."
+    if word.isupper() and (len(word.replace(".", "")) <= 3 or _initials(word)):
+        return word                                 # initials: "K", "KS", "K.S.", "PVSS"
     return "-".join("'".join(p[:1].upper() + p[1:].lower() for p in part.split("'")) for part in word.split("-"))
 
 
@@ -185,7 +200,7 @@ def check(raw: str | None) -> NameCheck:
     text = _normalise(original)
     if not text:
         return NameCheck("invalid", None, "empty")
-    if conduct.is_offensive(original):                     # before the digit / symbol checks: "Sh1t", "f*ck"
+    if _rude(original):                                    # before the digit / symbol checks: "Sh1t", "f*ck"
         return NameCheck("invalid", None, "offensive")
     if re.sub(r"[/\s.]+", " ", text.lower()).strip() in _PLACEHOLDER:   # "N/A", "n.a."
         return NameCheck("invalid", None, "placeholder")
@@ -205,7 +220,7 @@ def check(raw: str | None) -> NameCheck:
         return NameCheck("invalid", None, "too_short")
     lowered = " ".join(w.lower().strip(".'-") for w in words)
     parts = lowered.split()
-    if conduct.is_offensive(text) or any(w in _NAME_SLANG for w in parts):
+    if _rude(text) or any(w in _NAME_SLANG for w in parts):
         return NameCheck("invalid", None, "offensive")
     if lowered in _RESERVED or lowered.replace(" ", "") in _RESERVED or any(w in _AI_PRODUCT for w in parts) or (
             any(w in _AI_BRAND for w in parts) and any(w in _AI_WORD for w in parts)):
@@ -218,7 +233,8 @@ def check(raw: str | None) -> NameCheck:
         return NameCheck("invalid", None, "phrase")
     name = " ".join(_title(w) for w in words)
     if _latin(text) and (odd := [w for w in words if len(w.strip(".'-")) > 1 and _meaningless(w)]):
-        return NameCheck("uncertain", name, "odd_spelling") if all(map(_odd_spelling, odd)) else NameCheck("invalid", None, "meaningless")
+        kept = all(map(_odd_spelling, odd)) or (len(odd) < len(words) and all(map(_initials, odd)))
+        return NameCheck("uncertain", name, "odd_spelling") if kept else NameCheck("invalid", None, "meaningless")
     if _latin(text) and len(words) == 1 and words[0].isupper() and 2 <= len(words[0]) <= 4 and \
             not (set(words[0].lower()) & _VOWELS):
         return NameCheck("uncertain", name, "acronym")   # "RCB", "MSD": initials, or a team / nickname
@@ -239,16 +255,15 @@ def storable(raw: str | None) -> str | None:
 
 
 def full_name(raw: str | None) -> str | None:
-    """The whole name typed into a registration form (docs/126). It may be longer than a name in the chat, and only
-    what cannot be a name is refused: a spelling that looks odd here is still the student's own."""
+    """The whole name typed into a registration form (docs/126): one that may be stored, also when it is longer than the
+    names the chat takes."""
     result = check(raw)
-    if result.name:
+    if result.reason not in ("too_long", "too_many_words"):
         return result.name
-    text = _normalise(raw)
-    if result.reason not in ("too_long", "too_many_words", "meaningless", "phrase", "not_a_person") \
-            or len(text) > 100 or not _letters_only(text):
-        return None
-    return " ".join(_title(word) for word in text.split())
+    words = _normalise(raw).split()
+    middle = (len(words) + 1) // 2
+    halves = [check(" ".join(half)).name for half in (words[:middle], words[middle:])]
+    return " ".join(halves) if all(halves) else None
 
 
 def usable(raw: str | None) -> str | None:

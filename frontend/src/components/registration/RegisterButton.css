@@ -1,0 +1,13 @@
+.register-button {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; max-width: 440px;
+  min-height: 54px; margin-top: 10px; padding: 9px 14px; border: 0; border-radius: 12px;
+  background: #194f90; color: #fff; font: inherit; text-align: left; cursor: pointer;
+}
+.register-button:hover { background: #123c6e; }
+.register-button:focus-visible { outline: 2px solid #297de5; outline-offset: 2px; }
+.register-button span { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
+.register-button strong { font-size: 0.95rem; font-weight: 700; }
+.register-button small { font-size: 0.8rem; color: #d6e8fb; }
+.register-button svg { flex: none; }
+[data-theme="dark"] .register-button { background: #2563b8; }
+[data-theme="dark"] .register-button:hover { background: #2f74d6; }

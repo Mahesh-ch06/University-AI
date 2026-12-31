@@ -4,7 +4,7 @@ import { RenderCard } from "./Cards";
 import { deduplicateCards } from "../utils/deduplicateCards";
 import { CampusLinks } from "./CampusCards";
 import { surfaceCards } from "./widgetSurface";
-import ApplyCta from "./application/ApplyCta";
+import RegisterButton from "./registration/RegisterButton";
 import type { AcademicFormPayload } from "./Cards";
 import MarkdownContent from "./MarkdownContent";
 import { copyCleanText } from "../utils/cleanCopy";
@@ -12,6 +12,7 @@ import { renderUniIcon } from "./renderUniIcon";
 import { sanitizeHelplineNumbers } from "../utils/sanitizeNumbers";
 import { FEE_CARD_TYPES, WELCOME_MESSAGE_ID } from "../utils/messageActions";
 import type { ReplyPreview } from "../utils/messageActions";
+import type { Registered } from "../services/registration";
 import "./MessageBubble.css";
 
 export { FEE_CARD_TYPES };
@@ -60,8 +61,8 @@ interface Props {
   editBlockedReason?: string | null;
   onEditSubmit?: (messageId: string, text: string) => void;
   edited?: boolean;
-  /** Application preview (src/config/applicationPreview.ts): "Preview application" under the latest fee card. */
-  applyCta?: { done: boolean; onClick: () => void } | null;
+  /** docs/126: the way to register with SR University, under the newest answer that leads there. */
+  registration?: { registered: Registered | null; onClick: () => void } | null;
   /** docs/116: an answer approved word for word. Its text is shown exactly. Only the campus tour video may follow it:
    *  no other card, no button and no rating. */
   isProtected?: boolean;
@@ -80,7 +81,7 @@ function MessageBubble({
   isStreaming,
   isBusy,
   feeOutdated,
-  applyCta,
+  registration,
   onSuggestionClick,
   onReply,
   replyQuote,
@@ -332,13 +333,12 @@ function MessageBubble({
                 <RenderCard key={idx} card={card} onSelect={isBusy ? undefined : onSuggestionClick} />
               )
             ))}
-            {applyCta && !feeOutdated && cards.some((c) => FEE_CARD_TYPES.has(c?.type)) && (
-              <ApplyCta done={applyCta.done} onClick={applyCta.onClick} />
-            )}
           </div>
         )}
 
         {!isStreaming && role === "assistant" && campusLinks && <CampusLinks links={campusLinks} />}
+
+        {!isStreaming && registration && <RegisterButton {...registration} />}
 
         {/* Follow-up question / closing call-to-action (placed after the card) */}
         {!isStreaming && role === "assistant" && followupText && (
@@ -485,8 +485,7 @@ const areMessagePropsEqual = (previous: Props, next: Props): boolean =>
   previous.edited === next.edited &&
   previous.replyQuote?.label === next.replyQuote?.label &&
   previous.replyQuote?.text === next.replyQuote?.text &&
-  // application preview: the Register button appears under the latest fee card and changes once registered
-  !!previous.applyCta === !!next.applyCta &&
-  previous.applyCta?.done === next.applyCta?.done;
+  !!previous.registration === !!next.registration &&
+  previous.registration?.registered === next.registration?.registered;
 
 export default memo(MessageBubble, areMessagePropsEqual);

@@ -6,7 +6,7 @@
  *  - the programme comparison and the library's hours and figures are plain tables in the chat's one table style;
  *  - the placement guide and older saved replies share a full-size poster viewer on both surfaces;
  *  - the admissions contact card is a row of plain action buttons.
- * Forms, fee cards, programme buttons, videos, event photos and the application preview stay as they are, and the
+ * Forms, fee cards, programme buttons, videos, event photos and the Register button stay as they are, and the
  * full website keeps every card.
  */
 import { useEffect, useRef, useState } from "react";

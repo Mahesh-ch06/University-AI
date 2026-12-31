@@ -144,7 +144,7 @@ async def test_a_city_the_crm_does_not_know_is_kept_for_our_staff_only(web, crm,
 
 async def test_a_long_name_is_sent_whole(web, crm, form):
     name = "Lakshmi Narasimha Venkata Satya Sai Prasad Reddy Yalamanchili"
-    assert names.storable(name) is None
+    assert names.storable(name) is None and names.full_name("Venkata Satya Naga Sai Ram Kumar K.")
     assert (await register(web, new_session(), form, name=name)).json()["status"] == "registered"
     assert json.loads(crm.requests[0].content)["name"] == name
     [lead] = await rows("SELECT name FROM prospective_leads WHERE phone=:phone", phone=form["mobile"])
@@ -152,7 +152,8 @@ async def test_a_long_name_is_sent_whole(web, crm, form):
 
 
 @pytest.mark.parametrize("wrong", [
-    {"consent": False}, {"consent": None}, {"name": "12"}, {"name": "Test User"}, {"mobile": "701234567"},
+    {"consent": False}, {"consent": None}, {"name": "12"}, {"name": "Test User"}, {"name": "రవి కుమార్"},
+    {"name": "I want to know about the B.Tech fee please"}, {"name": "a" * 80}, {"mobile": "701234567"},
     {"mobile": "+971 50 123 4567"}, {"email": "asha.rao@"}, {"course": "Bachelor of Science (B.Sc.)"}, {"state_code": "XX"},
     {"utm_source": "other"}])
 async def test_wrong_details_go_nowhere(web, crm, form, wrong):

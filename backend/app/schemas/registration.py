@@ -30,8 +30,8 @@ class RegistrationRequest(BaseModel):
     def _name(cls, value: str) -> str:
         from app.sru_agent import names
         name = names.full_name(value)
-        if not name:
-            raise ValueError("Enter your full name, letters only.")
+        if not name or not name.isascii():
+            raise ValueError("Enter your full name in English letters.")
         return name
 
     @field_validator("mobile")

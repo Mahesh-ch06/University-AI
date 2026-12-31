@@ -1,0 +1,86 @@
+/* The registration dialog (RegistrationDialog.tsx): the whole screen on phones, so the fields stay above the keyboard;
+   a card on wider screens. Text fields are 16px, or iOS zooms into them. */
+.reg-dialog {
+  --reg-blue: #194f90; --reg-blue-dark: #123c6e; --reg-link: #1f6bcb; --reg-tint: #eff8ff; --reg-line: #c3cfdd;
+  --reg-text: #0f172a; --reg-muted: #526277; --reg-red: #b42318; --reg-green: #0f7a4f; --reg-green-tint: #e7f6ee;
+  box-sizing: border-box; width: 100%; max-width: none; height: var(--visual-viewport-height, 100dvh); max-height: none;
+  margin: 0; padding: 0 18px calc(20px + env(safe-area-inset-bottom, 0px)); border: 0;
+  overflow-y: auto; overscroll-behavior: contain; background: #fff; color: var(--reg-text); font-size: 0.95rem; line-height: 1.5;
+}
+[data-theme="dark"] .reg-dialog {
+  --reg-blue: #2563b8; --reg-blue-dark: #2f74d6; --reg-link: #7db4f7; --reg-tint: rgba(59, 130, 246, 0.14); --reg-line: #3a4252;
+  --reg-text: #f1f5f9; --reg-muted: #a3b1c4; --reg-red: #f87171; --reg-green: #4ade9b; --reg-green-tint: rgba(52, 211, 153, 0.14);
+  background: #181b22;
+}
+.reg-dialog::backdrop { background: rgba(10, 22, 40, 0.5); }
+.reg-dialog[open] { display: flex; flex-direction: column; animation: reg-in 180ms ease-out; }
+@media (min-width: 600px) and (min-height: 480px) {
+  .reg-dialog {
+    width: 520px; height: fit-content; max-height: calc(var(--visual-viewport-height, 100dvh) - 40px); margin: auto;
+    padding: 0 24px 22px; border-radius: 18px;
+  }
+}
+
+.reg-top {
+  position: sticky; top: 0; z-index: 1; flex: none; display: flex; align-items: center; justify-content: space-between;
+  min-height: 52px; background: inherit; color: var(--reg-muted); font-size: 0.8rem; font-weight: 600;
+}
+.reg-close {
+  display: grid; place-items: center; width: 44px; height: 44px; margin-right: -12px; border: 0; border-radius: 12px;
+  background: none; color: inherit; cursor: pointer;
+}
+.reg-close:hover { background: var(--reg-tint); }
+
+.reg-body { display: flex; flex-direction: column; }
+.reg-result { flex: 1; justify-content: center; }
+.reg-dialog h2 { margin: 2px 0 6px; font-size: 1.3rem; font-weight: 700; line-height: 1.3; color: inherit; }
+.reg-dialog h2:focus { outline: none; }
+.reg-dialog p { margin: 0; }
+.reg-dialog a:not(.reg-main, .reg-second), .reg-link { color: var(--reg-link); font-weight: 600; }
+
+.reg-dialog label { margin: 12px 0 4px; font-size: 0.85rem; font-weight: 600; }
+.reg-dialog label small { font-weight: 400; color: var(--reg-muted); }
+.reg-dialog input:not([type="checkbox"]), .reg-dialog select {
+  box-sizing: border-box; width: 100%; min-width: 0; height: 46px; padding: 0 12px; border: 1px solid var(--reg-line);
+  border-radius: 10px; background: transparent; color: inherit; font: inherit; font-size: 16px; text-overflow: ellipsis;
+  scroll-margin: 92px 0 32px; /* a field the page jumps to keeps its label below the bar at the top */
+}
+.reg-dialog option, .reg-dialog optgroup { background: #fff; color: #0f172a; }
+.reg-dialog :is(input, select)[aria-invalid] { border-color: var(--reg-red); }
+.reg-dialog :is(input, select, button, a):focus-visible { outline: 2px solid #297de5; outline-offset: 1px; }
+.reg-phone { display: flex; }
+.reg-phone span {
+  display: grid; place-items: center; padding: 0 12px; border: 1px solid var(--reg-line); border-right: 0;
+  border-radius: 10px 0 0 10px; background: var(--reg-tint); color: var(--reg-muted); font-size: 16px;
+}
+.reg-phone input:not([type="checkbox"]) { border-radius: 0 10px 10px 0; }
+.reg-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.reg-pair > div { display: flex; flex-direction: column; min-width: 0; }
+.reg-dialog .reg-consent { display: flex; gap: 10px; margin: 16px 0 0; font-weight: 400; line-height: 1.45; cursor: pointer; }
+.reg-consent input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--reg-link); }
+.reg-dialog .reg-error { margin-top: 4px; color: var(--reg-red); font-size: 0.85rem; }
+
+.reg-facts { margin: 14px 0 0; border: 1px solid var(--reg-line); border-radius: 12px; }
+.reg-facts div { padding: 9px 14px; }
+.reg-facts div + div { border-top: 1px solid var(--reg-line); }
+.reg-facts dt { font-size: 0.8rem; color: var(--reg-muted); }
+.reg-facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.reg-facts .reg-link { display: block; }
+
+.reg-main, .reg-second {
+  box-sizing: border-box; display: grid; place-items: center; width: 100%; min-height: 48px; margin-top: 16px; padding: 8px 16px;
+  border: 0; border-radius: 12px; font: inherit; font-size: 1rem; font-weight: 700; text-align: center; text-decoration: none; cursor: pointer;
+}
+.reg-main { background: var(--reg-blue); color: #fff; }
+.reg-main:hover { background: var(--reg-blue-dark); }
+.reg-second { margin-top: 8px; background: var(--reg-tint); color: var(--reg-link); }
+.reg-dialog button:disabled { opacity: 0.6; cursor: default; }
+.reg-link { align-self: flex-start; min-height: 44px; padding: 4px 0; border: 0; background: none; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.reg-dialog .reg-small { margin-top: 12px; font-size: 0.85rem; color: var(--reg-muted); }
+.reg-tick {
+  display: grid; place-items: center; width: 56px; height: 56px; margin-bottom: 10px; border-radius: 50%;
+  background: var(--reg-green-tint); color: var(--reg-green);
+}
+
+@keyframes reg-in { from { opacity: 0; transform: translateY(16px); } }
+@media (prefers-reduced-motion: reduce) { .reg-dialog[open] { animation: none; } }

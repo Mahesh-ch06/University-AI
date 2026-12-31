@@ -10,9 +10,9 @@ import { finePointer } from "../utils/finePointer";
 import WelcomeBackPanel, { type WelcomeBackStatus } from "../components/WelcomeBackPanel";
 import { describeGap } from "../utils/timeAgo";
 import {
+  admissionAnswer,
   choiceStillOffered,
   editableMessage,
-  applicationFee,
   latestFeesByApplicant,
   outdatedForApplicant,
   isSavedMessage,
@@ -23,7 +23,7 @@ import {
 } from "../utils/messageActions";
 import { CalculatorIcon, CheckIcon, CloseIcon, FileTextIcon, MessageSquareIcon, PhoneIcon, SettingsIcon, ShareIcon } from "../components/Icons";
 import { getSessionId, startFreshSession } from "../hooks/useSession";
-import { applicationPreviewEnabled, loadPreviewApplication, offerDismissed, resetApplicationPreview } from "../config/applicationPreview";
+import { fetchRegistrationOptions, leaveRegistration, readRegistered, type RegistrationOptions } from "../services/registration";
 import { applyServerProfile, cleanPhone, forgetStudentDetails, keepContactOnly, readStudentDetails, saveStudentDetails, syncStudentDetails } from "../utils/studentProfile";
 import { deduplicateCards } from "../utils/deduplicateCards";
 import { forgetDismissedOffer, isOfferDismissed } from "../utils/dismissedOffer";
@@ -55,8 +55,7 @@ import {
 import { safeLocal, safeSession } from "../utils/safeStorage";
 
 const ScholarshipCalculatorModal = lazy(() => import("../components/ScholarshipCalculatorModal"));
-// Online application preview (frontend-only sample; src/config/applicationPreview.ts): loaded only when opened
-const ApplicationPreview = lazy(() => import("../components/application/ApplicationPreview"));
+const RegistrationDialog = lazy(() => import("../components/registration/RegistrationDialog"));
 
 interface Props {
   onOpenAdmin?: () => void;
@@ -729,9 +728,9 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     markDismissed(previousId);
     if (offer?.ctx.conversation_id) markDismissed(offer.ctx.conversation_id);
     heldOfferRef.current = null;
-    resetApplicationPreview();
-    setApplyDone(false);
-    setApplyPreview(null);
+    leaveRegistration(Boolean(opts.forgetIdentity));
+    setRegistered(readRegistered());
+    setIsRegistering(false);
     const freshId = startFreshSession();
     sessionIdRef.current = freshId;
     setSessionId(freshId);
@@ -881,15 +880,25 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
 
   const latestFees = useMemo(() => latestFeesByApplicant(messages), [messages]);
 
-  // Online application preview: offered after a fee card (a pop-up once per tab, then the button under the card)
-  const [applyPreviewOn] = useState(() => applicationPreviewEnabled());
-  const [applyPreview, setApplyPreview] = useState<{ card: any; from: "popup" | "button" } | null>(null);
-  const [applyDone, setApplyDone] = useState(() => loadPreviewApplication()?.step === "done");
-  const applyCtaFor = (msg: MessageData) => {
-    if (!applyPreviewOn || msg.id !== latestFees.get("self")?.id) return null;
-    const card = (msg.cards || []).find(applicationFee);
-    return card ? { done: applyDone, onClick: () => setApplyPreview({ card, from: "button" }) } : null;
-  };
+  // Register with SR University (docs/126): a button under the newest answer that leads to admission.
+  const [registration, setRegistration] = useState<RegistrationOptions | null>(null);
+  const [registered, setRegistered] = useState(readRegistered);
+  const [isRegistering, setIsRegistering] = useState(false);
+  const admission = useMemo(() => admissionAnswer(messages), [messages]);
+  useEffect(() => {
+    void fetchRegistrationOptions().then(setRegistration);
+  }, []);
+  const registrationDialog = registration && isRegistering && (
+    <RegistrationDialog
+      options={registration}
+      program={admission?.program}
+      forSelf={admission?.forSelf ?? true}
+      sessionId={sessionId}
+      conversationId={activeConvId}
+      onRegistered={() => setRegistered(readRegistered())}
+      onClose={() => setIsRegistering(false)}
+    />
+  );
 
   async function handleSendMessage(
     text: string,
@@ -1303,14 +1312,6 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
           );
         }
 
-        // Application preview: a new fee card brings the registration offer (once per tab; "Not now" stops it)
-        const feeCard = finalCards.find(applicationFee);
-        if (applyPreviewOn && feeCard && !offerDismissed() && loadPreviewApplication()?.step !== "done") {
-          window.setTimeout(() => {
-            if (!stale()) setApplyPreview((open) => open || { card: feeCard, from: "popup" });
-          }, 900);
-        }
-
         // docs/85: name and number are asked with the contact form (or re-saved from this browser), never typed
         const contactCard = finalCards.find(c => c.type === "contact_details_form") || data.name_invitation;
         if (contactCard) {
@@ -1598,7 +1599,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
                   flow={msg.flow}
                   messageId={msg.id}
                   feeOutdated={outdatedForApplicant(msg, latestFees)}
-                  applyCta={applyCtaFor(msg)}
+                  registration={registration && msg.id === admission?.id ? { registered, onClick: () => setIsRegistering(true) } : null}
                   conversationId={activeConvId}
                   sessionId={sessionId}
                   isStreaming={msg.id === streamingMsgId}
@@ -1818,14 +1819,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
         </div>
 
         <Suspense fallback={null}>
-          {applyPreview && (
-            <ApplicationPreview
-              feeCard={applyPreview.card}
-              from={applyPreview.from}
-              onClose={() => setApplyPreview(null)}
-              onCompleted={() => setApplyDone(true)}
-            />
-          )}
+          {registrationDialog}
 
           {isCalculatorOpen && (
             <ScholarshipCalculatorModal
@@ -1881,6 +1875,13 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
 
         <nav className="sru-page-nav-group" aria-label="Tools">
           <p className="sru-page-nav-label">Tools</p>
+          {registration && (
+            <button type="button" className="sru-page-nav-item" data-engage="apply"
+              onClick={() => runAndCloseNav(() => setIsRegistering(true))}>
+              <FileTextIcon size={18} />
+              <span>{registered ? "Continue my application" : "Register with SR University"}</span>
+            </button>
+          )}
           <button type="button" className="sru-page-nav-item" data-engage="fees" onClick={() => runAndCloseNav(() => setIsCalculatorOpen(true))}>
             <CalculatorIcon size={18} />
             <span>Fee &amp; scholarship calculator</span>
@@ -2095,14 +2096,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
       </main>
 
       <Suspense fallback={null}>
-        {applyPreview && (
-          <ApplicationPreview
-            feeCard={applyPreview.card}
-            from={applyPreview.from}
-            onClose={() => setApplyPreview(null)}
-            onCompleted={() => setApplyDone(true)}
-          />
-        )}
+        {registrationDialog}
 
         {isCalculatorOpen && (
           <ScholarshipCalculatorModal

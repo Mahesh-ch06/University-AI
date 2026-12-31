@@ -72,9 +72,16 @@ export function outdatedForApplicant(message: FeeMessage, latest: Map<string, Fe
   return isFeeOutdated(message, current?.id ?? null, feeSnapshotOf(current));
 }
 
-/** The application demo has a single saved student. Don't pre-fill it with another person's estimate. */
-export function applicationFee(card: any): boolean {
-  return FEE_CARD_TYPES.has(card?.type) && !card.data?.scenario && (card.data?.applicant || "self") === "self";
+const isFee = (card: any): boolean => FEE_CARD_TYPES.has(card?.type) && !card.data?.scenario;
+
+/** The newest answer that leads to admission: a fee, or one that names the university's form (docs/126). With it, whose
+ *  the latest fee is and for which programme. The PhD has forms of its own, and its answers name those. */
+export function admissionAnswer(messages: MessageData[]): { id: string; program?: string; forSelf: boolean } | null {
+  const answers = messages.filter((m) => m.role === "assistant" && !m.protected).reverse();
+  const found = answers.find((m) => m.cards?.some(isFee) || m.content.includes("admission.sru.edu.in"));
+  if (!found) return null;
+  const fee = answers.flatMap((m) => m.cards || []).find(isFee)?.data;
+  return { id: found.id, program: fee?.program_key, forSelf: (fee?.applicant || "self") === "self" };
 }
 
 export interface ReplyPreview {
