@@ -14,23 +14,24 @@ from app.services.university_crm import LeadNotSaved, create_lead
 
 KEY = "test-key-not-a-real-one"
 REFERENCE = "U2FsdGVkX1+a/b=="
-LOGIN = "https://apply.sru.edu.in/login?t=abc"
+LOGIN = "https://applicant.sru.edu.in/auto-login/abc"
 
 
 def lead(**changes) -> UniversityLead:
     return UniversityLead(**{"name": "Asha Rao", "email": "asha.rao@example.com", "mobile": "9876501234",
-                             "course": "Bachelor of Science (B.Sc.)", "city": "Warangal", "state_code": "WB", **changes})
+                             "course": "B.Tech. (CSE)", "city": "Warangal", "state_code": "TG", **changes})
 
 
 def saved(**data) -> dict:
     return {"message": "Saved 1 out of 1", "totalSavedData": 1, "totalCreatedData": 1, "totalUpdatedData": 0,
-            "data": {"publisher_lead_id": REFERENCE, "action": "created", "system_id": None, "name": "Asha Rao",
+            "data": {"publisher_lead_id": REFERENCE, "action": "created", "system_id": "SRU27000001",
+                     "name": "Asha Rao",
                      "email": "asha.rao@example.com", "direct_login_url": LOGIN, **data}, "errors": []}
 
 
 @pytest.fixture
 def crm(monkeypatch):
-    """The CRM's stand-in: set crm.answer to a response, an exception or a function; crm.requests holds what was sent."""
+    """The CRM's stand-in: set crm.answer to a response or an exception; crm.requests holds what was sent."""
     class Crm:
         requests: list[httpx.Request] = []
         answer = httpx.Response(200, json=saved())
@@ -57,9 +58,15 @@ async def test_sends_the_payload_of_the_crm_team_in_its_order(crm):
     assert request.headers["auth-token"] == KEY and request.headers["content-type"] == "application/json"
     assert list(json.loads(request.content).items()) == [
         ("name", "Asha Rao"), ("email", "asha.rao@example.com"), ("mobile", "9876501234"), ("phone_code", "91"),
-        ("course", "Bachelor of Science (B.Sc.)"), ("city", "Warangal"), ("state_code", "WB"),
+        ("course", "B.Tech. (CSE)"), ("city", "Warangal"), ("state_code", "TG"),
         ("utm_source", "SRU_Buddy"), ("utm_medium", "lead-form")]
-    assert (result.publisher_lead_id, result.action, result.direct_login_url) == (REFERENCE, "created", LOGIN)
+    assert (result.publisher_lead_id, result.action, result.system_id, result.direct_login_url) == (
+        REFERENCE, "created", "SRU27000001", LOGIN)
+
+
+async def test_a_lead_without_a_number_in_the_crm_is_still_saved(crm):
+    crm.answer = httpx.Response(200, json=saved(system_id=None))
+    assert (await create_lead(lead())).system_id is None
 
 
 async def test_a_number_of_another_country_has_no_state(crm):
@@ -80,9 +87,11 @@ def test_wrong_details_are_refused_before_anything_is_sent(changes):
 
 
 @pytest.mark.parametrize("answer", [
-    httpx.Response(200, json={"message": "Saved 0 out of 1", "totalSavedData": 0, "data": None,
-                              "errors": [{"row": 1, "message": "Asha Rao asha.rao@example.com 9876501234: course not found"}]}),
-    httpx.Response(200, json={"message": "Saved 0 out of 1", "totalSavedData": 0, "data": {}, "errors": ["course not found"]}),
+    httpx.Response(200, json={"message": "Saved 0 out of 1", "totalSavedData": 0, "data": None, "errors": [
+        {"row": 1, "message": "Asha Rao asha.rao@example.com 9876501234: course not found"}]}),
+    # the real answer of 31 Dec 2026 to a wrong course name had this form
+    httpx.Response(200, json={"message": "Saved 0 out of 1", "totalSavedData": 0, "totalCreatedData": 0,
+                              "totalUpdatedData": 0, "data": None, "errors": ["course not found"]}),
     httpx.Response(422, json={"message": "course not found"})])
 async def test_a_refused_lead_gives_the_reason_without_personal_details(crm, answer):
     crm.answer = answer
@@ -97,7 +106,8 @@ async def test_a_refused_lead_gives_the_reason_without_personal_details(crm, ans
     httpx.Response(500), httpx.Response(502, text="<html>"), httpx.Response(200, text="<html>"),
     httpx.Response(200, json=[]), httpx.Response(200, json={}),
     httpx.Response(200, json=saved(publisher_lead_id="")), httpx.Response(200, json=saved(action="queued")),
-    httpx.Response(200, json={**saved(), "errors": ["something"]}), httpx.Response(200, json={**saved(), "totalSavedData": 2})])
+    httpx.Response(200, json={**saved(), "errors": ["something"]}),
+    httpx.Response(200, json={**saved(), "totalSavedData": 2})])
 async def test_without_a_clear_answer_the_lead_is_never_sent_again(crm, answer):
     crm.answer = answer
     with pytest.raises(LeadNotSaved) as error:
@@ -131,7 +141,8 @@ async def test_without_a_usable_key_nothing_is_sent(crm, monkeypatch, key):
 
 
 @pytest.mark.parametrize("link, kept", [
-    (LOGIN, True), ("https://sru.edu.in/a", True), ("http://apply.sru.edu.in/a", False), ("https://sru.edu.in.evil.example/a", False),
+    (LOGIN, True), ("https://sru.edu.in/a", True), ("http://applicant.sru.edu.in/a", False),
+    ("https://sru.edu.in.evil.example/a", False),
     ("https://evilsru.edu.in/a", False), ("https://sru.edu.in@evil.example/a", False), ("javascript:alert(1)", False),
     ("https://[", False), (None, False), (7, False)])
 async def test_only_a_page_of_the_university_is_kept_as_sign_in_link(crm, link, kept):

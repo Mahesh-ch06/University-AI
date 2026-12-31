@@ -22,9 +22,10 @@ class UniversityLead(BaseModel):
     email: str = Field(max_length=254)
     mobile: str = Field(max_length=20)
     phone_code: str = INDIA
-    course: str = Field(min_length=2, max_length=200, description="The CRM's exact course name")
+    course: str = Field(min_length=2, max_length=200, description="The CRM's exact course name (list in docs/126)")
     city: str | None = Field(None, max_length=100)
-    state_code: str | None = Field(None, pattern=r"^[A-Z]{2}$", description="Required for an Indian number")
+    state_code: str | None = Field(None, pattern=r"^[A-Z]{2}$",
+                                   description="Required for an Indian number. Some codes differ from home_states.py")
     utm_source: Literal["SRU_Buddy"] = "SRU_Buddy"
     utm_medium: str = Field("lead-form", min_length=2, max_length=100)
 
@@ -64,5 +65,6 @@ class SavedLead(BaseModel):
 
     publisher_lead_id: str = Field(repr=False, description="Kept exactly as returned: later changes need it")
     action: Literal["created", "updated"]
+    system_id: str | None = Field(None, description="The lead's number in that CRM, for staff to find it there")
     direct_login_url: str | None = Field(None, repr=False,
                                          description="Opens the applicant's own account: handle it like a password")

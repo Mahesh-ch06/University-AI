@@ -95,7 +95,8 @@ def _read(response: httpx.Response, lead: UniversityLead) -> SavedLead:
     count, reference = str(body.get("totalSavedData")), row.get("publisher_lead_id")
     if count == "1" and not body.get("errors") and row.get("action") in ("created", "updated") \
             and isinstance(reference, str) and reference:
-        return SavedLead(publisher_lead_id=reference, action=row["action"],
+        number = row.get("system_id")
+        return SavedLead(publisher_lead_id=reference, action=row["action"], system_id=str(number) if number else None,
                          direct_login_url=_own_link(row.get("direct_login_url")))
     if count == "0":
         raise LeadNotSaved(f"The university CRM did not save the lead.{_why(body, lead)}")
