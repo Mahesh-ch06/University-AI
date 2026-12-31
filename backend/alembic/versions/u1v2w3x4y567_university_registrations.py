@@ -1,3 +1,6 @@
+# ON HOLD, do not merge this branch as it is. The lead part went to main on its own (pull request 233) with this same
+# revision and WITHOUT the payment columns below, so a server that already has it will never add them.
+# To go on: merge main into this branch, take main's version of this file, and put the payment columns in a new migration.
 """Students registered with SR University from the chat (docs/126)."""
 
 from alembic import op
