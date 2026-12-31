@@ -1,0 +1,153 @@
+{
+ "about": "What Buddy says about a student's own application at SR University and its application fee (application_fee.py, docs/126). The facts come from the university's CRM and are put in by the code. A line never says more than was reported: 'not confirmed' is not 'not paid'.",
+ "languages": ["en", "te-Latn", "te", "hi-Latn", "hi"],
+ "lines": {
+  "paid": {
+   "en": "We have received your application fee payment. Thank you!",
+   "te-Latn": "Mee application fee payment maaku andindi. Dhanyavadalu!",
+   "te": "మీ అప్లికేషన్ ఫీజు పేమెంట్ మాకు అందింది. ధన్యవాదాలు!",
+   "hi-Latn": "Aapki application fee ka payment hamein mil gaya hai. Dhanyavaad!",
+   "hi": "आपकी एप्लीकेशन फीस का भुगतान हमें मिल गया है। धन्यवाद!"
+  },
+  "receipt": {
+   "en": "Your application fee is paid. Here is your receipt:",
+   "te-Latn": "Mee application fee payment purti ayindi. Idi mee receipt:",
+   "te": "మీ అప్లికేషన్ ఫీజు చెల్లింపు పూర్తయింది. ఇది మీ రసీదు:",
+   "hi-Latn": "Aapki application fee jama ho chuki hai. Yeh rahi aapki receipt:",
+   "hi": "आपकी एप्लीकेशन फीस जमा हो चुकी है। यह रही आपकी रसीद:"
+  },
+  "number": {
+   "en": "Application number",
+   "te-Latn": "Application number",
+   "te": "అప్లికేషన్ నంబర్",
+   "hi-Latn": "Application number",
+   "hi": "एप्लीकेशन नंबर"
+  },
+  "programme": {
+   "en": "Programme",
+   "te-Latn": "Programme",
+   "te": "ప్రోగ్రామ్",
+   "hi-Latn": "Programme",
+   "hi": "प्रोग्राम"
+  },
+  "amount": {
+   "en": "Amount paid",
+   "te-Latn": "Amount paid",
+   "te": "చెల్లించిన మొత్తం",
+   "hi-Latn": "Amount paid",
+   "hi": "जमा की गई राशि"
+  },
+  "reference": {
+   "en": "Payment reference",
+   "te-Latn": "Payment reference",
+   "te": "పేమెంట్ రిఫరెన్స్",
+   "hi-Latn": "Payment reference",
+   "hi": "पेमेंट रेफरेंस"
+  },
+  "method": {
+   "en": "Payment method",
+   "te-Latn": "Payment method",
+   "te": "చెల్లించిన విధానం",
+   "hi-Latn": "Payment method",
+   "hi": "भुगतान का तरीका"
+  },
+  "date": {
+   "en": "Payment date",
+   "te-Latn": "Payment date",
+   "te": "చెల్లించిన తేదీ",
+   "hi-Latn": "Payment date",
+   "hi": "भुगतान की तारीख"
+  },
+  "mailed": {
+   "en": "I’ve also sent this receipt to your e-mail address, {email}.",
+   "te-Latn": "Ee receipt ni mee e-mail address ki kuda pampanu: {email}.",
+   "te": "ఈ రసీదును మీ ఈ-మెయిల్ అడ్రస్‌కు కూడా పంపాను: {email}.",
+   "hi-Latn": "Yeh receipt aapke e-mail address par bhi bhej di hai: {email}.",
+   "hi": "यह रसीद आपके ई-मेल पते पर भी भेज दी है: {email}."
+  },
+  "official": {
+   "en": "SR University’s official receipt is in your application, under **Payment Receipt**.",
+   "te-Latn": "SR University official receipt mee application lo **Payment Receipt** kinda untundi.",
+   "te": "SR University అధికారిక రసీదు మీ అప్లికేషన్‌లో **Payment Receipt** కింద ఉంటుంది.",
+   "hi-Latn": "SR University ki official receipt aapki application mein **Payment Receipt** ke andar milegi.",
+   "hi": "SR University की आधिकारिक रसीद आपकी एप्लीकेशन में **Payment Receipt** के अंदर मिलेगी।"
+  },
+  "paid_next": {
+   "en": "Next, please complete any remaining details in your application and submit it. I’m here if you need help with any step.",
+   "te-Latn": "Ippudu mee application lo migilina details emaina unte purti chesi submit cheyyandi. E step lo help kavalanna nannu adagandi.",
+   "te": "ఇప్పుడు మీ అప్లికేషన్‌లో మిగిలిన వివరాలు ఏమైనా ఉంటే పూర్తి చేసి సబ్మిట్ చేయండి. ఏ దశలో సహాయం కావాలన్నా నన్ను అడగండి.",
+   "hi-Latn": "Ab apni application mein jo details baaki hain, unhe poora karke submit kar dijiye. Kisi bhi step mein madad chahiye to mujhse poochhiye.",
+   "hi": "अब अपनी एप्लीकेशन में जो जानकारी बाकी है, उसे पूरा करके सबमिट कर दीजिए। किसी भी चरण में मदद चाहिए तो मुझसे पूछिए।"
+  },
+  "saved": {
+   "en": "Your details are saved under application number **{number}**.",
+   "te-Latn": "Mee details application number **{number}** tho save ayyi unnayi.",
+   "te": "మీ వివరాలు అప్లికేషన్ నంబర్ **{number}** తో సేవ్ అయి ఉన్నాయి.",
+   "hi-Latn": "Aapki details application number **{number}** ke saath saved hain.",
+   "hi": "आपकी जानकारी एप्लीकेशन नंबर **{number}** के साथ सेव है।"
+  },
+  "pending": {
+   "en": "Your application fee isn’t confirmed yet, so it is still pending.",
+   "te-Latn": "Mee application fee payment inka confirm avvaledu, kabatti adi inka pending lo undi.",
+   "te": "మీ అప్లికేషన్ ఫీజు చెల్లింపు ఇంకా నిర్ధారణ కాలేదు, కాబట్టి అది ఇంకా పెండింగ్‌లో ఉంది.",
+   "hi-Latn": "Aapki application fee ka payment abhi confirm nahi hua hai, isliye woh abhi pending hai.",
+   "hi": "आपकी एप्लीकेशन फीस का भुगतान अभी कन्फर्म नहीं हुआ है, इसलिए वह अभी पेंडिंग है।"
+  },
+  "pending_next": {
+   "en": "If you stopped before paying, you can continue any time with the button below. If you have already paid, the confirmation can take a few minutes. I’ll tell you here as soon as it arrives, so please don’t pay a second time until then. If it takes longer, please call the Admissions Office on **{phone}**.",
+   "te-Latn": "Pay cheyyakunda madhyalo aapi unte, kinda unna button tho eppudaina continue cheyyavachu. Already pay chesi unte, confirmation ki konni nimishalu pattavachu. Adi raagane nenu ikkade chepthanu, kabatti appati varaku malli pay cheyyakandi. Inka late aithe **{phone}** lo Admissions Office ki call cheyyandi.",
+   "te": "చెల్లించకుండా మధ్యలో ఆపి ఉంటే, కింద ఉన్న బటన్‌తో ఎప్పుడైనా కొనసాగించవచ్చు. ఇప్పటికే చెల్లించి ఉంటే, నిర్ధారణకు కొన్ని నిమిషాలు పట్టవచ్చు. అది రాగానే నేను ఇక్కడే చెప్తాను, కాబట్టి అప్పటి వరకు మళ్లీ చెల్లించకండి. ఇంకా ఆలస్యమైతే **{phone}** లో అడ్మిషన్స్ ఆఫీస్‌కు కాల్ చేయండి.",
+   "hi-Latn": "Agar aapne payment beech mein chhod diya tha, to neeche diye button se kabhi bhi aage badh sakte hain. Agar payment kar chuke hain, to confirmation mein kuch minute lag sakte hain. Confirmation aate hi main yahin bata dunga, isliye tab tak dobara payment mat kijiye. Zyada der ho to **{phone}** par Admissions Office ko call kijiye.",
+   "hi": "अगर आपने भुगतान बीच में छोड़ दिया था, तो नीचे दिए बटन से कभी भी आगे बढ़ सकते हैं। अगर भुगतान कर चुके हैं, तो कन्फर्मेशन में कुछ मिनट लग सकते हैं। कन्फर्मेशन आते ही मैं यहीं बता दूँगा, इसलिए तब तक दोबारा भुगतान मत कीजिए। ज़्यादा देर हो तो **{phone}** पर एडमिशन ऑफिस को कॉल कीजिए।"
+  },
+  "elsewhere": {
+   "en": "You pay the application fee on SR University’s own application page, and that page also shows whether your payment went through.",
+   "te-Latn": "Application fee SR University application page lo pay cheyyali. Mee payment ayinda leda anedi kuda aa page lone kanipistundi.",
+   "te": "అప్లికేషన్ ఫీజును SR University అప్లికేషన్ పేజీలో చెల్లించాలి. మీ చెల్లింపు పూర్తయిందో లేదో కూడా ఆ పేజీలోనే కనిపిస్తుంది.",
+   "hi-Latn": "Application fee SR University ke application page par jama hoti hai. Aapka payment hua ya nahi, yeh bhi usi page par dikhta hai.",
+   "hi": "एप्लीकेशन फीस SR University के एप्लीकेशन पेज पर जमा होती है। आपका भुगतान हुआ या नहीं, यह भी उसी पेज पर दिखता है।"
+  },
+  "elsewhere_asked": {
+   "en": "I can’t see from here whether your payment went through. SR University’s own application page shows it.",
+   "te-Latn": "Mee payment ayinda leda anedi naaku ikkada kanipinchadu. SR University application page lo adi kanipistundi.",
+   "te": "మీ చెల్లింపు పూర్తయిందో లేదో నాకు ఇక్కడ కనిపించదు. SR University అప్లికేషన్ పేజీలో అది కనిపిస్తుంది.",
+   "hi-Latn": "Aapka payment hua ya nahi, yeh mujhe yahan nahi dikhta. SR University ke application page par yeh dikhta hai.",
+   "hi": "आपका भुगतान हुआ या नहीं, यह मुझे यहाँ नहीं दिखता। SR University के एप्लीकेशन पेज पर यह दिखता है।"
+  },
+  "elsewhere_next": {
+   "en": "If you haven’t paid yet, you can continue any time with the button below.",
+   "te-Latn": "Inka pay cheyyaka pothe, kinda unna button tho eppudaina continue cheyyavachu.",
+   "te": "ఇంకా చెల్లించకపోతే, కింద ఉన్న బటన్‌తో ఎప్పుడైనా కొనసాగించవచ్చు.",
+   "hi-Latn": "Agar abhi tak payment nahi kiya hai, to neeche diye button se kabhi bhi aage badh sakte hain.",
+   "hi": "अगर अभी तक भुगतान नहीं किया है, तो नीचे दिए बटन से कभी भी आगे बढ़ सकते हैं।"
+  },
+  "failed": {
+   "en": "Your payment did not go through, so the application fee is still unpaid.",
+   "te-Latn": "Mee payment purti kaledu, kabatti application fee inka pay cheyyalsi undi.",
+   "te": "మీ పేమెంట్ పూర్తి కాలేదు, కాబట్టి అప్లికేషన్ ఫీజు ఇంకా చెల్లించాల్సి ఉంది.",
+   "hi-Latn": "Aapka payment nahi ho paya, isliye application fee abhi baaki hai.",
+   "hi": "आपका भुगतान नहीं हो पाया, इसलिए एप्लीकेशन फीस अभी बाकी है।"
+  },
+  "failed_next": {
+   "en": "You can try again any time with the button below. If money has left your account, please call the Admissions Office on **{phone}** before you pay again.",
+   "te-Latn": "Kinda unna button tho eppudaina malli try cheyyavachu. Mee account nunchi dabbulu cut ayyi unte, malli pay cheyyadaniki mundu **{phone}** lo Admissions Office ki call cheyyandi.",
+   "te": "కింద ఉన్న బటన్‌తో ఎప్పుడైనా మళ్లీ ప్రయత్నించవచ్చు. మీ ఖాతా నుంచి డబ్బు కట్ అయి ఉంటే, మళ్లీ చెల్లించే ముందు **{phone}** లో అడ్మిషన్స్ ఆఫీస్‌కు కాల్ చేయండి.",
+   "hi-Latn": "Neeche diye button se kabhi bhi dobara try kar sakte hain. Agar aapke account se paise kat gaye hain, to dobara payment karne se pehle **{phone}** par Admissions Office ko call kijiye.",
+   "hi": "नीचे दिए बटन से कभी भी दोबारा कोशिश कर सकते हैं। अगर आपके खाते से पैसे कट गए हैं, तो दोबारा भुगतान करने से पहले **{phone}** पर एडमिशन ऑफिस को कॉल कीजिए।"
+  },
+  "cancelled": {
+   "en": "Your payment was cancelled, so the application fee is still unpaid.",
+   "te-Latn": "Mee payment cancel ayindi, kabatti application fee inka pay cheyyalsi undi.",
+   "te": "మీ పేమెంట్ రద్దయింది, కాబట్టి అప్లికేషన్ ఫీజు ఇంకా చెల్లించాల్సి ఉంది.",
+   "hi-Latn": "Aapka payment cancel ho gaya, isliye application fee abhi baaki hai.",
+   "hi": "आपका भुगतान रद्द हो गया, इसलिए एप्लीकेशन फीस अभी बाकी है।"
+  },
+  "cancelled_next": {
+   "en": "You can continue any time with the button below.",
+   "te-Latn": "Kinda unna button tho eppudaina continue cheyyavachu.",
+   "te": "కింద ఉన్న బటన్‌తో ఎప్పుడైనా కొనసాగించవచ్చు.",
+   "hi-Latn": "Neeche diye button se kabhi bhi aage badh sakte hain.",
+   "hi": "नीचे दिए बटन से कभी भी आगे बढ़ सकते हैं।"
+  }
+ }
+}

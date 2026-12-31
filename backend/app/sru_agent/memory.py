@@ -621,6 +621,15 @@ async def replace_last_reply(session_id: str, old_text: str, new_text: str,
     return False
 
 
+async def add_to_last_reply(session_id: str, text: str, conversation_id: str | None = None) -> None:
+    """Something Buddy said by itself, after its last reply (a confirmed payment, docs/126). The model expects question
+    and answer in turn, so in a chat without an answer nothing is added."""
+    history = await _raw_history(session_id, conversation_id)
+    if history and history[-1].get("role") in ("model", "assistant"):
+        last = {**history[-1], "text": f"{history[-1].get('text') or ''}\n\n{text}"}
+        await _set(_history_key(session_id, conversation_id), [*history[:-1], last])
+
+
 async def get_conversation_state(session_id: str, conversation_id: str | None = None) -> dict:
     """Retrieve structured conversation state (e.g., pending_visit_date, awaiting_date_confirmation).
     Not in the cache (a conversation continued days later, or after a restart): read back from the database."""

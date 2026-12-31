@@ -8,8 +8,9 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from app import security
 from app.api.v1.deps import get_session_id
 from app.config import settings
+from app.schemas.payment import Progress, ProgressRequest
 from app.schemas.registration import Registration, RegistrationOptions, RegistrationRequest
-from app.services import app_settings, registration
+from app.services import app_settings, application_payment, registration
 from app.services.university_crm_lists import CITIES
 from app.sru_agent import config as agent_config
 from app.sru_agent import memory
@@ -18,6 +19,7 @@ router = APIRouter(prefix="/api/v1/registrations", tags=["registration"])
 
 Session = Annotated[str, Depends(get_session_id)]
 ATTEMPTS_A_DAY = 6          # per browser and per mobile number
+PROGRESS_A_MINUTE = 240     # per network: an open page asks about three times a minute
 TRY_LATER = ("Too many attempts. Please try again later, or call the Admissions Office on "
              f"{agent_config.ADMISSIONS_PHONE}.")
 
@@ -71,3 +73,11 @@ async def resume(request: Request, session: Session) -> Registration:
     if result is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No registration from this browser.")
     return result
+
+
+@router.post("/progress")
+async def progress(data: ProgressRequest, request: Request, session: Session) -> Progress:
+    """What there is to tell the student about the application fee, without being asked."""
+    if not await memory.allow_request(f"registration-progress:{security.ip_bucket(request)}", limit=PROGRESS_A_MINUTE):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, TRY_LATER)
+    return await application_payment.progress(session, data.conversation_id, data.came_back)

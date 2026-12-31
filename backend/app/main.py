@@ -218,12 +218,15 @@ async def lifespan(fastapi_app: FastAPI):
         await refresh_handbook_if_changed()    # vector index, when handbook files were edited
 
     asyncio.create_task(_prepare_knowledge())
+    from app.services import application_payment
+    receipts = asyncio.create_task(application_payment.finish_receipts())
 
     # A version to try at /testing next to this one (docs/119). Does nothing unless TESTING_COMMIT is set.
     testing_version.testing_version.start()
 
     yield
 
+    receipts.cancel()
     # Finish the chat saves and state writes still running in the background (at most 10 seconds).
     try:
         from app.sru_agent import memory as _agent_memory
@@ -490,6 +493,7 @@ from app.api.v1.crm import router as crm_router
 from app.api.v1.staff import router as staff_router
 from app.api.v1.lead import router as lead_router
 from app.api.v1.registration import router as registration_router
+from app.api.v1.registration_payments import router as registration_payments_router
 from app.api.v1.finance import router as finance_router
 from app.api.v1.memory import router as memory_router
 from app.sru_agent.router import router as agent_router
@@ -524,6 +528,7 @@ app.include_router(crm_router)
 app.include_router(staff_router)
 app.include_router(lead_router)
 app.include_router(registration_router)
+app.include_router(registration_payments_router)
 app.include_router(finance_router)
 app.include_router(memory_router)
 app.include_router(agent_router)

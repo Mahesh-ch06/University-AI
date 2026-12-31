@@ -112,15 +112,18 @@ def fill(value, fields, html=False):
     return VARIABLE.sub(replace, value)
 
 
-def source(key, copy):
+def rows_of(key, known=None):
+    """(label, field) of the table. known: the facts there are; a row without one is left out."""
+    if key in STAFF:
+        return [("Sign-in email", "AccountEmail"), ("Staff role", "Role")]
+    rows = [tuple(pair.split("|")) for pair in design(key)["rows"].split(";")]
+    return [row for row in rows if known is None or row[1] in known]
+
+
+def source(key, copy, known=None):
     """Keep URLs, markup, account identity rows and branding outside editable text."""
     staff = key in STAFF
     d = design(key)
-    rows = (
-        [("Sign-in email", "AccountEmail"), ("Staff role", "Role")]
-        if staff
-        else [pair.split("|") for pair in d["rows"].split(";")]
-    )
     return LAYOUT.substitute(
         subject=escape(copy.subject),
         badge="STAFF ACCESS" if staff else "ADMISSIONS {{Intake}}",
@@ -131,7 +134,7 @@ def source(key, copy):
         message=escape(copy.message).replace("\n", "<br>"),
         rows="".join(
             ROW.substitute(label=escape(label), value="{{" + field + "}}")
-            for label, field in rows
+            for label, field in rows_of(key, known)
         ),
         note=escape(copy.note).replace("\n", "<br>"),
         url="{{ActionURL}}" if staff else "{{" + d["link"] + "}}",
@@ -210,20 +213,37 @@ def compose(key, email, name, role, token=None, message="", test=False, changes=
                 + copy.message
             }
         )
-    html = fill(source(key, copy), fields, True)
+    return _outgoing(
+        key, copy, fields, url, "SRU Buddy Team", ("[Test] " if test else "") + copy.subject
+    )
+
+
+def to_student(key, url, facts, changes=None):
+    """A message to a student: the staff's own wording, unless it needs a fact that is not there."""
+    copy = defaults(key).model_copy(update=changes or {})
+    words = " ".join((copy.subject, copy.heading, copy.message, copy.note, copy.button))
+    if not set(VARIABLE.findall(words)) <= set(facts):
+        copy = defaults(key)
+    fields = {**facts, design(key)["link"]: url}
+    return _outgoing(key, copy, fields, url, "Admissions Team", fill(copy.subject, facts))
+
+
+def _outgoing(key, copy, fields, url, team, subject):
+    """What the provider needs: the design and the same as plain text, with the pictures inside."""
+    html = fill(source(key, copy, fields), fields, True)
     plain = "\n\n".join(
         [
             fill(copy.heading, fields),
             "Dear " + fields["Name"] + ",",
             fill(copy.message, fields),
-            f"Sign-in email: {email}\nStaff role: {role}",
+            "\n".join(f"{label}: {fields[field]}" for label, field in rows_of(key, fields)),
             fill(copy.note, fields),
             fill(copy.button, fields) + "\n" + url,
-            "SRU Buddy Team\nSR University",
+            team + "\nSR University",
         ]
     )
     return {
-        "subject": ("[Test] " if test else "") + copy.subject,
+        "subject": subject,
         "html": html,
         "text": plain,
         "attachments": [

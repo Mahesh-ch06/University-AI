@@ -111,6 +111,14 @@ def admin_key_matches(provided: str | None) -> bool:
     return secrets.compare_digest(provided.encode(), (settings.ADMIN_API_KEY or "").encode()) or staff(provided) is not None
 
 
+MIN_PAYMENT_PASSWORD_LENGTH = 24
+
+
+def payment_password_set() -> bool:
+    """Whether the university's CRM may report payments (docs/126). A short password counts as none."""
+    return len(settings.UNIVERSITY_CRM_PAYMENT_PASSWORD) >= MIN_PAYMENT_PASSWORD_LENGTH
+
+
 def startup_warnings() -> list[str]:
     """Configuration problems to log once at start-up (never the values themselves)."""
     warnings = []
@@ -136,6 +144,9 @@ def startup_warnings() -> list[str]:
             warnings.append("APP_DEBUG is true on a production server: set APP_DEBUG=false.")
         if not settings.REDIS_URL:
             warnings.append("REDIS_URL is not set on a production server: rate limits and background job tracking are per-process only.")
+    if settings.UNIVERSITY_CRM_PAYMENT_PASSWORD and not payment_password_set():
+        warnings.append(f"UNIVERSITY_CRM_PAYMENT_PASSWORD is shorter than {MIN_PAYMENT_PASSWORD_LENGTH} characters: payment "
+                        f"results from the university's CRM are not accepted until it is replaced with a long random value.")
     _, cors_problem = cors_origin_regex()
     if cors_problem:
         warnings.append(f"{cors_problem}: it is ignored and the built-in pattern is used (this project's Vercel site "

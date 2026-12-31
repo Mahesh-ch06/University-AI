@@ -58,6 +58,7 @@ async def register(session_id: str, data: RegistrationRequest) -> Registration:
         await _finish(attempt, problem.outcome, reason=problem.reason)
         return Registration(status=problem.outcome)
     await _finish(attempt, "registered", reference=saved.publisher_lead_id, system_id=saved.system_id)
+    await memory.update_profile(session_id, application=saved.system_id or data.course)     # "Is my payment done?"
     return Registration(status="registered", course=data.course, system_id=saved.system_id, url=saved.direct_login_url)
 
 

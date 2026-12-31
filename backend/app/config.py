@@ -74,6 +74,8 @@ class Settings(BaseSettings):
     RESEND_FROM_EMAIL: str = ""
     # SR University's own CRM, where SRU Buddy may add leads (docs/126). Secret: set it on the server only.
     UNIVERSITY_CRM_TOKEN: str = Field(default="", repr=False)
+    # The password with which that CRM reports an application fee to us. Without it the address does not exist.
+    UNIVERSITY_CRM_PAYMENT_PASSWORD: str = Field(default="", repr=False)
     CRM_TRACKING: bool = True
     CRM_HOSTS: str = ("srubuddy.in,www.srubuddy.in,srubuddy.onrender.com,university-ai-companion.vercel.app,"
                       "sru.edu.in,*.sru.edu.in")

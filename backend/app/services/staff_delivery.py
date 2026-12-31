@@ -15,13 +15,20 @@ from app.config import settings
 from app.services import mail_catalog
 
 
-def email_ready():
+def student_mail_ready():
+    """A message to a student needs the provider and the sender, not the staff sign-in page."""
     try:
         sender = validate_email(settings.RESEND_FROM_EMAIL, check_deliverability=False)
+        return bool(settings.RESEND_API_KEY and sender.ascii_email)
+    except EmailNotValidError:
+        return False
+
+
+def email_ready():
+    try:
         url = urlsplit(settings.CRM_LOGIN_URL)
         return bool(
-            settings.RESEND_API_KEY
-            and sender.ascii_email
+            student_mail_ready()
             and url.scheme == "https"
             and url.hostname
             and not url.username
@@ -29,7 +36,7 @@ def email_ready():
             and not url.query
             and re.fullmatch(r"/?[a-zA-Z0-9._~-]+", url.fragment)
         )
-    except (ValueError, EmailNotValidError):
+    except ValueError:
         return False
 
 
@@ -47,17 +54,24 @@ async def send(
 ):
     if not email_ready() or kind not in mail_catalog.STAFF:
         return None
-    params = {"from": f"SRU Buddy <{settings.RESEND_FROM_EMAIL}>", "to": [email]}
-    params.update(
-        mail_catalog.compose(kind, email, name, role, token, message, test, changes)
+    return await deliver(
+        email,
+        mail_catalog.compose(kind, email, name, role, token, message, test, changes),
+        f"crm-{kind}/{attempt}",
     )
+
+
+async def deliver(email, message, key):
+    """One message through the provider, tried three times. It sends a message with the same key only once.
+    Returns its number there, or None when it was not accepted."""
+    params = {"from": f"SRU Buddy <{settings.RESEND_FROM_EMAIL}>", "to": [email], **message}
     resend.api_key = settings.RESEND_API_KEY
     resend.default_http_client = resend.http_client_requests.RequestsClient(timeout=6)
     for i in range(3):
         delay = 2**i
         try:
             result = await asyncio.to_thread(
-                resend.Emails.send, params, {"idempotency_key": f"crm-{kind}/{attempt}"}
+                resend.Emails.send, params, {"idempotency_key": key}
             )
             return str(UUID(result["id"]))
         except ResendError as exc:

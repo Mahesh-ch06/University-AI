@@ -8,7 +8,8 @@ branch_labels = None
 depends_on = None
 
 # One row per mobile number. "reference" is the CRM's own id for later changes. The page that opens the application is
-# never kept: its address works like a password.
+# never kept: its address works like a password. The payment columns hold what the CRM reported about the application fee
+# (payment_told: the state the chat has told the student; receipt_mail: our own e-mail about it). No card or bank details.
 DDL = """CREATE TABLE public.university_registrations (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     phone text NOT NULL UNIQUE,
@@ -21,6 +22,16 @@ DDL = """CREATE TABLE public.university_registrations (
     reference text,
     system_id text,
     reason text,
+    payment_status text CONSTRAINT university_payment_status CHECK (payment_status IN
+        ('pending', 'failed', 'cancelled', 'paid')),
+    payment_reference text,
+    payment_amount numeric(12, 2),
+    payment_method text,
+    paid_at timestamptz,
+    payment_updated_at timestamptz,
+    payment_told text,
+    receipt_mail text CONSTRAINT university_receipt_mail CHECK (receipt_mail IN ('sending', 'sent', 'failed')),
+    receipt_mail_at timestamptz,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now()
 )"""
@@ -29,6 +40,8 @@ DDL = """CREATE TABLE public.university_registrations (
 def upgrade():
     op.execute(DDL)
     op.execute("CREATE INDEX ix_university_registration_lead ON public.university_registrations(lead_id)")
+    op.execute("CREATE INDEX ix_university_registration_session ON public.university_registrations(session_id)")
+    op.execute("CREATE INDEX ix_university_registration_system ON public.university_registrations(upper(system_id))")
     op.execute("ALTER TABLE public.university_registrations ENABLE ROW LEVEL SECURITY")
     op.execute("REVOKE ALL ON public.university_registrations FROM PUBLIC")
     for role in ("anon", "authenticated"):

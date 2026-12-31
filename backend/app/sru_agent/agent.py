@@ -33,7 +33,7 @@ except ImportError:
     genai = None
     types = None
 
-from . import admission_answers, applicants, card_budget, affordability, ai_guard, config, details_forms, dialogue, eligibility, journey, faculty, fee_flow, fee_intake, fee_parts, fees, followups, hostel, intents, knowledge, memory, responses, tools
+from . import admission_answers, applicants, application_fee, card_budget, affordability, ai_guard, config, details_forms, dialogue, eligibility, journey, faculty, fee_flow, fee_intake, fee_parts, fees, followups, hostel, intents, knowledge, memory, responses, tools
 from app.config import GEMINI_FALLBACK_MODELS as _FALLBACK_MODELS
 from app.services import card_service, video_service
 from .lingo import registry as lingo_registry, localize as lingo_localize, normalize as lingo_normalize, quality as lingo_quality
@@ -597,6 +597,28 @@ async def _about_a_call(message: str, session_id: str, conversation_id, profile:
         yield ev
 
 
+async def _about_the_application(message: str, session_id: str, conversation_id, profile: dict, *, answer: bool):
+    """"Is my payment done?", "Send my receipt": answered with what the university's CRM reported, for a student who
+    registered from this chat (docs/126). For any other message the model gets the same facts. Yields nothing then."""
+    if not profile.get("application"):
+        return
+    from app.services import application_payment
+    try:
+        own = await application_payment.applications(session_id)
+    except Exception:
+        log.exception("application not read")
+        return
+    _APPLICATION_NOTE.set("\n".join(map(application_fee.note, own)))
+    if not own or not answer or not application_fee.asks(message):
+        return
+    replies = [application_fee.reply(application, asked=True) for application in own]
+    async for ev in _say("\n\n---\n\n".join(text for text, _ in replies), message, session_id, conversation_id,
+                         cards=[application_fee.BUTTON], plain=True, profile=profile, suggestions=[], exact_chips=True,
+                         resume=False, localised=all(native for _, native in replies),
+                         telemetry={"detected_intent": "APPLICATION_FEE_STATUS", "response_mode": "deterministic"}):
+        yield ev
+
+
 async def _about_the_estimate(about: str, message: str, session_id: str, conversation_id, profile: dict, conv_state: dict,
                               view, *, locked: bool):
     """A corrected score, "what changed?", "show it again" or "what if?", answered from the estimate on file.
@@ -1067,6 +1089,8 @@ def _conversation_note(conv_state: dict | None, profile: dict | None, history: l
             lines.append(f"- You replied {replies} time(s) earlier in this chat, before the break")
     elif replies:
         lines.append(f"- You have already replied {replies} time(s) in this chat: the student has been greeted")
+    if note := _APPLICATION_NOTE.get():
+        lines.append(note)
     if not lines:
         return ""
     return "CONVERSATION STATE (from the app; trust it over guesses):\n" + "\n".join(lines)
@@ -2084,6 +2108,8 @@ async def _resolve_sub_query(sub_q: str, topic: str, session_id: str) -> tuple[s
 _MARKS_NOTE: contextvars.ContextVar[str] = contextvars.ContextVar("sru_marks_note", default="")
 # "Don't call me, just tell me the timings": the line about the call, added after the answer to the rest
 _CALL_NOTE: contextvars.ContextVar[str] = contextvars.ContextVar("sru_call_note", default="")
+# docs/126: the student's own registration with the university and the state of its fee, for the model
+_APPLICATION_NOTE: contextvars.ContextVar[str] = contextvars.ContextVar("sru_application_note", default="")
 _DO_YOU_HAVE = re.compile(r"^\W*(?:do\s+you\s+(?:have|offer)|is\s+there|does\s+(?:sru|sr\s+university)\s+(?:have|offer)|"
                           r"is\s+\S+(?:\s+\S+)?\s+(?:available|offered))\b", re.IGNORECASE)
 _CORRECTION_LEAD = re.compile(r"^\W*(?:no|nope|nah|nahi|nahin|kaadu|ledu|not|wrong|sorry|actually|wait|oops|galti)\b|"
@@ -3420,6 +3446,7 @@ async def _run_turn(
     _TURN_STARTED.set(started)
     _TURN_TELEMETRY_RECORDED.set(False)
     _TONE_NOTE.set("")
+    _APPLICATION_NOTE.set("")
     message = _fix_typos(lingo_quality.western_digits((message or "").strip()[:config.AGENT_MAX_MESSAGE_CHARS]))
     yield {"type": "start", "conversation_id": conversation_id}
     if not message:
@@ -3481,6 +3508,11 @@ async def _run_turn(
                                         "response_mode": "deterministic"}):
             yield ev
         return
+    async for ev in _about_the_application(message, session_id, conversation_id, profile,
+                                           answer=not (form or contact_action)):
+        yield ev
+        if ev.get("type") == "done":
+            return
     lock = _FEE_LOCK.get()
     act = interaction.read(as_typed, state=conv_state, source=source, form=form, contact_action=contact_action,
                            corrected=corrected_topic,
@@ -6449,6 +6481,7 @@ async def _run_turn(
     faq_key = (
         memory.faq_cache_key(message, ctx.get("profile"), conv_state, has_history=bool(history))
         if (model_first and use_faq_cache and not overview and not guide and not reply_context and not view
+            and not _APPLICATION_NOTE.get()
             and not placements.is_placement(message, active_topic)
             and not (history or pending or action_note or issue or turn.multi or target_capture_brief
                      or ctx.get("fee_needs_phone") or tools._EXPLICIT_FEE_ASK.search(scoped_query)))   # a reply is about ITS message: never cached

@@ -45,6 +45,8 @@ DURABLE_KEYS = ("name", "phone", "program_interest", "percent", "board", "board_
                 "last_detected_language", "language_onboarding", "preferred_language_other",
                 # Contact opt-in, pending number and delivery receipt (sru_agent/contact_leads.py)
                 "contact_consent_at", "contact_lead_id", "contact_lead_phone",
+                # the application number from the university's CRM: this chat may ask about its fee (docs/126)
+                "application",
                 # the student asked not to be called: no callback is offered again unless they ask for one
                 "no_calls",
                 # which of the six approved "why SRU" answers this student has still to see (sru_agent/why_sru.py)
@@ -143,9 +145,17 @@ async def load_history(session_id: str, conversation_id: str) -> list:
         if owner != session_id:
             return []  # never read another student's conversation
         messages = await conversation_service.get_recent_messages(db, conv_uuid, limit=12)
-    return [{"role": "user" if m["role"] == "user" else "model", "text": m["content"],
-             **{k: v for k, v in (m.get("metadata") or {}).items() if k in ("applicant", "scenario") and v}}
-            for m in messages if m.get("content")]
+    history = []
+    for m in messages:
+        role = "user" if m["role"] == "user" else "model"
+        if not m.get("content") or (role == "model" and not history):
+            continue
+        if role == "model" and history[-1]["role"] == "model":      # Buddy went on by itself (memory.add_to_last_reply)
+            history[-1]["text"] += "\n\n" + m["content"]
+            continue
+        history.append({"role": role, "text": m["content"],
+                        **{k: v for k, v in (m.get("metadata") or {}).items() if k in ("applicant", "scenario") and v}})
+    return history
 
 
 async def update_lead_contact(lead_id: str, name: str | None = None, phone: str | None = None) -> bool:
