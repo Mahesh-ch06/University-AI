@@ -34,7 +34,7 @@ class UniversityLead(BaseModel):
     state_code: str | None = Field(None, pattern=r"^[A-Z]{2}$",
                                    description="Required for an Indian number. Some codes differ from home_states.py")
     utm_source: Literal["SRU_Buddy"] = "SRU_Buddy"
-    utm_medium: str = Field("lead-form", min_length=2, max_length=100)
+    utm_medium: str = Field("chatbot", min_length=2, max_length=100)
 
     @field_validator("email")
     @classmethod

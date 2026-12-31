@@ -104,7 +104,7 @@ async def test_a_student_registers_and_gets_their_own_link(web, crm, form):
     assert json.loads(crm.requests[0].content) == {
         "name": "Asha Rao", "email": "asha.rao@example.com", "mobile": form["mobile"], "phone_code": "91",
         "course": "B.Tech. (CSE)", "city": "Warangal", "state_code": "TG", "utm_source": "SRU_Buddy",
-        "utm_medium": "lead-form"}
+        "utm_medium": "chatbot"}
 
     row = await stored(form)
     assert (row["status"], row["reference"], row["system_id"]) == ("registered", REFERENCE, "SRU27000001")

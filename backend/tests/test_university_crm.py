@@ -59,7 +59,7 @@ async def test_sends_the_payload_of_the_crm_team_in_its_order(crm):
     assert list(json.loads(request.content).items()) == [
         ("name", "Asha Rao"), ("email", "asha.rao@example.com"), ("mobile", "9876501234"), ("phone_code", "91"),
         ("course", "B.Tech. (CSE)"), ("city", "Warangal"), ("state_code", "TG"),
-        ("utm_source", "SRU_Buddy"), ("utm_medium", "lead-form")]
+        ("utm_source", "SRU_Buddy"), ("utm_medium", "chatbot")]
     assert (result.publisher_lead_id, result.action, result.system_id, result.direct_login_url) == (
         REFERENCE, "created", "SRU27000001", LOGIN)
 
@@ -128,7 +128,7 @@ async def test_the_sign_in_link_comes_again_with_a_change_that_changes_nothing(c
     crm.answer = httpx.Response(200, json=saved(action="updated"))
     result = await sign_in_again(REFERENCE)
     [request] = crm.requests
-    assert json.loads(request.content) == {"publisher_lead_id": REFERENCE, "utm_medium": "lead-form"}
+    assert json.loads(request.content) == {"publisher_lead_id": REFERENCE, "utm_medium": "chatbot"}
     assert (result.action, result.system_id, result.direct_login_url) == ("updated", "SRU27000001", LOGIN)
     crm.answer = httpx.Response(200, json={"totalSavedData": 0, "errors": [f"{REFERENCE} is not valid"]})
     with pytest.raises(LeadNotSaved) as error:
