@@ -67,7 +67,10 @@ CHILDREN = {
             AND c.session_id=user_memories.session_id AND (memory_key='cstate.'||c.id::text
             OR memory_key LIKE 'cstate.'||c.id::text||'#%'))""",
     },
-    "lost_leads": {t: "lead_id=ANY(:ids)" for t in ("counsellor_followups", "crm_work", "crm_activity")},
+    "lost_leads": {
+        t: "lead_id=ANY(:ids)"
+        for t in ("counsellor_followups", "crm_work", "crm_activity", "university_registrations")
+    },
     "events": {},
 }
 

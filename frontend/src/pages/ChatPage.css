@@ -2223,8 +2223,7 @@
      puts them on top. */
   .scholarship-modal-backdrop,
   .share-modal-backdrop,
-  .lead-modal-backdrop,
-  .ap-backdrop {
+  .lead-modal-backdrop {
     z-index: 2147483647 !important;
   }
 

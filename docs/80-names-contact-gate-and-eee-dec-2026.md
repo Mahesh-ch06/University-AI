@@ -77,7 +77,18 @@ marker list does not hold "niku", "vachu"; P1-1), so the fix does not depend on 
 | Replies to a name question taken as the name | 12 | 8 (the other 4: "hii", "hlo", and two chip clicks) |
 | Why the unasked ones are refused now (besides "not asked") | | phrase 34, placeholder 19, offensive 15, brand/course 7, meaningless 4, instruction 2 |
 
-## 5. Tests
+## 5. Real names that were refused (31 Dec 2026)
+Registering with the university (docs/126) needs the student's real name, so the check no longer refuses these:
+
+* Given names that are also everyday words: "Meera", "Sakthi", "Valli", "Adi", "Karna".
+* Name parts that are words of their own beside another name: "Shaik Nagur Vali", "Challa Ramesh", "Sanjay Dash",
+  "Kavali Ramesh" (last, "kavali" still means "want").
+* Several initials in one word ("PVSS Raju") and short names without vowels or with a doubled letter ("Krthk").
+* `names.full_name` takes a whole name longer than the chat's limit, for the registration form only.
+
+Newly refused: words that answer or avoid the question ("skip", "later", "cancel") and subjects ("physics", "syllabus").
+
+## 6. Tests
 `backend/tests/test_names_and_contact_gate_dec2026.py` (synthetic names and numbers only): accepted and refused
 names with reasons, uncertain names, configured reserved names, extraction, storage and read-back, the prompt and
 greetings, the tool, the profile API, the lead schema, the gate journeys (no name taken unasked, a name taken after

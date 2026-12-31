@@ -146,13 +146,14 @@ def _incoming_metadata(data: LeadCreate) -> dict:
 
 
 # ---- Request types (Dec 2026) -------------------------------------------------------------------------------------
-# Every mobile number a student shares is a lead. A number shared for the fee step, "save my number" or the contact
-# form is a contact lead; a callback or campus visit is an action the admissions team must act on. One student gets
+# Every mobile number a student shares is a lead. A number shared for the fee step, "save my number", the contact form
+# or a registration (docs/126) is a contact lead; a callback or campus visit is an action the admissions team must act on. One student gets
 # one open lead: a contact share joins the open lead for that number, and a callback / visit upgrades an open contact
 # lead instead of adding a second row. The type never goes down (a later fee step does not hide a callback).
-CONTACT_TYPES = ("mobile_shared", "fee_enquiry", "conversational_lead")
+CONTACT_TYPES = ("mobile_shared", "fee_enquiry", "conversational_lead", "registration")
 ACTION_TYPES = ("callback", "campus_visit")
-_TYPE_RANK = {"mobile_shared": 1, "fee_enquiry": 2, "conversational_lead": 3, "callback": 4, "campus_visit": 4}
+_TYPE_RANK = {"mobile_shared": 1, "fee_enquiry": 2, "conversational_lead": 3, "registration": 4, "callback": 5,
+              "campus_visit": 5}
 
 
 def _stronger_type(current: str | None, new: str | None) -> str | None:
@@ -278,7 +279,9 @@ def _merge_repeat(same: ProspectiveLead, data: LeadCreate, clean_prog: str | Non
         meta["update_questions"] = list(dict.fromkeys(q[:500] for q in items if isinstance(q, str) and q.strip()))
     noted: dict = {}
     clean_prog = _named_program(data, clean_prog)
-    new_name = (data.name or "").strip()
+    new_name, new_email = (data.name or "").strip(), (data.email or "").strip()
+    if new_email and (same_chat or not same.email):
+        same.email = new_email
     if same_chat:
         meta.update(incoming)
         same.program_interest = clean_prog or same.program_interest
@@ -480,7 +483,9 @@ def lead_query(
             stmt = stmt.where(text("NOT EXISTS (SELECT FROM crm_work WHERE lead_id=prospective_leads.id AND owner IS NOT NULL)"))
         else:
             stmt = stmt.where(text("id IN (SELECT lead_id FROM crm_work WHERE owner=:owner)").bindparams(owner=owner))
-    if request_type:
+    if request_type == "registration":      # also when the student asked for a call as well, which is the stronger type
+        stmt = stmt.where(ProspectiveLead.metadata_.contains({"request_types": ["registration"]}))
+    elif request_type:
         stmt = stmt.where(ProspectiveLead.metadata_["request_type"].astext == request_type)
     if until:
         stmt = stmt.where(ProspectiveLead.created_at < until)

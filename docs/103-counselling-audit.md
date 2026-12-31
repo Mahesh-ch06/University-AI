@@ -60,7 +60,7 @@ These locations refer to the implementation on the review branch.
 | Agent files `prompt.py`, `response_builder.py`, `understanding.py`, `suggestion_policy.py` and `backend/prompts/understanding.md` | Align advice, safety, factual uncertainty and next steps. Suppress pushes after refusal. |
 | Agent files `details_forms.py`, `tools.py`, `router.py` and `backend/app/api/v1/chat.py` | Centralize access, guard links and restrict legacy fee routes. |
 | `frontend/src/components/ScholarshipCalculatorModal.tsx`, `frontend/src/services/api.ts`, `frontend/src/utils/feeCalculator.ts` | Fetch session-specific access, show public tuition where permitted, handle unlock and display the eligibility explanation. |
-| `frontend/vite.config.ts`, `frontend/src/components/application/ApplicationPreview.tsx` | Supply programme labels only to the preview. Remove static scholarship tables from production bundles. |
+| `frontend/vite.config.ts`, `frontend/src/components/application/ApplicationPreview.tsx` (removed on 31 Dec 2026, docs/126) | Supply programme labels only to the preview. Remove static scholarship tables from production bundles. |
 | `backend/tests/test_counselling_policy.py`, `frontend/e2e/calculator.spec.ts`, `evals/counselling_probe.py` | Add policy and browser tests and a repeatable synthetic conversation replay. |
 | `backend/tests/test_agent_loop.py`, `test_fee_single_source.py`, `test_admission_hint_conversion.py`, `test_response_length_and_scannability.py`, `test_security_ai.py` | Update the expected default and prompt version. Run numerical parity checks on an unlocked fixture, then independently test anonymous and authorized sessions. No numerical assertions removed. |
 | `docs/12-api-specification.md`, `docs/103-counselling-audit.md` | Record API changes, evidence, limitations and release instructions. |
@@ -273,7 +273,7 @@ npm ci
 npm run build
 npm test
 npm run lint
-npx playwright test calculator.spec.ts application-preview.spec.ts contact-timing.spec.ts fee-stages.spec.ts
+npx playwright test calculator.spec.ts registration.spec.ts contact-timing.spec.ts fee-stages.spec.ts
 ```
 
 For the baseline, check out the reference in a separate worktree and invoke the **same** probe by absolute path from that worktree's backend with `PYTHONPATH=.`. The probe uses the optional development package `tokenizers`, a local tokenizer file and synthetic turns. Its first 28 records form the routing sample. Compare the remaining 14 separately. For the live gate, use approved staging credentials and run `python evals/run_eval.py --subset pr --judge` from the repository root. The existing runner does not set the public contact flag. Repeat the 28 cases against staging through the widget, with and without mobile details, and inspect tool confirmations and actual SSE output.

@@ -70,6 +70,7 @@ eq(later.utm_source, "instagram", "first campaign kept");
 // 5. Admin > Leads: Source pill
 eq(requestLabel({ source: "chat_inquiry", metadata: { request_type: "callback" } }), "Callback request", "callback");
 eq(requestLabel({ source: "chat_inquiry", metadata: { request_type: "campus_visit" } }), "Campus visit", "visit");
+eq(requestLabel({ source: "chat_inquiry", metadata: { request_type: "registration" } }), "Registration", "registration");
 eq(requestLabel({ source: "chat_inquiry", metadata: { request_type: "fee_enquiry" } }), "Fee details", "fee step");
 eq(requestLabel({ source: "chat_inquiry", metadata: { request_type: "fee_enquiry", contact_form: "fee_calculator" } }),
   "Fee calculator", "fee calculator number");

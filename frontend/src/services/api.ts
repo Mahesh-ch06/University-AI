@@ -1336,6 +1336,8 @@ export interface ChatSettings {
   /** Ring every time (24x7); off: only during office hours. */
   connect_any_time: boolean;
   ai_answers: boolean;
+  /** Students can register with SR University in the chat (docs/126). */
+  registration_enabled: boolean;
   suggestion_chips: "next_steps" | "questions_only" | "always";
   fee_questions: "evaluate_first" | "fee_card";
   welcome_tiles: WelcomeTile[];

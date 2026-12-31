@@ -510,6 +510,7 @@ export function LeadsTab({
                   <option value="">All requests</option>
                   <option value="callback">Callback</option>
                   <option value="campus_visit">Campus visit</option>
+                  <option value="registration">Registration</option>
                   <option value="fee_enquiry">Fees</option>
                   <option value="mobile_shared">Number saved</option>
                 </select>

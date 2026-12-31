@@ -66,8 +66,11 @@ async def history(db, lead_id):
     row = (
         (
             await db.execute(
-                text("""SELECT w.*, l.created_at captured, l.status, l.conversation_id
-          FROM prospective_leads l LEFT JOIN crm_work w ON w.lead_id=l.id WHERE l.id=:id"""),
+                text("""SELECT w.*, l.created_at captured, l.status, l.conversation_id, r.status registration,
+            r.system_id, r.course, r.reason registration_reason
+          FROM prospective_leads l LEFT JOIN crm_work w ON w.lead_id=l.id
+          LEFT JOIN university_registrations r ON r.lead_id=l.id WHERE l.id=:id
+          ORDER BY r.updated_at DESC LIMIT 1"""),
                 {"id": lead_id},
             )
         )

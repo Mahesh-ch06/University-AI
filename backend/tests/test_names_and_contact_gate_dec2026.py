@@ -28,6 +28,9 @@ PHONE = "9000012345"
     "Ravi", "Ravi Kumar Reddy", "K. Ravi", "K S R", "Sai-Teja", "D'Souza", "O'Brien", "Jean-Luc", "Om", "Li",
     "రవి", "रवि", "A. P. J. Abdul Kalam", "Nguyen Van An", "Mohammed Imran Shaik", "Siri", "Dean Thomas",
     "Claude Fernandes", "Will Smith", "Happy Singh", "Ela", "Han", "Anu", "Lakshmi Devi",
+    # names that are everyday words too: refused until 31 Dec 2026, although Buddy waits for a name
+    "Meera", "Sakthi Priya", "Valli", "Veeru", "Aadi", "Karna", "Shaik Nagur Vali", "Challa Ramesh", "Kavali Ramesh",
+    "Sanjay Dash", "Ravi More", "Ramesh Bhai Patel", "Pornima Patil",
 ])
 def test_real_names_are_accepted(name):
     assert names.check(name).status == "ok", names.check(name)
@@ -47,6 +50,9 @@ def test_real_names_are_accepted(name):
     ("lanja", "offensive"), ("Puka", "offensive"), ("madarchod", "offensive"), ("Btch", "offensive"),
     ("Nee Peru Enti", "phrase"), ("Kaisey Ho", "phrase"), ("Etla Unnav", "phrase"), ("What", "phrase"),
     ("Youtube", "not_a_person"), ("AIML", "not_a_person"),
+    ("Kavali", "phrase"), ("hostel kavali", "phrase"), ("seat kavali", "phrase"), ("bus kavali", "phrase"),
+    ("naku kavali", "phrase"), ("more", "phrase"), ("tell more", "phrase"), ("bhai", "phrase"), ("haan bhai", "phrase"),
+    ("kya hota", "phrase"), ("kar rahi hai", "phrase"), ("porn", "offensive"), ("hjkl qwrt", "meaningless"),
 ])
 def test_invalid_names_are_refused_with_the_reason(name, reason):
     result = names.check(name)
@@ -57,6 +63,12 @@ def test_an_acronym_is_uncertain_kept_from_a_form_never_used_to_greet():
     assert names.check("RCB").status == "uncertain"
     assert names.storable("RCB") == "RCB" and names.usable("RCB") is None
     assert names.valid("  ravi   KUMAR ") == "Ravi Kumar"          # cleaned the same way everywhere
+
+
+def test_initials_written_together_are_kept_with_a_name():
+    for name in ("PVSS Raju", "Kvsn Murthy"):
+        assert names.storable(name) == name and names.usable(name) is None
+    assert names.storable("PVSS") is None or names.check("PVSS").status == "uncertain"
 
 
 def test_extra_reserved_names_come_from_configuration(monkeypatch):

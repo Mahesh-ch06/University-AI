@@ -1,6 +1,9 @@
 # Online application preview (frontend only, Dec 2026)
 
-**Status:** sample for testing. The owner asked for this on 14 Dec 2026: build the frontend of the "register through
+**Replaced on 31 Dec 2026** by the real registration ([126](126-university-crm-leads.md)). This sample and its files are
+gone. The text below is kept as the record of the owner's brief: the 50% offer and paying in the chat are not built.
+
+**Status then:** sample for testing. The owner asked for this on 14 Dec 2026: build the frontend of the "register through
 SRU Buddy" journey now, with no backend, and wire it to the university CRM later, once the CRM team supplies the API.
 
 ## What a student sees
