@@ -23,6 +23,19 @@ _DIGIT_BLOCKS = (0x0966, 0x09E6, 0x0A66, 0x0AE6, 0x0B66, 0x0BE6, 0x0C66, 0x0CE6,
 _DIGIT_MAP = {base + i: str(i) for base in _DIGIT_BLOCKS for i in range(10)}
 
 
+# Letters no Indian language of the chat uses (1 Jan 2027: "シート availability" for "seat availability" in Roman Telugu).
+# detect.script_counts() knows only the chat's own scripts, so these passed as no letters at all.
+_OTHER_LETTERS = (("Cyrillic", 0x0400, 0x052F), ("Hebrew", 0x0590, 0x05FF), ("Sinhala", 0x0D80, 0x0DFF), ("Thai", 0x0E00, 0x0E7F),
+                  ("Lao", 0x0E80, 0x0EFF), ("Tibetan", 0x0F00, 0x0FFF), ("Burmese", 0x1000, 0x109F), ("Georgian", 0x10A0, 0x10FF),
+                  ("Korean", 0x1100, 0x11FF), ("Khmer", 0x1780, 0x17FF), ("Japanese", 0x3040, 0x30FF), ("Korean", 0x3130, 0x318F),
+                  ("Chinese or Japanese", 0x3400, 0x9FFF), ("Korean", 0xAC00, 0xD7AF), ("Chinese or Japanese", 0xF900, 0xFAFF),
+                  ("Japanese", 0xFF66, 0xFF9F))
+
+
+def _other_letters(text: str) -> set[str]:
+    return {name for ch in text if ch > "\u03ff" and ch.isalpha() for name, lo, hi in _OTHER_LETTERS if lo <= ord(ch) <= hi}
+
+
 def western_digits(text: str) -> str:
     return (text or "").translate(_DIGIT_MAP)
 
@@ -50,7 +63,8 @@ def foreign_scripts(text: str, script: str | None) -> set[str]:
     if not script:
         return set()
     allowed = {ROMAN} if script == ROMAN else {ROMAN, script}
-    return {code for code in script_counts(_strip_quoted(text)) if code not in allowed}
+    body = _strip_quoted(text)
+    return {code for code in script_counts(body) if code not in allowed} | _other_letters(body)
 
 
 _WORD_SPLIT = re.compile(r"[\s\-\u2010-\u2015'\u2019/.,!?;:()\[\]{}\"*]+")

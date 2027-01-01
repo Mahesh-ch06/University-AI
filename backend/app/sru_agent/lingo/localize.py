@@ -152,12 +152,11 @@ def why_invalid(original: str, out: str | None, script: str | None = None) -> st
 
 def _stray_words(out: str, original: str, script: str | None) -> list[str]:
     """The words of `out` written in a script the reply may not use (and not in the original), at most five."""
-    allowed = {ROMAN} if script == ROMAN else {ROMAN, script}
     keep = set(original.split())
     words = []
     for word in out.split():
         word = word.strip(".,!?;:()[]{}\"'*")
-        if word and word not in keep and word not in words and any(c not in allowed for c in script_counts(word)):
+        if word and word not in keep and word not in words and foreign_scripts(word, script):
             words.append(word)
     return words[:5]
 
