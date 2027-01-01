@@ -44,6 +44,7 @@ number appears and then disappears. The end of such a sentence can come a moment
   the sources.
 - Counts under 20 and counts beside other nouns are not checked.
 - Numbers written as words ("forty-fifth") are not checked.
+- A figure worked out from two others (160 + 16 credits, double an offer) is accepted only as described in docs/132.
 
 ## Tests
 
