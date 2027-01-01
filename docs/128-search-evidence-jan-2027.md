@@ -92,3 +92,10 @@ reverting the commit. There is no migration and no new dependency.
 `backend/tests/test_search_evidence_stage2.py` covers the audit tests T03 to T08, T18 (search) and T25, the table excerpts, the
 copies, the left-out answers, the settings and the fee questions. `test_search_fanout_is_bounded` now allows one search for the
 whole question and one for each of six parts; it allowed four, which was finding SB-08.
+
+## Also fixed here: a piece of a source mark was visible for a moment (1 January 2027)
+
+Since docs/127, a live answer waits for the end of a sentence that has a figure. The digits inside an internal source mark
+("[Pa3f1]") counted as a figure too. When the mark stood behind the full stop, the student saw "[Pa" until the final text replaced
+it. In a check with a stand-in for Gemini this happened in 10 of 12 answers, and in none after the change. The final text was
+always right. `citations.without_marks` now blanks the marks before `Checker.live_cut` looks for figures.
