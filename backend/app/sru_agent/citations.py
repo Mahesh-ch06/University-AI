@@ -352,6 +352,61 @@ def worked_out(sentence: str, texts: list[str], said: str = "") -> set[str]:
     return out
 
 
+_MORNING = r"morning|subah|savere|udayam|udayaanne|poddunna?e?"
+_LATER = r"afternoon|evening|night|noon|dopahar|shaam|sham|raat|madhyahnam|sayantram|saayantram|ratri|raatri"
+_SPOKEN_TIME = re.compile(rf"(?:\b(?P<before>{_MORNING}|{_LATER})\s+(?:ko\s+|at\s+)?|\b(?P<at>at|by|till|until|before|after|around)\s+)?"
+                          rf"(?<![\d.,:])(?P<h>1[0-2]|[1-9])(?::(?P<m>[0-5]\d))?(?![\d:.,]*\d|\s*(?:[ap]\.?m\b|%|lpa|lakh))"
+                          rf"(?P<clock>\s*(?:o['’]?\s?clock|baje|bajay|gantal\w*))?(?:\s+(?:in the|at|ko)?\s*(?P<after>{_MORNING}|{_LATER})\b)?", re.I)
+
+
+def spoken_times(said: str) -> set[str]:
+    """"10 in the morning", "raat 9 baje": the time the student means, written the way `_numbers` writes one.
+    "at 9" alone can be either half of the day."""
+    out: set[str] = set()
+    for m in _SPOKEN_TIME.finditer(said or ""):
+        part = (m["before"] or m["after"] or "").lower()
+        if not (part or m["at"] or m["clock"]):
+            continue
+        h, early = int(m["h"]) % 12, bool(re.fullmatch(_MORNING, part))
+        if re.fullmatch(r"night|raat|r(?:a|aa)tri", part) and h < 5:
+            early = True                                                     # "1 at night"
+        halves = (0, 12) if not part else (0,) if early else (12,)
+        out |= {f"t{h + half:02d}:{m['m'] or '00'}" for half in halves}
+    return out
+
+
+_CLOCK = r"\d{1,2}(?::\d{2})?\s*(?:[ap]\.?m\.?)?"
+_HOURS = re.compile(rf"({_CLOCK})\s*(?:-|–|—|to|till|until)\s*(\d{{1,2}}(?::\d{{2}})?\s*([ap])\.?m\b)", re.I)
+_OFF = re.compile(r"\b(?:not|no|never|cannot|closed|over|ended|unavailable|miss(?:ed)?)\b|n['’]t\b", re.I)
+_ON = re.compile(r"\b(?:available|open|served|supplied|running|runs|works?|get|have|there (?:is|are|will be))\b", re.I)
+_UNCLEAR = re.compile(r"\b(?:only|after|before|until|till|unless|except|but|outside|late|permission)\b", re.I)
+
+
+def _minutes(clock: str, half: str = "") -> int | None:
+    t = next((n for n in _numbers(clock if re.search(r"[ap]\.?m", clock, re.I) else f"{clock.strip()} {half}m") if n[0] == "t"), "")
+    return int(t[1:3]) * 60 + int(t[4:]) if t else None
+
+
+def at_that_time(claim: str, sentence: str, asked: set[str]) -> bool | None:
+    """"Hot water is not available at 10:00 AM" follows from "Hot water 7:00 AM – 9:00 AM", "it is available" does not.
+
+    True or False when the sentence gives the hours of the same thing, None when it does not say."""
+    said = re.sub(r"^\W*(?:no|yes)\s*[,.:;–-]", "", claim, flags=re.I)
+    if len(asked) != 1 or _UNCLEAR.search(said) or not (_ON.search(said) or _OFF.search(said)):
+        return None
+    days, open_days = _days(claim), _days(sentence) | _running_days(sentence)
+    if days and open_days and not days & open_days:
+        return None                                                          # the hours of another day
+    t, on, found = _minutes(min(asked)[1:]), not len(_OFF.findall(said)) % 2, set()
+    about = _words(said) - {"open", "available", "close", "closed", "time", "timing", "hour", "service", "served"}
+    for part in re.split(r"[·|;•\n]|,\s", sentence):
+        hours = [(_minutes(m[1], m[3]), _minutes(m[2])) for m in _HOURS.finditer(part)]
+        hours = [(a, b) for a, b in hours if a is not None and b is not None and a < b]
+        if hours and about & _words(part) and not any(t in pair for pair in hours):
+            found.add(any(a < t < b for a, b in hours) is on)
+    return None if not found else True in found
+
+
 _TABLE_RULE = re.compile(r"^\|?[\s:|-]*-{3,}[\s:|-]*$")      # a markdown table's "|---|---:|" row: no content
 
 
@@ -386,6 +441,11 @@ def supports(claim: str, passage: str, given: set[str] | None = None, whole: boo
     rank = {"": 0, "not about the same thing": 1, "different day": 2, "amount/date/time not in the source": 3,
             "the source says the opposite": 4}
     sentences = [passage] if whole else _passage_sentences(passage)
+    if asked := {n for n in _numbers(claim) & set(given or ()) if n[0] == "t"}:
+        hours = {at_that_time(claim, sent, asked) for sent in sentences} - {None}
+        if hours == {False}:
+            return False, "the source says the opposite"
+        need = 1 if hours == {True} else need
     # neighbouring lines read together: the figures must all be in them; the topic may come from the passage's
     # heading (a table's rows rarely repeat it)
     windows = ([" ".join(sentences[i:i + _WINDOW]) for i in range(len(sentences) - 1)]
@@ -427,7 +487,7 @@ def select(answer_with_markers: str, candidates: list[dict], limit: int = 4, sai
     source). Returns {"answer": clean text, "sources": [...], "supported": n, "rejected": [(claim, id, reason)],
     "marked": bool}.
     """
-    given = _numbers(said)
+    given = _numbers(said) | spoken_times(said)
     by_id: dict[str, list[dict]] = {}
     for c in candidates:
         for key in [c.get("passage_id"), *(c.get("aliases") or [])]:

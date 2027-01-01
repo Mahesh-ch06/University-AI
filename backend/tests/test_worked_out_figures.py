@@ -106,3 +106,53 @@ def test_saturday_is_a_weekend_and_monday_a_weekday(sentence, right):
 ])
 def test_days_named_as_a_group(sentence, passage, right):
     assert citations.supports(sentence, passage)[0] is right
+
+
+HOT_WATER = "Utilities: Hot water supply twice daily (7:00 AM – 9:00 AM & 7:00 PM – 9:00 PM), RO-purified water dispensers on every floor."
+MESS = "Mess timings: Breakfast 7:30–8:30 AM · Lunch 12:00–2:00 PM · Snacks 5:00–6:00 PM · Dinner 7:30–8:30 PM."
+LIBRARY = "The library is open on weekdays from 8:00 AM to 8:00 PM.\nThe library is open on Saturday and Sunday from 10:00 AM to 4:00 PM."
+TEN = "Is there hot water in the hostel at 10 in the morning?"
+
+
+@pytest.mark.parametrize("said, times", [
+    (TEN, {"t10:00"}), ("raat 9 baje dinner milega kya", {"t21:00"}), ("udayam 6 gantalaki hot water vastunda", {"t06:00"}),
+    ("Can I come back at 9?", {"t09:00", "t21:00"}), ("canteen at 1 at night", {"t01:00"}),
+    ("I have an offer of 5 LPA and 2 backlogs", set()), ("Is a CGPA of 8.2 enough?", set()), ("at 9 PM", set()),
+])
+def test_the_time_a_student_means(said, times):
+    assert citations.spoken_times(said) == times
+
+
+@pytest.mark.parametrize("question, sentence, passage, right", [
+    (TEN, "No, hot water is not available at 10:00 AM.", HOT_WATER, True),
+    (TEN, "No, there is no hot water at 10 AM.", HOT_WATER, True),
+    (TEN, "Yes, hot water is available at 10:00 AM.", HOT_WATER, False),
+    ("hot water at 8 in the evening?", "Yes, hot water is available at 8:00 PM.", HOT_WATER, True),
+    ("hot water at 8 in the evening?", "No, hot water is not available at 8:00 PM.", HOT_WATER, False),
+    ("breakfast at 9 in the morning?", "No, breakfast is not served at 9:00 AM.", MESS, True),
+    ("breakfast at 9 in the morning?", "Yes, breakfast is served at 9:00 AM.", MESS, False),
+    ("lunch at 8 in the morning?", "No, lunch is not served at 8:00 AM.", MESS, True),
+    ("Is the library open at 9 PM?", "Yes, the library is open at 9 PM.", LIBRARY, False),
+    ("Is the library open at 5 PM on a Sunday?", "No, the library is closed at 5 PM on Sunday.", LIBRARY, True),
+    ("Is the library open at 5 PM on a Sunday?", "Yes, the library is open at 5 PM on Sunday.", LIBRARY, False),
+    ("Is the library open at 5 PM on a Tuesday?", "Yes, the library is open at 5 PM on Tuesday.", LIBRARY, True),
+])
+def test_the_time_asked_about_is_compared_with_the_hours(question, sentence, passage, right):
+    cite = citations.select(f"{sentence} [Pa001]", [{"passage_id": "Pa001", "text": passage}], said=question)
+    assert (not cite["contradicted"]) is right
+
+
+async def test_no_hot_water_at_ten_reaches_the_student(monkeypatch):
+    async def nothing(*_, **__):
+        return None
+    monkeypatch.setattr(understanding, "understand", nothing)
+    app_settings.set_for_tests(ai_answers=False)
+
+    async def ask(text):
+        client = Recorder([_text(text)] * 4)
+        done = [e async for e in agent.run_agent(TEN, f"ten-{uuid.uuid4().hex}", client=client, source="typed")][-1]
+        return done["answer"], str(client.prompts[0])
+    _, prompt = await ask("Here is an answer.")
+    named = next(i for i, body in re.findall(r"id: (P\w+)\](.*?)(?=\[[^\[\]]*id: P|\Z)", prompt, re.S) if "Hot water supply" in body)
+    answer, _ = await ask(f"No, hot water is not available at 10:00 AM. [{named}] It is supplied from 7:00 AM to 9:00 AM and 7:00 PM to 9:00 PM. [{named}]")
+    assert "not available at 10:00 AM" in answer and "9:00 PM" in answer and "hasn’t confirmed" not in answer
