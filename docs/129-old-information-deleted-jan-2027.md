@@ -17,14 +17,14 @@ there is (NIRF 2025, the faculty pages of November 2026, the Library Profile 202
 | Average package 6 LPA and 6.5 LPA | 8 to 8.5 LPA (19 December 2026) |
 | ECE highest package 13.5 and 14.5 LPA in the school snapshots | 14.53 LPA (Flipkart, Batch 2027) |
 | SRiX funding of 76 crore and 13.57 crore (October 2026) | 105 crore raised and 16 crore disbursed by startups (placement brochure 2026-27) |
-| Club list of 2023-24 (37 clubs) and "20+ clubs" | 39 clubs on the official clubs page (November 2026) |
+| Club list of 2023-24 (37 clubs), "37+ clubs" and "20+ clubs" | 39 clubs on the official clubs page (November 2026) |
 | Programme list from before the 2027-28 fee card | The programmes on the fee card |
 
 The SRiX figure and the number of clubs were also changed in `verified_facts.json` (version 2027-28.13), the campus card and the
 fixed texts in `agent.py`, `policy_engine.py`, `responses.py` and `approved_policies.json`.
 
-`prompts/system.md` (v2.6) and `prompts/rag.md` had the same old figures (20+ clubs, ARIIA 2020, 76 crore, "since 2021") and gave
-November 2026 as today's date. They are corrected. The chat agent's own prompt (`app/sru_agent/prompt.py`) had none of them.
+`prompts/system.md` (v2.6) and `prompts/rag.md` had the same old figures (20+ clubs, ARIIA 2020, 76 crore, "since 2021"), 2,900+ patents
+instead of the approved 2,700+, and November 2026 as today's date. They are corrected. The chat agent's own prompt (`app/sru_agent/prompt.py`) had none of them.
 
 ## Stored FAQ
 

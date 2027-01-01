@@ -13,7 +13,7 @@ from app.sru_agent import fact_service, knowledge
 # the older SRiX figure, and the programme list from before the 2027-28 fee card.
 OLD_LINES = ("ARIIA", "98th", "Rank **98**", "GreenMetric World University Rankings 2025", "UI GreenMetric 2025",
              "every year since 2021", "₹76+", "₹13.57", "6 LPA** across graduating", "average package of **6.5 LPA**",
-             "Average package: 6.5 LPA", "Active Directory 2023", "20+ active Student Clubs", "superseded for 2027-28",
+             "Average package: 6.5 LPA", "Active Directory 2023", "20+ active Student Clubs", "37+ clubs", "superseded for 2027-28",
              "THE World University Rankings 2026**")
 
 
@@ -35,7 +35,7 @@ def test_no_old_line_is_left_in_the_knowledge(old):
 def test_no_prompt_tells_the_model_an_old_figure():
     for path in settings.PROMPTS_DIR.glob("*.md"):
         text = path.read_text(encoding="utf-8")
-        for old in ("ARIIA 2020", "₹76+", "20+ clubs", "every year since 2021", "real date (November 2026)"):
+        for old in ("ARIIA 2020", "₹76+", "20+ clubs", "2,900+ Patents", "every year since 2021", "real date (November 2026)"):
             assert old not in text, (path.name, old)
 
 

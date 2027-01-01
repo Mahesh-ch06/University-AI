@@ -49,7 +49,7 @@
     * **Navadhara** (Talent, Arts & Cultural Fest, Nov 6).
     * **Swagatham** (Grand Fresher’s Welcome Festival, Oct 16).
     * Auto Expo, Campus Joy, and Traditional Celebrations.
-  - **Student Clubs**: Active ecosystem of 37+ clubs including **Google Developers Club**, **Startup & Innovation Club**, **Ashwavega Club**, **Coding Club**, and departmental technical societies.
+  - **Student Clubs**: Active ecosystem of 39 student clubs including **Google Developers Club**, **Startup & Innovation Club**, **Ashwavega Club**, **Coding Club**, and departmental technical societies.
   - **Sports & Fitness**: The facilities include a wide range of indoor and outdoor sports such as Cricket, Football, Basketball, Volleyball, Tennis, Badminton, Kho-Kho, Kabaddi, Throwball, Table Tennis, Chess and Carrom. The sports area, with all of these, is beside **Block 3**. **Olympic-Standard Gym & Fitness Centers** equipped with latest training gear, beside **Block 1** (SRU update, 23 Dec 2026).
   - **Student Support & Wellness**: 24/7 Medical & Emergency Support with on-campus Health Centre, stationed ambulance, and tie-up with **Aaditya Hospital**; professional **Mental Health & Counseling Services** for stress management and personal development; peer support networks and student helplines.
   - **Dedicated International Student Support**: Specialized visa and immigration guidance, cultural integration, affordable accommodation, and dedicated international scholarships.
