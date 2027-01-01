@@ -891,7 +891,7 @@ def _club_reply(text: str, previous: str, last_answer: str) -> Reply | None:
                             r"tell me more(?: about (?:it|them))?|what about its activities)[?!. ]*", text)
     if joining or activity:
         context = last_answer or previous
-        names = [club for club in campus_life.CLUBS if f"**{club[1]}**" in context]
+        names = [club for club in campus_life.CLUBS + campus_life.DEPARTMENT_CLUBS if f"**{club[1]}**" in context]
         if not names and re.search(r"\bclubs?\b", context, re.I):
             names = campus_life.find_clubs(context)
         from .counsellor_updates import needs_update
@@ -921,6 +921,10 @@ def _club_reply(text: str, previous: str, last_answer: str) -> Reply | None:
     topic = match[1].strip()
     club = campus_life.find_club(topic + " club")
     if club and topic in {club[1].lower().removesuffix(" club"), *club[2].lower().split(", ")}:
+        if club[0] == "department":
+            if len(campus_life.find_clubs(topic + " club")) > 1:
+                return None                                   # "mechanical club": the full answer names each of them
+            return Reply(f"Yes, {campus_life.department_club_line(club)}", _CLUB_SOURCE, chips=(_CLUB_JOIN,))
         return Reply(f"Yes, SRU has a **{club[1]}**. {club[3]}", _CLUB_SOURCE, chips=(_CLUB_JOIN,))
     if topic in {"architecture", "architectural"}:
         return Reply("SR University hasn’t confirmed whether an **Architecture Club** "

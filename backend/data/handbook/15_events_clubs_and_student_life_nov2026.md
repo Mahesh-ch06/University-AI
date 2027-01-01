@@ -29,6 +29,9 @@ YouTube channel. Approved by the SR University admissions team on 24 November 20
 * **Sports & wellbeing:** Sports, Yoga, Martial Arts, Adventure, Gardening.
 * **Business & leadership:** Startup & Innovation, Finance, Marketing, HR, Business Analytics, Logistics & Supply
   Chain, International Student Affairs Networking.
+* **Department clubs, besides these 39 (confirmed by SR University on 1 January 2027):** SAE Collegiate Club and Robotics
+  Club (Mechanical Engineering), ElectrAIfy Club (Electrical & Electronics Engineering), Byte Optimizers Club (IoT;
+  Electronics & Communication Engineering) and AGRIGYAN (School of Agriculture).
 
 ## Sports and fitness
 * The facilities include a wide range of indoor and outdoor sports such as Cricket, Football, Basketball, Volleyball, Tennis, Badminton, Kho-Kho, Kabaddi, Throwball, Table Tennis, Chess and Carrom. The sports area, with all of these and the running track, is beside Block 3. The gym is beside Block 1 (SRU update, 23 Dec 2026).

@@ -53,7 +53,15 @@ the running app too (figure checks and fixed answers), so hiding the entries was
 ## Not changed
 
 * The six approved "Why choose SRU" answers say "THE World University Rankings 2026" and "8,900+ publications". Newer: the 2027
-  edition (same band) and 9,300+. They are the university's own approved text, so the university decides.
-* Transport in-charge: the FAQ names Mr. Ram Prasad, the handbook Mr. A. Keerthi Reddy. Neither is dated, so it is not known which is newer.
-* Average packages of the single schools (4 to 6 LPA, October 2026) are the newest there are, although the overall average is now higher.
+  edition (same band) and 9,300+. They are the university's own approved text, and the university chose to keep them as they are.
+* Transport in-charge: the FAQ names Mr. Ram Prasad, the handbook Mr. A. Keerthi Reddy. Neither is dated. The university said to leave it.
+* Average packages of the single schools (4 to 6 LPA, October 2026) are the newest there are, although the overall average is now higher. The university has no newer ones.
+
+## Put back on 1 January 2027: five department clubs
+
+The university confirmed that these clubs of the deleted 2023-24 list still run, although they are not on the official clubs page:
+SAE Collegiate Club and Robotics Club (Mechanical Engineering), ElectrAIfy Club (EEE), Byte Optimizers Club (IoT, ECE) and AGRIGYAN
+(School of Agriculture). They are in handbook 15 and in `campus_life.DEPARTMENT_CLUBS`. The total stays 39, the number on the official
+page. Before this, Buddy answered "Is there a robotics club?" with "We can't confirm". Only the department of each club is known, so
+the answers say no more than that. The other clubs of the old list were not named, so they stay deleted.
 * The rows in the live database were not touched. Nothing changes for students until this is merged and deployed.
