@@ -168,7 +168,8 @@ _NOT_OUR_BUS = re.compile(
     r"\b(?:tsrtc|tgsrtc|rtc|city\s+bus(?:es)?|public|railway|train|airport|metro|auto|cab|taxi|bus\s+(?:stand|station|stop)|far|distance|"
     r"refund|cancel\w*|opt\s+out|drop\s+out|complain\w*|contact|in-?charge|phone|e-?mail|number|driver|staff|student\s+help|accident|"
     r"saturdays?|sundays?|weekends?|holidays?|days|engineering|management|logistics|course|job|"
-    r"tuition|exam\w*|library|hostels?|mess|scholarships?|how\s+(?:to|do\s+i|can\s+i)\s+(?:reach|come|get))\b", re.I)
+    r"tuition|exam\w*|library|hostels?|mess|scholarships?|ragging|fines|fined|fine\s+for|late\s+fine|"
+    r"how\s+(?:to|do\s+i|can\s+i)\s+(?:reach|come|get))\b", re.I)
 _BUS_PART_YEAR = re.compile(
     r"\b(?:only|just)\s+(?:for\s+)?(?:one|1|a|first|second|some|few|two|2|half)\b.{0,12}\b(?:sem(?:ester)?s?|months?|year)\b|"
     r"\b(?:one|1|single|half)\s+(?:sem(?:ester)?|month|year)\s+(?:only|alone)\b|\bmid[\s-]?(?:year|sem\w*)\b|"

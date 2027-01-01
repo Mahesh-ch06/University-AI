@@ -972,6 +972,7 @@ def _atm(message: str) -> QuickAnswer | None:
 _RAGGING_VICTIM = re.compile(
     r"\b(?:ragg\w*\s+(?:me|us|my|our)|(?:being|got|get|getting|was|were|am|are)\s+ragged|seniors?\s+(?:are|is|were|was)\s+"
     r"ragg\w*|help\s+me|scared|afraid)\b", re.I)
+_ASKS_THE_FINE = re.compile(r"\b(?:fine[sd]?|jurmana)\b", re.I)
 _RAGGING_REPORT = re.compile(r"\b(?:report\w*|complain\w*|what\s+(?:should|can|do)\s+i\s+do|whom\s+to\s+contact)\b", re.I)
 
 
@@ -979,6 +980,8 @@ def _ragging(message: str) -> QuickAnswer | None:
     mail = _num(r"`([^`]+)`", " ".join(_lines("04_hostels_rules_and_discipline_code.md", "Anti-Ragging Helpline")[:1]))
     if not _lines("04_hostels_rules_and_discipline_code.md", "Ragging is a criminal"):
         return None
+    penalties = " ".join(_lines("04_hostels_rules_and_discipline_code.md", "fines ranging from")[:1])
+    fine = _num(r"fines ranging from \*\*(₹[\d,]+ to ₹[\d,]+)\*\*", penalties)
     victim = bool(_RAGGING_VICTIM.search(message or ""))
     if victim or _RAGGING_REPORT.search(message or ""):
         # docs/79: a student reporting ragging gets support and the people to contact, not a policy statement
@@ -994,14 +997,19 @@ def _ragging(message: str) -> QuickAnswer | None:
         lines.append(f"- **National Anti-Ragging Helpline (UGC, toll-free, 24x7):** {config.ANTI_RAGGING_HELPLINE}")
         lines.append(f"\nIf you are in danger right now, call **{config.EMERGENCY_NUMBER}**.")
         return QuickAnswer("\n".join(lines), [])
+    lead = f"The fine for ragging is **{fine}**. " if fine and _ASKS_THE_FINE.search(message or "") else ""   # fines are public (docs/133)
+    with_fine = f"penalties that include fines of **{fine}**, " if fine and not lead else "penalties up to "
     return QuickAnswer(
-        "SRU has **zero tolerance** for ragging: it's a criminal offence under Supreme Court directives and UGC "
-        "regulations, with penalties up to rustication and police prosecution."
+        lead + "SRU has **zero tolerance** for ragging: it's a criminal offence under Supreme Court directives and UGC "
+        f"regulations, with {with_fine}rustication and police prosecution."
         + (f" The Anti-Ragging Cell handles complaints at {mail}." if mail else ""),
         ["Hostel safety", "Hostel rules"])
 
 
 def _library(message: str) -> QuickAnswer | None:
+    from . import places
+    if said := places.library_hours(message):             # "Is it open at 7 PM on Sunday?": yes or no first (docs/134)
+        return QuickAnswer(said, ["Library e-resources", "Campus tour"])
     # v4.18.1: hours and size from the official University Library Profile 2025-26
     f = "16_university_library_profile_2025_26.md"
     line = lambda needle: " ".join(_lines(f, needle)[:1]).replace("**", "")
