@@ -404,21 +404,31 @@ class Checker:
         """The sentences whose rank, package, count or date is in no source."""
         return [Wrong(s, *reason) for s in sentences if re.search(r"\d", s) and (reason := self._reason(s))]
 
-    def live_cut(self, text: str, start: int, end: int) -> int:
-        """How much of a streamed answer can be shown. A sentence with a figure waits until it is finished, one whose
-        figure is in no source is not shown, so nothing appears and then disappears."""
+    def live_cut(self, text: str, start: int, end: int, disagrees=None) -> int:
+        """How much of a streamed answer can be shown. A sentence with a figure (a rank, a count, a date, a time) waits
+        until it is finished. One whose figure is in no source, or that says something else than the source it names
+        (`disagrees`), is not shown. So nothing appears and then disappears."""
         from . import citations
         # the digits of a source id ("[Pa3f1]") are no figure: stopping at one showed "[Pa" to the student
         figures = citations.without_marks(text)
-        at = max((m.end() for m in _LIVE_END.finditer(text, 0, start)), default=0)
+
+        def past_marks(pos: int) -> int:                            # "... 45th. [Pa3f1] It has": the id is the first sentence's
+            return len(figures) - len(figures[pos:].lstrip())
+
+        at = past_marks(max((m.end() for m in _LIVE_END.finditer(text, 0, start)), default=0))
         while at < end:
             finish = _LIVE_END.search(text, max(at, start))
             stop = finish.end() if finish else len(text)
             figure = _DIGIT.search(figures, max(at, start), min(stop, end))
             if figure and not finish:
                 return figure.start()
-            if figure and self._reason(citations.strip_markers(text[at:stop])):
-                return max(at, start)
+            if figure:
+                stop = past_marks(stop)
+                if disagrees and (stop == len(text) or text[stop] == "[" and "]" not in text[stop:]):
+                    return figure.start()                           # the id of its source can still follow
+                sentence = text[at:stop]
+                if self._reason(citations.strip_markers(sentence)) or disagrees and disagrees(sentence):
+                    return max(at, start)
             at = stop
         return end
 

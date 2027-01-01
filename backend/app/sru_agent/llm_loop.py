@@ -36,14 +36,26 @@ class ModelUnavailable(Exception):
     """Answer without the model while the service is cooling down."""
 
 
+_EVERY_MODEL = ""
+
+
+class _Resting(ModelUnavailable):
+    """This model met a limit while the call was waiting for its turn: another one may be free."""
+
+
 class _GeminiRuntime:
-    """Share one SDK client and a monotonic quota deadline across student sessions."""
+    """Share one SDK client, and the rest each model takes after a rate limit, across student sessions.
+
+    Gemini counts its limits for each model. A rate limit used to rest all of them for 45 seconds, so one student's
+    limit gave every other student the "I'm busy" reply (docs/131)."""
 
     def __init__(self):
         self._client = None
-        self._blocked_until = 0.0
-        self._daily_until = 0.0
-        self._retry_after = 0.0
+        # model -> the time it may be asked again. A success lifts a rest we chose ourselves (_resting), never a
+        # waiting time Gemini gave (_told) or a daily limit.
+        self._resting: dict[str, float] = {}
+        self._told: dict[str, float] = {}
+        self._daily: dict[str, float] = {}
 
     def client(self):
         if self._client is None:
@@ -53,28 +65,52 @@ class _GeminiRuntime:
             )
         return self._client
 
-    def rate_limited(self, daily: bool, minimum: float = 0.0):
-        if minimum:
-            self._retry_after = max(self._retry_after, time.monotonic() + minimum)
-        if daily:
-            self._daily_until = max(self._daily_until, time.monotonic() + config.AGENT_DAILY_LIMIT_COOLDOWN)
-        else:
-            self._blocked_until = max(self._blocked_until, time.monotonic() + config.AGENT_KEY_COOLDOWN_SECONDS)
-
-    def cooldown_remaining(self) -> tuple[float, bool]:
-        """Seconds before another call is allowed, and whether a daily limit applies."""
+    def rate_limited(self, daily: bool, minimum: float = 0.0, model: str = _EVERY_MODEL):
+        """minimum: the waiting time Gemini gave, 0 when it gave none."""
+        if not config.AGENT_PAUSE_PER_MODEL:
+            model = _EVERY_MODEL
         now = time.monotonic()
-        return max(0.0, max(self._blocked_until, self._daily_until, self._retry_after) - now), self._daily_until > now
+        rests = [(self._told, minimum)] if minimum else []
+        if daily:
+            rests.append((self._daily, config.AGENT_DAILY_LIMIT_COOLDOWN))
+        elif not minimum or model == _EVERY_MODEL:
+            rests.append((self._resting, config.AGENT_KEY_COOLDOWN_SECONDS))
+        for book, seconds in rests:
+            book[model] = max(book.get(model, 0.0), now + seconds)
 
-    def cooling_down(self) -> bool:
-        return self.cooldown_remaining()[0] > 0
+    def _until(self, model: str, *books: dict) -> float:
+        return max(book.get(name, 0.0) for book in books for name in (model, _EVERY_MODEL))
 
-    def provider_blocked(self):
-        return max(self._daily_until, self._retry_after) > time.monotonic()
+    def _left(self, model: str) -> tuple[float, bool]:
+        now = time.monotonic()
+        return (max(0.0, self._until(model, self._resting, self._told, self._daily) - now),
+                self._until(model, self._daily) > now)
 
-    def worked(self):
+    def cooldown_remaining(self, models=None, *, longest: bool = False) -> tuple[float, bool]:
+        """Seconds before one of these models may be asked (the chat's two when none are named), and whether a daily limit
+        is the reason. longest: before all of them may."""
+        left = [self._left(m) for m in models or (config.AGENT_MODEL, config.AGENT_LITE_MODEL)]
+        return max(left) if longest else min(left)
+
+    def cooling_down(self, models=None) -> bool:
+        """No model can be asked now."""
+        return self.cooldown_remaining(models)[0] > 0
+
+    def under_pressure(self) -> bool:
+        """One of the chat's models met a limit: calls that aren't the answer itself are left out."""
+        return self.cooldown_remaining(longest=True)[0] > 0
+
+    def provider_blocked(self, model: str = _EVERY_MODEL) -> bool:
+        return self._until(model, self._daily, self._told) > time.monotonic()
+
+    def next_free(self, models: list[str], start: int = 0) -> int | None:
+        """The place of the first model from `start` on that isn't resting, else of an earlier one."""
+        return next((i for i in (*range(start, len(models)), *range(min(start, len(models)))) if not self._left(models[i])[0]), None)
+
+    def worked(self, model: str | None = None):
         # A late success from an in-flight request cannot lift a daily limit.
-        self._blocked_until = 0.0
+        for name in [model, _EVERY_MODEL] if model else list(self._resting):
+            self._resting.pop(name, None)
 
 
 _runtime = _GeminiRuntime()
@@ -103,13 +139,39 @@ async def _model_slot(link, runtime):
         link.setdefault("errors", []).append("queue_timeout")
         raise ModelUnavailable("agent queue time budget exhausted") from exc
     try:
-        if not link["fixed"] and runtime.provider_blocked():
+        if not link["fixed"] and runtime.provider_blocked(link["models"][link["model_idx"]]):
             link["error_kind"] = "rate"
-            raise ModelUnavailable("Gemini provider cooldown")
+            raise _Resting("Gemini provider cooldown")
         _remaining_budget(link)
         yield
     finally:
         gate.release()
+
+
+async def _free_model(link, runtime) -> None:
+    """Move this call to a model that isn't resting. When all of them rest for a moment only, wait for the first one."""
+    if link["fixed"]:
+        return
+    left, _ = runtime.cooldown_remaining(link["models"])
+    if left > 0:
+        # not all at the same instant: every waiting student would meet the limit again
+        left += random.uniform(0, 1)
+        deadline = link.get("deadline")
+        if (not config.AGENT_PAUSE_PER_MODEL or left > config.AGENT_RATE_WAIT_SECONDS
+                or deadline is not None and time.monotonic() + left >= deadline - 2):
+            link["error_kind"] = "rate"
+            raise ModelUnavailable("Gemini is cooling down after a rate limit")
+        log.info("Every model rests after a rate limit: waiting %.1fs", left)
+        await asyncio.sleep(left)
+    free = runtime.next_free(link["models"], link["model_idx"])
+    if free is not None:
+        link["model_idx"] = free
+
+
+def reached_limit(resp) -> bool:
+    """Gemini stopped at the longest reply it may write, so the text can end in the middle of a sentence."""
+    first = (getattr(resp, "candidates", None) or [None])[0]
+    return "MAX_TOKENS" in str(getattr(first, "finish_reason", None) or "")
 
 
 def _extract_usage_metadata(resp) -> dict[str, int]:
@@ -235,15 +297,23 @@ async def _handle_call_error(exc, link: dict, attempt: int, model: str, runtime=
     if "name resolution" in err_str or "clientconnectordnserror" in type(exc).__name__.lower():
         raise exc
     minimum = retry_after(getattr(exc, "response", None), getattr(exc, "details", None))
+    later = list(range(link["model_idx"] + 1, len(link["models"])))
     if kind == "rate":
         daily = daily_limit(exc)
         if not link["fixed"]:
-            runtime.rate_limited(daily, minimum)
+            runtime.rate_limited(daily, minimum, model)
+            other = runtime.next_free(link["models"], link["model_idx"]) if config.AGENT_PAUSE_PER_MODEL else None
+            if other is not None:
+                log.warning("Agent model %s reached its limit, %s answers", model, link["models"][other])
+                link["model_idx"] = other
+                return None
         if daily:
             raise ModelUnavailable("Daily Gemini quota reached") from exc
-    if kind in ("model", "busy") and link["model_idx"] + 1 < len(link["models"]):
+    elif not link.get("fixed") and config.AGENT_PAUSE_PER_MODEL:
+        later = [i for i in later if not runtime.cooling_down([link["models"][i]])]
+    if kind in ("model", "busy") and later:
         log.warning("Agent model %s %s (%s), trying the next model", model, kind, _error_label(exc))
-        link["model_idx"] += 1
+        link["model_idx"] = later[0]
         return minimum or None
     if kind == "config" and link.get("thinking"):
         log.warning("Model %s refused the thinking setting (%s); retrying without it", model, type(exc).__name__)
@@ -400,7 +470,7 @@ class GeminiAgentProvider(LLMProvider):
         cfg = types.GenerateContentConfig(
             system_instruction="\n\n".join(sys_parts) if sys_parts else None,
             temperature=temperature,
-            max_output_tokens=max_tokens or 900,
+            max_output_tokens=max_tokens or config.AGENT_MAX_OUTPUT_TOKENS,
         )
         resp = await self.generate_with_tools(contents, cfg)
         return (getattr(resp, "text", None) or "").strip()
@@ -423,7 +493,7 @@ class GeminiAgentProvider(LLMProvider):
         cfg = types.GenerateContentConfig(
             system_instruction="\n\n".join(sys_parts) if sys_parts else None,
             temperature=temperature,
-            max_output_tokens=max_tokens or 900,
+            max_output_tokens=max_tokens or config.AGENT_MAX_OUTPUT_TOKENS,
         )
         async for kind, val in self.stream_with_tools(contents, cfg):
             if kind == "text":
@@ -491,9 +561,7 @@ async def _generate(contents, cfg, link: dict, runtime=None):
     """One model call that survives a retired model, a rate-limited key and a busy server."""
     runtime = runtime or _runtime
     attempt = 0
-    if not link["fixed"] and runtime.cooling_down():
-        link["error_kind"] = "rate"
-        raise ModelUnavailable("Gemini is cooling down after a rate limit")
+    await _free_model(link, runtime)
     while True:
         client = link["fixed"] or runtime.client()
         model = link["models"][link["model_idx"]]
@@ -513,7 +581,7 @@ async def _generate(contents, cfg, link: dict, runtime=None):
                     timeout=timeout,
                 )
             if not link["fixed"]:
-                runtime.worked()
+                runtime.worked(model)
             _record_round_usage(link, model, resp, t0)
             return resp
         except Exception as exc:
@@ -522,6 +590,9 @@ async def _generate(contents, cfg, link: dict, runtime=None):
                 "latency_ms": round((time.perf_counter() - t0) * 1000, 2),
                 "error": _error_kind(exc),
             })
+            if isinstance(exc, _Resting) and config.AGENT_PAUSE_PER_MODEL:
+                await _free_model(link, runtime)
+                continue
             if _rejected_cache(exc, link, cached_name):
                 continue
             wait = await _handle_call_error(exc, link, attempt, model, runtime=runtime)
@@ -545,9 +616,7 @@ async def _generate_stream(contents, cfg, link: dict, runtime=None):
     """Like _generate, yielding ('text', delta) and ('done', merged_response) with usage_metadata."""
     runtime = runtime or _runtime
     attempt = 0
-    if not link["fixed"] and runtime.cooling_down():
-        link["error_kind"] = "rate"
-        raise ModelUnavailable("Gemini is cooling down after a rate limit")
+    await _free_model(link, runtime)
     while True:
         client = link["fixed"] or runtime.client()
         model = link["models"][link["model_idx"]]
@@ -568,7 +637,7 @@ async def _generate_stream(contents, cfg, link: dict, runtime=None):
                     ),
                     timeout=timeout,
                 )
-                parts, last = [], None
+                parts, last, why = [], None, None
                 iterator = stream.__aiter__()
                 try:
                     while True:
@@ -578,6 +647,7 @@ async def _generate_stream(contents, cfg, link: dict, runtime=None):
                             break
                         last = chunk
                         cand = (chunk.candidates or [None])[0]
+                        why = getattr(cand, "finish_reason", None) or why   # the last piece can hold only the usage
                         for part in ((cand.content.parts if cand and cand.content else None) or []):
                             parts.append(part)
                             if part.text and not getattr(part, "thought", False):
@@ -587,11 +657,11 @@ async def _generate_stream(contents, cfg, link: dict, runtime=None):
                     if hasattr(iterator, "aclose"):
                         await iterator.aclose()
             if not link["fixed"]:
-                runtime.worked()
+                runtime.worked(model)
             merged = types.GenerateContentResponse(
                 candidates=[types.Candidate(
                     content=types.Content(role="model", parts=parts),
-                    finish_reason=getattr((last.candidates or [None])[0], "finish_reason", None) if last else None)],
+                    finish_reason=why)],
                 usage_metadata=getattr(last, "usage_metadata", None) if last else None,
             )
             _record_round_usage(link, model, merged, t0)
@@ -615,11 +685,14 @@ async def _generate_stream(contents, cfg, link: dict, runtime=None):
                 link["error_kind"] = _error_kind(exc)
                 if link["error_kind"] == "rate" and not link["fixed"]:
                     runtime.rate_limited(daily_limit(exc), retry_after(
-                        getattr(exc, "response", None), getattr(exc, "details", None)))
+                        getattr(exc, "response", None), getattr(exc, "details", None)), model)
                 errors = link.setdefault("errors", [])
                 if error_code not in errors:
                     errors.append(error_code)
                 raise
+            if isinstance(exc, _Resting) and config.AGENT_PAUSE_PER_MODEL:
+                await _free_model(link, runtime)
+                continue
             if _rejected_cache(exc, link, cached_name):
                 continue
             wait = await _handle_call_error(exc, link, attempt, model, runtime=runtime)

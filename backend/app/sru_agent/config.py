@@ -31,6 +31,9 @@ except ImportError:
     _lite_model = "gemini-3.5-flash-lite"
     FEE_CONTACT_POLICY = "strict"
 
+def _flag(name: str, default: str) -> bool:
+    return os.getenv(name, default).strip().lower() in ("1", "true", "yes", "on")
+
 GEMINI_API_KEY = _default_key
 
 # Map any legacy or deprecated model name to active production Gemini models
@@ -52,6 +55,11 @@ AGENT_MAX_CONCURRENCY = int(os.getenv("AGENT_MAX_CONCURRENCY", "6"))
 AGENT_RETRY_DELAYS = tuple(float(x) for x in os.getenv("AGENT_RETRY_DELAYS", "0.5,1.5").split(",") if x.strip())
 AGENT_CALL_TIMEOUT = float(os.getenv("AGENT_CALL_TIMEOUT", "10"))
 AGENT_TOTAL_TIMEOUT = float(os.getenv("AGENT_TOTAL_TIMEOUT", "22"))
+# The longest reply Gemini may write, in tokens (docs/131). Reasoning counts too, and Telugu or Hindi letters need more of
+# them than English. 900 until January 2027. An answer that still reaches the limit is finished with one more call.
+AGENT_MAX_OUTPUT_TOKENS = max(300, int(os.getenv("AGENT_MAX_OUTPUT_TOKENS", "1600")))
+# How long a turn waits for the search by meaning. After that the keyword results answer the question (docs/131).
+AGENT_SEARCH_TIMEOUT = max(0.5, float(os.getenv("AGENT_SEARCH_TIMEOUT", "4")))
 # While a turn is still working, /agent/stream sends an SSE comment (": keep-alive") after this many seconds
 # without an event, so the widget can tell a slow answer from a dead connection (Dec 2026). 0 turns it off.
 AGENT_SSE_KEEPALIVE_SECONDS = float(os.getenv("AGENT_SSE_KEEPALIVE_SECONDS", "10"))
@@ -61,7 +69,13 @@ AGENT_THINKING_LEVEL = os.getenv("AGENT_THINKING_LEVEL", "MINIMAL")
 # Send the answer to the browser while Gemini is still writing it (first words ~1-2 s sooner).
 AGENT_STREAM = os.getenv("AGENT_STREAM", "true").strip().lower() in ("1", "true", "yes", "on")
 AGENT_EXPLICIT_CACHE = os.getenv("AGENT_EXPLICIT_CACHE", "true").strip().lower() in ("1", "true", "yes", "on")
+# After a rate limit Gemini rests this long when it doesn't say how long to wait.
 AGENT_KEY_COOLDOWN_SECONDS = float(os.getenv("AGENT_KEY_COOLDOWN_SECONDS", "45"))
+# Gemini counts its limits for each model, so only the model that met one rests and the next model answers (docs/131).
+# "false" brings back the old rule: one rate limit rests Gemini for every student.
+AGENT_PAUSE_PER_MODEL = _flag("AGENT_PAUSE_PER_MODEL", "true")
+# When every model rests, a new question waits for the first one if that takes no longer than this.
+AGENT_RATE_WAIT_SECONDS = float(os.getenv("AGENT_RATE_WAIT_SECONDS", "6"))
 # A key that hit its PER-DAY limit is rested this long before it is tried again:
 AGENT_DAILY_LIMIT_COOLDOWN = float(os.getenv("AGENT_DAILY_LIMIT_COOLDOWN", "3600"))
 # The same first question from different students (for example a suggestion button) is answered
@@ -70,9 +84,6 @@ AGENT_DAILY_LIMIT_COOLDOWN = float(os.getenv("AGENT_DAILY_LIMIT_COOLDOWN", "3600
 AGENT_ANSWER_CACHE_SECONDS = int(os.getenv("AGENT_ANSWER_CACHE_SECONDS", "3600"))
 
 REDIS_URL = os.getenv("REDIS_URL") or _default_redis
-
-def _flag(name: str, default: str) -> bool:
-    return os.getenv(name, default).strip().lower() in ("1", "true", "yes", "on")
 
 # Speed (see memory.py): keep each student's profile / chat context in this server's memory and
 # write Redis and the database in the background. Right for ONE server process; set
