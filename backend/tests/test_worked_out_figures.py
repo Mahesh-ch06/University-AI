@@ -156,3 +156,31 @@ async def test_no_hot_water_at_ten_reaches_the_student(monkeypatch):
     named = next(i for i, body in re.findall(r"id: (P\w+)\](.*?)(?=\[[^\[\]]*id: P|\Z)", prompt, re.S) if "Hot water supply" in body)
     answer, _ = await ask(f"No, hot water is not available at 10:00 AM. [{named}] It is supplied from 7:00 AM to 9:00 AM and 7:00 PM to 9:00 PM. [{named}]")
     assert "not available at 10:00 AM" in answer and "9:00 PM" in answer and "hasn’t confirmed" not in answer
+
+
+# ---- the review of 1 Jan 2027: every hour of the day, asked both ways and answered both ways (docs/132) ----
+_HOURS = [("hot water", "available", "Hot water is supplied in the hostel from 7:00 AM – 9:00 AM and 7:00 PM – 9:00 PM.", [(7, 9), (19, 21)]),
+          ("the library", "open", "The library is open 8:00 AM to 8:00 PM on weekdays.", [(8, 20)]),
+          ("the gym", "open", "The gym is open 5:30 AM – 8:00 AM and 4:30 PM – 8:30 PM.", [(5.5, 8), (16.5, 20.5)]),
+          ("the bus", "available", "The bus runs from 6:30 AM to 7:00 PM.", [(6.5, 19)])]
+
+
+@pytest.mark.parametrize("name,word,own,hours", _HOURS)
+@pytest.mark.parametrize("together", [False, True])
+def test_yes_or_no_about_an_hour_follows_the_hours(name, word, own, hours, together):
+    text = " ".join(h[2] for h in _HOURS) if together else own
+    for h in range(5, 23):
+        if any(h in pair for pair in hours):
+            continue                                          # exactly when it opens or closes
+        part = "in the morning" if h < 12 else "in the afternoon" if h < 17 else "in the evening" if h < 21 else "at night"
+        clock = f"{h % 12 or 12}:00 {'AM' if h < 12 else 'PM'}"
+        for said in (f"Is {name} {word} at {clock}?", f"Is {name} {word} at {h % 12 or 12} {part}?"):
+            for yes, claim in ((True, f"Yes, {name} is {word} at {clock}."), (False, f"No, {name} is not {word} at {clock}.")):
+                found = citations.select(f"{claim} [Pa3f1]", [{"passage_id": "Pa3f1", "text": text, "title": "Hours"}], said=said)
+                assert bool(found["contradicted"]) is (yes != any(a < h < b for a, b in hours)), (said, claim)
+
+
+def test_two_extras_are_not_added_up():
+    text = "A B.Tech degree requires 160 credits. Honours needs 16 additional credits. Each semester has 20 credits."
+    accepted = [n for n in range(1, 400) if str(n) in citations.worked_out(f"You need {n} credits in total.", [text])]
+    assert accepted == [176]

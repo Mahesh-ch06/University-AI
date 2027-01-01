@@ -68,7 +68,18 @@ The point the light model lost: it forbade loud music at 10:30 PM without naming
   students. "How many CSE students do you have?" still is.
 * The golden question about special concessions expected 20; the fee card and the handbook say 15.
 
+## Corrected in the review before the release
+
+The rule about times was tried with every hour from 5 AM to 10 PM for six services, asked in words and in figures, and answered
+with yes and with no (1,552 answers). The first version kept a wrong "the gym is open at 5:00 AM" ("gym" was too short a word to
+be compared) and still removed a right "the library is not open at 5:00 AM". Both are corrected: all 776 wrong answers are
+removed and all 776 right ones stay. The version before this page kept 366 of the wrong ones. Two extras ("16 additional
+credits" and "20 additional credits") are no longer added up to a total.
+
 ## Limits
+
+* "The bus is not running on Monday" passes although the source says "Monday to Saturday": "bus" is too short a word for the
+  comparison of days. That was so before.
 
 * Each question was asked once per setting and run. Small differences between settings are not proof.
 * A yes or no is compared with the hours only when the sentence is plain. With "only", "until", "after" or "late" in it, the check

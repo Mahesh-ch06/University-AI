@@ -98,28 +98,67 @@ def _rupees(figure: str) -> float:
     return max((float(n.replace(",", "")) for n in re.findall(r"\d[\d,]*(?:\.\d+)?", figure)), default=0) * unit
 
 
+# What was done wrong, and which time it is: the words that stand beside a fine.
+_MISDEED = re.compile(r"\b(?:smok\w*|alcohol|drunk\w*|drinking|drugs?|tobacco|gutk\w*|ragging|fight\w*|cook(?:ing|ed)|(?:loud\s+)?music|nois[ey]|"
+                      r"damag\w*|vandal\w*|theft|steal\w*|violations?|offen[cs]es?|misconduct|misbehav\w*|malpractice|absen\w*|litter\w*|spitting|"
+                      r"gambling|trespass\w*|late\s+(?:arrivals?|entry|entries|coming|return\w*)|(?:com\w*|arriv\w*|return\w*|enter\w*)\s+(?:back\s+)?late|"
+                      r"late\s+ga)\b", re.I)
+_NTH = (r"\b(?:first|second|third|fourth|last|next|1st|2nd|3rd|4th|modati|modatisari|rendo|rendosari|moodo|pehli|pahli|dusri|doosri|teesri)\b"
+        r"(?!\W*(?:year|sem|instal|child|floor|room))")
+# All that may stand between two fines: "₹100 for the first violation, ₹500 for the second", "₹100 to ₹500".
+_NEXT_FINE = re.compile(rf"(?:[\s,;:+*/()–-]|{_NTH}|\b(?:times?|violations?|offen[cs]es?|instances?|levels?|occasions?|repeat(?:ed)?|again|later|"
+                        r"then|after|that|for|the|an?|on|of|is|are|and|or|to|up|each|every|per|day|another|if|it|happens|as|in|sari|saari|"
+                        r"baar|bar|aur|mariyu|untundi|lagta|lagega|hai|fines?|fined|penalt(?:y|ies)|jurmana|jarimana)\b|"
+                        r"మొదటిసారి|రెండోసారి|మూడోసారి|మరియు|ఉంటుంది|జరిమానా|पहली|दूसरी|तीसरी|बार|और|जुर्माना|लगता|है)*", re.I)
+_THEN_FINE = re.compile(r"\s*(?:/-)?[*_\s]*(?:(?:as|in|is|ka|ki|का|की)\s+)?(?:an?\s+|the\s+)?(?:(?:late|hostel|cash)\s+)?", re.I)
+_COSTS_A = re.compile(r"\bcosts?\s+(?:you\s+)?an?\s*$", re.I)                               # "the first costs a ₹100 fine"
+_OWN_AMOUNT = re.compile(r"\s*(?:of|is|[:=–-])?\s*(?:₹|rs\b|inr\b)", re.I)
+_APART = re.compile(r"[,;|(\n]|\b(?:and|but|while|whereas|plus|with|besides|excluding|including|or|so|because|kuda|aur)\b|మరియు|और", re.I)
+# "cooking in the hostel room": only where it happened. "the hostel is ..." is something with a price.
+_PLACE = re.compile(r"\b(?:in|inside|at|to|into|within|near)\s+(?:(?:the|a|an|any|your|their|his|her|our)\s+)?(?:hostel\s+|mess\s+)?(?:hostels?|rooms?|mess|bus)\b"
+                    r"|\bhostel\s+(?:lo|ki|mein|me)\b", re.I)
+
+
+def _names_a_price(text: str) -> bool:
+    """A word for a price, a course, or a place that is charged for."""
+    from . import fees
+    text = _PLACE.sub(" ", text)
+    return bool(_PRICE_WORD.search(text) or _FEE.search(text) or re.search(r"\bsaved?\b", text, re.I) or fees.find_program(text))
+
+
 def without_fines(text: str, heading: str = "") -> str:
     """One sentence without the amounts that are fines. What is left is judged as before.
 
-    An amount is a fine when the sentence ties it to the word ("fine of ₹100", "₹5,000 fine"), or when the sentence or its
-    heading is about fines and no word for a price stands beside the amount. Anything unclear stays protected."""
+    An amount is a fine only when the sentence says so: it is joined to the word ("fine of ₹100", "₹5,000 fine"), it
+    follows such an amount as the next step ("and ₹500 the second time"), or a sentence or heading about fines gives it
+    beside what was done wrong. No price, course or charged place may be named anywhere beside it, whatever joins the
+    two: "tuition is ₹65,000 and a fine of ₹500 applies" keeps the tuition protected."""
     clean = _NO_REFUND.sub(" ", text)
     words = _fines(clean)
     listed = any(not _FINE_ARTS.match(heading[m.end():]) for m in _FINE.finditer(heading)) and not _PRICE_WORD.search(heading)
     if not (words or listed):
         return text
-    breaks = [0, *(m.end() for m in _CLAUSE.finditer(clean)), len(clean)]
+    starts = {m.end(): m.start() for m in _FINE.finditer(clean)}
+    money = list(_MONEY.finditer(clean))
+    ends = [m.start() + len(m[0].rstrip(" ,.")) for m in money]                     # "₹65,000," ends before the comma
     out, last, was_fine = [], 0, False
-    for m in _MONEY.finditer(clean):
-        start, end = max(b for b in breaks if b <= m.start()), min(b for b in breaks if b >= m.end())
-        between = clean[max([w for w in words if last <= w <= m.start()], default=m.end()):m.start()] if words else ""
-        tied = (any(0 < w - m.end() <= 14 and not re.search(r"[.,;:|]", clean[m.end():w]) for w in words)          # "₹5,000 fine"
-                or any(last <= w <= m.start() for w in words) and len(between.split()) <= 14                       # "the fine ... is ₹100"
-                and not _PRICE_WORD.search(between + clean[m.end():end]) and not re.search(r"[,;]|\b(?:and|but|while|whereas|plus)\b", between, re.I)
-                or was_fine and bool(re.fullmatch(r"\s*(?:to|or|and|up\s+to|[-–])\s*", clean[last:m.start()], re.I)))  # "₹100 to ₹500"
-        beside, on_card = clean[start:end], _on_the_card(m[0]) or _rupees(m[0]) > 10_000
-        was_fine = _rupees(m[0]) <= _HIGHEST_FINE and not _PAY_UNIT.search(m[0]) and (tied or not _PRICE_WORD.search(beside) and (
-            listed or not on_card or not _FEE.search(beside) and not _PRICE_WORD.search(clean)))
+    for i, m in enumerate(money):
+        start, end = ends[i - 1] if i else 0, money[i + 1].start() if i + 1 < len(money) else len(clean)
+        before, after = clean[start:m.start()], clean[ends[i]:end]
+        sums = [float(n.replace(",", "")) for n in re.findall(r"\d[\d,]*(?:\.\d+)?", m[0].rstrip(" ,."))]
+        on_card = _rupees(m[0]) > 10_000 or any(n in _prices() for n in sums)
+        # "₹5,000 fine", and not the first amount of "hostel ₹65,000 fine ₹100"
+        joined = any(w > ends[i] and _THEN_FINE.fullmatch(clean[ends[i]:starts[w]]) and not _OWN_AMOUNT.match(clean[w:]) for w in words)
+        word = max((w for w in words if start <= w <= m.start()), default=None)
+        between = clean[word:m.start()] if word is not None else ""
+        said = word is not None and len(between.split()) <= 14 and not _APART.search(between) and not _names_a_price(between)
+        tail = re.split(r"[,;|(]|\s(?:and|but|while|plus|with)\s", after)[0]
+        was_fine = _rupees(m[0]) <= _HIGHEST_FINE and sums == sorted(sums) and not _PAY_UNIT.search(m[0]) and (
+            joined and not _names_a_price(_COSTS_A.sub(" ", before))
+            or said and not _names_a_price(tail)
+            or not _names_a_price(before + " " + after) and (
+                was_fine and bool(_NEXT_FINE.fullmatch(before)) or listed or bool(_MISDEED.search(before + " " + after))
+                or not on_card and not _names_a_price(heading)))
         out += [clean[last:m.start()], "" if was_fine else m[0]]
         last = m.end()
     return "".join([*out, clean[last:]])

@@ -1,4 +1,5 @@
 """Fines are rules and not prices: Buddy states them without a mobile number, and every fee stays protected (docs/133)."""
+import pathlib
 import re
 import uuid
 
@@ -73,6 +74,36 @@ def test_a_fine_is_shown_without_a_number(text):
 def test_a_price_beside_the_word_fine_stays_protected(text):
     public, cut = fee_access.withhold(text)
     assert cut and not _PRICE.search(public)
+
+
+# Found in the review of 1 Jan 2027: a fee up to ₹1,00,000 was read as a fine when a fine stood in the same sentence.
+_FEES = ["The tuition fee is {}", "B.Tech CSE: {}", "Hostel fee: {}", "The AC room is {} a year", "{} is the bus fee", "{} for the hostel",
+         "Hostel (AC, 4 sharing) – {}", "the bus from Hanamkonda is {}", "you save {}", "Scholarship of {}", "Caution deposit {}", "the mess is {}",
+         "the first year is {}", "హాస్టల్ ఫీజు {}", "हॉस्टल फीस {} है"]
+_WITH_FINES = ["the late fine is ₹100", "a fine of ₹500 applies", "₹5,000 fine for damage", "fined ₹5,000 for smoking", "there is a fine for loud music",
+               "late arrival: ₹100 fine the first time, ₹500 the second time", "late ga vaste ₹100 fine", "₹100 जुर्माना लगता है", "that is fine"]
+_JOINS = [" and ", ", ", "; ", ". ", " while ", " – ", " with ", " (", " | ", "\n- ", " + ", " or ", " kuda ", " aur ", " మరియు "]
+
+
+@pytest.mark.parametrize("heading", ["", "**Fines**\n- ", "Hostel rules and fines:\n\n- "])
+@pytest.mark.parametrize("fee", _FEES)
+def test_no_fee_is_shown_because_a_fine_stands_beside_it(fee, heading):
+    for amount in ("₹7,777", "₹65,000", "₹1,00,000"):
+        priced = fee.format(amount)
+        for fine in _WITH_FINES:
+            for join in _JOINS:
+                for text in (priced + join + fine, fine + join + priced):
+                    assert amount[1:] not in fee_access.withhold(heading + text)[0], heading + text
+
+
+def test_every_fine_in_the_handbook_is_shown():
+    handbook = pathlib.Path(__file__).resolve().parents[1] / "data" / "handbook"
+    blocks = [b for path in sorted(handbook.glob("*.md")) for b in re.split(r"\n\s*\n", path.read_text(encoding="utf-8"))]
+    fines = [re.findall(r"₹[\d,]+\**\s+fine\b|[Ff]ine of \**₹[\d,]+", b) for b in blocks]
+    assert sum(map(len, fines)) >= 10
+    for block, found in zip(blocks, fines):
+        shown = fee_access.withhold(block)[0] if found else ""
+        assert all(fine in shown for fine in found), block
 
 
 @pytest.mark.parametrize("question", [

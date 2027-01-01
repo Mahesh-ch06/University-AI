@@ -338,13 +338,14 @@ _TWICE = re.compile(r"ctc[^.\n]{0,40}rule|twice|\bdouble\b", re.I)
 def worked_out(sentence: str, texts: list[str], said: str = "") -> set[str]:
     """Figures no source prints because they follow from two that it does (docs/132).
 
-    "176 credits": 160 of the degree and "16 additional credits" for honours, both in this turn's passages.
+    "176 credits": 160 of the degree and "16 additional credits" for honours, both in this turn's passages. The extra comes
+    on top of a whole: two extras, or a semester's credits and an extra, are not added up.
     "10 LPA or more": at least double the offer of 5 LPA the student named, where the passages give that rule."""
     plain, out = re.sub(r"[*$\\]", "", sentence), set()
     for more, unit in {(int(m[1]), m[2].lower().rstrip("s")) for t in texts for m in _MORE.finditer(t)}:
         for m in re.finditer(rf"(?<![₹\d,.])(\d{{2,3}})\s+(?:\w+\s+){{0,2}}{unit}", plain, re.I):
             rest = str(int(m[1]) - more)
-            if any(unit in t.lower() and rest in _numbers(t) for t in texts):
+            if int(rest) > 2 * more and any(unit in t.lower() and rest in _numbers(t) for t in texts):
                 out |= {m[1], rest, str(more)}
     if any(_TWICE.search(t) for t in texts):
         from .typed_figures import twice_an_offer
@@ -382,6 +383,16 @@ _ON = re.compile(r"\b(?:available|open|served|supplied|running|runs|works?|get|h
 _UNCLEAR = re.compile(r"\b(?:only|after|before|until|till|unless|except|but|outside|late|permission)\b", re.I)
 
 
+_NOT_A_THING = frozenset("""open opens available close closed closes time timing timings hour hours service served serve supplied running run runs
+morning afternoon evening night noon day days daily weekday weekdays weekend weekends monday tuesday wednesday thursday friday saturday sunday
+the are you can for not yes its and any has was but our all from your there will during between students student""".split())
+
+
+def _things(text: str) -> set[str]:
+    """What a sentence about hours is about: the gym, the bus, the library."""
+    return {w.removesuffix("s") for w in re.findall(r"[a-z]{3,}", (text or "").lower()) if w not in _NOT_A_THING and w not in _STOP}
+
+
 def _minutes(clock: str, half: str = "") -> int | None:
     t = next((n for n in _numbers(clock if re.search(r"[ap]\.?m", clock, re.I) else f"{clock.strip()} {half}m") if n[0] == "t"), "")
     return int(t[1:3]) * 60 + int(t[4:]) if t else None
@@ -398,11 +409,11 @@ def at_that_time(claim: str, sentence: str, asked: set[str]) -> bool | None:
     if days and open_days and not days & open_days:
         return None                                                          # the hours of another day
     t, on, found = _minutes(min(asked)[1:]), not len(_OFF.findall(said)) % 2, set()
-    about = _words(said) - {"open", "available", "close", "closed", "time", "timing", "hour", "service", "served"}
+    about = _things(said)
     for part in re.split(r"[·|;•\n]|,\s", sentence):
         hours = [(_minutes(m[1], m[3]), _minutes(m[2])) for m in _HOURS.finditer(part)]
         hours = [(a, b) for a, b in hours if a is not None and b is not None and a < b]
-        if hours and about & _words(part) and not any(t in pair for pair in hours):
+        if hours and about & _things(part) and not any(t in pair for pair in hours):
             found.add(any(a < t < b for a, b in hours) is on)
     return None if not found else True in found
 
@@ -420,7 +431,8 @@ _NOT_A_FIGURE = re.compile(r"\b10\s*\+\s*2\b|(?:\+?91[\s-]?)?\b833\s?100\s?[34]0
 _WINDOW = 8          # neighbouring lines read together for a claim with several figures
 
 
-def supports(claim: str, passage: str, given: set[str] | None = None, whole: bool = False) -> tuple[bool, str]:
+def supports(claim: str, passage: str, given: set[str] | None = None, whole: bool = False,
+             spoken: set[str] | None = None) -> tuple[bool, str]:
     """Does one sentence of the passage support the claim? (supported, reason when not).
 
     Compared sentence by sentence, so a passage that says the library is open on weekdays and closes on Sunday
@@ -430,14 +442,16 @@ def supports(claim: str, passage: str, given: set[str] | None = None, whole: boo
     also checked against up to eight neighbouring lines together (12 Dec 2026): one small table, or two short ones
     such as the hostel room fees and the one-time hostel charges below them (13 Dec 2026: "₹1,20,000 to ₹1,60,000 ...
     a ₹5,000 registration fee" spans both). A table's "|---|" rows are not lines.
-    whole: the passage is data the code built for this turn (a tool result or a fee card), read as one unit."""
+    whole: the passage is data the code built for this turn (a tool result or a fee card), read as one unit.
+    spoken: the times in `given` that the student said in words ("10 in the morning"). "It is open at 10:00 AM" still needs
+    hours that say so."""
     if not claim or not passage:
         return False, "empty"
     claim = _NOT_A_FIGURE.sub(" ", claim)
     numbers, days, polarity = _numbers(claim) - set(given or ()), _days(claim), _polarity(claim)
     words, latin = _words(claim), _latin(claim)
     need = 1 if len(words) <= 3 else 2
-    worst = ""
+    worst, fits = "", False
     rank = {"": 0, "not about the same thing": 1, "different day": 2, "amount/date/time not in the source": 3,
             "the source says the opposite": 4}
     sentences = [passage] if whole else _passage_sentences(passage)
@@ -445,7 +459,11 @@ def supports(claim: str, passage: str, given: set[str] | None = None, whole: boo
         hours = {at_that_time(claim, sent, asked) for sent in sentences} - {None}
         if hours == {False}:
             return False, "the source says the opposite"
-        need = 1 if hours == {True} else need
+        fits = hours == {True}                           # "not open at 5:00 AM" follows from "open 8:00 AM to 8:00 PM"
+        if fits:
+            need = 1
+        elif _ON.search(claim) or _OFF.search(claim):
+            numbers |= asked & set(spoken or ())
     # neighbouring lines read together: the figures must all be in them; the topic may come from the passage's
     # heading (a table's rows rarely repeat it)
     windows = ([" ".join(sentences[i:i + _WINDOW]) for i in range(len(sentences) - 1)]
@@ -464,7 +482,7 @@ def supports(claim: str, passage: str, given: set[str] | None = None, whole: boo
         else:
             sp = _polarity(sent)
             for concept, said in polarity.items():
-                if not off and concept in sp and len(said) == 1 and len(sp[concept]) == 1 and said != sp[concept]:
+                if not off and not fits and concept in sp and len(said) == 1 and len(sp[concept]) == 1 and said != sp[concept]:
                     reason = "the source says the opposite"
                     break
             if not reason and latin and len(words & topic) < need:
@@ -487,7 +505,9 @@ def select(answer_with_markers: str, candidates: list[dict], limit: int = 4, sai
     source). Returns {"answer": clean text, "sources": [...], "supported": n, "rejected": [(claim, id, reason)],
     "marked": bool}.
     """
-    given = _numbers(said) | spoken_times(said)
+    typed = _numbers(said)
+    spoken = spoken_times(said) - typed
+    given = typed | spoken
     by_id: dict[str, list[dict]] = {}
     for c in candidates:
         for key in [c.get("passage_id"), *(c.get("aliases") or [])]:
@@ -513,7 +533,7 @@ def select(answer_with_markers: str, candidates: list[dict], limit: int = 4, sai
             pool = []
         hit, misses, known = False, [], given | worked_out(sentence, texts, said)
         for cand in pool:
-            ok, why = supports(sentence, cand.get("text", ""), known, whole=bool(cand.get("tool")))
+            ok, why = supports(sentence, cand.get("text", ""), known, whole=bool(cand.get("tool")), spoken=spoken)
             if ok:
                 hit = True
                 if cand not in chosen:
@@ -528,7 +548,7 @@ def select(answer_with_markers: str, candidates: list[dict], limit: int = 4, sai
             for cand in sorted(candidates, key=lambda c: not c.get("tool")):
                 same = cand.get("tool") or len(_words(sentence) & _words(cand.get("text", ""))) >= 3
                 if same and cand not in named and supports(sentence, cand.get("text", ""), known,
-                                                            whole=bool(cand.get("tool")))[0]:
+                                                            whole=bool(cand.get("tool")), spoken=spoken)[0]:
                     hit = True
                     if cand not in chosen:
                         chosen.append(cand)
