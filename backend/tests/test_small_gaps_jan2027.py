@@ -87,6 +87,13 @@ async def test_the_next_short_question_keeps_the_day_the_time_and_the_place():
     assert HALL in said[4] and not said[4].startswith(("Yes", "No"))
 
 
+async def test_midnight_is_kept_for_the_next_question_too():
+    first = "Is the library open at 12 AM?"
+    answer = places.read(first, {}, [])
+    history = [{"role": "user", "text": first}, {"role": "model", "text": answer.reply.text}]
+    assert _said("And on Monday?", {places.KEY: answer.state(first)}, history).startswith("No, the Central Library is closed at **12:00 AM** on Mondays")
+
+
 # ---- the placement cell ----
 @pytest.mark.parametrize("question", [
     "Where is the placement cell?", "where is placement office located", "Which block is the placement cell in?", "placement cell ekkada undi?",

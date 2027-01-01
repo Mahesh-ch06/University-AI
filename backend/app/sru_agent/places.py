@@ -141,7 +141,7 @@ class Asked:
     def saved(self) -> dict:
         return {k: v for k, v in dict(venues=list(self.venues), aspect=self.aspect, item=self.item, diet=self.diet, day=self.day,
                                       meal=self.meal, who=self.who, night=self.night, named_day=self.named_day, at=self.at,
-                                      how=self.how if self.at is not None else None, asks=self.asks).items() if v}
+                                      how=self.how if self.at is not None else None, asks=self.asks).items() if v or k == "at" and v == 0}
 
 
 def _restore(saved: dict | None) -> Asked | None:
