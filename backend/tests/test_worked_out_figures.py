@@ -78,3 +78,31 @@ async def test_the_right_answer_reaches_the_student(monkeypatch, question, passa
     named = next(i for i, body in re.findall(r"id: (P\w+)\](.*?)(?=\[[^\[\]]*id: P|\Z)", prompt, re.S) if re.search(passage, body))
     answer, _ = await ask(f"{written} [{named}]")
     assert right in answer and "hasn’t confirmed" not in answer
+
+
+ROLL_CALL = """* **Hostel In-Time**:
+  - Senior Students, Weekdays (Monday to Friday): must be inside by **9:00 PM**.
+  - Senior Students, Weekends (Saturday & Sunday): must be inside by **9:30 PM**.
+* **Biometric Roll Call Hours**:
+  - Weekdays: Biometric attendance must be registered before **9:30 PM**.
+  - Weekends: Biometric attendance must be registered before **10:00 PM**."""
+
+
+@pytest.mark.parametrize("sentence, right", [
+    ("The biometric roll call is open until 10:00 PM on Saturday.", True),
+    ("On Sundays, biometric attendance must be registered before 10:00 PM.", True),
+    ("On Wednesday the roll call must be registered before 9:30 PM.", True),
+    ("On Monday the roll call is open until 10:00 PM.", False),
+    ("On Sunday the roll call closes at 9:30 PM.", False),
+])
+def test_saturday_is_a_weekend_and_monday_a_weekday(sentence, right):
+    assert citations.supports(sentence, ROLL_CALL)[0] is right
+
+
+@pytest.mark.parametrize("sentence, passage, right", [
+    ("There is no bus service on Saturday.", "The bus service runs on weekdays from the main gate.", True),
+    ("The bus service also runs on Saturday.", "The bus service runs on weekdays from the main gate.", False),
+    ("The reading hall is open on Sunday until 10:00 PM.", "The reading hall is open daily from 8:00 AM to 10:00 PM.", True),
+])
+def test_days_named_as_a_group(sentence, passage, right):
+    assert citations.supports(sentence, passage)[0] is right

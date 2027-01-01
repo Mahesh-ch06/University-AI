@@ -271,12 +271,16 @@ def _days(text: str) -> set[str]:
 
 _WEEK = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 _DAY_RANGE = re.compile(r"\b(mon|tue|wed|thu|fri|sat|sun)[a-z]*\s*(?:to|through|till|until|-|–|—)\s*(mon|tue|wed|thu|fri|sat|sun)", re.I)
+_DAY_GROUPS = ((r"\bweekdays?\b", _WEEK[:5]), (r"\bweekends?\b", _WEEK[5:]))
 _CLOSED = re.compile(r"\b(?:not|no|never|cannot|clos(?:e|es|ed)|unavailable|except)\b|n['’]t\b", re.I)
 
 
 def _running_days(text: str) -> set[str]:
-    """Every day of a stated range: "Monday through Friday" includes Wednesday. Empty without a range."""
-    days: set[str] = set()
+    """Every day of a stated range: "Monday through Friday" includes Wednesday, "weekends" Saturday. Empty without one."""
+    low = (text or "").lower()
+    days = {d for words, those in _DAY_GROUPS if re.search(words, low) for d in those}
+    if re.search(r"\b(?:daily|every ?day|all days)\b", low) and not re.search(r"\b(?:except|closed|week(?:day|end)s?|holidays?)\b", low):
+        days |= set(_WEEK)
     for first, last in _DAY_RANGE.findall(text or ""):
         a, b = _WEEK.index(first.lower()), _WEEK.index(last.lower())
         days |= {_WEEK[i % 7] for i in range(a, (b if b >= a else b + 7) + 1)}
@@ -286,7 +290,7 @@ def _running_days(text: str) -> set[str]:
 def _day_off(claim: str, sentence: str) -> bool:
     """"There is no bus on Saturday" follows from "Buses run Monday through Friday"."""
     running = _running_days(sentence)
-    said = re.sub(r"^\W*(?:no|yes)\s*[,.:;–-]", "", claim, flags=re.I)
+    said = re.sub(r"^\W*(?:no|yes)\s*[,.:;–-]|\bclos(?:es?|ing)\s+(?:at|by)\b", "", claim, flags=re.I)      # "closes at 8" is a time
     return bool(running and _days(claim) - running and len(_CLOSED.findall(said)) % 2 and not _CLOSED.search(sentence))
 
 
@@ -386,10 +390,12 @@ def supports(claim: str, passage: str, given: set[str] | None = None, whole: boo
     # heading (a table's rows rarely repeat it)
     windows = ([" ".join(sentences[i:i + _WINDOW]) for i in range(len(sentences) - 1)]
                if len(numbers) > 1 and not whole else [])
-    passage_words = _words(passage) if windows else set()
+    passage_words, heading = _words(passage) if windows else set(), set()
     for k, sent in enumerate(sentences + windows):
         reason, off = "", False
-        topic = _words(sent) | (passage_words if k >= len(sentences) else set())
+        if re.search(r":\W*$", sent):
+            heading = _words(sent)                       # "Biometric Roll Call Hours:" and the list items below it
+        topic = _words(sent) | (passage_words if k >= len(sentences) else heading)
         have = _numbers(sent)
         if any(not _number_found(n, have) for n in numbers):
             reason = "amount/date/time not in the source"
