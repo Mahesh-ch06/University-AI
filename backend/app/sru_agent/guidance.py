@@ -204,13 +204,25 @@ _TOPICS = {
 }
 
 
+def plain(answer: str) -> str:
+    """The answer's words, with the English of other scripts and without Markdown ("**bus**" is the word "bus")."""
+    return re.sub(r"[*_#|`]+", " ", understood(answer)).lower() + " "
+
+
+def topics_of(ask: str) -> set[str]:
+    return {k for k, terms in _TOPICS.items() if _covered(terms, understood(ask).lower() + " ")}
+
+
+def mentions(topics: set[str], body: str) -> bool:
+    return any(_covered(_TOPICS[key], body) for key in topics)
+
+
 def missing_parts(asks: list[str], answer: str) -> list[int]:
     """Return the 1-based indices of independently recognisable unanswered questions."""
     if len(asks) < 2 or not answer or len(asks) > 6:
         return []
-    body = understood(answer).lower() + " "
-    labels = [{k for k, terms in _TOPICS.items() if _covered(terms, understood(ask).lower() + " ")}
-              for ask in asks]
+    body = plain(answer)
+    labels = [topics_of(ask) for ask in asks]
     # Only attempt a rewrite when there is positive evidence that some other
     # independent part was answered. Pronouns or an unfamiliar language are weak signals.
     if sum(bool(terms) for terms in labels) < 2 or not any(

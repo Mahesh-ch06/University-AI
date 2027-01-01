@@ -38,7 +38,7 @@ from app.config import GEMINI_FALLBACK_MODELS as _FALLBACK_MODELS
 from app.services import card_service, video_service
 from .lingo import registry as lingo_registry, localize as lingo_localize, normalize as lingo_normalize, quality as lingo_quality
 from . import university_overview
-from . import companion, dining, phd, places, placement_answers, study_guidance, conversation, focused_answers, guidance, merit, rankings, social_suggestions, counsellor_updates, why_sru
+from . import answer_repair, companion, dining, phd, places, placement_answers, study_guidance, conversation, focused_answers, guidance, merit, rankings, social_suggestions, counsellor_updates, why_sru
 from . import estimates, fee_access, interaction, next_question, open_question, reviewed, standing, wording
 from . import campus_life, citations, conduct, fee_statements, typed_figures, programme_catalogue, education_loans, language, names, language_turn, compound, library, fact_service, fee_coordinator, fee_journey, fee_plan, llm_loop, observability, policy_engine, policy_models, policy_service, postprocess, semantic_router, structured_flows, suggestion_policy, tool_runner, understanding
 from .llm_loop import (
@@ -3590,6 +3590,8 @@ async def _run_turn(
             full = open_question.about_the_bus(message, asked_before) \
                 or open_question.about_money(message, conv_state, asked_before, waiting=act.step,
                                              answers_step=bool(_answers_open_step(message, conv_state))) \
+                or open_question.with_charge(message, conv_state, asked_before, waiting=act.step,
+                                             answers_step=bool(_answers_open_step(message, conv_state))) \
                 or open_question.about_support(message, conv_state, asked_before)
         if full or isinstance(going_back, str):
             message = full or going_back
@@ -7061,6 +7063,26 @@ async def _run_turn(
                     missed = []
             except Exception:
                 log.warning("Answer repair skipped")
+        elif (model_text and can_rewrite and not bare and not overview and not shown
+                and time.monotonic() < link["deadline"] - 5
+                and answer_repair.unseen_parts(parts := planned_parts if len(planned_parts) >= len(asks) else asks, model_text)):
+            # No word of a part is in the reply: the model compares the two itself, in the student's language (SB-08).
+            try:
+                check = await provider.generate_with_tools(list(contents) + [
+                    types.Content(role="model", parts=[types.Part.from_text(text=marked_model_text or model_text)]),
+                    types.Content(role="user", parts=[types.Part.from_text(
+                        text=answer_repair.request(parts, language.instruction(reply_lang)))])],
+                    cfg.model_copy(update={"tools": None, "max_output_tokens": 1600, "response_mime_type": "application/json",
+                                           "response_json_schema": answer_repair.SCHEMA}))
+                candidate = answer_repair.completed(getattr(check, "text", None), parts, model_text) or ""
+                clean = citations.strip_markers(candidate).strip()
+                turn_telemetry.understanding["completed"] = bool(clean)
+                if (clean and not guidance.empty_referral(clean) and not ai_guard.leak_reason(clean)
+                        and not postprocess.repeats_previous(clean, last_assistant_text)
+                        and not _claims_saved(clean) and not _claims_cancelled(clean)):
+                    marked_model_text, model_text, final = candidate, clean, clean
+            except Exception:
+                log.warning("Missed-part check skipped")
         if (overview and not (pending or action_note or multiple or shown or any(t.get("is_action") for t in used))
                 and (bare or not model_text or duplicate or (reply_lang.is_english
                      and university_overview.needs_recovery(model_text, overview)))):

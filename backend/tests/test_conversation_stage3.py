@@ -1,11 +1,12 @@
 """Stage 3 of the January 2027 audit (docs/130): the conversation is kept as the student left it."""
+import json
 import uuid
 
 import pytest
 from google.genai import types
 
-from app.sru_agent import agent, llm_loop, memory, placement_answers, understanding
-from tests.journeys import Chat, public_chat  # noqa: F401
+from app.sru_agent import agent, answer_repair, llm_loop, memory, open_question, placement_answers, understanding
+from tests.journeys import Chat, phone, public_chat  # noqa: F401
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
@@ -167,3 +168,118 @@ async def test_the_year_follow_up_reaches_the_model_with_the_verified_figure(pub
     assert "VERIFIED PLACEMENT ANSWER (to: What was the highest package at SRU in 2025?)" in public_chat.prompts[-1]
     assert "Write as a university admissions adviser" in public_chat.prompts[-1]
     assert (await chat.state())["active_topic"] == "placements"
+
+
+# ---- SB-08: a missed part is completed in every language ---------------------------------------------------------
+PARTS = ["Library timings", "Is there a gym", "Bus from Warangal", "Placements", "Student clubs"]
+DRAFTS = {
+    "english": ("The **library** is open 24 hours. The **gym** is beside Block 1. A **bus** runs from Warangal.", [4, 5]),
+    "roman telugu": ("**Library** 24 gantalu open untundi. **Gym** Block 1 pakkana undi. Warangal nunchi **bus** undi.", [4, 5]),
+    "telugu": ("**లైబ్రరీ** 24 గంటలు తెరిచి ఉంటుంది. **జిమ్** బ్లాక్ 1 పక్కన ఉంది. వరంగల్ నుంచి **బస్సు** ఉంది. **క్లబ్‌లు** కూడా ఉన్నాయి.", [4]),
+    "hindi": ("**पुस्तकालय** 24 घंटे खुला रहता है। **जिम** ब्लॉक 1 के पास है। वारंगल से **बस** चलती है। **प्लेसमेंट** अच्छे हैं।", [5]),
+}
+
+
+@pytest.mark.parametrize("draft, unseen", DRAFTS.values(), ids=DRAFTS)
+def test_a_part_without_a_word_in_the_reply_is_noticed(draft, unseen):
+    assert answer_repair.unseen_parts(PARTS, draft) == unseen
+
+
+@pytest.mark.parametrize("asks, answer", [
+    (["Library timings"], "The gym is beside Block 1."),                                     # one question
+    (["Library timings", "Is there a gym"], "The **library** is open all day; the gym is beside Block 1."),
+    (["hostel fee", "bus fee"], "The hostel fee and the bus fee are on your card."),
+    (["Tell me about SRU", "details please"], "SR University is in Warangal."),              # nothing to compare
+    ([], "anything"),
+])
+def test_an_answered_question_is_left_alone(asks, answer):
+    assert answer_repair.unseen_parts(asks, answer) == []
+
+
+def _checked(missing, reply):
+    return json.dumps({"missing": missing, "reply": reply})
+
+
+@pytest.mark.parametrize("raw", [
+    None, "", "not json", "[]", '{"missing": [4]}', _checked([], "A new reply nobody needs."), _checked([4], "  "),
+    _checked([9], "Out of range."), _checked([4, 5], "Placements and clubs only."),          # it lost the first three parts
+])
+def test_an_unusable_check_keeps_the_draft(raw):
+    assert answer_repair.completed(raw, PARTS, DRAFTS["roman telugu"][0]) is None
+
+
+FIVE = "Library timings? Gym unda? Warangal nunchi bus unda? Placements ela unnayi? Clubs unnaya?"
+
+
+async def _ask_five(public_chat, monkeypatch, *answers):
+    async def read(message, history, **_):
+        return understanding.Understanding("Five questions", asks=[{"ask": a, "cover": ""} for a in PARTS[:3]], additional=PARTS[3:])
+    monkeypatch.setattr(agent, "_understander", lambda client=None: read)
+    monkeypatch.setattr(understanding, "understand", read)
+    public_chat.answers[:] = answers
+    return await Chat(gives_name=True).say(FIVE)
+
+
+async def test_a_reply_in_telugu_english_gets_its_missed_parts(public_chat, monkeypatch):
+    draft = DRAFTS["roman telugu"][0]
+    full = draft + " **Placements** kosam training undi. **Clubs** kuda unnayi."
+    shown = await _ask_five(public_chat, monkeypatch, draft, _checked([4, 5], full))
+    assert "Placements" in shown.text and "Clubs" in shown.text and "gantalu" in shown.text
+    assert len(public_chat.asked) == 2 and "5. Student clubs" in public_chat.asked[-1]
+
+
+async def test_a_complete_reply_is_not_checked_again(public_chat, monkeypatch):
+    full = DRAFTS["roman telugu"][0] + " **Placements** kosam training undi. **Clubs** kuda unnayi."
+    shown = await _ask_five(public_chat, monkeypatch, full)
+    assert "Clubs" in shown.text and len(public_chat.asked) == 1
+
+
+async def test_the_draft_stays_when_the_check_finds_nothing_missing(public_chat, monkeypatch):
+    draft = DRAFTS["roman telugu"][0]
+    shown = await _ask_five(public_chat, monkeypatch, draft, _checked([], ""))
+    assert "gantalu" in shown.text and "couldn't verify" not in shown.text
+
+
+# ---- T31: "CSE AIML fee entha?" -> "Hostel kuda include chesi cheppu." -> "Scholarship vasthe?" ------------------------
+@pytest.mark.parametrize("message, charges", [
+    ("Hostel kuda include chesi cheppu.", ["hostel"]), ("Include the hostel also", ["hostel"]), ("Hostel bhi include karke batao", ["hostel"]),
+    ("హాస్టల్ కూడా కలిపి చెప్పండి", ["hostel"]), ("हॉस्टल के साथ बताइए", ["hostel"]), ("with hostel and bus?", ["hostel", "bus"]), ("add bus too", ["bus"]),
+    ("Hostel rules?", []), ("Is there a hostel also?", []), ("Is the hostel included with the library?", []), ("Hostel with wifi?", []),
+    ("include my 92% marks", []), ("What should I bring to the hostel with me?", []), ("with my friend", []), ("", []),
+])
+def test_a_message_that_only_adds_a_charge(message, charges):
+    assert open_question.added_charges(message) == charges
+
+
+def _said(*texts):
+    return [{"role": "user", "text": t} for t in texts]
+
+
+@pytest.mark.parametrize("before, message, complete", [
+    (["CSE AIML fee entha?"], "Hostel kuda include chesi cheppu.", "B.Tech CSE total fee including hostel: Hostel kuda include chesi cheppu."),
+    (["MBA fee?", "Include hostel also"], "add bus too", "MBA total fee including hostel and bus: add bus too"),
+    (["CSE fee?", "Is it per year?"], "with hostel?", "B.Tech CSE total fee including hostel: with hostel?"),
+    (["Library timings?"], "Include the hostel also", None),                              # the student was not on a fee
+    (["CSE fee?", "What clubs are there?"], "Include the hostel also", None),               # nor here any more
+    ([], "Include the hostel also", None),
+])
+def test_an_added_charge_goes_with_the_last_fee(before, message, complete):
+    assert open_question.with_charge(message, {}, _said(*before), waiting=None, answers_step=False) == complete
+
+
+async def test_the_hostel_joins_the_fee_and_the_course_stays(public_chat):
+    chat = Chat()
+    await chat.give(name="Asha", number=phone())
+    await chat.say("CSE AIML fee entha?")
+    public_chat.answers.append("Hostel tho kalipi fee card lo undi.")
+    shown = await chat.say("Hostel kuda include chesi cheppu.")
+    assert [c["type"] for c in shown.cards] == ["fee_breakdown"] and "undali anukuntunnara" not in shown.text
+    assert (await chat.state())["active_program"] == "btech_cse"
+    assert "1,70,000" in public_chat.prompts[-1] and "1,60,000" in public_chat.prompts[-1]
+
+
+async def test_no_hostel_amount_before_the_mobile_number(public_chat):
+    chat = Chat(gives_name=True)
+    await chat.say("CSE AIML fee entha?")
+    shown = await chat.say("Hostel kuda include chesi cheppu.")
+    assert "₹" not in shown.text and [c["type"] for c in shown.cards] == ["contact_details_form"]
