@@ -180,6 +180,31 @@ def test_yes_or_no_about_an_hour_follows_the_hours(name, word, own, hours, toget
                 assert bool(found["contradicted"]) is (yes != any(a < h < b for a, b in hours)), (said, claim)
 
 
+@pytest.mark.parametrize("text", [
+    "The library is open 8:00 AM to 8:00 PM on weekdays and 9:00 AM to 5:00 PM on weekends.",
+    "Library: weekdays 8:00 AM to 8:00 PM and weekends 9:00 AM to 5:00 PM.",
+    "Library: Monday to Friday 8:00 AM to 8:00 PM; Saturday and Sunday 9:00 AM to 5:00 PM."])
+def test_the_hours_of_the_day_that_was_asked_count(text):
+    def kept(claim, said):
+        return not citations.select(f"{claim} [Pa3f1]", [{"passage_id": "Pa3f1", "text": text, "title": "Library"}], said=said)["contradicted"]
+    for day, closes in (("Sunday", 17), ("Saturday", 17), ("Monday", 20), ("Friday", 20)):
+        for h in (16, 18, 19, 21):
+            in_words = f"Is the library open at {h - 12} in the evening on {day}?"
+            for said in (in_words, f"Is the library open at {h - 12}:00 PM on {day}?"):
+                if h > closes and (said == in_words or ";" not in text):
+                    assert not kept(f"Yes, the library is open at {h - 12}:00 PM on {day}.", said), (day, h)
+                if ";" not in text or day in ("Monday", "Friday"):          # the second half does not name the library again
+                    assert kept(f"No, the library is not open at {h - 12}:00 PM on {day}.", said) is (h > closes), (day, h)
+                    assert kept(f"Yes, the library is open at {h - 12}:00 PM on {day}.", said) is (h < closes), (day, h)
+
+
+def test_a_no_with_the_real_first_bus_stays():
+    found = citations.select("There is no bus at 5:00 AM; the first bus leaves at 7:45 AM. [Pa3f1]",
+                             [{"passage_id": "Pa3f1", "text": "The first bus leaves Hanamkonda at 7:45 AM.", "title": "Transport"}],
+                             said="Is there a bus at 5 in the morning?")
+    assert not found["contradicted"]
+
+
 def test_two_extras_are_not_added_up():
     text = "A B.Tech degree requires 160 credits. Honours needs 16 additional credits. Each semester has 20 credits."
     accepted = [n for n in range(1, 400) if str(n) in citations.worked_out(f"You need {n} credits in total.", [text])]

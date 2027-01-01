@@ -398,6 +398,16 @@ def _minutes(clock: str, half: str = "") -> int | None:
     return int(t[1:3]) * 60 + int(t[4:]) if t else None
 
 
+def _hours_on(part: str, days: set[str]) -> list[tuple[int, int]]:
+    """The hours in one part of a sentence; with a day, only those that hold on it ("... on weekdays and ... on weekends")."""
+    spans = list(_HOURS.finditer(part))
+    starts, ends = [m.start() for m in spans], [m.end() for m in spans]
+    named = [_days(t) | _running_days(t) for t in (part[a:b] for a, b in zip([0, *ends], [*starts, len(part)]))]
+    own = named[:-1] if named[0] else named[1:]              # "weekdays 8 to 8, Sunday ..." or "8 to 8 on weekdays, ..."
+    return [(a, b) for m, on in zip(spans, own) if not (days and on and not days & on)
+            for a, b in [(_minutes(m[1], m[3]), _minutes(m[2]))] if a is not None and b is not None and a < b]
+
+
 def at_that_time(claim: str, sentence: str, asked: set[str]) -> bool | None:
     """"Hot water is not available at 10:00 AM" follows from "Hot water 7:00 AM – 9:00 AM", "it is available" does not.
 
@@ -411,8 +421,7 @@ def at_that_time(claim: str, sentence: str, asked: set[str]) -> bool | None:
     t, on, found = _minutes(min(asked)[1:]), not len(_OFF.findall(said)) % 2, set()
     about = _things(said)
     for part in re.split(r"[·|;•\n]|,\s", sentence):
-        hours = [(_minutes(m[1], m[3]), _minutes(m[2])) for m in _HOURS.finditer(part)]
-        hours = [(a, b) for a, b in hours if a is not None and b is not None and a < b]
+        hours = _hours_on(part, days)
         if hours and about & _things(part) and not any(t in pair for pair in hours):
             found.add(any(a < t < b for a, b in hours) is on)
     return None if not found else True in found
@@ -462,7 +471,7 @@ def supports(claim: str, passage: str, given: set[str] | None = None, whole: boo
         fits = hours == {True}                           # "not open at 5:00 AM" follows from "open 8:00 AM to 8:00 PM"
         if fits:
             need = 1
-        elif _ON.search(claim) or _OFF.search(claim):
+        elif _ON.search(claim) and not _OFF.search(claim):
             numbers |= asked & set(spoken or ())
     # neighbouring lines read together: the figures must all be in them; the topic may come from the passage's
     # heading (a table's rows rarely repeat it)

@@ -76,8 +76,13 @@ be compared) and still removed a right "the library is not open at 5:00 AM". Bot
 removed and all 776 right ones stay. The version before this page kept 366 of the wrong ones. Two extras ("16 additional
 credits" and "20 additional credits") are no longer added up to a total.
 
+When a line gives different hours for different days, only the hours of the day in the answer count: "the library is open at 7 PM
+on Sunday" is removed when the weekend hours end at 5 PM.
+
 ## Limits
 
+* A line such as "Library: Monday to Friday 8 to 8; Saturday and Sunday 9 to 5" does not name the library again in its second
+  half. A wrong yes about Sunday is removed when the hour was asked in words, but not when it was typed as "6:00 PM", as before.
 * "The bus is not running on Monday" passes although the source says "Monday to Saturday": "bus" is too short a word for the
   comparison of days. That was so before.
 
