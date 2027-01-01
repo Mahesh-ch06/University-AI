@@ -289,7 +289,8 @@ def _placement_detail(text: str, roman: str) -> Reply | None:
     if (re.search(r"\bcrt\b", text) and "attendance" in text and not (has_admission_or_fee or has_backlog_ctx)
             and (threshold := re.search(r"Minimum \*\*(\d+%) attendance", " ".join(
                 quick_facts._lines(CAREER_POLICY, "university-mandated job-ready training"))))):
-        return Reply(f"SRU requires **{threshold[1]} CRT attendance** for campus drives. "
+        cgpa = f"{_placement_rule()} ".lstrip() if "cgpa" in text else ""          # "... CRT attendance and CGPA?"
+        return Reply(f"SRU requires **{threshold[1]} CRT attendance** for campus drives. {cgpa}"
                      "Check your training record and registration with CSSP.",
                      (_source(CAREER_POLICY, "Recruitment training attendance"),), chips=_PLACEMENT_ELIG_CHIPS)
     if has_placement_ctx and not (has_admission_or_fee or has_backlog_ctx):
