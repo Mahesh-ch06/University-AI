@@ -121,9 +121,7 @@ async def run(args: argparse.Namespace) -> int:
                     if stopped:
                         break
                     now[0] = name
-                    begun = time.monotonic()
                     result = await run_item(item, f"{started}-{args.settings.index(name)}{attempt}", rec)
-                    took = time.monotonic() - begun
                     calls = sum(t["llm_calls"] for t in result["turns"])
                     await asyncio.sleep(turn_pause(calls, 2, args.model_pause))
                     if not result["error"]:
