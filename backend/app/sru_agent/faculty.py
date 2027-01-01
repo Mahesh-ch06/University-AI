@@ -42,7 +42,7 @@ _STOP = set("the a an of in on at for to and or is are who what which with about
             "me tell list show give any there do does have has their your our dr mr ms mrs please research "
             "researching doing work works working expert experts specialist specialists many how much best good "
             "senior name names head hod dean deans qualified qualification experience experienced areas area "
-            "all list named called".split())
+            "all list named called member members".split())
 # Words that only name a department (not a research topic).
 _UNIT_ONLY = set("cse cs it ece eee mech mechanical civil maths math mathematics physics chemistry english biotech "
                  "biotechnology mba bba bcom com business management commerce astra agri agriculture agricultural "

@@ -248,7 +248,8 @@ async def test_search_fanout_is_bounded(monkeypatch):
     monkeypatch.setattr(tools, "_knowledge_search", search)
     await handbook_context._hybrid_handbook_context(
         "Is there a gym? What about placements? Are exams held? Library timings? Bus fees? Where is the ATM?")
-    assert len(seen) <= 4
+    # Each part that gets an answer gets its own search (docs/128); until January 2027 parts 4 to 6 had none.
+    assert len(seen) <= 1 + conversation.MAX_ASKS
 
 
 async def test_cache_precedes_planning_and_search_and_preserves_sources(monkeypatch):

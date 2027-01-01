@@ -1,5 +1,7 @@
 # 52 — P0-4: retrieval recall, typo tolerance, LV05 and the plagiarism-software wording (v4.19.0-beta.1)
 
+Update of 1 Jan 2027: what reaches the model after the search is described in docs/128.
+
 ## Measured first
 Keyword half of the hybrid search (`knowledge.search`, top 6), on the 77 golden questions that cite a handbook file
 (evals/golden/golden_v1.jsonl, excluding unanswerable, security, fee and tool items): **the expected fact was in the

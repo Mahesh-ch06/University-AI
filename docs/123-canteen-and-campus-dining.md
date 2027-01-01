@@ -48,7 +48,8 @@ source, and the answers change without any code.
 
 Not known, and said so by name: item prices, the menu of a day, the canteen's own hours and exact spot, payment methods, seats,
 AC and Wi-Fi, separate veg and non-veg counters, Jain, vegan or halal food, ingredients, food safety certificates, outside food
-and the visitor rule. The dishes in the owner's message are examples of what students ask; they are not stored as a menu.
+and the visitor rule. The dishes in the owner's message are examples of what students ask; they are not stored as a menu. Three older FAQ
+answers about the cafeteria (open all day, UPI, vegan) say more than is confirmed and are left out of the search (docs/128).
 
 ## Tests
 
