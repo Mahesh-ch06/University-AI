@@ -40,6 +40,19 @@ _CLAUSE = re.compile(r",\s+|[;:()|]|\s+[-–—]\s+|\s+(?:and|while|whereas|but|
 _SENTENCE = re.compile(r"(?<=[.!?।])(?<![Rr]s\.)(?<!\s[A-Z]\.)(?<!\bPh\.D\.)(?<!\b[BM]\.Sc\.)\s+(?=\S)")
 
 
+# A fine is a rule and not a price: the owner lets Buddy state it without a number (1 Jan 2027, docs/133).
+_FINE = re.compile(r"\b(?:fines?|fined|penalt(?:y|ies)|penali[sz]ed|jurmana|jarimana)\b|జరిమానా|जुर्मान|அபராத", re.I)
+_ALL_RIGHT = re.compile(r"(?:\b(?:is|it|are|be|am|all|doing|looks?|sounds?)|['’]s)\W*$", re.I)                # "that is fine"
+_A_FINE = re.compile(r"\s*(?:(?:of|for(?!\s+(?:you|me|us)\b)|amount|up\s+to|enth?a|kitna|₹|rs))", re.I)            # "what is fine for ..."
+_FINE_ARTS = re.compile(r"\s*[,!](?!\s*₹)|\s*(?:arts?|print|dining|tun\w+|with\s+(?:you|me|us)|for\s+(?:you|me|us))\b", re.I)
+_PRICE_WORD = re.compile(r"\b(?:fees?|tuition|scholar\s*ships?|concessions?|waivers?|discounts?|charges|payable|costs?|costing|price[ds]?|"
+                         r"rent|instal+ments?|deposits?|enrol+ment|savings?|loans?|payments?|dues?|annual\w*|per\s+(?:year|semester)|"
+                         r"a\s+(?:year|semester))\b|ఫీజు|ఫీస్|రుసుము|స్కాలర్|రాయితీ|फीस|फ़ीस|शुल्क|छात्रवृत्ति|रियायत|கட்டண|உதவித்தொகை", re.I)
+_NO_REFUND = re.compile(r"\b(?:without|no|loss\s+of|forfeit\w*(?:\s+of)?)\s+(?:[\w/]+\s+){0,3}?(?:refunds?|fees?|deposits?)"
+                        r"(?:\s+of\s+(?:[\w/]+\s+){0,3}?fees?|\s+refunds?)?(?:\s*(?:/|and)\s*deposits?)?\b", re.I)
+_HIGHEST_FINE = 100_000                  # the ragging rules; no fine in the handbook is higher
+
+
 @functools.lru_cache(maxsize=1)
 def _prices() -> frozenset[int]:
     """Every amount on the fee card, in full, by semester and after each scholarship step."""
@@ -73,10 +86,57 @@ def _on_the_card(figure: str) -> bool:
     return bool(digits) and int(digits) in _prices()
 
 
+def _fines(text: str) -> list[int]:
+    """Where the word "fine" ends, when it means money: not "that is fine" or "fine arts"."""
+    return [m.end() for m in _FINE.finditer(text) if not _FINE_ARTS.match(text[m.end():])
+            and (_A_FINE.match(text[m.end():]) or not _ALL_RIGHT.search(text[:m.start()]))]
+
+
+def _rupees(figure: str) -> float:
+    unit = 100_000 if re.search(r"lakhs?|lacs?|\bl\b", figure, re.I) else 10_000_000 if re.search(r"cr", figure, re.I) else \
+        1_000 if re.search(r"\dk\b", figure, re.I) else 1
+    return max((float(n.replace(",", "")) for n in re.findall(r"\d[\d,]*(?:\.\d+)?", figure)), default=0) * unit
+
+
+def without_fines(text: str, heading: str = "") -> str:
+    """One sentence without the amounts that are fines. What is left is judged as before.
+
+    An amount is a fine when the sentence ties it to the word ("fine of ₹100", "₹5,000 fine"), or when the sentence or its
+    heading is about fines and no word for a price stands beside the amount. Anything unclear stays protected."""
+    clean = _NO_REFUND.sub(" ", text)
+    words = _fines(clean)
+    listed = any(not _FINE_ARTS.match(heading[m.end():]) for m in _FINE.finditer(heading)) and not _PRICE_WORD.search(heading)
+    if not (words or listed):
+        return text
+    breaks = [0, *(m.end() for m in _CLAUSE.finditer(clean)), len(clean)]
+    out, last, was_fine = [], 0, False
+    for m in _MONEY.finditer(clean):
+        start, end = max(b for b in breaks if b <= m.start()), min(b for b in breaks if b >= m.end())
+        between = clean[max([w for w in words if last <= w <= m.start()], default=m.end()):m.start()] if words else ""
+        tied = (any(0 < w - m.end() <= 14 and not re.search(r"[.,;:|]", clean[m.end():w]) for w in words)          # "₹5,000 fine"
+                or any(last <= w <= m.start() for w in words) and len(between.split()) <= 14                       # "the fine ... is ₹100"
+                and not _PRICE_WORD.search(between + clean[m.end():end]) and not re.search(r"[,;]|\b(?:and|but|while|whereas|plus)\b", between, re.I)
+                or was_fine and bool(re.fullmatch(r"\s*(?:to|or|and|up\s+to|[-–])\s*", clean[last:m.start()], re.I)))  # "₹100 to ₹500"
+        beside, on_card = clean[start:end], _on_the_card(m[0]) or _rupees(m[0]) > 10_000
+        was_fine = _rupees(m[0]) <= _HIGHEST_FINE and not _PAY_UNIT.search(m[0]) and (tied or not _PRICE_WORD.search(beside) and (
+            listed or not on_card or not _FEE.search(beside) and not _PRICE_WORD.search(clean)))
+        out += [clean[last:m.start()], "" if was_fine else m[0]]
+        last = m.end()
+    return "".join([*out, clean[last:]])
+
+
+def only_a_fine(message: str) -> bool:
+    """"Hostel late fine entha?": the question is about a fine, and no part of it about a fee."""
+    from . import details_forms
+    parts = [p for p in _JOIN.split(_NO_REFUND.sub(" ", message or "")) if p and re.search(r"\w", p)]
+    return any(map(_fines, parts)) and not any(_PRICE_WORD.search(p) or not _fines(p) and (
+        details_forms._FEE_WORDS.search(p) or details_forms._HOW_MUCH.search(p)) for p in parts)
+
+
 def priced(text: str, heading: str = "") -> bool:
     """Does this sentence, table cell or label state a protected figure? heading: what it stands under."""
     from . import details_forms
-    clean = re.sub(r"[*_~]+", "", text or "").strip()
+    clean = without_fines(re.sub(r"[*_~]+", "", text or "").strip(), heading).strip()
     figures = [m for m in _MONEY.finditer(clean) if not _PAY_UNIT.search(m[0])]
     without_pay = _MONEY.sub(lambda m: "" if _PAY_UNIT.search(m[0]) else m[0], clean)
     if figures and (_FEE.search(clean) or _PAY.search(clean)):
