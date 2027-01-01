@@ -9,6 +9,7 @@ name: Live model eval
 # students-again asks only the chats that had a faulty answer before; students-owner only the university's corrections of 24 Dec 2026, students-canteen only the questions about food on campus,
 # students-ranking only those about rankings, students-phd only those about the Ph.D.
 # compare-models asks the same questions with the lighter and the standard model and prints the answers (docs/132).
+# compare-cases does that with two settings and only the questions that apply one rule to a given time or mark.
 # handbook-index prints the vectors of changed handbook text, so the index can be rebuilt without copying the key.
 # The [strict QA] title marker raises the golden threshold to 100% without starting another suite.
 # Pull requests from forks never receive secrets: this job does not run for them.

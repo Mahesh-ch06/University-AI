@@ -110,7 +110,10 @@ _ROMAN_WORDS: dict[str, str] = {
           untada untadha untayi vuntundi vuntadi vuntaya untunda vastey vasthe vaste chep
           avvala avvaala vadda vaddu unda undha undaa ena enaa aina ayina vachi vacchi vachhi chudocha chudochha
           chudachu choodocha cheyali cheyyali cheyyandi cheyandi bagunda baagunda bagundha ammayilu abbayilu pillalu pillala veru
-          evaraina ekkadaina kudurutunda kudurthunda pampinchali undali undocha""",
+          evaraina ekkadaina kudurutunda kudurthunda pampinchali undali undocha udayam udayanne udayaanne poddunna
+          poddunne sayantram saayantram sayantham madhyahnam gantalaki gantalaku gantalu gantaki varaku eppati vastunda
+          vasthunda ivvara avutunda avuthunda vellocha vellochaa velloccha ravacha raavacha undacha undachu tinocha
+          cheyochu avasarama""",
     "hi": """kya hai hain kaise kaisa kaisi mujhe muje chahiye chaiye kitna kitni kitne batao bataiye bataye kaha kahan
           nahi nahin mera meri mere aap apka apki aapka aapki kyu kyun karna karne padhai hoga hogi milega milegi milti
           milta sakta sakte sakti raha rahi tha thi bhi lekin accha acha achha theek thik yaar bhai kab kaun kuch hum
