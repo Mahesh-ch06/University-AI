@@ -83,6 +83,8 @@ AGENT_BACKGROUND_WRITES = _flag("AGENT_BACKGROUND_WRITES", "true")
 # counsellor listens (what is asked now, in what order, what to leave out, the reply's shape). It runs beside the
 # handbook search, so it adds little or no wait; on any failure or timeout the turn runs without it.
 AGENT_UNDERSTANDING = _flag("AGENT_UNDERSTANDING", "true")
+# Ranks, packages, counts and dates in an answer must be in this turn's sources or the approved material (docs/127).
+AGENT_CHECK_FIGURES = _flag("AGENT_CHECK_FIGURES", "true")
 _raw_understand_model = os.getenv("AGENT_UNDERSTAND_MODEL") or AGENT_LITE_MODEL
 AGENT_UNDERSTAND_MODEL = MODEL_ALIASES.get(_raw_understand_model, _raw_understand_model) or AGENT_LITE_MODEL
 AGENT_UNDERSTAND_TIMEOUT = float(os.getenv("AGENT_UNDERSTAND_TIMEOUT", "4"))

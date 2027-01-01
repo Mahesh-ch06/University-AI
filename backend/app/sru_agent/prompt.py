@@ -10,7 +10,7 @@ from . import config, names
 
 # Change this whenever the wording below changes, so a chat log can be matched to the prompt
 # that produced it (AGENTS.md rule 13: prompts are versioned).
-PROMPT_VERSION = "2026-12-29.1"  # docs/125: Ph.D. facts and the PhD and PDF offices.
+PROMPT_VERSION = "2027-01-01.1"  # docs/127: the prices of the courses a question compares.
 
 _HIDDEN_PROFILE_KEYS = ("phone_saved", "last_lead_id", "last_lead_key", "last_lead_type", "last_fee",
                        # details from an EARLIER conversation: never used unless the student asks to reuse them
@@ -151,6 +151,7 @@ def build_dynamic_suffix(
     action_note: str | None = None,
     handbook_passages: str | None = None,
     fee_result: str | None = None,
+    price_comparison: str | None = None,
     faculty_result: str | None = None,
     persona: str | None = None,
     name_used_recently: bool = False,
@@ -200,6 +201,9 @@ def build_dynamic_suffix(
     looked_up = ""
     if fee_result:
         looked_up += (f"\nFEE CALCULATION ALREADY DONE FOR THIS MESSAGE (the calculate_fee result; the fee card is shown automatically). Answer from it:\n{fee_result}\n")
+    if price_comparison:
+        looked_up += (f"\nPRICES OF THE COURSES THEY COMPARE (from the fee calculator, before any scholarship; no card is shown). "
+                      f"Put each amount beside its own course and use this difference; for prices after a scholarship call a fee tool:\n{price_comparison}\n")
     if faculty_result:
         looked_up += (f"\nFACULTY PROFILES ALREADY FOUND FOR THIS MESSAGE (find_faculty result; card shown automatically). Answer from it:\n{faculty_result}\n")
     if handbook_passages:
@@ -247,6 +251,7 @@ def build_system_prompt(
     action_note: str | None = None,
     handbook_passages: str | None = None,
     fee_result: str | None = None,
+    price_comparison: str | None = None,
     faculty_result: str | None = None,
     persona: str | None = None,
     name_used_recently: bool = False,
@@ -266,6 +271,7 @@ def build_system_prompt(
         action_note=action_note,
         handbook_passages=handbook_passages,
         fee_result=fee_result,
+        price_comparison=price_comparison,
         faculty_result=faculty_result,
         persona=persona,
         name_used_recently=name_used_recently,
