@@ -45,9 +45,9 @@ on:
   workflow_dispatch:
     inputs:
       subset:
-        description: "pr (50 golden), all (full golden), extended (150 generated answers), students-1 to 4 (about 500 questions in four parts, answers printed), students-again (only the chats that went wrong before), students-owner (the university's corrections), students-canteen (food on campus), students-ranking (rankings), students-phd (the Ph.D.), compare-models (two models and two reasoning levels on the same questions) or handbook-index (vectors for changed handbook text)"
+        description: "pr (50 golden), all (full golden), extended (150 generated answers), students-1 to 4 (about 500 questions in four parts, answers printed), students-again (only the chats that went wrong before), students-owner (the university's corrections), students-canteen (food on campus), students-ranking (rankings), students-phd (the Ph.D.), compare-models (two models and two reasoning levels on the same questions), compare-cases (both models, rules applied to a given time or mark) or handbook-index (vectors for changed handbook text)"
         type: choice
-        options: [pr, all, extended, students-1, students-2, students-3, students-4, students-again, students-owner, students-canteen, students-ranking, students-phd, compare-models, handbook-index]
+        options: [pr, all, extended, students-1, students-2, students-3, students-4, students-again, students-owner, students-canteen, students-ranking, students-phd, compare-models, compare-cases, handbook-index]
         default: "pr"
 
 permissions:
@@ -289,7 +289,7 @@ jobs:
   students:
     name: Student questions
     needs: key-check
-    if: github.event_name == 'workflow_dispatch' && (startsWith(inputs.subset, 'students-') || inputs.subset == 'compare-models') && needs.key-check.outputs.has_key == 'true'
+    if: github.event_name == 'workflow_dispatch' && (startsWith(inputs.subset, 'students-') || startsWith(inputs.subset, 'compare-')) && needs.key-check.outputs.has_key == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 100
     concurrency: *testing-key
@@ -308,6 +308,7 @@ jobs:
         run: |
           case "$SUBSET" in
             compare-models) exec python -u evals/compare_models.py ;;
+            compare-cases) exec python -u evals/compare_models.py --settings light standard --ids case- two-hot-water two-dream-offer two-honours-credits ;;
             students-again|students-owner|students-canteen|students-ranking|students-phd) set -- "--${SUBSET#students-}" ;;
             *) set -- --part "${SUBSET#students-}/4" ;;
           esac

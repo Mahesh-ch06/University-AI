@@ -5,7 +5,7 @@ The reading step (understanding.py) is shared: its plan is kept for the question
 answer differs. A setting uses one model and never falls back to another.
 
 Questions: golden questions that the lighter model answers today (LIGHT_GOLDEN) and golden/model_comparison.jsonl, whose
-answers need two handbook rules together. All are written for this test. Nobody's personal data is in them.
+answers need two handbook rules together ("two-") or one rule applied to a given time or mark ("case-"). All are written for this test. Nobody's personal data is in them.
 
 The automatic score finds missing facts only. Each answer is printed as one "ROW {json}" line, so that the answers can
 be read without the name of the setting. A run stopped by quota or time is incomplete (exit 2); the order of the
@@ -66,7 +66,7 @@ def table(rows: list[dict], names: list[str]) -> list[str]:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description="Compare two Gemini models and two reasoning levels.")
-    ap.add_argument("--ids", nargs="*", help="only these questions")
+    ap.add_argument("--ids", nargs="*", help="only these questions; \"case-\" stands for all that begin with it")
     ap.add_argument("--settings", nargs="*", choices=list(SETTINGS), default=list(SETTINGS))
     ap.add_argument("--model-pause", type=float, default=6, help="minimum seconds for each model call")
     ap.add_argument("--max-minutes", type=float, default=80)
@@ -79,7 +79,7 @@ async def run(args: argparse.Namespace) -> int:
             sys.exit("Use disposable loopback databases only")
     if not os.getenv("GEMINI_API_KEY"):
         sys.exit("Missing Gemini evaluation key")
-    items = [item for item in questions() if not args.ids or item["id"] in args.ids]
+    items = [item for item in questions() if not args.ids or item["id"].startswith(tuple(args.ids))]
     os.chdir(BACKEND)
     sys.path.insert(0, str(BACKEND))
     from app import main

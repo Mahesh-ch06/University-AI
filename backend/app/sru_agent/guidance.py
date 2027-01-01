@@ -109,7 +109,8 @@ def concern(query: str) -> Concern | None:
     if has(r"\b(?:placed|hired|got jobs?|placement rate)\b") and has(r"student|how many|headcount|percentage"):
         return Concern("the number of distinct students placed", "the branch, graduating batch and unique hires "
                        "with the placement cell. One student can receive multiple offers")
-    if has(r"how many|number of|strength|enrolment|enrollment|class size|intake") and has(r"student|intake|enrol|seats?|class size|class strength"):
+    if has(r"how many|number of|strength|enrolment|enrollment|class size|intake") and has(r"student|intake|enrol|seats?|class size|class strength") and not (
+            has(r"how many\s+(?:(?!students?\b|seats?\b)\w+\s+){1,3}?(?:do|does|can|could|must|should|may|will)\b") and not has("intake|seats?|enrol")):
         key = fees.find_program(text)
         programme = fees.short_name(key) if key else "the programme"
         return Concern(f"the current student count for {programme}",

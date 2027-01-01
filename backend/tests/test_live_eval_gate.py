@@ -387,14 +387,14 @@ def test_actions_runs_the_extended_review_only_as_a_separate_manual_suite():
     choice = workflow["on"]["workflow_dispatch"]["inputs"]["subset"]
     assert choice["default"] == "pr" and choice["options"] == [
         "pr", "all", "extended", "students-1", "students-2", "students-3", "students-4", "students-again", "students-owner", "students-canteen", "students-ranking", "students-phd",
-        "compare-models", "handbook-index"]
+        "compare-models", "compare-cases", "handbook-index"]
     jobs = workflow["jobs"]
     golden, extended = jobs["live-eval"], jobs["extended"]
     assert golden["name"] == "Live model eval (golden subset)"
     assert golden["needs"] == extended["needs"] == "key-check"
     assert golden["if"] == ("needs.key-check.outputs.has_key == 'true' && "
                             "(github.event_name == 'pull_request' || inputs.subset == 'pr' || inputs.subset == 'all')")
-    for name, subset in (("students", "(startsWith(inputs.subset, 'students-') || inputs.subset == 'compare-models')"), ("handbook-index", "inputs.subset == 'handbook-index'")):
+    for name, subset in (("students", "(startsWith(inputs.subset, 'students-') || startsWith(inputs.subset, 'compare-'))"), ("handbook-index", "inputs.subset == 'handbook-index'")):
         assert jobs[name]["if"] == (f"github.event_name == 'workflow_dispatch' && {subset} "
                                     "&& needs.key-check.outputs.has_key == 'true'")
         assert jobs[name]["concurrency"]["group"] == golden["concurrency"]["group"]

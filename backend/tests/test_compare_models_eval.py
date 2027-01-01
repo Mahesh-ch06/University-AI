@@ -13,7 +13,7 @@ def test_questions_exist_once_and_name_a_handbook_file():
     assert len({i["id"] for i in items}) == len(items)
     assert set(cm.LIGHT_GOLDEN) <= {i["id"] for i in items}
     for item in items:
-        if item["id"].startswith("two-"):
+        if item["id"].startswith(("two-", "case-")):
             source = reference_file(item)
             assert source and item["expect"], item["id"]
             for pattern in (*item["expect"], *item.get("must_not", [])):

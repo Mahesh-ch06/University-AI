@@ -291,14 +291,27 @@ def _near(value: float, known: Iterable[float], round_: str) -> bool:
     return False
 
 
+_AN_OFFER = re.compile(r"\b(?:offers?|offered|offering|ctc|drives?|compan(?:y|ies)|packages?)\b", re.I)
+
+
+def twice_an_offer(sentence: str, said: str) -> set[str]:
+    """Placement policy: a placed student may still sit for a company that pays at least double the offer in hand."""
+    if not _AN_OFFER.search(sentence) or _AVERAGE.search(sentence) or re.search(r"\b(?:highest|record|maximum)\b", sentence, re.I):
+        return set()
+    offers = {v for text in (said, sentence) for p in _pay(_plain(text)) if p.unit == "year" for v in p.values}
+    return {f"{2 * v:g}" for v in offers} & {f"{v:g}" for p in _pay(_plain(sentence)) if p.unit == "year" for v in p.values}
+
+
 def _wrong_pay(sentence: str, known: list[_Known], said: str) -> str | None:
-    typed = {(v, p.unit) for p in _pay(said) for v in p.values}
+    typed, doubled = {(v, p.unit) for p in _pay(said) for v in p.values}, twice_an_offer(sentence, said)
     for p in _pay(sentence):
         if any((v, p.unit) in typed for v in p.values) and (_NEGATED.search(sentence) or _HOPES.search(sentence)):
             continue                                                # "a 12 LPA package isn't guaranteed"
         before, average = sentence[:p.start].replace("₹", " "), _is_average(sentence, p.start)
         round_ = ("over" if _OVER.search(before) or "+" in sentence[p.start:p.end] else "about" if _ABOUT.search(before) else "")
         for v in p.values:
+            if f"{v:g}" in doubled:
+                continue
             of = [k for src in known for (k, unit), is_average in src.pay.items() if unit == p.unit and (is_average or not average)]
             if not _near(v, [*of, *(int(k) for k in of if k >= 20)], round_):       # "46-51 LPA" for 46.38 and 51
                 return f"{'average ' if average else ''}package {v:g} in no source"

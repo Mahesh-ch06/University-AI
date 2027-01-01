@@ -327,6 +327,27 @@ def _number_found(n: str, have: set[str]) -> bool:
     return False
 
 
+_MORE = re.compile(r"(?<![₹\d,.])(\d{1,3})\*{0,2}\s+(?:additional|extra|more)\s+([a-z]{5,})", re.I)
+_TWICE = re.compile(r"ctc[^.\n]{0,40}rule|twice|\bdouble\b", re.I)
+
+
+def worked_out(sentence: str, texts: list[str], said: str = "") -> set[str]:
+    """Figures no source prints because they follow from two that it does (docs/132).
+
+    "176 credits": 160 of the degree and "16 additional credits" for honours, both in this turn's passages.
+    "10 LPA or more": at least double the offer of 5 LPA the student named, where the passages give that rule."""
+    plain, out = re.sub(r"[*$\\]", "", sentence), set()
+    for more, unit in {(int(m[1]), m[2].lower().rstrip("s")) for t in texts for m in _MORE.finditer(t)}:
+        for m in re.finditer(rf"(?<![₹\d,.])(\d{{2,3}})\s+(?:\w+\s+){{0,2}}{unit}", plain, re.I):
+            rest = str(int(m[1]) - more)
+            if any(unit in t.lower() and rest in _numbers(t) for t in texts):
+                out |= {m[1], rest, str(more)}
+    if any(_TWICE.search(t) for t in texts):
+        from .typed_figures import twice_an_offer
+        out |= twice_an_offer(plain, said)
+    return out
+
+
 _TABLE_RULE = re.compile(r"^\|?[\s:|-]*-{3,}[\s:|-]*$")      # a markdown table's "|---|---:|" row: no content
 
 
@@ -406,6 +427,7 @@ def select(answer_with_markers: str, candidates: list[dict], limit: int = 4, sai
         for key in [c.get("passage_id"), *(c.get("aliases") or [])]:
             if key:
                 by_id.setdefault(str(key).lower(), []).append(c)
+    texts = [str(c.get("text", "")) for c in candidates]
     parts = claims(answer_with_markers)
     marked = any(ids for _, ids in parts)
     chosen: list[dict] = []
@@ -423,9 +445,9 @@ def select(answer_with_markers: str, candidates: list[dict], limit: int = 4, sai
             pool = [c for c in candidates if len(_words(sentence) & _words(c.get("text", ""))) >= 3]
         else:
             pool = []
-        hit, misses = False, []
+        hit, misses, known = False, [], given | worked_out(sentence, texts, said)
         for cand in pool:
-            ok, why = supports(sentence, cand.get("text", ""), given, whole=bool(cand.get("tool")))
+            ok, why = supports(sentence, cand.get("text", ""), known, whole=bool(cand.get("tool")))
             if ok:
                 hit = True
                 if cand not in chosen:
@@ -439,7 +461,7 @@ def select(answer_with_markers: str, candidates: list[dict], limit: int = 4, sai
             # read this turn that says the same thing: the sentence is true and only its id is wrong (23 Dec 2026).
             for cand in sorted(candidates, key=lambda c: not c.get("tool")):
                 same = cand.get("tool") or len(_words(sentence) & _words(cand.get("text", ""))) >= 3
-                if same and cand not in named and supports(sentence, cand.get("text", ""), given,
+                if same and cand not in named and supports(sentence, cand.get("text", ""), known,
                                                             whole=bool(cand.get("tool")))[0]:
                     hit = True
                     if cand not in chosen:
