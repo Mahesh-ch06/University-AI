@@ -747,7 +747,7 @@ async def tool_start_guided_check(args, ctx):
 
 
 _EXPLICIT_FEE_ASK = re.compile(
-    r"\b(?:fees?|fess|tuition|cost|costly|expensive|higher|charge\w*|how\s+much|per\s+sem\w*|semester|"
+    r"\b(?:fees?|fess|tuition|costs?|costl(?:y|ier|iest)|cheap(?:er|est)?|expensive|higher|charge\w*|how\s+much|per\s+sem\w*|semester|"
     r"pay(?:able)?|amount|slab\w*|scholarship\w*|waiver|concession\w*|discount|budget|afford|emi|loan|inr|rs\.?|"
     r"karchu|kharch[a]?)\b|₹|ఫీజ[ుూ]?|ఫీస[ు]?|ఫీస్|శుల్క[ంా]|शुल्क|फ़ीस|फीस",
     re.IGNORECASE,

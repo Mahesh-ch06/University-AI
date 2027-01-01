@@ -233,6 +233,8 @@ _ASKED = {
     "money": r"₹|\brs\.?\s?\d|\binr\b|\bfees?\b|\bcosts?\b|\bprices?\b|\bcharges?\b|how much|\bpay(?:ment)?\b|deposit",
     "pay": r"\blpa\b|package|salar|placement|recruit|stipend",
     "count": r"how many|number of|percentage of|\brate\b|intake|strength",
+    "ranking": r"\bnirf\b|\bqs\b|times higher|greenmetric|\brank(?:ed|ings?)\b|\b(?:sru|university|college)(?:['’]s)?\s+(?:\w+\s+){0,2}rank\b|"
+               r"\brank\s+(?:of|for|is)\s+(?:the\s+)?(?:sru?|university|college)\b",
     "marks": r"cgpa|\bmarks?\b|\brank|percentile|cut-?\s?off|eligib|qualif",
     "permission": r"allow|permit|can (?:i|we|my|they|you|he|she)\b|prohibit|banned",
     "place": r"\bwhere\b|locat|how far|distance|\bkm\b",
@@ -255,6 +257,7 @@ def _placement_record() -> str:
 
 def conflict_reply(query: str, cite: dict, passages: str, *, repeated=False, english=True) -> str:
     """The reply without its wrong sentences. The missing piece is named only when the student asked about it."""
+    from . import rankings
     from .fee_access import says_something
     kept = cite["kept"] if "kept" in cite else " ".join(cite.get("supported_claims") or [])
     if kept and not english:
@@ -271,6 +274,8 @@ def conflict_reply(query: str, cite: dict, passages: str, *, repeated=False, eng
     elif "scholarship" in asked:
         # The fee card has every band, so nothing is unconfirmed: the marks decide which one applies.
         gap = "Your board, final marks and programme decide the merit band. Tell me your marks and I’ll check it on the fee card."
+    elif "ranking" in asked and not re.search(r"cet\b|\bjee\b", query, re.I) and (results := rankings.official(query)):
+        gap = results                    # a rank no source has is replaced by SRU's results in that ranking
     elif asked == {"pay"} and kept and (record := _placement_record()):
         gap = record                     # a wrong package is replaced by the ones SRU has published
     elif "deadline" in asked and (closing := _application_deadline(query)):

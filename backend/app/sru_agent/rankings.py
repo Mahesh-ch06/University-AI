@@ -83,6 +83,12 @@ def _line(table: Table) -> str:
     return name + " ".join(f"{r.label}: {_row(r, said=table.reported)}" for r in table.rows)
 
 
+def official(question: str) -> str:
+    """SR University's results in the ranking a question names, or in the main ones: in place of a rank no source has."""
+    named = [k for word, keys in _BODIES.items() if re.search(rf"\b{word}\b", question, re.I) for k in keys]
+    return "\n".join(f"- {_line(t)}" for t in _active(dict.fromkeys(named or MAIN)))
+
+
 def _several(chosen: list[Table]) -> str:
     return "SR University’s results in each ranking:\n\n" + "\n\n".join(
         f"### {t.body}\n\n" + "\n".join(f"- **{r.label}:** {_row(r)}" for r in t.rows) for t in chosen)

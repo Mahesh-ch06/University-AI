@@ -40,7 +40,7 @@ from .lingo import registry as lingo_registry, localize as lingo_localize, norma
 from . import university_overview
 from . import companion, dining, phd, places, placement_answers, study_guidance, conversation, focused_answers, guidance, merit, rankings, social_suggestions, counsellor_updates, why_sru
 from . import estimates, fee_access, interaction, next_question, open_question, reviewed, standing, wording
-from . import campus_life, citations, conduct, programme_catalogue, education_loans, language, names, language_turn, compound, library, fact_service, fee_coordinator, fee_journey, fee_plan, llm_loop, observability, policy_engine, policy_models, policy_service, postprocess, semantic_router, structured_flows, suggestion_policy, tool_runner, understanding
+from . import campus_life, citations, conduct, fee_statements, typed_figures, programme_catalogue, education_loans, language, names, language_turn, compound, library, fact_service, fee_coordinator, fee_journey, fee_plan, llm_loop, observability, policy_engine, policy_models, policy_service, postprocess, semantic_router, structured_flows, suggestion_policy, tool_runner, understanding
 from .llm_loop import (
     GeminiAgentProvider,
     ModelUnavailable,
@@ -969,6 +969,15 @@ def _use_model(client=None) -> bool:
     return bool(config.GEMINI_API_KEY) and not _runtime.cooling_down()
 
 
+def _compared_prices(message: str, ctx: dict, client=None) -> list[str]:
+    """The courses whose prices this question compares, when the model answers it from the calculator's figures
+    (docs/127). [] while the mobile number is missing: that rule comes first. The one-course fee steps showed only one
+    of the courses ("fee difference between CSE and ECE" got the CSE fee)."""
+    if ctx.get("fee_needs_phone") or not _use_model(client):
+        return []
+    return fee_statements.courses_compared(message)
+
+
 def _conversation_note(conv_state: dict | None, profile: dict | None, history: list | None = None) -> str:
     """What the conversation has established so far, for the model: programme, details given, open step,
     the topic, what was already said. Built from the app's own state (so a follow-up such as "what about the
@@ -1223,6 +1232,7 @@ async def _model_words(brief: str, message: str, session_id: str, *, history=Non
     checked, problems = answer_check.check(text, sources=[facts or "", brief])
     if not problems:
         checked, problems = await answer_check.check_people(checked, evidence=[facts or "", brief])
+    problems = problems or [w.reason for w in typed_figures.check([s for s, _ in citations.claims(checked)], [facts or "", brief], said=message)]
     if problems:
         log.info("model words rejected for session %s: %s", (session_id or "")[:8], "; ".join(problems)[:200])
         return None
@@ -1834,6 +1844,10 @@ def _turn_fee_result(turn_evidence: list, prefetched_fee: dict | None) -> dict |
 # Tools whose results come from the fee engine (fees.py): a fee answer may quote their amounts.
 _FEE_ENGINE_TOOLS = frozenset({"calculate_fee", "compare_programs", "get_special_concessions", "share_fee_estimate",
                                "get_program_info", "list_programs"})
+
+
+def _earlier_replies(history: list | None) -> str:
+    return "\n".join(str(h.get("text") or "") for h in (history or [])[-12:] if isinstance(h, dict) and h.get("role") in ("assistant", "model"))
 
 
 def _fee_engine_sources(turn_evidence: list, fee_note: str | None = None, cards: list | None = None) -> list:
@@ -4068,7 +4082,7 @@ async def _run_turn(
                      or fees.find_program(message))
                 and (fee_coordinator.direct_tuition(message) or
                      (conv_state.get("direct_fee_program") and fees.find_program(message) and not _ASKS_SOMETHING.search(message)))
-                and not _fee_overview_question(message)):
+                and not _fee_overview_question(message) and not _compared_prices(message, ctx, client)):
             key = fees.find_program(message) or conv_state.get("active_program") or profile.get("program_interest")
             details = fee_coordinator.wants_fee_structure(message) or (
                 conv_state.get("direct_fee_program") == "details" and not fee_coordinator.direct_tuition(message))
@@ -4939,7 +4953,7 @@ async def _run_turn(
         # ---- A fee question ("B.Tech CSE fees", "MBA fee?") evaluates first (v4.13.0, admin "fee_questions"): the
         # marks and eligibility, the merit scholarship, special concessions, hostel, then the FINAL fee, step by step
         # (fee_intake's counsellor steps -> fee_journey). "Just show the ... fee" gives the standard fee at once.
-        if not form and not dlg_busy and _starts_fee_evaluation(message, conv_state):
+        if not form and not dlg_busy and _starts_fee_evaluation(message, conv_state) and not _compared_prices(message, ctx, client):
             # The programme the student named last (active_program) wins over the one an earlier eligibility
             # check left in the dialogue (v4.19.1: "M.Tech" typed, then this chip used B.Tech CSE again).
             fee_prog = fees.find_program(message) or conv_state.get("active_program") \
@@ -6361,7 +6375,7 @@ async def _run_turn(
         is_other_fee_inquiry = False
         if not action_note and not action and conv_state.get("pending_action") not in ("callback", "campus_visit") \
                 and intent not in ("CAMPUS_VISIT_BOOKING", "CAMPUS_VISIT_BOOKING_WITH_DATE", "DATE_CONFIRMATION_YES",
-                                   "DATE_CONFIRMATION_NO"):
+                                   "DATE_CONFIRMATION_NO") and not _compared_prices(message, ctx, client):
             # 0. Check affordability and concession multi-step flow
             # docs/94: a loan question is answered by the model with the loan note, not the concession steps
             if (conv_state.get("affordability_flow") or affordability.is_affordability_query(message)) \
@@ -6529,6 +6543,13 @@ async def _run_turn(
         )
     else:
         fee_args = _fee_args_from_message(message, profile) if not action_note else None
+
+    # "Is ECE cheaper than CSE?": one calculation can't answer it, and without one the model gave a price from memory
+    # (docs/127). Every course it names is priced before the answer is written.
+    compared = [] if action_note else _compared_prices(message, ctx, client)
+    price_comparison = fee_statements.comparison(compared) if compared else None
+    if price_comparison:
+        fee_args = None
 
     # The standard-price button has a complete answer from the calculator. Do not ask
     # the model to estimate it again or interpret an interim result as a final grade.
@@ -6708,7 +6729,7 @@ async def _run_turn(
     shown, hold_from = 0, None        # live text shown so far / where the first sensitive detail starts
     turn_evidence: list = list(target_capture_evidence) + (
         [{"tool": "replied_message", "result": reply_context}] if reply_context else []
-    )
+    ) + ([{"tool": "compare_programs", "result": price_comparison}] if price_comparison else [])
     allow_fee_text = bool(
         tools._EXPLICIT_FEE_ASK.search(lingo_normalize.understood(message or ""))
         or fee_args
@@ -6804,6 +6825,7 @@ async def _run_turn(
                 profile=_prompt_profile(ctx["profile"], conv_state), variant_id=variant_id, used_openings=assistant_openings,
                 about_sru_angle=about_sru_angle, pending_action=pending, action_note=action_note,
                 handbook_passages=passages, fee_result=fee_note, faculty_result=faculty_note,
+                price_comparison=json.dumps(price_comparison, ensure_ascii=False) if price_comparison else None,
                 persona=persona, name_used_recently=name_used_recently,
                 conversation_note=_conversation_note(conv_state, ctx["profile"], history),
                 reply_brief=_reply_brief(
@@ -6835,6 +6857,8 @@ async def _run_turn(
             provider = GeminiAgentProvider(link, runtime=_runtime)
             if live_ok and _can_stream(link, runtime=_runtime):
                 resp, round_text = None, ""
+                figures = typed_figures.Checker([passages, facts_note, fee_note, faculty_note, cards, turn_evidence], said=message,
+                                                history=_earlier_replies(history)) if typed_figures.enabled() else None
                 async for kind, value in provider.stream_with_tools(contents, cfg):
                     if kind == "text":
                         round_text += value
@@ -6872,6 +6896,8 @@ async def _run_turn(
                                     fee_sources=_fee_engine_sources(turn_evidence, fee_note))
                                 if not seg_probs:
                                     _, seg_probs = await answer_check.check_people(checked_seg, evidence=ev_sources)
+                                if figures and not seg_probs:
+                                    seg_probs = figures.wrong(sentence for sentence, _ in citations.claims(seg))
                                 if not cited_conflict and not seg_probs and checked_seg == seg and not ai_guard.leak_reason(streamed) and not _has_unasked_fee_block(seg):
                                     if turn_telemetry.first_token_ms is None:
                                         turn_telemetry.first_token_ms = round((time.perf_counter() - started) * 1000, 2)
@@ -6881,6 +6907,8 @@ async def _run_turn(
                                     hold_from = next_sens.start() if next_sens else None
                         limit = len(streamed) - 12 if hold_from is None else min(hold_from, len(streamed) - 12)
                         limit = citations.safe_stream_cut(streamed, limit)   # never half a [Pa3f1] id
+                        if figures and limit > shown:
+                            limit = figures.live_cut(streamed, shown, limit)
                         # Keep a short opening fragment until there is enough text to show.
                         if limit > shown and (shown or len(streamed) >= 32) and not ai_guard.leak_reason(streamed):
                             if turn_telemetry.first_token_ms is None:
@@ -7095,6 +7123,11 @@ async def _run_turn(
                                  telemetry=turn_telemetry.to_dict()):
                 yield ev
             return
+        if compared and not shown:                      # the calculator's prices are known without the model
+            async for ev in _say(fee_statements.price_line(compared), message, session_id, conversation_id, used, cards,
+                                 profile=profile, telemetry=turn_telemetry.to_dict()):
+                yield ev
+            return
         # An explicit, single calculation has already returned a verified result. No new
         # tool call, inference from a partial answer, or change to the contact gate.
         if (model_first and not used and not (pending or action_note or multiple or fee_part or is_compare_q)
@@ -7136,6 +7169,9 @@ async def _run_turn(
                     fee_sources=_fee_engine_sources(turn_evidence, fee_note))
                 if not tail_probs:
                     _, tail_probs = await answer_check.check_people(checked_tail, evidence=ev_sources)
+                if not tail_probs:
+                    tail_probs = typed_figures.check([sentence for sentence, _ in citations.claims(tail)],
+                                                     [*ev_sources, cards, turn_evidence], said=message, history=_earlier_replies(history))
                 if not tail_probs and checked_tail == tail and not _has_unasked_fee_block(tail):
                     safe_tail = tail
             note = ""
@@ -7317,7 +7353,7 @@ async def _run_turn(
     if saved_now:
         await clear_pending()
 
-    final = final or canned_action_text or get_fallback_text(session_id)
+    final = final or canned_action_text or fee_statements.price_line(compared) or get_fallback_text(session_id)
     if tools._RE_SHARE.search(message):
         # Model text cannot attest to delivery. Only this turn's tool can supply the URL.
         link_result = next((e.get("result") for e in turn_evidence if e.get("tool") == "share_fee_estimate"
@@ -7326,7 +7362,8 @@ async def _run_turn(
             final = tools.share_link_text(link_result)
         elif re.search(r"\b(?:sent|forwarded|delivered|shared)\b.{0,70}\bwhatsapp\b|wa\.me/\?text=", final, re.I):
             final = "I can prepare a WhatsApp link for you to open and send. No message has been sent."
-    if model_text and final == model_text:
+    from_model = bool(model_text) and final == model_text
+    if from_model:
         # Self-check (v4.12.0): the model's numbers against this turn's verified data before sending.
         from . import answer_check
         fee_card = next((c["data"] for c in cards if isinstance(c, dict) and c.get("type") == "calculate_fee"
@@ -7334,7 +7371,7 @@ async def _run_turn(
         evidence = [passages, fee_note or "", faculty_note or "", facts_note or "", cards, *turn_evidence]
         this_fee = fee_card or _turn_fee_result(turn_evidence, prefetched_fee)
         final, problems = answer_check.check(final, fee_result=this_fee, sources=evidence, said=message,
-                                             exact=engine_line(this_fee, message),
+                                             exact=engine_line(this_fee, message) or fee_statements.price_line(compared),
                                              fee_sources=_fee_engine_sources(turn_evidence, fee_note, cards))
         turn_telemetry.verification_failures += len(problems or [])
         final, people_problems = await answer_check.check_people(final, evidence=evidence)
@@ -7377,6 +7414,10 @@ async def _run_turn(
     except Exception:
         log.exception("source references skipped")
         cite = {"sources": [], "rejected": [], "had_passages": False}
+    if from_model:
+        # A rank, package, count or date without a source id is in this turn's sources or the approved ones (docs/127).
+        cite = typed_figures.without_wrong(cite, marked, [passages, fee_note or "", faculty_note or "", facts_note or "", cards, turn_evidence],
+                                           said=message, history=_earlier_replies(history))
     if overview and not (shown or used or pending or action_note) and (cite.get("contradicted") or legacy):
         turn_telemetry.verification_failures += 1
         async for ev in recover_overview("overview_verification", link):
@@ -7463,8 +7504,8 @@ async def _run_turn(
         for c in contextual_cards:
             if declined_hostel and c.get("type") in ("hostel_facilities", "video_recommendations", "get_university_videos"):
                 continue
-            if personalised and c.get("type") == "fee_breakdown":
-                continue  # the student already has their own numbers; no generic table underneath
+            if (personalised or compared) and c.get("type") == "fee_breakdown":
+                continue  # the student already has their own numbers (or several courses'); no generic table underneath
             if has_video_card and c.get("type") in ("get_university_videos", "video_recommendations"):
                 continue  # tool already provided video card; do not duplicate
             if c not in cards:

@@ -199,6 +199,11 @@ async def lifespan(fastapi_app: FastAPI):
             logger.info("Handbook keyword index ready: %d passages.", knowledge.reload())
         except Exception as err:
             logger.warning("Handbook keyword index could not be built: %s", err)
+        try:
+            from app.sru_agent import typed_figures
+            await asyncio.to_thread(typed_figures.prepare)   # docs/127
+        except Exception as err:
+            logger.warning("The approved figures could not be read: %s", type(err).__name__)
 
         r = getattr(fastapi_app.state, "redis", None)
         if r is not None:

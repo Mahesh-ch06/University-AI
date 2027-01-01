@@ -384,9 +384,15 @@ _FIGURE = re.compile(r"ఎంత|कितन|\b(?:entha|kitn[aei]|how\s+much|wh
                      r"\b\d+(?:\.\d+)?\s*(?:lakhs?|lacs?|k|rupees|rs)\b", re.I)
 
 
+# "ECE kanna CSE fee ekkuva na" (is the CSE fee more than ECE's): "ekkuva" compares two courses, it is no worry.
+_DEARER_THAN = re.compile(r"\b(?:kanna|kante|vs)\b|\bse\b.{0,25}\b(?:mehe?ng[ai]|maha?ng[ai]|zyada|jyada)|కంటే|కన్నా|से\s", re.I)
+
+
 def worries_about_cost(message: str) -> bool:
     """Afraid of the cost, without asking for a figure: a question about support, not about a price."""
-    return bool(_WORRY.search(message or "")) and not _FIGURE.search(message or "")
+    from . import fee_statements
+    return (bool(_WORRY.search(message or "")) and not _FIGURE.search(message or "")
+            and not (_DEARER_THAN.search(message) and fee_statements.courses_compared(message)))
 
 
 _CONCESSIONS = re.compile(
