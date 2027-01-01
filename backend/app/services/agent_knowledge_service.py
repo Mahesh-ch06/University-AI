@@ -114,15 +114,18 @@ async def agent_knowledge_search(query: str) -> list:
     try:
         from app.db.chroma import get_chroma_client, run_chroma
         from app.services.rag_service import COLLECTION_NAME
+        from app.sru_agent import config as agent_config
 
         def open_collection():
             # The first PersistentClient construction also performs blocking disk I/O.
             return get_chroma_client().get_or_create_collection(
                 name=COLLECTION_NAME, metadata={"hnsw:space": "cosine"})
 
-        collection = await run_chroma(open_collection)
-        emb = await _cached_embed_query(query)
-        results = await run_chroma(collection.query, query_embeddings=[emb], n_results=8)
+        # A student is waiting: the embedding service may try three times for 30 seconds each (docs/131).
+        async with asyncio.timeout(agent_config.AGENT_SEARCH_TIMEOUT):
+            collection = await run_chroma(open_collection)
+            emb = await _cached_embed_query(query)
+            results = await run_chroma(collection.query, query_embeddings=[emb], n_results=8)
         docs = (results.get("documents") or [[]])[0]
         metas = (results.get("metadatas") or [[]])[0]
         dists = (results.get("distances") or [[]])[0] or [None] * len(docs)

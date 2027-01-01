@@ -70,7 +70,7 @@ def test_website_facts_grounded_in_prompts():
     assert "Sri Rajeshwara Educational Society" in prompt
     assert "Deepak Garg" in prompt
     assert "9,300+" in prompt
-    assert "2,900+" in prompt
+    assert "2,700+" in prompt
     assert "UI GreenMetric" in prompt
     assert "Sparkrill" in prompt
 

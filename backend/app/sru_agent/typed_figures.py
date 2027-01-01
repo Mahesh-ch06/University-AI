@@ -291,14 +291,27 @@ def _near(value: float, known: Iterable[float], round_: str) -> bool:
     return False
 
 
+_AN_OFFER = re.compile(r"\b(?:offers?|offered|offering|ctc|drives?|compan(?:y|ies)|packages?)\b", re.I)
+
+
+def twice_an_offer(sentence: str, said: str) -> set[str]:
+    """Placement policy: a placed student may still sit for a company that pays at least double the offer in hand."""
+    if not _AN_OFFER.search(sentence) or _AVERAGE.search(sentence) or re.search(r"\b(?:highest|record|maximum)\b", sentence, re.I):
+        return set()
+    offers = {v for text in (said, sentence) for p in _pay(_plain(text)) if p.unit == "year" for v in p.values}
+    return {f"{2 * v:g}" for v in offers} & {f"{v:g}" for p in _pay(_plain(sentence)) if p.unit == "year" for v in p.values}
+
+
 def _wrong_pay(sentence: str, known: list[_Known], said: str) -> str | None:
-    typed = {(v, p.unit) for p in _pay(said) for v in p.values}
+    typed, doubled = {(v, p.unit) for p in _pay(said) for v in p.values}, twice_an_offer(sentence, said)
     for p in _pay(sentence):
         if any((v, p.unit) in typed for v in p.values) and (_NEGATED.search(sentence) or _HOPES.search(sentence)):
             continue                                                # "a 12 LPA package isn't guaranteed"
         before, average = sentence[:p.start].replace("₹", " "), _is_average(sentence, p.start)
         round_ = ("over" if _OVER.search(before) or "+" in sentence[p.start:p.end] else "about" if _ABOUT.search(before) else "")
         for v in p.values:
+            if f"{v:g}" in doubled:
+                continue
             of = [k for src in known for (k, unit), is_average in src.pay.items() if unit == p.unit and (is_average or not average)]
             if not _near(v, [*of, *(int(k) for k in of if k >= 20)], round_):       # "46-51 LPA" for 46.38 and 51
                 return f"{'average ' if average else ''}package {v:g} in no source"
@@ -404,21 +417,31 @@ class Checker:
         """The sentences whose rank, package, count or date is in no source."""
         return [Wrong(s, *reason) for s in sentences if re.search(r"\d", s) and (reason := self._reason(s))]
 
-    def live_cut(self, text: str, start: int, end: int) -> int:
-        """How much of a streamed answer can be shown. A sentence with a figure waits until it is finished, one whose
-        figure is in no source is not shown, so nothing appears and then disappears."""
+    def live_cut(self, text: str, start: int, end: int, disagrees=None) -> int:
+        """How much of a streamed answer can be shown. A sentence with a figure (a rank, a count, a date, a time) waits
+        until it is finished. One whose figure is in no source, or that says something else than the source it names
+        (`disagrees`), is not shown. So nothing appears and then disappears."""
         from . import citations
         # the digits of a source id ("[Pa3f1]") are no figure: stopping at one showed "[Pa" to the student
         figures = citations.without_marks(text)
-        at = max((m.end() for m in _LIVE_END.finditer(text, 0, start)), default=0)
+
+        def past_marks(pos: int) -> int:                            # "... 45th. [Pa3f1] It has": the id is the first sentence's
+            return len(figures) - len(figures[pos:].lstrip())
+
+        at = past_marks(max((m.end() for m in _LIVE_END.finditer(text, 0, start)), default=0))
         while at < end:
             finish = _LIVE_END.search(text, max(at, start))
             stop = finish.end() if finish else len(text)
             figure = _DIGIT.search(figures, max(at, start), min(stop, end))
             if figure and not finish:
                 return figure.start()
-            if figure and self._reason(citations.strip_markers(text[at:stop])):
-                return max(at, start)
+            if figure:
+                stop = past_marks(stop)
+                if disagrees and (stop == len(text) or text[stop] == "[" and "]" not in text[stop:]):
+                    return figure.start()                           # the id of its source can still follow
+                sentence = text[at:stop]
+                if self._reason(citations.strip_markers(sentence)) or disagrees and disagrees(sentence):
+                    return max(at, start)
             at = stop
         return end
 

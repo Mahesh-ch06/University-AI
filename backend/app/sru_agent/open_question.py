@@ -257,6 +257,53 @@ def about_money(message: str, state: dict, history: list, *, waiting: str | None
     return None
 
 
+# "Include the hostel also", "Hostel kuda include chesi cheppu", "bus ke saath batao": the same fee with one more charge.
+_CHARGES = (("hostel", r"hostels?|hostal|హాస్టల్\S*|हॉस्टल"), ("bus", r"bus|transport|బస్\S*|बस"))
+_JOINED = re.compile(r"\b(?:includ\w*|add(?:ing|ed)?|plus|along\s+with|with|tho|kalipi|kalupu\w*|saath|sath|milak\w*|jod\w*)\b|"
+                     r"కలిపి|కలుపు\S*|చేర్చి|साथ|सहित|मिला\S*|जोड़\S*", re.I)
+_JOINING_WORDS = frozenset("""
+a an the and also too as well in to it its this that on of for me my i we want need please pls ok okay so then now what about how much if
+include included including add adding added plus along with both fee fees cost costs charge charges price amount total full
+tell show give calculate say let know can could you would will be is ac non room sharing sir madam bro
+kuda kooda tho to kalipi kalupukoni kalupukuni chesi cheppu cheppandi cheppava cheppagalara entha enta avuthundi avutundi mottham inka mari ki ku
+bhi ke ka ki ko saath sath karke kar batao bataiye bataye milakar milake jodkar jod kitna kitni hoga hogi aur mein
+కూడా కలిపి చేర్చి చెప్పు చెప్పండి ఎంత మొత్తం అవుతుంది ఫీజు भी के साथ की का करके बताओ बताइए कितना कितनी होगा होगी कुल फीस मिलाकर जोड़कर सहित
+""".split())
+
+
+def added_charges(message: str) -> list[str]:
+    """The charges in a message that only asks to add them to something, e.g. ["hostel"]."""
+    text = (message or "").casefold()
+    if re.search(r"\d|%", text) or not _JOINED.search(text):
+        return []
+    words = [w.strip("?.,!:;()\"'’।") for w in re.sub(r"[/+-]", " ", text).split()]
+    words = [w for w in words if w]
+    charge = re.compile("|".join(rx for _, rx in _CHARGES))
+    if len(words) > 12 or not all(w in _JOINING_WORDS or charge.fullmatch(w) for w in words):
+        return []
+    return [name for name, rx in _CHARGES if any(re.fullmatch(rx, w) for w in words)]
+
+
+def with_charge(message: str, state: dict, history: list, *, waiting: str | None, answers_step: bool) -> str | None:
+    """The fee they asked for last, now with this charge: "B.Tech CSE total fee including hostel: Hostel kuda include
+    chesi cheppu". None when the last subject was no fee: the message is then about the hostel or the bus itself."""
+    from . import details_forms
+    more = added_charges(message)
+    if not more or answers_step or waiting not in (None, "phone") or state.get("pending_action") or state.get("confirm_lead"):
+        return None
+    for last in reversed([h.get("text") or "" for h in history or [] if h.get("role") == "user"][-_LOOK_BACK:]):
+        if earlier := added_charges(last):
+            more = [*earlier, *(m for m in more if m not in earlier)]
+            continue
+        if only_money(last):
+            continue
+        course = fees.find_program(last) or key_of(state.get("active_program") or "") or state.get("active_program")
+        if not details_forms.needs_phone(last) or course not in fees.load_data()["programs"]:
+            return None
+        return f"{fees.short_name(course)} total fee including {' and '.join(more)}: {message.strip()}"
+    return None
+
+
 _A_SCORE = re.compile(r"\W*(?:(?:i\s+(?:have|got|scored|secured)|my\s+(?:marks?|percentage|percent|rank|score)(?:\s+(?:is|are|was))?|it['’]?s|around|about)\s+)*"
                       r"\d[\d,.]*(?:\s*(?:/|out\s+of)\s*\d+)?\s*(?:%|per\s?cent(?:age)?|marks?|cgpa|gpa|(?:(?:tg|ts|ap)\s+)?(?:eapcet|eamcet|jee(?:\s+main)?)?\s*rank)?"
                       r"(?:\s+(?:in|for)\s+(?:inter(?:mediate)?|12th|class\s*12|degree|(?:(?:tg|ts|ap)\s+)?(?:eapcet|eamcet)|jee(?:\s+main)?))?\W*", re.I)

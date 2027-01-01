@@ -178,9 +178,9 @@ def _only_a_small_service(text: str) -> bool:
 
 def needs_phone(message: str) -> bool:
     """A question about fees, scholarships or concessions: answered only once a mobile number is on file."""
-    from . import fee_statements
+    from . import fee_access, fee_statements
     text = requested_topic(message)
-    if _only_a_small_service(text):
+    if _only_a_small_service(text) or fee_access.only_a_fine(text):
         return False
     if _FEE_WORDS.search(text) or _HOW_MUCH.search(text) and not _NOT_MONEY.search(text):
         return not _about_something_else(text)

@@ -21,7 +21,6 @@ The **Centre for Student Services and Placements (CSSP)** and the **Career and J
 * **Placement & Internship Scale**:
   * **Total Job Offers**: **1,300+** offers (and counting).
   * **Total Internships**: **3,500+** internships with top-tier technology and corporate organizations.
-  * **Average Package**: **6 LPA** across graduating engineering disciplines.
 
 * **Marquee Offers & Superstar Achievements**:
   * **44 LPA** @ **Salesforce**: Thangallapally Nithal (CSE – Batch 2025)
@@ -46,7 +45,7 @@ The **Centre for Student Services and Placements (CSSP)** and the **Career and J
   * **Recruiting Companies**: 150+ national and multinational recruiters, including Microsoft, Amazon, PayPal, Flipkart, Cisco, IBM, Accenture, Cognizant, Infosys, TCS, Wipro, Capgemini, Virtusa, Tech Mahindra, HCLTech, HSBC, DBS, PwC, ADP, Genpact, Synopsys, S&P Global, Bosch, Schneider Electric, Larsen & Toubro, Hexaware, Cyient, opentext, and core engineering firms.
 
 * **School-wise Placement Snapshot**:
-  - **Electronics & Communication Engineering**: highest ₹14.5 LPA (Flipkart); highest internship ₹50K/month; 10 students placed at ₹9 LPA; 300+ internships; average 5 LPA.
+  - **Electronics & Communication Engineering**: highest ₹14.53 LPA (Flipkart, Batch 2027); highest internship ₹50K/month; 10 students placed at ₹9 LPA; 300+ internships; average 5 LPA.
   - **Electrical & Electronics Engineering**: highest ₹12 LPA; average 4 LPA.
   - **Mechanical Engineering**: highest 6 LPA; average 4 LPA; 200+ internships.
   - **Civil Engineering**: average 6 LPA; 25+ companies visited.

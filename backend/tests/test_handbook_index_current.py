@@ -174,11 +174,8 @@ def test_an_empty_index_is_not_current(volume):
         f"{HANDBOOK_DOCS[0]['file']} is not indexed at its current version"
 
 
-def test_placement_correction_suppresses_stale_vector_claims_and_preserves_school_figures(committed_index):
-    from app.sru_agent.knowledge import without_retired_averages
-
-    docs = committed_index.get(include=["documents"])["documents"]
-    passages = "\n".join(without_retired_averages(doc) for doc in docs)
+def test_the_old_overall_averages_are_gone_and_the_school_figures_stay(committed_index):
+    passages = "\n".join(committed_index.get(include=["documents"])["documents"])
     for retired in ("graduating students is 6 LPA", "6 LPA** across graduating", "Average package: 6.5 LPA",
                     "Quote \"about 6 LPA\"", "average package of **6.5 LPA**"):
         assert retired not in passages

@@ -20,9 +20,10 @@ the mobile number comes before any fee, and the approved "Why choose SRU" answer
 
 ## Stored FAQ answers that are left out
 
+**Since 1 January 2027 these answers are deleted, not only left out: see docs/129.**
+
 FAQ answers now reach the model much more often, so wrong ones matter more. Seven contradict newer approved material or state
-something the university has not confirmed. `knowledge.still_valid()` leaves them out when they are found; they stay in the
-index.
+something the university has not confirmed. `knowledge.still_valid()` leaves them out when they are found.
 
 | FAQ answer | Why it is left out |
 |---|---|
@@ -36,9 +37,9 @@ index.
 
 All other office holders in the FAQ agree with the handbook or the faculty pages, where those name them. One needs a word from the
 university: the FAQ calls Dr. J. Ajayan Dean of PG Studies, the faculty pages call them Dean, Visiting Faculty and Professor of
-Practice. That answer is unchanged.
+Practice. That answer is deleted too (docs/129).
 
-To use a left-out answer again, remove its line from `_REPLACED_ANSWERS` in `knowledge.py`. A correction belongs in the handbook.
+The list is `REPLACED_TEXT` in `knowledge.py`. A correction belongs in the handbook.
 
 ## Questions that never reached the search
 

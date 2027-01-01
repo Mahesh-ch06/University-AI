@@ -83,7 +83,7 @@ Tests: `backend/tests/test_owner_corrections_dec2026.py`.
 
 `why_sru_drafts.json` is byte for byte the approved file (SHA-256 `062711b07033f105f1471b5da9b52812090393301224d089eebc13798f33917f`). `why_sru_approved.json` holds the checksums of the six answers; a damaged file is refused by a test and never shown.
 
-`FEE_CONTACT_POLICY` stays `strict`. The three AI time limits, the model order and the keys are unchanged. The system prompt is version `2026-12-23.3`.
+`FEE_CONTACT_POLICY` stays `strict`. (Since 1 Jan 2027 fines are shown without a number: `docs/133-fines-without-number-jan-2027.md`.) The three AI time limits, the model order and the keys are unchanged. The system prompt is version `2026-12-23.3`.
 
 ## Where to look in the code
 

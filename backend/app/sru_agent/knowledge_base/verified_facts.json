@@ -1,7 +1,7 @@
 {
-  "version": "2027-28.12",
+  "version": "2027-28.13",
   "academic_year": "2027-28",
-  "last_updated": "2026-12-29T06:00:00Z",
+  "last_updated": "2027-01-01T05:00:00Z",
   "facts": [
     {
       "fact_id": "fact.rankings.the_2027_research",
@@ -353,17 +353,17 @@
       "fact_id": "fact.infrastructure.srix_incubator",
       "category": "infrastructure",
       "academic_year": "2027-28",
-      "statement": "SR Innovation Exchange (SRiX) is a DST-supported Technology Business Incubator hosting 171+ startups, ₹76+ Cr in funding, 14+ maker spaces, an IoT & ESDM lab, and a 3D rapid prototyping facility.",
-      "source": "Department of Science and Technology (DST) & SRiX Annual Report",
+      "statement": "SR Innovation Exchange (SRiX) is a DST-supported Technology Business Incubator with 171+ startups, 14+ maker spaces, an IoT & ESDM lab, and a 3D rapid prototyping facility. Its startups have raised ₹105 crore+.",
+      "source": "Department of Science and Technology (DST) & SRiX Annual Report; money raised: SRU placement brochure 2026-27 (21_placement_brochure_2026_27.md)",
       "verification_status": "verified",
       "valid_from": "2026-04-01",
       "valid_until": "2027-03-31",
       "last_audited": "2026-12-21",
       "metadata": {
         "startups_count": 171,
-        "funding_cr": 76,
+        "funding_cr": 105,
         "maker_spaces": 14,
-        "short": "**SRiX incubator** (DST-supported): **171+ startups**, ₹76+ Cr raised, maker spaces and prototyping labs",
+        "short": "**SRiX incubator** (DST-supported): **171+ startups**, ₹105 crore+ raised by startups, maker spaces and prototyping labs",
         "tags": [
           "srix",
           "startup",

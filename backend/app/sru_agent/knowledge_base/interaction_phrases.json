@@ -311,6 +311,13 @@
    "hi-Latn": "Koi baat nahi. Fee details abhi ke liye rehne dete hain. Number diye bina bhi aap kuch aur poochh sakte hain.",
    "hi": "कोई बात नहीं। फीस की जानकारी अभी के लिए रहने देते हैं। नंबर दिए बिना भी आप कुछ और पूछ सकते हैं।"
   },
+  "more_to_say": {
+   "en": "There’s more to say about this. Ask me for the rest and I’ll go on.",
+   "te-Latn": "Deeni gurinchi inka cheppalsindi undi. Migatadi adagandi, nenu cheptanu.",
+   "te": "దీని గురించి ఇంకా చెప్పాల్సింది ఉంది. మిగతాది అడగండి, నేను చెప్తాను.",
+   "hi-Latn": "Iske baare mein abhi aur batana baaki hai. Baaki poochhiye, main aage bataunga.",
+   "hi": "इसके बारे में अभी और बताना बाकी है। बाकी पूछिए, मैं आगे बताऊँगा।"
+  },
   "busy": {
    "en": [
     "I’m getting a lot of questions right now, so I couldn’t answer that one yet. I’ve kept it here. Please tap **Try again** in a minute.",

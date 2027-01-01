@@ -5,7 +5,7 @@
 
 ## 1. Why SR University: rankings and recognition
 
-- NIRF 2025: 91st in the Engineering category (up from 98th); 101-150 band in the University category. [2027-28 admissions fee card (rankings section); sru.edu.in]
+- NIRF 2025: 91st in the Engineering category; 101-150 band in the University category. [2027-28 admissions fee card (rankings section); sru.edu.in]
 - THE World University Rankings 2027. Global ranking: 801–1000 band worldwide. National category ranking: 7th among State Private Universities in India, as reported by SR University. [THE profile page for the band; 2027-28 admissions fee card (rankings section)]
 - QS World University Rankings: Asia 2027. Asia ranking: 701–710 band in Asia. National category ranking: 19th among State Private Universities in India, as reported by SR University. [2027-28 admissions fee card (rankings section); sru.edu.in news]
 - ICAR: the first private university in Telangana and Andhra Pradesh to achieve ICAR accreditation (School of Agriculture). [2027-28 admissions fee card (rankings section)]
@@ -14,7 +14,7 @@
 
 ## 2. Placements and careers [sru.edu.in/placements]
 
-- Highest package: 51 LPA (2024; 46.38 LPA in 2025, 49.30 LPA in 2026). Average package: 6.5 LPA. Top-10-percentile average: 21 LPA.
+- Highest package: 51 LPA (2024; 46.38 LPA in 2025, 49.30 LPA in 2026). Top-10-percentile average: 21 LPA.
 - 150+ recruiters, 25 industry partners, 1,300+ job offers.
 - Recent offers named on the page include 44 LPA (ServiceNow), 45 LPA, 34.5 LPA, 25 LPA, 19.75 LPA, 16.75 LPA and 14.5 LPA for CSE students.
 - Training: career counselling, aptitude and coding assessments, communication and leadership skills, internships and live projects, industry mentorship and alumni connect.

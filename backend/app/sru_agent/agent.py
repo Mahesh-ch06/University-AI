@@ -38,7 +38,7 @@ from app.config import GEMINI_FALLBACK_MODELS as _FALLBACK_MODELS
 from app.services import card_service, video_service
 from .lingo import registry as lingo_registry, localize as lingo_localize, normalize as lingo_normalize, quality as lingo_quality
 from . import university_overview
-from . import companion, dining, phd, places, placement_answers, study_guidance, conversation, focused_answers, guidance, merit, rankings, social_suggestions, counsellor_updates, why_sru
+from . import answer_repair, companion, dining, phd, places, placement_answers, study_guidance, conversation, focused_answers, guidance, merit, rankings, social_suggestions, counsellor_updates, unfinished, why_sru
 from . import estimates, fee_access, interaction, next_question, open_question, reviewed, standing, wording
 from . import campus_life, citations, conduct, fee_statements, typed_figures, programme_catalogue, education_loans, language, names, language_turn, compound, library, fact_service, fee_coordinator, fee_journey, fee_plan, llm_loop, observability, policy_engine, policy_models, policy_service, postprocess, semantic_router, structured_flows, suggestion_policy, tool_runner, understanding
 from .llm_loop import (
@@ -882,7 +882,8 @@ async def _say(text, message, session_id, conversation_id, used=(), cards=(), su
             say_first_token_ms = round((time.perf_counter() - t_started) * 1000, 2)
         yield {"type": "token", "delta": piece}
     await memory.append_history(session_id, message, text, conversation_id,
-                                fee_invitation=bool(exact_chips and suggestions and suggestions[0] == merit.FEE_CHIP))
+                                fee_invitation=bool(exact_chips and suggestions and suggestions[0] == merit.FEE_CHIP),
+                                unanswered=list(suggestions or ()) == list(_BUSY_CHIPS))
     if suggestions and exact_chips:
         final_suggestions = list(dict.fromkeys(suggestions))[:7]   # answer options (5 rooms on the fee card, "no hostel", "show fee")
     elif suggestions:
@@ -1219,9 +1220,11 @@ async def _model_words(brief: str, message: str, session_id: str, *, history=Non
                 conversation_note=_conversation_note(conv_state, pr, history), reply_brief=brief,
                 reply_language=language_turn.for_message(message, pr, conv_state)),
             temperature=0.3,
-            max_output_tokens=700,
+            max_output_tokens=config.AGENT_MAX_OUTPUT_TOKENS,
         )
         resp = await _generate(contents, cfg, link)
+        if llm_loop.reached_limit(resp):
+            return None
         text = (getattr(resp, "text", None) or "").strip()
     except Exception as exc:
         log.warning("Model wording unavailable (%s)", type(exc).__name__)
@@ -1634,7 +1637,7 @@ SR University is a multidisciplinary, research-driven institution in Warangal, T
 • **Accreditation**: **NBA Tier-I** for eligible B.Tech programmes (a programme accreditation, not a rank).
 • **Placements (university-reported)**: highest packages of **₹51 LPA (Microsoft, 2024)**, **₹46.38 LPA (Amazon, 2025)** and **₹49.30 LPA (ServiceNow, 2026)**, over 1,300 job offers and 150+ recruiters, with placement training for every student. Offers depend on each student's interviews.
 • **Global Collaborations**: Tie-ups with **80+ universities** across the US, UK, Australia and Europe for student exchange, semester abroad, and 2+2 dual-degree international pathways.
-• **Next-Gen Living & Learning Campus**: A vibrant **170-acre green campus** featuring 15+ advanced research centers, DST-backed **SRiX Technology Business Incubator** (171+ startups, ₹76+ Cr funding), a 4,000-seat mega central dining complex, and modern 24/7 secured hostels."""
+• **Next-Gen Living & Learning Campus**: A vibrant **170-acre green campus** featuring 15+ advanced research centers, DST-backed **SRiX Technology Business Incubator** (171+ startups, ₹105 crore+ raised by startups), a 4,000-seat mega central dining complex, and modern 24/7 secured hostels."""
 
 _WHY_CHOOSE_SRU_TEXT = f"""### 🌟 Why Choose SR University?
 
@@ -1645,7 +1648,7 @@ What SR University offers, in verified facts:
 • **Accreditation**: **NBA Tier-I** for eligible B.Tech programmes (a programme accreditation, not a rank).
 • **Placements (university-reported)**: highest packages of **₹51 LPA (Microsoft, 2024)**, **₹46.38 LPA (Amazon, 2025)** and **₹49.30 LPA (ServiceNow, 2026)**, with placement training and 3,500+ internships. Offers depend on each student's interviews.
 • **Global Collaborations**: Tie-ups with **80+ international universities** allowing students to study abroad, pursue joint research, or complete international engineering dual degrees.
-• **Next-Gen Living & Learning Campus**: A **170-acre campus** with modern AC/Non-AC hostels, 4,000-seat central dining hall, DST-funded **SRiX Startup Incubator** (₹76+ Cr raised), and flexible choice-based credit learning (FFCS)."""
+• **Next-Gen Living & Learning Campus**: A **170-acre campus** with modern AC/Non-AC hostels, 4,000-seat central dining hall, DST-funded **SRiX Startup Incubator** (₹105 crore+ raised by startups), and flexible choice-based credit learning (FFCS)."""
 
 # Overviews written once per conversation (see run_agent): a repeat goes to the model instead.
 _OVERVIEW_INTENTS = {
@@ -2692,7 +2695,7 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
             if interaction.asks_again(message, waiting):
                 message = waiting["question"]
                 kwargs.update(source=waiting.get("source") or "typed", reply_context=waiting.get("reply_context"))
-                await memory.drop_last_exchange(session_id, conversation_id)
+                await memory.drop_unanswered(session_id, conversation_id, message)
         except Exception:
             log.exception("unanswered question not restored")
     home_state = kwargs.pop("home_state", None)
@@ -3143,7 +3146,7 @@ def _translator(client=None):
                 "deadline": time.monotonic() + lingo_localize.TIMEOUT_SECONDS}
         if not config.GEMINI_API_KEY:
             return None
-        cfg = types.GenerateContentConfig(temperature=0.0, max_output_tokens=1200,
+        cfg = types.GenerateContentConfig(temperature=0.0, max_output_tokens=max(1200, config.AGENT_MAX_OUTPUT_TOKENS),
                                           response_mime_type="application/json")
         contents = [types.Content(role="user", parts=[types.Part.from_text(text=prompt)])]
         resp = await _generate(contents, cfg, link)
@@ -3155,10 +3158,10 @@ def _understander(client=None):
     """The understanding call (docs/90): one small structured-output call that plans the reply, or None without a
     usable model. Like the translator, only the real model is used; a scripted test client is never asked."""
     # gated on a usable key only, not on the "AI answers" setting (that one decides who writes the fixed replies;
-    # the model-first answer this plan is for is written by the model either way). While any key is resting after a
+    # the model-first answer this plan is for is written by the model either way). While a model is resting after a
     # rate limit the plan is skipped: the quota goes to answers first.
     if (not config.AGENT_UNDERSTANDING or client is not None or get_client is not _DEFAULT_GET_CLIENT
-            or not config.GEMINI_API_KEY or _runtime.cooling_down()):
+            or not config.GEMINI_API_KEY or _runtime.under_pressure()):
         return None
 
     async def call(instructions: str, payload: str) -> str | None:
@@ -3588,6 +3591,8 @@ async def _run_turn(
             # "Is it per year or semester?" after the CSE fee: the same rule for an amount without its subject.
             full = open_question.about_the_bus(message, asked_before) \
                 or open_question.about_money(message, conv_state, asked_before, waiting=act.step,
+                                             answers_step=bool(_answers_open_step(message, conv_state))) \
+                or open_question.with_charge(message, conv_state, asked_before, waiting=act.step,
                                              answers_step=bool(_answers_open_step(message, conv_state))) \
                 or open_question.about_support(message, conv_state, asked_before)
         if full or isinstance(going_back, str):
@@ -6676,12 +6681,19 @@ async def _run_turn(
         passages = ("VERIFIED FACTS FOR THIS QUESTION (use these; attribute any marked 'as stated by SRU'):\n"
                     + facts_note + ("\n\n" + passages if passages else ""))
 
+    followed, known_placement = ("", None) if guide or overview else placement_answers.completed(message, plan, conv_state)
     placement_question = bool(
-        (guide and guide.topic == "placements") or
+        (guide and guide.topic == "placements") or followed or
         (not guide and not overview and placements.is_placement(message, active_topic))
     ) and not (multiple or pending or action_note or fee_args or details_forms.needs_phone(message)
                or video_service.is_explicit_video_query(message) or (guide and guide.card.get("campus_visit")))
-    placement_program = placements.programme(message, conv_state, profile) if placement_question else None
+    placement_program = placements.programme(followed or message, conv_state, profile) if placement_question else None
+    if placement_question and followed:
+        if (named := fees.find_program(followed)) and named != conv_state.get("placement_program"):
+            await set_state(placement_program=named)
+        if known_placement:
+            passages = (f"VERIFIED PLACEMENT ANSWER (to: {followed}):\n{known_placement.reply.text}"
+                        + ("\n\n" + passages if passages else ""))
     previous_question = next((h.get("text") or "" for h in reversed(history) if h.get("role") == "user"), "")
     study = campus_guide.study_evidence(message, active_program, previous_question)
     if study:
@@ -6721,6 +6733,8 @@ async def _run_turn(
     live_ok = not (pending or action_note or _CANCEL_ASK.search(message) or intents.is_callback_request(message)
                    or tools._RE_SHARE.search(message) or place_note)
     streamed = ""
+    cut_short = False                   # Gemini reached the length limit and the answer could not be finished
+    own_words = f"{message} {fee_intake.own_scores(history, ctx.get('profile'))}"
     # Dec 2026: the reply language is decided by THIS message (language.py), never carried over from the history;
     # a message with no language of its own ("ok", "92%", "MPC") keeps the previous one.
     # docs/75: resolved once per turn by run_agent (saved language and script, explicit requests, detection with
@@ -6848,7 +6862,7 @@ async def _run_turn(
                 system_instruction=link["static_prefix"] + "\n\n" + link["dynamic_suffix"],
                 tools=[tool_decl] if (tool_decl and not speculative_single_round) else None,
                 temperature=0.45 if overview else 0.2,
-                max_output_tokens=900,
+                max_output_tokens=config.AGENT_MAX_OUTPUT_TOKENS,
                 automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
                 # On the last round (or speculative 1-round execution) the model answers in words.
                 tool_config=types.ToolConfig(function_calling_config=types.FunctionCallingConfig(
@@ -6859,6 +6873,15 @@ async def _run_turn(
                 resp, round_text = None, ""
                 figures = typed_figures.Checker([passages, facts_note, fee_note, faculty_note, cards, turn_evidence], said=message,
                                                 history=_earlier_replies(history)) if typed_figures.enabled() else None
+                compared_live: dict[str, bool] = {}
+
+                def against_its_source(sentence: str) -> bool:
+                    """This sentence says something else than the passage it names: the final check will take it out."""
+                    if sentence not in compared_live:
+                        compared_live[sentence] = "[" in sentence and bool(answer_citations(
+                            sentence, turn_evidence, passages, said=own_words, cards=cards).get("contradicted"))
+                    return compared_live[sentence]
+
                 async for kind, value in provider.stream_with_tools(contents, cfg):
                     if kind == "text":
                         round_text += value
@@ -6908,7 +6931,7 @@ async def _run_turn(
                         limit = len(streamed) - 12 if hold_from is None else min(hold_from, len(streamed) - 12)
                         limit = citations.safe_stream_cut(streamed, limit)   # never half a [Pa3f1] id
                         if figures and limit > shown:
-                            limit = figures.live_cut(streamed, shown, limit)
+                            limit = figures.live_cut(streamed, shown, limit, against_its_source)
                         # Keep a short opening fragment until there is enough text to show.
                         if limit > shown and (shown or len(streamed) >= 32) and not ai_guard.leak_reason(streamed):
                             if turn_telemetry.first_token_ms is None:
@@ -6933,6 +6956,7 @@ async def _run_turn(
                     contents.append(types.Content(role="user", parts=[types.Part.from_text(
                         text="(Please answer the student's last message in a few clear sentences.)")]))
                     continue
+                cut_short = bool(final) and llm_loop.reached_limit(resp)
                 break
 
             contents.append(resp.candidates[0].content)  # keep the model's turn exactly as returned
@@ -7017,6 +7041,28 @@ async def _run_turn(
                         yield ev
                     return
             contents.append(types.Content(role="user", parts=result_parts))
+        if cut_short:
+            # The reply ends where Gemini's limit was: keep what is whole and let it write the rest once (SB-05).
+            kept, rest, again = unfinished.whole(marked_model_text), "", None
+            try:
+                if kept.strip() and time.monotonic() < link["deadline"] - 3:
+                    again = await provider.generate_with_tools(list(contents) + [
+                        types.Content(role="model", parts=[types.Part.from_text(text=kept.rstrip())]),
+                        types.Content(role="user", parts=[types.Part.from_text(
+                            text=unfinished.request(language.instruction(reply_lang)))])],
+                        cfg.model_copy(update={"tools": None, "tool_config": types.ToolConfig(
+                            function_calling_config=types.FunctionCallingConfig(mode="NONE"))}))
+                    rest = (getattr(again, "text", None) or "").strip()
+                    if ai_guard.leak_reason(rest) or _claims_saved(rest) or _claims_cancelled(rest):
+                        rest = ""
+            except Exception:
+                log.warning("The rest of a long answer could not be written")
+            cut_short = not rest or llm_loop.reached_limit(again)
+            marked_model_text = unfinished.joined(kept, unfinished.whole(rest) if cut_short else rest)
+            if cut_short:
+                marked_model_text = unfinished.with_note(marked_model_text)
+            model_text = final = citations.strip_markers(marked_model_text).strip()
+            turn_telemetry.understanding["length_limit"] = "unfinished" if cut_short else "finished"
         # One shared repair budget. The second pass has no tools and cannot repeat
         # actions. Reject a draft that just drops a different part or repeats a referral.
         missed = guidance.missing_parts(asks, model_text) if model_text and reply_lang.is_english else []
@@ -7029,7 +7075,7 @@ async def _run_turn(
         if reimbursement and not multiple and guidance.loan_diversion(model_text):
             bare = True
         can_rewrite = not (pending or action_note or any(t.get("is_action") for t in used) or
-                           time.monotonic() >= link["deadline"] - 1 or _runtime.cooling_down())
+                           time.monotonic() >= link["deadline"] - 1 or _runtime.under_pressure())
         if model_text and can_rewrite and not bare and not overview and (duplicate or missed):
             why = ("The draft missed part(s) " + ", ".join(map(str, missed)) + ". " if missed
                    else "The draft repeats your previous answer. ")
@@ -7044,6 +7090,8 @@ async def _run_turn(
                     function_calling_config=types.FunctionCallingConfig(mode="NONE"))})
                 again = await provider.generate_with_tools(retry_contents, retry_cfg)
                 candidate = ((again.text if again is not None else "") or "").strip()
+                if llm_loop.reached_limit(again):
+                    candidate = ""                              # a complete draft is better than a cut one
                 clean = citations.strip_markers(candidate).strip()
                 remaining = guidance.missing_parts(asks, clean) if reply_lang.is_english else []
                 if (clean and not guidance.empty_referral(clean) and not ai_guard.leak_reason(clean)
@@ -7053,6 +7101,26 @@ async def _run_turn(
                     missed = []
             except Exception:
                 log.warning("Answer repair skipped")
+        elif (model_text and can_rewrite and not bare and not overview and not shown
+                and time.monotonic() < link["deadline"] - 5
+                and answer_repair.unseen_parts(parts := planned_parts if len(planned_parts) >= len(asks) else asks, model_text)):
+            # No word of a part is in the reply: the model compares the two itself, in the student's language (SB-08).
+            try:
+                check = await provider.generate_with_tools(list(contents) + [
+                    types.Content(role="model", parts=[types.Part.from_text(text=marked_model_text or model_text)]),
+                    types.Content(role="user", parts=[types.Part.from_text(
+                        text=answer_repair.request(parts, language.instruction(reply_lang)))])],
+                    cfg.model_copy(update={"tools": None, "max_output_tokens": 1600, "response_mime_type": "application/json",
+                                           "response_json_schema": answer_repair.SCHEMA}))
+                candidate = answer_repair.completed(getattr(check, "text", None), parts, model_text) or ""
+                clean = citations.strip_markers(candidate).strip()
+                turn_telemetry.understanding["completed"] = bool(clean)
+                if (clean and not guidance.empty_referral(clean) and not ai_guard.leak_reason(clean)
+                        and not postprocess.repeats_previous(clean, last_assistant_text)
+                        and not _claims_saved(clean) and not _claims_cancelled(clean)):
+                    marked_model_text, model_text, final = candidate, clean, clean
+            except Exception:
+                log.warning("Missed-part check skipped")
         if (overview and not (pending or action_note or multiple or shown or any(t.get("is_action") for t in used))
                 and (bare or not model_text or duplicate or (reply_lang.is_english
                      and university_overview.needs_recovery(model_text, overview)))):
@@ -7192,6 +7260,8 @@ async def _run_turn(
             if delta:
                 yield {"type": "token", "delta": delta}
             final_partial = (combined_so_far + note).strip() or get_limit_reply(session_id)
+            # What the student has read is remembered like every reply, so "Try again" and the next question find it.
+            await memory.append_history(session_id, message, final_partial, conversation_id, unanswered=True)
             turn_telemetry.total_latency_ms = round((time.perf_counter() - started) * 1000, 2)
             observability.attach_response_metadata(
                 turn_telemetry, answer=final_partial, cards=cards, suggestions=list(_BUSY_CHIPS),
@@ -7408,9 +7478,8 @@ async def _run_turn(
             legacy = True
             final = final.replace(note, "").strip()
             marked = marked.replace(note, "").strip()
-    own = f"{message} {fee_intake.own_scores(history, ctx.get('profile'))}"
     try:
-        cite = answer_citations(marked, turn_evidence, passages, said=own, cards=cards)
+        cite = answer_citations(marked, turn_evidence, passages, said=own_words, cards=cards)
     except Exception:
         log.exception("source references skipped")
         cite = {"sources": [], "rejected": [], "had_passages": False}
@@ -7622,7 +7691,7 @@ async def _run_turn(
     if (
         faq_key
         and not (turn_telemetry.verification_failures or repeated or turn.multi or issue or (plan and plan.clarify))
-        and not bare and not missed and not duplicate
+        and not bare and not missed and not duplicate and not cut_short
         and final
         and not _personalized_name
         and not any(t.get("is_action") for t in used)
@@ -7641,7 +7710,8 @@ async def _run_turn(
     try:
         # v4.17.1: the read-only tools this answer used stay available for the next turn, so a follow-up ("Are you
         # sure?", "and his office?") can re-check with the same tool instead of only the general search
-        updated_topic = guide.topic if guide else followups.topic_of(message, used, active_topic=conv_state.get("active_topic"))
+        updated_topic = "placements" if placement_question else guide.topic if guide else followups.topic_of(
+            message, used, active_topic=conv_state.get("active_topic"))
         state_tail = {
             "last_tools": [t.get("name") for t in used if t.get("name") and not t.get("is_action")][:3],
         }

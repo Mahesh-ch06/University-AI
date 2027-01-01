@@ -117,6 +117,14 @@ def test_mixed_scores_belong_to_their_own_question(question):
     assert fee_intake.parse_details(question)["percent"] == 85.5
 
 
+async def test_crt_attendance_and_cgpa_are_both_answered(chat):
+    for text in ("What CRT attendance and CGPA do I need for campus placements?",
+                 "Campus placements ki CRT attendance entha undali, CGPA entha undali?"):
+        reply = await chat(text, phone=False)
+        assert "90% CRT" in reply["answer"] and "6.0 CGPA" in reply["answer"].replace("*", ""), text
+    assert "CGPA" not in (await chat("CRT attendance", phone=False))["answer"]
+
+
 async def test_crt_and_classroom_attendance_are_different(chat):
     reply = await chat("My CRT attendance is 67%. How do I register for the campus drive?")
     assert "90% CRT" in reply["answer"] and "75%" not in reply["answer"]

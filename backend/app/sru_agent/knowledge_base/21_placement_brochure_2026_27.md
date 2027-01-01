@@ -4,7 +4,7 @@ Source material comes from the supplied text extract of SRU_PLACEMENTS 2026-2027
 
 ## SRiX startup funding, internships and jobs (page 1)
 
-The 2026–27 brochure reports **171 startups registered** with SR Innovation Exchange (SRiX). It lists **₹105 crore+ raised by startups** and **₹16 crore+ disbursed by startups**. The two measures have different meanings and the brochure gives no reporting window. The October 2026 admissions presentation, section 6, separately reports **₹76+ crore** in funding for startups. The sources do not specify comparable reporting periods. The figures cannot be added or used to infer growth.
+The 2026–27 brochure reports **171 startups registered** with SR Innovation Exchange (SRiX). It lists **₹105 crore+ raised by startups** and **₹16 crore+ disbursed by startups**. The two measures have different meanings and the brochure gives no reporting window. The figures cannot be added or used to infer growth.
 
 SRiX reports **1,000+ student internships created**, **740+ jobs created**, **37 women entrepreneurs**, **1,000+ students impacted** and **800+ student innovators impacted**. These are incubator figures. The groups may overlap. University-wide placement and internship totals have a different scope.
 

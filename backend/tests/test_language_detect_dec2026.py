@@ -134,3 +134,15 @@ def test_only_a_typed_request_changes_the_selected_language():
 def test_auto_detect_still_follows_each_message():
     a, b = _chat({}, ["Hostel fees entha?", "placement kaisa hai"])
     assert a.language == "te" and b.language == "hi"
+
+
+@pytest.mark.parametrize("message", [
+    "Udayam 6 gantalaki hostel lo hot water vastunda?", "ratri 10 gantalaki gate close avutunda", "hostel ki late ga vellocha",
+    "sayantram varaku library untunda", "parents hostel ki ravacha"])
+def test_everyday_telugu_about_times_is_telugu(message):
+    """1 Jan 2027: the first one was read as English and got an English answer (docs/132)."""
+    assert ldetect.detect(message).language == "te"
+
+
+def test_a_time_in_english_stays_english():
+    assert ldetect.detect("Is the hostel open at 6 in the morning?").language == "en"

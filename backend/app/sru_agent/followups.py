@@ -215,6 +215,8 @@ _PROGRAMME_FOLLOW_UP_TOPICS = {"fee", "fee_personal", "scholarship", "eligibilit
 _FOLLOW_UP_FILLER = {"sorry", "it", "i", "meant", "mean", "for", "what", "about", "how", "and", "ok", "okay", "oh", "actually",
                      "no", "not", "the", "a", "in", "of", "its", "it's", "is", "then", "instead", "please", "pls",
                      "plz", "one", "course", "programme", "program", "degree", "branch", "also", "same", "sir", "madam"}
+# "I am asking about CSE only" narrows the last question to one programme (docs/130, SB-12). "Is CSE the only branch?" asks.
+_NARROWING = {"am", "i'm", "im", "asking", "asked", "talking", "only", "just", "specifically"}
 
 
 # "What is IEP?" asks what the programme is. "What is it for CSE?" goes on with the last question.
@@ -226,12 +228,13 @@ def _only_names_a_programme(message: str) -> bool:
     of the question already being discussed, not a new question about the programme."""
     from . import fees
     msg = (message or "").strip()
-    if not msg or len(msg.split()) > 6 or _ASKS_WHAT_IT_IS.search(msg) or not fees.find_program(msg):
+    if not msg or len(msg.split()) > 8 or _ASKS_WHAT_IT_IS.search(msg) or not fees.find_program(msg):
         return False
     rest = []
-    for tok in re.findall(r"[a-z0-9.&'+]+", msg.lower()):
+    filler = _FOLLOW_UP_FILLER if re.match(r"(?:is|are|do|does|can|will)\b", msg, re.I) else _FOLLOW_UP_FILLER | _NARROWING
+    for tok in re.findall(r"[a-z0-9.&'+]+", msg.lower().replace("’", "'")):
         tok = tok.strip(".")
-        if not tok or tok in _FOLLOW_UP_FILLER:
+        if not tok or tok in filler:
             continue
         if re.fullmatch(_PROGRAMME_WORDS, tok, re.IGNORECASE) or fees.find_program(tok):
             continue

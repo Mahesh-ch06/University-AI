@@ -24,6 +24,7 @@ OBSOLETE_ANSWER_MARKERS = (
     "minimum of 50% aggregate marks in Mathematics", "fee card lists fees from 50%", "60% in PCM",
     "60% aggregate marks in Physics", "minimum of 60% aggregate", "laundry", "₹1,27,500 per semester",
     "3.70–3.90 lakh", "apply." + "sru.edu.in",
+    "₹76+ C", "ARIIA 2020",                           # replaced by the 2026-27 brochure and the current rankings (docs/129)
 )
 
 

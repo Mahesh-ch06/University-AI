@@ -271,12 +271,16 @@ def _days(text: str) -> set[str]:
 
 _WEEK = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 _DAY_RANGE = re.compile(r"\b(mon|tue|wed|thu|fri|sat|sun)[a-z]*\s*(?:to|through|till|until|-|–|—)\s*(mon|tue|wed|thu|fri|sat|sun)", re.I)
+_DAY_GROUPS = ((r"\bweekdays?\b", _WEEK[:5]), (r"\bweekends?\b", _WEEK[5:]))
 _CLOSED = re.compile(r"\b(?:not|no|never|cannot|clos(?:e|es|ed)|unavailable|except)\b|n['’]t\b", re.I)
 
 
 def _running_days(text: str) -> set[str]:
-    """Every day of a stated range: "Monday through Friday" includes Wednesday. Empty without a range."""
-    days: set[str] = set()
+    """Every day of a stated range: "Monday through Friday" includes Wednesday, "weekends" Saturday. Empty without one."""
+    low = (text or "").lower()
+    days = {d for words, those in _DAY_GROUPS if re.search(words, low) for d in those}
+    if re.search(r"\b(?:daily|every ?day|all days)\b", low) and not re.search(r"\b(?:except|closed|week(?:day|end)s?|holidays?)\b", low):
+        days |= set(_WEEK)
     for first, last in _DAY_RANGE.findall(text or ""):
         a, b = _WEEK.index(first.lower()), _WEEK.index(last.lower())
         days |= {_WEEK[i % 7] for i in range(a, (b if b >= a else b + 7) + 1)}
@@ -286,7 +290,7 @@ def _running_days(text: str) -> set[str]:
 def _day_off(claim: str, sentence: str) -> bool:
     """"There is no bus on Saturday" follows from "Buses run Monday through Friday"."""
     running = _running_days(sentence)
-    said = re.sub(r"^\W*(?:no|yes)\s*[,.:;–-]", "", claim, flags=re.I)
+    said = re.sub(r"^\W*(?:no|yes)\s*[,.:;–-]|\bclos(?:es?|ing)\s+(?:at|by)\b", "", claim, flags=re.I)      # "closes at 8" is a time
     return bool(running and _days(claim) - running and len(_CLOSED.findall(said)) % 2 and not _CLOSED.search(sentence))
 
 
@@ -327,6 +331,102 @@ def _number_found(n: str, have: set[str]) -> bool:
     return False
 
 
+_MORE = re.compile(r"(?<![₹\d,.])(\d{1,3})\*{0,2}\s+(?:additional|extra|more)\s+([a-z]{5,})", re.I)
+_TWICE = re.compile(r"ctc[^.\n]{0,40}rule|twice|\bdouble\b", re.I)
+
+
+def worked_out(sentence: str, texts: list[str], said: str = "") -> set[str]:
+    """Figures no source prints because they follow from two that it does (docs/132).
+
+    "176 credits": 160 of the degree and "16 additional credits" for honours, both in this turn's passages. The extra comes
+    on top of a whole: two extras, or a semester's credits and an extra, are not added up.
+    "10 LPA or more": at least double the offer of 5 LPA the student named, where the passages give that rule."""
+    plain, out = re.sub(r"[*$\\]", "", sentence), set()
+    for more, unit in {(int(m[1]), m[2].lower().rstrip("s")) for t in texts for m in _MORE.finditer(t)}:
+        for m in re.finditer(rf"(?<![₹\d,.])(\d{{2,3}})\s+(?:\w+\s+){{0,2}}{unit}", plain, re.I):
+            rest = str(int(m[1]) - more)
+            if int(rest) > 2 * more and any(unit in t.lower() and rest in _numbers(t) for t in texts):
+                out |= {m[1], rest, str(more)}
+    if any(_TWICE.search(t) for t in texts):
+        from .typed_figures import twice_an_offer
+        out |= twice_an_offer(plain, said)
+    return out
+
+
+_MORNING = r"morning|subah|savere|udayam|udayaanne|poddunna?e?"
+_LATER = r"afternoon|evening|night|noon|dopahar|shaam|sham|raat|madhyahnam|sayantram|saayantram|ratri|raatri"
+_SPOKEN_TIME = re.compile(rf"(?:\b(?P<before>{_MORNING}|{_LATER})\s+(?:ko\s+|at\s+)?|\b(?P<at>at|by|till|until|before|after|around)\s+)?"
+                          rf"(?<![\d.,:])(?P<h>1[0-2]|[1-9])(?::(?P<m>[0-5]\d))?(?![\d:.,]*\d|\s*(?:[ap]\.?m\b|%|lpa|lakh))"
+                          rf"(?P<clock>\s*(?:o['’]?\s?clock|baje|bajay|gantal\w*))?(?:\s+(?:in the|at|ko)?\s*(?P<after>{_MORNING}|{_LATER})\b)?", re.I)
+
+
+def spoken_times(said: str) -> set[str]:
+    """"10 in the morning", "raat 9 baje": the time the student means, written the way `_numbers` writes one.
+    "at 9" alone can be either half of the day."""
+    out: set[str] = set()
+    for m in _SPOKEN_TIME.finditer(said or ""):
+        part = (m["before"] or m["after"] or "").lower()
+        if not (part or m["at"] or m["clock"]):
+            continue
+        h, early = int(m["h"]) % 12, bool(re.fullmatch(_MORNING, part))
+        if re.fullmatch(r"night|raat|r(?:a|aa)tri", part) and h < 5:
+            early = True                                                     # "1 at night"
+        halves = (0, 12) if not part else (0,) if early else (12,)
+        out |= {f"t{h + half:02d}:{m['m'] or '00'}" for half in halves}
+    return out
+
+
+_CLOCK = r"\d{1,2}(?::\d{2})?\s*(?:[ap]\.?m\.?)?"
+_HOURS = re.compile(rf"({_CLOCK})\s*(?:-|–|—|to|till|until)\s*(\d{{1,2}}(?::\d{{2}})?\s*([ap])\.?m\b)", re.I)
+_OFF = re.compile(r"\b(?:not|no|never|cannot|closed|over|ended|unavailable|miss(?:ed)?)\b|n['’]t\b", re.I)
+_ON = re.compile(r"\b(?:available|open|served|supplied|running|runs|works?|get|have|there (?:is|are|will be))\b", re.I)
+_UNCLEAR = re.compile(r"\b(?:only|after|before|until|till|unless|except|but|outside|late|permission)\b", re.I)
+
+
+_NOT_A_THING = frozenset("""open opens available close closed closes time timing timings hour hours service served serve supplied running run runs
+morning afternoon evening night noon day days daily weekday weekdays weekend weekends monday tuesday wednesday thursday friday saturday sunday
+the are you can for not yes its and any has was but our all from your there will during between students student""".split())
+
+
+def _things(text: str) -> set[str]:
+    """What a sentence about hours is about: the gym, the bus, the library."""
+    return {w.removesuffix("s") for w in re.findall(r"[a-z]{3,}", (text or "").lower()) if w not in _NOT_A_THING and w not in _STOP}
+
+
+def _minutes(clock: str, half: str = "") -> int | None:
+    t = next((n for n in _numbers(clock if re.search(r"[ap]\.?m", clock, re.I) else f"{clock.strip()} {half}m") if n[0] == "t"), "")
+    return int(t[1:3]) * 60 + int(t[4:]) if t else None
+
+
+def _hours_on(part: str, days: set[str]) -> list[tuple[int, int]]:
+    """The hours in one part of a sentence; with a day, only those that hold on it ("... on weekdays and ... on weekends")."""
+    spans = list(_HOURS.finditer(part))
+    starts, ends = [m.start() for m in spans], [m.end() for m in spans]
+    named = [_days(t) | _running_days(t) for t in (part[a:b] for a, b in zip([0, *ends], [*starts, len(part)]))]
+    own = named[:-1] if named[0] else named[1:]              # "weekdays 8 to 8, Sunday ..." or "8 to 8 on weekdays, ..."
+    return [(a, b) for m, on in zip(spans, own) if not (days and on and not days & on)
+            for a, b in [(_minutes(m[1], m[3]), _minutes(m[2]))] if a is not None and b is not None and a < b]
+
+
+def at_that_time(claim: str, sentence: str, asked: set[str]) -> bool | None:
+    """"Hot water is not available at 10:00 AM" follows from "Hot water 7:00 AM – 9:00 AM", "it is available" does not.
+
+    True or False when the sentence gives the hours of the same thing, None when it does not say."""
+    said = re.sub(r"^\W*(?:no|yes)\s*[,.:;–-]", "", claim, flags=re.I)
+    if len(asked) != 1 or _UNCLEAR.search(said) or not (_ON.search(said) or _OFF.search(said)):
+        return None
+    days, open_days = _days(claim), _days(sentence) | _running_days(sentence)
+    if days and open_days and not days & open_days:
+        return None                                                          # the hours of another day
+    t, on, found = _minutes(min(asked)[1:]), not len(_OFF.findall(said)) % 2, set()
+    about = _things(said)
+    for part in re.split(r"[·|;•\n]|,\s", sentence):
+        hours = _hours_on(part, days)
+        if hours and about & _things(part) and not any(t in pair for pair in hours):
+            found.add(any(a < t < b for a, b in hours) is on)
+    return None if not found else True in found
+
+
 _TABLE_RULE = re.compile(r"^\|?[\s:|-]*-{3,}[\s:|-]*$")      # a markdown table's "|---|---:|" row: no content
 
 
@@ -340,7 +440,8 @@ _NOT_A_FIGURE = re.compile(r"\b10\s*\+\s*2\b|(?:\+?91[\s-]?)?\b833\s?100\s?[34]0
 _WINDOW = 8          # neighbouring lines read together for a claim with several figures
 
 
-def supports(claim: str, passage: str, given: set[str] | None = None, whole: bool = False) -> tuple[bool, str]:
+def supports(claim: str, passage: str, given: set[str] | None = None, whole: bool = False,
+             spoken: set[str] | None = None) -> tuple[bool, str]:
     """Does one sentence of the passage support the claim? (supported, reason when not).
 
     Compared sentence by sentence, so a passage that says the library is open on weekdays and closes on Sunday
@@ -350,25 +451,38 @@ def supports(claim: str, passage: str, given: set[str] | None = None, whole: boo
     also checked against up to eight neighbouring lines together (12 Dec 2026): one small table, or two short ones
     such as the hostel room fees and the one-time hostel charges below them (13 Dec 2026: "₹1,20,000 to ₹1,60,000 ...
     a ₹5,000 registration fee" spans both). A table's "|---|" rows are not lines.
-    whole: the passage is data the code built for this turn (a tool result or a fee card), read as one unit."""
+    whole: the passage is data the code built for this turn (a tool result or a fee card), read as one unit.
+    spoken: the times in `given` that the student said in words ("10 in the morning"). "It is open at 10:00 AM" still needs
+    hours that say so."""
     if not claim or not passage:
         return False, "empty"
     claim = _NOT_A_FIGURE.sub(" ", claim)
     numbers, days, polarity = _numbers(claim) - set(given or ()), _days(claim), _polarity(claim)
     words, latin = _words(claim), _latin(claim)
     need = 1 if len(words) <= 3 else 2
-    worst = ""
+    worst, fits = "", False
     rank = {"": 0, "not about the same thing": 1, "different day": 2, "amount/date/time not in the source": 3,
             "the source says the opposite": 4}
     sentences = [passage] if whole else _passage_sentences(passage)
+    if asked := {n for n in _numbers(claim) & set(given or ()) if n[0] == "t"}:
+        hours = {at_that_time(claim, sent, asked) for sent in sentences} - {None}
+        if hours == {False}:
+            return False, "the source says the opposite"
+        fits = hours == {True}                           # "not open at 5:00 AM" follows from "open 8:00 AM to 8:00 PM"
+        if fits:
+            need = 1
+        elif _ON.search(claim) and not _OFF.search(claim):
+            numbers |= asked & set(spoken or ())
     # neighbouring lines read together: the figures must all be in them; the topic may come from the passage's
     # heading (a table's rows rarely repeat it)
     windows = ([" ".join(sentences[i:i + _WINDOW]) for i in range(len(sentences) - 1)]
                if len(numbers) > 1 and not whole else [])
-    passage_words = _words(passage) if windows else set()
+    passage_words, heading = _words(passage) if windows else set(), set()
     for k, sent in enumerate(sentences + windows):
         reason, off = "", False
-        topic = _words(sent) | (passage_words if k >= len(sentences) else set())
+        if re.search(r":\W*$", sent):
+            heading = _words(sent)                       # "Biometric Roll Call Hours:" and the list items below it
+        topic = _words(sent) | (passage_words if k >= len(sentences) else heading)
         have = _numbers(sent)
         if any(not _number_found(n, have) for n in numbers):
             reason = "amount/date/time not in the source"
@@ -377,7 +491,7 @@ def supports(claim: str, passage: str, given: set[str] | None = None, whole: boo
         else:
             sp = _polarity(sent)
             for concept, said in polarity.items():
-                if not off and concept in sp and len(said) == 1 and len(sp[concept]) == 1 and said != sp[concept]:
+                if not off and not fits and concept in sp and len(said) == 1 and len(sp[concept]) == 1 and said != sp[concept]:
                     reason = "the source says the opposite"
                     break
             if not reason and latin and len(words & topic) < need:
@@ -400,12 +514,15 @@ def select(answer_with_markers: str, candidates: list[dict], limit: int = 4, sai
     source). Returns {"answer": clean text, "sources": [...], "supported": n, "rejected": [(claim, id, reason)],
     "marked": bool}.
     """
-    given = _numbers(said)
+    typed = _numbers(said)
+    spoken = spoken_times(said) - typed
+    given = typed | spoken
     by_id: dict[str, list[dict]] = {}
     for c in candidates:
         for key in [c.get("passage_id"), *(c.get("aliases") or [])]:
             if key:
                 by_id.setdefault(str(key).lower(), []).append(c)
+    texts = [str(c.get("text", "")) for c in candidates]
     parts = claims(answer_with_markers)
     marked = any(ids for _, ids in parts)
     chosen: list[dict] = []
@@ -423,9 +540,9 @@ def select(answer_with_markers: str, candidates: list[dict], limit: int = 4, sai
             pool = [c for c in candidates if len(_words(sentence) & _words(c.get("text", ""))) >= 3]
         else:
             pool = []
-        hit, misses = False, []
+        hit, misses, known = False, [], given | worked_out(sentence, texts, said)
         for cand in pool:
-            ok, why = supports(sentence, cand.get("text", ""), given, whole=bool(cand.get("tool")))
+            ok, why = supports(sentence, cand.get("text", ""), known, whole=bool(cand.get("tool")), spoken=spoken)
             if ok:
                 hit = True
                 if cand not in chosen:
@@ -439,8 +556,8 @@ def select(answer_with_markers: str, candidates: list[dict], limit: int = 4, sai
             # read this turn that says the same thing: the sentence is true and only its id is wrong (23 Dec 2026).
             for cand in sorted(candidates, key=lambda c: not c.get("tool")):
                 same = cand.get("tool") or len(_words(sentence) & _words(cand.get("text", ""))) >= 3
-                if same and cand not in named and supports(sentence, cand.get("text", ""), given,
-                                                            whole=bool(cand.get("tool")))[0]:
+                if same and cand not in named and supports(sentence, cand.get("text", ""), known,
+                                                            whole=bool(cand.get("tool")), spoken=spoken)[0]:
                     hit = True
                     if cand not in chosen:
                         chosen.append(cand)

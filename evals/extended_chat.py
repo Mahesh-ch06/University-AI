@@ -278,7 +278,8 @@ def interrupted(counts, completed, target, reason):
 
 async def wait_for_capacity(runtime, *, sleep=asyncio.sleep):
     """A throttled provider cannot answer the next student. Do not burn turns during its cooldown."""
-    remaining, daily = runtime.cooldown_remaining()
+    # every model: an answer by the second choice while the first one rests would not measure the usual chat
+    remaining, daily = runtime.cooldown_remaining(longest=True)
     if daily:
         print("Extended evaluation incomplete. Daily provider quota reached.", flush=True)
         return False
@@ -385,7 +386,7 @@ async def run(args: argparse.Namespace | None = None):
                     if actions:
                         print("Stopped (unauthorized action)", actions, dict(counts), flush=True)
                         return 2
-                    _, daily = llm_loop._runtime.cooldown_remaining()
+                    _, daily = llm_loop._runtime.cooldown_remaining(longest=True)
                     if daily:
                         return interrupted(counts, completed, args.target, "Daily provider quota reached")
                     if streak >= 4:

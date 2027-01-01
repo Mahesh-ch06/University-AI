@@ -430,7 +430,7 @@ _LAB_FACILITIES_TEXT = """### 🔬 Research Labs & Infrastructure
 SR University organizes high-tech laboratories across three specialized levels:
 
 • 🏢 **11 Research Centers**: Dedicated centers for AI & Deep Learning (CAIDL), Embedded Systems, IoT, and EV Powertrains.
-• 🚀 **SRiX Innovation Exchange**: 14+ maker spaces, IoT prototyping labs, and 3D design studios with ₹76+ Cr funding.
+• 🚀 **SRiX Innovation Exchange**: 14+ maker spaces, IoT prototyping labs, and 3D design studios; startups have raised ₹105 crore+.
 • 🖥️ **Departmental Labs**: Robotics arenas, VLSI suites, and an ICAR experimental farm.
 
 Which department's labs would you like to explore?"""

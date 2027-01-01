@@ -121,6 +121,16 @@ CLUBS = [
     ("business", "Logistics & Supply Chain Club", "logistics, supply chain, operations", "Planning, operations, logistics and supply chain management."),
     ("business", "International Student Affairs Networking Club", "international student, international students, networking, foreign students", "Brings students from different backgrounds together to share cultures and experiences."),
 ]
+# Clubs of one department, not on that page. SR University confirmed on 1 Jan 2027 that these five still run; only the
+# department is known, so the description says no more. Found when the message speaks of a club or uses the club's name.
+DEPARTMENT_CLUBS = [
+    ("department", "SAE Collegiate Club", "sae collegiate, sae, automotive, mechanical", "A club of the Mechanical Engineering department."),
+    ("department", "Robotics Club", "robotics, robotic, robots, robot, mechanical", "A club of the Mechanical Engineering department."),
+    ("department", "ElectrAIfy Club", "electraify, eee, electrical and electronics", "A club of the Electrical & Electronics Engineering (EEE) department."),
+    ("department", "Byte Optimizers Club", "byte optimizers, byte optimisers, byte optimizer, iot, internet of things, ece", "An IoT club of the Electronics & Communication Engineering (ECE) department."),
+    ("department", "AGRIGYAN", "agrigyan, agri, agriculture", "A club of the School of Agriculture."),
+]
+_DEPARTMENT_CLUB_NAMES = re.compile(r"\b(?:sae|electraify|byte\s+optimi[sz]ers?|agrigyan)\b", re.I)
 CLUB_GROUPS = {"tech": "Tech clubs", "culture": "Culture & creativity clubs", "sports": "Sports & wellbeing clubs",
                "business": "Business & leadership clubs"}
 
@@ -191,10 +201,22 @@ _GROUP_WORDS = {"tech": r"tech\w*|technical|coding\s+clubs", "culture": r"cultur
                 "business": r"business|management|leadership|non-?tech\w*"}
 
 
+def _club_list(message: str) -> list[tuple]:
+    """The clubs a message can mean. "robotics" or "agriculture" alone is a programme, so a department club counts only
+    beside the word club or by its own name."""
+    named = _CLUBS.search(message or "") or _DEPARTMENT_CLUB_NAMES.search(message or "")
+    return CLUBS + DEPARTMENT_CLUBS if named else CLUBS
+
+
+def department_club_line(club: tuple) -> str:
+    name = f"the **{club[1]}**" if club[1].endswith("Club") else f"**{club[1]}**"
+    return f"SR University has {name}. It is {club[3][0].lower()}{club[3][1:]}"
+
+
 def find_club(message: str) -> tuple | None:
     low = " " + re.sub(r"[^a-z0-9&+\- ]+", " ", (message or "").lower()) + " "
     best, best_len = None, 0
-    for club in CLUBS:
+    for club in _club_list(message):
         for alias in [club[1].lower()] + [a.strip() for a in club[2].split(",")]:
             if alias and re.search(rf"(?<![a-z]){re.escape(alias)}(?![a-z])", low) and len(alias) > best_len:
                 best, best_len = club, len(alias)
@@ -205,7 +227,7 @@ def find_clubs(message: str) -> list[tuple]:
     """Every club the message names ("coding and startups" -> Coding Club, Startup & Innovation Club), in order."""
     low = " " + re.sub(r"[^a-z0-9&+\- ]+", " ", (message or "").lower()) + " "
     found = []
-    for club in CLUBS:
+    for club in _club_list(message):
         hits = [m.start() for alias in [club[1].lower()] + [a.strip() for a in club[2].split(",")] if alias
                 for m in [re.search(rf"(?<![a-z]){re.escape(alias)}(?![a-z])", low)] if m]
         if hits:
@@ -382,8 +404,10 @@ def clubs_teaser(interest: str | None = None) -> str:
 def clubs_facts(lead: str = "") -> str:
     """Every official club, for the model to pick from."""
     lines = [f"- {c[1]} ({CLUB_GROUPS[c[0]]}): {c[3]}" for c in CLUBS]
+    own = [f"- {c[1]}: {c[3]}" for c in DEPARTMENT_CLUBS]
     return ((lead.strip() + "\n\n") if lead.strip() else "") + \
-        f"SR University has {CLUBS_TOTAL} official student clubs; these are the ones listed:\n" + "\n".join(lines)
+        f"SR University has {CLUBS_TOTAL} official student clubs; these are the ones listed:\n" + "\n".join(lines) + \
+        f"\nDepartment clubs, besides the {CLUBS_TOTAL}:\n" + "\n".join(own)
 
 
 def clubs_note(picks: list[str]) -> str:
@@ -423,6 +447,8 @@ _CLUBS_TEXT = (
     "• **Sports & wellbeing:** Sports, Yoga, Martial Arts, Adventure and Gardening\n"
     "• **Business & leadership:** Startup & Innovation, Finance, Marketing, HR, Business Analytics, LMCC "
     "(communication) and International Student Affairs\n\n"
+    "Some departments also have their own clubs: SAE Collegiate and Robotics (Mechanical), ElectrAIfy (EEE), Byte "
+    "Optimizers (ECE) and AGRIGYAN (Agriculture).\n\n"
     "Which kind of club interests you?")
 def _sports_text() -> str:
     """The sports overview. The sports list and the two locations are SRU's own words (campus_facts)."""
@@ -550,10 +576,20 @@ def _answer(key: str, message: str = "", interest: str | None = None) -> Answer:
         several = find_clubs(message) if not club_group(message) else []
         if len(several) >= 2:                       # "I like coding and startups": each club that fits
             rows = "\n".join(f"• **{c[1]}:** {c[3]}" for c in several[:4])
-            text = (f"These clubs match what you're looking for:\n\n{rows}\n\n…and more among SR University's {CLUBS_TOTAL} "
-                    "clubs, for you to discover when you join. See you on campus soon!\n\n"
+            own = any(c[0] == "department" for c in several[:4])          # not among the 39 on the official page
+            more = f"There are also {CLUBS_TOTAL} clubs" if own else f"…and more among SR University's {CLUBS_TOTAL} clubs,"
+            text = (f"These clubs match what you're looking for:\n\n{rows}\n\n{more} for you to discover when you join. "
+                    "See you on campus soon!\n\n"
                     f"Would you like to see all {CLUBS_TOTAL} clubs?")
-            return Answer(text, ["Yes, show all clubs", "Events at SRU"], [], options=True, note=NAMED_CLUBS_NOTE)
+            note = NAMED_CLUBS_NOTE.replace(f"they are among SR University's {CLUBS_TOTAL} clubs",
+                                            f"SR University also has {CLUBS_TOTAL} clubs") if own else NAMED_CLUBS_NOTE
+            return Answer(text, ["Yes, show all clubs", "Events at SRU"], [], options=True, note=note)
+        if club and club[0] == "department" and not club_group(message):
+            return Answer(f"Yes, {department_club_line(club)}\n\n"
+                          f"There are also {CLUBS_TOTAL} clubs across tech, culture, sports and business for you to "
+                          "discover when you join. See you on campus soon!\n\n"
+                          f"Would you like to see all {CLUBS_TOTAL} clubs?",
+                          ["Yes, show all clubs", "Events at SRU"], [], options=True)
         if club and not club_group(message):
             same = [c[1] for c in CLUBS if c[0] == club[0] and c[1] != club[1]][:4]
             more = CLUB_DETAILS.get(club[1])

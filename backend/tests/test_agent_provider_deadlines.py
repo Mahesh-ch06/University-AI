@@ -61,8 +61,9 @@ async def test_provider_wait_exceeds_turn_budget(status):
     runtime._client = client_for(generate)
     with pytest.raises(loop.ModelUnavailable):
         await call(link_for(None, 0.2), runtime=runtime)
-    assert generate.await_count == 1
-    assert runtime.cooling_down() == (status == 429)
+    # a limit belongs to one model, so the second one is asked before anybody waits (docs/131)
+    assert generate.await_count == (2 if status == 429 else 1)
+    assert runtime.cooling_down(link_for(None)["models"]) == (status == 429)
 
 
 async def test_daily_limit_on_last_attempt_stops_all_new_calls(monkeypatch):
@@ -73,15 +74,15 @@ async def test_daily_limit_on_last_attempt_stops_all_new_calls(monkeypatch):
     for _ in range(2):
         with pytest.raises(loop.ModelUnavailable):
             await call(link_for(None), runtime=runtime)
-    assert generate.await_count == 1 and runtime.cooldown_remaining()[1]
+    assert generate.await_count == 2 and runtime.cooldown_remaining(link_for(None)["models"])[1]
 
 
 async def test_http_retry_after_and_stale_success():
     runtime = loop._GeminiRuntime()
     error = APIError(429, {}, httpx.Response(429, headers={"Retry-After": "12"}))
-    assert await loop._handle_call_error(error, link_for(None), 0, "model", runtime) == 12
-    runtime.worked()
-    assert runtime.cooldown_remaining()[0] > 11
+    assert await loop._handle_call_error(error, dict(link_for(None), models=["model"]), 0, "model", runtime) == 12
+    runtime.worked("model")
+    assert runtime.cooldown_remaining(["model"])[0] > 11
 
 
 async def test_closing_partial_stream_releases_iterator_and_slot():

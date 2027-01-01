@@ -109,7 +109,8 @@ def concern(query: str) -> Concern | None:
     if has(r"\b(?:placed|hired|got jobs?|placement rate)\b") and has(r"student|how many|headcount|percentage"):
         return Concern("the number of distinct students placed", "the branch, graduating batch and unique hires "
                        "with the placement cell. One student can receive multiple offers")
-    if has(r"how many|number of|strength|enrolment|enrollment|class size|intake") and has(r"student|intake|enrol|seats?|class size|class strength"):
+    if has(r"how many|number of|strength|enrolment|enrollment|class size|intake") and has(r"student|intake|enrol|seats?|class size|class strength") and not (
+            has(r"how many\s+(?:(?!students?\b|seats?\b)\w+\s+){1,3}?(?:do|does|can|could|must|should|may|will)\b") and not has("intake|seats?|enrol")):
         key = fees.find_program(text)
         programme = fees.short_name(key) if key else "the programme"
         return Concern(f"the current student count for {programme}",
@@ -204,13 +205,25 @@ _TOPICS = {
 }
 
 
+def plain(answer: str) -> str:
+    """The answer's words, with the English of other scripts and without Markdown ("**bus**" is the word "bus")."""
+    return re.sub(r"[*_#|`]+", " ", understood(answer)).lower() + " "
+
+
+def topics_of(ask: str) -> set[str]:
+    return {k for k, terms in _TOPICS.items() if _covered(terms, understood(ask).lower() + " ")}
+
+
+def mentions(topics: set[str], body: str) -> bool:
+    return any(_covered(_TOPICS[key], body) for key in topics)
+
+
 def missing_parts(asks: list[str], answer: str) -> list[int]:
     """Return the 1-based indices of independently recognisable unanswered questions."""
     if len(asks) < 2 or not answer or len(asks) > 6:
         return []
-    body = understood(answer).lower() + " "
-    labels = [{k for k, terms in _TOPICS.items() if _covered(terms, understood(ask).lower() + " ")}
-              for ask in asks]
+    body = plain(answer)
+    labels = [topics_of(ask) for ask in asks]
     # Only attempt a rewrite when there is positive evidence that some other
     # independent part was answered. Pronouns or an unfamiliar language are weak signals.
     if sum(bool(terms) for terms in labels) < 2 or not any(
