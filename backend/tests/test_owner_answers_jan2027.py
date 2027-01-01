@@ -9,9 +9,9 @@ import uuid
 
 import pytest
 
-from app.sru_agent import agent, conduct, fact_service, knowledge, quick_facts, rankings, typed_figures
-from app.sru_agent.lingo import localize, quality
-from app.sru_agent.lingo.detect import Detection
+from app.sru_agent import agent, conduct, fact_service, followup_topics, knowledge, quick_facts, rankings, typed_figures
+from app.sru_agent.lingo import localize, normalize, quality
+from app.sru_agent.lingo.detect import Detection, detect
 from app.sru_agent.lingo.resolve import Resolution
 
 # ---- attendance ------------------------------------------------------------------------------------------------------
@@ -27,7 +27,9 @@ YES, NO, RULE = "Yes, ", "No, ", "You need at least **75% attendance** in each c
     # asked the other way round, or not as yes or no: a statement, never a misleading "Yes" or "No"
     ("I have 73% attendance. Will I be detained?", "**73%** is not enough"),
     ("Will I be detained with 80% attendance?", "**80%** is enough"),
-    ("What happens if my attendance is 70%?", "**70%** is not enough"),
+    ("What happens if my attendance is 70%?", "**70%** is not enough"), ("Is 70% attendance fine?", NO),
+    ("What is the fine for 70% attendance?", "**70%** is not enough"), ("How much fine if attendance is 70%?", "**70%** is not enough"),
+    ("Is there any fine for 80% attendance?", RULE), ("70% attendance fine entha?", "**70%** is not enough"),
 ])
 def test_an_attendance_figure_gets_a_plain_answer(question, start):
     assert quick_facts.answer(question).text.startswith(start)
@@ -68,6 +70,8 @@ def test_without_the_policy_lines_the_general_rule_answers(monkeypatch):
     "What does SRU stand for?", "SRU stands for?", "What is the full form of SR University?", "full name of SRU",
     "What does SR stand for in SR University?", "What is the meaning of SR in SR University?", "What does SRU mean?",
     "what is the SR in SR University?", "expand SRU", "S.R.U full form", "SRU matlab?",
+    "SRU అంటే పూర్తి పేరు ఏమిటి?", "SRU ఫుల్ ఫామ్ ఏంటి", "एसआरयू का पूरा नाम क्या है?", "SRU का फुल फॉर्म क्या है?",
+    "sru full form please", "full form of SRU in English", "Can you tell me the full form of SRU", "SRU full form cheppandi",
 ])
 def test_the_full_form(question):
     got = quick_facts.answer(question)
@@ -78,7 +82,9 @@ def test_the_full_form(question):
 @pytest.mark.parametrize("question", [
     "What is the full form of SRiX?", "What is the full form of CSE?", "What does NIRF stand for?", "full form of SRAAP",
     "What is the SRU fee structure?", "What is SRU?", "Tell me about SRU", "full form of SRM", "Is SRU good?",
-    "full form of CRT in SRU", "What does SRU offer?",
+    "full form of CRT in SRU", "What does SRU offer?", "What is the full name of SRU's Vice-Chancellor?", "full name of SRU chancellor",
+    "What is the full name of SR University founder?", "meaning of SRU logo", "SRU chairman పూర్తి పేరు ఏమిటి?", "एसआरयू के चांसलर का पूरा नाम क्या है?", "मेरा पूरा नाम रवि है",
+    "SRU full form of CRT", "What does SRU mean by lateral entry?",
 ])
 def test_other_questions_do_not_get_the_full_form(question):
     got = quick_facts.answer(question)
@@ -207,3 +213,31 @@ async def test_a_stray_word_is_repaired_before_the_student_keeps_it():
     assert await kept(wrong, wrong) == wrong            # no safe correction: the answer stays as it was
     prompts.clear()
     assert await kept(right, "x") == right and not prompts              # a clean answer needs no model call
+
+
+# ---- what the run with the real model of 1 Jan 2027 still got wrong ----
+
+@pytest.mark.parametrize("question, fact", [
+    ("औसत पैकेज कितना है?", "fact.placements.packages_and_averages"), ("సగటు ప్యాకేజీ ఎంత?", "fact.placements.packages_and_averages"),
+    ("యావరేజ్ ప్యాకేజ్ ఎంత?", "fact.placements.packages_and_averages"), ("SRU ఫుల్ ఫామ్ ఏంటి", "fact.about.full_form"),
+    ("Who are the student ambassadors?", "fact.about.sru_buddy_builders"),
+])
+def test_the_fact_is_found_in_every_script(question, fact):
+    assert fact_service.retrieve(normalize.understood(question), k=3)[0].fact_id == fact
+
+
+@pytest.mark.parametrize("question, language", [
+    ("73% attendance saripotunda?", "te"), ("73% attendance saripothundi kada", "te"), ("73% attendance kafi hai?", "hi"),
+    ("Is 73% attendance enough?", "en"),
+])
+def test_an_attendance_question_is_answered_in_its_language(question, language):
+    assert detect(question).language == language
+
+
+async def test_nobody_is_offered_a_call_about_the_builders():
+    from app.sru_agent import counsellor_updates as updates
+    answer = ("SRU Buddy was built with SR University's Student Ambassadors, but SR University hasn't confirmed their names yet. "
+              "If you have any questions about B.Tech CSE, I am happy to help!")
+    for question in ("Which students exactly? Tell me their names", "Who are the student ambassadors?"):
+        assert await updates.offer_for({"answer": answer}, question, str(uuid.uuid4()), "chat") is None
+    assert followup_topics.classify("How can I become a student ambassador?") == followup_topics.OTHER      # that call is useful

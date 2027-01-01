@@ -8,4 +8,4 @@ SRU stands for **Sri Rajeshwara University**. The letters SR come from the Sri R
 
 ## Who built SRU Buddy
 
-SRU Buddy, SR University's AI assistant and its website, was built with SR University's **Student Ambassadors**. The names and the number of the students are not published.
+SRU Buddy, SR University's AI assistant and its website, was built with SR University's **Student Ambassadors**: students of the university who helped create it. Their names and how many they are have not been shared.

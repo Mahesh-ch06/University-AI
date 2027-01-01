@@ -3,7 +3,10 @@ import re
 
 GENERAL = "General callback"
 OTHER = "Other enquiries"
+BUDDY = "SRU Buddy"
 _RULES = (
+    (BUDDY, r"\bwho\b.{0,30}\bstudent ambassadors?\b|\bbuil[td]\b.{0,60}\bstudent ambassadors?\b|\bstudent ambassadors?\b.{0,60}\bbuil[td]\b|"
+            r"\b(?:built|made|created|developed)\s+(?:you|(?:sru\s+)?buddy|this\s+(?:website|app|chat\s?bot))\b"),
     ("Placement median", r"\bmedian\b"),
     ("Students placed", r"\b(?:placed|hired|students selected)\b"),
     ("Internships", r"internship|stipend|ఇంటర్న్|इंटर्न"),
@@ -25,7 +28,7 @@ _RULES = (
 )
 # Everyday details. The answer says when one is not confirmed, and that is enough: nobody is offered a phone call about
 # the biryani (SRU, 23 Dec 2026). A student who asks for a call still gets one, and staff still see the question.
-EVERYDAY = {"Campus food", "Hostel meals", "Hostel laundry", "Campus life"}
+EVERYDAY = {"Campus food", "Hostel meals", "Hostel laundry", "Campus life", BUDDY}
 TOPICS = {GENERAL, OTHER, "Placement averages", *(label for label, _ in _RULES)}
 
 

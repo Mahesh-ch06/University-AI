@@ -21,8 +21,12 @@ They are stored as facts (`fact.about.full_form`, `fact.about.sru_buddy_builders
   this page: "Who built SR University?" is still the founder. The names and the number of the students are not known, so none are given.
 - **Average:** one range for engineering as a whole, as before. A branch average is still not confirmed, and the dated school
   figures of the October presentation are unchanged. The earlier range is on the list of replaced text (`knowledge.REPLACED_TEXT`).
+- **Telugu and Hindi script:** "SRU అంటే పూర్తి పేరు ఏమిటి?" and "औसत पैकेज कितना है?" missed their facts in the run with the real
+  model. The full form is recognised in both scripts, and "average" and "package" are on the search word list (`lingo/normalize.py`).
+- **No call offer** for the builders' names (`followup_topics.BUDDY`). "How can I become a student ambassador?" still gets one.
 - "kisne", "banaya", "tumhe" and five more everyday words were missing from the Hindi word list, so "tumhe kisne banaya?" was read as
-  Odia. Of 21,773 texts in the tests and question files, four changed language, all of them "who made ..." in Hindi.
+  Odia. Of 21,773 texts in the tests and question files, four changed language, all of them "who made ..." in Hindi. "saripotunda" and "kafi" were added too: that attendance
+  question was answered in English.
 
 ## Attendance
 

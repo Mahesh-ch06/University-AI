@@ -422,7 +422,8 @@ async def offer_for(done: dict, question: str, session: str, conv, *, unresolved
     detail = unresolved if isinstance(unresolved, str) else complete_question(question, answer)
     topic = followup_topics.classify(detail or question, None if detail else state.get("active_topic"), answer)
     short = len(asked.split()) <= 6
-    if topic == followup_topics.OTHER and short and (said := followup_topics.classify(answer)) in followup_topics.EVERYDAY:
+    if topic == followup_topics.OTHER and (said := followup_topics.classify(answer)) in followup_topics.EVERYDAY and (
+            short or said == followup_topics.BUDDY):       # "Which students exactly? Tell me their names"
         topic = said                                   # "How do I join it?" is about the club the answer names
     done["_gap_topic"], done["_offer_shown"] = topic, False
     if not requested and (quiet or profile.get("no_calls")):

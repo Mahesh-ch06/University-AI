@@ -128,11 +128,18 @@ def _full_form(message: str) -> QuickAnswer | None:
 
 
 _SRU = r"(?:s\.?\s?r\.?\s?u\.?|s\.?\s?r\.?(?:\s+universit\w*)?)(?!\w)"
+# The name itself, and nothing that belongs to it: not "the full name of SRU's Vice-Chancellor" or "the meaning of SRU logo"
+_ITSELF = (r"(?=\s*(?:$|[?.!,;:)\"]|(?:and|or|in|please|pls|plz|sir|madam|bro|enti|emiti|ante|kya|hai|cheppu\w*|cheppandi|bata\w*|means?)\b))")
 _RULES = [
-    (re.compile(rf"\bfull\s*(?:form|name)\s+(?:of|for)\s+(?:the\s+)?{_SRU}|\b{_SRU}\s*(?:ka|ki|yokka|di|ni)?\s*full\s*(?:form|name)\b|"
-                rf"\bexpand\s+{_SRU}|\bexpansion\s+(?:of|for)\s+{_SRU}|\b{_SRU}\s+(?:stands?|short)\s+for\b|"
-                rf"\b(?:do|does|did)\s+(?:the\s+)?(?:letters?\s+)?{_SRU}\s+(?:stands?\s+for|means?)\b|"
-                rf"\bmeaning\s+of\s+(?:the\s+)?(?:name\s+|letters?\s+)?{_SRU}|\bwhat\s+is\s+(?:the\s+)?s\.?r\.?\s+in\s+{_SRU}|\b{_SRU}\s+(?:ka\s+)?matlab\b", re.I),
+    (re.compile(rf"\bfull\s*(?:form|name)\s+(?:of|for)\s+(?:the\s+)?{_SRU}{_ITSELF}|\b{_SRU}\s*(?:ka|ki|yokka|di|ni)?\s*full\s*(?:form|name){_ITSELF}|"
+                rf"\bexpand\s+{_SRU}{_ITSELF}|\bexpansion\s+(?:of|for)\s+{_SRU}{_ITSELF}|\b{_SRU}\s+(?:stands?|short)\s+for{_ITSELF}|"
+                rf"\b(?:do|does|did)\s+(?:the\s+)?(?:letters?\s+)?{_SRU}\s+(?:stands?\s+for|means?){_ITSELF}|"
+                rf"\bmeaning\s+of\s+(?:the\s+)?(?:name\s+|letters?\s+)?{_SRU}{_ITSELF}|\bwhat\s+is\s+(?:the\s+)?s\.?r\.?\s+in\s+{_SRU}{_ITSELF}|"
+                rf"\b{_SRU}\s+(?:ka\s+)?matlab{_ITSELF}|"
+                # the same question in Telugu and Hindi script
+                r"^\s*(?:SRU|S\.R\.U\.?|SR\s+University|ఎస్\s?\.?ఆర్\s?\.?యూ?|एस\s?\.?आर\s?\.?यू)\s*(?:అంటే|యొక్క|కి|का|की|म्हणजे|चे)?\s*"
+                r"(?:పూర్తి\s+పేరు|ఫుల్\s?(?:ఫామ్|ఫార్మ్|ఫారం)|पूरा\s+नाम|पूर्ण\s+(?:नाम|नाव)|फुल\s?(?:फॉर्म|फार्म))"
+                r"(?:\s+(?:ఏమిటి|ఏంటి|చెప్పండి|क्या|है|हैं|काय|आहे|बताइए|बताओ))*\s*[?.!।]*\s*$", re.I),
      _full_form),
     (re.compile(r"\b(?:will|do(?:es)?|is)\b.{0,30}\bfees?\b.{0,25}\b(?:increase|go\s+up|rise|hike|change)\b|"
                 r"\bfees?\s+(?:increase|hike|rise)\b|\byearly\s+increase\b|\bincrease\s+(?:in|of)\s+fees?\b", re.I),
@@ -941,7 +948,7 @@ _ANOTHER_FIGURE = re.compile(r"\b(?:crt|placements?|training|hostel|scholarships
                              r"relax\w*|waive\w*|exempt\w*)\b|<", re.I)
 # They ask for the rule itself: "Is 75% attendance compulsory?"
 _ASKS_THE_RULE = re.compile(r"\b(?:compulsory|mandatory|required?|requirement|minimum|must|need(?:ed|s)?|expect\w*)\b", re.I)
-_IS_IT_ENOUGH = re.compile(r"\b(?:enough|suffic\w+|ok(?:ay)?|fine|allowed|accept\w*|permitted|safe|eligible|good|"
+_IS_IT_ENOUGH = re.compile(r"\b(?:enough|suffic\w+|ok(?:ay)?|(?<!the )(?<!a )(?<!any )(?<!much )fine(?!\s+(?:for|if|amount|is|will|to|undi|entha|kitna))|allowed|accept\w*|permitted|safe|eligible|good|"
                            r"(?:can|could|may) i (?:\w+ )?(?:write|sit|attend|give|take|appear)|"
                            r"sari ?pot\w+|saripod\w*|chalu|parledu|ray[ao]ch\w*|kaa?fi|chalega|chalegi)\b", re.I)
 _TURNED_ROUND = re.compile(r"\b(?:not|never|detained?|debar\w*|problem)\b|n['’]t\b", re.I)
