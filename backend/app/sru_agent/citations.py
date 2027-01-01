@@ -122,6 +122,14 @@ def strip_markers(text: str) -> str:
 _HEADER_TAIL = re.compile(r"(?:\d[^\[\]\n]{0,400}|[^\[\]\n|]{1,160}\|[^\[\]\n]{0,300})?")
 
 
+def without_marks(text: str) -> str:
+    """The text with a blank for every character of a source mark, so that positions stay the same."""
+    return _BRACKET.sub(lambda m: m[0] if strip_markers(m[0]).strip() else " " * len(m[0]), text)
+
+
+_BRACKET = re.compile(r"[\[【][^\[\]【】\n]{1,500}[\]】](?!\()")
+
+
 def safe_stream_cut(text: str, limit: int) -> int:
     """Where live text may be cut so a half-written [Pxxxx] marker is never shown."""
     head = text[:limit]

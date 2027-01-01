@@ -4,6 +4,7 @@ T01/T02: a scholarship percentage is checked against the official slab of the ma
 T13-T15: a rank, package, count or date without a source id is compared with the sources; only an unsupported sentence goes.
 T22: a price belongs to the course it is written beside.
 """
+import re
 import json
 from datetime import date
 
@@ -224,3 +225,17 @@ def test_a_live_answer_waits_for_the_whole_sentence_with_a_figure():
     assert wrong[:figures.live_cut(wrong, 0, len(wrong))] == "Campus life is lively. "
     right = wrong.replace("45th", "91st")
     assert figures.live_cut(right, 0, len(right)) == len(right)
+
+
+def test_a_source_mark_is_no_figure_and_no_piece_of_it_is_shown():
+    # 1 Jan 2027: the digits of "[Pa3f1]" counted as a figure, so "[Pa" stayed on the screen while the next sentence was written
+    from app.sru_agent import citations
+    figures = typed_figures.Checker(["The library is open from 8 AM to 8 PM."])
+    for text in ("There is a gym on campus. [Pa3f1] You can go there after class", "The gym [Pa3f1] is beside the block and",
+                 "There is a gym. [10. Sports | id: P1ab7] You can go there after class"):
+        shown = 0
+        for n in range(1, len(text) + 1):
+            limit = citations.safe_stream_cut(text[:n], n - 12)
+            if limit > shown:
+                shown = figures.live_cut(text[:n], shown, limit)
+                assert not re.search(r"\[[^\]]*$", text[:shown]), text[:shown]
