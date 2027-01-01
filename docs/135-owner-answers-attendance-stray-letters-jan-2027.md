@@ -16,7 +16,8 @@ No fee, prompt, database, setting or embedding was changed.
 They are stored as facts (`fact.about.full_form`, `fact.about.sru_buddy_builders`, `fact.placements.packages_and_averages`) and in
 `knowledge_base/24_sru_name_and_buddy_jan2027.md` and `23_engineering_average_dec2026.md`, so the model finds them for any wording.
 
-- **Full form:** `quick_facts._full_form()`. "Sri Rajeshwara University" is no longer read as another university by the ranking check.
+- **Full form:** `quick_facts._full_form()`. Students will now use the full name, so a question with it is read as one about
+  "SR University" (`agent._fix_typos`; not when the question is about the name itself). The approved "Why choose SRU" answers open for it too.
 - **Builders:** a fixed reply beside the identity line (`conduct.BUILDERS_LINE`), with Telugu and Hindi written by hand. Only Buddy or
   this page: "Who built SR University?" is still the founder. The names and the number of the students are not known, so none are given.
 - **Average:** one range for engineering as a whole, as before. A branch average is still not confirmed, and the dated school

@@ -1109,3 +1109,13 @@ What is the average package? ~ 8\s*(?:–|-|to)\s*₹?10
 And for ECE?
 What was the highest package? ~ 51
 Is the average 8.5 LPA? ~ 8\s*(?:–|-|to)\s*₹?10
+
+## full name | en | owner
+Tell me about Sri Rajeshwara University
+Who is the chancellor of Sri Rajeshwara University? ~ Varada Reddy
+Does Sri Rajeshwara University have a hostel? ~ (?i)hostel
+Is Sri Rajeshwara University better than VIT?
+
+## full name | te-Latn | owner
+Sri Rajeshwara University ekkada undi? ~ (?i)warangal|ananthasagar
+Sri Rajeshwara University lo average package entha? ~ 8\s*(?:–|-|to|nundi)\s*₹?10

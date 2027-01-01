@@ -36,7 +36,8 @@ class NotApproved(ValueError):
     """The stored wording is not the approved wording."""
 
 
-_SRU = r"(?:the\s+)?(?:sr|s\s+r)\s*(?:u|univ|university)(?:\s+(?:university|college))?"
+_SRU = (r"(?:the\s+)?(?:(?:sr|s\s+r)\s*(?:u|univ|university)(?:\s+(?:university|college))?|"
+        r"sr(?:i|ee)\s+raj[ea]sh?wara?\s+university)")
 _ASKER = r"(?:i|we|one|you|someone|students?|my\s+(?:son|daughter|child|kid|ward|brother|sister))"
 _CHOOSE = (r"(?:choose|chose|pick|select|join|prefer|consider|go\s+(?:for|with)|opt\s+for|study\s+(?:at|in)|"
            r"take\s+(?:an\s+)?admission\s+(?:at|in))")

@@ -9,7 +9,7 @@ import uuid
 
 import pytest
 
-from app.sru_agent import agent, conduct, fact_service, followup_topics, knowledge, placements, quick_facts, rankings, typed_figures
+from app.sru_agent import agent, conduct, fact_service, followup_topics, knowledge, placements, quick_facts, rankings, typed_figures, why_sru
 from app.sru_agent.lingo import localize, normalize, quality
 from app.sru_agent.lingo.detect import Detection, detect
 from app.sru_agent.lingo.resolve import Resolution
@@ -70,7 +70,7 @@ def test_without_the_policy_lines_the_general_rule_answers(monkeypatch):
     "What does SRU stand for?", "SRU stands for?", "What is the full form of SR University?", "full name of SRU",
     "What does SR stand for in SR University?", "What is the meaning of SR in SR University?", "What does SRU mean?",
     "what is the SR in SR University?", "expand SRU", "S.R.U full form", "SRU matlab?",
-    "SRU అంటే పూర్తి పేరు ఏమిటి?", "SRU ఫుల్ ఫామ్ ఏంటి", "एसआरयू का पूरा नाम क्या है?", "SRU का फुल फॉर्म क्या है?",
+    "SRU అంటే పూర్తి పేరు ఏమిటి?", "SRU ఫుల్ ఫామ్ ఏంటి", "एसआरयू का पूरा नाम क्या है?", "తెలుగులో చెప్పండి, SRU పూర్తి పేరు ఏమిటి?", "SRU का फुल फॉर्म क्या है?",
     "sru full form please", "full form of SRU in English", "Can you tell me the full form of SRU", "SRU full form cheppandi",
 ])
 def test_the_full_form(question):
@@ -252,3 +252,19 @@ async def test_nobody_is_offered_a_call_about_the_builders():
 def test_a_figure_in_the_question_still_gets_the_average(question, answered):
     got = placements.single_stat(question, None, structured=True) or ""
     assert ("average package across engineering disciplines is **₹8–10 LPA**" in got) is answered
+
+
+@pytest.mark.parametrize("typed, read", [
+    ("Why choose Sri Rajeshwara University?", "Why choose SR University?"),
+    ("where is sree rajeswara university", "where is SR University"),
+    ("Is Sri Rajeshwara University the same as SRU?", None), ("Is Sri Rajeshwara University the full form of SRU?", None),
+    ("What is the Sri Rajeshwara Educational Society?", None), ("Is that college called Sri Rajeshwara University?", None),
+])
+def test_the_full_name_is_read_as_the_university(typed, read):
+    assert agent._fix_typos(typed) == (read or typed)
+
+
+def test_the_approved_why_sru_answers_open_for_the_full_name():
+    assert why_sru.asks("Why choose Sri Rajeshwara University?") and why_sru.asks("Why should I join Sri Rajeshwara University?")
+    assert not why_sru.asks("Why is it called Sri Rajeshwara University?")
+    assert not why_sru.asks("Why choose Sri Rajeshwara University for MBA?")

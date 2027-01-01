@@ -2512,8 +2512,14 @@ _TYPOS = [(re.compile(p, re.IGNORECASE), w) for p, w in (
     (r"\bcolle?a?ge\b", "college"), (r"\bcoures?\b|\bcorse\b", "course"))]
 
 
+# 1 Jan 2027: Buddy gives SRU's full form, so students use it. Every rule knows the university as "SR University".
+_FULL_NAME = re.compile(r"\bsr(?:i|ee)\s+raj[ea]sh?wara?\s+university\b", re.IGNORECASE)
+_ABOUT_THE_NAME = re.compile(r"\b(?:names?|named|called|full\s*form|stands?|mean\w*|same|different|difference|short|abbreviation|sru|"
+                             r"sr\s+university)\b", re.IGNORECASE)
+
+
 def _fix_typos(message: str) -> str:
-    out = message
+    out = message if _ABOUT_THE_NAME.search(message) else _FULL_NAME.sub("SR University", message)
     for rx, word in _TYPOS:
         out = rx.sub(word, out)
     return out
