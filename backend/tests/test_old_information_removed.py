@@ -32,6 +32,13 @@ def test_no_old_line_is_left_in_the_knowledge(old):
     assert [f.fact_id for f in fact_service.get_all_facts() if old in f.statement] == []
 
 
+def test_no_prompt_tells_the_model_an_old_figure():
+    for path in settings.PROMPTS_DIR.glob("*.md"):
+        text = path.read_text(encoding="utf-8")
+        for old in ("ARIIA 2020", "₹76+", "20+ clubs", "every year since 2021", "real date (November 2026)"):
+            assert old not in text, (path.name, old)
+
+
 def test_the_faq_document_holds_no_replaced_answer():
     from scripts.parse_university_docx import parse_university_docx
     entries = parse_university_docx(settings.DATA_DIR / "SRU Agentic AI.docx")

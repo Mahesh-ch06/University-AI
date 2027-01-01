@@ -23,6 +23,9 @@ there is (NIRF 2025, the faculty pages of November 2026, the Library Profile 202
 The SRiX figure and the number of clubs were also changed in `verified_facts.json` (version 2027-28.13), the campus card and the
 fixed texts in `agent.py`, `policy_engine.py`, `responses.py` and `approved_policies.json`.
 
+`prompts/system.md` (v2.6) and `prompts/rag.md` had the same old figures (20+ clubs, ARIIA 2020, 76 crore, "since 2021") and gave
+November 2026 as today's date. They are corrected. The chat agent's own prompt (`app/sru_agent/prompt.py`) had none of them.
+
 ## Stored FAQ
 
 These 13 questions are deleted from `backend/data/SRU Agentic AI.docx` and from the committed search index. The document is read by
