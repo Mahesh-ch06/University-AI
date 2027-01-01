@@ -10,7 +10,7 @@
 * **Parent Society & 50-Year Heritage of Excellence**:
   - **Sri Rajeshwara Educational Society**, the parent body of SR University, is a 50-year-old conglomerate of educational institutions founded in 1976 by educational pioneer Sri A. Varada Reddy.
   - Governs **185 Educational Institutions** across Telangana, Andhra Pradesh, and Karnataka, serving more than **1,00,000 students** with over **17,000 teaching and non-teaching staff members**, **7,500+ faculty members**, and a proud network of **5 Lakh+ alumni**.
-  - **Institutional Journey**: Started in 2002 as SR Engineering College with 240 students; earned UGC autonomous status in 2014; launched the DST-supported **SRiX Technology Business Incubator** in March 2018 (India's first private university to host a DST TBI); notified as **SR University** in May 2020 under the Telangana State Private Universities Act; recognised under Section 2(f) of the UGC Act; ranked **1st among private institutions in ARIIA 2020**.
+  - **Institutional Journey**: Started in 2002 as SR Engineering College with 240 students; earned UGC autonomous status in 2014; launched the DST-supported **SRiX Technology Business Incubator** in March 2018 (India's first private university to host a DST TBI); notified as **SR University** in May 2020 under the Telangana State Private Universities Act; recognised under Section 2(f) of the UGC Act.
 * **Distinguished University Leadership**:
   - **Chancellor**: **Sri A. Varada Reddy** — Educational visionary since 1976 who built the trusted SR brand name across 95 institutions in Telangana and Andhra Pradesh, embedding quality consciousness and ethical standards as SR's DNA.
   - **Pro-Chancellor**: **Sri A. Madhukar Reddy** — General Secretary of Sri Rajeshwara Educational Society; visionary who drove SR's transformation from an engineering college into a world-class university with a 170-acre campus, NIRF top-100 standing, SRiX incubator, merit scholarships, and social impact via SR Foundation.
@@ -21,14 +21,13 @@
 * **World-Class Faculty**:
   - World-class faculty holding **doctoral and postdoctoral qualifications from prestigious institutions in India and abroad**, including **IITs, NITs, and leading international universities**.
 * **National & Global Rankings & Recognition Excellence**:
-  - **NIRF (National Institutional Ranking Framework) 2025**: Holds the **91st rank in NIRF for the Engineering category** (improved from 98th to 91st, securing top 100 ranks every year since 2021); ranked in the **101–150 band in the University category**.
+  - **NIRF (National Institutional Ranking Framework) 2025**: Holds the **91st rank in NIRF for the Engineering category**, the fourth year in a row in the Top 100; ranked in the **101–150 band in the University category**.
   - **NBA Tier-I Accreditation**: **B.Tech CSE, ECE, EEE, ME and CE hold Tier-I accreditation** from the National Board of Accreditation (NBA); it is a programme accreditation, not a university tier.
   - **ICAR Accreditation**: The School of Agriculture received prestigious **ICAR accreditation**, making SR University the **first private university in the Telugu States** to achieve it.
   - **QS World University Rankings: Asia 2027** (first appearance). Asia ranking: 701–710 band in Asia. National category ranking: 19th among State Private Universities in India, as reported by SR University.
   - **Times Higher Education (THE) World University Rankings 2027**. Global ranking: 801–1000 band worldwide. National category ranking: 7th among State Private Universities in India, as reported by SR University.
   - **THE Research Quality**: 6th in India, as reported by SR University.
   - **UI GreenMetric World University Rankings 2026** (sustainability and green campus). Global ranking: 540th worldwide. National ranking: 16th among Indian institutions.
-  - **ARIIA 2020**: Ranked **1st among private institutions in India** by the Ministry of Education.
   - **Distinction (as SR University describes itself)**: India’s youngest and only private university in Telangana to achieve national and global ranks.
 * **Research & Innovation Powerhouse**:
   - **9,300+ Research Papers Published** in top-tier peer-reviewed international journals.
@@ -36,7 +35,7 @@
   - **159 Patents Granted**, translating innovative solutions into legally recognized assets.
   - **130+ Top 10 Percentile Publications**, ranked among the most highly cited research works globally.
   - **Research Focus Domains**: Advanced Composite Materials for Aerospace & Defence, Artificial Intelligence, Generative AI, Robotics, Smart Farming, and Nanotechnology.
-  - **SR Innovation Exchange (SRiX)**: A DST-supported Technology Business Incubator empowering startups from idea stage to scale, with **171+ startups nurtured** and **₹76+ Crore** in total funding. Includes a state-of-the-art **Makerspace** to innovate, build, and create prototypes.
+  - **SR Innovation Exchange (SRiX)**: A DST-supported Technology Business Incubator empowering startups from idea stage to scale, with **171+ startups nurtured** and **₹105 crore+** raised by startups (2026–27 placement brochure). Includes a state-of-the-art **Makerspace** to innovate, build, and create prototypes.
 * **Academic Infrastructure & Emerging Disciplines**:
   - Offering forward-looking undergraduate, postgraduate, and doctoral programmes across 6 schools: **School of Computer Science & AI**, **School of Engineering**, **Astra School of Business**, **School of Agriculture**, **School of Design**, and **School of Sciences & Humanities**.
   - Facilities include modern digital smart classrooms, the University Central Library, and high-tech laboratories.
@@ -186,16 +185,9 @@
 
 ---
 
-## 12. Student Clubs (Active Directory 2023–24)
-SR University hosts 37 active student clubs categorized by scope:
-* **University-Level Clubs**: Garden Club, Organic Farming Club, Yoga Club, Master Communicators Club, Painting & Sketching, Community Service Center, Martial Arts Club, Adventure Club, Hiking Club, Cultural Club, Sports Club, Drama & Theatre Club, Photography & Movie Making, Dance & Music Club.
-* **School of Computer Science & AI (CS&AI)**: Coding Club (motto: Create-Optimize-Debug-Execute), Data Science Club, Cyber Security Club, AIML Club, SANKHYA (Mathematics & Computing).
-* **Department of Electrical & Electronics (EEE)**: ElectrAIfy Club, Simulation Club, Electrical Engineering Association (EEA).
-* **Department of Electronics & Communication (ECE)**: Byte Optimizers Club (IoT), Intelligence Ignite Club (AI + ECE), Socio Tech Innovative Club, Tech Connectors Club (5G & Wireless).
-* **Department of Mechanical Engineering (ME)**: SAE Collegiate Club, Robotics Club, Renewable Energy Sources Club, CAD/CAM Club.
-* **Department of Civil Engineering (CE)**: Indian Concrete Institute (ICI) Chapter, ACCE Students Chapter, Society of Civil Engineers.
-* **School of Agriculture (SOA)**: AGRIGYAN.
-* **School of Business (SOB)**: Marketing Club, HR Club, Finance Club.
+## 12. Student Clubs
+SR University has **39 student clubs** on its official clubs page (November 2026): technical, cultural, sports and
+business clubs. The names are in the handbook page on events, clubs, hostel life and food.
 
 ---
 

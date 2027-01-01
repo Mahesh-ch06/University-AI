@@ -55,7 +55,7 @@ def _handbook_fingerprint(handbook_dir: Path) -> str:
 
 # Text that only the retired fee policy contained. A vector chunk carrying any of it is removed from the index
 # (it is derived data: the handbook re-index adds the current text back), and the FAQ document whose fee answers
-# predate the 2027-28 circular is archived, not deleted.
+# predate the 2027-28 circular is archived, not deleted. Other replaced text (knowledge.REPLACED_TEXT) goes the same way.
 _OBSOLETE_FEE_MARKERS = ("Rs. 2,10,000", "Rs. 1,05,000", "aution deposit", "aundry per year", "fee card lists standard fees",
                          "60% in 10+2 PCM", "₹1,85,000", "₹1,80,000 / sem", "19 special", "Examination fee (first year)",
                          "60% aggregate", "60% and above", "60% cutoff", "970 out of 1000", "970+", "first-come, first-served",
@@ -106,7 +106,9 @@ def _outdated_fee_page_chunk(title, text, current: dict) -> bool:
 
 
 async def retire_obsolete_fee_knowledge() -> int:
-    """Remove obsolete fee chunks from the vector index and archive retired fee documents. Returns chunks removed."""
+    """Remove obsolete fee chunks and other replaced text from the vector index and archive retired fee documents.
+    Returns chunks removed."""
+    from app.sru_agent.knowledge import still_valid
     removed = 0
     try:
         client = await run_chroma(get_chroma_client)
@@ -132,6 +134,7 @@ async def retire_obsolete_fee_knowledge() -> int:
                 cid for cid, text, meta in zip(ids, documents, metadatas)
                 if (meta or {}).get("title") in _RETIRED_DOCUMENT_TITLES
                 or any(m in _answer_part(text) for m in _OBSOLETE_FEE_MARKERS)
+                or not still_valid(text or " ")
                 or _outdated_fee_page_chunk((meta or {}).get("title"), text, current)
             )
             offset += len(ids)

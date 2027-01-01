@@ -65,7 +65,7 @@ SR University offers comprehensive multidisciplinary programmes designed for div
 Campus life stays vibrant through an active blend of learning, sports, and culture:
 
 * **Student Clubs & Activities**:
-  - **20+ active Student Clubs** covering technical, cultural, literary, and social domains.
+  - **39 student clubs** covering technical, cultural, literary, and social domains.
   - **50+ annual events, hackathons, and creative activities** designed to build leadership, teamwork, and technical skills.
   - Major festivals and cultural celebrations (including Sparkrill and Navadhara Bathukamma) that bring music, talent, and energy with high student participation.
 * **Sports & Fitness**:

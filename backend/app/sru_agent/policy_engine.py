@@ -67,7 +67,7 @@ def _synthesize_guided_response(
             "• ⚙️ **NBA Tier-I** accreditation for eligible B.Tech programmes.\n"
             f"• **Placements**: 100% placement assistance. {average_line}The highest package was **₹51 LPA** (Microsoft) in 2024, "
             "**₹46.38 LPA** (Amazon) in 2025 and **₹49.30 LPA** (ServiceNow) in 2026.\n"
-            "• 🚀 **Startups**: **171+ startups** incubated at DST-backed **SRiX incubator** with ₹76+ Cr in funding.\n\n"
+            "• 🚀 **Startups**: **171+ startups** incubated at DST-backed **SRiX incubator**, with ₹105 crore+ raised by startups.\n\n"
             "Which engineering or management program are you looking to explore?"
         )
         return normalize_positive_brand_advocacy(ans)

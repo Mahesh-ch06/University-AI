@@ -1,6 +1,6 @@
 # SR University — Admissions Presentation Facts (30 October 2026)
 
-> **Source**: SR University admissions presentation dated 30-10-2026. Figures are as published in that presentation. Where this document differs from an older handbook line, this document is the newer source.
+> **Source**: SR University admissions presentation dated 30-10-2026. Figures are as published in that presentation; the ones a newer approved source has replaced were removed on 1 January 2027. Where this document differs from an older handbook line, this document is the newer source.
 > **Note**: Individual student names and photos in the presentation are intentionally not recorded here.
 
 ---
@@ -9,29 +9,15 @@
 
 * **Tagline**: "Step into the next-gen living-learning campus." SR University describes itself as India's youngest university to achieve national and global rankings and accreditation, and as one of India's youngest and fastest-growing universities.
 * **Campus**: 170+ acre lush green sprawling campus at Warangal, Telangana.
-* **NIRF (Engineering category)**: Rank **98** in 2023, **98** in 2024 and **91** in 2025. Top 100 engineering institutions in India for four years in a row.
-* **Times Higher Education (THE) World University Rankings 2026**:
-  - Overall. Global ranking: **801–1000** band worldwide. National category ranking: **7th** among private universities in India, as stated in the presentation.
+* **NIRF 2025 (Engineering category)**: Rank **91**. Top 100 engineering institutions in India for four years in a row.
+* **Times Higher Education (THE), 2026 editions**:
   - Asia University Rankings 2026. Asia ranking: **351–400** band in Asia. National category ranking: **7th** among Indian private universities, as stated in the presentation.
-  - Computer Science. Global ranking: 601–800 band worldwide. National ranking: **21st** in India.
-  - Engineering. Global ranking: 601–800 band worldwide. National ranking: **18th** in India.
-  - University category. Global ranking: 801–1000 band worldwide. National ranking: **28th** in India.
+  - Subject ranking 2026, Computer Science. Global ranking: 601–800 band worldwide. National ranking: **21st** in India.
+  - Subject ranking 2026, Engineering. Global ranking: 601–800 band worldwide. National ranking: **18th** in India.
   - Research Quality. Global ranking: 801–1000 band worldwide. National ranking: **6th** in India.
 * **THE Sustainability Impact Ratings 2026 (overall)**. Global ranking: **401–600** band worldwide. National ranking: **24th** in India.
-* **UI GreenMetric World University Rankings 2025**: **23rd** in India.
 * **ICAR Accreditation**: for both the School of Agriculture and the B.Sc. (Hons.) Agriculture programme; SRU is the first private university in Telangana and Andhra Pradesh to achieve it.
 * **NBA**: Tier-I accreditation for UG engineering programmes.
-
----
-
-## 2. Programs offered (superseded for 2027-28)
-
-The October 2026 presentation showed a longer programme list (100+ programmes across UG, PG and Ph.D.). For the
-2027-28 admissions the **official fee card of 12 December 2026 is the list of programmes offered**: see
-"Programmes offered for 2027-28" in the Curricula & Course Structures handbook (section 8). Programmes in the
-presentation that are not on the fee card (for example B.Sc. Psychology or Forensic Science, M.Sc. Physics,
-Chemistry, Biochemistry or Microbiology, M.A. English, CSE Gaming & AR/VR, BBA / MBA Healthcare Management or
-International Business) are not on the 2027-28 fee card; the Admissions Office confirms anything not listed there.
 
 ---
 
@@ -74,7 +60,7 @@ International Business) are not on the 2027-28 fee card; the Admissions Office c
 * **150+ recruiters**, including: Microsoft, PayPal, Amazon, Flipkart, Accenture, Muthoot Finance, Parle, Sobha, Cognizant, Bosch, Infosys, Cisco, TCS, Wipro, WSP, Larsen & Toubro, opentext, Tech Mahindra, ADP, Virtusa, Blue Star, Legato, DBS, Cyient, PwC, IBM, HSBC, DeltaX, Clarivate, ICICI Bank, HDFC Bank, IntelliPaat, Genpact, Latent View, Savantis, tvarana, Verzeo, ValueLabs, Square Yards, Quest Global, Tricon Infotech, Synopsys, S&P Global, Asahi India Glass, Acmegrade, Hexaware, Mphasis.
 * **School-wise snapshot**:
   - **School of Business**: highest ₹14 LPA (HCLTech); 10 students placed at ₹8 LPA; 150+ internships; average 5 LPA.
-  - **ECE**: highest ₹13.5 LPA (Flipkart); highest internship ₹50K per month; 10 students placed at ₹9 LPA; 300+ internships; average 5 LPA; recruiters include Bosch, Cadsys, Savantis, Tech Mahindra and Axis Global Automation.
+  - **ECE**: highest internship ₹50K per month; 10 students placed at ₹9 LPA; 300+ internships; average 5 LPA; recruiters include Bosch, Cadsys, Savantis, Tech Mahindra and Axis Global Automation.
   - **EEE**: highest ₹12 LPA; average 4 LPA; recruiters include Schneider Electric, Bosch, Cadsys, Elico, Rane, Ronch, Sakthi Auto, Savantis, Talbros and Toshiba.
   - **Mechanical Engineering**: highest 6 LPA; average 4 LPA; 200+ internships; recruiters include Ronch, Accenture, K12 Techno Services, Acmegrade, BYJU'S, Blue Star, Sakthi Auto, WSP, Talbros, Teachnook and Hyundai.
   - **Civil Engineering**: average 6 LPA; 25+ companies visited; recruiters include Savantis, K12 Techno Services, Edu-versity and FACE Prep.
@@ -85,7 +71,7 @@ International Business) are not on the 2027-28 fee card; the Admissions Office c
 
 * **SRiX (SR Innovation Exchange)** is the on-campus Technology Business Incubator (TBI), sponsored by NSTEDB and DST. Website: www.srix.in.
 * **Facilities**: design thinking studio, prototyping facility, IoT & ESDM lab, conference & meeting rooms, cafeteria. Product development facilities: Maker Space, IoT/ESDM, 3D prototyping.
-* **Numbers**: **171 startups** registered; **₹76+ Cr** funding for startups; **₹13.57+ Cr** reported for accelerated startups.
+* **Numbers**: **171 startups** registered; **₹105 crore+** raised by startups and **₹16 crore+** disbursed by startups (2026–27 placement brochure).
 * **Supported by**: Ministry of MSME (Government of India), Startup India Seed Fund Scheme, Department of Science & Technology, DST NIDHI, MeitY Startup Hub, NIDHI PRAYAS.
 * **Support offered**: mentoring to turn student ideas into startups, and seed funding support to student startups.
 * **Notable startups**: Zithara, Hilt Brands, Ripple Healthcare, Autoyos, Sensate Interface Devices, VMS Health Care Solutions, Satyukt, Grailmaker Innovations, Secernate Games, Dragua RSM Technologies, Energyhive, Khushi AI (student mental health), Clearcals, Look Books Tech, Zenmach Technologies, ChargeKART, RIVOT Motors.

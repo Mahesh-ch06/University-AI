@@ -1,7 +1,7 @@
 # Central Verified Knowledge Base — SR University (SRU)
 
 > **Document Status**: Authoritative Knowledge Registry  
-> **Effective Academic Year**: 2025–2026 / 2026–2027  
+> **Effective Academic Year**: 2026–2027 (admissions: 2027–2028)  
 > **Verification Protocol**: Each fact is tagged with a unique Fact ID, Verification Status, and Official Source Document.
 
 ---
@@ -17,22 +17,21 @@
   - **Parent Body & Community**: Sri Rajeshwara Educational Society, a 50-year-old conglomerate of educational institutions with more than **1,00,000 students** and **17,000 teaching and non-teaching staff members** across 185 institutions in Telangana, Andhra Pradesh, and Karnataka.
   - **Distinguished Faculty**: World-class faculty holding doctoral and postdoctoral qualifications from prestigious institutions in India and abroad, including IITs, NITs, and leading international universities.
   - **National & Global Rankings**:
-    * **NIRF 2025**: Holds the **91st rank in NIRF for the Engineering category** (improved from 98th to 91st, consistently securing top 100 ranks every year since 2021); ranked in the **101–150 band in the University category**.
+    * **NIRF 2025**: Holds the **91st rank in NIRF for the Engineering category**, the fourth year in a row in the Top 100; ranked in the **101–150 band in the University category**.
     * **NBA**: **Tier-I accreditation** from the National Board of Accreditation (NBA) for **B.Tech CSE, ECE, EEE, ME and CE** (a programme accreditation, not a university tier).
     * **ICAR**: School of Agriculture received **ICAR accreditation** (first private university in Telugu States).
     * **QS World University Rankings: Asia 2027** (first appearance). Asia ranking: 701–710 band in Asia. National category ranking: 19th among State Private Universities in India, as reported by SR University.
     * **THE World University Rankings 2027**. Global ranking: 801–1000 band worldwide. National category ranking: 7th among State Private Universities in India, as reported by SR University.
     * **THE Research Quality**: 6th in India, as reported by SR University.
     * **UI GreenMetric World University Rankings 2026**. Global ranking: 540th worldwide. National ranking: 16th among Indian institutions.
-    * **ARIIA 2020**: Ranked **1st among private institutions in India**.
     * **Distinction (as SR University describes itself)**: India’s youngest and only private university in Telangana to achieve national and global ranks.
   - **Research & Innovation Powerhouse**:
     * **9,300+ Research Papers Published** in peer-reviewed international journals.
     * **2,700+ Patents Filed** & **159 Patents Granted**.
     * **130+ Top 10 Percentile Publications** globally cited.
-    * **SR Innovation Exchange (SRiX)**: DST-supported Technology Business Incubator with **171+ startups** and **₹76+ Crore** funding, featuring an open Makerspace.
+    * **SR Innovation Exchange (SRiX)**: DST-supported Technology Business Incubator with **171+ startups** and **₹105 crore+** raised by startups, featuring an open Makerspace.
   - **Academic & Research Infrastructure**: Modern digital classrooms, University Central Library, high-tech labs, industry-grade setups for AI, robotics, innovation hubs, incubation spaces, and project studios supporting prototypes, experiments, and real solutions; 80+ international academic collaborations; Career Guidance Cell.
-  - **Campus Life & Spotlight Events**: 20+ Student Clubs (Google Developers Club, Startup & Innovation, Ashwavega); annual landmark events including **Sparkrill**, **PRAGATHI 2.0 Project Expo** (`https://www.sruprojectexpo.in/`), **Navadhara**, and **Swagatham**; Olympic-standard gym, sports complex, and 24/7 medical care (hospital tie-up with Aaditya Hospital).
+  - **Campus Life & Spotlight Events**: 39 student clubs (Google Developers Club, Startup & Innovation, Ashwavega); annual landmark events including **Sparkrill**, **PRAGATHI 2.0 Project Expo** (`https://www.sruprojectexpo.in/`), **Navadhara**, and **Swagatham**; Olympic-standard gym, sports complex, and 24/7 medical care (hospital tie-up with Aaditya Hospital).
   - **Superstar Placement Highlights & Testimonials**:
     * **2024: B. Shiva Krishna**: 51 LPA @ Microsoft, Batch 2025 (₹1.25 Lakh/month stipend)
     * **2025: Kencha Bhavana**: 46.38 LPA @ Amazon, Batch 2026 (₹1.10 Lakh/month stipend)
@@ -147,7 +146,7 @@
     1. **2024 (Batch 2025)**: **51 LPA** — B. Shiva Krishna (Software Engineer at **Microsoft**), with **₹1.25 Lakh / month** internship stipend.
     2. **2025 (Batch 2026)**: **46.38 LPA** — Kencha Bhavana (Software Development Engineer at **Amazon**), with **₹1.10 Lakh / month** internship stipend.
     3. **2026 (Batch 2027)**: **49.30 LPA** — Mohammed Akramuddin (Associate Software Engineer at **ServiceNow**), with **₹0.80 Lakh / month** internship stipend.
-  - **Overall Average Package**: **6 LPA** across graduating B.Tech batches (School-wise: ECE 5 LPA, EEE 4 LPA, Mech 4 LPA, Civil 6 LPA, Business 5 LPA).
+  - **School-wise Average Package**: ECE 5 LPA, EEE 4 LPA, Mech 4 LPA, Civil 6 LPA, Business 5 LPA.
   - **Placement & Internship Scale**: **1,300+ total placement offers**, **3,500+ internships**, **150+ recruiters**.
   - **Top MNC Offers Volume**:
     - Accenture: **254 offers**
@@ -240,7 +239,7 @@
 
 - **[FACT-ID: INN-001] [STATUS: VERIFIED] [SOURCE: 01_campus_life_and_facilities.md & University Presentation Deck]**
   - **Incubator**: **SRiX (SR Innovation Exchange)** — A Technology Business Incubator supported by the Department of Science and Technology (DST), Government of India.
-  - **Impact**: **171+ Startups Incubated**, **₹76+ Crores external funding raised**.
+  - **Impact**: **171+ Startups Incubated**, **₹105 crore+ raised by startups** (2026–27 placement brochure).
   - **Focus Areas**: AI/ML, Internet of Things (IoT), Agritech, Medtech, Clean Energy.
   - **Facilities**: 14+ maker spaces, rapid prototyping labs, IP facilitation, mentorship, seed funding access, and incubation support for students and faculty.
 
@@ -249,11 +248,9 @@
 ## 9. Rankings, Accreditations & International Programs (Admissions Presentation, 30-Oct-2026)
 
 - **[FACT-ID: RNK-001] [STATUS: VERIFIED] [SOURCE: 10_admissions_presentation_oct2026.md]**
-  - **NIRF Engineering**: Rank **98** (2023), **98** (2024), **91** (2025); Top 100 for four years in a row.
-  - **THE World University Rankings 2026**. Global ranking: **801–1000** band worldwide. National category ranking: 7th among private universities in India, as stated in the presentation.
+  - **NIRF Engineering 2025**: Rank **91**; Top 100 for four years in a row.
   - **THE Asia University Rankings 2026**. Asia ranking: **351–400** band in Asia.
   - **THE Sustainability Impact Ratings 2026**. Global ranking: **401–600** band worldwide. National ranking: **24th** in India.
-  - **UI GreenMetric 2025**: **23rd** in India.
 - **[FACT-ID: ACC-001] [STATUS: VERIFIED] [SOURCE: 10_admissions_presentation_oct2026.md]**
   - **ICAR Accreditation**: School of Agriculture and B.Sc. (Hons.) Agriculture; first private university in Telangana and Andhra Pradesh to achieve it.
   - **NBA**: Tier-I accreditation for B.Tech CSE, ECE, EEE, ME and CE.

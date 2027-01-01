@@ -1634,7 +1634,7 @@ SR University is a multidisciplinary, research-driven institution in Warangal, T
 • **Accreditation**: **NBA Tier-I** for eligible B.Tech programmes (a programme accreditation, not a rank).
 • **Placements (university-reported)**: highest packages of **₹51 LPA (Microsoft, 2024)**, **₹46.38 LPA (Amazon, 2025)** and **₹49.30 LPA (ServiceNow, 2026)**, over 1,300 job offers and 150+ recruiters, with placement training for every student. Offers depend on each student's interviews.
 • **Global Collaborations**: Tie-ups with **80+ universities** across the US, UK, Australia and Europe for student exchange, semester abroad, and 2+2 dual-degree international pathways.
-• **Next-Gen Living & Learning Campus**: A vibrant **170-acre green campus** featuring 15+ advanced research centers, DST-backed **SRiX Technology Business Incubator** (171+ startups, ₹76+ Cr funding), a 4,000-seat mega central dining complex, and modern 24/7 secured hostels."""
+• **Next-Gen Living & Learning Campus**: A vibrant **170-acre green campus** featuring 15+ advanced research centers, DST-backed **SRiX Technology Business Incubator** (171+ startups, ₹105 crore+ raised by startups), a 4,000-seat mega central dining complex, and modern 24/7 secured hostels."""
 
 _WHY_CHOOSE_SRU_TEXT = f"""### 🌟 Why Choose SR University?
 
@@ -1645,7 +1645,7 @@ What SR University offers, in verified facts:
 • **Accreditation**: **NBA Tier-I** for eligible B.Tech programmes (a programme accreditation, not a rank).
 • **Placements (university-reported)**: highest packages of **₹51 LPA (Microsoft, 2024)**, **₹46.38 LPA (Amazon, 2025)** and **₹49.30 LPA (ServiceNow, 2026)**, with placement training and 3,500+ internships. Offers depend on each student's interviews.
 • **Global Collaborations**: Tie-ups with **80+ international universities** allowing students to study abroad, pursue joint research, or complete international engineering dual degrees.
-• **Next-Gen Living & Learning Campus**: A **170-acre campus** with modern AC/Non-AC hostels, 4,000-seat central dining hall, DST-funded **SRiX Startup Incubator** (₹76+ Cr raised), and flexible choice-based credit learning (FFCS)."""
+• **Next-Gen Living & Learning Campus**: A **170-acre campus** with modern AC/Non-AC hostels, 4,000-seat central dining hall, DST-funded **SRiX Startup Incubator** (₹105 crore+ raised by startups), and flexible choice-based credit learning (FFCS)."""
 
 # Overviews written once per conversation (see run_agent): a repeat goes to the model instead.
 _OVERVIEW_INTENTS = {

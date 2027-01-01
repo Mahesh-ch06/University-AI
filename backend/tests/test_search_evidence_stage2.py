@@ -137,7 +137,7 @@ def test_other_answers_and_the_handbook_stay():
     for text in ("Q: Is parking available?\nA: Yes, there are designated parking areas.", "Breakfast: 7:30 AM to 8:30 AM"):
         assert knowledge.still_valid(text) == text
     knowledge._ensure_loaded()
-    assert all(any(old in c["text"].lower() for c in knowledge._chunks) is False for old in knowledge._REPLACED_ANSWERS)
+    assert all(any(old in c["text"].lower() for c in knowledge._chunks) is False for old in knowledge.REPLACED_TEXT)
 
 
 # ------------------------------------------------------------------ shortcuts that answered before the search

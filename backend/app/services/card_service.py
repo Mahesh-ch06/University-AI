@@ -442,12 +442,12 @@ CAMPUS_TOUR_CARD = {
         },
         {
             "name": "Vibrant Campus Life & Sports",
-            "desc": "20+ student clubs, 50+ annual events, cultural music festivals, expansive sports grounds, indoor arenas, and fitness zones.",
+            "desc": "39 student clubs, 50+ annual events, cultural music festivals, expansive sports grounds, indoor arenas, and fitness zones.",
             "icon": "⚽",
         },
         {
             "name": "SRiX Startup & Innovation Exchange",
-            "desc": "DST-supported incubator powering 171+ startups with maker spaces, rapid prototyping labs, mentoring, and ₹76+ Cr funding.",
+            "desc": "DST-supported incubator powering 171+ startups with maker spaces, rapid prototyping labs, mentoring, and ₹105 crore+ raised by startups.",
             "icon": "🚀",
         },
     ],

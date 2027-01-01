@@ -176,37 +176,29 @@ def _split(md: str, source: str) -> list:
     return chunks
 
 
-# The archived handbook and its vector index predate the December 19 correction.
-# Strip only the superseded claims before ranking. Keep school, percentile and high
-# figures with their original sources. The new range has its own attributed passage.
-def without_retired_averages(text: str) -> str:
-    if not text or "average" not in text.lower():
-        return text
-    if "The average placement package across graduating students is 6 LPA." in text:
-        return ""  # The standalone legacy FAQ has no other answer.
-    text = text.replace("* **Average Package**: **6 LPA** across graduating engineering disciplines.", "")
-    text = text.replace("**Overall Average Package**: **6 LPA** across graduating B.Tech batches ", "")
-    text = text.replace("Average package: 6.5 LPA. ", "")
-    return re.sub(r'^- The website shows an average package of \*\*6\.5 LPA\*\*; .*?never promise a package\.$',
-                  "", text, flags=re.MULTILINE)
-
-
-# Answers of the stored FAQ that the approved handbook or fee card has replaced (docs/128). The index itself is not rebuilt.
-_REPLACED_ANSWERS = (
+# Text that newer approved information has replaced. It is deleted from the handbook, the FAQ document and the committed
+# index (docs/129); start-up deletes any copy a live index still holds (auto_seed), and no search ever returns one.
+REPLACED_TEXT = (
     "breakfast timings: 7:15 am",                       # 04, 09 and 15 say 7:30 to 8:30 AM
     "some programs require an entrance exam",           # fact.admissions.routes_and_entrance
     "i'll share the correct application fee",           # 08: the fee card lists none for UG and PG
     "astra school of business is headed by dr. gurunadham goli",      # 12 and the faculty pages: Prof. Damarla Ramesh Babu
+    "dean of pg studies is dr. j. ajayan",              # his faculty page: Dean - Visiting Faculty & Professor of Practice
     "cafeteria is open throughout the day",             # 04 and 09: 8:30 AM to 6:00 PM
     "most cafeteria outlets accept upi",                # docs/123: payment methods are not confirmed
     "may also provide vegan",                           # docs/123: vegan food is not confirmed
+    "average placement package across graduating students is 6 lpa",  # fact.placements.packages_and_averages: 8 to 8.5 LPA
+    "highest placement package at sr university is 51 lpa",           # the same fact: the highest package of each year
+    "801–1000 in the world university rankings 2026",   # fact.rankings.the_2027_research: the 2027 edition
+    "is ranked by nirf, times higher education (the), ui greenmetric",  # fact.rankings.qs_asia_2027: QS ranks it too
+    "a wide range of clubs, including sports, cultural, dance",       # 15: the 39 clubs on the official clubs page
 )
 
 
 def still_valid(text: str) -> str:
-    """A stored text without what has been corrected since; "" when nothing else is left of it."""
+    """The stored text, or "" when newer approved information has replaced it."""
     plain = re.sub(r"\s+", " ", (text or "").lower().replace("’", "'"))
-    return "" if any(old in plain for old in _REPLACED_ANSWERS) else without_retired_averages(text)
+    return "" if any(old in plain for old in REPLACED_TEXT) else text
 
 
 def reload(directory=None) -> int:
@@ -224,8 +216,7 @@ def reload(directory=None) -> int:
             paths.extend(sorted(supplement.glob("*.md")))
         for path in paths:
             try:
-                text = path.read_text(encoding="utf-8")
-                chunks += _split(without_retired_averages(text) if supplement else text, path.name)
+                chunks += _split(path.read_text(encoding="utf-8"), path.name)
             except OSError:
                 continue
     doc_freq = {}

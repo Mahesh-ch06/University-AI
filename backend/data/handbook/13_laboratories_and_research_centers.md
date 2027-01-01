@@ -67,7 +67,7 @@ SRiX is the on-campus Technology Business Incubator (TBI) supported by the Depar
 * **IoT & ESDM Lab** (Electronic System Design & Manufacturing).
 * **3D Prototyping & Rapid Prototyping Facility** (Maker Space, 3D printers, laser cutters).
 * **Design Thinking Studio** for ideation and product validation.
-* Supported 171+ startups with ₹76+ Crore external funding.
+* Supported 171+ startups; startups have raised ₹105 crore+ (2026–27 placement brochure).
 
 ---
 

@@ -103,7 +103,7 @@ def test_answer_made_only_of_questions_is_not_knowledge(tmp_path):
 @pytest.mark.skipif(not DOCX.exists(), reason="university document not present")
 def test_real_document_recovers_the_heading_questions():
     entries = parse_university_docx(DOCX)
-    assert len(entries) >= 190
+    assert len(entries) >= 175                      # 191 before the replaced answers were deleted (docs/129)
     by_q = {e.question: e for e in entries}
     lead = by_q["Who is the Senior Director of Admissions and Marketing?"]
     assert lead.section == "Leadership"
