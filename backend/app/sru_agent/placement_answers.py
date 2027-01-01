@@ -406,6 +406,28 @@ def completed(message: str, plan, state: dict) -> tuple[str, Answer | None]:
     return asked, answer
 
 
+_POLICY = "05_career_and_placement_policy.md"
+_CELL = re.compile(r"\b(?:(?:training (?:and )?)?placements? (?:cell|office|department|dept|team|centre|center|block|building|room)|cssp(?: office)?)\b")
+_WHERE = re.compile(r"\b(?:where|location|located|address|which (?:block|building|floor)|find|reach|ekkada|yekkada|kahan?|kidhar|kuthe)\b")
+_AROUND_IT = frozenset("""the a is are s in on at of to for sru srus sr university college campus our your this exactly can could do does how i we you me
+please tell show know want need get go see and situated present undi undhi untundi hai h hain lo mein me andi cheppandi batao bro sir madam""".split())
+
+
+def _asks_where_the_cell_is(text: str) -> bool:
+    """"Where is the placement cell?": where it is, and nothing else. Any other word leaves the message to the rest."""
+    if not (_CELL.search(text) and _WHERE.search(text)):
+        return False
+    return not set(_WHERE.sub(" ", _CELL.sub(" ", text)).split()) - _AROUND_IT
+
+
+def _cell_location() -> tuple[str, str] | None:
+    """("SRiX Block", "1st floor"), from the career and placement policy in the handbook."""
+    from . import quick_facts
+    line = " ".join(quick_facts._lines(_POLICY, "Placement Cell Location")[:1])
+    found = re.search(r"Location\W*\s([\w ]+ Block),\s*(\d+\w\w) Floor", line, re.I)
+    return (found[1].strip(), f"{found[2]} floor") if found else None
+
+
 def read(message: str, state: dict) -> Answer | None:
     """Restricted to public information. Leave actions, mixed intents and other years to the normal router."""
     if len(message) > 200 or re.search(r"[@₹]|https?://", message, re.I):
@@ -433,6 +455,10 @@ def read(message: str, state: dict) -> Answer | None:
         if rate := fact_service.reported_campus_rate():
             return Answer(Reply(rate.metadata["overview"], (_source(rate.fact_id, rate.source),),
                                 chips=(TRAINING, COMPANIES)))
+    if _asks_where_the_cell_is(text) and (spot := _cell_location()):
+        return Answer(Reply(f"SRU’s placement cell is on the **{spot[1]} of the {spot[0]}**. You can also email the team at "
+                            f"**{brochure._tables()['contact']['email']}**.",
+                            (_source(_POLICY, "Career and placement policy"),), chips=(TRAINING, STREAMS)))
     if re.fullmatch(r"(?:sru )?(?:placements?(?: cell| office| team)?|cssp) (?:contact(?: details)?|email)|"
                     r"how (?:do|can) i contact (?:the )?(?:placement (?:team|cell|office)|cssp)", text):
         contact = brochure._tables()["contact"]

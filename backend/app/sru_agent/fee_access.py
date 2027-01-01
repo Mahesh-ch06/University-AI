@@ -366,7 +366,7 @@ class Split:
 
 
 _JOIN = re.compile(r"[?!.;]+\s+(?:(?:and|also|plus)\s+)*|\s*,?\s+(?:and\s+also|and|also|plus|as\s+well\s+as|along\s+with|"
-                   r"mariyu|inka|alage|aur|aani|మరియు|ఇంకా|और|आणि)\s+|,\s+|\n+", re.I)
+                   r"mariyu|inka|alage|aur|aani|మరియు|ఇంకా|और|आणि|with(?=(?:\s+\w+){1,5}?\s+fines?\b))\s+|,\s+|\n+", re.I)
 _HEAD = re.compile(r"^\s*((?:(?:can|could|will|would)\s+you\s+(?:please\s+)?|please\s+)?"
                    r"(?:what(?:\s+is|\s+are|['’]s)|tell\s+me(?:\s+about)?|show(?:\s+me)?|give(?:\s+me)?|explain|compare|"
                    r"i\s+(?:want|need|would\s+like)(?:\s+to\s+know(?:\s+about)?)?))\s+(?:the\s+)?", re.I)

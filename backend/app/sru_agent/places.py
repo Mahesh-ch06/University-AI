@@ -82,6 +82,14 @@ _ASPECTS = (
 _NIGHT = r"\b(?:mid ?night|late[\s-]night|at night|nights?|raatri|raat)\b|అర్ధరాత్రి|రాత్రి|आधी रात|\bरात\b"
 _DAY_SCHOLAR = r"\bday[\s-]?schol[ae]rs?\b|\bnon[\s-]?hostell?(?:er|ite)s?\b|\blocal students?\b"
 _RESIDENT = r"\b(?:hostel (?:students?|residents?|boys|girls)|hostell?(?:er|ite)s?|residents?)\b"
+# "Is the library open at 7 PM on Sunday?": the one clock time in it, and how the student joined it to the question.
+_CLOCK = re.compile(r"(?:\b(?P<how>at|by|till|until|up ?to|before|after|around|from|past)\s+)?(?<![\d.,:₹])(?P<h>1[0-2]|0?[1-9])"
+                    r"(?:[:.](?P<m>[0-5]\d))?\s*(?P<half>[ap])\.?\s?m\b\.?(?P<tak>\s+(?:tak|varaku)\b)?", re.I)
+_PART_OF_DAY = r"\b(?:in the |at )?(?:morning|afternoon|evening|night)\b"
+_ASKS_WHEN = re.compile(r"\b(?:when|what|which|how|why|where|who|time|timings?|hours?|kab|kitn[aei]|eppudu|eppativaraku|enni|yenni|entha|ela)\b", re.I)
+_SAYS_CLOSED = re.compile(r"\b(?:close[sd]?|shut|band|bandh)\b", re.I)
+_SAYS_OPEN = re.compile(r"\bopen(?:s|ed)?\b|\bkhul\w*", re.I)
+_STUDYING = r"\b(?:can|could|may) (?:i|we|students?) (?:go to|use|visit|enter|(?:study|sit|read|stay)(?: in| at)?)\b"
 _EXISTS = r"\b(?:is|are) there\b|\bdo(?:es)? (?:\w+ ){1,3}have\b|\b(?:unda|undha|unnaya|hai kya)\b|ఉందా|ఉన్నాయా|है क्या"
 _WHERE_TO_EAT = r"\bwhere (?:can|could|do|should|to)(?: (?:i|we|you|students?|visitors?|they))? (?:eat|dine|get|have|find|buy)\b"
 _ONE_OF_THEM = re.compile(r"\bit(?:['’]?s)?\b", re.I)
@@ -122,14 +130,18 @@ class Asked:
     every: bool = False              # "every Sunday"
     excluded: tuple[str, ...] = ()
     unknown: tuple[str, ...] = ()    # words this module doesn't know
+    at: int | None = None            # library only: "7 PM", in minutes of the day
+    how: str = "at"                  # at | till | before | after
+    asks: str | None = None          # library only: a yes/no question, "open" or "closed"
 
     @property
     def says_something(self) -> bool:
-        return bool(self.aspect or self.item or self.diet or self.day or self.meal or self.who or self.night)
+        return bool(self.aspect or self.item or self.diet or self.day or self.meal or self.who or self.night or self.at is not None)
 
     def saved(self) -> dict:
         return {k: v for k, v in dict(venues=list(self.venues), aspect=self.aspect, item=self.item, diet=self.diet, day=self.day,
-                                      meal=self.meal, who=self.who, night=self.night, named_day=self.named_day).items() if v}
+                                      meal=self.meal, who=self.who, night=self.night, named_day=self.named_day, at=self.at,
+                                      how=self.how if self.at is not None else None, asks=self.asks).items() if v}
 
 
 def _restore(saved: dict | None) -> Asked | None:
@@ -138,8 +150,52 @@ def _restore(saved: dict | None) -> Asked | None:
     return Asked(**{**{k: v for k, v in saved.items() if k in Asked.__dataclass_fields__}, "venues": tuple(saved["venues"])})
 
 
-def parse(message: str) -> Asked:
+def _clock(text: str) -> tuple[int, str, str] | None:
+    """(minutes, how it is joined, the text without it) for the one clear time in a question: "till 9 PM", "7 in the evening".
+    None without a time, with two of them, or for "at 7", which can be either half of the day."""
+    from . import citations
+    found = list(_CLOCK.finditer(text))
+    if len(found) == 1:
+        m = found[0]
+        minutes = (int(m["h"]) % 12 + (12 if m["half"].lower() == "p" else 0)) * 60 + int(m["m"] or 0)
+        how = "till" if m["tak"] else (m["how"] or "at").lower()
+    elif found:
+        return None
+    else:
+        spoken = [(m, next(iter(times))) for m in citations._SPOKEN_TIME.finditer(text) if len(times := citations.spoken_times(m[0])) == 1]
+        if len(spoken) != 1:
+            return None
+        m, at = spoken[0]
+        minutes, how = int(at[1:3]) * 60 + int(at[4:6]), (m["at"] or "at").lower()
+        before = re.search(r"\b(till|until|up ?to|before|after)\s+$", text[:m.start()])
+        how = before[1] if before else how
+    rest = re.sub(_PART_OF_DAY, " ", text[:m.start()] + " " + text[m.end():])
+    if re.search(r"\d", rest):
+        return None
+    how = "till" if re.match(r"till|until|up", how) else how if how in ("before", "after") else "at"
+    return minutes, how, rest
+
+
+def _yes_or_no(text: str) -> str | None:
+    """"open" or "closed" for "Is it open …?", "Is it closed …?"; None for "When …?" and for "not open"."""
+    if _ASKS_WHEN.search(text) or re.search(r"\b(?:not|never)\b|n['’]?t\b", text):
+        return None
+    return "closed" if _SAYS_CLOSED.search(text) else "open" if _SAYS_OPEN.search(text) or re.search(_STUDYING, text) else None
+
+
+def parse(message: str, library_open: bool = False) -> Asked:
+    """library_open: the chat is about the library, which this message need not name again ("And at 9 PM?")."""
     text = " " + re.sub(r"[\u200b-\u200d]", "", (message or "").casefold()) + " "
+    named = {v for v, pattern in _VENUES.items() if re.search(pattern, text, re.I)}
+    at, how, asks = None, "at", None
+    if named <= set(_STUDY) and (named or library_open):
+        clock = _clock(text)
+        if clock or not re.search(r"\d", text):
+            asks = _yes_or_no(text)
+        if clock:
+            at, how, text = clock
+        if at is not None or any(re.search(pattern, text) for pattern in _DAYS.values()):
+            text = re.sub(_STUDYING, " ", text)
     count = re.search(r"\bhow many\b|\bnumber of\b", text)
     in_hostel = re.search(r"\b(?:in|inside|near|at)\b[^?]*\bhostels?\b|\bhostel (?:lo|mein|me)\b", text)
     there = re.search(_EXISTS, text)
@@ -193,7 +249,7 @@ def parse(message: str) -> Asked:
     unknown = tuple(w for w in re.findall(r"[^\W\d_]+", text) if w not in _FILLER) \
         + (("open",) if running_one else ()) + (("many",) if count else ())
     return Asked(venues, aspect, item, "nonveg" if nonveg and not veg else "veg" if veg and not item else None, day, meal, who, night,
-                 named_day, every, excluded, unknown)
+                 named_day, every, excluded, unknown, at, how, asks)
 
 
 def _excluded(name: str) -> str:
@@ -221,7 +277,7 @@ def _still_open(saved: dict | None, history: list) -> Asked | None:
 def _follow(now: Asked, before: Asked | None) -> Asked | None:
     """The question with what the last one already said: "How much?", "Every day?", "What about the canteen?"."""
     if now.venues:
-        if now.says_something and now.aspect not in ("about", None) or now.item or now.diet or now.day or now.meal or not before:
+        if now.says_something and now.aspect not in ("about", None) or now.item or now.diet or now.day or now.meal or now.at is not None or not before:
             return now
         same_kind = bool(set(before.venues) & set(_FOOD)) == bool(set(now.venues) & set(_FOOD))
         kept = before if same_kind else Asked(aspect=before.aspect if before.aspect in ("hours", "open", "close", "where") else None,
@@ -231,7 +287,7 @@ def _follow(now: Asked, before: Asked | None) -> Asked | None:
         return None
     merged = replace(before, unknown=(), excluded=now.excluded)
     if now.aspect and now.aspect != "about":
-        merged = replace(merged, aspect=now.aspect, night=now.night, meal=None, day=None)
+        merged = replace(merged, aspect=now.aspect, night=now.night, meal=None, day=None, at=None, how="at", asks=now.asks)
     if now.item or now.diet:
         merged = replace(merged, item=now.item, diet=now.diet, day=None,
                          aspect=merged.aspect if merged.aspect in ("price",) or now.aspect else None)
@@ -243,6 +299,8 @@ def _follow(now: Asked, before: Asked | None) -> Asked | None:
         timed = before.aspect in ("hours", "open", "close") or not set(before.venues) & {"canteen"}
         merged = replace(merged, day=now.day, named_day=now.named_day, every=now.every, aspect=now.aspect or (before.aspect if timed and before.aspect else
                                                                                     "hours" if timed else None))
+    if now.at is not None:
+        merged = replace(merged, at=now.at, how=now.how, asks=now.asks or merged.asks or "open", aspect=now.aspect or merged.aspect or "hours")
     return merged
 
 
@@ -266,10 +324,11 @@ def read(message: str, state: dict, history: list, *, source: str | None = "type
         return None
     if not unavailable and source == "typed" and _last_question(history).strip().casefold() == message.strip().casefold():
         return None                      # asked again word for word: the model is told so and explains it differently
-    now = parse(message)
+    now, before = parse(message), _still_open(state.get(KEY), history)
+    if before and not now.venues and set(before.venues) <= set(_STUDY):
+        now = parse(message, library_open=True)
     if now.unknown and not (unavailable and now.venues and len(now.unknown) <= 6):
         return None
-    before = _still_open(state.get(KEY), history)
     if not before and (now.venues or now.excluded):
         before = _restore(parse(_last_question(history)).saved())
         if not before and now.venues and _MEANT.search(message):
@@ -281,7 +340,7 @@ def read(message: str, state: dict, history: list, *, source: str | None = "type
         if now.night:
             now = replace(now, aspect="order")
     if now.unknown:
-        asked = replace(now, aspect="other", item=None, day=None)
+        asked = replace(now, aspect="other", item=None, day=None, at=None, asks=None)
     else:
         asked = _follow(now, before)
         if asked is None and _names_food(now, message):
@@ -505,6 +564,65 @@ def _mess(asked: Asked, unavailable: bool) -> _Part | None:
     return None
 
 
+_EVERY_DAY = (None, "daily", "today", "tomorrow")
+_QUIET = ("sunday", "saturday", "weekend", "holiday", "festival")
+
+
+def _minutes(clock: str) -> int:
+    hour, minute, half = re.match(r"(\d+):(\d\d) ([AP])M", clock).groups()
+    return (int(hour) % 12 + (12 if half == "P" else 0)) * 60 + int(minute)
+
+
+def _open_then(span: str, asked: Asked) -> bool:
+    """"8:00 AM to 8:00 PM" at the time that was asked. At the closing time itself it is closed."""
+    start, end = (_minutes(t) for t in span.split(" to "))
+    if asked.how == "till":
+        return start < asked.at <= end
+    return asked.at > start if asked.how == "before" else start <= asked.at < end
+
+
+def _on(asked: Asked) -> str:
+    """"on Sundays". The library's own page gives one timing for all holidays, so a festival is answered with that."""
+    return "on holidays" if asked.day == "festival" else _day(replace(asked, every=False), "en", wording.book(BOOK))
+
+
+def _at_that_time(place: str, spans: dict[str, str], asked: Asked) -> str:
+    """"Is it open at 7 PM on Sunday?": yes or no, and the hours that say so. spans: "on weekdays" -> "8:00 AM to 8:00 PM"."""
+    clock = f"**{(asked.at // 60 - 1) % 12 + 1}:{asked.at % 60:02d} {'PM' if asked.at >= 720 else 'AM'}**"
+    when = f"{'after' if asked.how == 'after' else 'at'} {clock}"
+    found = {days: _open_then(span, asked) for days, span in spans.items()}
+    is_open = all(found.values())
+    lead = "" if asked.asks is None else "Yes, " if is_open == (asked.asks == "open") else "No, "
+    closing = all(_minutes(span.split(" to ")[1]) == asked.at for span in spans.values())
+    if asked.how in ("till", "before") or closing:            # the closing or the opening time answers it
+        edge = 0 if asked.how == "before" else 1
+        fact = f"{place} {'closes' if edge else 'opens'} at " + " and ".join(
+            f"**{span.split(' to ')[edge]}** {days}".strip() for days, span in spans.items())
+        return f"{lead if len(set(found.values())) == 1 else 'It depends on the day: ' if lead else ''}{fact}."
+    if len(set(found.values())) > 1:
+        open_on, closed_on = (next(d for d, o in found.items() if o is state) for state in (True, False))
+        return (f"It depends on the day. {open_on[:1].upper()}{open_on[1:]}, {place} is open {when} (**{spans[open_on]}**). "
+                f"{closed_on[:1].upper()}{closed_on[1:]}, it is closed at that time (**{spans[closed_on]}**).")
+    if len(spans) == 1:
+        (days, span), = spans.items()
+        return f"{lead}{place} is {'open' if is_open else 'closed'} {when} {days}".rstrip() + f". Its hours are **{span}**."
+    hours = " and ".join(f"**{span}** {days}" for days, span in spans.items())
+    return f"{lead}{place} is {'open' if is_open else 'closed'} {when}. Its hours are {hours}."
+
+
+def _sentence(text: str) -> str:
+    return text[:1].upper() + text[1:]
+
+
+def library_hours(message: str) -> str | None:
+    """The answer to a whole question about the library on a named day or at a named time; None for any other."""
+    asked = parse(message)
+    if asked.unknown or not asked.venues or not set(asked.venues) <= set(_STUDY) or asked.at is None and asked.day in _EVERY_DAY:
+        return None
+    parts = [_library(venue, asked, False, "") for venue in asked.venues]
+    return "\n\n".join(p.text for p in parts) if all(parts) else None
+
+
 def _library(venue: str, asked: Asked, unavailable: bool, roman: str) -> _Part | None:
     facts = library.facts()
     if not facts:
@@ -513,7 +631,18 @@ def _library(venue: str, asked: Asked, unavailable: bool, roman: str) -> _Part |
     week, end, hall = facts["weekdays"], facts["weekends"], facts["reading_hall"]
     last = lambda span: span.split(" to ")[-1]
     first = lambda span: span.split(" to ")[0]
-    clock = asked.aspect in ("hours", "open", "close") or asked.day or asked.night
+    clock = asked.aspect in ("hours", "open", "close") or asked.day or asked.night or asked.at is not None
+    if asked.at is not None and (asked.how != "after" or asked.at >= _minutes(first(end if asked.day in _QUIET else week))):
+        if venue == "reading_hall":
+            return _Part(_sentence(_at_that_time("the library’s **Reading Hall**", {"": hall}, asked)), source)
+        spans = {"on weekdays": week, "on Saturdays, Sundays and holidays": end}
+        if asked.day not in _EVERY_DAY:
+            spans = {_on(asked): end if asked.day in _QUIET else week}
+        text = _sentence(_at_that_time("the Central Library", spans, asked))
+        if "reading_hall" not in asked.venues and not all(_open_then(span, asked) for span in spans.values()):
+            late = asked.how != "before" and _open_then(hall, replace(asked, how="at"))      # somewhere to study instead
+            text += f" The Reading Hall stays open until **{last(hall)}**." if late else f" The Reading Hall is open from **{hall}**."
+        return _Part(text, source)
     if venue == "reading_hall":
         if clock or asked.aspect is None:
             return _Part(f"The library’s **Reading Hall** is open from **{hall}**" + ("." if clock else f" and seats **{facts['reading_seats']}**."),
@@ -522,11 +651,12 @@ def _library(venue: str, asked: Asked, unavailable: bool, roman: str) -> _Part |
     if asked.item or asked.diet or asked.meal:
         return None
     if clock:
-        quiet = asked.day in ("sunday", "saturday", "weekend", "holiday")
+        quiet = asked.day in _QUIET
         if asked.day in _DAYS and asked.day not in ("daily", "today", "tomorrow"):
             span = end if quiet else week
-            on = _day(replace(asked, every=False), "en", wording.book(BOOK))
-            text = f"The Central Library is open from **{span}** {on}." if asked.aspect != "close" else \
+            on = _on(asked)
+            lead = {"open": "Yes, the", "closed": "No, the"}.get(asked.asks, "The")
+            text = f"{lead} Central Library is open from **{span}** {on}." if asked.aspect != "close" or asked.asks else \
                 f"The Central Library closes at **{last(span)}** {on}."
             return _Part(f"{text} The Reading Hall is open from **{hall}**.", source)
         if asked.aspect == "close" or asked.night:
