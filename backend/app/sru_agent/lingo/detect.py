@@ -119,7 +119,7 @@ _ROMAN_WORDS: dict[str, str] = {
           milta sakta sakte sakti raha rahi tha thi bhi lekin accha acha achha theek thik yaar bhai kab kaun kuch hum
           humko tum tumhara wala wali hota hoti chahta chahti lagegi lagega lagta lagti rehna rehne kaisi samjhao
           bolo boliye jaankari jankari dijiye kijiye haan mein mujhko unka uska iska kitne aur karein rahein lein
-          dekhein paas maza kayse kaisey kese kesa kesi kaysa ka ki ke ko se me kay bulau bulaun bulaye bulana
+          kisne kisko kiska tumhe tumhein tumko banaya banayi dekhein paas maza kayse kaisey kese kesa kesi kaysa ka ki ke ko se me kay bulau bulaun bulaye bulana
           hamko humein hamein apko aapko apne aapne""",
     "mr": """aahe ahe aahet ahet aahat ahat kay kasa kashi kase kiti mala tumhi tumhala sanga sangal sangu kontya kuthe
           kevha pan ani mhanje ghenyasathi sathi madhe madhye milel milala milali milale karayche karaycha karaychi hoil nako pahije havay

@@ -8,7 +8,7 @@ The welcome tile and the same typed question previously matched a campus shortcu
 - The agent selects current verified records for the student's question, programme and prior interests. A follow-up can cover new facts. Only the IDs of the facts shown are added to the existing conversation state.
 - The model receives the selected evidence and writing instructions in `university_overview_v1.md`. It can vary the opening, examples and structure and respect requests for a short answer or a list. General overviews bypass the shared FAQ answer cache and exemplar lookup.
 - The widget holds the draft until it has been checked. For an empty, repetitive, unsupported or unhelpful response, it can assemble a concise answer from the selected records and preserve the references. Each `metadata.overview` entry belongs to one verified fact. Update it alongside the statement if the source changes.
-- The engineering average comes from `fact.placements.packages_and_averages` via `fact_service.engineering_average`. The current value is ₹8–8.5 LPA. Programme-specific and parent overviews omit that figure. Dedicated placement questions and cards retain their existing scope, years and internship qualifications.
+- The engineering average comes from `fact.placements.packages_and_averages` via `fact_service.engineering_average`. The current value is ₹8–10 LPA (1 January 2027; docs/135). Programme-specific and parent overviews omit that figure. Dedicated placement questions and cards retain their existing scope, years and internship qualifications.
 - Related buttons follow the subject. Rankings, accreditation and research buttons use their own evidence when the model declines. The standard controls for suggestions, language and name collection still apply.
 
 ## Verification

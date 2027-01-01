@@ -446,7 +446,7 @@ async def test_SCOPE_10_patents_granted_are_not_mixed_with_filed(public_chat):
 
 async def test_LANG_09_the_median_after_an_average_is_its_own_figure(public_chat):
     chat = Chat()
-    assert "₹8–8.5 LPA" in (await chat.say("What is the average package?")).text
+    assert "₹8–10 LPA" in (await chat.say("What is the average package?")).text
     shown = await chat.say("What about the median?")
     assert "SR University hasn’t confirmed **the median salary**" in shown.text
     assert "LPA" not in shown.text and "8" not in shown.text

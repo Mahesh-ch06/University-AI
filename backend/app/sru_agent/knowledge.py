@@ -187,7 +187,8 @@ REPLACED_TEXT = (
     "cafeteria is open throughout the day",             # 04 and 09: 8:30 AM to 6:00 PM
     "most cafeteria outlets accept upi",                # docs/123: payment methods are not confirmed
     "may also provide vegan",                           # docs/123: vegan food is not confirmed
-    "average placement package across graduating students is 6 lpa",  # fact.placements.packages_and_averages: 8 to 8.5 LPA
+    "average placement package across graduating students is 6 lpa",  # fact.placements.packages_and_averages: 8 to 10 LPA
+    "₹8–8.5 lpa",                                       # the same fact, 1 Jan 2027
     "highest placement package at sr university is 51 lpa",           # the same fact: the highest package of each year
     "801–1000 in the world university rankings 2026",   # fact.rankings.the_2027_research: the 2027 edition
     "is ranked by nirf, times higher education (the), ui greenmetric",  # fact.rankings.qs_asia_2027: QS ranks it too

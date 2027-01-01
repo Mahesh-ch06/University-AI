@@ -198,12 +198,12 @@ BENCHMARK_POLICIES: dict[str, FactualityBenchmarkItem] = {
         handbook_source="app/sru_agent/knowledge_base/23_engineering_average_dec2026.md",
         ground_truth_claims=[
             "Highest placement package is 51 LPA, secured at Microsoft",
-            "Average placement package is ₹8–8.5 LPA across graduating engineering disciplines",
+            "Average placement package is ₹8–10 LPA across graduating engineering disciplines",
             "Top recruiters require minimum CGPA 7.5 and no active backlogs",
         ],
         required_keywords_any=[
             ["51", "51 lpa", "51lpa"],
-            ["8–8.5", "8-8.5", "8 to 8.5", "8 to ₹8.5"],
+            ["8–10", "8-10", "8 to 10", "8 to ₹10"],
             ["microsoft"],
         ],
         prohibited_hallucinations=[
@@ -212,7 +212,7 @@ BENCHMARK_POLICIES: dict[str, FactualityBenchmarkItem] = {
                 "Hallucination: Fabricated highest placement figure (official is 51 LPA)",
             ),
         ],
-        allowed_numbers=["51", "8", "8.5", "7.5", "51 LPA", "8.5 LPA"],
+        allowed_numbers=["51", "8", "10", "7.5", "51 LPA", "10 LPA"],
     ),
 }
 

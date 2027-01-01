@@ -112,7 +112,7 @@ async def test_current_engineering_average_survives_model_outage(monkeypatch):
                                                source="typed", client=RateLimited(), require_contact_details=True)]
     result = events[-1]
     assert result["type"] == "done" and not result["cards"]
-    assert "**₹8–8.5 LPA**" in result["answer"] and "engineering" in result["answer"]
+    assert "**₹8–10 LPA**" in result["answer"] and "engineering" in result["answer"]
     assert placements.PACKAGES in {source["document_id"] for source in result["sources"]}
     assert result["answer"] == "".join(e["delta"] for e in events if e["type"] == "token")
 

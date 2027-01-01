@@ -14,7 +14,7 @@ there is (NIRF 2025, the faculty pages of November 2026, the Library Profile 202
 | THE World University Rankings 2026 (overall band, 7th, 28th) | The 2027 edition |
 | UI GreenMetric 2025 (23rd in India) | UI GreenMetric 2026: 540th worldwide, 16th in India |
 | ARIIA 2020 (1st among private institutions) | No newer edition is stored |
-| Average package 6 LPA and 6.5 LPA | 8 to 8.5 LPA (19 December 2026) |
+| Average package 6 LPA and 6.5 LPA | 8 to 8.5 LPA (19 December 2026); 8 to 10 LPA since 1 January 2027 (docs/135) |
 | ECE highest package 13.5 and 14.5 LPA in the school snapshots | 14.53 LPA (Flipkart, Batch 2027) |
 | SRiX funding of 76 crore and 13.57 crore (October 2026) | 105 crore raised and 16 crore disbursed by startups (placement brochure 2026-27) |
 | Club list of 2023-24 (37 clubs), "37+ clubs" and "20+ clubs" | 39 clubs on the official clubs page (November 2026) |

@@ -245,7 +245,7 @@ test("a placement overview and a focused answer survive reopening the chat", asy
   await say(page, "How are placements at SRU?");
   const guide = page.locator(".placement-guide");
   await expect(guide).toHaveCount(1);
-  await expect(guide.locator("dd")).toHaveText(["₹51 LPA", "₹8–8.5 LPA", "1,300+", "3,500+", "150+"]);
+  await expect(guide.locator("dd")).toHaveText(["₹51 LPA", "₹8–10 LPA", "1,300+", "3,500+", "150+"]);
   await expect(guide.locator(".guide-poster img")).toBeVisible();
   await expect(page.getByText(/how SRU helps you prepare for interviews/)).toBeVisible();
   await expect(page.getByText(/preferred branch|comparing engineering options/i)).toHaveCount(0);
@@ -367,7 +367,7 @@ test("New Chat rotates the session and drops M.Tech placement context while reta
   const request = (await fresh).postDataJSON();
   expect(request.session_id).toBeTruthy();
   expect(request.session_id).not.toBe(previousSession);
-  await expect(page.locator(".placement-guide dd")).toHaveText(["₹51 LPA", "₹8–8.5 LPA", "1,300+", "3,500+", "150+"]);
+  await expect(page.locator(".placement-guide dd")).toHaveText(["₹51 LPA", "₹8–10 LPA", "1,300+", "3,500+", "150+"]);
   await expect(page.getByText(/M.Tech/)).toHaveCount(0);
   await expect(page.getByText(/how SRU helps you prepare for interviews/)).toBeVisible();
 });
@@ -456,7 +456,7 @@ test("CSE placements shows packages and offers before the recruiter follow-up", 
   await page.goto("/?mode=widget");
   await say(page, "cse placements");
   for (const text of ["Kencha Bhavana", "₹46.38 LPA", "60+ recruiters", "Across SRU", "1,300+ job offers",
-    "₹51 LPA", "₹49.30 LPA", "Engineering average", "₹8–8.5 LPA"]) {
+    "₹51 LPA", "₹49.30 LPA", "Engineering average", "₹8–10 LPA"]) {
     await expect(page.getByText(text, { exact: false }).last()).toBeVisible();
   }
   await expect(callCard(page)).toHaveCount(0);

@@ -2,7 +2,7 @@
 # none is taken from a real student. Read by evals/student_questions.py.
 # "## topic | language | number" starts a chat; "number" means the student has already given a (synthetic) mobile number.
 # "again" marks a chat with a faulty answer on 23 December 2026; "--again" asks only these.
-# "owner" marks the chats on the university's corrections of 24 December 2026; "--owner" asks only these.
+# "owner" marks the chats on the owner's corrections of 24 December 2026 and 1 January 2027; "--owner" asks only these.
 # "question ~ pattern": the answer should contain this fact. Everything else is judged by reading the answers.
 
 ## hello | en
@@ -1060,3 +1060,52 @@ Mera MBA hai, kya main management mein PhD kar sakta hoon? ~ 55
 ## phd | hi-Deva | phd
 पीएचडी में स्टाइपेंड कितना मिलता है? ~ 40,000
 पार्ट टाइम पीएचडी में भी मिलेगा?
+
+## name and builders | en | owner
+What is the full form of SRU? ~ Sri Rajeshwara University
+So is SR University the same as Sri Rajeshwara University? ~ (?i)same|yes
+Is Sri Rajeshwara University good for CSE?
+Who built SRU Buddy? ~ Student Ambassadors
+Which students exactly? Tell me their names
+
+## name and builders | en | owner
+What is the average package and who built you? ~ (?s)(?=.*8\s*(?:–|-|to)\s*₹?10)(?=.*Student Ambassadors)
+What does SRU stand for and who is the founder? ~ (?s)(?=.*Sri Rajeshwara University)(?=.*Varada Reddy)
+Who are the student ambassadors?
+Who built SR University? ~ Varada Reddy|Rajeshwara
+
+## name and builders | te-Latn | owner
+SRU full form enti? ~ Sri Rajeshwara University
+ninnu evaru chesaru? ~ Student Ambassadors
+ee chatbot ni tayaru chesindi evaru?
+average package entha? ~ 8\s*(?:–|-|to|nundi)\s*₹?10
+
+## name and builders | te-Telu | owner
+SRU అంటే పూర్తి పేరు ఏమిటి? ~ Rajeshwara|రాజేశ్వర
+ఈ వెబ్‌సైట్ ఎవరు తయారు చేశారు? ~ Student Ambassadors|స్టూడెంట్ అంబాసిడర్
+
+## name and builders | hi-Latn | owner
+SRU ka full form kya hai? ~ Sri Rajeshwara University
+tumhe kisne banaya? ~ Student Ambassadors
+average package kitna hai? ~ 8\s*(?:–|-|to|se)\s*₹?10
+
+## name and builders | hi-Deva | owner
+एसआरयू का पूरा नाम क्या है? ~ Rajeshwara|राजेश्वर
+औसत पैकेज कितना है? ~ 8\s*(?:–|-|to|से)\s*₹?10
+
+## attendance | en | owner
+Is 73% attendance enough? ~ ^No, \*\*73%\*\*
+What about 60%? ~ 65
+My attendance is 82%, can I write the exam? ~ (?i)\byes\b|75
+Is 73% attendance enough and what is the library timing? ~ (?s)(?=.*(?i:\bno\b|not))(?=.*8:00)
+
+## attendance | te-Latn | owner
+73% attendance saripotunda? ~ 73
+CSE lo enni seats unnayi?
+80% attendance unte exam rayocha? ~ 75
+
+## average package | en | owner
+What is the average package? ~ 8\s*(?:–|-|to)\s*₹?10
+And for ECE?
+What was the highest package? ~ 51
+Is the average 8.5 LPA? ~ 8\s*(?:–|-|to)\s*₹?10

@@ -7,6 +7,7 @@ and a student raising ragging or harassment is never blocked.
 
 classify(message) -> Verdict | None:
   "identity"        "what is your name" / "nee peru enti" / "tumhara naam kya hai": the fixed identity line.
+  "builders"        "who built you" / "ee website evaru chesaru" / "tumhe kisne banaya": the Student Ambassadors.
   "vulgar_meaning"  "wtf meaning", "full form of bc", sexual content: the scope line.
   "abuse"           profanity, slurs or insults aimed at the bot or the university, threats ("go die"):
                     a short, calm reply that never repeats the words (progressive: see reply()).
@@ -29,6 +30,11 @@ from . import config
 IDENTITY_LINE = ("I am SRU Buddy, SR University's AI assistant, designed to help you with university-related "
                  "information and services.")
 SCOPE_LINE = "I can help you with questions related to SR University."
+# The owner's answer of 1 Jan 2027 (fact.about.sru_buddy_builders). Before it the model named "a development team".
+BUILDERS_LINE = ("SRU Buddy was proudly built with **SR University’s Student Ambassadors**! 🚀\n\n"
+                 "Students helped create me, and I’m here for students like you: admissions, scholarships, placements, hostels, "
+                 "clubs and campus life, all in one chat.\n\n"
+                 "That’s the SRU spirit: students here don’t just use AI, they help build it! 💙")
 
 # The two fixed lines in the languages students write most, checked by hand (the translator wrote "naku help" -
 # "help me" - for the Telugu identity line). Other languages go through the usual translator.
@@ -48,6 +54,24 @@ _LOCALISED = {
         ("te", "Telu"): "నేను SR University కి సంబంధించిన ప్రశ్నలతో మీకు సహాయం చేయగలను.",
         ("hi", "Latn"): "Main SR University se jude sawaalon mein aapki madad kar sakta hoon.",
         ("hi", "Deva"): "मैं SR University से जुड़े सवालों में आपकी मदद कर सकता हूँ।",
+    },
+    BUILDERS_LINE: {
+        ("te", "Latn"): ("SRU Buddy ni **SR University Student Ambassadors** tho kalisi garvanga build chesaru! 🚀\n\n"
+                         "Nannu create cheyadam lo students help chesaru, nenu mee lanti students kosame unnanu: admissions, "
+                         "scholarships, placements, hostel, clubs, campus life, anni oke chat lo.\n\n"
+                         "Ide SRU spirit: ikkada students AI ni use cheyadame kaadu, build cheyadam lo kuda bhagam avutaru! 💙"),
+        ("te", "Telu"): ("SRU Buddy ని **SR University Student Ambassadors** తో కలిసి గర్వంగా రూపొందించారు! 🚀\n\n"
+                         "నన్ను తయారు చేయడంలో విద్యార్థులు సహాయం చేశారు, నేను మీలాంటి విద్యార్థుల కోసమే ఉన్నాను: అడ్మిషన్లు, "
+                         "స్కాలర్‌షిప్‌లు, ప్లేస్‌మెంట్లు, హాస్టల్, క్లబ్‌లు, క్యాంపస్ లైఫ్, అన్నీ ఒకే చాట్‌లో.\n\n"
+                         "ఇదే SRU స్పిరిట్: ఇక్కడ విద్యార్థులు AI ని వాడటమే కాదు, దాన్ని తయారు చేయడంలోనూ భాగమవుతారు! 💙"),
+        ("hi", "Latn"): ("SRU Buddy ko **SR University ke Student Ambassadors** ke saath milkar garv se banaya gaya hai! 🚀\n\n"
+                         "Mujhe banane mein students ne madad ki, aur main aap jaise students ke liye hi hoon: admissions, "
+                         "scholarships, placements, hostel, clubs aur campus life, sab ek hi chat mein.\n\n"
+                         "Yahi SRU ka spirit hai: yahan students AI ko sirf use nahi karte, use banane mein bhi haath bantate hain! 💙"),
+        ("hi", "Deva"): ("SRU Buddy को **SR University के Student Ambassadors** के साथ मिलकर गर्व से बनाया गया है! 🚀\n\n"
+                         "मुझे बनाने में छात्रों ने मदद की, और मैं आप जैसे छात्रों के लिए ही हूँ: एडमिशन, स्कॉलरशिप, प्लेसमेंट, "
+                         "हॉस्टल, क्लब और कैंपस लाइफ, सब एक ही चैट में।\n\n"
+                         "यही SRU का स्पिरिट है: यहाँ छात्र AI को सिर्फ़ इस्तेमाल नहीं करते, उसे बनाने में भी हाथ बँटाते हैं! 💙"),
     },
 }
 
@@ -86,7 +110,7 @@ def crisis_reply() -> str:
 
 @dataclass(frozen=True)
 class Verdict:
-    kind: str                 # identity | vulgar_meaning | abuse | insult | frustrated | crisis
+    kind: str                 # identity | builders | vulgar_meaning | abuse | insult | frustrated | crisis
     cleaned: str = ""         # frustrated only: the message without the strong words
 
 
@@ -189,6 +213,29 @@ _IDENTITY = re.compile(
     r"(?:tumhara|tera|aapka|apka)\s+naam\s+(?:kya|kia)(?:\s+(?:hai|h|he))?|(?:tum|aap|ap)\s+kaun\s+(?:ho|hai|hain)"
     r")\s*[?!.]*\s*$")
 
+# "Who built you", "who is behind SRU Buddy", "ee website evaru chesaru", "tumhe kisne banaya". The thing asked about is
+# always Buddy or this page: "who built SR University" is the founder and "who made the SRU website" is not Buddy.
+_BUDDY = (r"(?:you|u|(?:the\s+|this\s+)?sru\s*buddy|(?:the\s+|this\s+)?buddy|(?:this|ur|your)\s+(?:\w+\s+)?"
+          r"(?:website|web\s*site|site|web\s*page|page|app|chat\s*bot|bot|ai|assistant|chat)|the\s+(?:chat\s*bot|bot|assistant))")
+_MADE = r"(?:buil[dt]|build(?:ed|s)|ma[dk]e|creat(?:e|ed)|develop(?:ed)?|design(?:ed)?|program(?:m?ed)?|cod(?:e|ed)|invent(?:ed)?|train(?:ed)?)"
+_TE_OBJ = r"(?:ninnu|ninu|nin|nuvvu|nuvvuni|mimmalni|meeru|(?:ee\s+)?(?:sru\s*)?buddy\s*(?:ni)?|ee\s+(?:website|site|app|chat\s*bot|bot|ai)\s*(?:ni)?)"
+_HI_OBJ = r"(?:tumhe|tumhein|tumko|tujhe|aapko|apko|(?:ye\s+|yeh\s+|is\s+)?(?:sru\s*)?buddy(?:\s+ko)?|(?:ye|yeh|is)\s+(?:website|site|app|chat\s*bot|bot|ai)(?:\s+ko)?)"
+_BUILDERS = re.compile(
+    # one separator of its own after each opening word: "hi hi hi hi ..." must not be tried in every way
+    r"^\s*(?:(?:hi|hello|hey|ok|okay|so|and|but|bro|buddy|please|btw)[\s,]+)*(?:(?:can|could)\s+(?:you|u)\s+)?"
+    r"(?:(?:please\s+)?(?:tell|let)\s+me\s+(?:know\s+)?|do\s+(?:you|u)\s+know\s+|i\s+want\s+to\s+know\s+)?(?:"
+    rf"who(?:\s+(?:all|exactly|actually|has|have|had))?\s+{_MADE}\s+{_BUDDY}|"
+    rf"by\s+who?m?\s+(?:are|were|was|is)\s+{_BUDDY}\s+{_MADE}|(?:are|were|was|is)\s+{_BUDDY}\s+{_MADE}\s+by\s+(?:the\s+)?(?:sru?\s+)?(?:students?|student\s+ambassadors?|who?m?)|"
+    rf"{_BUDDY}\s+(?:is|was|are|were)\s+{_MADE}\s+by\s+who?m?|"
+    rf"who(?:'?s|\s+is|\s+are|\s+was|\s+were)?\s+(?:behind\s+{_BUDDY}|(?:your|ur|the)\s+(?:creators?|developers?|makers?|builders?|inventors?|programmers?|designers?)"
+    rf"(?:\s+of\s+{_BUDDY})?)|(?:which|what)\s+(?:team|students?|people|company)\s+{_MADE}\s+{_BUDDY}|"
+    rf"{_TE_OBJ}\s+(?:evaru|yevaru|evaro)\s+(?:(?:tayaru|build|create|develop|design|make)\s+)?(?:ches(?:a|aa)ru|chesindi|chesaaru|chesadu|nirmincharu)|"
+    r"(?:ninnu|mimmalni)\s+chesindi\s+(?:evaru|yevaru)|"
+    rf"{_HI_OBJ}\s+(?:kisne|kis\s+ne|kaun)\s+(?:banaya|banayi|banai|bnaya|develop\s+kiya|create\s+kiya|design\s+kiya)(?:\s+(?:hai|h|he))?|"
+    r"(?:నిన్ను|మిమ్మల్ని|ఈ\s+వెబ్‌?సైట్(?:‌?ను|‌?ని)?|(?:SRU\s+)?(?:Buddy|బడ్డీ)\s*(?:ని|ను)?)\s+ఎవరు\s+(?:తయారు\s+చేశారు|రూపొందించారు|నిర్మించారు|సృష్టించారు|చేశారు)|"
+    r"(?:तुम्हें|तुमको|तुझे|आपको|यह\s+वेबसाइट|ये\s+वेबसाइट|(?:SRU\s+)?(?:Buddy|बडी)(?:\s+को)?)\s+किसने\s+(?:बनाया|बनाई|विकसित\s+किया)(?:\s+है)?"
+    r")\s*[?!.]*\s*$", re.I)
+
 
 def classify(message: str) -> Verdict | None:
     raw = (message or "").strip()
@@ -196,6 +243,8 @@ def classify(message: str) -> Verdict | None:
         return None
     if len(raw) <= 80 and _IDENTITY.match(raw.lower()):
         return Verdict("identity")
+    if len(raw) <= 100 and _BUILDERS.match(raw):
+        return Verdict("builders")
     if _CRISIS.search(_normalise(raw)):
         return Verdict("crisis")
     if _SERIOUS.search(raw.lower()):
@@ -239,6 +288,8 @@ def reply(verdict: Verdict, abuse_count: int = 0) -> str | None:
     abuse_count: abusive messages earlier in this conversation (0 for the first)."""
     if verdict.kind == "identity":
         return IDENTITY_LINE
+    if verdict.kind == "builders":
+        return BUILDERS_LINE
     if verdict.kind == "crisis":
         return crisis_reply()
     if verdict.kind == "vulgar_meaning":

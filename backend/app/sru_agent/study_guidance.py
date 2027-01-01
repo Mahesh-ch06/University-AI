@@ -361,9 +361,6 @@ def _one(q: str, area: str, state: dict) -> Guide | None:
              "how you have been trained", "how are you trained"}:
         return Guide("help", Reply("I use SR University’s information and calculators to answer questions. "
                      "You can correct me here or use the feedback option. A chat message doesn’t change university policy."))
-    if q in {"who developed you", "who built you", "who created you"}:
-        from .conduct import IDENTITY_LINE
-        return Guide("help", Reply(IDENTITY_LINE + " I don’t have a confirmed update on the development team yet."))
     if q in {"what scholarship will my child receive", "which scholarship can my child get"}:
         return Guide("family", Reply("Let’s check your child’s scholarship separately. Which programme and "
                      "board are they studying under? The estimate needs their own final result."))

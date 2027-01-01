@@ -1,5 +1,5 @@
 {
-  "version": "2027-28.13",
+  "version": "2027-28.14",
   "academic_year": "2027-28",
   "last_updated": "2027-01-01T05:00:00Z",
   "facts": [
@@ -251,15 +251,15 @@
       "fact_id": "fact.placements.packages_and_averages",
       "category": "placements",
       "academic_year": "2027-28",
-      "statement": "The current average package is ₹8–8.5 LPA across graduating engineering disciplines. The highest package each year: ₹51 LPA in 2024 (Microsoft, Batch 2025), ₹46.38 LPA in 2025 (Amazon, Batch 2026) and ₹49.30 LPA in 2026 (ServiceNow, Batch 2027), each listed by SRU as \"including internship\". SRU names the students: B. Shiva Krishna (Software Engineer, Microsoft, 2024), Kencha Bhavana (Software Development Engineer, Amazon, 2025) and Mohammed Akramuddin (Associate Software Engineer, ServiceNow, 2026). SRU reports 1,300+ job offers (offers, not students placed) from 150+ recruiters. A median package, the number of students placed and an on-campus / off-campus split are not published.",
-      "source": "Engineering average updated by the SRU Buddy owner on 19 December 2026 (23_engineering_average_dec2026.md). Other figures from career and placement policy handbook (05); official website facts (11); strengths handbook (12); October 2026 admissions presentation (10). Figures as reported by SR University, not independently audited.",
+      "statement": "The current average package is ₹8–10 LPA across graduating engineering disciplines. The highest package each year: ₹51 LPA in 2024 (Microsoft, Batch 2025), ₹46.38 LPA in 2025 (Amazon, Batch 2026) and ₹49.30 LPA in 2026 (ServiceNow, Batch 2027), each listed by SRU as \"including internship\". SRU names the students: B. Shiva Krishna (Software Engineer, Microsoft, 2024), Kencha Bhavana (Software Development Engineer, Amazon, 2025) and Mohammed Akramuddin (Associate Software Engineer, ServiceNow, 2026). SRU reports 1,300+ job offers (offers, not students placed) from 150+ recruiters. A median package, the number of students placed and an on-campus / off-campus split are not published.",
+      "source": "Engineering average updated by the SRU Buddy owner on 1 January 2027 (23_engineering_average_dec2026.md). Other figures from career and placement policy handbook (05); official website facts (11); strengths handbook (12); October 2026 admissions presentation (10). Figures as reported by SR University, not independently audited.",
       "verification_status": "university_reported",
       "valid_from": "2026-07-01",
       "valid_until": "2027-06-30",
-      "last_audited": "2026-12-14",
+      "last_audited": "2027-01-01",
       "metadata": {
         "average_lpa_min": 8.0,
-        "average_lpa_max": 8.5,
+        "average_lpa_max": 10.0,
         "highest_lpa": 51.0,
         "superstars": [
           {
@@ -284,7 +284,7 @@
             "name": "Mohammed Akramuddin"
           }
         ],
-        "short": "**Placements (as reported by SRU):** highest packages by year, including internships, **₹51 LPA (2024)**, **₹46.38 LPA (2025)** and **₹49.30 LPA (2026)**; engineering average **₹8–8.5 LPA**; 1,300+ offers from 150+ recruiters",
+        "short": "**Placements (as reported by SRU):** highest packages by year, including internships, **₹51 LPA (2024)**, **₹46.38 LPA (2025)** and **₹49.30 LPA (2026)**; engineering average **₹8–10 LPA**; 1,300+ offers from 150+ recruiters",
         "tags": [
           "placement",
           "placements",
@@ -1967,6 +1967,67 @@
         ],
         "aspect": "about",
         "priority": 8
+      }
+    },
+    {
+      "fact_id": "fact.about.full_form",
+      "category": "about",
+      "academic_year": "2027-28",
+      "statement": "SRU stands for Sri Rajeshwara University. The letters SR come from the Sri Rajeshwara Educational Society, which established the university and has served education since 1976. The university's official name is written SR University, so Sri Rajeshwara University, SR University and SRU are the same university.",
+      "source": "Full form given by the SRU Buddy owner on 1 January 2027 (24_sru_name_and_buddy_jan2027.md); the society and the official name: sru.edu.in/about (data/handbook/11_official_website_facts_nov2026.md)",
+      "verification_status": "verified",
+      "valid_from": "2027-01-01",
+      "valid_until": "2027-10-31",
+      "last_audited": "2027-01-01",
+      "metadata": {
+        "short": "**SRU** stands for **Sri Rajeshwara University**, after the Sri Rajeshwara Educational Society",
+        "tags": [
+          "full form",
+          "fullform",
+          "stands for",
+          "stand for",
+          "abbreviation",
+          "expansion",
+          "meaning of sru",
+          "meaning of sr",
+          "sri rajeshwara university",
+          "rajeshwara"
+        ],
+        "aspect": "full_form",
+        "priority": 1,
+        "confirmed_by": "project owner"
+      }
+    },
+    {
+      "fact_id": "fact.about.sru_buddy_builders",
+      "category": "about",
+      "academic_year": "2027-28",
+      "statement": "SRU Buddy, SR University's AI assistant and its website, was built with SR University's Student Ambassadors. The names and the number of the students are not published.",
+      "source": "SRU Buddy owner, 1 January 2027 (24_sru_name_and_buddy_jan2027.md)",
+      "verification_status": "verified",
+      "valid_from": "2027-01-01",
+      "valid_until": "2027-10-31",
+      "last_audited": "2027-01-01",
+      "metadata": {
+        "short": "**SRU Buddy** was built with SR University's **Student Ambassadors**",
+        "tags": [
+          "student ambassador",
+          "student ambassadors",
+          "ambassador",
+          "ambassadors",
+          "sru buddy",
+          "chatbot",
+          "built you",
+          "created you",
+          "made you",
+          "developed you",
+          "built this website",
+          "made this website",
+          "created this website"
+        ],
+        "aspect": "sru_buddy",
+        "priority": 1,
+        "confirmed_by": "project owner"
       }
     },
     {
