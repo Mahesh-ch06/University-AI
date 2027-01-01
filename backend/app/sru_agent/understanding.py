@@ -266,11 +266,12 @@ def build_input(message: str, history: list | None, *, known: dict | None = None
 def known_facts(profile: dict | None, conv_state: dict | None) -> dict:
     """The few things the app already holds that change how a message is read (never names or phone numbers)."""
     p, s = dict(profile or {}), dict(conv_state or {})
+    placed = s.get("placement_program") if s.get("active_topic") == "placements" else None   # the branch of that question
     return {
         "asker": "parent" if p.get("is_parent") else None,
         "home_state": p.get("home_state"),
         "level": s.get("active_level"),
-        "programme": s.get("active_program") or p.get("program_interest"),
+        "programme": placed or s.get("active_program") or p.get("program_interest"),
         "topic": s.get("active_topic"),
         "discussion": s.get("discussion_program"),
         "waiting_for": (s.get("fee_intake") or {}).get("waiting_for") or (s.get("fee_eval") or {}).get("awaiting"),

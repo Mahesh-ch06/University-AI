@@ -318,6 +318,18 @@ _BRANCH_NAME = (r"(?:b ?tech )?(?:cse|cs|ece|eee|computer science(?: and enginee
                 r"electronics (?:and )?communication|electrical (?:and )?electronics|mech(?:anical)?|"
                 r"(?:b ?sc (?:hons )?)?agri(?:culture)?|civil|bba|mba|mca|m ?tech(?: cse)?)(?: engineering)?")
 _SHORT_SWITCH = re.compile(rf"(?:(?:what about|how about|and|for|in) )?{_BRANCH_NAME}(?: branch)?")
+
+
+def _switches_branch(message: str, text: str) -> bool:
+    """"What about CSE?", "I am asking about CSE only": the last placement question, now for this branch."""
+    from . import followups
+    if _SHORT_SWITCH.fullmatch(text):
+        return True
+    # Only a plain branch: "B.Tech CSE AIML" names a specialisation, which has its own figures.
+    left = [w for w in re.sub(r"\bi m\b", "i am", text).split() if w not in followups._FOLLOW_UP_FILLER | followups._NARROWING]
+    return bool(_SHORT_SWITCH.fullmatch(" ".join(left)) and followups._only_names_a_programme(message))
+
+
 _BRANCH_OVERVIEW = re.compile(
     rf"(?:(?:tell me|can you tell me|give me|show me|what|how|i want to know) )?(?:(?:about|are|is) )?(?:the )?"
     rf"(?:latest |only )?(?:{_BRANCH_NAME} (?:branch )?placements?|placements? (?:in|for|of) {_BRANCH_NAME})"
@@ -360,7 +372,7 @@ def with_context(report: Answer, message: str, state: dict, history: list) -> An
     previous = history[-1].get("text") or ""
     text = " ".join(re.findall(r"\w+", message.casefold()))
     if ("students were placed" in previous or "distinct students placed" in previous) and (
-            _SHORT_SWITCH.fullmatch(text) or _CORE.fullmatch(text)):
+            _switches_branch(message, text) or _CORE.fullmatch(text)):
         return _outcome(key, "CSE" if _CORE.fullmatch(text) else None, "number of distinct students placed")
     if (report.overview and state.get("placement_program") == key
             and report.reply.text.split("\n", 1)[0] in previous and placements.PREP_QUESTION not in previous):
@@ -373,6 +385,25 @@ def with_context(report: Answer, message: str, state: dict, history: list) -> An
         if previous == _WHICH_PART.format(_TITLES[key]):
             return _branch(key, "recruiters")
     return report
+
+
+_HIRED = re.compile(r"\b(?:placed|hired|recruit(?:s|ed|ers?|ing|ment)?|compan(?:y|ies)|packages?|job offers?)\b", re.I)
+
+
+def completed(message: str, plan, state: dict) -> tuple[str, Answer | None]:
+    """"What about the previous year?" goes on with the last placement question (docs/130, SB-12). The reading step has
+    written it out ("What was the highest package at SRU in 2025?"); here it gets its branch and, when SRU has confirmed
+    one, its verified answer. ("", None) when the message is about something else, or says it all by itself."""
+    from . import understanding
+    asked = plan.resolved if isinstance(plan, understanding.Understanding) else ""
+    if (not asked or state.get("active_topic") != "placements" or len(plan.asks) + len(plan.additional) > 1
+            or _HIRED.search(message) or placements.is_placement(message)
+            or not (_HIRED.search(asked) or placements.is_placement(asked))):
+        return "", None
+    answer = read(asked, state)
+    if not answer and (stat := placements.single_stat(asked, "placements", structured=True)):
+        answer = Answer(Reply(stat, (_source(placements.PACKAGES, "SRU yearly highs, engineering average and job offers"),)))
+    return asked, answer
 
 
 def read(message: str, state: dict) -> Answer | None:
@@ -463,7 +494,7 @@ def read(message: str, state: dict) -> Answer | None:
         selected = selected or state.get("active_program")
         if selected in _TITLES:
             return branch_overview(selected)
-    switch = active and _SHORT_SWITCH.fullmatch(text)
+    switch = active and _switches_branch(message, text)
     if active and _CORE.fullmatch(text):
         return _branch("btech_cse", "profile", "CSE")
     combined = _combined_overview(text)

@@ -882,7 +882,8 @@ async def _say(text, message, session_id, conversation_id, used=(), cards=(), su
             say_first_token_ms = round((time.perf_counter() - t_started) * 1000, 2)
         yield {"type": "token", "delta": piece}
     await memory.append_history(session_id, message, text, conversation_id,
-                                fee_invitation=bool(exact_chips and suggestions and suggestions[0] == merit.FEE_CHIP))
+                                fee_invitation=bool(exact_chips and suggestions and suggestions[0] == merit.FEE_CHIP),
+                                unanswered=list(suggestions or ()) == list(_BUSY_CHIPS))
     if suggestions and exact_chips:
         final_suggestions = list(dict.fromkeys(suggestions))[:7]   # answer options (5 rooms on the fee card, "no hostel", "show fee")
     elif suggestions:
@@ -2692,7 +2693,7 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
             if interaction.asks_again(message, waiting):
                 message = waiting["question"]
                 kwargs.update(source=waiting.get("source") or "typed", reply_context=waiting.get("reply_context"))
-                await memory.drop_last_exchange(session_id, conversation_id)
+                await memory.drop_unanswered(session_id, conversation_id, message)
         except Exception:
             log.exception("unanswered question not restored")
     home_state = kwargs.pop("home_state", None)
@@ -6676,12 +6677,19 @@ async def _run_turn(
         passages = ("VERIFIED FACTS FOR THIS QUESTION (use these; attribute any marked 'as stated by SRU'):\n"
                     + facts_note + ("\n\n" + passages if passages else ""))
 
+    followed, known_placement = ("", None) if guide or overview else placement_answers.completed(message, plan, conv_state)
     placement_question = bool(
-        (guide and guide.topic == "placements") or
+        (guide and guide.topic == "placements") or followed or
         (not guide and not overview and placements.is_placement(message, active_topic))
     ) and not (multiple or pending or action_note or fee_args or details_forms.needs_phone(message)
                or video_service.is_explicit_video_query(message) or (guide and guide.card.get("campus_visit")))
-    placement_program = placements.programme(message, conv_state, profile) if placement_question else None
+    placement_program = placements.programme(followed or message, conv_state, profile) if placement_question else None
+    if placement_question and followed:
+        if (named := fees.find_program(followed)) and named != conv_state.get("placement_program"):
+            await set_state(placement_program=named)
+        if known_placement:
+            passages = (f"VERIFIED PLACEMENT ANSWER (to: {followed}):\n{known_placement.reply.text}"
+                        + ("\n\n" + passages if passages else ""))
     previous_question = next((h.get("text") or "" for h in reversed(history) if h.get("role") == "user"), "")
     study = campus_guide.study_evidence(message, active_program, previous_question)
     if study:
@@ -7192,6 +7200,8 @@ async def _run_turn(
             if delta:
                 yield {"type": "token", "delta": delta}
             final_partial = (combined_so_far + note).strip() or get_limit_reply(session_id)
+            # What the student has read is remembered like every reply, so "Try again" and the next question find it.
+            await memory.append_history(session_id, message, final_partial, conversation_id, unanswered=True)
             turn_telemetry.total_latency_ms = round((time.perf_counter() - started) * 1000, 2)
             observability.attach_response_metadata(
                 turn_telemetry, answer=final_partial, cards=cards, suggestions=list(_BUSY_CHIPS),
@@ -7641,7 +7651,8 @@ async def _run_turn(
     try:
         # v4.17.1: the read-only tools this answer used stay available for the next turn, so a follow-up ("Are you
         # sure?", "and his office?") can re-check with the same tool instead of only the general search
-        updated_topic = guide.topic if guide else followups.topic_of(message, used, active_topic=conv_state.get("active_topic"))
+        updated_topic = "placements" if placement_question else guide.topic if guide else followups.topic_of(
+            message, used, active_topic=conv_state.get("active_topic"))
         state_tail = {
             "last_tools": [t.get("name") for t in used if t.get("name") and not t.get("is_action")][:3],
         }

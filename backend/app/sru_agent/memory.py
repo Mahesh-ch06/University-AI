@@ -547,14 +547,17 @@ async def _raw_history(session_id: str, conversation_id: str | None = None) -> l
 
 
 async def append_history(session_id: str, user_text: str, agent_text: str, conversation_id: str | None = None,
-                         *, fee_invitation: bool = False):
-    """Append history strictly scoped to the active conversation."""
+                         *, fee_invitation: bool = False, unanswered: bool = False):
+    """Append history strictly scoped to the active conversation.
+    unanswered: the reply is "I'm busy" or an answer that was cut off; "Try again" takes this exchange out again."""
     from . import applicants
     history = list(await _raw_history(session_id, conversation_id))
     view = applicants.current(session_id, conversation_id)
     tags = {"applicant": view.person} if view else {}
     if view and (view.scenario or view.clarify):
         tags["scenario"] = True
+    if unanswered:
+        tags["unanswered"] = True
     answer = {"role": "model", "text": agent_text, **tags}
     if fee_invitation:
         # This turn alone can turn an unqualified "yes" into a first-year estimate.
@@ -593,14 +596,21 @@ async def touch_active(session_id: str) -> None:
         log.debug("last active time not saved: %s", type(exc).__name__)
 
 
-async def drop_last_exchange(session_id: str, conversation_id: str | None = None) -> None:
-    """Forget the last question and its "I'm busy" reply: the same question is about to be asked again, once."""
+async def drop_unanswered(session_id: str, conversation_id: str | None = None, question: str | None = None) -> bool:
+    """Forget the last question when it was left unanswered ("I'm busy", or an answer that was cut off): the same
+    question is about to be asked again, once. An exchange that was answered always stays (docs/130, SB-04).
+    question: the waiting question, for a chat read back from the database, where the mark is not kept."""
     history = list(await _raw_history(session_id, conversation_id))
+    marked = bool(history and history[-1].get("unanswered"))
     while history and history[-1].get("role") in ("model", "assistant"):
         history.pop()
-    if history and history[-1].get("role") == "user":
-        history.pop()
-        await _set(_history_key(session_id, conversation_id), history)
+    if not history or history[-1].get("role") != "user":
+        return False
+    asked = history.pop()
+    if not marked and (not question or (asked.get("text") or "").strip().casefold() != question.strip().casefold()):
+        return False
+    await _set(_history_key(session_id, conversation_id), history)
+    return True
 
 
 async def replace_last_reply(session_id: str, old_text: str, new_text: str,
