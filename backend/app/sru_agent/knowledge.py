@@ -18,6 +18,8 @@ import os
 import re
 from pathlib import Path
 
+from . import config
+
 _STOP = frozenset("""
 a an the is are was were be been am do does did of in on at to for from with by as and or but if
 then so it its this that these those there here i me my we our you your he she they them his her
@@ -189,6 +191,24 @@ def without_retired_averages(text: str) -> str:
                   "", text, flags=re.MULTILINE)
 
 
+# Answers of the stored FAQ that the approved handbook or fee card has replaced (docs/128). The index itself is not rebuilt.
+_REPLACED_ANSWERS = (
+    "breakfast timings: 7:15 am",                       # 04, 09 and 15 say 7:30 to 8:30 AM
+    "some programs require an entrance exam",           # fact.admissions.routes_and_entrance
+    "i'll share the correct application fee",           # 08: the fee card lists none for UG and PG
+    "astra school of business is headed by dr. gurunadham goli",      # 12 and the faculty pages: Prof. Damarla Ramesh Babu
+    "cafeteria is open throughout the day",             # 04 and 09: 8:30 AM to 6:00 PM
+    "most cafeteria outlets accept upi",                # docs/123: payment methods are not confirmed
+    "may also provide vegan",                           # docs/123: vegan food is not confirmed
+)
+
+
+def still_valid(text: str) -> str:
+    """A stored text without what has been corrected since; "" when nothing else is left of it."""
+    plain = re.sub(r"\s+", " ", (text or "").lower().replace("’", "'"))
+    return "" if any(old in plain for old in _REPLACED_ANSWERS) else without_retired_averages(text)
+
+
 def reload(directory=None) -> int:
     """(Re)read the handbook from disk. Returns the number of passages indexed."""
     global _chunks, _doc_freq, _avg_len, _loaded_from, _postings
@@ -285,6 +305,73 @@ def search(question: str, k: int = 4, min_score: float = 0.0) -> list:
     scored.sort(key=lambda pair: -pair[0])
     return [{"title": c["title"], "text": c["text"], "source": c["source"], "score": round(s, 2)}
             for s, c in scored[:k] if s >= min_score]
+
+
+_TABLE_RULE = re.compile(r"\s*\|?[\s:|-]*-{3,}[\s:|-]*")
+_MORE_ROWS = "(Part of a longer table: it has more rows than these.)\n"
+
+
+def _pieces(text: str) -> list[str]:
+    """Lines, each with its line break; a very long paragraph sentence by sentence. Joined again they are the text."""
+    out = []
+    for line in text.splitlines(keepends=True):
+        long_paragraph = len(line) > 400 and not line.lstrip().startswith("|")
+        out += re.split(r"(?<=[.!?।;]\s)", line) if long_paragraph else [line]
+    return [piece for piece in out if piece]
+
+
+def excerpt(text: str, question: str, limit: int | None = None) -> str:
+    """A passage in at most `limit` characters (AGENT_PASSAGE_CHARS): all of it, or whole lines around the question's words.
+
+    A long table keeps its heading row and the rows that match the question best, so "M.Tech | 8 semesters" never
+    arrives without "Maximum duration", and the needed row is not lost to the rows above it.
+    """
+    limit = limit or config.AGENT_PASSAGE_CHARS
+    if len(text or "") <= limit:
+        return text or ""
+    _ensure_loaded()
+    lines = _pieces(text)
+    asked = set(_tokens(question))
+    starts = tuple(t for t in asked if len(t) >= 3)           # "gym" also finds "gymnasium"
+    worth = [sum(1 / (1 + _doc_freq.get(w, 0)) for w in set(_tokens(line)) if w in asked or w.startswith(starts))
+             for line in lines]
+    best = max(range(len(lines)), key=worth.__getitem__)
+    kept: set[int] = set()
+    left = limit
+
+    def take(order, *, any_that_fits: bool = False) -> None:
+        nonlocal left
+        for i in order:
+            if i in kept:
+                continue
+            if len(lines[i]) <= left:
+                kept.add(i)
+                left -= len(lines[i])
+            elif not any_that_fits:
+                return
+
+    def in_table(i: int) -> bool:
+        return 0 <= i < len(lines) and lines[i].lstrip().startswith("|")
+
+    top = end = best
+    while in_table(top - 1):
+        top -= 1
+    while in_table(end):
+        end += 1                                              # the first line below the table
+    if worth[best] and end - top > 2 and in_table(best) and _TABLE_RULE.fullmatch(lines[top + 1].strip()):
+        left -= len(_MORE_ROWS) + 1
+        rows = range(top + 2, end)
+        take([top, top + 1, max(best, top + 2)])
+        take(range(top - 1, max(-1, top - 3), -1))            # the line that says what the table is about
+        take(sorted(rows, key=lambda i: (-worth[i], abs(i - best))), any_that_fits=True)
+        if not kept.issuperset(rows):
+            last = max(kept.intersection(rows), default=top + 1)
+            lines[last] = lines[last].rstrip("\n") + "\n" + _MORE_ROWS
+    else:
+        top, end = (0 if sum(map(len, lines[:best + 1])) <= limit else best), best
+    take(range(end, len(lines)) if end > best else range(top, len(lines)))       # what follows: notes, conditions
+    take(range(top - 1, -1, -1))
+    return "".join(lines[i] for i in sorted(kept)).strip("\n") or text[:limit]
 
 
 def rare_words(question: str, most: int = 20) -> set[str]:

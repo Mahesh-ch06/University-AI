@@ -178,17 +178,18 @@ def _only_a_small_service(text: str) -> bool:
 
 def needs_phone(message: str) -> bool:
     """A question about fees, scholarships or concessions: answered only once a mobile number is on file."""
+    from . import fee_statements
     text = requested_topic(message)
     if _only_a_small_service(text):
         return False
     if _FEE_WORDS.search(text) or _HOW_MUCH.search(text) and not _NOT_MONEY.search(text):
         return not _about_something_else(text)
-    return False
+    return bool(fee_statements.courses_compared(text))         # "Is CSE costlier than ECE?" says no word for a fee
 
 
 def fee_topic(question: str, state: dict | None = None, *, article: bool = False) -> str:
     """What the mobile form opens: "the B.Tech CSE fee details", "the hostel fee"."""
-    from . import fees, phd
+    from . import fee_statements, fees, phd
     state, text = state or {}, question or ""
     if phd.about(text) == phd.AREA and not re.search(r"\b(?:hostel|mess|bus|transport|room)\b", text, re.I):     # not a course from earlier
         return "the Ph.D. fee details" if article else "Ph.D. fee details"
@@ -196,6 +197,9 @@ def fee_topic(question: str, state: dict | None = None, *, article: bool = False
     comparing = re.search(r"\bwhich\b.{0,40}\b(?:lowest|cheapest|least|low|less|highest|costl\w*|cheap(?:er)?)\b", text, re.I)
     program = fees.find_program(text) or (None if comparing else state.get("active_program"))
     course = f"{fees.short_name(program)} " if program else "course " if comparing else ""
+    if 2 <= len(compared := fee_statements.courses_compared(text)) <= 3:      # "CSE or ECE, which is cheaper?": both
+        names = [fees.short_name(key) for key in compared]
+        course = f"{', '.join(names[:-1])} and {names[-1]} "
     if state.get("pending_estimate"):
         words = f"{course}scholarship and fee breakdown"
     elif re.search(r"\b(?:hostel|mess|rooms?)\b", text, re.I):

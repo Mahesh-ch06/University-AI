@@ -467,7 +467,14 @@ def _offered_answer(message: str) -> QuickAnswer | None:
                        [f"{short} fees", f"{short} eligibility", "Talk to a counsellor"])
 
 
+# The longest time allowed is another question than the course length: the academic regulations answer it (handbook 02).
+_TIME_LIMIT = re.compile(r"\b(?:max(?:imum)?|longest|at\s+most|allowed|permitted|extend(?:ed|able)?|extension|"
+                         r"within\s+how|time\s+limit|must\s+(?:i\s+)?(?:complete|finish)|backlogs?)\b", re.I)
+
+
 def _duration(message: str) -> QuickAnswer | None:
+    if _TIME_LIMIT.search(message or ""):
+        return None
     key = fees.find_program(message or "") or ("btech_cse" if re.search(r"b\.?\s?tech|engineering", message or "", re.I) else None)
     if not key:
         return None

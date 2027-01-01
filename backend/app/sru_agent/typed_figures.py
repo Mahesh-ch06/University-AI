@@ -408,11 +408,13 @@ class Checker:
         """How much of a streamed answer can be shown. A sentence with a figure waits until it is finished, one whose
         figure is in no source is not shown, so nothing appears and then disappears."""
         from . import citations
+        # the digits of a source id ("[Pa3f1]") are no figure: stopping at one showed "[Pa" to the student
+        figures = citations.without_marks(text)
         at = max((m.end() for m in _LIVE_END.finditer(text, 0, start)), default=0)
         while at < end:
             finish = _LIVE_END.search(text, max(at, start))
             stop = finish.end() if finish else len(text)
-            figure = re.compile(r"\d").search(text, max(at, start), min(stop, end))
+            figure = _DIGIT.search(figures, max(at, start), min(stop, end))
             if figure and not finish:
                 return figure.start()
             if figure and self._reason(citations.strip_markers(text[at:stop])):
@@ -421,6 +423,7 @@ class Checker:
         return end
 
 
+_DIGIT = re.compile(r"\d")
 _LIVE_END = re.compile(r"(?<=[.!?।])(?<!\bPh\.)(?<!\bB\.)(?<!\bM\.)\s+|\n")
 
 

@@ -85,6 +85,10 @@ AGENT_BACKGROUND_WRITES = _flag("AGENT_BACKGROUND_WRITES", "true")
 AGENT_UNDERSTANDING = _flag("AGENT_UNDERSTANDING", "true")
 # Ranks, packages, counts and dates in an answer must be in this turn's sources or the approved material (docs/127).
 AGENT_CHECK_FIGURES = _flag("AGENT_CHECK_FIGURES", "true")
+# What the model reads for a question (docs/128): characters of one passage (at most 1,800, the longest the handbook is cut
+# into) and passages for a single question. 550 and 3 were the values until January 2027.
+AGENT_PASSAGE_CHARS = min(1800, max(300, int(os.getenv("AGENT_PASSAGE_CHARS", "1800"))))
+AGENT_PASSAGES = min(8, max(1, int(os.getenv("AGENT_PASSAGES", "6"))))
 _raw_understand_model = os.getenv("AGENT_UNDERSTAND_MODEL") or AGENT_LITE_MODEL
 AGENT_UNDERSTAND_MODEL = MODEL_ALIASES.get(_raw_understand_model, _raw_understand_model) or AGENT_LITE_MODEL
 AGENT_UNDERSTAND_TIMEOUT = float(os.getenv("AGENT_UNDERSTAND_TIMEOUT", "4"))

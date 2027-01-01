@@ -300,13 +300,20 @@ def split(message: str) -> Split | None:
     fee = [details_forms.needs_phone(c) for c in clauses]
     if all(fee) or not any(fee):
         return None
-    public, held = [], []
+    public, held, courses = [], [], ""
     for n, clause in enumerate(clauses):
         body = _HEAD.sub("", clause)
         if fee[n]:
             if _JUDGED.search(clause):
                 return None                                   # "good placements and low fees": one opinion, one question
-            held.append(clause)
+            held.append(courses + clause)
+            courses = ""
+            continue
+        if _names_courses(body) and (n and fee[n - 1] or fee[n + 1:n + 2] == [True]):
+            if n and fee[n - 1]:
+                held[-1] += f", {clause}"                     # "Which fee is less, CSE or ECE?"
+            else:
+                courses = f"{clause}, "                       # "CSE or ECE, which is cheaper?"
             continue
         if held and _BACK_TO_IT.search(clause) and not re.search(r"\bpaid\s+intern", clause, re.I):
             held.append(clause)                               # "… and when should I pay it?"
@@ -351,6 +358,12 @@ def _only_a_course(text: str) -> bool:
         return False
     return not re.sub(r"\b(?:the|for|of|in|b\.?\s?tech|m\.?\s?tech|b\.?\s?sc|cse|ece|eee|mba|bba|bca|mca|civil|mech\w*|"
                       r"ai|ml|aiml|data|science|cyber|security|agriculture|engineering|computer|course)\b|[\W\d_]+", "", text, flags=re.I)
+
+
+def _names_courses(text: str) -> bool:
+    """"CSE or ECE", "CSE vs ECE": two or more courses and nothing else. What is asked about them stands beside it."""
+    from . import fee_statements
+    return len(fee_statements.courses_in(text)) > 1 and _only_a_course(re.sub(r"\b(?:or|vs|versus|and)\b", " ", text, flags=re.I))
 
 
 # ------------------------------------------------------------------------------------------ what a question wants

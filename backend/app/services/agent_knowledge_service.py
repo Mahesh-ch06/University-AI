@@ -106,7 +106,7 @@ async def agent_knowledge_search(query: str) -> list:
     try:
         from app.sru_agent import knowledge
         lexical = [
-            {"title": f["title"], "text": f["text"][:1800], "source": f["source"], "retrieval": "keyword"}
+            {"title": f["title"], "text": knowledge.excerpt(f["text"], query), "source": f["source"], "retrieval": "keyword"}
             for f in knowledge.search(query, k=6, min_score=1.0)
         ]
     except Exception as err:
@@ -133,13 +133,13 @@ async def agent_knowledge_search(query: str) -> list:
         for d, m, dist in zip(docs, metas, dists):
             if dist is not None and dist > _SEMANTIC_MAX_DISTANCE:
                 continue  # not about this question
-            d = knowledge.without_retired_averages(d)
+            d = knowledge.still_valid(d)
             if not d:
                 continue
             m = m or {}
             semantic.append({
                 "title": m.get("title", ""),
-                "text": d,
+                "text": knowledge.excerpt(d, query),
                 "retrieval": "semantic",
                 "distance": round(dist, 3) if dist is not None else None,
                 **{k: m.get(k) for k in keep if m.get(k)},

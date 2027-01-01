@@ -3,7 +3,9 @@
 import asyncio
 import re
 
-from . import ai_guard, conversation, fees, knowledge, tools
+from app.utils.rrf import rrf_merge, same_passage
+
+from . import ai_guard, config, conversation, fees, knowledge, tools
 
 
 def _has_word(text: str, *words: str) -> bool:
@@ -138,7 +140,9 @@ def _is_fee_schedule_passage(item: dict) -> bool:
     return bool(
         re.search(
             r"Tuition\s+Fee\s+Structure|Semester-wise\s+fee|tuition\s+fee\s+per\s+year|"
-            r"Other\s+fees\s+and\s+charges|FACT-ID:\s*FEE-001|Undergraduate\s+\(UG\)\s+programs:\s+tuition\s+fee",
+            r"Other\s+fees\s+and\s+charges|FACT-ID:\s*FEE-001|Undergraduate\s+\(UG\)\s+programs:\s+tuition\s+fee|"
+            # the heading rows of these tables: the stored index and a shortened passage can lack the title above them
+            r"\|\s*Standard\s+fee\s+per\s+year\s*\||\|\s*Tuition\s*/\s*semester\s*\||\|\s*Component\s*\|\s*Semester\s+1\s*\|",
             f"{title}\n{text}",
             re.IGNORECASE,
         )
@@ -152,75 +156,47 @@ def _filter_fee_passages(items: list[dict], query: str) -> list[dict]:
     return [item for item in items if not _is_fee_schedule_passage(item)]
 
 
+def _searches(query: str) -> list[str]:
+    """What to look up: the whole question, then each part when it asks several things (all that are answered)."""
+    parts = conversation.parts(query)[:conversation.MAX_ASKS]
+    return list(dict.fromkeys([query, *(parts if len(parts) > 1 else [])]))
+
+
+def _evidence(batches: list[list[dict]], query: str) -> list[dict]:
+    """The passages the model reads, best first. `batches` has one ranked list per search, the whole question's first.
+
+    The best passage of every part comes before the rest, and a passage found twice is taken once.
+    """
+    batches = [_filter_fee_passages(batch, query) for batch in batches]
+    merged = rrf_merge(*batches, limit=sum(map(len, batches)))
+    firsts = [next((m for m in merged if same_passage(m, batch[0])), batch[0]) for batch in batches[1:] if batch]
+    most = config.AGENT_PASSAGES if len(batches) == 1 else max(config.AGENT_PASSAGES, min(8, 2 * (len(batches) - 1)))
+    picked: list[dict] = []
+    for item in [*firsts, *merged]:
+        if len(picked) < most and not any(item is known or same_passage(item, known) for known in picked):
+            picked.append(item)
+    return ai_guard.screen_passages(picked, "handbook")
+
+
 def _handbook_context(query: str) -> str:
     """Handbook passages for this query (and decomposed sub-questions), found by keyword search."""
-    sub_questions = conversation.parts(query)[:conversation.MAX_ASKS]
-    search_queries = [query]
-    if len(sub_questions) > 1:
-        search_queries.extend(sub_questions)
-
-    found_by_id = {}
-    per_sub_top: list[dict] = []
-    for idx, q in enumerate(search_queries):
+    batches = []
+    for q in _searches(query):
         try:
-            results = _filter_fee_passages(knowledge.search(q, k=4, min_score=1.0), query)
-            if idx > 0 and results:
-                per_sub_top.extend(results[:1])
-            for r in results:
-                doc_key = r.get("title", "") + r.get("text", "")[:60]
-                if doc_key not in found_by_id or r.get("score", 0) > found_by_id[doc_key].get("score", 0):
-                    found_by_id[doc_key] = r
+            batches.append(knowledge.search(q, k=6, min_score=1.0))
         except Exception:
-            continue
-
-    if not found_by_id:
-        return ""
-
-    max_passages = min(6, max(3, 2 * len(sub_questions))) if len(sub_questions) > 1 else 3
-    picked: list[dict] = []
-    seen_keys: set[str] = set()
-    for item in per_sub_top + sorted(found_by_id.values(), key=lambda x: x.get("score", 0), reverse=True):
-        doc_key = item.get("title", "") + item.get("text", "")[:60]
-        if doc_key not in seen_keys:
-            seen_keys.add(doc_key)
-            picked.append(item)
-            if len(picked) >= max_passages:
-                break
-
-    sorted_found = ai_guard.screen_passages(picked, "handbook")
-    if not sorted_found:
-        return ""
-    top = max(f.get("score", 0) for f in sorted_found) or 1.0
-    parts = [
+            batches.append([])
+    found = _evidence(batches, query)
+    top = max((f.get("score", 0) for f in found), default=0) or 1.0
+    return "\n\n".join(
         _passage_block(f["title"].split(" > ")[-1], f.get("source") or "SR University handbook", _excerpt(f["text"], query))
-        for f in sorted_found
-        if f.get("score", 0) >= 0.40 * top or len(sub_questions) > 1
-    ]
-    return "\n\n".join(parts)
+        for f in found
+        if f.get("score", 0) >= 0.40 * top or len(batches) > 1
+    )
 
 
-def _excerpt(text: str, query: str, limit: int = 550) -> str:
-    """Keep a contiguous, attributed window around the strongest matching line, including qualifiers."""
-    if len(text) <= limit:
-        return text
-    tokens = set(knowledge._tokens(query))
-    if not tokens:
-        return text[:limit]
-    prefixes = tuple(t for t in tokens if len(t) >= 3)
-    best, start = 0, 0
-    for line in re.finditer(r"[^\n]+", text):
-        words = set(knowledge._tokens(line.group()))
-        # Prefix matching covers abbreviations e.g. gym/gymnasium without expanding the token budget.
-        score = sum(1 / (1 + knowledge._doc_freq.get(w, 0)) for w in words
-                    if w in tokens or w.startswith(prefixes))
-        if score > best:
-            best, start = score, line.start()
-    if start < limit and text.find("\n", start, limit) != -1:
-        return text[:limit]
-    first = max(0, min(start, len(text) - limit))
-    if first and first < start:
-        first = text.rfind("\n", first, start) + 1 or first
-    return text[first:first + limit]
+def _excerpt(text: str, query: str) -> str:
+    return knowledge.excerpt(text, query)
 
 
 def recover_passage(query: str, passages: str, resolved: str = "") -> str:
@@ -263,66 +239,27 @@ def _passage_block(title: str, source: str, text: str) -> str:
 
 
 async def _hybrid_handbook_context(query: str) -> str:
-    """Hybrid RRF retrieval combining BM25 handbook search and ChromaDB vector search."""
+    """The passages for a question and each of its parts, from the handbook's words and the index's meaning.
+
+    The search service has already mixed both kinds (agent_knowledge_service). They used to be mixed with the keyword
+    hits once more, which left no place for a passage that only the meaning search had found, such as an uploaded document.
+    """
     if tools._knowledge_search is None:
         return _handbook_context(query)
-
-    sub_questions = conversation.parts(query)[:conversation.MAX_ASKS]
-    search_queries = list(dict.fromkeys([query] + (sub_questions if len(sub_questions) > 1 else [])))
-
-    bm25_per_q: list[list[dict]] = []
-    for q in search_queries:
-        try:
-            bm25_per_q.append(knowledge.search(q, k=4, min_score=1.0))
-        except Exception:
-            bm25_per_q.append([])
-    sem_batches = await asyncio.gather(
-        *(tools._knowledge_search(q) for q in search_queries[:4]),
-        return_exceptions=True,
-    )
-
-    bm25_hits = _filter_fee_passages([item for batch in bm25_per_q for item in batch], query)
-    sem_hits = _filter_fee_passages(
-        [item for batch in sem_batches if isinstance(batch, list) for item in batch],
-        query,
-    )
-
-    if not sem_hits and not bm25_hits:
-        return ""
-
-    from app.utils.rrf import rrf_fuse, rrf_key
-
-    fused, scores = rrf_fuse(sem_hits, bm25_hits, k=60)
-
-    max_passages = min(6, max(3, 2 * len(sub_questions))) if len(sub_questions) > 1 else 3
-    ranked: list[dict] = []
-    seen_keys: set[str] = set()
-
-    if len(sub_questions) > 1:
-        for idx in range(1, len(search_queries)):
-            sem_b = sem_batches[idx] if idx < len(sem_batches) and isinstance(sem_batches[idx], list) else []
-            bm_b = bm25_per_q[idx] if idx < len(bm25_per_q) else []
-            for item in (sem_b[:1] or bm_b[:1]):
-                key = rrf_key(item)
-                if key and key not in seen_keys:
-                    seen_keys.add(key)
-                    ranked.append(fused.get(key, dict(item)))
-
-    for k in sorted(scores.keys(), key=lambda x: scores[x], reverse=True):
-        if len(ranked) >= max_passages:
-            break
-        if k not in seen_keys:
-            seen_keys.add(k)
-            ranked.append(fused[k])
-
-    ranked = ranked[:max_passages]
-    ranked = ai_guard.screen_passages(ranked, "handbook")
-    if not ranked:
-        return ""
+    queries = _searches(query)
+    found = await asyncio.gather(*(tools._knowledge_search(q) for q in queries), return_exceptions=True)
+    batches = []
+    for q, hits in zip(queries, found):
+        if not isinstance(hits, list) or not hits:            # the service failed or found nothing: the handbook alone
+            try:
+                hits = knowledge.search(q, k=6, min_score=1.0)
+            except Exception:
+                hits = []
+        batches.append(hits)
     return "\n\n".join(
         _passage_block((f.get("title") or "SRU Document").split(" > ")[-1],
                        f.get("source") or "SR University knowledge base", _excerpt(f.get("text") or "", query))
-        for f in ranked
+        for f in _evidence(batches, query)
     )
 
 
@@ -368,8 +305,9 @@ def recover_for_turn(message, passages, plan, turn):
             continue
         hits = _filter_fee_passages(knowledge.search(q[:240], k=4, min_score=1.0), message)
         for hit in ai_guard.screen_passages(hits, "handbook"):
-            text = _excerpt(hit["text"], q, limit=420)
-            if text in current or ai_guard.passage_is_suspicious(hit.get("title", "")):
+            text = _excerpt(hit["text"], q)
+            if any(same_passage({"text": text}, {"text": block.partition("]\n")[2]})
+                   for block in re.split(r"\n\n(?=\[)", current)) or ai_guard.passage_is_suspicious(hit.get("title", "")):
                 continue
             matches = set(knowledge._tokens(text + " " + hit["title"]))
             if not (matches & missing) or len(matches & terms) < min(2, len(terms)):
