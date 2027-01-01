@@ -9,7 +9,7 @@ import uuid
 
 import pytest
 
-from app.sru_agent import agent, conduct, fact_service, followup_topics, knowledge, quick_facts, rankings, typed_figures
+from app.sru_agent import agent, conduct, fact_service, followup_topics, knowledge, placements, quick_facts, rankings, typed_figures
 from app.sru_agent.lingo import localize, normalize, quality
 from app.sru_agent.lingo.detect import Detection, detect
 from app.sru_agent.lingo.resolve import Resolution
@@ -241,3 +241,14 @@ async def test_nobody_is_offered_a_call_about_the_builders():
     for question in ("Which students exactly? Tell me their names", "Who are the student ambassadors?"):
         assert await updates.offer_for({"answer": answer}, question, str(uuid.uuid4()), "chat") is None
     assert followup_topics.classify("How can I become a student ambassador?") == followup_topics.OTHER      # that call is useful
+
+
+@pytest.mark.parametrize("question, answered", [
+    ("Is the average 8.5 LPA?", True), ("Is the average package 8 LPA?", True), ("Is it true that the average package is 10 LPA?", True),
+    ("Is the average 8 to 10 LPA?", True), ("average package is 6 lpa or 10 lpa?", True), ("Is the average still ₹8–8.5 LPA?", True),
+    ("Is the average fee 2 lakhs?", False), ("Is the highest package 51 LPA?", False), ("Is the average package for ECE 8 LPA?", False),
+    ("average marks 85", False), ("Is the average package 10 LPA at VIT?", False), ("Who got 8.5 LPA?", False),
+])
+def test_a_figure_in_the_question_still_gets_the_average(question, answered):
+    got = placements.single_stat(question, None, structured=True) or ""
+    assert ("average package across engineering disciplines is **₹8–10 LPA**" in got) is answered

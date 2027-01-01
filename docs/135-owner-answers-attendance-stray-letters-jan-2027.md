@@ -23,6 +23,8 @@ They are stored as facts (`fact.about.full_form`, `fact.about.sru_buddy_builders
   figures of the October presentation are unchanged. The earlier range is on the list of replaced text (`knowledge.REPLACED_TEXT`).
 - **Telugu and Hindi script:** "SRU అంటే పూర్తి పేరు ఏమిటి?" and "औसत पैकेज कितना है?" missed their facts in the run with the real
   model. The full form is recognised in both scripts, and "average" and "package" are on the search word list (`lingo/normalize.py`).
+- **A figure in the question:** "Is the average 8.5 LPA?" was sometimes answered "I don't have a confirmed answer". It now gets the
+  average (`placements.single_stat`).
 - **No call offer** for the builders' names (`followup_topics.BUDDY`). "How can I become a student ambassador?" still gets one.
 - "kisne", "banaya", "tumhe" and five more everyday words were missing from the Hindi word list, so "tumhe kisne banaya?" was read as
   Odia. Of 21,773 texts in the tests and question files, four changed language, all of them "who made ..." in Hindi. "saripotunda" and "kafi" were added too: that attendance
