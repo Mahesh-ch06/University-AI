@@ -168,7 +168,7 @@ def test_placement_excellence_card_generation():
     )
     assert len(cards) == 1
     assert cards[0] == placement_card()
-    assert any(s["label"] == "Average Package" and s["value"] == "₹8–8.5 LPA" for s in cards[0]["stats"])
+    assert any(s["label"] == "Average Package" and s["value"] == "₹8–10 LPA" for s in cards[0]["stats"])
     assert cards[0]["image_url"] == "/placements-three-years.png"
     assert len(cards[0]["superstars"]) == 3
     companies = [star["company"] for star in cards[0]["superstars"]]

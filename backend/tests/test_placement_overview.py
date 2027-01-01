@@ -80,7 +80,7 @@ async def test_average_uses_current_engineering_range_without_a_card(question):
     done = await ask(question,
                      answer="SRU’s website lists 6.5 LPA. The engineering presentation reports **6 LPA**.")
     assert not done["cards"]
-    assert "**₹8–8.5 LPA**" in done["answer"] and "engineering" in done["answer"]
+    assert "**₹8–10 LPA**" in done["answer"] and "engineering" in done["answer"]
     assert "6.5 LPA" not in done["answer"] and "6 LPA" not in done["answer"]
     assert placements.PACKAGES in {source["document_id"] for source in done["sources"]}
 
@@ -89,8 +89,8 @@ async def test_average_followup_after_placement_tile():
     sid = uuid.uuid4().hex
     overview = await ask("Tell me about placements at SRU", sid=sid, source="button")
     reply = await ask("And what is the average package?", sid=sid)
-    assert overview["cards"][0]["highlights"]["average"] == "₹8–8.5 LPA"
-    assert "**₹8–8.5 LPA**" in reply["answer"] and not reply["cards"]
+    assert overview["cards"][0]["highlights"]["average"] == "₹8–10 LPA"
+    assert "**₹8–10 LPA**" in reply["answer"] and not reply["cards"]
 
 
 def test_engineering_range_is_read_at_delivery_and_needs_both_bounds(monkeypatch):

@@ -110,7 +110,7 @@ _ROMAN_WORDS: dict[str, str] = {
           untada untadha untayi vuntundi vuntadi vuntaya untunda vastey vasthe vaste chep
           avvala avvaala vadda vaddu unda undha undaa ena enaa aina ayina vachi vacchi vachhi chudocha chudochha
           chudachu choodocha cheyali cheyyali cheyyandi cheyandi bagunda baagunda bagundha ammayilu abbayilu pillalu pillala veru
-          evaraina ekkadaina kudurutunda kudurthunda pampinchali undali undocha udayam udayanne udayaanne poddunna
+          evaraina ekkadaina kudurutunda kudurthunda saripotunda saripothunda saripotundi saripothundi saripoda saripodha saripotaya saripoyinda pampinchali undali undocha udayam udayanne udayaanne poddunna
           poddunne sayantram saayantram sayantham madhyahnam gantalaki gantalaku gantalu gantaki varaku eppati vastunda
           vasthunda ivvara avutunda avuthunda vellocha vellochaa velloccha ravacha raavacha undacha undachu tinocha
           cheyochu avasarama""",
@@ -119,7 +119,7 @@ _ROMAN_WORDS: dict[str, str] = {
           milta sakta sakte sakti raha rahi tha thi bhi lekin accha acha achha theek thik yaar bhai kab kaun kuch hum
           humko tum tumhara wala wali hota hoti chahta chahti lagegi lagega lagta lagti rehna rehne kaisi samjhao
           bolo boliye jaankari jankari dijiye kijiye haan mein mujhko unka uska iska kitne aur karein rahein lein
-          dekhein paas maza kayse kaisey kese kesa kesi kaysa ka ki ke ko se me kay bulau bulaun bulaye bulana
+          kisne kisko kiska kaafi kafi tumhe tumhein tumko banaya banayi dekhein paas maza kayse kaisey kese kesa kesi kaysa ka ki ke ko se me kay bulau bulaun bulaye bulana
           hamko humein hamein apko aapko apne aapne""",
     "mr": """aahe ahe aahet ahet aahat ahat kay kasa kashi kase kiti mala tumhi tumhala sanga sangal sangu kontya kuthe
           kevha pan ani mhanje ghenyasathi sathi madhe madhye milel milala milali milale karayche karaycha karaychi hoil nako pahije havay

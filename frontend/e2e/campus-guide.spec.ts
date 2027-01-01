@@ -142,7 +142,7 @@ for (const [path, width] of [["/", 1280], ["/", 360], ["/?mode=widget", 320], ["
         "SR University offers coding practice and mock interviews before campus drives. These results cover the university as a whole.\n\n" + question);
       await page.evaluate(t => { document.documentElement.dataset.theme = t; }, theme);
       await expect(guide).toHaveCSS("color-scheme", theme);
-      await expect(guide.locator("dd")).toHaveText(["₹51 LPA", "₹8–8.5 LPA", "1,300+", "3,500+", "150+"]);
+      await expect(guide.locator("dd")).toHaveText(["₹51 LPA", "₹8–10 LPA", "1,300+", "3,500+", "150+"]);
       await expect(guide.locator("time")).toHaveText(["2026", "2025", "2024"]);
       await expect(guide.locator(".guide-years strong")).toHaveText(["₹49.30 LPA", "₹46.38 LPA", "₹51 LPA"]);
       await expect(guide.getByText(/include internships/)).toBeVisible();

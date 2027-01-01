@@ -77,7 +77,7 @@ def test_parent_programme_priorities_and_scope():
     assert "NBA Tier-I" not in plan.recovery()[0]
     cse = overview.prepare("Why choose SRU for CSE?", {"active_program": "mba"}, [])
     assert "CSE" in cse.programme and "₹8" not in cse.evidence() and "Finance" not in cse.evidence()
-    assert overview.needs_recovery("SRU reports an average engineering package of ₹8–8.5 LPA.", cse)
+    assert overview.needs_recovery("SRU reports an average engineering package of ₹8–10 LPA.", cse)
     assert overview.prepare(TILE, {}, [{"role": "user", "text": "Can I build a startup?"}]).facts[0].metadata["aspect"] == "innovation"
 
 
@@ -95,7 +95,7 @@ def test_no_invention_when_records_expire(monkeypatch):
 
 @pytest.mark.parametrize("draft", [
     "The average package is ₹6–6.5 LPA across engineering disciplines.",
-    "SRU offers a CSE average of ₹8–8.5 LPA.", "The highest package is ₹51 LPA.",
+    "SRU offers a CSE average of ₹8–10 LPA.", "The highest package is ₹51 LPA.",
     "SRU has clubs. Apply now and share your mobile number.",
     "The tuition fee for these live projects is ₹3,40,000.",
     "SRU boasts a top-tier campus with 100% placements.", OLD, REFERRAL, "What is your priority?",
@@ -103,7 +103,7 @@ def test_no_invention_when_records_expire(monkeypatch):
 def test_bad_drafts_are_replaced_by_verified_evidence(draft):
     plan = overview.prepare(TILE, {}, [])
     assert overview.needs_recovery(draft, plan)
-    assert "₹8–8.5 LPA" in plan.recovery()[0] and "engineering" in plan.recovery()[0]
+    assert "₹8–10 LPA" in plan.recovery()[0] and "engineering" in plan.recovery()[0]
     assert fact_service.engineering_average() in placements.average_statement()
 
 
@@ -133,7 +133,7 @@ async def test_tile_and_free_text_use_fresh_grounded_generation(monkeypatch, sou
     done = await turn(ASK, client, source=source)
     assert len(client.prompts) == 1 and answer in done["answer"]
     prompt = client.prompts[0]
-    assert "WHY SRU / UNIVERSITY OVERVIEW" in prompt and "₹8–8.5 LPA" in prompt
+    assert "WHY SRU / UNIVERSITY OVERVIEW" in prompt and "₹8–10 LPA" in prompt
     assert "Placements & Career Launchpad" not in prompt
     assert 2 <= len(done["suggestions"]) <= 4 and "Hostel fees" not in done["suggestions"]
     assert "SRiX facilities" in done["suggestions"]
@@ -149,7 +149,7 @@ async def test_repeats_replace_the_old_reply_and_advance_through_different_evide
     assert len({d["answer"] for d in done}) == 3
     assert all(d["sources"] and "Hostel fees" not in d["suggestions"] for d in done)
     assert all("comparing" not in d["answer"] and "Admissions Office" not in d["answer"] for d in done)
-    assert "₹8–8.5 LPA" in done[0]["answer"]
+    assert "₹8–10 LPA" in done[0]["answer"]
     assert set(s["document_id"] for s in done[0]["sources"]).isdisjoint(s["document_id"] for s in done[1]["sources"])
     state = await memory.get_conversation_state(sid, "overview")
     assert len(state["facts_shown"]) >= 6
@@ -160,7 +160,7 @@ async def test_repeats_replace_the_old_reply_and_advance_through_different_evide
     ("Why SRU for engineering?", "engineering"), ("Why SRU for research?", "research"),
     ("Why should I choose SRU for CSE?", "CSE"), ("Why SRU for MBA?", "MBA"),
     ("Is SRU good for my son's future?", "interviews"),
-    ("Why SRU for placements?", "₹8–8.5 LPA"), ("Why SRU for startups?", "SRiX"),
+    ("Why SRU for placements?", "₹8–10 LPA"), ("Why SRU for startups?", "SRiX"),
 ])
 async def test_referral_and_stale_salary_never_reach_the_widget(question, expected):
     client = Recorder([_text("The average engineering package is ₹6–6.5 LPA.")])
@@ -193,7 +193,7 @@ async def test_incorrect_cited_number_reverts_to_traceable_facts():
 async def test_disabled_generation_uses_the_same_evidence(source):
     app_settings.set_for_tests(ai_answers=False)
     done = await turn(ASK, None, source=source)
-    assert "₹8–8.5 LPA" in done["answer"] and done["sources"] and "Hostel fees" not in done["suggestions"]
+    assert "₹8–10 LPA" in done["answer"] and done["sources"] and "Hostel fees" not in done["suggestions"]
 
 
 @pytest.mark.asyncio

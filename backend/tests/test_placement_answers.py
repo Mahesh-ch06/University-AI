@@ -193,8 +193,8 @@ def assert_cse_summary(result):
         "₹1.10 lakh/month", "60+ recruiters", "Microsoft", "ServiceNow", "PayPal", "1,506 internships", "CS & AI"))
     assert all(label in sru for label in (
         "1,300+ job offers", "Highest package", "₹51 LPA", "Microsoft", "2024", "Latest high",
-        "₹49.30 LPA", "ServiceNow", "2026", "include internships", "Engineering average", "₹8–8.5 LPA"))
-    assert all(label not in cse for label in ("₹51 LPA", "₹49.30 LPA", "₹8–8.5 LPA", "1,300+"))
+        "₹49.30 LPA", "ServiceNow", "2026", "include internships", "Engineering average", "₹8–10 LPA"))
+    assert all(label not in cse for label in ("₹51 LPA", "₹49.30 LPA", "₹8–10 LPA", "1,300+"))
     assert all(label not in text for label in ("914", "1,456", "ECE", "Mechanical"))
     assert not result["cards"]
     assert {source["document_id"] for source in result["sources"]} == {
@@ -260,7 +260,7 @@ async def test_selected_placement_branch_summary_and_specific_statistics(chat):
 async def test_other_streams_do_not_inherit_cse_examples(chat, branch, expected):
     result = await chat(branch + " placements", phone=False)
     assert all(word in result["answer"] for word in expected)
-    assert all(word not in result["answer"] for word in ("Kencha", "60+ recruiters", "1,506", "₹8–8.5 LPA"))
+    assert all(word not in result["answer"] for word in ("Kencha", "60+ recruiters", "1,506", "₹8–10 LPA"))
     assert result["sources"] and not result["cards"] and chat.model.calls == 0
 
 

@@ -391,7 +391,7 @@ _ELSEWHERE = re.compile(r"\b(?:(?:IIT|NIT|IIIT|BITS|VIT|SRM|KLU?|KLEF|GITAM|LPU|
 _ABSENT = re.compile(r"(?:n['’]t|\bnot|\bno)\b[^.\n]*\b(?:figures?|data|details?|information|update|ranks?|rankings?|positions?|bands?)\b|"
                      r"\b(?:figures?|data|details?|information|ranks?|rankings?|positions?|bands?)\b[^.\n]*(?:n['’]t|\bnot|\bun)(?:\b|available)",
                      re.I)
-_OWN = re.compile(r"\b(?:SR University|SRU)\b", re.I)
+_OWN = re.compile(r"\b(?:SR University|SRU|Sri Raj[ea]sh?wara University)\b", re.I)
 _VERSUS = re.compile(r"\b(?:than|vs\.?|versus|or|with|to|and)\s+([a-z][\w&.-]{2,})", re.I)
 _TESTS = re.compile(r"\b(?:\w*CET|EAMCET|JEE|CUET|GATE|NEET|CAT|MAT|SAT|SR ?SAT)\b")
 _JOIN = re.compile(r"(\s*(?:[,;]\s*)?\b(?:whereas|while|but|and|compared (?:to|with))\b\s+|;\s+)", re.I)

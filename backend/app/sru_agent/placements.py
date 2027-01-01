@@ -392,9 +392,13 @@ def finish(text: str, message: str, program: str | None, view: str | None = None
     return f"{body}\n\n{question}"
 
 
+# "Is the average 8.5 LPA?": the student's own figure stands for the package they ask about
+_QUOTED_PACKAGE = re.compile(r"(?:₹\s?)?\b\d{1,3}(?:\.\d{1,2})?(?:\s?(?:-|–|to|or)\s?₹?\d{1,3}(?:\.\d{1,2})?)?\s?(?:lpa|lakhs?)\b", re.I)
+
+
 def _asks_average(words: set[str]) -> bool:
     return bool(words & {"average", "avg", "typical"}) and words <= set(
-        "a about and at can current currently do engineering for give how i in is latest me much of overall "
+        "a about and at can current currently do engineering for give how i in is it latest me much of only overall still that true "
         "please reported s show sr sru tell the university what whats you your average avg typical placement "
         "placements package packages ctc pay salary".split())
 
@@ -405,6 +409,8 @@ def single_stat(message: str, active_topic: str | None, *, structured: bool) -> 
     public_count = words & {"offers", "companies"} and words & {"sru", "university", "campus"}
     if _asks_average(words) and (active_topic == "placements" or words & {
             "placement", "placements", "package", "packages", "ctc", "pay", "salary"}):
+        return average_statement() or None
+    if (said := set(re.findall(r"\w+", _QUOTED_PACKAGE.sub(" package ", message).casefold()))) != words and _asks_average(said - {"or"}):
         return average_statement() or None
     if not (is_placement(message, active_topic) or public_count):
         return None

@@ -117,7 +117,30 @@ def _weather(message: str) -> QuickAnswer:
         ["Programmes", "Calculate my fee", "Hostel life"])
 
 
+def _full_form(message: str) -> QuickAnswer | None:
+    """"What does SRU stand for?": the owner's answer of 1 Jan 2027, with the society and the official name."""
+    from . import fact_service
+    if not fact_service.get_fact("fact.about.full_form"):
+        return None
+    return QuickAnswer("**SRU** stands for **Sri Rajeshwara University**! 🎓\n\nThe **SR** comes from the **Sri Rajeshwara Educational "
+                       "Society**, which established the university and has served education since **1976**. Officially, the name is "
+                       "written **SR University**.", ["Why choose SRU?", "Rankings", "Leadership"])
+
+
+_SRU = r"(?:s\.?\s?r\.?\s?u\.?|s\.?\s?r\.?(?:\s+universit\w*)?)(?!\w)"
+# The name itself, and nothing that belongs to it: not "the full name of SRU's Vice-Chancellor" or "the meaning of SRU logo"
+_ITSELF = (r"(?=\s*(?:$|[?.!,;:)\"]|(?:and|or|in|please|pls|plz|sir|madam|bro|enti|emiti|ante|kya|hai|cheppu\w*|cheppandi|bata\w*|means?)\b))")
 _RULES = [
+    (re.compile(rf"\bfull\s*(?:form|name)\s+(?:of|for)\s+(?:the\s+)?{_SRU}{_ITSELF}|\b{_SRU}\s*(?:ka|ki|yokka|di|ni)?\s*full\s*(?:form|name){_ITSELF}|"
+                rf"\bexpand\s+{_SRU}{_ITSELF}|\bexpansion\s+(?:of|for)\s+{_SRU}{_ITSELF}|\b{_SRU}\s+(?:stands?|short)\s+for{_ITSELF}|"
+                rf"\b(?:do|does|did)\s+(?:the\s+)?(?:letters?\s+)?{_SRU}\s+(?:stands?\s+for|means?){_ITSELF}|"
+                rf"\bmeaning\s+of\s+(?:the\s+)?(?:name\s+|letters?\s+)?{_SRU}{_ITSELF}|\bwhat\s+is\s+(?:the\s+)?s\.?r\.?\s+in\s+{_SRU}{_ITSELF}|"
+                rf"\b{_SRU}\s+(?:ka\s+)?matlab{_ITSELF}|"
+                # the same question in Telugu and Hindi script
+                r"(?:^|[\s,.!?])(?:SRU|S\.R\.U\.?|SR\s+University|ఎస్\s?\.?ఆర్\s?\.?యూ?|एस\s?\.?आर\s?\.?यू)\s*(?:(?:అంటే|యొక్క|కి|का|की|म्हणजे|चे)\s*)?"
+                r"(?:పూర్తి\s+పేరు|ఫుల్\s?(?:ఫామ్|ఫార్మ్|ఫారం)|पूरा\s+नाम|पूर्ण\s+(?:नाम|नाव)|फुल\s?(?:फॉर्म|फार्म))"
+                r"(?:\s+(?:ఏమిటి|ఏంటి|చెప్పండి|क्या|है|हैं|काय|आहे|बताइए|बताओ))*\s*[?.!।]*\s*$", re.I),
+     _full_form),
     (re.compile(r"\b(?:will|do(?:es)?|is)\b.{0,30}\bfees?\b.{0,25}\b(?:increase|go\s+up|rise|hike|change)\b|"
                 r"\bfees?\s+(?:increase|hike|rise)\b|\byearly\s+increase\b|\bincrease\s+(?:in|of)\s+fees?\b", re.I),
      _fee_increase),
@@ -915,7 +938,61 @@ def _location(message: str) -> QuickAnswer | None:
         ["Plan a campus visit", "Transport", "Hostel life"])
 
 
+# "73%", "73 percent", "attendance is 73": the student's own figure in an attendance question
+_PERCENT = re.compile(r"(?<![\d.,₹])(\d{1,3}(?:\.\d+)?)\s*(?:%|per\s?cent\b|percentage\b)", re.I)
+_BARE_PERCENT = re.compile(r"\battendance\s+(?:is|of|at|only|just|around|about)?\s*(\d{2,3}(?:\.\d+)?)\b(?!\s*(?:days?|class\w*|hours?|periods?|st|nd|rd|th)\b)|"
+                           r"(?<![\d.,₹])(\d{2,3}(?:\.\d+)?)\s+attendance\b", re.I)
+# The figure is not the attendance they have: "CRT attendance", "73% in inter", "less than 75%", "miss 20%"
+_ANOTHER_FIGURE = re.compile(r"\b(?:crt|placements?|training|hostel|scholarships?|marks?|cgpa|sgpa|score[ds]?|inter|intermediate|10th|12th|jee|eapcet|"
+                             r"ph\.?\s?d|why|less|lower|below|under|takkuva|kam|short(?:age)?|lack\w*|miss\w*|skip\w*|bunk\w*|absen\w+|leaves?|"
+                             r"relax\w*|waive\w*|exempt\w*)\b|<", re.I)
+# They ask for the rule itself: "Is 75% attendance compulsory?"
+_ASKS_THE_RULE = re.compile(r"\b(?:compulsory|mandatory|required?|requirement|minimum|must|need(?:ed|s)?|expect\w*)\b", re.I)
+_IS_IT_ENOUGH = re.compile(r"\b(?:enough|suffic\w+|ok(?:ay)?|(?<!the )(?<!a )(?<!any )(?<!much )fine(?!\s+(?:for|if|amount|is|will|to|undi|entha|kitna))|allowed|accept\w*|permitted|safe|eligible|good|"
+                           r"(?:can|could|may) i (?:\w+ )?(?:write|sit|attend|give|take|appear)|"
+                           r"sari ?pot\w+|saripod\w*|chalu|parledu|ray[ao]ch\w*|kaa?fi|chalega|chalegi)\b", re.I)
+_TURNED_ROUND = re.compile(r"\b(?:not|never|detained?|debar\w*|problem)\b|n['’]t\b", re.I)
+_MINE = re.compile(r"\b(?:i|i['’]?m|i['’]ve|my|naa?|naaku|naku|mera|meri|mujhe)\b", re.I)
+
+
+def _attendance_of(message: str, least: float) -> float | None:
+    """The one attendance figure a student asks about; None without one, with two, or when the rule itself is asked."""
+    if _ANOTHER_FIGURE.search(message) or _ASKS_THE_RULE.search(message) and not _IS_IT_ENOUGH.search(message):
+        return None
+    found = {float(n) for n in _PERCENT.findall(message)} or {float(a or b) for a, b in _BARE_PERCENT.findall(message)}
+    found = found - {least} or found                       # "Is 73% enough if 75% is the minimum?"
+    return found.pop() if len(found) == 1 and max(found) <= 100 else None
+
+
+def _my_attendance(message: str) -> QuickAnswer | None:
+    """"Is 73% attendance enough?": yes or no first, judged by the limits in the attendance policy."""
+    policy = " ".join(_section("07_attendance_and_detention_policy.md", "1. Official Attendance Policy")
+                      + _section("07_attendance_and_detention_policy.md", "2. Shortage of Attendance"))
+    least = re.search(r"minimum of (\d+)% attendance", policy)
+    condoned = re.search(r"attendance between \*\*(\d+)% and \d+%\*\* to be condoned", policy)
+    mine = _attendance_of(message, float(least[1])) if least and condoned else None
+    if mine is None:
+        return None
+    asked = bool(_IS_IT_ENOUGH.search(message)) and not _TURNED_ROUND.search(message)
+    said, rule = f"**{mine:g}%**", f"at least **{least[1]}% attendance** in each course"
+    chips = ["Attendance rule", "Exam pattern", "Backlogs"]
+    if mine >= float(least[1]):
+        if not asked and not _MINE.search(message):        # "Is there a prize for 100% attendance?"
+            return None
+        exactly = ", but it is exactly the minimum" if mine == float(least[1]) else ""
+        return QuickAnswer(f"{'Yes, ' if asked else ''}{said} is enough{exactly}. You need {rule}.", chips)
+    text = f"{'No, ' if asked else ''}{said} is not enough. You need {rule}"
+    if mine >= float(condoned[1]):
+        return QuickAnswer(f"{text}.\n\nIf you fell short for a genuine reason, such as serious illness, the Condonation Board may "
+                           "still allow it, with proof and a fee. Without its approval, you can't write that course's "
+                           "end-semester exam and you'd have to register for the course again.", chips)
+    return QuickAnswer(f"{text}, and the Condonation Board can only consider **{condoned[1]}%** or more.\n\nBelow that, you can't "
+                       "write that course's end-semester exam and you'd have to register for the course again.", chips)
+
+
 def _attendance(message: str) -> QuickAnswer | None:
+    if mine := _my_attendance(message):
+        return mine
     text = " ".join(_section("02_academic_regulations_and_examinations.md", "4. Attendance Policy"))
     if not ("75%" in text and "10% to 25%" in text):
         return None

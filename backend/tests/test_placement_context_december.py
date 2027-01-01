@@ -202,4 +202,4 @@ async def test_overview_repeat_keeps_visible_card_and_details_stay_in_text(chat)
         assert answer["cards"][0]["view"] == "overview"
         assert answer["cards"][0]["highlights"]["includes_internships"]
     followup = await chat("What is the average engineering package at SRU?", phone=False)
-    assert "₹8–8.5 LPA" in followup["answer"] and not followup["cards"]
+    assert "₹8–10 LPA" in followup["answer"] and not followup["cards"]

@@ -205,7 +205,7 @@ def scholarships(text: str, fee: dict) -> tuple[str, list[str]]:
 
 
 # ---- the price of a named course ---------------------------------------------------------------------------------
-# A whole-rupee price of a course: not "₹51 LPA", "₹8-8.5 LPA", "₹39 crore" or a monthly amount.
+# A whole-rupee price of a course: not "₹51 LPA", "₹8-10 LPA", "₹39 crore" or a monthly amount.
 _RUPEES = re.compile(r"(?:₹|\brs\.?|\binr)\s?(\d{1,2}(?:,\d{2})*,\d{3}|\d{4,8})(?![\d,.]*\d)(?!\**\s*(?:\+\s*)?(?:lpa\b|lakhs?\b|lacs?\b|crores?\b|"
                      r"/\s*mo|(?:a|per|each|every)\s+month\b|monthly\b))", re.I)
 _TALKS_MONEY = re.compile(r"\b(?:fees?|fess|tuition|costs?|cheap(?:er|est)?|costl\w*|expensive|price\w*|charges?|pay|afford\w*|how\s+much|"

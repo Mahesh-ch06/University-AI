@@ -33,7 +33,7 @@ async def _save_number(chat, number=None):
     "The Microsoft stipend was ₹1.25 lakh per month.", "The stipend was ₹1,25,000 per month.",
     "Stipend: ₹125000/month.", "Internship stipends:\n- Microsoft: ₹1,25,000 per month\n- Amazon: ₹80,000 per month",
     "| Company | Stipend |\n|---|---|\n| Microsoft | ₹1,25,000 |", "The highest package is ₹51 LPA.",
-    "SRiX startups raised ₹53.2 crore.", "A coffee is ₹20.", "The average package is ₹8–8.5 LPA.",
+    "SRiX startups raised ₹53.2 crore.", "A coffee is ₹20.", "The average package is ₹8–10 LPA.",
     "SRU has 171 startups and 2,700 patents filed.",
 ])
 def test_public_figures_stay(text):

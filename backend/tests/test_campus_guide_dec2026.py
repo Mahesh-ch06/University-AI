@@ -195,8 +195,8 @@ async def test_overall_average_uses_current_facts_without_asking_the_model():
     events = [e async for e in agent.run_agent("What is the average package?", uuid.uuid4().hex, "averages",
                                                 client=model, source="typed", require_contact_details=True)]
     assert not model.prompts
-    assert "**₹8–8.5 LPA**" in events[-1]["answer"]
-    assert "₹8–8.5 LPA" in campus_guide.average_evidence("Average salary entha?", None)
+    assert "**₹8–10 LPA**" in events[-1]["answer"]
+    assert "₹8–10 LPA" in campus_guide.average_evidence("Average salary entha?", None)
     assert not any(c["type"] == "campus_guide" for c in events[-1]["cards"])
     assert campus_guide.average_evidence("And the average?", "placements")
     for msg in ("What is the average hostel fee?", "Average package at Microsoft?", "Average ECE salary?"):

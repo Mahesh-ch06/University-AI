@@ -70,7 +70,7 @@ The live model gate runs separately. The runner can wait 10 seconds and then 20 
 
 ## Engineering average and post-merge audit, 19 December 2026
 
-The SRU Buddy owner supplied a corrected **₹8–8.5 LPA** range for graduating engineering students. The approved supplement `23_engineering_average_dec2026.md` records the correction. Keyword search includes the supplement. Keyword and vector retrieval omit the superseded aggregate claims while preserving the original handbook and matching vector index. The November website snapshot and October admissions slides predate it. No new independent audit or branch breakdown was supplied.
+The SRU Buddy owner supplied a corrected **₹8–8.5 LPA** range for graduating engineering students (**₹8–10 LPA** since 1 January 2027, docs/135). The approved supplement `23_engineering_average_dec2026.md` records the correction. Keyword search includes the supplement. Keyword and vector retrieval omit the superseded aggregate claims while preserving the original handbook and matching vector index. The November website snapshot and October admissions slides predate it. No new independent audit or branch breakdown was supplied.
 
 The overview and direct answer read the active placement fact's lower and upper bounds. An overall question can be answered without generation. If a student has just selected a branch, a short average question stays with that branch. A missing branch figure cannot be inferred from the overall range. The golden checks require both bounds for direct and follow-up questions. The first Escape in the embedded poster viewer dismisses the image and the second can close the chat.
 
