@@ -293,13 +293,30 @@ _MAY_JOIN = re.compile(
     r"\b(?:le|mil|ho|kar)\s+sak\w*|\bmil(?:ega|egi)\b|చేర|వస్తుంద|దొరుకు|అర్హ|सकत|मिलेग|योग्य|पात्र", re.I)
 
 
-def marks_without_total(message: str, state: dict, view=None) -> dict | None:
+# "So am I good enough for CSE?" after "I have 450 marks in CBSE": about the marks they gave before
+_AM_I = re.compile(r"\b(?:am\s+i|do\s+i|can\s+i|will\s+i|could\s+i|nenu|naa?ku|main|mujhe|mai|kya\s+mujhe)\b|నేను|నాకు|मैं|मुझे", re.I)
+_GOOD_ENOUGH = re.compile(r"\b(?:eligib\w*|qualif\w*|good\s+enough|enough|sufficient|join|admission|seat)\b|అర్హ|చేర|योग्य|पात्र|सकत", re.I)
+_ONLY_AM_I = re.compile(r"\W*(?:(?:so|then|now|ok(?:ay)?|and|but)\W+)*(?:am\s+i|do\s+i|nenu|main)\s+(?:now\s+)?(?:eligible|qualif\w+|good\s+enough|enough)"
+                        r"(?:\s+(?:or\s+not|na|kada|aa|avutan\w*|hoon|hun|hu|for\s+(?:it|this|that|admission|(?:this|that)\s+(?:course|branch|programme))))*\W*", re.I)
+_NO_COURSE = re.compile(r"\b(?:how|when|clubs?|hostel|exams?|library|sports?|team|internships?|placements?)\b", re.I)
+
+
+def _marks_from_before(text: str, profile: dict | None) -> float | None:
+    """Their own marks from earlier in the chat, when this message asks whether they are enough and their percentage is unknown."""
+    known = profile or {}
+    if not known.get("raw_marks") or known.get("percent") is not None or known.get("max_marks"):
+        return None
+    asks = _ONLY_AM_I.fullmatch(text) or (_AM_I.search(text) and _GOOD_ENOUGH.search(text) and fees.find_program(text) and not _NO_COURSE.search(text))
+    return known["raw_marks"] if asks else None
+
+
+def marks_without_total(message: str, state: dict, view=None, profile: dict | None = None) -> dict | None:
     """"I have 450 marks in CBSE. Can I join B.Tech ECE?": the minimum, and what percentage that is. The total of an exam is never
     asked for (SRU, 2 Jan 2027) and never guessed: the model once read it as 45% and refused the student."""
     from . import wording
     text = understood(message)
     said = fee_intake.parse_details(text)
-    raw = said.get("raw_marks")
+    raw = said.get("raw_marks") or (_marks_from_before(text, profile) if not view or view.person == "self" else None)
     if not raw or said.get("max_marks") or said.get("percent") or fee_intake.certain_total(raw, text):
         return None
     if _MONEY.search(text) or _UNRELATED.search(text) or not _MAY_JOIN.search(text):

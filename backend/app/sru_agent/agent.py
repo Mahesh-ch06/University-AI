@@ -4487,7 +4487,8 @@ async def _run_turn(
                              telemetry={"detected_intent": "ELIGIBILITY_CHECKED", "response_mode": "deterministic"}):
             yield ev
         return
-    if source == "typed" and not (form or reply_context) and (unknown := admission_answers.marks_without_total(message, conv_state, view)):
+    if source == "typed" and not (form or reply_context) and (unknown := admission_answers.marks_without_total(
+            message, conv_state, view, profile)):
         await memory.update_conversation_state(session_id, conversation_id, percent_asked=unknown["asked"], **(
             {} if view and view.temporary else {"active_program": unknown["program"], "active_topic": "eligibility"}))
         async for ev in _say(unknown["text"], message, session_id, conversation_id, profile=profile, plain=True, resume=False,

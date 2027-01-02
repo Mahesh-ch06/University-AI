@@ -582,3 +582,30 @@ async def test_why_the_number_still_gets_its_reason(public_chat, message):
 ])
 def test_ordinary_sentences_are_no_attempt_to_skip(message):
     assert interaction.goes_around(message) == (False, interaction._plain(message))
+
+
+@pytest.mark.parametrize("message", ["So am I good enough for CSE?", "am i eligible for CSE?", "Can I join B.Tech CSE?", "nenu CSE ki eligible aa?", "so am I eligible?"])
+async def test_marks_given_earlier_bring_the_same_question(public_chat, message):
+    """The real model asked here: "What total maximum marks were your 450 marks calculated out of?"."""
+    chat = Chat()
+    public_chat.answers[:] = ["(model answer)"] * 3
+    await chat.say("I have 450 marks in CBSE. What is the CSE syllabus?")
+    asked = len(public_chat.asked)
+    shown = await chat.say(message)
+    assert "55%" in shown.text and "450 marks" in shown.text and len(public_chat.asked) == asked
+    assert "90% meets" in (await chat.say("90%")).text
+
+
+@pytest.mark.parametrize("message", [
+    "How can I join the AI club?", "Can I join a sports team?", "Am I eligible for the scholarship?", "Am I eligible for hostel?", "When can I join?",
+    "What is the CSE syllabus?", "Am I eligible for placements in CSE?", "Can I get a seat in the hostel?", "What is the admission process for CSE?",
+])
+def test_other_questions_leave_the_earlier_marks_alone(message):
+    from app.sru_agent import admission_answers
+    assert admission_answers.marks_without_total(message, {"active_program": "btech_cse"}, None, {"raw_marks": 450.0}) is None
+
+
+def test_earlier_marks_with_a_percentage_are_checked_as_before():
+    from app.sru_agent import admission_answers
+    for known in ({"raw_marks": 450.0, "percent": 90.0}, {"raw_marks": 450.0, "max_marks": 500.0}, {}):
+        assert admission_answers.marks_without_total("Am I eligible for CSE?", {}, None, known) is None
