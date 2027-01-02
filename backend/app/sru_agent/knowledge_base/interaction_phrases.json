@@ -97,12 +97,19 @@
    "hi-Latn": "Iska jawab abhi milega.",
    "hi": "इसका जवाब अभी मिलेगा।"
   },
+  "marks_need_percent": {
+   "en": "The minimum for **{programme}** is **{minimum}** in Intermediate / 12th.\n\nWhat percentage is **{raw} marks**?",
+   "te-Latn": "**{programme}** ki Intermediate / 12th lo kanisam **{minimum}** undali.\n\n**{raw} marks** ante entha percentage?",
+   "te": "**{programme}** కు ఇంటర్ / 12వ తరగతిలో కనీసం **{minimum}** ఉండాలి.\n\n**{raw} మార్కులు** అంటే ఎంత శాతం?",
+   "hi-Latn": "**{programme}** ke liye Intermediate / 12th mein kam se kam **{minimum}** chahiye.\n\n**{raw} marks** kitne percent hote hain?",
+   "hi": "**{programme}** के लिए इंटर / 12वीं में कम से कम **{minimum}** चाहिए।\n\n**{raw} अंक** कितने प्रतिशत होते हैं?"
+  },
   "name_only": {
-   "en": "Just your first name, and then we can go on.",
-   "te-Latn": "Mee modati peru cheppandi, tarvata munduku veldam.",
-   "te": "మీ మొదటి పేరు చెప్పండి, తర్వాత ముందుకు వెళ్దాం.",
-   "hi-Latn": "Bas apna pehla naam bata dijiye, phir aage badhte hain.",
-   "hi": "बस अपना पहला नाम बता दीजिए, फिर आगे बढ़ते हैं।"
+   "en": "I need your name before we go on. Just your first name is fine.",
+   "te-Latn": "Munduku vellalante mee peru kaavali. Modati peru cheppina chaalu.",
+   "te": "ముందుకు వెళ్లాలంటే మీ పేరు కావాలి. మొదటి పేరు చెప్పినా చాలు.",
+   "hi-Latn": "Aage badhne ke liye aapka naam chahiye. Pehla naam hi kaafi hai.",
+   "hi": "आगे बढ़ने के लिए आपका नाम चाहिए। पहला नाम ही काफ़ी है।"
   },
   "name_why": {
    "en": "It’s so I can address you properly, and it is saved with this chat.",
@@ -156,25 +163,60 @@
    "hi": "कोई बात नहीं, खुशी हुई।"
   },
   "why_number": {
-   "en": "SRU shares course fees and scholarship amounts only after a mobile number is added, so the number opens **{topic}** in this chat. Saving it is not a request for a call. The box about being contacted is separate and optional, and a callback is something you ask for yourself.\n\nYou can add the number in the form, or choose **Not now** and keep asking about anything else.",
-   "te-Latn": "Course fees, scholarship amounts ni SRU mobile number ichaka matrame chupistundi. Anduke number isthe ee chat lo **{topic}** open avutundi. Number save cheste call request chesinattu kaadu. Contact cheyyadaniki unna box veru, adi mee ishtam. Meeru adigithe matrame callback arrange chestaru.\n\nForm lo number ivvandi, leda **Not now** enchukoni vere emaina adagandi.",
-   "te": "కోర్సు ఫీజులు, స్కాలర్‌షిప్ మొత్తాలను SRU మొబైల్ నంబర్ ఇచ్చాకే చూపిస్తుంది. అందుకే నంబర్ ఇస్తే ఈ చాట్‌లో **{topic}** తెరుచుకుంటుంది. నంబర్ సేవ్ చేయడం అంటే కాల్ కోరినట్టు కాదు. మిమ్మల్ని సంప్రదించడానికి ఉన్న బాక్స్ వేరు, అది మీ ఇష్టం. మీరు అడిగితేనే కాల్‌బ్యాక్ ఏర్పాటు చేస్తారు.\n\nఫారంలో నంబర్ ఇవ్వండి, లేదా **Not now** ఎంచుకుని వేరే ఏదైనా అడగండి.",
-   "hi-Latn": "SRU course fees aur scholarship ki rakam mobile number dene ke baad hi dikhata hai, isliye number se is chat mein **{topic}** khulta hai. Number save karna call ki request nahi hai. Contact wala box alag hai aur optional hai. Callback tabhi arrange hota hai jab aap maangein.\n\nForm mein number de sakte hain, ya **Not now** chunkar kuch aur poochh sakte hain.",
-   "hi": "SRU कोर्स की फीस और छात्रवृत्ति की राशि मोबाइल नंबर देने के बाद ही दिखाता है, इसलिए नंबर से इस चैट में **{topic}** खुलता है। नंबर सेव करना कॉल का अनुरोध नहीं है। संपर्क वाला बॉक्स अलग है और वैकल्पिक है। कॉलबैक तभी तय होता है जब आप माँगें।\n\nफ़ॉर्म में नंबर दे सकते हैं, या **Not now** चुनकर कुछ और पूछ सकते हैं।"
+   "en": "SRU shares course fees and scholarship amounts only after your name and mobile number are added, so they open **{topic}** in this chat. Saving them is not a request for a call. The box about being contacted is separate and optional, and a callback is something you ask for yourself.\n\nAdd them in the form below, first the name and then the number. This step can’t be skipped.",
+   "te-Latn": "Course fees, scholarship amounts ni SRU mee peru, mobile number ichaka matrame chupistundi. Anduke avi isthe ee chat lo **{topic}** open avutundi. Number save cheste call request chesinattu kaadu. Contact cheyyadaniki unna box veru, adi mee ishtam. Meeru adigithe matrame callback arrange chestaru.\n\nKindha form lo mundu peru, tarvata number ivvandi. Ee step skip cheyadam kudaradu.",
+   "te": "కోర్సు ఫీజులు, స్కాలర్‌షిప్ మొత్తాలను SRU మీ పేరు, మొబైల్ నంబర్ ఇచ్చాకే చూపిస్తుంది. అందుకే అవి ఇస్తే ఈ చాట్‌లో **{topic}** తెరుచుకుంటుంది. నంబర్ సేవ్ చేయడం అంటే కాల్ కోరినట్టు కాదు. మిమ్మల్ని సంప్రదించడానికి ఉన్న బాక్స్ వేరు, అది మీ ఇష్టం. మీరు అడిగితేనే కాల్‌బ్యాక్ ఏర్పాటు చేస్తారు.\n\nకింది ఫారంలో ముందు పేరు, తర్వాత నంబర్ ఇవ్వండి. ఈ స్టెప్ దాటవేయడం కుదరదు.",
+   "hi-Latn": "SRU course fees aur scholarship ki rakam naam aur mobile number dene ke baad hi dikhata hai, isliye inse is chat mein **{topic}** khulta hai. Number save karna call ki request nahi hai. Contact wala box alag hai aur optional hai. Callback tabhi arrange hota hai jab aap maangein.\n\nNeeche form mein pehle naam, phir number dein. Yeh step chhoda nahi ja sakta.",
+   "hi": "SRU कोर्स की फीस और छात्रवृत्ति की राशि नाम और मोबाइल नंबर देने के बाद ही दिखाता है, इसलिए इनसे इस चैट में **{topic}** खुलता है। नंबर सेव करना कॉल का अनुरोध नहीं है। संपर्क वाला बॉक्स अलग है और वैकल्पिक है। कॉलबैक तभी तय होता है जब आप माँगें।\n\nनीचे फ़ॉर्म में पहले नाम, फिर नंबर दें। यह चरण छोड़ा नहीं जा सकता।"
   },
   "why_number_general": {
-   "en": "A mobile number is needed only to see course fees and scholarship amounts, or when you ask SRU to call you. Everything else here works without it, and saving a number is not a request for a call.",
-   "te-Latn": "Course fees, scholarship amounts chudataniki, leda SRU nunchi call kaavali ante matrame mobile number kaavali. Migatavi anni number lekunda adagachu. Number save cheste call request chesinattu kaadu.",
-   "te": "కోర్సు ఫీజులు, స్కాలర్‌షిప్ మొత్తాలు చూడటానికి, లేదా SRU నుంచి కాల్ కావాలంటే మాత్రమే మొబైల్ నంబర్ కావాలి. మిగతావన్నీ నంబర్ లేకుండా అడగవచ్చు. నంబర్ సేవ్ చేయడం అంటే కాల్ కోరినట్టు కాదు.",
-   "hi-Latn": "Mobile number sirf course fees aur scholarship ki rakam dekhne ke liye, ya jab aap SRU se call maangein tab chahiye. Baaki sab kuch bina number ke poochh sakte hain. Number save karna call ki request nahi hai.",
-   "hi": "मोबाइल नंबर सिर्फ़ कोर्स की फीस और छात्रवृत्ति की राशि देखने के लिए, या जब आप SRU से कॉल माँगें, तब चाहिए। बाकी सब कुछ बिना नंबर के पूछ सकते हैं। नंबर सेव करना कॉल का अनुरोध नहीं है।"
+   "en": "Course fees and scholarship amounts need your name and mobile number, and so does a call you ask SRU for. Everything else here works without it, and saving a number is not a request for a call.",
+   "te-Latn": "Course fees, scholarship amounts chudataniki, leda SRU nunchi call kaavali ante matrame mee peru, mobile number kaavali. Migatavi anni number lekunda adagachu. Number save cheste call request chesinattu kaadu.",
+   "te": "కోర్సు ఫీజులు, స్కాలర్‌షిప్ మొత్తాలు చూడటానికి, లేదా SRU నుంచి కాల్ కావాలంటే మాత్రమే మీ పేరు, మొబైల్ నంబర్ కావాలి. మిగతావన్నీ నంబర్ లేకుండా అడగవచ్చు. నంబర్ సేవ్ చేయడం అంటే కాల్ కోరినట్టు కాదు.",
+   "hi-Latn": "Aapka naam aur mobile number sirf course fees aur scholarship ki rakam dekhne ke liye, ya jab aap SRU se call maangein tab chahiye. Baaki sab kuch bina number ke poochh sakte hain. Number save karna call ki request nahi hai.",
+   "hi": "आपका नाम और मोबाइल नंबर सिर्फ़ कोर्स की फीस और छात्रवृत्ति की राशि देखने के लिए, या जब आप SRU से कॉल माँगें, तब चाहिए। बाकी सब कुछ बिना नंबर के पूछ सकते हैं। नंबर सेव करना कॉल का अनुरोध नहीं है।"
+  },
+  "fee_details_ask": {
+   "en": "To see **{topic}**, please tell me your name first. Your mobile number comes next.",
+   "te-Latn": "**{topic}** chudataniki mundu mee peru cheppandi. Tarvata mobile number adugutanu.",
+   "te": "**{topic}** చూడటానికి ముందు మీ పేరు చెప్పండి. తర్వాత మొబైల్ నంబర్ అడుగుతాను.",
+   "hi-Latn": "**{topic}** dekhne ke liye pehle apna naam batayein. Uske baad mobile number dena hoga.",
+   "hi": "**{topic}** देखने के लिए पहले अपना नाम बताएं। उसके बाद मोबाइल नंबर देना होगा।"
+  },
+  "fee_name_ask": {
+   "en": "To see **{topic}**, enter your name. It is needed for fees and scholarships.",
+   "te-Latn": "**{topic}** chudataniki mee peru ivvandi. Fees, scholarships kosam idi kaavali.",
+   "te": "**{topic}** చూడటానికి మీ పేరు ఇవ్వండి. ఫీజులు, స్కాలర్‌షిప్‌ల కోసం ఇది కావాలి.",
+   "hi-Latn": "**{topic}** dekhne ke liye apna naam dein. Fees aur scholarship ke liye yeh zaroori hai.",
+   "hi": "**{topic}** देखने के लिए अपना नाम दें। फीस और छात्रवृत्ति के लिए यह ज़रूरी है।"
   },
   "phone_ask": {
-   "en": "To see **{topic}**, enter your 10-digit mobile number. You can also skip this and keep chatting.",
-   "te-Latn": "**{topic}** chudataniki mee 10-digit mobile number ivvandi. Skip chesi vere emaina adagachu kuda.",
-   "te": "**{topic}** చూడటానికి మీ 10 అంకెల మొబైల్ నంబర్ ఇవ్వండి. దీన్ని వదిలేసి వేరే ఏదైనా అడగవచ్చు కూడా.",
-   "hi-Latn": "**{topic}** dekhne ke liye apna 10-digit mobile number dein. Ise chhodkar aap kuch aur bhi poochh sakte hain.",
-   "hi": "**{topic}** देखने के लिए अपना 10 अंकों का मोबाइल नंबर दें। इसे छोड़कर आप कुछ और भी पूछ सकते हैं।"
+   "en": "To see **{topic}**, enter your 10-digit mobile number. It is needed for fees and scholarships.",
+   "te-Latn": "**{topic}** chudataniki mee 10-digit mobile number ivvandi. Fees, scholarships kosam idi kaavali.",
+   "te": "**{topic}** చూడటానికి మీ 10 అంకెల మొబైల్ నంబర్ ఇవ్వండి. ఫీజులు, స్కాలర్‌షిప్‌ల కోసం ఇది కావాలి.",
+   "hi-Latn": "**{topic}** dekhne ke liye apna 10-digit mobile number dein. Fees aur scholarship ke liye yeh zaroori hai.",
+   "hi": "**{topic}** देखने के लिए अपना 10 अंकों का मोबाइल नंबर दें। फीस और छात्रवृत्ति के लिए यह ज़रूरी है।"
+  },
+  "phone_after_name": {
+   "en": "Thank you, {name}. Now enter your 10-digit mobile number to see **{topic}**.",
+   "te-Latn": "Thank you, {name}. Ippudu **{topic}** chudataniki mee 10-digit mobile number ivvandi.",
+   "te": "ధన్యవాదాలు, {name}. ఇప్పుడు **{topic}** చూడటానికి మీ 10 అంకెల మొబైల్ నంబర్ ఇవ్వండి.",
+   "hi-Latn": "Dhanyavaad, {name}. Ab **{topic}** dekhne ke liye apna 10-digit mobile number dein.",
+   "hi": "धन्यवाद, {name}। अब **{topic}** देखने के लिए अपना 10 अंकों का मोबाइल नंबर दें।"
+  },
+  "no_skip_name": {
+   "en": "SRU shows **{topic}** only after your name and mobile number are added, so this step can’t be skipped. Please tell me your name first.",
+   "te-Latn": "Mee peru, mobile number ichaka matrame **{topic}** chupistanu. Ee step skip cheyadam kudaradu. Mundu mee peru cheppandi.",
+   "te": "మీ పేరు, మొబైల్ నంబర్ ఇచ్చాక మాత్రమే **{topic}** చూపిస్తాను. ఈ స్టెప్ దాటవేయడం కుదరదు. ముందు మీ పేరు చెప్పండి.",
+   "hi-Latn": "**{topic}** naam aur mobile number dene ke baad hi dikhta hai, isliye yeh step chhoda nahi ja sakta. Pehle apna naam batayein.",
+   "hi": "**{topic}** नाम और मोबाइल नंबर देने के बाद ही दिखता है, इसलिए यह चरण छोड़ा नहीं जा सकता। पहले अपना नाम बताएं।"
+  },
+  "no_skip_phone": {
+   "en": "SRU shows **{topic}** only after your mobile number is added, so this step can’t be skipped. Please enter your 10-digit mobile number.",
+   "te-Latn": "Mee mobile number ichaka matrame **{topic}** chupistanu. Ee step skip cheyadam kudaradu. Mee 10-digit mobile number ivvandi.",
+   "te": "మీ మొబైల్ నంబర్ ఇచ్చాక మాత్రమే **{topic}** చూపిస్తాను. ఈ స్టెప్ దాటవేయడం కుదరదు. మీ 10 అంకెల మొబైల్ నంబర్ ఇవ్వండి.",
+   "hi-Latn": "**{topic}** mobile number dene ke baad hi dikhta hai, isliye yeh step chhoda nahi ja sakta. Apna 10-digit mobile number dein.",
+   "hi": "**{topic}** मोबाइल नंबर देने के बाद ही दिखता है, इसलिए यह चरण छोड़ा नहीं जा सकता। अपना 10 अंकों का मोबाइल नंबर दें।"
   },
   "estimate_ready": {
    "en": "Your scholarship estimate is ready.",
@@ -305,11 +347,11 @@
    "hi": "सही करने के लिए धन्यवाद। मैं **{value}** लूँगा।"
   },
   "phone_skipped": {
-   "en": "No problem. I’ve left the fee details for now, and you can ask me about anything else without adding a number.",
-   "te-Latn": "Parledu. Fee details ni ippatiki pakkana pettanu. Number ivvakunda vere emaina adagachu.",
-   "te": "పర్లేదు. ఫీజు వివరాలను ప్రస్తుతానికి పక్కన పెట్టాను. నంబర్ ఇవ్వకుండానే వేరే ఏదైనా అడగవచ్చు.",
-   "hi-Latn": "Koi baat nahi. Fee details abhi ke liye rehne dete hain. Number diye bina bhi aap kuch aur poochh sakte hain.",
-   "hi": "कोई बात नहीं। फीस की जानकारी अभी के लिए रहने देते हैं। नंबर दिए बिना भी आप कुछ और पूछ सकते हैं।"
+   "en": "No problem. I’ve left the fee details for now, and you can ask me about anything else without adding your details.",
+   "te-Latn": "Parledu. Fee details ni ippatiki pakkana pettanu. Mee details ivvakunda vere emaina adagachu.",
+   "te": "పర్లేదు. ఫీజు వివరాలను ప్రస్తుతానికి పక్కన పెట్టాను. మీ వివరాలు ఇవ్వకుండానే వేరే ఏదైనా అడగవచ్చు.",
+   "hi-Latn": "Koi baat nahi. Fee details abhi ke liye rehne dete hain. Apni details diye bina bhi aap kuch aur poochh sakte hain.",
+   "hi": "कोई बात नहीं। फीस की जानकारी अभी के लिए रहने देते हैं। अपनी जानकारी दिए बिना भी आप कुछ और पूछ सकते हैं।"
   },
   "more_to_say": {
    "en": "There’s more to say about this. Ask me for the rest and I’ll go on.",

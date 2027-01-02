@@ -13,10 +13,10 @@ interface Props {
   prompt?: string | null;
   /** "name": Buddy's one question about the name. It never advances to a phone field and cannot be skipped. */
   mode?: "name" | "contact";
-  /** Why the server asked ("fee": a fee question waits for the number). */
+  /** Why the server asked ("fee": a fee question waits for the name and the number). */
   reason?: string | null;
-  /** Drop a held contact request. */
-  onSkip?: () => void;
+  /** What the server still needs for a fee answer: the form asks for these only. */
+  missing?: string[];
   /** A sentence in the name field that is no name ("my name is Asha", a call for help): the chat reads it instead. */
   onSentence?: (text: string) => void;
   /** A reply is on its way: what was typed stays, and nothing is submitted until it has arrived. */
@@ -28,7 +28,7 @@ interface Props {
 
 export interface TypedContact { phone: string; optIn: boolean }
 
-export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "contact", reason, prompt, onSkip, onSentence, busy = false, typed, onTyped }: Props) {
+export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "contact", reason, missing, prompt, onSentence, busy = false, typed, onTyped }: Props) {
   const { t } = useI18n();
   const saving = useRef(false);
   const existing = readStudentDetails();
@@ -36,8 +36,12 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
   const initialHasName = Boolean(initialName.length >= 2);
 
   const profilePhone = reason === "profile_phone";
-  const phoneOnly = profilePhone || reason === "fee" || reason === "scholarship";
-  const [step, setStep] = useState<1 | 2>(phoneOnly || (mode === "contact" && initialHasName) ? 2 : 1);
+  const forFees = reason === "fee" || reason === "scholarship";
+  // A fee answer needs the name and the number, asked one after the other (SRU, 2 Jan 2027). While the name is missing
+  // this form asks for the name alone; with it saved, the next reply asks for the number.
+  const askName = forFees && Boolean(missing?.includes("name"));
+  const phoneOnly = profilePhone || (forFees && !askName);
+  const [step, setStep] = useState<1 | 2>(phoneOnly || (mode === "contact" && initialHasName && !askName) ? 2 : 1);
   const [name, setName] = useState(initialName);
   const [phone, setPhone] = useState(() => typed?.phone || "");
   const [optIn, setOptIn] = useState(() => typed?.optIn || false);
@@ -70,7 +74,7 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
       return;
     }
     setError(null);
-    // The name is saved straight away (docs/85): it is kept even if the number is skipped with "Not now".
+    // The name is saved straight away (docs/85): it is kept even if the number is never given.
     if (saving.current) return;
     saving.current = true;
     setIsSubmitting(true);
@@ -88,7 +92,7 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
       saving.current = false;
       setIsSubmitting(false);
     }
-    if (mode === "name") {
+    if (mode === "name" || askName) {
       onComplete();
       return;
     }
@@ -155,7 +159,7 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
             </span>
             <div>
               <h2>{prompt || (mode === "name" ? t("followup.name") : t("contact.address"))}</h2>
-              {mode === "name" && <p>{t("contact.nameFirst")}</p>}
+              {(mode === "name" || askName) && <p>{t("contact.nameFirst")}</p>}
             </div>
           </div>
 
@@ -236,11 +240,6 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
               {isSubmitting ? t("contact.saving") : profilePhone ? t("contact.saveNumber") : reason === "scholarship"
                 ? t("contact.viewScholarship") : reason === "fee" ? t("contact.viewFees") : t("home_state_form.continue")}
             </button>
-            {onSkip && (
-              <button type="button" className="chat-lead-back-btn" onClick={onSkip} disabled={isSubmitting || busy}>
-                {t("followup.dismiss")}
-              </button>
-            )}
             {!phoneOnly && !initialHasName && (
               <button
                 type="button"

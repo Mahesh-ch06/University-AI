@@ -148,7 +148,7 @@ async def test_stream_uses_the_same_answer_and_sources_for_both_surfaces(monkeyp
     monkeypatch.setattr(router, "_conversation_resolver", None)
     monkeypatch.setattr(router, "_on_turn_complete", None)
     session = uuid.uuid4().hex
-    await memory.update_profile(session, name="Test Parent", phone="9876543210", welcome_actions_shown=True)
+    await memory.update_profile(session, name="Asha Verma", phone="9876543210", welcome_actions_shown=True)
     for source, message, expected in [
         ("typed", "What is the medium of teaching? How do I get an out-pass?", ("English", "Sruniv")),
         ("button", "Check PM-Vidyalaxmi eligibility", ("merit", "bank")),
@@ -175,7 +175,7 @@ def test_marks_before_course_get_the_next_missing_detail(monkeypatch):
     turns, _ = _chat(monkeypatch, [BARE] * 6, [
         "My son got 670 marks in inter", "Total course cost", "My son got 84% in Inter"])
     a, b, c = [t[-1]["answer"] for t in turns]
-    assert "670" in a and "maximum" in a and "board" in a and "67%" not in a
+    assert "What percentage is **670 marks**?" in a and "maximum" not in a and "67%" not in a   # the total is never asked (docs/137)
     assert "programme" in b and "branch" in b
     assert "84%" in c and "programme" in c and "₹" not in c
 
@@ -287,8 +287,8 @@ def test_extra_scope_never_receives_a_generic_opinion_or_office_holder(question)
 
 async def test_broad_criticism_gets_a_real_tradeoff_and_a_followup(chat):
     answer = await chat("Why is SRU bad?")
-    assert all(term in answer["answer"] for term in ("75%", "attendance", "NIRF", "91st", "median"))
-    assert len(answer["sources"]) == 2 and not answer["cards"]
+    assert all(term in answer["answer"] for term in ("NIRF", "91st", "median")) and "attendance" not in answer["answer"]
+    assert len(answer["sources"]) == 1 and not answer["cards"]
     again = await chat("What are the downsides of SRU?")
     assert "75%" not in again["answer"] and "students placed" in again["answer"]
     assert not chat.model.calls

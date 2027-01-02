@@ -3,7 +3,7 @@
 Verifies that for 985, 800, 700, 600 marks:
 - No 'Wow! Congratulations! 🎉' or cheesy fluff.
 - No 'Which group did you study in Intermediate? MPC/BiPC/Commerce'.
-- The total marks are asked, never assumed to be 1000.
+- The percentage is asked, never worked out from an assumed total of 1000 (docs/137: the total is not asked for).
 - Accurate scholarship slab (40%, 25%, 20%, 10%) once the total is known, then the programme is asked.
 """
 from app.sru_agent import fee_intake, prompt
@@ -13,11 +13,11 @@ _CASES = [("985", "40%"), ("800", "25%"), ("700", "20%"), ("600", "10%")]
 
 
 def _two_step(raw: str):
-    """Bare marks: the total is asked first (never assumed), then the slab is given."""
+    """Bare marks: the percentage is asked first (no total is assumed), then the slab is given. A typed total still works."""
     first = fee_intake.decide(f"{raw} marks", {}, {})
     assert first is not None and first["action"] == "ask"
     assert first["state"]["waiting_for"] == "marks_max"
-    assert f"out of how many total marks is **{raw}**" in first["text"].lower()
+    assert f"what percentage is **{raw} marks**" in first["text"].lower()
     second = fee_intake.decide(f"{raw} out of 1000", {}, first["state"])
     assert second is not None and second["action"] == "ask"
     return first, second

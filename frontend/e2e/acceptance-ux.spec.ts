@@ -19,7 +19,7 @@ async function open(page: Page, path: string, width: number, height: number, dar
     "/api/v1/agent/stream": (route: Route, body: any) => {
       const text = String(body.message);
       const answer = body.contact_action ? sseAnswer("No problem. You can ask about anything else.")
-        : /fee/i.test(text) ? sseAnswer("To see **the B.Tech CSE fee details**, enter your 10-digit mobile number. You can also skip this and keep chatting.", PHONE)
+        : /fee/i.test(text) ? sseAnswer("To see **the B.Tech CSE fee details**, enter your 10-digit mobile number. It is needed for fees and scholarships.", PHONE)
         : /back to my estimate/i.test(text) ? sseAnswer("Back to your **B.Tech CSE** estimate.\n\nWhat is your current Intermediate status?", STAGE)
         : /median/i.test(text) ? sseAnswer("SRU’s 2026–27 brochure doesn’t specify the **median salary** for **ECE**.", OFFER)
         : sseAnswer("The badminton court is beside **Block 3**.", /sport|badminton/i.test(text) ? NAME : { suggestions: ["Sports", "Clubs"] });
@@ -73,12 +73,13 @@ for (const [name, path] of [["widget", "/?mode=widget"], ["full page", "/"]]) {
       await expect(number).toBeVisible();
       await expect(nameStep).toHaveCount(0);
       await expect(page.getByRole("checkbox")).not.toBeChecked();
-      const save = page.getByRole("button", { name: /View fee details/i }), skip = page.getByRole("button", { name: "Not now" });
+      const save = page.getByRole("button", { name: /View fee details/i });
+      await expect(page.getByRole("button", { name: /Not now|Skip/i })).toHaveCount(0);      // nothing to skip it with
       await number.fill("12345");
       await save.click();
       const problem = page.getByRole("alert").filter({ hasText: /10|digit/ }).first();
       await expect(problem).toBeVisible();
-      for (const part of [number, problem, save, skip]) await reachable(part);
+      for (const part of [number, problem, save]) await reachable(part);
       await noSideways(page);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/number-${name.replace(" ", "-")}-${width}.png` });
 
@@ -88,7 +89,7 @@ for (const [name, path] of [["widget", "/?mode=widget"], ["full page", "/"]]) {
         await reachable(number);
         await page.setViewportSize({ width, height: tall });
       }
-      await skip.click();
+      await ask("Where can I play badminton?");                          // another question is still answered
       await expect(number).toHaveCount(0);
       await expect(box).toBeEnabled();
       await reachable(box);
@@ -125,11 +126,12 @@ test("UX-02: the fee step works with the keyboard alone and nothing traps the fo
     expect(at.ring, `no visible focus on ${at.label}`).toBe(true);
     seen.push(at.label.trim());
   }
-  expect(seen.join(" | ")).toMatch(/View fee details[\s\S]*Not now/i);
+  expect(seen.join(" | ")).toMatch(/View fee details/i);
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Shift+Tab");
   await number.focus();
-  while (!/Not now/.test((await name()).label)) await page.keyboard.press("Tab");
+  await page.keyboard.type("9876511111");
+  while (!/View fee details/i.test((await name()).label)) await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
   await expect(page.getByText("No problem. You can ask about anything else.")).toBeVisible();
 });
@@ -193,10 +195,8 @@ test("UX-02: at 200% zoom every step is still reachable", async ({ page }) => {
   // Zooming a 1280px window to 200% leaves the page 640 by 400 pixels.
   const { ask, box } = await open(page, "/", 640, 400);
   await ask("What is the CSE fee?");
-  for (const part of [page.getByLabel("Mobile Number"), page.getByRole("button", { name: /View fee details/i }),
-                      page.getByRole("button", { name: "Not now" })]) await reachable(part);
+  for (const part of [page.getByLabel("Mobile Number"), page.getByRole("button", { name: /View fee details/i })]) await reachable(part);
   await noSideways(page);
-  await page.getByRole("button", { name: "Not now" }).click();
   await reachable(box);
 });
 
@@ -207,5 +207,7 @@ test("a step card is not followed by its own question again", async ({ page }) =
   const card = page.getByText("Have you finished Intermediate?");
   await expect(card).toBeVisible();
   await expect(question).toHaveCount(1);
-  expect((await question.boundingBox())!.y).toBeLessThan((await card.boundingBox())!.y);
+  // Both places in the same moment: the chat is still gliding, and two measurements one after the other can swap them.
+  const above = await question.evaluate((q, c) => c!.getBoundingClientRect().top - q.getBoundingClientRect().bottom, await card.elementHandle());
+  expect(above).toBeGreaterThanOrEqual(0);
 });

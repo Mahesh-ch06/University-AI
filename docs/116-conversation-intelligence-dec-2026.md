@@ -2,6 +2,8 @@
 
 23 December 2026 · branch `feat/conversation-intelligence` · starts from `main` at `ce68f9f`
 
+> Since 2 January 2027 the fee form has no "Not now" or "Skip" any more, and asks for the name first and the number after it ([docs/137](137-name-and-number-before-fees-jan-2027.md)). Where this note describes skipping the form, docs/137 applies.
+
 Buddy should listen, remember, answer the question that was asked and know how to go on. This note records what was wrong, what changed, how each of the 124 acceptance cases was checked, what was measured and what is still open.
 
 Not merged and not deployed. All checks used made-up students, disposable databases and no outside services, except a small run against Gemini described under [Real AI](#real-ai).

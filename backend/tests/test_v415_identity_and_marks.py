@@ -125,9 +125,8 @@ async def test_raw_marks_take_the_board_total_and_the_stage_is_not_asked_again()
     assert "20% scholarship" in out[2]["answer"]
 
 
-def test_a_marks_question_always_has_the_form():
-    cards = agent._with_marks_form("Sure! What were your Intermediate (10+2) marks? A percentage like 78%.", [])
-    assert cards[0]["type"] == "counsellor_marks_input" and cards[0]["max_marks"] is None
+def test_a_marks_step_has_its_form_when_the_total_is_known():
+    assert agent._with_marks_form("Sure! What were your Intermediate (10+2) marks? A percentage like 78%.", []) == []
     cards = agent._with_marks_form("Step 3 of 4: what are your final marks (out of 1000)?", [])
     assert cards[0]["max_marks"] == 1000
     assert agent._with_marks_form("Step 1 of 4: which board did you study under?", []) == []

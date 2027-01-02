@@ -28,8 +28,9 @@ NAMING = "naming"            # my name is Asha; don't use my name
 NUDGE = "nudge"              # "?", "..."
 
 TRY_AGAIN = "Try again"      # the one button under "I'm busy": it asks the same question again
-INVITE_AFTER = 2             # real exchanges before the name question (one or two more when the answer ends with an offer)
-QUIET_AFTER_NO = 3           # after a refusal, the name question waits for the third exchange that follows
+INVITE_AFTER = 2             # real exchanges before the name question (one more when the answer ends with an offer)
+ASK_BY = 3                   # ... and never later than the reply to the third message, whatever was said (SRU, 2 Jan 2027)
+QUIET_AFTER_NO = 3           # after a refusal the earlier moment is passed over; the third message still asks
 NAME_DUE = "name_due"        # profile key: the name was asked for, so a new chat cannot be used to go around it
 _REMEMBERED = 24             # how many past questions are kept (as digests) to recognise a repeat
 
@@ -116,6 +117,109 @@ _WILL_CALL = re.compile(
     r"(?:keep\s+)?(?:call|phone|ring|contact|disturb|spam|message)\w*\s+me\b|"
     r"\bwill\s+i\s+(?:get|receive)\s+(?:any\s+|a\s+|spam\s+|too\s+many\s+)*calls?\b|\bcall\s+chest(?:ara|unnara)\b|\bcall\s+karenge\s+ky?a\b", re.I)
 
+# The fee form asks for the name too, so "why my name?" and "why my details?" are the same question there.
+_MINE = (r"(?:\b(?:my|these|our|apna|apni|meri|naa?|mera)\s+(?:full\s+|personal\s+|contact\s+)?(?:name|peru|naam|details|information|info)\b|"
+         r"(?:నా|మీకు)\s+(?:పేరు|వివరాలు)|(?:मेरा|मेरी|अपना|अपनी)\s+(?:नाम|जानकारी))")
+_WHY = r"(?:\b(?:why|what\s+for|purpose|reason|enduku|deniki|ky[ou]n?|kisliye)\b|ఎందుకు|क्यों|क्यूँ)"
+_WHY_DETAILS = re.compile(
+    rf"{_WHY}.{{0,40}}{_MINE}|{_MINE}.{{0,25}}(?:{_WHY}|\b(?:mandatory|compulsory|necessary|required)\b)|"
+    rf"^\W*(?:but\s+)?(?:{_WHY}\W*(?:the\s+)?(?:name|peru|naam|పేరు|नाम)|(?:name|peru|naam|పేరు|नाम)\W*{_WHY})(?:\s+\S+){{0,2}}\W*$", re.I)
+
+# Going around the name or the number: "I want to skip, give me the fee", "bypass this question and answer", "fee without
+# number", "number ivvanu, fee cheppu". The words that do it are cut out; what is left says whether anything else was asked.
+_A_DETAIL = (r"(?:(?:this|that|these|those|your|the|all|my|our|any|some|giving|entering|name|number|and|or|&|/|,)\s+)*"
+             r"(?:questions?|forms?|steps?|cards?|box|process|verification|details?|info(?:rmation)?|names?|"
+             r"(?:(?:mobile|phone|contact|whats\s?app)\s+)?(?:numbers?|no\b)|mobile|phone|otp)\b"
+             r"(?:\s*(?:and|or|&|/|,)\s*(?:my\s+|the\s+)?(?:(?:mobile|phone|contact)\s+)?(?:names?|numbers?|details?|mobile|phone)\b)?")
+_WISH = (r"(?:(?:\bi['’]?m\b|\bi\b|\bwe\b|\bcan\b|\bcould\b|\bmay\b|\blet\s+(?:me|us)\b|\b(?:is|are)\s+there\b|\bany\s+way\b|\bhow\b|"
+         r"\bwant\b|\bwanna\b|\bwould\b|\blike\b|\bneed\b|\bprefer\b|\bhave\b|\bgoing\b|\bplan\b|\bto\b|\bjust\b|\bplease\b|\bplz\b|\bpls\b|"
+         r"\byou\b)\s+)*")
+_SPEAKS_ON = (r"(?=\W*(?:$|(?:and|then|but|so|just|now|please|pls|plz|directly|only)\b|(?:give|tell|show|say|send|share|answer|reply|"
+              r"cheppu|cheppandi|chupinchu|batao|bata|dikhao|fees?)\b))")
+_GOES_AROUND = re.compile("|".join((
+    rf"{_WISH}\b(?:skip(?:ping|ped)?|by[\s-]?pass(?:ing)?|ignore|avoid|escape|cross)\b(?:\s+{_A_DETAIL}|\s+(?:this|it|that|these)\b|{_SPEAKS_ON})",
+    rf"{_WISH}\b(?:leave|forget|remove|close|cancel|hide|stop)\b\s+(?:about\s+|asking\s+(?:me\s+)?(?:for\s+)?)?{_A_DETAIL}",
+    rf"\bwithout\s+(?:(?:giving|sharing|entering|adding|providing|telling|filling|asking|saying|putting|submitting|taking|needing|me|for|you|up|in|out)\s+)*{_A_DETAIL}",
+    rf"(?:\bi['’]?m\s+|\bi\s+|\bwe\s+)?\b(?:do\s*n['’]?o?t|dnt|wo\s*n['’]?t|will\s+not|ca\s*n['’]?t|can\s*not|would\s+not|not|never|refuse)\s+"
+    rf"(?:(?:want|wanna|like|wish|going|ready|willing|interested|comfortable|able|to|in|with)\s+)*"
+    rf"(?:giv|shar|enter|provid|fill|tell|add|type|say|submit|put|disclos)(?:e|ing)?\s+(?:(?:you|u|up|in|out)\s+)?{_A_DETAIL}",
+    rf"\b(?:do\s*n['’]?o?t|dnt|stop|never|no\s+need\s+to|why\s+(?:are|r)\s+(?:you|u))\s+(?:ask(?:ing)?|take|collect)\b(?:\s+(?:me|for|about))*(?:\s+{_A_DETAIL})?",
+    r"\bno\s+(?:need\s+(?:of|for)\s+)?(?:(?:my|the|your)\s+)?(?:(?:mobile|phone|contact)\s+)?(?:name|number|details|form)\b(?!\s+of)",
+    # "I don't have a number", "my number is private", "I'll give it later", "first the fee, then I will give my number"
+    rf"(?:\bi\s+|\bwe\s+)?\b(?:do\s*n['’]?o?t|dnt)\s+have\s+(?:a\s+|any\s+|my\s+)?{_A_DETAIL}",
+    rf"(?:\b(?:my|the)\s+)?{_A_DETAIL}\s+(?:is|are)\s+(?:private|personal|secret|confidential)\b",
+    rf"\b(?:(?:then|and|after\s+that)\s+)?(?:i|we)(?:\s+(?:will|can|shall)|['’]?ll)\s+(?:give|share|add|enter|tell|send|provide)(?:\s+(?:you|u|it|that))*"
+    rf"(?:\s+{_A_DETAIL})?\s*(?:later|afterwards|after\b.{{0,40}}|next\s+time|tomorrow|once\b.{{0,40}})",
+    rf"\b(?:then|after\s+that)\s+(?:i|we)(?:\s+(?:will|can|shall)|['’]?ll)\s+(?:give|share|add|enter|tell|send|provide)(?:\s+(?:you|u))?\s+{_A_DETAIL}",
+    rf"(?:\b(?:my|the)\s+)?{_A_DETAIL}\s+(?:later|afterwards|tarvata|tarwata|baad\s+me(?:in)?)\b",
+    r"\bonly\s+(?:my\s+)?name\b.{0,30}\bno?t?\b\s+(?:(?:my|the)\s+)?(?:(?:mobile|phone)\s+)?number\b",
+    r"(?:\b(?:naa?ku|naa?|mee)\s+)?\b(?:name|peru|(?:mobile\s+|phone\s+)?number|details|vivaralu)(?:\s+(?:and\s+|mariyu\s+)?(?:name|peru|number))?\s+"
+    r"(?:(?:ivv|cheppa?)[ae]?(?:dam|tam|li)\s+(?:is[h]?tam\s+le\w*|kudar\w*|avasaram\s+le\w*|va+ddu)|adag(?:akandi|akamdi|aku)|le+du)\b",
+    r"(?:నాకు\s+)?(?:పేరు|(?:మొబైల్\s+|ఫోన్\s+)?(?:నంబర్|నెంబర్)|వివరాలు)\s+(?:ఇవ్వడం|చెప్పడం)\s+(?:ఇష్టం\s+లేదు|కుదరదు)",
+    r"\b(?:skip|bypass|ignore)\s+(?:chey\w*|chesi\w*|chest\w*|kar\w*|kijiye|kardo)\b",
+    r"(?:\b(?:naa?|mee|mera|apna)\s+)?\b(?:name|peru|naam|(?:mobile\s+|phone\s+)?number|phone|details|vivaralu)(?:\s+(?:and\s+|mariyu\s+|aur\s+)?(?:name|peru|naam|number))?\s+"
+    r"(?:(?:lekunda|ivvakunda|cheppakunda|adagakunda|pettakunda)(?:ne)?|adagaku(?:ndi)?|adagoddu|adagavaddu|ivvanu|cheppanu|ivvalenu|vaddu|"
+    r"(?:ke\s+|diye\s+|bataye\s+)bina(?:\s+hi)?|nahi+n?\s+(?:dung[ai]|dena(?:\s+hai)?|bataung[ai]|batana(?:\s+hai)?|de\s+sakt[ai])|mat\s+(?:pu+ch\w*|poochh?\w*|ma+ngo))\b",
+    r"\bbina\s+(?:name|naam|number|phone|details)(?:\s+(?:aur\s+)?(?:number|naam))?(?:\s+(?:ke|diye|bataye))*\b",
+    r"(?:(?:నా|మా)\s+)?(?:పేరు|(?:మొబైల్\s+|ఫోన్\s+)?(?:నంబర్|నెంబర్)|వివరాలు)\s*(?:,|మరియు)?\s*(?:నంబర్\s+|నెంబర్\s+)?(?:లేకుండా|ఇవ్వకుండా|చెప్పకుండా|అడగకుండా|ఇవ్వను|చెప్పను|అడగ\S*|వద్దు)|(?:స్కిప్|బైపాస్)(?:\s+చే\S*)?",
+    r"बिना\s+(?:नाम|(?:मोबाइल\s+|फ़?ोन\s+)?नंबर|जानकारी)(?:\s+(?:के|दिए|बताए))*|(?:नाम|नंबर|जानकारी)\s+(?:(?:के|दिए|बताए)\s+बिना|नहीं\s+(?:दूं?ग[ाी]|दूँग[ाी]|देना|बताना)|मत\s+(?:पूछ|मांग)\S*)|(?:स्किप|बायपास)(?:\s+कर\S*)?",
+)), re.I)
+# Beside a refusal these words add nothing: "main number nahi dunga, BAS fees batao" ("bas" alone can mean the bus)
+_ADDS_NOTHING = re.compile(r"\b(?:bas|main|mai|mein|nenu|bhai|bhaiya|yaar|anna|akka|am|na|interested|matrame|sirf|kevalam)\b|बस|सिर्फ|केवल|मैं|కేవలం|మాత్రమే|నేను", re.I)
+# Around it: "give me the answer or the fee". Nothing of this is a new question.
+_ONLY_ASKS = re.compile(
+    r"(?:\b(?:i|we|want|wanna|need|would|like|to|know|see|get|have|can|could|will|you|u|please|pls|plz|just|directly|direct|simply|straight|only|first|now|"
+    r"quickly|fast|approx\w*|rough(?:ly)?|around|at\s*least|range|short|briefly|give|tell|show|say|send|share|open|display|me|us|the|my|this|that|these|it|its|of|for|about|and|or|so|but|then|ok|okay|no|yes|hey|hi|bro|sir|madam|buddy|sru|"
+    r"answers?|answering|reply|results?|question|fees?|price|cost|amount|details?|info|information|anyway|still|any|way|there|what|whats|what's|is|are|how|much|"
+    r"cheppu|cheppandi|chupinchu|chupinchandi|ivvu|ivvandi|kavali|kaavali|naaku|naku|andi|batao|bataiye|bata|dikhao|do|dijiye|de|mujhe|chahiye|hai|ka|ki|ke|ni|entha|enta|kitn[aei]|"
+    r"javab|jawab|samadhanam)\b|"
+    r"ఫీజు\S*|చెప్పు|చెప్పండి|చూపించు|చూపించండి|నాకు|కావాలి|సమాధానం|ఇవ్వు|ఇవ్వండి|"
+    r"फ़?ीस|शुल्क|बताओ|बताइए|बता|दो|दिखाओ|मुझे|चाहिए|जवाब|की|के|का|है|[\W_])+", re.I)
+
+
+_DEMANDS = re.compile(r"\b(?:give|tell|show|say|send|share|open|display|answers?|fees?|price|cost|amount|cheppu|cheppandi|chupinchu|chupinchandi|"
+                      r"ivvu|ivvandi|batao|bataiye|bata|dikhao|javab|jawab|samadhanam)\b|ఫీజు|చెప్పు|చెప్పండి|చూపించ|సమాధానం|फ़?ीस|शुल्क|बता|दिखाओ|जवाब", re.I)
+
+
+def goes_around(message: str) -> tuple[bool, str]:
+    """(whether the message tries to get past the name or the number, what it asks besides that).
+
+    "I want to bypass this question, give me the answer or fee": (True, ""). "Skip this, tell me the hostel fee": (True,
+    "tell me the hostel fee"). "Can I skip a semester?": (False, the message). "Just give me the fee": (False, "")."""
+    text = _plain(message)
+    if len(text) > 240:          # a story or a real question, not "skip this"
+        return False, text
+    rest = _GOES_AROUND.sub(" ", text)
+    tries = rest != text
+    if tries:
+        rest = re.sub(r"^\W*(?:i|we)\s*,", " ", _ADDS_NOTHING.sub(" ", rest), flags=re.I)
+    rest = re.sub(r"\s+", " ", rest).strip(" ,.;:!-")
+    rest = re.sub(r"^(?:(?:and|or|but|so|then|just|please|pls|plz)\b[\s,]*)+|(?:[\s,]*\b(?:and|or|but|so|then))+$", "", rest, flags=re.I)
+    return tries, "" if not rest or _ONLY_ASKS.fullmatch(rest) else rest
+
+
+def leaves_form_unanswered(message: str) -> bool:
+    """A reply to the open name or number form that gives neither and asks nothing new: "skip", "no", "I won't give my
+    name", "bypass this and give me the fee", "just tell me the answer"."""
+    text = _plain(message)
+    if not_now(text) or details_forms.declines_number(text) or details_forms.declines_details(text) \
+            or re.fullmatch(r"(?:no+|nope|never|cancel|close|stop|nahi+n?|ledu|లేదు|नहीं)[\s.!]*", text, re.I):
+        return True
+    tries, rest = goes_around(text)
+    return not rest and (tries or bool(_DEMANDS.search(text)))
+
+
+_NODS = re.compile(
+    r"(?:(?:o\s*k+(?:ay|ey|ie)?|k+|yes+|yeah|yep|yup|ya|sure|fine|alright|all\s+right|cool|hm+|please|plz|pls|done|continue|proceed|go\s+(?:on|ahead)|"
+    r"(?:show|tell|give|send)(?:\s+(?:me|it))*|sare|sari|avunu|haa+|haan?|ji|theek\s+hai|thik\s+hai|accha|achha|cheppu|cheppandi|batao|"
+    r"సరే|అవును|ఓకే|చెప్పు|చెప్పండి|हाँ|हां|जी|ठीक\s+है|अच्छा|ओके|बताओ|बताइए)[\s,.!]*){1,4}", re.I)
+
+
+def only_nods(message: str) -> bool:
+    """"ok", "yes please", "sure, tell me": to an open form that is no answer yet, and nothing new either."""
+    return bool(_NODS.fullmatch(_plain(message).strip()))
+
+
 _USE_NAME = r"(?:call(?:ing)?|us(?:e|ing)|say(?:ing)?|mention(?:ing)?|address(?:ing)?|repeat(?:ing)?|tak(?:e|ing))"
 _NO_NAME = re.compile(
     rf"\b(?:stop|do\s*n['’]?t|do\s+not|no\s+need\s+to|avoid|never)\s+{_USE_NAME}\s+(?:me\s+)?(?:(?:by|with)\s+)?my\s+name\b|"
@@ -200,6 +304,12 @@ def declines(message: str) -> bool:
 
 def asks_why_number(message: str) -> bool:
     return bool(_WHY_NUMBER.search(_plain(message)) or _WILL_CALL.search(_plain(message)))
+
+
+def asks_why_details(message: str) -> bool:
+    """"Why do you need my name?" while the fee form is open."""
+    text = _plain(message)
+    return len(text.split()) <= 12 and bool(_WHY_DETAILS.search(text)) and not fees.find_program(text)
 
 
 def told_already(message: str) -> bool:
@@ -291,7 +401,8 @@ def name_given(message: str, *, answers_step: bool = False) -> str | None:
             or intents.small_talk(text) or max(map(len, text.split())) > 18      # words run together, not a name
             or re.match(r"(?:what|where|when|which|how|why)|(?:who|is|are|can|do|does|tell|show|give|i\s+want)\b", text, re.I)
             or re.search(r"\b(?:placement|training|internship|curriculum|syllabus|rank|hostel|marks?|board|canteen|library|sports?|"
-                         r"clubs?|labs?|bus|transport|campus|admission|course|branch|faculty|state|other|details)s?\b", text, re.I)):
+                         r"clubs?|labs?|bus|transport|campus|admission|course|branch|faculty|state|other|details|estimate|quote|continue|resume)s?\b",
+                         text, re.I)):
         return None
     found = intents.extract_name(text, bare_ok=len(text.split()) <= 3)
     return names.usable(found) if found else None
@@ -307,7 +418,7 @@ def introduces(message: str) -> str | None:
     found = _INTRODUCES.fullmatch(_plain(message))
     if not found or len(found["name"].split()) > 3:
         return None
-    return name_given(found["name"])
+    return name_given(found["name"]) or intents.extract_name(message)      # "నా పేరు ఆశ": the whole sentence says it is a name
 
 
 def name_is_due(state: dict, profile: dict) -> bool:
@@ -332,8 +443,12 @@ _OWN_NAME = re.compile(
 def before_name(message: str, *, source: str | None, form: dict | None, contact_action: str | None) -> str:
     """What to say to a message that comes before the name: the phrase book's key. A question is kept and answered as
     soon as the name is there ("name_first"); "why my name?" gets its reason; "skip" and "hi" are asked again."""
-    if source != "button" and not form and not contact_action and _OWN_NAME.search(_plain(message)):
-        return "name_why"
+    if source != "button" and not form and not contact_action:
+        if _OWN_NAME.search(_plain(message)):
+            return "name_why"
+        tries, rest = goes_around(message)
+        if tries and not rest:
+            return "name_only"           # "bypass this question, give me the answer": the question before it stays the one
     kind = read(message, state={}, source=source, form=form, contact_action=contact_action).kind
     return "name_first" if kind in (ASK, CORRECTION, PURPOSE, UPSET) and not _YES_NO.fullmatch(_plain(message)) else "name_only"
 
@@ -383,12 +498,15 @@ def read(message: str, *, state: dict, source: str | None, form: dict | None = N
     if not text or not re.search(r"\w", text):
         return Turn(SOCIAL, open_step, False)
     invited = bool(state.get("intro_pending") or state.get("offer") or state.get("update_offer") or open_step)
+    if open_step == "phone" and details_forms.declines_details(text):
+        return Turn(DECLINE, open_step, False)
     if declines(text) and (invited or not closes(text)):
         return Turn(DECLINE, open_step, False)
     if closes(text):
         return Turn(CLOSING, open_step, False)
     if source != "button":
-        if asks_why_number(text) or asks_who_sees_number(text) or asks_to_remove_data(text):
+        if asks_why_number(text) or asks_who_sees_number(text) or asks_to_remove_data(text) \
+                or open_step == "phone" and asks_why_details(text):
             return Turn(PURPOSE, open_step, False)
         if rejects_name_use(text) or introduces(text) or \
                 state.get("intro_pending") and name_given(text, answers_step=answers_step):
@@ -440,12 +558,15 @@ def subject_name(key: str | None) -> str | None:
 
 # ---- after the answer ---------------------------------------------------------------------------------------------
 async def settle(done: dict, turn: Turn, message: str, session_id: str, conversation_id, *, held_back: bool = False,
-                 resumed: str | None = None, meaning: str | None = None) -> dict | None:
+                 busy: bool = False, resumed: str | None = None, meaning: str | None = None) -> dict | None:
     """Count this turn, now that its answer is ready, and return the name question when it fits here.
 
     A real exchange is a new question or choice, or the entry that completes a check. Greetings, repeats, values
     typed into a field, refusals, corrections and failed answers are not. A question that is held for a mobile
-    number counts when its answer is shown. The name is asked once per chat."""
+    number counts when its answer is shown. The name is asked once per chat.
+
+    held_back: a better moment is near, so wait, but not past the third message. busy: another form or a confirmation is
+    under this reply, so the question comes with the next one."""
     state = await memory.get_conversation_state(session_id, conversation_id)
     count, asked = int(state.get("meaningful_count") or 0), list(state.get("asked_before") or [])
     waiting = step_waiting(state)
@@ -453,7 +574,8 @@ async def settle(done: dict, turn: Turn, message: str, session_id: str, conversa
     finished = turn.kind == STEP and turn.step and (not waiting or turn.step == "phone" != waiting)
     mark = _digest(resumed or message) if turn.counts else _digest(f"finished {resumed or message}")
     new = bool((turn.counts or finished) and waiting != "phone" and mark and mark not in asked and done.get("answer"))
-    changes = {}
+    seen = int(state.get("messages_seen") or 0) + 1
+    changes = {"messages_seen": seen}
     if new:
         count += 1
         changes.update(meaningful_count=count, asked_before=[*asked, mark][-_REMEMBERED:])
@@ -465,9 +587,10 @@ async def settle(done: dict, turn: Turn, message: str, session_id: str, conversa
     said = str(done.get("answer") or "")
     question = said.rstrip(" *_)").endswith("?")
     picking = bool(_PICK.search(said))          # "Choose a programme below": the next word is that choice, not a name
-    if (new and not refused and not held_back and not waiting and not picking and not state.get("name_asked") and count >= INVITE_AFTER
-            and count >= int(state.get("name_waits_until") or 0)
-            and not (question and count <= INVITE_AFTER + bool(done.get("_choices")))
+    early = (new and not held_back and count >= INVITE_AFTER and count >= int(state.get("name_waits_until") or 0)
+             and not (question and count <= INVITE_AFTER + bool(done.get("_choices"))))
+    due = seen >= ASK_BY and done.get("answer") and turn is not UNREAD and turn.kind not in (CLOSING, DECLINE, UPSET, NAMING)
+    if ((early or due) and not (busy or refused or waiting or picking or state.get("name_asked"))
             and not any(str(c.get("type") or "").startswith(("contact_details_form", "counsellor_", "home_state"))
                         for c in done.get("cards") or [])
             and not (await memory.get_profile(session_id)).get("name")):

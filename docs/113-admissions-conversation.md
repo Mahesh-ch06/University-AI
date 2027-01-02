@@ -5,11 +5,11 @@ The full page and the embedded widget use the same chat state and calculator. Th
 ## Contact timing
 
 - Count real exchanges: a question or choice that got an answer. Greetings, repeats, values given to a form step, refusals and form submissions do not count. The count is stored with the conversation (`interaction.py`).
-- Ask for the name once, after two real exchanges, under a complete answer. It never appears with an open step, a question, a picker, a mobile form or a call offer, and never in place of the next step.
+- Ask for the name once, after two real exchanges and never later than the third message (docs/137), under a complete answer. It never appears with an open step, a question, a picker, a mobile form or a call offer, and never in place of the next step.
 - **The name is compulsory once it is asked for (SRU, 23 Dec 2026).** The field takes the place of the message box. There is no “Not now”, and buttons, voice, reply and edit wait. New chat, the menu, the calculator page and closing the widget still work; a new chat keeps the question open. The server applies the same rule (`name_due` on the profile): any other message gets a short reply that fits it (`interaction.before_name`: a question is kept, “why my name?” gets the reason, “skip” is asked again) with the field again, and `held: true` on that card tells the page to send the question again once the name is saved. A sentence typed in the name field (“my name is Asha”) goes to the chat, which reads the name from it. Any real name is accepted, including unusual spellings; numbers, questions and words such as “skip” are not. A message from a student in distress is always answered.
 - **The question follows the conversation (SRU, 23 Dec 2026).** It names what the student is talking about (“I can tell you more about hostel life. What should I call you?”), and so does the line after the name (“Nice to meet you, Asha. What else would you like to know about hostel life?”). `interaction.subject` finds the topic; the wording for each language is in `interaction_phrases.json` (`invite_about`, `what_next_about`, `topics`). With no clear topic the plain question is used.
 - The stream carries `name_invitation` separately, and the saved turn keeps it so reopening the chat restores the field.
-- For a direct fee question, collect a mobile number before answering. For a scholarship calculation, gather the programme-specific academic inputs first. The existing fee calculator checks readiness. Store the pending inputs and use the same calculator when the student returns. A mobile prompt takes priority over a name prompt, and declining it brings no name question on that turn. A fee question without a course asks for the course once the number is saved. Food prices, stipends and packages are public and never open the form.
+- For a direct fee question, collect the name and the mobile number before answering (both since 2 January 2027, docs/137). For a scholarship calculation, gather the programme-specific academic inputs first. The existing fee calculator checks readiness. Store the pending inputs and use the same calculator when the student returns. A mobile prompt takes priority over a name prompt, and declining it brings no name question on that turn. A fee question without a course asks for the course once the number is saved. Food prices, stipends and packages are public and never open the form.
 - The public fee requirement applies even with a legacy `optional` or `value_first` setting. A saved number must pass the existing mobile format check. This check does not establish ownership by SMS. Saving a number grants no callback consent.
 
 ## Chat API
@@ -25,9 +25,9 @@ The following paths are relative to `/api/v1/agent`. Preserve the session and co
 | `name_saved` | Acknowledge the saved name and return to the open question. |
 | `name_skipped` | Sent by older pages only. The name is asked for again. |
 | `phone_saved` | Resolve the pending fee question or prepared estimate. |
-| `phone_skipped` | “No problem.” Keep the question; the student can return to it in any words. |
+| `phone_skipped` | Sent by older pages only. The form stays (docs/137). |
 
-Without a saved mobile number, `POST /calculate` returns HTTP 403 with `needs_mobile_number`, and `GET /programs` omits tuition. The chat stream filters numeric disclosures, nested cards and tool output. Translated control labels retain their canonical selection values.
+Without a saved name and mobile number, `POST /calculate` returns HTTP 403 with `needs_mobile_number`, and `GET /programs` omits tuition. The chat stream filters numeric disclosures, nested cards and tool output. Translated control labels retain their canonical selection values.
 
 ## Estimate and follow-up
 

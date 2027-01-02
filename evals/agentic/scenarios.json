@@ -213,8 +213,8 @@
     ]},
     {"id": "eligibility_from_marks_telugu", "persona": "student, Telugu in English letters (real chats, Dec 2026: told '50% for CSE', then offered exceptions)", "turns": [
       {"user": "naku cse lo join kavali kani na inter marks 450", "intent": "admissions", "topic": "general", "lang": "telugu_roman",
-       "model": "B.Tech CSE ki 10+2 / Intermediate lo minimum 55% kavali. Mee 450 marks enni total ki (e.g. 1000)?",
-       "media": [], "cards_ok": "*", "prompt_must": "ELIGIBILITY ALREADY CHECKED[\\s\\S]*\"minimum_percent\": 55"},
+       "model": "(not asked: the minimum and \"450 marks ante entha percentage?\" come from the rules, docs/137)",
+       "media": [], "cards_ok": "*", "answer_not": "45%|enni total|not asked"},
       {"user": "1000 ki nenu eligible kada?", "intent": "admissions", "topic": "general", "lang": "telugu_roman",
        "model": "1000 ki 450 ante 45%. B.Tech CSE ki minimum 55% kavali, kabatti ee marks tho ippudu eligibility ledu. Vere options kosam Admissions Office (833 100 3030) tho matladandi.",
        "media": [], "cards_ok": "*", "prompt_must": "ELIGIBILITY ALREADY CHECKED[\\s\\S]*below_minimum"}

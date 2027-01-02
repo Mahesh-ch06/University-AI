@@ -1,7 +1,7 @@
 """Public widget turns from the December placement review, with no live model or student data."""
 import pytest
 
-from app.sru_agent import placement_answers as answers, placement_brochure
+from app.sru_agent import memory, placement_answers as answers, placement_brochure
 from tests.test_applicant_context import chat  # noqa: F401
 
 
@@ -220,6 +220,7 @@ async def test_cse_summary_keeps_scope_on_the_first_answer_and_repeat(chat, ques
 
 @pytest.mark.parametrize("selection", ["CSE", "CSE branch"])
 async def test_branch_picker_yes_and_stream_switch(chat, selection):
+    await memory.update_profile(chat.sid, name="Asha")
     await chat("Placements", phone=False)
     await chat("Explore by branch", source="button", phone=False)
     result = await chat(selection, source="button" if selection.endswith("branch") else "typed", phone=False)

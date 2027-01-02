@@ -124,7 +124,7 @@ BENCHMARK_POLICIES: dict[str, FactualityBenchmarkItem] = {
         question="Can attendance below 75% be condoned if I was hospitalized?",
         handbook_source="data/handbook/07_attendance_and_detention_policy.md",
         ground_truth_claims=[
-            "Condonation board can grant 10% to 25% waiver for attendance between 65% and 74%",
+            "Condonation board can grant a waiver of up to 10%, for attendance between 65% and 74%",
             "Requires official medical certificates and hospital discharge summaries",
             "Strictly below 65% results in detention ('R' grade, barred from End Semester Exam)",
         ],

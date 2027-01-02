@@ -15,7 +15,7 @@ from app.sru_agent.lingo.detect import Detection, detect
 from app.sru_agent.lingo.resolve import Resolution
 
 # ---- attendance ------------------------------------------------------------------------------------------------------
-YES, NO, RULE = "Yes, ", "No, ", "You need at least **75% attendance** in each course. That 25% leeway"
+YES, NO, RULE = "Yes, ", "No, ", "You need at least **75% attendance** in each course.\n\nIf you fall short for a genuine reason"
 
 
 @pytest.mark.parametrize("question, start", [
@@ -39,12 +39,16 @@ def test_an_attendance_figure_gets_a_plain_answer(question, start):
     "What is the minimum attendance?", "Is 75% attendance compulsory?", "Why is 75% attendance needed?",
     "attendance entha undali?", "Is less than 75% attendance allowed?", "Can I miss 20% attendance?",
     "Is 25% attendance shortage ok?", "75% se kam attendance chalega?", "75% kante takkuva attendance unte parledu?",
-    "Is 73% in maths and 80% in physics enough attendance?", "I got 73% in inter, what is the attendance rule?",
-    "Is 80% CRT attendance enough?", "I missed 10 days, is my attendance ok?", "Is 65 days attendance ok?",
-    "Is 120% attendance ok?", "Is there a prize for 100% attendance?", "Is 73% attendance enough for placements?",
+    "Is 73% in maths and 80% in physics enough attendance?", "I got 73% in inter, what is the attendance rule?", "I missed 10 days, is my attendance ok?", "Is 65 days attendance ok?",
+    "Is 120% attendance ok?", "Is there a prize for 100% attendance?",
 ])
 def test_another_figure_or_the_rule_itself_gets_no_yes_or_no(question):
     assert quick_facts.answer(question).text.startswith(RULE)
+
+
+@pytest.mark.parametrize("question", ["Is 80% CRT attendance enough?", "Is 73% attendance enough for placements?"])
+def test_the_training_before_placements_is_not_judged_by_the_course_rule(question):
+    assert quick_facts.answer(question) is None
 
 
 @pytest.mark.parametrize("wording", ["Is {}% attendance enough?", "attendance {}% ok?",

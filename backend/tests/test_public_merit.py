@@ -12,8 +12,8 @@ async def test_inter_marks_then_board(chat, source, phone, monkeypatch):
         monkeypatch.setattr(config, "FEE_CONTACT_POLICY", "optional")
     first = await chat("My son scored 650 marks in inter. Can he get a scholarship?", phone=phone)
     if not phone:
-        assert first["cards"][0]["missing"] == ["phone"] and "15%" not in first["answer"]
-        await memory.update_profile(chat.sid, phone="9000012345")
+        assert first["cards"][0]["missing"] == ["name", "phone"] and "15%" not in first["answer"]
+        await memory.update_profile(chat.sid, name="Asha", phone="9000012345")
         first = await chat("View fee details", phone=False, source="button", contact_action="phone_saved")
     assert "board" in first["answer"] and "contact_details_form" not in str(first["cards"])
     done = await chat("Telangana Intermediate (TSBIE)", source=source, phone=phone)
@@ -65,12 +65,13 @@ async def test_programme_answer_continues_the_academic_check(chat):
     assert "contact_details_form" not in str(answer["cards"])
 
 
-async def test_non_state_board_gets_explicit_total(chat):
+@pytest.mark.parametrize("reply, shown", [("90%", "**90%** CBSE"), ("90", "**90%** CBSE"), ("500", "450/500 (90%)")])
+async def test_non_state_board_is_settled_by_the_percentage(chat, reply, shown):
     await chat("My daughter got 450 marks. Can she get a scholarship?", phone=True)
     question = await chat("CBSE", source="button", phone=True)
-    assert "maximum" in question["answer"]
-    answer = await chat("500", phone=True)
-    assert "450/500 (90%)" in answer["answer"]
+    assert "What percentage is **450 marks** in CBSE?" == question["answer"]        # the total is never asked for
+    answer = await chat(reply, phone=True)
+    assert shown in answer["answer"]
 
 
 def test_do_not_show_an_unknown_amount_beside_a_disclaimer():
@@ -153,7 +154,7 @@ async def test_merit_cannot_skip_the_contact_policy(chat, monkeypatch, mode):
     question = "My son scored 650/1000 in Telangana Intermediate. What scholarship can he get?"
     held = await chat(question, phone=False)
     assert held["cards"][0]["type"] == "contact_details_form"
-    assert "10-digit mobile number" in held["answer"] and "skip this" in held["answer"] and "15%" not in held["answer"]
+    assert "please tell me your name first" in held["answer"] and "skip" not in held["answer"] and "15%" not in held["answer"]
     assert "15%" not in (await chat("TSBIE", phone=False, source="button"))["answer"]
     done = await chat(question, phone=True)
     assert "650/1000" in done["answer"] and "15% tuition scholarship" in done["answer"]

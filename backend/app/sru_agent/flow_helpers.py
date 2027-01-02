@@ -143,13 +143,16 @@ async def _offer_fee_chart(session_id, conversation_id, cards) -> bool:
 
 
 def _with_marks_form(text: str, cards: list, session_id: str = "", profile: dict | None = None) -> list:
-    """Attach a marks-input card whenever the reply asks for marks or percentage."""
+    """The marks card under a step that asks for marks or a percentage, when their total is known. The total is never
+    asked for (docs/137): without it the student simply types the marks."""
     if any(isinstance(c, dict) and c.get("type") in _MARKS_CARD_TYPES for c in cards):
         return cards
     if not _ASKS_MARKS.search(text or "") or (
         re.search(r"\b(?:rank|percentile)\b[^?\n]*\?\s*$", text or "", re.I)
         and not re.search(r"\bmarks\b", text or "", re.I)
     ):
+        return cards
+    if re.search(r"\*\*\d+(?:\.\d+)?\s+(?:marks|మార్కులు|अंक)\*\*", text or ""):      # "What percentage is **450 marks**?": typed (docs/137)
         return cards
     if re.search(r"which\s+board|where\s+are\s+you\s+in\s+intermediate|which\s+group", text or "", re.I):
         return cards
@@ -162,6 +165,8 @@ def _with_marks_form(text: str, cards: list, session_id: str = "", profile: dict
         mx = fee_intake.get_max_marks(b_key, (profile or {}).get("academic_stage") or "completed")
     elif re.search(r"\bpercentage\b", text or "", re.I) and not re.search(r"\bmarks\b", text or "", re.I):
         mx = 100
+    if not mx:
+        return cards
     card = {
         "type": "counsellor_marks_input",
         "title": "Enter your marks",

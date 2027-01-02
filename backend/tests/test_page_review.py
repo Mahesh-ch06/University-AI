@@ -29,7 +29,7 @@ async def test_a_saved_number_without_a_course_asks_which_course(public_chat, qu
     chat = Chat()
     await chat.say("Please do not call me")
     assert (await chat.say(question)).phone_form
-    await chat.give(number="9000011111")
+    await chat.give(name="Asha", number="9000011111")
     shown = await chat.tap("View fee details", contact_action="phone_saved")
     assert shown.text.startswith("Which programme") and shown.types == ["counsellor_program_selection"]
     quote = await chat.say("B.Tech ECE")

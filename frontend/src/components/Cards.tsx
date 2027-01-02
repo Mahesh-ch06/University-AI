@@ -1605,38 +1605,24 @@ export function CounsellorStageCard({ card, onSelect }: { card: any; onSelect?: 
 /**
  * Marks entry (v4.15.0): a labelled form, never a guess from free text.
  *  * The board's total is known (e.g. Telangana Intermediate: 1000): one field, "Marks obtained / 1000".
- *  * Not known: the student picks "Percentage" or "Marks", and for marks enters both the marks obtained and the
- *    maximum marks. Each value is checked (a number, within range) with a clear message before it is sent.
+ *  * Not known: one field, the percentage. The maximum marks are never asked for (SRU, 2 Jan 2027).
+ * The value is checked (a number, within range) with a clear message before it is sent.
  * The value sent is the one shown, and it replaces any earlier marks on the server (agent._sync_marks).
  */
 export function CounsellorMarksCard({ card, onSelect }: { card: any; onSelect?: (text: string) => void }) {
   const { t } = useI18n();
-  const fixedMax: number | null = card.max_marks ? Number(card.max_marks) : null;
-  const isIb = card.board_key === "ib" || fixedMax === 45;
-  const hasFixedTotal = fixedMax !== null && fixedMax > 0;
-  const isFixedPercent = hasFixedTotal && !isIb && fixedMax <= 100;
-  const [mode, setMode] = useState<"marks" | "percent">(isFixedPercent ? "percent" : "marks");
+  const isIb = card.board_key === "ib" || Number(card.max_marks) === 45;
+  const maximum = Number(card.max_marks) || (isIb ? 45 : 100);
+  const isPercent = !isIb && maximum <= 100;
   const [got, setGot] = useState<string>(card.default_val ? String(card.default_val) : "");
-  const [total, setTotal] = useState<string>(hasFixedTotal && !isFixedPercent ? String(fixedMax) : "");
   const [submitted, setSubmitted] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const flexible = !hasFixedTotal;
   const uid = useState(() => Math.random().toString(36).slice(2, 8))[0];
 
   const num = (v: string) => {
     const n = parseFloat(String(v).replace(/,/g, "").trim());
     return Number.isFinite(n) ? n : NaN;
   };
-
-  const totalNum = num(total);
-  const activeCap =
-    mode === "percent" || isFixedPercent
-      ? 100
-      : hasFixedTotal
-        ? fixedMax!
-        : !isNaN(totalNum) && totalNum >= 100 && totalNum <= 2000
-          ? totalNum
-          : 2000;
 
   const handleGotChange = (val: string) => {
     if (val === "") {
@@ -1646,39 +1632,23 @@ export function CounsellorMarksCard({ card, onSelect }: { card: any; onSelect?: 
     }
     if (!/^\d*(?:\.\d{0,2})?$/.test(val) || val.replace(".", "").length > 6) {
       setError(
-        mode === "percent" || isFixedPercent
+        isPercent
           ? "Enter a valid percentage between 1 and 100."
-          : `Enter valid marks up to ${activeCap}.`
+          : `Enter valid marks up to ${maximum}.`
       );
       return;
     }
     const parsed = Number(val);
     if (!Number.isFinite(parsed) || parsed < 0) return;
-    if (parsed > activeCap) {
+    if (parsed > maximum) {
       setError(
-        mode === "percent" || isFixedPercent
+        isPercent
           ? "Percentage cannot exceed 100%."
-          : `Marks obtained cannot exceed ${activeCap}.`
+          : `Marks obtained cannot exceed ${maximum}.`
       );
       return;
     }
     setGot(val);
-    setError(null);
-  };
-
-  const handleTotalChange = (val: string) => {
-    if (val === "") {
-      setTotal("");
-      setError(null);
-      return;
-    }
-    if (!/^\d*$/.test(val) || val.length > 4) return;
-    const parsed = Number(val);
-    if (parsed > 2000) {
-      setError("Maximum marks cannot exceed 2000.");
-      return;
-    }
-    setTotal(val);
     setError(null);
   };
 
@@ -1687,13 +1657,12 @@ export function CounsellorMarksCard({ card, onSelect }: { card: any; onSelect?: 
     got.trim().length > 0 &&
     !isNaN(gNum) &&
     gNum > 0 &&
-    gNum <= activeCap &&
-    !(flexible && mode === "marks" && (isNaN(totalNum) || totalNum < 100 || totalNum > 2000 || gNum > totalNum));
+    gNum <= maximum;
 
   const submit = () => {
     if (submitted) return;
     const g = num(got);
-    if (mode === "percent" || isFixedPercent) {
+    if (isPercent) {
       if (isNaN(g) || g <= 0 || g > 100) {
         setError("Enter your percentage as a number between 1 and 100, for example 87.5.");
         return;
@@ -1704,21 +1673,16 @@ export function CounsellorMarksCard({ card, onSelect }: { card: any; onSelect?: 
       onSelect?.(text);
       return;
     }
-    const t = hasFixedTotal ? fixedMax! : num(total);
-    if (isNaN(t) || (!hasFixedTotal && (t < 100 || t > 2000)) || t <= 0) {
-      setError("Enter the maximum marks for your exam, for example 1000 or 600.");
-      return;
-    }
     if (isNaN(g) || g <= 0) {
       setError(isIb ? "Enter your IB points as a number up to 45." : "Enter the marks you obtained as a number, for example 870.");
       return;
     }
-    if (g > t) {
-      setError(`Marks obtained can't be more than the maximum (${t}).`);
+    if (g > maximum) {
+      setError(`Marks obtained can't be more than the maximum (${maximum}).`);
       return;
     }
     setError(null);
-    const text = `${g} out of ${t}`;
+    const text = `${g} out of ${maximum}`;
     setSubmitted(text);
     onSelect?.(text);
   };
@@ -1748,15 +1712,7 @@ export function CounsellorMarksCard({ card, onSelect }: { card: any; onSelect?: 
         <div className="cm-marks-done" role="status">✓ Sent: <strong>{submitted}</strong></div>
       ) : (
         <div className="counsellor-marks-body cm-marks-form">
-          {flexible && (
-            <div className="cm-marks-mode" role="radiogroup" aria-label="How do you want to enter your marks?">
-              <button type="button" role="radio" aria-checked={mode === "marks"} className={mode === "marks" ? "on" : ""}
-                      onClick={() => { setMode("marks"); setGot(""); setError(null); }}>{t("admissions.marks")}</button>
-              <button type="button" role="radio" aria-checked={mode === "percent"} className={mode === "percent" ? "on" : ""}
-                      onClick={() => { setMode("percent"); setGot(""); setError(null); }}>{t("admissions.percentage")}</button>
-            </div>
-          )}
-          {mode === "percent" || isFixedPercent ? (
+          {isPercent ? (
             <label className="cm-marks-field" htmlFor={`pct-${uid}`}>
               <span className="cm-marks-label">{t("admissions.yourPercentage")}</span>
               <span className="counsellor-input-wrapper">
@@ -1767,36 +1723,18 @@ export function CounsellorMarksCard({ card, onSelect }: { card: any; onSelect?: 
                 <span className="counsellor-marks-unit">%</span>
               </span>
             </label>
-          ) : hasFixedTotal ? (
+          ) : (
             <label className="cm-marks-field" htmlFor={`got-${uid}`}>
               <span className="cm-marks-label">{isIb ? "IB Diploma points" : t("admissions.obtained")}</span>
               <span className="counsellor-input-wrapper">
-                <input id={`got-${uid}`} type="number" inputMode="numeric" min={1} max={fixedMax!} step="any"
+                <input id={`got-${uid}`} type="number" inputMode="numeric" min={1} max={maximum} step="any"
                        className={`counsellor-marks-input-field cm-marks-fixed-input ${error ? "error" : ""}`}
-                       placeholder={isIb ? "e.g. 38" : `e.g. ${Math.round(fixedMax! * 0.87)}`}
+                       placeholder={isIb ? "e.g. 38" : `e.g. ${Math.round(maximum * 0.87)}`}
                        value={got} onChange={(e) => handleGotChange(e.target.value)} onKeyDown={onKey}
                        aria-invalid={!!error} />
-                <span className="counsellor-marks-unit">/ {fixedMax}</span>
+                <span className="counsellor-marks-unit">/ {maximum}</span>
               </span>
             </label>
-          ) : (
-            <div className="cm-marks-pair">
-              <label className="cm-marks-field" htmlFor={`got-${uid}`}>
-                <span className="cm-marks-label">{t("admissions.obtained")}</span>
-                <input id={`got-${uid}`} type="number" inputMode="numeric" min={1} max={activeCap}
-                       className={`counsellor-marks-input-field ${error ? "error" : ""}`}
-                       placeholder="e.g. 870"
-                       value={got} onChange={(e) => handleGotChange(e.target.value)} onKeyDown={onKey}
-                       aria-invalid={!!error} />
-              </label>
-              <span className="cm-marks-slash" aria-hidden="true">/</span>
-              <label className="cm-marks-field" htmlFor={`max-${uid}`}>
-                <span className="cm-marks-label">{t("admissions.maximum")}</span>
-                <input id={`max-${uid}`} type="number" inputMode="numeric" min={100} max={2000}
-                       className="counsellor-marks-input-field" placeholder="e.g. 1000" value={total}
-                       onChange={(e) => handleTotalChange(e.target.value)} onKeyDown={onKey} />
-              </label>
-            </div>
           )}
           {error && <div className="counsellor-inline-error" role="alert">{error}</div>}
           <button type="button" className="counsellor-submit-btn cm-marks-submit" onClick={submit} disabled={!isValidToSubmit}>

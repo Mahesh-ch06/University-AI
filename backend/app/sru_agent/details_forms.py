@@ -9,9 +9,11 @@ Cards:
 - ``contact_details_form`` collects a name or a 10-digit mobile number in separate turns.
   The browser acknowledges a successful profile save and resumes the pending question (docs/113).
 
-General chat and academic intake never require registration. Fee figures and scholarship
-results need a mobile on file. A student can dismiss this request and continue with other questions.
-- ``counsellor_board_selection`` / ``counsellor_marks_input``: the existing academic step cards.
+General chat and academic intake never require registration. Fee figures and scholarship results need the name AND a
+mobile number on file (SRU, 2 Jan 2027; docs/137). A student can close this form and continue with other questions.
+- ``counsellor_board_selection`` / ``counsellor_marks_input``: the existing academic step cards. Marks are asked only
+  as a step of a check the student started, with the board's total already filled in. No reply gets a marks card because
+  of its words: "you need a CGPA of 3.5" once brought one (docs/137).
 """
 from __future__ import annotations
 
@@ -29,12 +31,6 @@ _ASKS_CONTACT = re.compile(
 # A reply asking which board ("Share your board name and percentage").
 _ASKS_BOARD = re.compile(
     r"\bwhich\s+board\b|\b(?:share|send|tell\s+me|give\s+me|provide|enter|type)\b[^.?!\n]{0,40}\bboard\b", re.I)
-# A reply asking for marks, a percentage or an entrance rank ("EAPCET rank or intermediate percentage").
-_ASKS_SCORE = re.compile(
-    r"\b(?:what|which|share|send|tell\s+me|give\s+me|provide|enter|type|need)\b[^.?!\n]{0,70}"
-    r"\b(?:marks|percentage|score|aggregate|rank|percentile|cgpa|gpa)\b",
-    re.I,
-)
 _ACADEMIC_CARDS = {"counsellor_marks_input", "counsellor_board_selection", "academic_details_form",
                    "fee_scholarship_form", "counsellor_stage_selection"}
 
@@ -50,14 +46,22 @@ _FEE_WORDS = re.compile(
 _HOW_MUCH = re.compile(r"\b(?:how\s+much|enta|entha|kitn[aie]|evlo|evvalavu)\b", re.I)
 _NOT_MONEY = re.compile(
     r"\b(?:packages?|salary|salaries|ctc|lpa|stipend|placements?|marks?|percent\w*|rank|cut\s*off|seats?|"
+    r"attendance|credits?|cgpa|sgpa|backlogs?|"
     r"time|days?|hours?|years?|acres?|area|distance|far|km|students?|courses?|branch\w*|programs?|programmes?|"
     r"funds? raised|funding|disbursed|startups?|srix|mandi|people|members?|clubs?|faculty|teachers?|labs?|buses|floors?|blocks?)\b", re.I)
 
 
-def contact_required(profile: dict | None) -> bool:
-    """No price may leave the server until a valid mobile has been saved for this session."""
+def contact_missing(profile: dict | None) -> list[str]:
+    """What is still needed before a price may be shown, in the order the form asks for it."""
     from . import tools
-    return not tools.clean_phone((profile or {}).get("phone") or "")
+    profile = profile or {}
+    return [k for k, there in (("name", len(str(profile.get("name") or "").strip()) >= 2),
+                               ("phone", bool(tools.clean_phone(str(profile.get("phone") or ""))))) if not there]
+
+
+def contact_required(profile: dict | None) -> bool:
+    """No price may leave the server until a name and a valid mobile have been saved for this session."""
+    return bool(contact_missing(profile))
 
 
 def standard_query(message: str) -> bool:
@@ -94,6 +98,20 @@ def declines_number(message: str) -> bool:
         r"(?:\s+(?:want|like|wish|going)\s+to|\s+comfortable)?(?:\s+(?:to\s+)?(?:give|giving|provide|enter|share|sharing|add))?\s+"
         r"(?:you\s+)?(?:my\s+|a\s+|the\s+)?(?:(?:phone|mobile|contact)(?:\s+(?:number|no))?|number)"
         r"(?:\s+(?:now|here|please|yet))?[.!\s]*", message or "", re.I))
+
+
+_NO_DETAILS = re.compile(
+    r"\s*(?:sorry,?\s+)?(?:no,?\s+)?(?:(?:i\s+|i['’]d\s+)?(?:do\s*not|don['’]?t|won['’]?t|will not|can['’]?t|prefer not to|rather not)"
+    r"(?:\s+(?:want|like|wish|going)\s+to)?\s+(?:give|provide|enter|share|add|tell|say)\s+(?:you\s+)?(?:my\s+|the\s+|any\s+)?"
+    r"(?:(?:full\s+)?name|(?:personal\s+|contact\s+)?details)(?:\s+(?:and|or)\s+(?:(?:mobile|phone)\s+)?number)?|"
+    r"(?:naa?\s+)?(?:peru|details)\s+(?:cheppanu|ivvanu)|(?:mera\s+|apna\s+)?(?:naam|details)\s+nahi+n?\s+(?:dung[ai]|bataung[ai]|dena))"
+    r"(?:\s+(?:now|here|please|yet))?[.!\s]*", re.I)
+
+
+def declines_details(message: str) -> bool:
+    """"I don't want to give my name" under the fee form, which asks for the name as well as the number. Read only while
+    that form is open: nothing else there asks for them."""
+    return bool(_NO_DETAILS.fullmatch(message or ""))
 
 
 # A bare number is only a price immediately after a price label and optional billing
@@ -187,6 +205,24 @@ def needs_phone(message: str) -> bool:
     return bool(fee_statements.courses_compared(text))         # "Is CSE costlier than ECE?" says no word for a fee
 
 
+VIEW_RESULT = "View my scholarship"       # the finished check whose result waits for the form
+_A_RESULT = re.compile(r"\bscholar\s*ships?\b|\b(?:my|the)\s+(?:estimate|result)\b|स्कॉलरशिप|छात्रवृत्ति|స్కాలర్", re.I)
+_ANOTHER_MATTER = re.compile(
+    r"\d|\b(?:hostel|mess|rooms?|bus|transport\w*|available|types?|kinds?|list|all|any|others?|polic\w*|rules?|criteria|slabs?|renew\w*|"
+    r"keep|retain|lose|second|next|years?|cgpa|who|when|why|how|what\s+are|which|if|sports?|girls?|sibling|merit|brother|sister|"
+    r"friend|son|daughter|again|new|recalculate|calculate|check)\b", re.I)
+
+
+def asks_for_their_result(message: str, state: dict) -> bool:
+    """The scholarship check is finished and its result waits. "Show my scholarship" asks for that result, in other words
+    than the button: it is not a new question, which would leave everything they answered behind."""
+    from . import fees
+    estimate = state.get("pending_estimate") or {}
+    if not estimate or not _A_RESULT.search(message or "") or _ANOTHER_MATTER.search(message):
+        return False
+    return fees.find_program(message) in (None, (estimate.get("args") or {}).get("program"))
+
+
 def fee_topic(question: str, state: dict | None = None, *, article: bool = False) -> str:
     """What the mobile form opens: "the B.Tech CSE fee details", "the hostel fee"."""
     from . import fee_statements, fees, phd
@@ -215,21 +251,50 @@ def fee_topic(question: str, state: dict | None = None, *, article: bool = False
     return f"the {words}" if article else words
 
 
+# What makes a fee question one of its own: a year, a part of the fee, another level, paying. "Approx fee please" has none.
+_FEE_ASPECT = re.compile(
+    r"\d|\b(?:years?|yearly|annual\w*|sem\w*|months?|monthly|total|full|whole|complete|instal\w*|emi|pay\w*|paid|structure|schedule|break\w*|split|pdf|"
+    r"due|dates?|when|deadline|refund\w*|loans?|includ\w*|extra|other|others|hidden|reduc\w*|discounts?|less|low\w*|cheap\w*|high\w*|cost\w+|which|compar\w*|"
+    r"than|why|increase\w*|same|change\w*|college|university|tuition|course|courses|b\.?\s*tech|m\.?\s*tech|degree|ug|pg|nri|management|quota|"
+    r"application|registration|admission|exam\w*|caution|deposit|lab|library|uniform|books?|scholar\w*|concession\w*|hostel|mess|room\w*|bus|transport\w*|"
+    r"motham|mottham|samvatsar\w*|saal|pura|poora|kul)\b|సంవత్సర|సెమిస్టర్|మొత్తం|హాస్టల్|బస్సు|साल|सेमेस्टर|कुल|पूरी|हॉस्टल", re.I)
+
+
+def asks_for_the_same_fee(message: str) -> bool:
+    """Under the open form: "approx fee please", "how much is it", "fee kitni hai". The fee that waits, and nothing of its own."""
+    from . import fees
+    return bool(needs_phone(message) and not _FEE_ASPECT.search(message) and not fees.find_program(message)
+                and fee_topic(message) == "fee details")
+
+
 def fee_phone_text(profile: dict | None, bad_digits: int = 0) -> str:
     """What the reply says above the mobile form, in English."""
     if bad_digits:
         wrong = ("I can see more than one number there." if bad_digits > 14 else
                  "That doesn’t look like an Indian mobile number." if bad_digits == 10 else
                  f"That number has {bad_digits} digits.")
-        return f"{wrong} Please enter your 10-digit mobile number in the form below to continue with the fee details."
-    return phone_line("", english=True)[0]
+        ask = "Please tell me your name first, then your 10-digit mobile number," if "name" in contact_missing(profile) else \
+            "Please enter your 10-digit mobile number in the form below"
+        return f"{wrong} {ask} to continue with the fee details."
+    return phone_line("", profile=profile, english=True)[0]
 
 
-def phone_line(question: str, state: dict | None = None, *, english: bool = False) -> tuple[str, bool]:
-    """"To see the B.Tech CSE fee details, enter …", and whether it is already in the student's language."""
+def phone_line(question: str, state: dict | None = None, *, profile: dict | None, english: bool = False,
+               thank: str | None = None, refused: bool = False) -> tuple[str, bool]:
+    """"To see the B.Tech CSE fee details, …": one thing at a time, the name first and the number after it (SRU, 2 Jan
+    2027). thank: the name they have just given. refused: they tried to get past it, so it says that this step can't be
+    skipped. The second value says whether the sentence is already in the student's
+    language."""
     from . import wording
     in_english = english or wording.language()[0] == "en"
-    return wording.line("phone_ask", english=english, topic=fee_topic(question, state, article=in_english))
+    missing = contact_missing(profile)
+    key = {("name",): "fee_name_ask", ("phone",): "phone_ask"}.get(tuple(missing), "fee_details_ask")
+    topic = fee_topic(question, state, article=in_english)
+    if refused:
+        return wording.line("no_skip_name" if "name" in missing else "no_skip_phone", english=english, topic=topic)
+    if thank and key == "phone_ask":
+        return wording.line("phone_after_name", english=english, topic=topic, name=thank)
+    return wording.line(key, english=english, topic=topic)
 
 
 def safe_payload(value):
@@ -284,11 +349,14 @@ def offers_phone(message: str) -> bool:
 
 
 def contact_form_card(profile: dict | None = None, *, reason: str = "question") -> dict:
-    """Fee access only needs a mobile. Actions such as callbacks have separate requirements."""
+    """Fee access needs the name and the mobile: the form asks for what is missing. Actions such as callbacks have
+    separate requirements."""
     if reason == "introduction":
         return {"type": CONTACT_CARD, "missing": ["name"], "reason": reason}
-    if reason in ("fee", "scholarship", "profile_phone"):
+    if reason == "profile_phone":
         return {"type": CONTACT_CARD, "missing": ["phone"], "reason": reason}
+    if reason in ("fee", "scholarship"):
+        return {"type": CONTACT_CARD, "missing": contact_missing(profile) or ["phone"], "reason": reason}
     profile = profile or {}
     digits = re.sub(r"\D", "", str(profile.get("phone") or ""))
     missing = [k for k, ok in (("name", len(str(profile.get("name") or "").strip()) >= 2),
@@ -377,7 +445,7 @@ def forms_for_reply(
     *,
     user_message: str | None = None,
 ) -> list:
-    """The form cards a reply needs because it asks for details: contact, board, marks/rank.
+    """The form cards a reply needs because it asks for details: contact or board.
 
     Only what is still unknown is asked; nothing is added when a matching card is already there.
     When user_message is supplied, a contact form is only attached if the student actually asked
@@ -403,21 +471,8 @@ def forms_for_reply(
     if types & _ACADEMIC_CARDS:
         return out
     from app.services.card_service import build_counsellor_board_card
-
-    from . import fee_intake
-    has_score = profile.get("percent") is not None or profile.get("raw_marks") is not None
     if _ASKS_BOARD.search(text or "") and not profile.get("board_key") and not profile.get("board"):
         card = build_counsellor_board_card()
         card.update(title="Which board did you study under?", subtitle=None, step_label="Your board")
-        out.append(card)
-        return out   # one form at a time: the marks follow the board
-    if _ASKS_SCORE.search(text or "") and not has_score:
-        b_key = profile.get("board_key")
-        max_m = fee_intake.get_max_marks(b_key, profile.get("academic_stage") or "completed") if b_key else None
-        card = {"type": "counsellor_marks_input", "title": "Enter your marks", "max_marks": max_m,
-                "step_label": "Your marks",
-                "hint": "Enter your Intermediate marks or percentage. An entrance rank can be added after."}
-        if b_key:
-            card["board_key"] = b_key
         out.append(card)
     return out

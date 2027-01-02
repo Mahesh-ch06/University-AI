@@ -71,10 +71,15 @@ HOSTEL_SUGGESTIONS = [
 ]
 
 ACADEMIC_SUGGESTIONS = [
-    "📚 75% Attendance & Detention Rule",
     "🎓 Fully Flexible Credit System",
-    "🏥 Medical Condonation Policy",
     "🔬 Core Labs & Projects",
+]
+
+# Only when the student asks about attendance (docs/136)
+ATTENDANCE_SUGGESTIONS = [
+    "📚 75% Attendance & Detention Rule",
+    "🏥 Medical Condonation Policy",
+    *ACADEMIC_SUGGESTIONS,
 ]
 
 HOSTEL_VIDEO_OFFER_SUGGESTIONS = [
@@ -263,7 +268,9 @@ def generate_suggestions(
         raw_suggestions = CAMPUS_SUGGESTIONS
 
     # 10. Academics, Attendance & Condonation
-    elif any(k in msg_lower for k in ("attendance", "detention", "condon", "exam", "gpa", "cgpa", "credit", "ffcs")):
+    elif any(k in msg_lower for k in ("attendance", "detention", "condon")):
+        raw_suggestions = ATTENDANCE_SUGGESTIONS
+    elif any(k in msg_lower for k in ("exam", "gpa", "cgpa", "credit", "ffcs")):
         raw_suggestions = ACADEMIC_SUGGESTIONS
 
     # 11. Courses & Curriculum

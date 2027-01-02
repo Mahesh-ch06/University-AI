@@ -752,7 +752,7 @@ async def fee_config(profile: dict = Depends(fee_profile)):
     one accepts, scholarship slabs, hostel and one-time fees. Read from the same fee file the
     agent uses, so the calculator never carries its own copy of the numbers."""
     if details_forms.contact_required(profile):
-        return {**await programs(profile), "status": "needs_mobile_number"}
+        return {**await programs(profile), "status": "needs_mobile_number", "missing": details_forms.contact_missing(profile)}
     return fees.fee_config()
 
 

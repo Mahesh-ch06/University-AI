@@ -416,14 +416,13 @@ SR University follows a comprehensive Credit-Based Semester System (CBSS) govern
 | **C** | Good | **6** | Pass grade |
 | **D** | Average | **4** | **Minimum Pass Grade (40% aggregate for UG)** |
 | **F** | Fail | **0** | Backlog course; must appear in supplementary |
-| **R** | Detained | **0** | Attendance < 75%; must re-register in Summer/Winter |
+| **R** | Detained | **0** | Must re-register in Summer/Winter |
 
 #### 📈 Percentage Conversion & Progression
 • **Percentage Formula**: $\\text{Percentage of Marks} = 10 \\times \\text{CGPA}$
-• **Attendance Requirement**: Minimum **75% aggregate** in each course (condonation board waiver up to 10–25% for verified medical emergencies).
 • **Progression Criteria**: To promote to 2nd year: CGPA of at least 3.50 (or 40% of 1st-year credits); to 3rd & 4th year: CGPA of at least 4.00 (or 50% credits)."""
 
-_ACADEMIC_EVALUATION_CHIPS = ["Attendance & Condonation Rules", "Honours & Minor Degrees", "B.Tech CSE Fees", "Placement Records"]
+_ACADEMIC_EVALUATION_CHIPS = ["Honours & Minor Degrees", "B.Tech CSE Fees", "Placement Records"]
 
 _LAB_FACILITIES_TEXT = """### 🔬 Research Labs & Infrastructure
 

@@ -250,8 +250,7 @@ def fallback(message, profile, state, view, fee, *, repeated=False, previous_ans
         details = fee_intake.parse_details(text)
         raw = details.get("raw_marks")
         if raw and not details.get("max_marks") and not details.get("percent"):
-            return (f"What was the maximum for **{raw} marks**, and which board was it? "
-                    "I need both to check the percentage and scholarship slab.")
+            return fee_intake.percentage_question(raw)
         if details.get("percent") is not None and re.search(r"\b(?:inter(?:mediate)?|class 12|12th|cbse|mpc|bipc)\b", text, re.I):
             return (f"Which programme are you considering with **{eligibility.show_percent(details['percent'])}**? "
                     "The minimum marks and required subjects vary by programme.")
@@ -286,6 +285,67 @@ def fallback(message, profile, state, view, fee, *, repeated=False, previous_ans
     if fees.find_program(text) and not re.search(r"\b(?:how|when|why|which|can|is|do|does)\b", text, re.I):
         return _programme_overview(program, text)
     return ""
+
+
+_MAY_JOIN = re.compile(
+    r"\b(?:eligib\w*|qualif\w*|enough|sufficient|possible|chances?|join\w*|admission|admit\w*|seat|minimum)\b|"
+    r"\bcan\s+(?:i|we|he|she|they|my\s+\w+)\b|\b(?:vast(?:undh?a|ada)|dorukut\w*|cher\w*)\b|"
+    r"\b(?:le|mil|ho|kar)\s+sak\w*|\bmil(?:ega|egi)\b|చేర|వస్తుంద|దొరుకు|అర్హ|सकत|मिलेग|योग्य|पात्र", re.I)
+
+
+# "So am I good enough for CSE?" after "I have 450 marks in CBSE": about the marks they gave before
+_AM_I = re.compile(r"\b(?:am\s+i|do\s+i|can\s+i|will\s+i|could\s+i|nenu|naa?ku|main|mujhe|mai|kya\s+mujhe)\b|నేను|నాకు|मैं|मुझे", re.I)
+_GOOD_ENOUGH = re.compile(r"\b(?:eligib\w*|qualif\w*|good\s+enough|enough|sufficient|join|admission|seat)\b|అర్హ|చేర|योग्य|पात्र|सकत", re.I)
+_ONLY_AM_I = re.compile(r"\W*(?:(?:so|then|now|ok(?:ay)?|and|but)\W+)*(?:am\s+i|do\s+i|nenu|main)\s+(?:now\s+)?(?:eligible|qualif\w+|good\s+enough|enough)"
+                        r"(?:\s+(?:or\s+not|na|kada|aa|avutan\w*|hoon|hun|hu|for\s+(?:it|this|that|admission|(?:this|that)\s+(?:course|branch|programme))))*\W*", re.I)
+_NO_COURSE = re.compile(r"\b(?:how|when|clubs?|hostel|exams?|library|sports?|team|internships?|placements?)\b", re.I)
+
+
+def _marks_from_before(text: str, profile: dict | None) -> float | None:
+    """Their own marks from earlier in the chat, when this message asks whether they are enough and their percentage is unknown."""
+    known = profile or {}
+    if not known.get("raw_marks") or known.get("percent") is not None or known.get("max_marks"):
+        return None
+    asks = _ONLY_AM_I.fullmatch(text) or (_AM_I.search(text) and _GOOD_ENOUGH.search(text) and fees.find_program(text) and not _NO_COURSE.search(text))
+    return known["raw_marks"] if asks else None
+
+
+def marks_without_total(message: str, state: dict, view=None, profile: dict | None = None) -> dict | None:
+    """"I have 450 marks in CBSE. Can I join B.Tech ECE?": the minimum, and what percentage that is. The total of an exam is never
+    asked for (SRU, 2 Jan 2027) and never guessed: the model once read it as 45% and refused the student."""
+    from . import wording
+    text = understood(message)
+    said = fee_intake.parse_details(text)
+    raw = said.get("raw_marks") or (_marks_from_before(text, profile) if not view or view.person == "self" else None)
+    if not raw or said.get("max_marks") or said.get("percent") or fee_intake.certain_total(raw, text):
+        return None
+    if _MONEY.search(text) or _UNRELATED.search(text) or not _MAY_JOIN.search(text):
+        return None
+    program = (view.named if view else None) or fees.find_program(text) or state.get("active_program")
+    if program not in fees.load_data()["programs"] or fees.is_pg_program(program):
+        return None
+    line, native = wording.line("marks_need_percent", programme=fees.short_name(program), minimum=eligibility._minimum_cell(program),
+                                raw=f"{float(raw):g}")
+    return {"text": line, "native": native, "program": program,
+            "asked": {"program": program, "raw": float(raw), "line": line, "self": not view or view.person == "self"}}
+
+
+def percent_answered(message: str, state: dict, last_reply: str) -> dict | None:
+    """The reply to that question: "90%", "90", "450/500" or the total after all ("out of 500", "500")."""
+    asked = state.get("percent_asked") or {}
+    if not asked or asked["line"] not in (last_reply or ""):
+        return None
+    text = understood(message)
+    said = fee_intake.parse_details(text)
+    percent, total = said.get("percent"), said.get("max_marks")
+    number = re.fullmatch(r"[^\d?]{0,25}(\d{1,4}(?:\.\d+)?)(?:\s*(?:%|percent\w*|per\s*cent|శాతం|प्रतिशत))?[^\d?]{0,15}", text.strip(), re.I)
+    if percent is None and number:
+        value = float(number[1])
+        if 0 < value <= 100:
+            percent = value
+        elif asked["raw"] <= value <= 1200:
+            percent, total = round(asked["raw"] / value * 100, 2), value
+    return {"percent": float(percent), "total": total, **asked} if percent is not None else None
 
 
 def resolve(message, profile, state, view):

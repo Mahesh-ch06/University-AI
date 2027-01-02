@@ -83,7 +83,7 @@ def test_old_form_is_never_returned_by_the_intake():
         assert r is None or OLD_FORM not in [c.get("type") for c in r.get("cards") or []], message
 
 
-def test_a_board_without_a_fixed_total_still_asks_out_of_how_many():
+def test_a_board_without_a_fixed_total_asks_for_the_percentage():
     r = fee_intake.decide("890", {}, {"program": "btech_cse", "board": "state_board", "waiting_for": "percent",
                                       "turns": 1})
-    assert "out of how many total marks is **890**" in r["text"].lower()
+    assert "what percentage is **890 marks**" in r["text"].lower()

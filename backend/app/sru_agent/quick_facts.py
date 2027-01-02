@@ -993,15 +993,17 @@ def _my_attendance(message: str) -> QuickAnswer | None:
 def _attendance(message: str) -> QuickAnswer | None:
     if mine := _my_attendance(message):
         return mine
+    if re.search(r"\b(?:crt|placements?|placed|campus drives?)\b", message, re.I):
+        return None                                        # the training before placements has its own rule (90%)
     text = " ".join(_section("02_academic_regulations_and_examinations.md", "4. Attendance Policy"))
-    if not ("75%" in text and "10% to 25%" in text):
+    least = re.search(r"minimum of (\d+)% attendance", text)
+    waiver = re.search(r"up to (\d+)%\*\* at its discretion, so \*\*(\d+)% attendance", text)
+    if not (least and waiver):
         return None
-    agri = " (only 10% for Agriculture, so 65% there)" if "Agriculture Exception" in text else ""
     return QuickAnswer(
-        "You need at least **75% attendance** in each course. That 25% leeway is meant for things like illness, "
-        "family emergencies, fests and sports.\n\nIf you fall a little short for a genuine reason, the Condonation "
-        f"Board can allow **10% to 25%** more{agri}, with a fee. Below that, you can't write that course's "
-        "end-semester exam and you'd have to repeat it.",
+        f"You need at least **{least[1]}% attendance** in each course.\n\nIf you fall short for a genuine reason, such as "
+        f"serious illness, the Condonation Board can excuse up to **{waiver[1]}%**, so **{waiver[2]}%** is the lowest it can "
+        "accept, with proof and a fee.",
         ["Exam pattern", "Backlogs", "Hostel rules"])
 
 
@@ -1010,9 +1012,8 @@ def _exams(message: str) -> QuickAnswer | None:
         return None
     return QuickAnswer(
         "Each course is assessed in two parts: **continuous internal evaluation** during the semester (tests, "
-        "assignments and so on) and an **end-semester exam**. Grades are on a 10-point scale. Just keep your "
-        "attendance up, because without it you can't sit the end-semester exam.",
-        ["Attendance rule", "Backlogs", "Grading"])
+        "assignments and so on) and an **end-semester exam**. Grades are on a 10-point scale.",
+        ["Backlogs", "Grading"])
 
 
 def _classes_start(message: str) -> QuickAnswer:

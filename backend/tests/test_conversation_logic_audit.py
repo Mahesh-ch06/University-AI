@@ -263,7 +263,7 @@ async def test_journey_above_minimum_asks_subjects_once_then_confirms():
     await chat.say("I want to join B.Tech CSE")
     await chat.say("Check my eligibility")
     asks_total = await chat.say("850")
-    assert "Out of how many total marks is **850**" in asks_total["answer"]
+    assert "What percentage is **850 marks**" in asks_total["answer"]
     asks_stream = await chat.say("850 out of 1000")
     assert "MPC" in asks_stream["answer"]
     verdict = await chat.say("MPC")

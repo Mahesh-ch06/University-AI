@@ -265,7 +265,7 @@ export function sendMessageStream(
   // v4.17.1: the saved message this one replies to, or the latest typed message it replaces (Edit)
   // docs/116 turnKey: the key of this send, the same one each time the same send is tried again
   action: { replyTo?: string; editOf?: string; turnKey?: string;
-    contactAction?: "name_saved" | "name_skipped" | "phone_saved" | "phone_skipped" } = {}
+    contactAction?: "name_saved" | "phone_saved" } = {}
 ): () => void {
   const controller = new AbortController();
 

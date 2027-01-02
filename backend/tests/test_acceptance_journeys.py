@@ -142,7 +142,7 @@ async def test_TALK_22_three_turns_each_answer_only_themselves(public_chat):
     assert only_the_tour(draft.cards) and not draft.chips and not draft.name_asked, draft
     price = await chat.say("What is the price of biryani at the canteen?")
     assert "biryani" in price.text and "price" in price.text and not AMOUNT.search(price.text)
-    assert not price.phone_form and not price.name_asked
+    assert not price.phone_form and price.name_asked                    # the third message asks the name
 
 
 async def test_TALK_24_public_part_now_skip_simpler_and_the_quote_on_request(public_chat):
@@ -150,7 +150,7 @@ async def test_TALK_24_public_part_now_skip_simpler_and_the_quote_on_request(pub
     both = await chat.say("Where can I play badminton on campus, and what would B.Tech ECE cost me per year?")
     assert "beside Block 3" in both.text and "B.Tech ECE" in both.text and both.phone_form and not AMOUNT.search(both.everything)
     skipped = await chat.tap("Not now", contact_action="phone_skipped")
-    assert not skipped.phone_form and not skipped.name_asked
+    assert skipped.phone_form and not AMOUNT.search(skipped.everything)      # the form can't be skipped (SRU, 2 Jan 2027)
     public_chat.answers.append("It is right next to Block 3.")
     simple = await chat.say("Say the first part more simply")
     assert "Block 3" in simple.text and not simple.phone_form and not AMOUNT.search(simple.everything)

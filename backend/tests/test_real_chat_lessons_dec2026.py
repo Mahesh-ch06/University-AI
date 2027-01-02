@@ -114,11 +114,10 @@ def test_a_reaction_gets_a_short_reply_without_a_pitch(monkeypatch):
 # ---- eligibility -----------------------------------------------------------------------------------------------------
 def test_an_eligibility_question_is_answered_from_the_engine(monkeypatch):
     fake = _fake_model(monkeypatch)
-    _turns(["naku cse lo join kavali kani na inter marks 450", "1000 ki nenu eligible kada?"])
-    first, second = fake.prompts[0], fake.prompts[-1]
-    assert "ELIGIBILITY ALREADY CHECKED" in first and '"minimum_percent": 55' in first
-    assert "ELIGIBILITY ALREADY CHECKED" in second and "below_minimum" in second
-    assert "never promise exceptions" in second
+    first, second = _turns(["naku cse lo join kavali kani na inter marks 450", "1000 ki nenu eligible kada?"])
+    assert "55%" in first["answer"] and "450 marks" in first["answer"] and "45%" not in first["answer"]   # no guessed total (docs/137)
+    assert "ELIGIBILITY ALREADY CHECKED" in fake.prompts[-1] and "below_minimum" in fake.prompts[-1]
+    assert "never promise exceptions" in fake.prompts[-1]
 
 
 def test_a_generic_btech_eligibility_question_gets_the_branch_minimums(monkeypatch):

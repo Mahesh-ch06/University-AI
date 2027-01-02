@@ -291,7 +291,7 @@ async def test_21_invalid_form_keeps_what_was_entered_and_saves_nothing():
     bad = {**FORM_CSE, "academic_stage": None, "raw_marks": 1200}
     done = await s.say("My details", form=bad)
     assert "select your current academic status" in done["answer"]
-    assert "the marks cannot be more than the total" in done["answer"]
+    assert "cannot be more than the total" in done["answer"]
     card = _card(done, "academic_details_form")
     assert card["values"]["board_key"] == "ts_state_board" and card["values"]["raw_marks"] == 1200
     assert (await s.profile()).get("board_key") is None                  # nothing saved from a bad form

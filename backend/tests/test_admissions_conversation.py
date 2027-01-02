@@ -21,13 +21,13 @@ PHONE = "9000012345"
 def expect_form(done, reason):
     forms = [c for c in done["cards"] if c["type"] in {details_forms.CONTACT_CARD, counsellor_updates.CARD}]
     assert len(forms) == 1 and forms[0]["reason"] == reason
-    assert forms[0]["missing"] == (["name"] if reason == "introduction" else ["phone"])
+    assert forms[0]["missing"] in (["name"],) if reason == "introduction" else "phone" in forms[0]["missing"]
     assert not done.get("name_invitation")
     assert "₹" not in json.dumps(done, ensure_ascii=False)
 
 
 async def submit(chat, prop, value):
-    await memory.update_profile(chat.sid, **{prop: value})
+    await memory.update_profile(chat.sid, **({"name": "Asha"} if prop == "phone" else {}), **{prop: value})
     return await chat("Name saved" if prop == "name" else "View my scholarship", source="button",
                       phone=False, contact_action=prop + "_saved")
 
@@ -56,7 +56,10 @@ async def test_exported_scholarship_journey(chat, style):
     # Typing marks into a field is not another exchange, and the held result counts when it is shown.
     count = (await chat.state())["meaningful_count"]
     assert count == 5
-    result = await send(PHONE) if style == "typed" else await submit(chat, "phone", PHONE)
+    if style == "typed":
+        name = await send(PHONE)          # the number alone is not enough: the name is asked next
+        assert name["cards"][0]["missing"] == ["name"] and "₹" not in name["answer"]
+    result = await send("Asha") if style == "typed" else await submit(chat, "phone", PHONE)
     assert (await chat.state())["meaningful_count"] == count + 1 and not result.get("name_invitation")
     quote = fees.calculate_fee("btech_cse", percent=96, board="state_board")
     assert "Semester 1 tuition" in result["answer"] and "~~₹1,70,000~~" in result["answer"]
@@ -141,7 +144,8 @@ async def test_decline_and_resume_all_details_together(chat):
     expect_form(await complete_check(chat), "scholarship")
     held = (await chat.state())["pending_estimate"]
     refused = await chat("Not now", phone=False, contact_action="phone_skipped", source="button")
-    assert not refused["cards"] and fee_journey.RESUME in refused["suggestions"] and "₹" not in refused["answer"]
+    expect_form(refused, "scholarship")                       # the form can't be skipped (SRU, 2 Jan 2027)
+    assert "can’t be skipped" in refused["answer"] and "₹" not in refused["answer"]
     await chat("Tell me about placements at SRU", phone=False)
     assert (await chat.state())["pending_estimate"] == held
     expect_form(await chat(fee_journey.RESUME, phone=False, source="button"), "scholarship")

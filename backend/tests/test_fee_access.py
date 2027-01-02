@@ -24,7 +24,7 @@ def _no_price(shown):
 
 
 async def _save_number(chat, number=None):
-    await chat.give(number=number or phone())
+    await chat.give(name="Asha", number=number or phone())
     return await chat.tap("View fee details", contact_action="phone_saved")
 
 
@@ -143,11 +143,11 @@ def test_a_fee_card_price_next_to_a_small_service_still_opens_the_form(message):
 
 
 # ------------------------------------------------------------------------------------------------ whole chats
-async def test_gate01_only_the_number_with_its_purpose(public_chat):
+async def test_gate01_the_name_and_the_number_with_their_purpose(public_chat):
     chat = Chat()
     shown = await chat.say("What are the B.Tech CSE fees?")
-    assert "B.Tech CSE fee" in shown.text and "10-digit mobile number" in shown.text and "skip" in shown.text
-    assert shown.phone_form["missing"] == ["phone"] and shown.phone_form["reason"] == "fee"
+    assert "B.Tech CSE fee" in shown.text and "please tell me your name first" in shown.text and "skip" not in shown.text
+    assert shown.phone_form["missing"] == ["name", "phone"] and shown.phone_form["reason"] == "fee"
     assert not shown.name_asked and not shown.chips
     _no_price(shown)
     assert not any(fee_access.priced(m.content) for m in await chat.reopened())
@@ -177,14 +177,17 @@ async def test_gate03_a_saved_number_is_reused_for_another_course(public_chat):
     assert "MBA" in shown.text and "CSE" not in shown.text and not shown.phone_form
 
 
-async def test_gate04_skip_then_side_question_then_resume(public_chat):
+async def test_gate04_no_skip_then_side_question_then_resume(public_chat):
     chat = Chat()
     await chat.say("What are the B.Tech CSE fees?")
     skipped = await chat.tap("Not now", contact_action="phone_skipped")
-    assert len(skipped.chips) == 1 and not skipped.phone_form and not skipped.name_asked
+    assert skipped.phone_form and not skipped.chips and not skipped.name_asked
+    _no_price(skipped)
     aside = await chat.say("Where can I play badminton?")
     assert "badminton" in aside.text and "fee" not in aside.text.lower() and not aside.phone_form
-    back = await chat.tap(skipped.chips[0])
+    assert aside.name_asked                                # the third message, also after the fee form was closed
+    await chat.give(name="Asha")
+    back = await chat.say("Continue my fee estimate")
     assert "B.Tech CSE" in back.text and back.phone_form
     assert CSE_SEMESTER in (await _save_number(chat)).text
 
@@ -286,7 +289,7 @@ async def test_the_hostel_fee_is_known_without_the_model(public_chat):
 
 
 @pytest.mark.parametrize("language,script,words", [
-    ("te", "Telu", "మొబైల్ నంబర్"), ("hi", "Deva", "मोबाइल नंबर"), ("te", "Latn", "mobile number ivvandi")])
+    ("te", "Telu", "మొబైల్ నంబర్"), ("hi", "Deva", "मोबाइल नंबर"), ("te", "Latn", "mundu mee peru cheppandi")])
 async def test_the_request_is_in_the_chosen_language(public_chat, language, script, words):
     from app.sru_agent import memory
     chat = Chat()
@@ -326,7 +329,10 @@ async def test_gate09_a_wrong_number_can_be_corrected_in_the_chat(public_chat):
     assert "9 digits" in short.text and short.phone_form and not (await chat.profile()).get("phone")
     two = await chat.say("9876501234 or 9123450678")
     assert "more than one number" in two.text and not (await chat.profile()).get("phone")
-    done = await chat.say("my number is 987 650 1234")
+    name = await chat.say("my number is 987 650 1234")
+    assert "enter your name" in name.text and name.phone_form["missing"] == ["name"]
+    _no_price(name)
+    done = await chat.say("Asha Verma")
     assert CSE_SEMESTER in done.text and (await chat.profile())["phone"] == "9876501234"
 
 
@@ -341,7 +347,7 @@ async def test_the_open_form_is_still_there_after_a_reload(public_chat):
     why = await chat.say("Why do you need my number?")
     assert why.done.get("keep_form") and not why.phone_form and "_open_form" not in why.done
     last = (await chat.reopened())[-1]
-    assert [c for c in last.cards if c["type"] == "contact_details_form"] == [details_forms.contact_form_card(reason="fee")]
+    assert [c for c in last.cards if c["type"] == "contact_details_form"] == [details_forms.contact_form_card({}, reason="fee")]
 
 
 async def test_a_question_about_something_else_leaves_no_form_behind(public_chat):

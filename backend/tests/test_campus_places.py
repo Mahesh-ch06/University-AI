@@ -189,7 +189,7 @@ async def test_LANG_06_follow_ups_stay_on_the_same_dish(public_chat):
     assert "price of **biryani**" in price.text
     often = await chat.say("Every day?")
     assert "every day" in often.text and "price" not in often.text
-    _only_the_answer(often)
+    assert often.name_asked and not often.offer and not often.phone_form        # the third message asks the name
 
 
 async def test_a_follow_up_survives_not_now_but_not_a_new_topic(public_chat):
@@ -225,7 +225,8 @@ async def test_TALK_11_the_request_gets_narrower(public_chat):
     await chat.tap("Not now", contact_action="phone_skipped")
     shown = await chat.say("Tell me about campus sports.")
     assert "badminton" in shown.text.lower() and "cricket" in shown.text.lower()
-    assert not shown.name_asked and not shown.phone_form and "fee" not in shown.text.lower()
+    assert shown.name_asked and not shown.phone_form and "fee" not in shown.text.lower()   # the third message
+    await chat.give(name="Asha")
     shown = await chat.say("I only want badminton facilities.")
     assert "badminton" in shown.text and "Block 3" in shown.text and "cricket" not in shown.text.lower()
     assert not shown.phone_form and "fee" not in shown.text.lower() and not re.search("counsellor|call", shown.text, re.I)
@@ -309,7 +310,7 @@ async def test_an_opinion_about_food_is_not_a_missing_fact(public_chat, question
 
 # ---- one of two places --------------------------------------------------------------------------------------------------------
 async def test_TALK_23_it_after_two_places_is_asked_not_guessed(public_chat):
-    chat = Chat()
+    chat = Chat(gives_name=True)
     both = await chat.say("Where can I eat, the canteen or the Central Cafeteria?")
     assert "biryani" in both.text and "8:30 AM to 6:00 PM" in both.text and "hasn’t confirmed" not in both.text
     which = await chat.say("What time does it close?")

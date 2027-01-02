@@ -32,7 +32,7 @@ async function open(page: Page, reply: (body: any, n: number) => string | null, 
 
 // ------------------------------------------------------------------------------------------ the open fee step
 const feeStep = (body: any) => {
-  if (body.contact_action) return sseAnswer(body.contact_action === "phone_saved" ? "Here is the fee." : "No problem.");
+  if (body.contact_action) return sseAnswer("Here is the fee.");
   if (/fee/i.test(body.message)) return sseAnswer("Add your mobile number to see the fee.", { cards: [FEE_FORM] });
   if (/why/i.test(body.message)) return sseAnswer("The number opens the fee in this chat.", { keep_form: true });
   return sseAnswer("The library opens at 8 AM.");
@@ -48,10 +48,12 @@ test("asking why the number is needed keeps the form and what was typed in it", 
   await expect(number).toBeVisible();
   await expect(number).toHaveValue("98765");
   await expect(page.getByLabel("Mobile Number")).toHaveCount(1);
-  await page.getByRole("button", { name: "Not now" }).click();
+  await number.fill("9876511111");
+  await page.getByRole("button", { name: /View Fee Details/i }).click();
+  await expect(page.getByText("Here is the fee.")).toBeVisible();
   await expect(number).toHaveCount(0);
   await expect(chatBox(page)).toBeEnabled();
-  expect(sent.map(b => b.contact_action || null)).toEqual([null, null, "phone_skipped"]);
+  expect(sent.map(b => b.contact_action || null)).toEqual([null, null, "phone_saved"]);
 });
 
 test("a question about something else closes the form without asking again", async ({ page }) => {
@@ -150,15 +152,16 @@ for (const [name, path] of [["widget", "/?mode=widget"], ["full page", "/"]]) {
   });
 }
 
-test("the message box has the focus again after a reply and after Not now", async ({ page }) => {
+test("the message box has the focus again after a reply and after the form", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const { ask } = await open(page, feeStep, "/");
   await ask("When does the library open?");
   await expect(page.getByText("The library opens at 8 AM.")).toBeVisible();
   await expect(chatBox(page)).toBeFocused();
   await ask("What is the CSE fee?");
-  await page.getByRole("button", { name: "Not now" }).click();
-  await expect(page.getByText("No problem.")).toBeVisible();
+  await page.getByLabel("Mobile Number").fill("9876511111");
+  await page.getByRole("button", { name: /View Fee Details/i }).click();
+  await expect(page.getByText("Here is the fee.")).toBeVisible();
   await expect(chatBox(page)).toBeFocused();
 });
 

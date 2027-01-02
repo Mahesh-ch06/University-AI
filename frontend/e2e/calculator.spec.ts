@@ -235,6 +235,50 @@ for (const publicPrice of [false, true]) {
   });
 }
 
+for (const first of [["name", "phone"], ["name"]]) {
+  test(`the calculator asks for what is still missing (${first.join(", then ")}) before any fee`, async ({ page }) => {
+    const puts: any[] = [];
+    await mockApi(page, {
+      "/api/v1/agent/fee-config": async (route) => {
+        const missing = first.filter(k => !puts.some(p => p[k]));
+        if (missing.length) return route.fulfill({ json: { status: "needs_mobile_number", missing,
+          programs: [{ key: "btech_cse", name: "B.Tech CSE" }] } });
+        const { default: config } = await import("../src/data/feeConfig.json", { with: { type: "json" } });
+        return route.fulfill({ json: config });
+      },
+      "/api/v1/agent/profile": (route, body) => {
+        if (route.request().method() === "PUT") puts.push(body);
+        return route.fulfill({ json: { profile: {} } });
+      },
+    });
+    await openCalculator(page);
+    const more = first.includes("phone"), number = page.locator("#fee-phone");
+    const go = (label: string) => page.getByRole("button", { name: label });
+    await expect(number).toHaveCount(0);                                   // the name on its own first
+    await expect(page.getByRole("button", { name: /Not now|Skip/i })).toHaveCount(0);
+    await go(more ? "Continue" : "View calculator").click();
+    await expect(page.getByRole("alert")).toHaveText("Please enter your name.");
+    await page.getByLabel("Your name").fill("Asha Verma");
+    expect(puts).toHaveLength(0);
+    await go(more ? "Continue" : "View calculator").click();
+    if (more) {
+      await expect(number).toBeVisible();
+      await expect(page.getByLabel("Your name")).toHaveCount(0);
+      await expect(page.getByRole("button", { name: /Not now|Skip/i })).toHaveCount(0);
+      await expect(scoreInput(page)).toHaveCount(0);
+      for (const wrong of ["", "9999999999"]) {
+        await number.fill(wrong);
+        await go("View calculator").click();
+        await expect(page.getByRole("alert")).toContainText("10-digit");
+      }
+      await number.fill("9876543210");
+      await go("View calculator").click();
+    }
+    await expect(scoreInput(page)).toBeVisible();
+    expect(puts.map(p => [p.name, p.phone])).toEqual([["Asha Verma", null], ...(more ? [[null, "9876543210"]] : [])]);
+  });
+}
+
 test("calculating with saved details is private and only a confirmed callback posts once", async ({ page }) => {
   const posts: any[] = [];
   await page.addInitScript(() => localStorage.setItem("sru_student_lead", JSON.stringify({

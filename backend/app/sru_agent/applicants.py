@@ -21,7 +21,7 @@ preferred_language preferred_script preferred_language_other language_onboarding
 auto_language_switch language_lock language_preference_updated_at last_detected_language last_active_at no_calls
 """.split())
 COMMON_STATE = frozenset("""
-meaningful_count asked_before name_waits_until unanswered intro_pending intro_chips intro_about next_asked next_used next_open next_left abuse_count welcome_actions_shown videos_shown video_topics name_asked campus_links_status
+meaningful_count messages_seen asked_before name_waits_until unanswered intro_pending intro_chips intro_about next_asked next_used next_open next_left abuse_count welcome_actions_shown videos_shown video_topics name_asked campus_links_status
 language preferred_language preferred_script last_detected_language language_turn language_override
 active_response_script active_conversation_language language_detection_confidence
 suggestion_trail suggestion_visited chips_shown place offers_quiet update_receipts
@@ -200,7 +200,7 @@ class Turn:
                 state["preview_last"] = True
             if self.pending_rank and self.person == self.original_state.get("active_applicant", "self"):
                 state["rank_question"] = self.pending_rank
-            for k in COMMON_STATE | {"gate_pending", "gate_asked", "active_topic", "shown_chips"}:
+            for k in COMMON_STATE | {"gate_pending", "gate_asked", "deferred_fee", "active_topic", "shown_chips"}:
                 if k in self.state:
                     state[k] = self.state[k]
             if self.aside and self.named:

@@ -14,7 +14,7 @@ def api():
     app = FastAPI()
     app.include_router(router)
     # These parity checks cover an unlocked calculator. Anonymous access has separate policy tests.
-    app.dependency_overrides[fee_profile] = lambda: {"phone": "9876543210"}
+    app.dependency_overrides[fee_profile] = lambda: {"name": "Asha", "phone": "9876543210"}
     return TestClient(app)
 
 

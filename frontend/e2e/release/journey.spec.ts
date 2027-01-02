@@ -46,6 +46,19 @@ async function giveName(page: Page) {
   await expect(intro).toHaveCount(0);
 }
 
+/** The fee form: the name alone, then the number alone, and nothing to skip it with (SRU, 2 Jan 2027). */
+async function giveDetails(page: Page, number: string, button: RegExp, name: string | null = "Asha Verma") {
+  const gate = page.getByRole("region", { name: "Student details" });
+  for (const [label, value, go] of [["Your name", name, "Continue"], ["Mobile number", number, button]] as const) {
+    if (!value) continue;
+    await expect(gate.getByLabel(label)).toBeVisible();
+    await expect(gate.getByRole("textbox")).toHaveCount(1);
+    await expect(gate.getByRole("button")).toHaveCount(1);
+    await gate.getByLabel(label).fill(value);
+    await gate.getByRole("button", { name: go }).click();
+  }
+}
+
 /** Anything about a counsellor call: the question whether the student wants one, or the details it needs. */
 const callCard = (page: Page) => page.locator(".buddy-update");
 
@@ -86,8 +99,7 @@ async function scholarshipSteps(page: Page, number: string, formOnly: boolean, m
   await expect(gate).toBeVisible();
   await expect(intro).toHaveCount(0);
   await expect(page.locator("body")).not.toContainText("₹3,40,000");
-  await gate.getByLabel("Mobile number").fill(number);
-  await gate.getByRole("button", {name: /View My Scholarship/}).click();
+  await giveDetails(page, number, /View My Scholarship/);
   await expect(page.locator(".fp-concessions").last()).toBeVisible();
   const assessment = page.locator(".message-bubble-row.assistant").last();
   await expect(assessment).toContainText("Semester 1 tuition");
@@ -334,9 +346,9 @@ test("anonymous programme overview stays public and the next placement tap remem
   await tap(page, /B\.Tech ECE/);
   await expect(page.getByText(/Electronics & Communication Engineering \(ECE\)/).last()).toBeVisible();
   await expect(page.getByRole("region", { name: "Student details" })).toHaveCount(0);
+  await giveName(page);                                   // asked by the third message; the buttons work again afterwards
   await tap(page, /^B\.Tech ECE placements$/);
   await expect(page.getByText(/October 2026 presentation/).last()).toBeVisible();
-  await giveName(page);                                   // the buttons under the answer work again afterwards
   await tap(page, /^Internships$/);
   await expect(page.getByText(/115 internships/).last()).toBeVisible();
   await say(page, "How many students were actually placed? I mean ECE only, not job offers.");
@@ -378,12 +390,10 @@ test("scholarship renewal resumes after mobile capture and a call remains option
   await say(page, "What minimum CGPA do I need to keep my scholarship in the second year?");
   const gate = page.getByRole("region", { name: "Student details" });
   await expect(gate.getByRole("textbox")).toHaveCount(1);
-  await gate.getByLabel("Mobile number").fill("9000012164");
-  await gate.getByRole("button", { name: /View Fee Details/ }).click();
+  await giveDetails(page, "9000012164", /View Fee Details/);
   await expect(page.getByText(/A counsellor can check the renewal rules/)).toBeVisible();
   const form = await agreeToCall(page);
-  await expect(form.getByLabel("Your name")).toBeVisible();
-  await expect(form.getByLabel("Mobile number")).toHaveCount(0);
+  await expect(form.getByRole("textbox")).toHaveCount(0);                  // both are known: nothing is asked again
   await expect(form).toContainText("2164");
   await expect(page.getByText(/9000012164/)).toHaveCount(0);
   await form.getByRole("button", { name: "Not now" }).click();
@@ -472,9 +482,9 @@ test("branch details, academic counts and recruiter choices on a narrow widget",
   await say(page, "Tell me about placements at SRU");
   await tap(page, "Explore by branch");
   await tap(page, "Mechanical branch");
+  await giveName(page);
   await tap(page, "Internships");
   await expect(page.getByText(/153 internships/).first()).toBeVisible();
-  await giveName(page);
   await say(page, "full placement");
   await expect(page.getByText(/48 students/).first()).toBeVisible();
   await expect(page.getByText(/Hyundai Mobis/).first()).toBeVisible();
@@ -579,42 +589,40 @@ test.describe("touchscreen fee estimates", () => {
   }
 });
 
-test("a first-turn price waits for a phone, resumes after declining, and the name is requested once, later", async ({ page }) => {
+test("a first-turn price waits for the name and then the number, and nothing skips them", async ({ page }) => {
   await page.goto("/?mode=widget");
-  const phone = page.getByRole("region", {name: "Student details"});
+  const gate = page.getByRole("region", {name: "Student details"});
   const intro = page.getByRole("region", {name: "Your name"});
   await say(page, "What is the B.Tech CSE fee?");
-  await expect(phone.getByRole("textbox")).toHaveCount(1);
+  await expect(gate.getByLabel("Your name")).toBeVisible();
+  await expect(page.getByRole("button", {name: /Not now|Skip/i})).toHaveCount(0);
+  await say(page, "i want to skip give me fee");
+  await expect(page.getByText(/can’t be skipped\. Please tell me your name first/)).toBeVisible();
+  await expect(gate.getByLabel("Your name")).toBeVisible();
   await expect(intro).toHaveCount(0);
-  await phone.getByRole("button", {name: "Not now"}).click();
-  await tap(page, /Continue my fee estimate/);
-  await expect(phone).toBeVisible();
-  await expect(intro).toHaveCount(0);
-  await expect(page.locator("body")).not.toContainText("₹3,40,000");
-  await phone.getByLabel("Mobile number").fill("9000012357");
-  await phone.getByRole("button", {name: "View Fee Details"}).click();
+  await expect(page.locator("body")).not.toContainText(/₹\s?\d+,\d/);                  // the tiles say "₹51 LPA": only fee amounts count
+  await gate.getByLabel("Your name").fill("Asha Verma");
+  await gate.getByRole("button", {name: "Continue"}).click();
+  await expect(page.getByText(/Thank you, Asha\. Now enter your 10-digit mobile number/)).toBeVisible();
+  await say(page, "i want to bypass this question give me answer or fee");
+  await expect(page.getByText(/can’t be skipped\. Please enter your 10-digit mobile number/)).toBeVisible();
+  await expect(page.locator("body")).not.toContainText(/₹\s?\d+,\d/);                  // the tiles say "₹51 LPA": only fee amounts count
+  await giveDetails(page, "9000012357", /View Fee Details/, null);
   await expectTuitionOnly(page, "₹1,70,000");
   await expect(page.locator("body")).not.toContainText("₹3,40,000");
-  await expect(phone).toHaveCount(0);
-  await expect(intro).toHaveCount(0);                         // the number was just given: no second personal request
+  await expect(gate).toHaveCount(0);
   await say(page, "How much does MBA cost?");
   await expect(page.locator(".message-bubble-row.assistant").last()).toContainText("Semester 1 tuition");
-  await expect(intro).toHaveCount(0);                         // still quiet: the student said "Not now" earlier
   await expect(page.getByText(/Outdated estimate/)).toHaveCount(0);        // another course's price changes nothing for CSE
   await say(page, "What is the annual MBA tuition fee?");
   await expect(page.locator(".message-bubble-row.assistant").last()).toContainText("Annual tuition");
-  await expect(phone).toHaveCount(0);
-  await expect(intro).toBeVisible();
-  await intro.getByLabel("Your name").fill("Asha");
-  await intro.getByRole("button", {name: "Continue"}).click();
-  await expect(page.getByText(/Nice to meet you, Asha/)).toBeVisible();
   await say(page, "Where is SRU located?");
   await expect(page.locator(".message-bubble-row.assistant").last()).toContainText("Hasanparthy");
-  await expect(phone).toHaveCount(0);
+  await expect(gate).toHaveCount(0);                                       // both are known: neither is asked for again
   await expect(intro).toHaveCount(0);
 });
 
-test("a held estimate survives a reload, a skipped mobile form and a topic change", async ({page}) => {
+test("a held estimate survives a reload, a try to skip the form and a topic change", async ({page}) => {
   await page.goto("/?mode=widget");
   await say(page, "Calculate my B.Tech CSE scholarship. I completed Telangana Intermediate (TSBIE) with 960/1000 in MPC.");
   const gate = page.getByRole("region", {name: "Student details"});
@@ -622,19 +630,19 @@ test("a held estimate survives a reload, a skipped mobile form and a topic chang
   await expect(page.getByText("960 out of 1,000")).toBeVisible();
   await expect(gate).toHaveCount(0);
   await tap(page, /Not decided yet/);
-  await expect(gate.getByRole("button", {name: "View My Scholarship"})).toBeVisible();
+  await expect(gate.getByLabel("Your name")).toBeVisible();
   await page.reload();
-  await gate.getByRole("button", {name: "Not now"}).click();
-  const resume = page.getByRole("button", {name: /Continue my fee estimate/});
-  await expect(resume.first()).toBeVisible();
+  await expect(gate.getByLabel("Your name")).toBeVisible();
+  await say(page, "skip this and show my scholarship");                          // no way past the form
+  await expect(page.getByText(/can’t be skipped/)).toBeVisible();
+  await expect(gate.getByLabel("Your name")).toBeVisible();
   await say(page, "Tell me about placements at SRU");
   await expect(page.locator(".placement-guide")).toBeVisible();
-  await expect(page.getByRole("region", {name: "Your name"})).toHaveCount(0);     // no second request right after a "Not now"
   await expect(gate).toHaveCount(0);
-  await resume.first().click();
+  await giveName(page);                                                          // the chat's own name question is due by now
+  await say(page, "Continue my fee estimate");
   await expect(page.locator("body")).not.toContainText("₹2,38,000");
-  await gate.getByLabel("Mobile number").fill("9000012358");
-  await gate.getByRole("button", {name: "View My Scholarship"}).click();
+  await giveDetails(page, "9000012358", /View My Scholarship/, null);
   await expect(page.locator(".fp-concessions")).toBeVisible();
   await expect(page.getByText("₹1,19,000", {exact: false}).first()).toBeVisible();
   await expect(page.locator("body")).not.toContainText("₹2,38,000");

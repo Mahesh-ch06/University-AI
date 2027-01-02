@@ -135,19 +135,21 @@ async def test_FLOW_09_a_brother_has_his_own_score_and_the_student_keeps_theirs(
 
 
 # ---- side questions, refusals and complaints in the middle of a check ----------------------------------------------------
-async def test_TALK_11_after_not_now_the_fee_is_left_alone(public_chat):
+async def test_TALK_11_not_now_keeps_the_form_and_shows_no_fee(public_chat):
+    """An older page still has the button. The form stays; any other question is answered (SRU, 2 Jan 2027)."""
     chat = Chat()
     await chat.say("What is the fee for CSE?")
     no = await chat.tap("Not now", contact_action="phone_skipped")
-    assert not no.phone_form and not no.name_asked and "counsellor_update" not in no.types
-    assert no.chips == ["↩️ Continue my fee estimate"]
+    assert no.phone_form and "can’t be skipped" in no.text and "B.Tech CSE" in no.text and not AMOUNT.search(no.everything)
+    assert not no.name_asked and "counsellor_update" not in no.types and not no.chips
+    assert not (await chat.say("Where can I play badminton?")).phone_form
 
 
 async def test_TALK_12_why_the_number_is_explained_without_a_second_form(public_chat):
     chat = Chat()
     await chat.say("Show B.Tech CSE tuition.")
     why = await chat.say("Why do you need my number? Will someone call me?")
-    assert "not a request for a call" in why.text and "separate and optional" in why.text and "Not now" in why.text
+    assert "not a request for a call" in why.text and "separate and optional" in why.text and "can’t be skipped" in why.text
     assert not why.phone_form and why.done.get("keep_form") and not AMOUNT.search(why.text)
     assert "needs confirmation" not in why.text and (await chat.state()).get("gate_pending")
 
@@ -234,8 +236,9 @@ async def test_NAME_03_real_selections_count_and_the_branch_stays(public_chat):
     chat = Chat()
     shown = [await chat.tap(b) for b in ("Explore Programmes", "Undergraduate (UG)", "B.Tech CSE", "Placements")]
     assert (await chat.state()).get("meaningful_count") >= 3
-    assert not any(s.name_asked for s in shown[:3])
-    assert "CSE placements" in shown[-1].text
+    assert shown[2].name_asked and not any(s.name_asked for s in shown[:2])
+    await chat.give(name="Asha")
+    assert "CSE placements" in (await chat.tap("Placements")).text
 
 
 async def test_NAME_04_the_name_never_replaces_the_board_question(public_chat):
@@ -358,8 +361,9 @@ async def test_NAME_07_no_personal_question_on_the_turn_that_refuses_the_number(
     gate = await chat.say("How much is the fee for CSE?")
     assert gate.phone_form and not AMOUNT.search(gate.text)
     no = await chat.tap("Not now", contact_action="phone_skipped")
-    assert not no.name_asked and not no.cards and no.chips == ["↩️ Continue my fee estimate"]
-    assert not (await chat.say("CSE placements")).name_asked
+    assert not no.name_asked and no.types == ["contact_details_form"] and not no.chips
+    public_chat.answers.append("CSE students are placed with companies such as Amazon and TCS.")
+    assert (await chat.say("CSE placements")).name_asked          # the next answer asks (SRU, 2 Jan 2027)
 
 
 async def test_NAME_08_repeats_and_retries_do_not_count(public_chat):
@@ -411,7 +415,7 @@ async def test_FLOW_02_the_branch_of_the_recruiter_question_is_kept(public_chat)
 
 
 async def test_FLOW_03_a_repeated_question_never_drifts_to_another_subject(public_chat):
-    chat = Chat()
+    chat = Chat(gives_name=True)
     shown = [await chat.say("CSE placements") for _ in range(4)]
     assert all("CSE" in s.text or "Computer Science" in s.text for s in shown)
     assert len({s.text for s in shown}) == 4
@@ -490,7 +494,8 @@ async def test_GATE_04_the_skipped_estimate_can_be_picked_up_in_any_words(public
     chat = Chat()
     await chat.say("What are the B.Tech CSE fees?")
     await chat.tap("Not now", contact_action="phone_skipped")
-    await chat.say("Where can I play badminton?")
+    assert (await chat.say("Where can I play badminton?")).name_asked
+    await chat.give(name="Asha")
     shown = await chat.say(words)
     assert shown.phone_form and "B.Tech CSE" in shown.text
 

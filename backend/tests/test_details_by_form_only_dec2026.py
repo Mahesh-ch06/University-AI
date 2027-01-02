@@ -18,8 +18,9 @@ def _types(cards):
     ("Sure! Please share your full name and 10-digit mobile number.", ["contact_details_form"]),
     ("May I have your mobile number so the team can call you?", ["contact_details_form"]),
     ("Share your board name and percentage or rank so I can check the scholarship.", ["counsellor_board_selection"]),
-    ("Could you tell me your EAPCET rank or intermediate percentage?", ["counsellor_marks_input"]),
-    ("What marks did you score in Intermediate?", ["counsellor_marks_input"]),
+    ("Could you tell me your EAPCET rank or intermediate percentage?", []),      # no stray marks card (docs/137)
+    ("What marks did you score in Intermediate?", []),
+    ("You need a CGPA of at least 3.50 to move to the second year.", []),
 ])
 def test_a_reply_that_asks_for_details_gets_the_form(reply, expected):
     assert _types(details_forms.forms_for_reply(reply, [], {})) == expected
@@ -64,7 +65,7 @@ async def test_contact_gate_replies_with_the_contact_form_card():
     events = [e async for e in run_agent("What are the B.Tech fees?", "s-form-gate", require_contact_details=True)]
     done = events[-1]
     assert done["type"] == "done"
-    assert "enter your 10-digit mobile number" in done["answer"] and "send" not in done["answer"].lower()
+    assert "tell me your name first" in done["answer"] and "send" not in done["answer"].lower()
     assert "contact_details_form" in _types(done.get("cards") or [])
 
 

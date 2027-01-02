@@ -36,5 +36,5 @@ def test_other_wording_is_left_alone(text):
 
 
 def test_the_prompt_asks_for_each_result_on_its_own():
-    assert prompt.PROMPT_VERSION == "2027-01-01.1"
+    assert prompt.PROMPT_VERSION == "2027-01-02.3"
     assert "rankings: global/national results on separate bullets, no praise" in prompt.build_system_prompt()

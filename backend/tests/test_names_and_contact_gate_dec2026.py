@@ -222,7 +222,9 @@ def test_the_number_given_at_the_gate_is_not_a_callback_and_the_fee_question_is_
         monkeypatch, ["What is the hostel fee?", "Asha Verma", PHONE], opt_in=opt_in)
     first = done[0]
     form = next(c for c in first["cards"] if c.get("type") == "contact_details_form")
-    assert form["reason"] == "fee" and form["missing"] == ["phone"]
+    assert form["reason"] == "fee" and form["missing"] == ["name", "phone"]
+    form = next(c for c in done[1]["cards"] if c.get("type") == "contact_details_form")
+    assert form["missing"] == ["phone"] and "₹" not in done[1]["answer"]              # the name alone is not enough
     assert "₹" not in first["answer"] and "mobile number" in first["answer"]
     assert profile.get("name") == "Asha Verma" and profile.get("phone") == PHONE
     last = done[-1]["answer"]

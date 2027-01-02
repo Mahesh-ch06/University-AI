@@ -622,7 +622,7 @@ def check_eligibility(program: str, percent=None, stream: str | None = None) -> 
     if percent in (None, ""):
         prog = load_data()["programs"].get(key) or {}
         out = {"status": "need_marks", "program": clean_program_name(key),
-               "ask_student": "Ask for their 10+2 / Intermediate marks (percentage, or marks with the total), "
+               "ask_student": "Ask what percentage they scored in 10+2 / Intermediate (never the total or maximum marks), "
                               "or the degree percentage for a PG programme. Do not assume any marks."}
         # v4.17.0: the subject requirement and minimum are known without marks, so a stream question ("I'm from
         # BiPC, can I join CSE?") is answered from them first; marks are asked only for the marks check.

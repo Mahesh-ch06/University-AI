@@ -46,14 +46,16 @@ async def test_renewal_resumes_after_mobile_capture(requests, via_form):
     gate = await turn(sid, question)
     assert [c["type"] for c in gate["cards"]] == ["contact_details_form"]
     if via_form == "profile":
-        await memory.update_profile(sid, phone=PHONE)
+        await memory.update_profile(sid, name="Asha", phone=PHONE)
     elif via_form == "opt_in":
         from app.sru_agent import router
         await router.update_profile(router.ProfileUpdate(
-            session_id=sid, phone=PHONE, lead={"consent": True, "reason": "fee", "pending_question": question}))
-    done = await turn(sid, PHONE if via_form == "typed" else question)
+            session_id=sid, name="Asha", phone=PHONE, lead={"consent": True, "reason": "fee", "pending_question": question}))
+    if via_form == "typed":
+        assert "minimum CGPA" not in (await turn(sid, PHONE))["answer"]           # the name is still missing
+    done = await turn(sid, "Asha Verma" if via_form == "typed" else question)
     assert "minimum CGPA" in done["answer"] and "counsellor can check" in done["answer"]
-    assert get_card(done)["missing"] == ["name"]
+    assert get_card(done)["missing"] == []
     assert PHONE not in str((done["answer"], done["cards"], done["suggestions"]))
     assert (await memory.get_conversation_state(sid, "chat"))["update_offer"]["question"] == question
     if via_form != "opt_in":
@@ -61,7 +63,7 @@ async def test_renewal_resumes_after_mobile_capture(requests, via_form):
     else:
         assert len(requests) == 1
         lead = requests[0]
-        assert lead["phone"] == PHONE and lead["name"] is None
+        assert lead["phone"] == PHONE and lead["name"] == "Asha"
         assert lead["metadata"]["consent"] is True
         assert lead["metadata"]["request_type"] in ("fee_enquiry", "conversational_lead")
         assert PHONE not in str(lead["metadata"].get("pending_question"))
