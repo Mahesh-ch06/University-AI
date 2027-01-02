@@ -18,7 +18,7 @@ attendance unless the student asks about it.
 | "What is the exam pattern?" added "Just keep your attendance up…" | Only the exam pattern |
 | "Why is SRU bad?" named the 75% rule as a drawback | Only what the ranking does not tell |
 | The long answer on evaluation listed the rule and offered a button for it | Neither |
-| The model added the rule when a passage held it | `prompt.attendance_rule()` goes to the model with every passage or search result that holds the rule (prompt version 2027-01-02.1). It is not in the permanent instructions, which have a size limit; `prompts/system.md` v2.7 |
+| The model named attendance by itself: as one of the academic rules, as a reason not to join | `prompt.ATTENDANCE_RULE` goes to the model with the handbook passages and every search result (prompt version 2027-01-02.1). It is not in the permanent instructions, which have a size limit; `prompts/system.md` v2.7 |
 
 ## When it is asked in Telugu or Hindi
 

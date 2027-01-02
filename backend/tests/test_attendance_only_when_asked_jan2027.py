@@ -58,20 +58,18 @@ def test_the_longer_ready_answers_leave_it_out():
 
 
 def test_the_model_is_told_to_leave_it_out():
-    rule = "NO UNASKED ATTENDANCE RULE"
-    assert rule in prompt.build_dynamic_suffix(handbook_passages="A minimum of 75% attendance in each course.")
-    for other in ("The library is open from 8 AM.", "Hostel: biometric attendance before 9:30 PM.", "", None):
-        assert rule not in prompt.build_dynamic_suffix(handbook_passages=other)
+    for passage in ("A minimum of 75% attendance in each course.", "Promotion to the second year needs a CGPA of 3.50."):
+        assert prompt.ATTENDANCE_RULE in prompt.build_dynamic_suffix(handbook_passages=passage)
+    assert prompt.ATTENDANCE_RULE not in prompt.build_dynamic_suffix()
     assert "only when the student asks about it" in load_prompt("system")
 
 
-@pytest.mark.parametrize("text,told", [("A minimum of 75% attendance in each course.", True), ("The library is open from 8 AM.", False)])
-async def test_the_rule_also_goes_with_a_search_the_model_makes(monkeypatch, text, told):
+async def test_the_rule_also_goes_with_a_search_the_model_makes(monkeypatch):
     async def found(query):
-        return [{"title": "Regulations", "text": text}]
+        return [{"title": "Regulations", "text": "Promotion to the second year needs a CGPA of 3.50."}]
     monkeypatch.setattr(tools, "_knowledge_search", found)
     result = await tools.tool_search_university_info({"query": "academic rules"}, {})
-    assert result["status"] == "ok" and ("NO UNASKED ATTENDANCE RULE" in result["note"]) == told
+    assert result["status"] == "ok" and prompt.ATTENDANCE_RULE in result["note"]
 
 
 @pytest.mark.parametrize("question,number", [

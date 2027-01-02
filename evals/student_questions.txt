@@ -1145,6 +1145,16 @@ attendance entha kavali? ~ 75
 ## attendance rule | hi-Latn | owner
 kitni attendance chahiye? ~ 75
 
+## attendance not asked 3 | en | owner
+What are the exam rules?
+How strict is SRU?
+How do promotions to the next year work?
+Is it hard to study B.Tech at SRU?
+
+## attendance not asked | hi-Latn | owner
+SRU ke academic rules kya hain?
+SRU kyun nahi join karna chahiye?
+
 ## attendance not asked | te-Latn | owner
 exam pattern ela untundi?
 credits ante enti?
