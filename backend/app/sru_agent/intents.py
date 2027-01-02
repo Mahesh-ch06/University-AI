@@ -893,6 +893,11 @@ def _clean_name(fragment: str):
     return " ".join(w if w.isupper() and len(w) <= 3 else w.capitalize() for w in name.split())
 
 
+# "నా పేరు ఆశ", "मेरा नाम आशा है": only the clear sentence. One word alone in these scripts can as well be "ఫీజు".
+_NATIVE_INTRO = re.compile(r"(?:నా\s+పేరు|मेरा\s+नाम)\s*[:,-]?\s*([^\d,.!?;:।]{2,40}?)(?:\s+(?:है|అండి))?[\s.!।]*(?:$|[,;\d])")
+_NATIVE_NOT_A_NAME = re.compile(r"(?<!\S)(?:ఎందుకు|ఏమి|ఏంటి|వద్దు|వాడ|చెప్ప|అడగ|ఇవ్వ|తెలుస)|(?<!\S)(?:क्यों|क्यूँ|क्या|मत|नहीं|न|ना|क्यों)(?!\S)")
+
+
 def extract_name(message: str, bare_ok: bool = False):
     """The student's name if the message states one.
 
@@ -912,6 +917,10 @@ def extract_name(message: str, bare_ok: bool = False):
         name = names.storable(_clean_name(m.group(1)))
         if name:
             return name
+
+    native = _NATIVE_INTRO.match(msg)
+    if native and not _NATIVE_NOT_A_NAME.search(native[1]) and len(native[1].split()) <= 3 and (name := names.valid(native[1])):
+        return name
 
     # 2. "[Name] here"
     m_here = _HERE_NAME_INTRO.match(msg)

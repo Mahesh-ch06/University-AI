@@ -117,6 +117,14 @@ _WILL_CALL = re.compile(
     r"(?:keep\s+)?(?:call|phone|ring|contact|disturb|spam|message)\w*\s+me\b|"
     r"\bwill\s+i\s+(?:get|receive)\s+(?:any\s+|a\s+|spam\s+|too\s+many\s+)*calls?\b|\bcall\s+chest(?:ara|unnara)\b|\bcall\s+karenge\s+ky?a\b", re.I)
 
+# The fee form asks for the name too, so "why my name?" and "why my details?" are the same question there.
+_MINE = (r"(?:\b(?:my|these|our|apna|apni|meri|naa?|mera)\s+(?:full\s+|personal\s+|contact\s+)?(?:name|peru|naam|details|information|info)\b|"
+         r"(?:నా|మీకు)\s+(?:పేరు|వివరాలు)|(?:मेरा|मेरी|अपना|अपनी)\s+(?:नाम|जानकारी))")
+_WHY = r"(?:\b(?:why|what\s+for|purpose|reason|enduku|deniki|ky[ou]n?|kisliye)\b|ఎందుకు|क्यों|क्यूँ)"
+_WHY_DETAILS = re.compile(
+    rf"{_WHY}.{{0,40}}{_MINE}|{_MINE}.{{0,25}}(?:{_WHY}|\b(?:mandatory|compulsory|necessary|required)\b)|"
+    rf"^\W*(?:but\s+)?(?:{_WHY}\W*(?:the\s+)?(?:name|peru|naam|పేరు|नाम)|(?:name|peru|naam|పేరు|नाम)\W*{_WHY})(?:\s+\S+){{0,2}}\W*$", re.I)
+
 _USE_NAME = r"(?:call(?:ing)?|us(?:e|ing)|say(?:ing)?|mention(?:ing)?|address(?:ing)?|repeat(?:ing)?|tak(?:e|ing))"
 _NO_NAME = re.compile(
     rf"\b(?:stop|do\s*n['’]?t|do\s+not|no\s+need\s+to|avoid|never)\s+{_USE_NAME}\s+(?:me\s+)?(?:(?:by|with)\s+)?my\s+name\b|"
@@ -201,6 +209,12 @@ def declines(message: str) -> bool:
 
 def asks_why_number(message: str) -> bool:
     return bool(_WHY_NUMBER.search(_plain(message)) or _WILL_CALL.search(_plain(message)))
+
+
+def asks_why_details(message: str) -> bool:
+    """"Why do you need my name?" while the fee form is open."""
+    text = _plain(message)
+    return len(text.split()) <= 12 and bool(_WHY_DETAILS.search(text)) and not fees.find_program(text)
 
 
 def told_already(message: str) -> bool:
@@ -309,7 +323,7 @@ def introduces(message: str) -> str | None:
     found = _INTRODUCES.fullmatch(_plain(message))
     if not found or len(found["name"].split()) > 3:
         return None
-    return name_given(found["name"])
+    return name_given(found["name"]) or intents.extract_name(message)      # "నా పేరు ఆశ": the whole sentence says it is a name
 
 
 def name_is_due(state: dict, profile: dict) -> bool:
@@ -385,12 +399,15 @@ def read(message: str, *, state: dict, source: str | None, form: dict | None = N
     if not text or not re.search(r"\w", text):
         return Turn(SOCIAL, open_step, False)
     invited = bool(state.get("intro_pending") or state.get("offer") or state.get("update_offer") or open_step)
+    if open_step == "phone" and details_forms.declines_details(text):
+        return Turn(DECLINE, open_step, False)
     if declines(text) and (invited or not closes(text)):
         return Turn(DECLINE, open_step, False)
     if closes(text):
         return Turn(CLOSING, open_step, False)
     if source != "button":
-        if asks_why_number(text) or asks_who_sees_number(text) or asks_to_remove_data(text):
+        if asks_why_number(text) or asks_who_sees_number(text) or asks_to_remove_data(text) \
+                or open_step == "phone" and asks_why_details(text):
             return Turn(PURPOSE, open_step, False)
         if rejects_name_use(text) or introduces(text) or \
                 state.get("intro_pending") and name_given(text, answers_step=answers_step):

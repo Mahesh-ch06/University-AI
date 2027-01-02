@@ -7,7 +7,7 @@ import re
 
 import pytest
 
-from app.sru_agent import affordability, agent, details_forms, fee_access, fees, interaction, suggestion_policy, wording
+from app.sru_agent import affordability, agent, details_forms, fee_access, fees, intents, interaction, suggestion_policy, wording
 from tests.journeys import Chat, phone, public_chat  # noqa: F401
 
 CSE = "What is the B.Tech CSE fee?"
@@ -203,3 +203,35 @@ def test_a_degree_is_not_the_end_of_a_sentence(name):
     lead = f"**{name}**\n\nIt runs for 3 years."
     assert suggestion_policy.without_unearned_question(
         f"{lead} What would you like to know about {name}?", name, asked_beside=True) == lead
+
+
+# ---- questions and refusals about the name under the fee form ---------------------------------------------------------
+@pytest.mark.parametrize("question", ["Why do you need my name?", "why my details?", "naa peru enduku?", "మీకు పేరు ఎందుకు?",
+                                      "मेरा नाम क्यों चाहिए?"])
+async def test_why_my_name_gets_its_reason_and_the_form_stays(public_chat, question):
+    chat = Chat()
+    await chat.say("What is the hostel fee?")
+    told = await chat.say(question)
+    assert told.done.get("keep_form") and "₹" not in told.everything      # the form above stays open
+    assert (await chat.say(f"Asha {phone()}")).text.count("₹") > 2
+
+
+@pytest.mark.parametrize("refusal", ["I don't want to give my name", "I won't share my details", "naa peru cheppanu"])
+async def test_a_refused_name_closes_the_form_and_shows_no_fee(public_chat, refusal):
+    chat = Chat()
+    await chat.say("What is the hostel fee?")
+    closed = await chat.say(refusal)
+    assert not closed.phone_form and "₹" not in closed.everything
+    assert (await chat.say("What is the hostel fee?")).phone_form
+
+
+@pytest.mark.parametrize("question", ["Why is the hostel fee so high? Give details", "What is the name of the hostel?",
+                                      "What details are required for admission?", "Why is the name SR University?"])
+def test_other_questions_are_not_read_as_why_my_name(question):
+    assert interaction.read(question, state={"gate_pending": "hostel fee?"}, source="typed").kind == interaction.ASK
+
+
+@pytest.mark.parametrize("sentence, name", [("నా పేరు ఆశ", "ఆశ"), ("मेरा नाम आशा वर्मा है।", "आशा वर्मा"), ("నా పేరు ఎందుకు", None),
+                                            ("నా పేరు వాడకండి", None), ("मेरा नाम मत लो", None), ("ఫీజు", None)])
+def test_a_name_said_in_telugu_or_hindi_script(sentence, name):
+    assert intents.extract_name(sentence, bare_ok=True) == name == interaction.introduces(sentence)

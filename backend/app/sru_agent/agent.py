@@ -3993,7 +3993,7 @@ async def _run_turn(
             view and view.scenario and conv_state.get("active_program") and re.search(r"%|rank|marks?", message, re.I)
             and not re.search(r"eligib|qualify", message, re.I))
         locked = details_forms.contact_required(profile)
-        if not form and (details_forms.declines_number(message) or (
+        if not form and (details_forms.declines_number(message) or gate_pending and details_forms.declines_details(message) or (
                 gate_pending and not conv_state.get("pending_action") and not conv_state.get("confirm_lead")
                 and re.fullmatch(r"(?:no(?:,? thanks)?|not now|skip|later|i (?:won['’]t|will not|don['’]t want to) "
                                  r"(?:give|share) my number)[.! ]*", message.strip(), re.I))):

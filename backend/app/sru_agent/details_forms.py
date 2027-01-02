@@ -100,6 +100,20 @@ def declines_number(message: str) -> bool:
         r"(?:\s+(?:now|here|please|yet))?[.!\s]*", message or "", re.I))
 
 
+_NO_DETAILS = re.compile(
+    r"\s*(?:sorry,?\s+)?(?:no,?\s+)?(?:(?:i\s+|i['’]d\s+)?(?:do\s*not|don['’]?t|won['’]?t|will not|can['’]?t|prefer not to|rather not)"
+    r"(?:\s+(?:want|like|wish|going)\s+to)?\s+(?:give|provide|enter|share|add|tell|say)\s+(?:you\s+)?(?:my\s+|the\s+|any\s+)?"
+    r"(?:(?:full\s+)?name|(?:personal\s+|contact\s+)?details)(?:\s+(?:and|or)\s+(?:(?:mobile|phone)\s+)?number)?|"
+    r"(?:naa?\s+)?(?:peru|details)\s+(?:cheppanu|ivvanu)|(?:mera\s+|apna\s+)?(?:naam|details)\s+nahi+n?\s+(?:dung[ai]|bataung[ai]|dena))"
+    r"(?:\s+(?:now|here|please|yet))?[.!\s]*", re.I)
+
+
+def declines_details(message: str) -> bool:
+    """"I don't want to give my name" under the fee form, which asks for the name as well as the number. Read only while
+    that form is open: nothing else there asks for them."""
+    return bool(_NO_DETAILS.fullmatch(message or ""))
+
+
 # A bare number is only a price immediately after a price label and optional billing
 # period. Do not treat nearby ranks, intake years, percentages or salaries as fees.
 _PLAIN_PRICE = re.compile(

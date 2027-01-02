@@ -30,6 +30,8 @@ model's tools, the check of the finished reply, `POST /calculate`, `GET /program
 - A student from before this rule who has a number and no name is asked for the name.
 - The calculator window asks for the same details.
 - "Not now" closes the form. The student can ask about other things; no fee is shown.
+- "Why do you need my name?" gets its reason while the form stays open, and "I don't want to give my name" closes it, as the same words about
+  the number already did (`interaction.asks_why_details`, `details_forms.declines_details`; read only while the form is open).
 - Fines and penalties, food prices, stipends and packages stay open to everyone.
 - Saving the details is not a request for a call. The box about being contacted stays separate and optional.
 
@@ -47,6 +49,7 @@ approved "Why choose SRU" answer.
 - The question beside the name was cut at "B.Sc." ("What would you like to know about B.Sc."): a degree is no longer read as the end of a
   sentence (`suggestion_policy`).
 - "Continue estimate" typed under the name question was saved as a name.
+- A name said in Telugu or Hindi script ("నా పేరు ఆశ", "मेरा नाम आशा है") was not understood when typed in the chat.
 
 ## Checks
 
