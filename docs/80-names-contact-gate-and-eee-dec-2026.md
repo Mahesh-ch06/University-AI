@@ -48,7 +48,7 @@ The welcome after the contact details now reads "I'm SRU Buddy, SR University's 
 official AI companion") and has no name when the name is not valid.
 
 ### The contact gate (P0-9)
-> Since 14 Dec 2026 the gate asks only before fee details (the mobile number), and the name is asked after two
+> Since 14 Dec 2026 the gate asks only before fee details (since 2 Jan 2027 for the name and the mobile number, docs/137), and the name is asked after two
 > answers in a card. See docs/85, "Contact timing".
 
 * A message is "only details" when, after removing the name, the number and filler words ("my name is", "here",

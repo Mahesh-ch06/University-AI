@@ -65,6 +65,7 @@ async def test_a_declined_offer_stays_away(number, how):                        
         assert not said.cards and not said.name_asked
     other = await chat.say("library timings")
     assert "8:00 AM" in other.text or "8 AM" in other.text
+    await chat.give(name="Asha")
     again = await chat.say(NEXT_GAP)
     assert "doesn’t specify" in again.text and again.offer is None    # the answer is the same, without the offer
     await memory.flush_state_writes()
@@ -96,7 +97,7 @@ def test_a_completed_question_never_borrows_from_the_next_sentence():
 @pytest.mark.parametrize("how", ["tap", "typed"])
 async def test_a_change_of_mind_brings_back_the_declined_question(number, how):
     """"Not now", then the student asks for the call after all: their question is still there, until the next one."""
-    chat = Chat()
+    chat = Chat(gives_name=True)
     offer = (await chat.say(GAP)).offer
     await (chat.dismiss(offer) if how == "tap" else chat.say("not now"))
     again = await chat.say("Get a counsellor update")

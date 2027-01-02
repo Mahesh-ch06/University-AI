@@ -4,8 +4,8 @@ import { mockApi, settle, sseAnswer } from "./mockApi";
 
 const FEE_Q = "What is the B.Tech CSE fee?";
 const FEE_ANSWER = "B.Tech CSE tuition for 2027-28 is shown in the card below.";
-const GATE = "Happy to help with the fees! Please add your 10-digit mobile number in the form below, and I'll share "
-  + "the fee details right after.";
+const GATE = "Happy to help with the fees! Please add your name and 10-digit mobile number in the form below, and I'll "
+  + "share the fee details right after.";
 
 async function open(page: Page, opts: { name?: string; phone?: string; full?: boolean; rejectSave?: boolean } = {}) {
   const sent: string[] = [];
@@ -58,9 +58,9 @@ async function open(page: Page, opts: { name?: string; phone?: string; full?: bo
             "Explore programmes", "Tell me about placements at SRU"]} : {}) });
       }
       const fee = /fee/i.test(msg);
-      const reply = fee && !phoneOnFile
-        ? sseAnswer(GATE, { cards: [{ type: "contact_details_form", missing: opts.name ? ["phone"] : ["name", "phone"],
-          reason: "fee" }] })
+      const missing = [...(named ? [] : ["name"]), ...(phoneOnFile ? [] : ["phone"])];      // SRU, 2 Jan 2027: both
+      const reply = fee && missing.length
+        ? sseAnswer(GATE, { cards: [{ type: "contact_details_form", missing, reason: "fee" }] })
         : sseAnswer(fee ? FEE_ANSWER : `Here is what I found about ${msg.toLowerCase()}.`, sent.length === 2 && !opts.name && !fee
           ? {name_invitation: {reason: "introduction", prompt: "I can tell you more about campus life. What should I call you?"}} : {});
       return settle(route, { headers: { "Content-Type": "text/event-stream" }, body: reply });
@@ -163,12 +163,12 @@ test("an old name prompt cannot lock the input after reload", async ({ page }) =
   await expect(page.getByRole("textbox", { name: "Ask SRU Buddy" })).toBeEnabled();
 });
 
-test("a fee-first visitor can decline the phone step and continue anonymously", async ({ page }) => {
+test("a fee-first visitor can close the form and continue anonymously, without any fee", async ({ page }) => {
   const chat = await open(page);
   await chat.ask(FEE_Q);
   const form = page.getByRole("region", { name: "Student details" });
-  await expect(form.getByLabel("Your Name")).toHaveCount(0);
-  await expect(form.getByLabel("Mobile Number")).toBeVisible();
+  await expect(form.getByLabel("Your Name")).toBeVisible();
+  await expect(form.getByLabel("Mobile Number")).toHaveCount(0);
   await form.getByRole("button", { name: "Not now" }).click();
   await expect(form).toHaveCount(0);
   await expect(chat.box).toBeEnabled();
@@ -251,7 +251,7 @@ for (const full of [false, true]) {
     expect(chat.puts[0]).toMatchObject({name: "Kiran Rao", phone: null});
     await expect(page.getByLabel("Mobile Number")).toHaveCount(0);
     await chat.ask(FEE_Q);
-    await expect(page.getByLabel("Mobile Number")).toBeVisible();
+    await expect(page.getByLabel("Mobile Number")).toBeVisible();            // the name is known: only the number is asked
     await expect(page.getByLabel("Your Name")).toHaveCount(0);
     await page.getByLabel("Mobile Number").fill("9876511111");
     await page.getByRole("region", {name: "Student details"}).getByRole("button", {name: /View Fee Details/}).click();
@@ -261,22 +261,31 @@ for (const full of [false, true]) {
   });
 }
 
-test("a first-turn fee request accepts a mobile alone, including on a legacy fee card", async ({page}) => {
+test("a first-turn fee request takes the name, then the mobile, and only then shows the fee", async ({page}) => {
   const chat = await open(page);
   await chat.ask(FEE_Q);
   const form = page.getByRole("region", {name: "Student details"});
-  await expect(form.getByLabel("Your Name")).toHaveCount(0);
+  await form.getByLabel("Your Name").fill("1");
+  await form.getByRole("button", {name: "Continue"}).click();
+  await expect(form.getByRole("alert")).toBeVisible();
+  expect(chat.puts).toHaveLength(0);
+  await form.getByLabel("Your Name").fill("Kiran Rao");
+  await form.getByRole("button", {name: "Continue"}).click();
+  await expect(form.getByLabel("Mobile Number")).toBeVisible();
+  await expect(page.getByText(FEE_ANSWER)).toHaveCount(0);
+  expect(chat.puts).toHaveLength(1);
   await form.getByLabel("Mobile Number").fill("123");
   await form.getByRole("button", {name: /View Fee Details/}).click();
   await expect(form.getByRole("alert")).toBeVisible();
-  expect(chat.puts).toHaveLength(0);
+  expect(chat.puts).toHaveLength(1);
   await form.getByLabel("Mobile Number").fill("9876511111");
   await form.getByRole("button", {name: /View Fee Details/}).click();
   await expect(page.getByText(FEE_ANSWER)).toBeVisible();
   expect(chat.sent).toEqual([FEE_Q, "View fee details"]);
   await expect(page.getByText(FEE_Q, {exact:true})).toHaveCount(1);
-  expect(chat.puts.every(p => !p.name)).toBe(true);
-  await expect(page.getByLabel("Your Name")).toHaveCount(0);
+  expect(chat.puts.at(-1)).toMatchObject({name: "Kiran Rao", phone: "9876511111"});
+  await expect(form).toHaveCount(0);
+  expect(chat.leads).toEqual([]);
 });
 
 for (const full of [false, true]) {
@@ -291,9 +300,15 @@ for (const full of [false, true]) {
     await expect(form).toHaveCount(0);
     expect(chat.puts).toHaveLength(1);
     expect(chat.puts[0]).toMatchObject({name: null, phone: "9000012345"});
-    await chat.ask(FEE_Q);
+    await chat.ask(FEE_Q);                                                        // the number alone shows no fee
+    await expect(form.getByLabel("Mobile Number")).toHaveCount(0);
+    await expect(page.getByText(FEE_ANSWER)).toHaveCount(0);
+    await form.getByLabel("Your Name").fill("Kiran Rao");
+    await form.getByRole("button", {name: "Continue"}).click();
     await expect(page.getByText(FEE_ANSWER)).toBeVisible();
-    expect(chat.sent).toEqual(["take my number", FEE_Q]);
+    await expect(form).toHaveCount(0);
+    expect(chat.sent).toEqual(["take my number", FEE_Q, "View fee details"]);
+    expect(chat.puts.at(-1)).toMatchObject({name: "Kiran Rao", phone: null});
     expect(chat.leads).toEqual([]);
     await expect(page.getByText("Mobile number saved.")).toHaveCount(0);
   });

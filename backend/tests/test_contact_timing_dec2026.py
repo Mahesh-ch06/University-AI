@@ -200,12 +200,15 @@ async def test_split_price_never_reaches_the_stream_before_the_policy_check(monk
 
 @pytest.mark.parametrize("message", ["What is the hostel fee?", "B.Tech CSE tuition", "Any scholarships?"])
 @pytest.mark.parametrize("opt_in", [False, True])
-def test_fee_first_accepts_only_phone_and_resumes_without_a_name(monkeypatch, message, opt_in):
-    replies, profile, state, saved, _ = _turns(monkeypatch, [message, PHONE], opt_in=opt_in)
+def test_a_fee_needs_the_number_and_the_name(monkeypatch, message, opt_in):
+    """SRU, 2 Jan 2027: no fee until both are given. The number alone opens the form again for the name."""
+    replies, profile, state, saved, _ = _turns(monkeypatch, [message, PHONE, "Asha Verma"], opt_in=opt_in)
     form = next(c for c in replies[0]["cards"] if c.get("type") == "contact_details_form")
-    assert form["reason"] == "fee" and form["missing"] == ["phone"]
-    assert "name" not in replies[0]["answer"].lower() and "₹" not in replies[0]["answer"]
-    assert profile.get("phone") == PHONE and not profile.get("name")
+    assert form["reason"] == "fee" and form["missing"] == ["name", "phone"]
+    assert "your name and 10-digit mobile number" in replies[0]["answer"] and "₹" not in replies[0]["answer"]
+    form = next(c for c in replies[1]["cards"] if c.get("type") == "contact_details_form")
+    assert form["missing"] == ["name"] and "₹" not in str((replies[1]["answer"], replies[1]["cards"]))
+    assert profile.get("phone") == PHONE and profile.get("name") == "Asha Verma"
     assert not state.get("gate_pending") and not callbacks(saved)
     expected = [("fee_enquiry", None)] if opt_in else []
     assert [(lead["metadata"]["request_type"], lead["name"]) for lead in saved] == expected
@@ -213,7 +216,8 @@ def test_fee_first_accepts_only_phone_and_resumes_without_a_name(monkeypatch, me
 
 
 def test_fee_retry_and_callback_have_distinct_requirements():
-    assert "name" not in details_forms.fee_phone_text({}, bad_digits=8).lower()
+    assert "name and 10-digit mobile number" in details_forms.fee_phone_text({}, bad_digits=8)
+    assert "name" not in details_forms.fee_phone_text({"name": "Asha"}, bad_digits=8).lower()
     assert details_forms.contact_form_card({}, reason="callback")["missing"] == ["name", "phone"]
 
 

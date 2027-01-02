@@ -75,7 +75,7 @@ def test_api_contact_contract(mode, monkeypatch):
     assert api.post(path + "calculate", json=personalised).is_success is False
     assert api.post(path + "calculate", json={**body, "hostel": "ac_4"}).is_success is False
     sid = uuid.uuid4().hex
-    assert api.put(path + "profile", json={"session_id": sid, "phone": "9876543210"}).is_success
+    assert api.put(path + "profile", json={"session_id": sid, "name": "Asha", "phone": "9876543210"}).is_success
     headers = {"X-Session-Id": sid}
     assert api.post(path + "calculate", headers=headers, json=personalised).json()["scholarship_percent"] == 30
     assert "slabs" in api.get(path + "fee-config", headers=headers).json()["programs"][0]
@@ -88,7 +88,7 @@ async def test_public_only_does_not_use_saved_marks(question, monkeypatch, chat)
     await memory.update_profile(chat.sid, percent=92, board="state_board")
     done = await chat(question, phone=False)
     assert "₹" not in done["answer"] and "30%" not in done["answer"]
-    assert done["cards"][0]["missing"] == ["phone"]
+    assert done["cards"][0]["missing"] == ["name", "phone"]
     private = await chat("Calculate my CSE fee with 92%", phone=False)
     assert "₹" not in private["answer"] and private["cards"][0]["reason"] == "fee"
     assert not (await chat.state()).get("pending_action")
@@ -97,7 +97,7 @@ async def test_public_only_does_not_use_saved_marks(question, monkeypatch, chat)
 async def test_explicit_standard_lookup_and_correction(monkeypatch):
     monkeypatch.setattr(config, "FEE_CONTACT_POLICY", "optional")
     sid = uuid.uuid4().hex
-    await memory.update_profile(sid, percent=92, board="state_board", phone="9000012345")
+    await memory.update_profile(sid, percent=92, board="state_board", name="Asha", phone="9000012345")
     recorder = Recorder([_text("Standard tuition is ₹3,40,000 per year.")])
     done = [e async for e in agent.run_agent("Standard CSE fees", sid, "c", source="typed",
                                              client=recorder, require_contact_details=True)][-1]
@@ -216,7 +216,7 @@ async def test_active_room_choice_survives_a_library_question(chat):
 async def test_legacy_value_first_flag_cannot_bypass_mobile(monkeypatch, chat):
     monkeypatch.setattr(config, "FEE_CONTACT_POLICY", "value_first")
     q = await chat("What are the standard fees?", phone=False)
-    assert q["cards"][0]["missing"] == ["phone"] and "₹" not in q["answer"]
+    assert q["cards"][0]["missing"] == ["name", "phone"] and "₹" not in q["answer"]
     assert "₹" not in (await chat("CSE", phone=False))["answer"]
 
 

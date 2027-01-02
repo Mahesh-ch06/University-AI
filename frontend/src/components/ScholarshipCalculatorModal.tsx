@@ -69,11 +69,14 @@ const HOSTEL_ORDER = ["non_ac_4", "non_ac_3", "ac_4", "ac_3", "ac_2"];
 
 type LockedTable = {
   status: "needs_mobile_number";
+  /** "name", "phone": what this chat still needs before a fee may be shown. */
+  missing?: string[];
   programs: { key: string; name: string; tuition_per_year?: string }[];
 };
 
 export default function ScholarshipCalculatorModal(props: Props) {
   const [table, setTable] = useState<FeeConfig | LockedTable | null>(null);
+  const [name, setName] = useState(() => readStudentDetails()?.name?.trim() || "");
   const [phone, setPhone] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -102,18 +105,25 @@ export default function ScholarshipCalculatorModal(props: Props) {
     setLoading(true);
     setAttempt((a) => a + 1);
   };
+  const missing = table?.missing || ["phone"];
+  const askName = missing.includes("name");
+  const askPhone = missing.includes("phone");
   const unlock = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!cleanPhone(phone)) {
+    if (askName && name.trim().length < 2) {
+      setError("Please enter your name.");
+      return;
+    }
+    if (askPhone && !cleanPhone(phone)) {
       setError("Please enter a valid 10-digit mobile number.");
       return;
     }
     setLoading(true);
     try {
       const activeConv = safeSession.getItem("sru_active_conv_id");
-      await saveStudentDetails(getSessionId(), { phone }, true, {
+      await saveStudentDetails(getSessionId(), { ...(askName ? { name: name.trim() } : {}), ...(askPhone ? { phone } : {}) }, true, {
         requireConfirmation: true,
-        lead: optIn ? { reason: "fee_calculator", consent: true, conversation_id: activeConv || undefined } : undefined,
+        lead: askPhone && optIn ? { reason: "fee_calculator", consent: true, conversation_id: activeConv || undefined } : undefined,
       });
       retry();
     } catch (err) {
@@ -131,16 +141,21 @@ export default function ScholarshipCalculatorModal(props: Props) {
         <form className="calc-input-section" onSubmit={unlock}>
           <div className="calc-input-box">
             {loading ? <p role="status">Checking fee access…</p> : table ? <>
-              <label className="calc-input-label" htmlFor="fee-phone">Mobile number for a personalised estimate</label>
+              {askName && <>
+                <label className="calc-input-label" htmlFor="fee-name">Your name</label>
+                <input type="text" className="calc-main-input" id="fee-name" value={name} autoComplete="name" autoCapitalize="words"
+                  maxLength={80} placeholder="Your name" onChange={(e) => { setName(e.target.value); setError(""); }} />
+              </>}
+              {askPhone && <label className="calc-input-label" htmlFor="fee-phone">Mobile number for a personalised estimate</label>}
               <div className="calc-input-action-row">
-                <input type="tel" className="calc-main-input" id="fee-phone" value={phone} autoComplete="tel" inputMode="tel" placeholder="10-digit mobile number"
-                  onChange={(e) => { setPhone(e.target.value); setOptIn(false); }} />
+                {askPhone && <input type="tel" className="calc-main-input" id="fee-phone" value={phone} autoComplete="tel" inputMode="tel" placeholder="10-digit mobile number"
+                  onChange={(e) => { setPhone(e.target.value); setOptIn(false); }} />}
                 <button className="calc-submit-btn" type="submit">View calculator</button>
               </div>
-              <label className="calc-consent-label">
+              {askPhone && <label className="calc-consent-label">
                 <input type="checkbox" checked={optIn} onChange={(e) => setOptIn(e.target.checked)} />
                 <span>{CONSENT_LINE} (Optional)</span>
-              </label>
+              </label>}
               <button type="button" className="calc-not-now-btn" onClick={props.onClose}>Not now</button>
             </> : <button type="button" className="calc-submit-btn" onClick={retry}>Retry</button>}
             {error && <p role="alert">{error}</p>}

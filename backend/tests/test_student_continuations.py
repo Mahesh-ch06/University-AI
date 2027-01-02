@@ -42,11 +42,12 @@ async def test_minimum_is_not_a_scholarship_or_offer(chat):
     assert "below" in result["answer"] and "academic minimum" in result["answer"]
 
 
-async def test_score_total_for_other_boards_and_interrupted_clarification(chat):
+@pytest.mark.parametrize("reply", ["90%", "it is 90 percent", "500"])
+async def test_percentage_for_other_boards_and_interrupted_clarification(chat, reply):
     await chat("I got 450 marks")
     answer = await chat("CBSE")
-    assert "maximum" in answer["answer"] and "%" not in answer["answer"]
-    assert "90%" in (await chat("500"))["answer"]
+    assert "What percentage" in answer["answer"] and "maximum" not in answer["answer"]
+    assert "90%" in (await chat(reply))["answer"]
     await chat("I got 650 marks in Intermediate")
     await chat("Do you have a music club?")
     assert not (await chat.state()).get("merit_step")

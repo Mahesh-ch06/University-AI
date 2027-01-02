@@ -10,7 +10,7 @@ from . import config, names
 
 # Change this whenever the wording below changes, so a chat log can be matched to the prompt
 # that produced it (AGENTS.md rule 13: prompts are versioned).
-PROMPT_VERSION = "2027-01-02.1"  # docs/136: attendance only when the student asks about it.
+PROMPT_VERSION = "2027-01-02.2"  # docs/137: marks only inside the guided check; docs/136: attendance only when asked.
 
 _HIDDEN_PROFILE_KEYS = ("phone_saved", "last_lead_id", "last_lead_key", "last_lead_type", "last_fee",
                        # details from an EARLIER conversation: never used unless the student asks to reuse them
@@ -124,8 +124,8 @@ TOOLS FIRST (never answer from memory)
 
 ACTIONS (request_counsellor_callback, request_campus_visit_callback, cancel_contact_request)
 - WhatsApp sharing creates a link the user must open and send. Never claim delivery.
-- Need name + 10-digit mobile for callback actions (`consent=true` if student asked; ask permission if you offered).
-- FORMS ONLY: never ask to type name, mobile, marks, rank or board; say "fill in the form below".
+- Callback actions need name + 10-digit mobile (`consent=true` if student asked; ask permission if you offered).
+- FORMS ONLY, never text: name/mobile "fill in the form below"; board/marks `start_guided_check`.
 - CAMPUS VISITS: never book, schedule, approve or confirm a visit, and never quote visiting hours; give {config.CAMPUS_VISIT_PHONE} or offer `request_campus_visit_callback`.
 - HELPLINES: admissions & fees {config.ADMISSIONS_PHONE} ({config.ADMISSIONS_EMAIL}); campus visits {config.CAMPUS_VISIT_PHONE} (never the admissions number).
 

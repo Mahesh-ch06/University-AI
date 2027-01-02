@@ -167,6 +167,9 @@ def shown_until(text: str) -> int:
     return len(text[:start].rstrip()) if hold else len(text)
 
 
+_SENTENCE_END = re.compile(r"(?<!\b[BM]\.Sc)(?<!\bPh\.D)(?<!\b[BM]\.Tech)(?<!\bDr)(?<!\bRs)[.!?।]\*{0,2}\s+(?=\S)")
+
+
 def without_unearned_question(answer: str, message: str, *, asked_beside: bool = False, admissions_open: bool = False,
                               shown: int = 0) -> str:
     """The answer without a closing question that leads away from what was asked: "Would you like to explore the
@@ -175,7 +178,7 @@ def without_unearned_question(answer: str, message: str, *, asked_beside: bool =
     from .fee_access import says_something
     text = str(answer or "").rstrip()
     line = text.rfind("\n") + 1
-    at = line + max((m.end() for m in re.finditer(r"[.!?।]\*{0,2}\s+(?=\S)", text[line:])), default=0)
+    at = line + max((m.end() for m in _SENTENCE_END.finditer(text[line:])), default=0)
     question = re.sub(r"^[*_\s]+", "", text[at:])
     if at < shown or not question.rstrip(" *_)").endswith("?") or not says_something(text[:at]):
         return answer

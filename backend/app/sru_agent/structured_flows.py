@@ -171,7 +171,7 @@ async def run_fee_or_explore_turn(
                 from . import wording
                 waiting = {"pending_estimate": True, "active_program": fee_args.get("program")}
                 return {"outcome": "say", "text": "\n\n".join((wording.line("estimate_ready", english=True)[0],
-                                                              details_forms.phone_line("", waiting, english=True)[0])),
+                                                              details_forms.phone_line("", waiting, profile=profile, english=True)[0])),
                         "cards": [details_forms.contact_form_card(profile, reason="scholarship")],
                         "suggestions": [], "exact_chips": True, "intake_decision": dec,
                         "is_other_fee_inquiry": False, "profile": profile}

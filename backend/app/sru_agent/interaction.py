@@ -28,8 +28,9 @@ NAMING = "naming"            # my name is Asha; don't use my name
 NUDGE = "nudge"              # "?", "..."
 
 TRY_AGAIN = "Try again"      # the one button under "I'm busy": it asks the same question again
-INVITE_AFTER = 2             # real exchanges before the name question (one or two more when the answer ends with an offer)
-QUIET_AFTER_NO = 3           # after a refusal, the name question waits for the third exchange that follows
+INVITE_AFTER = 2             # real exchanges before the name question (one more when the answer ends with an offer)
+ASK_BY = 3                   # ... and never later than the reply to the third message, whatever was said (SRU, 2 Jan 2027)
+QUIET_AFTER_NO = 3           # after a refusal the earlier moment is passed over; the third message still asks
 NAME_DUE = "name_due"        # profile key: the name was asked for, so a new chat cannot be used to go around it
 _REMEMBERED = 24             # how many past questions are kept (as digests) to recognise a repeat
 
@@ -291,7 +292,8 @@ def name_given(message: str, *, answers_step: bool = False) -> str | None:
             or intents.small_talk(text) or max(map(len, text.split())) > 18      # words run together, not a name
             or re.match(r"(?:what|where|when|which|how|why)|(?:who|is|are|can|do|does|tell|show|give|i\s+want)\b", text, re.I)
             or re.search(r"\b(?:placement|training|internship|curriculum|syllabus|rank|hostel|marks?|board|canteen|library|sports?|"
-                         r"clubs?|labs?|bus|transport|campus|admission|course|branch|faculty|state|other|details)s?\b", text, re.I)):
+                         r"clubs?|labs?|bus|transport|campus|admission|course|branch|faculty|state|other|details|estimate|quote|continue|resume)s?\b",
+                         text, re.I)):
         return None
     found = intents.extract_name(text, bare_ok=len(text.split()) <= 3)
     return names.usable(found) if found else None
@@ -440,12 +442,15 @@ def subject_name(key: str | None) -> str | None:
 
 # ---- after the answer ---------------------------------------------------------------------------------------------
 async def settle(done: dict, turn: Turn, message: str, session_id: str, conversation_id, *, held_back: bool = False,
-                 resumed: str | None = None, meaning: str | None = None) -> dict | None:
+                 busy: bool = False, resumed: str | None = None, meaning: str | None = None) -> dict | None:
     """Count this turn, now that its answer is ready, and return the name question when it fits here.
 
     A real exchange is a new question or choice, or the entry that completes a check. Greetings, repeats, values
     typed into a field, refusals, corrections and failed answers are not. A question that is held for a mobile
-    number counts when its answer is shown. The name is asked once per chat."""
+    number counts when its answer is shown. The name is asked once per chat.
+
+    held_back: a better moment is near, so wait, but not past the third message. busy: another form or a confirmation is
+    under this reply, so the question comes with the next one."""
     state = await memory.get_conversation_state(session_id, conversation_id)
     count, asked = int(state.get("meaningful_count") or 0), list(state.get("asked_before") or [])
     waiting = step_waiting(state)
@@ -453,7 +458,8 @@ async def settle(done: dict, turn: Turn, message: str, session_id: str, conversa
     finished = turn.kind == STEP and turn.step and (not waiting or turn.step == "phone" != waiting)
     mark = _digest(resumed or message) if turn.counts else _digest(f"finished {resumed or message}")
     new = bool((turn.counts or finished) and waiting != "phone" and mark and mark not in asked and done.get("answer"))
-    changes = {}
+    seen = int(state.get("messages_seen") or 0) + 1
+    changes = {"messages_seen": seen}
     if new:
         count += 1
         changes.update(meaningful_count=count, asked_before=[*asked, mark][-_REMEMBERED:])
@@ -465,9 +471,10 @@ async def settle(done: dict, turn: Turn, message: str, session_id: str, conversa
     said = str(done.get("answer") or "")
     question = said.rstrip(" *_)").endswith("?")
     picking = bool(_PICK.search(said))          # "Choose a programme below": the next word is that choice, not a name
-    if (new and not refused and not held_back and not waiting and not picking and not state.get("name_asked") and count >= INVITE_AFTER
-            and count >= int(state.get("name_waits_until") or 0)
-            and not (question and count <= INVITE_AFTER + bool(done.get("_choices")))
+    early = (new and not held_back and count >= INVITE_AFTER and count >= int(state.get("name_waits_until") or 0)
+             and not (question and count <= INVITE_AFTER + bool(done.get("_choices"))))
+    due = seen >= ASK_BY and done.get("answer") and turn is not UNREAD and turn.kind not in (CLOSING, DECLINE, UPSET, NAMING)
+    if ((early or due) and not (busy or refused or waiting or picking or state.get("name_asked"))
             and not any(str(c.get("type") or "").startswith(("contact_details_form", "counsellor_", "home_state"))
                         for c in done.get("cards") or [])
             and not (await memory.get_profile(session_id)).get("name")):

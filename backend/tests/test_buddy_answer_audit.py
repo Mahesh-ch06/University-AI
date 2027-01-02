@@ -73,7 +73,7 @@ async def test_tuition_components_use_policy_and_ask_for_phone_first(chat, monke
     monkeypatch.setattr(config, "FEE_CONTACT_POLICY", "strict")
     locked = await chat(CHARGES, phone=False)
     assert "₹" not in locked["answer"]
-    assert any(c.get("missing") == ["phone"] for c in locked["cards"])
+    assert any(c.get("missing") == ["name", "phone"] for c in locked["cards"])
     reply = await chat(CHARGES)
     text = reply["answer"]
     assert fees.inr(fees.charge_amount("exam_fee")) in text

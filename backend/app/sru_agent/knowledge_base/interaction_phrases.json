@@ -156,25 +156,39 @@
    "hi": "कोई बात नहीं, खुशी हुई।"
   },
   "why_number": {
-   "en": "SRU shares course fees and scholarship amounts only after a mobile number is added, so the number opens **{topic}** in this chat. Saving it is not a request for a call. The box about being contacted is separate and optional, and a callback is something you ask for yourself.\n\nYou can add the number in the form, or choose **Not now** and keep asking about anything else.",
-   "te-Latn": "Course fees, scholarship amounts ni SRU mobile number ichaka matrame chupistundi. Anduke number isthe ee chat lo **{topic}** open avutundi. Number save cheste call request chesinattu kaadu. Contact cheyyadaniki unna box veru, adi mee ishtam. Meeru adigithe matrame callback arrange chestaru.\n\nForm lo number ivvandi, leda **Not now** enchukoni vere emaina adagandi.",
-   "te": "కోర్సు ఫీజులు, స్కాలర్‌షిప్ మొత్తాలను SRU మొబైల్ నంబర్ ఇచ్చాకే చూపిస్తుంది. అందుకే నంబర్ ఇస్తే ఈ చాట్‌లో **{topic}** తెరుచుకుంటుంది. నంబర్ సేవ్ చేయడం అంటే కాల్ కోరినట్టు కాదు. మిమ్మల్ని సంప్రదించడానికి ఉన్న బాక్స్ వేరు, అది మీ ఇష్టం. మీరు అడిగితేనే కాల్‌బ్యాక్ ఏర్పాటు చేస్తారు.\n\nఫారంలో నంబర్ ఇవ్వండి, లేదా **Not now** ఎంచుకుని వేరే ఏదైనా అడగండి.",
-   "hi-Latn": "SRU course fees aur scholarship ki rakam mobile number dene ke baad hi dikhata hai, isliye number se is chat mein **{topic}** khulta hai. Number save karna call ki request nahi hai. Contact wala box alag hai aur optional hai. Callback tabhi arrange hota hai jab aap maangein.\n\nForm mein number de sakte hain, ya **Not now** chunkar kuch aur poochh sakte hain.",
-   "hi": "SRU कोर्स की फीस और छात्रवृत्ति की राशि मोबाइल नंबर देने के बाद ही दिखाता है, इसलिए नंबर से इस चैट में **{topic}** खुलता है। नंबर सेव करना कॉल का अनुरोध नहीं है। संपर्क वाला बॉक्स अलग है और वैकल्पिक है। कॉलबैक तभी तय होता है जब आप माँगें।\n\nफ़ॉर्म में नंबर दे सकते हैं, या **Not now** चुनकर कुछ और पूछ सकते हैं।"
+   "en": "SRU shares course fees and scholarship amounts only after your name and mobile number are added, so they open **{topic}** in this chat. Saving them is not a request for a call. The box about being contacted is separate and optional, and a callback is something you ask for yourself.\n\nYou can add them in the form, or choose **Not now** and keep asking about anything else.",
+   "te-Latn": "Course fees, scholarship amounts ni SRU mee peru, mobile number ichaka matrame chupistundi. Anduke avi isthe ee chat lo **{topic}** open avutundi. Number save cheste call request chesinattu kaadu. Contact cheyyadaniki unna box veru, adi mee ishtam. Meeru adigithe matrame callback arrange chestaru.\n\nForm lo avi ivvandi, leda **Not now** enchukoni vere emaina adagandi.",
+   "te": "కోర్సు ఫీజులు, స్కాలర్‌షిప్ మొత్తాలను SRU మీ పేరు, మొబైల్ నంబర్ ఇచ్చాకే చూపిస్తుంది. అందుకే అవి ఇస్తే ఈ చాట్‌లో **{topic}** తెరుచుకుంటుంది. నంబర్ సేవ్ చేయడం అంటే కాల్ కోరినట్టు కాదు. మిమ్మల్ని సంప్రదించడానికి ఉన్న బాక్స్ వేరు, అది మీ ఇష్టం. మీరు అడిగితేనే కాల్‌బ్యాక్ ఏర్పాటు చేస్తారు.\n\nఫారంలో అవి ఇవ్వండి, లేదా **Not now** ఎంచుకుని వేరే ఏదైనా అడగండి.",
+   "hi-Latn": "SRU course fees aur scholarship ki rakam naam aur mobile number dene ke baad hi dikhata hai, isliye inse is chat mein **{topic}** khulta hai. Number save karna call ki request nahi hai. Contact wala box alag hai aur optional hai. Callback tabhi arrange hota hai jab aap maangein.\n\nForm mein dono de sakte hain, ya **Not now** chunkar kuch aur poochh sakte hain.",
+   "hi": "SRU कोर्स की फीस और छात्रवृत्ति की राशि नाम और मोबाइल नंबर देने के बाद ही दिखाता है, इसलिए इनसे इस चैट में **{topic}** खुलता है। नंबर सेव करना कॉल का अनुरोध नहीं है। संपर्क वाला बॉक्स अलग है और वैकल्पिक है। कॉलबैक तभी तय होता है जब आप माँगें।\n\nफ़ॉर्म में दोनों दे सकते हैं, या **Not now** चुनकर कुछ और पूछ सकते हैं।"
   },
   "why_number_general": {
-   "en": "A mobile number is needed only to see course fees and scholarship amounts, or when you ask SRU to call you. Everything else here works without it, and saving a number is not a request for a call.",
-   "te-Latn": "Course fees, scholarship amounts chudataniki, leda SRU nunchi call kaavali ante matrame mobile number kaavali. Migatavi anni number lekunda adagachu. Number save cheste call request chesinattu kaadu.",
-   "te": "కోర్సు ఫీజులు, స్కాలర్‌షిప్ మొత్తాలు చూడటానికి, లేదా SRU నుంచి కాల్ కావాలంటే మాత్రమే మొబైల్ నంబర్ కావాలి. మిగతావన్నీ నంబర్ లేకుండా అడగవచ్చు. నంబర్ సేవ్ చేయడం అంటే కాల్ కోరినట్టు కాదు.",
-   "hi-Latn": "Mobile number sirf course fees aur scholarship ki rakam dekhne ke liye, ya jab aap SRU se call maangein tab chahiye. Baaki sab kuch bina number ke poochh sakte hain. Number save karna call ki request nahi hai.",
-   "hi": "मोबाइल नंबर सिर्फ़ कोर्स की फीस और छात्रवृत्ति की राशि देखने के लिए, या जब आप SRU से कॉल माँगें, तब चाहिए। बाकी सब कुछ बिना नंबर के पूछ सकते हैं। नंबर सेव करना कॉल का अनुरोध नहीं है।"
+   "en": "Course fees and scholarship amounts need your name and mobile number, and so does a call you ask SRU for. Everything else here works without it, and saving a number is not a request for a call.",
+   "te-Latn": "Course fees, scholarship amounts chudataniki, leda SRU nunchi call kaavali ante matrame mee peru, mobile number kaavali. Migatavi anni number lekunda adagachu. Number save cheste call request chesinattu kaadu.",
+   "te": "కోర్సు ఫీజులు, స్కాలర్‌షిప్ మొత్తాలు చూడటానికి, లేదా SRU నుంచి కాల్ కావాలంటే మాత్రమే మీ పేరు, మొబైల్ నంబర్ కావాలి. మిగతావన్నీ నంబర్ లేకుండా అడగవచ్చు. నంబర్ సేవ్ చేయడం అంటే కాల్ కోరినట్టు కాదు.",
+   "hi-Latn": "Aapka naam aur mobile number sirf course fees aur scholarship ki rakam dekhne ke liye, ya jab aap SRU se call maangein tab chahiye. Baaki sab kuch bina number ke poochh sakte hain. Number save karna call ki request nahi hai.",
+   "hi": "आपका नाम और मोबाइल नंबर सिर्फ़ कोर्स की फीस और छात्रवृत्ति की राशि देखने के लिए, या जब आप SRU से कॉल माँगें, तब चाहिए। बाकी सब कुछ बिना नंबर के पूछ सकते हैं। नंबर सेव करना कॉल का अनुरोध नहीं है।"
+  },
+  "fee_details_ask": {
+   "en": "To see **{topic}**, enter your name and 10-digit mobile number. Both are needed for fees and scholarships.",
+   "te-Latn": "**{topic}** chudataniki mee peru, 10-digit mobile number ivvandi. Fees, scholarships kosam rendu kaavali.",
+   "te": "**{topic}** చూడటానికి మీ పేరు, 10 అంకెల మొబైల్ నంబర్ ఇవ్వండి. ఫీజులు, స్కాలర్‌షిప్‌ల కోసం రెండూ కావాలి.",
+   "hi-Latn": "**{topic}** dekhne ke liye apna naam aur 10-digit mobile number dein. Fees aur scholarship ke liye dono zaroori hain.",
+   "hi": "**{topic}** देखने के लिए अपना नाम और 10 अंकों का मोबाइल नंबर दें। फीस और छात्रवृत्ति के लिए दोनों ज़रूरी हैं।"
+  },
+  "fee_name_ask": {
+   "en": "To see **{topic}**, enter your name. It is needed for fees and scholarships.",
+   "te-Latn": "**{topic}** chudataniki mee peru ivvandi. Fees, scholarships kosam idi kaavali.",
+   "te": "**{topic}** చూడటానికి మీ పేరు ఇవ్వండి. ఫీజులు, స్కాలర్‌షిప్‌ల కోసం ఇది కావాలి.",
+   "hi-Latn": "**{topic}** dekhne ke liye apna naam dein. Fees aur scholarship ke liye yeh zaroori hai.",
+   "hi": "**{topic}** देखने के लिए अपना नाम दें। फीस और छात्रवृत्ति के लिए यह ज़रूरी है।"
   },
   "phone_ask": {
-   "en": "To see **{topic}**, enter your 10-digit mobile number. You can also skip this and keep chatting.",
-   "te-Latn": "**{topic}** chudataniki mee 10-digit mobile number ivvandi. Skip chesi vere emaina adagachu kuda.",
-   "te": "**{topic}** చూడటానికి మీ 10 అంకెల మొబైల్ నంబర్ ఇవ్వండి. దీన్ని వదిలేసి వేరే ఏదైనా అడగవచ్చు కూడా.",
-   "hi-Latn": "**{topic}** dekhne ke liye apna 10-digit mobile number dein. Ise chhodkar aap kuch aur bhi poochh sakte hain.",
-   "hi": "**{topic}** देखने के लिए अपना 10 अंकों का मोबाइल नंबर दें। इसे छोड़कर आप कुछ और भी पूछ सकते हैं।"
+   "en": "To see **{topic}**, enter your 10-digit mobile number. It is needed for fees and scholarships.",
+   "te-Latn": "**{topic}** chudataniki mee 10-digit mobile number ivvandi. Fees, scholarships kosam idi kaavali.",
+   "te": "**{topic}** చూడటానికి మీ 10 అంకెల మొబైల్ నంబర్ ఇవ్వండి. ఫీజులు, స్కాలర్‌షిప్‌ల కోసం ఇది కావాలి.",
+   "hi-Latn": "**{topic}** dekhne ke liye apna 10-digit mobile number dein. Fees aur scholarship ke liye yeh zaroori hai.",
+   "hi": "**{topic}** देखने के लिए अपना 10 अंकों का मोबाइल नंबर दें। फीस और छात्रवृत्ति के लिए यह ज़रूरी है।"
   },
   "estimate_ready": {
    "en": "Your scholarship estimate is ready.",

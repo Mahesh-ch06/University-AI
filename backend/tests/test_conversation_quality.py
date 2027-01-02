@@ -73,7 +73,8 @@ async def test_family_fee_still_needs_contact_and_plain_tuition_stays_standard(c
     gated = await chat("Maa abbayi fee entha?", phone=False)
     assert "₹" not in gated["answer"]
     assert any(card["type"] == "contact_details_form" for card in gated["cards"])
-    resumed = await chat("9876543210", phone=False)
+    assert "₹" not in (await chat("9876543210", phone=False))["answer"]         # the name is still missing
+    resumed = await chat("Asha Verma", phone=False)
     assert "CSE" in resumed["answer"] and "₹1,19,000" in resumed["answer"]
     standard = await chat("What is the B.Tech CSE tuition?")
     assert "₹1,70,000" in standard["answer"] and "before scholarships" in standard["answer"]

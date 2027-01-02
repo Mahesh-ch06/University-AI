@@ -54,7 +54,8 @@ async def test_slab_gate_keeps_course_after_phone(chat):
     gate = await chat("Scholarship slabs", source="button", phone=False)
     assert gate["cards"][0]["type"] == "contact_details_form"
     assert "40%" not in gate["answer"]
-    result = await chat("9876543210", phone=False)
+    assert "40%" not in (await chat("9876543210", phone=False))["answer"]       # the name is still missing
+    result = await chat("Asha Verma", phone=False)
     assert "Mechanical" in result["answer"] and "40%" in result["answer"]
 
 

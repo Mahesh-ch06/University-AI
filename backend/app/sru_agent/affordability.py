@@ -140,11 +140,9 @@ def match_special_concession(message: str) -> dict | None:
 
 def _marks_form(prog_key: str | None) -> dict:
     """The marks form for this step: marks are entered in the form, never asked for in text (Dec 2026)."""
-    card = build_counsellor_marks_card(max_marks=100, step_label="Step 1 of 2: Your marks",
-                                       title="What did you score in Intermediate / 10+2?",
-                                       subtitle="Enter your marks and the total they are out of (for example "
-                                                "870 out of 1000), or your percentage.")
-    card["max_marks"] = None   # any total: the student picks 1000, 470, 100...
+    card = build_counsellor_marks_card(max_marks=100, step_label="Step 1 of 2: Your percentage",
+                                       title="What percentage did you score in Intermediate / 10+2?",
+                                       subtitle="Enter your percentage, for example 87.")
     if prog_key:
         card["program"] = prog_key
     return card

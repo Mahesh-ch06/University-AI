@@ -276,6 +276,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   const [leadFormReason, setLeadFormReason] = useState<string | null>(null);
   // A contact request pauses one question. The name question pauses the chat until it is answered.
   const [namePrompt, setNamePrompt] = useState<string | null>(null);
+  const [contactMissing, setContactMissing] = useState<string[]>([]);      // what the server still needs for a fee answer
   const [phoneSaved, setPhoneSaved] = useState(false);
   const detailsFormOpen = showInlineLeadForm && leadFormReason !== "introduction";
   const nameStepOpen = showInlineLeadForm && leadFormReason === "introduction";
@@ -418,9 +419,9 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   const [typedContact, setTypedContact] = useState<TypedContact>();   // on this page only, never stored
   if (!showInlineLeadForm && typedContact) setTypedContact(undefined);
   const contactPrompt = showInlineLeadForm ? (
-    <ChatLeadForm key={leadFormReason || "contact"} onComplete={handleLeadFormComplete} pendingQuestion={pendingQuestion}
+    <ChatLeadForm key={`${leadFormReason || "contact"}:${contactMissing.join()}`} onComplete={handleLeadFormComplete} pendingQuestion={pendingQuestion}
       mode={leadFormReason === "introduction" ? "name" : "contact"} prompt={namePrompt}
-      reason={leadFormReason} onSkip={nameStepOpen ? undefined : handleLeadFormSkip}
+      reason={leadFormReason} missing={contactMissing} onSkip={nameStepOpen ? undefined : handleLeadFormSkip}
       onSentence={nameStepOpen ? text => void executeSendMessage(text) : undefined} busy={isLoading} typed={typedContact} onTyped={setTypedContact} />
   ) : phoneSaved ? (
     <div className="chat-lead-form" role="status">Mobile number saved.</div>
@@ -995,18 +996,21 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   }
 
   /**
-   * The server requested contact details (only a mobile for fees). Details are entered in the
+   * The server requested contact details (for fees: the name and the mobile, whichever is missing). Details are entered in the
    * contact form, never typed in the chat. When this browser already holds them (the server lost them, e.g. an
    * earlier save failed), they are saved again and the question is sent again once, with no form at all.
    */
   function handleContactFormRequest(question: string, source: "typed" | "button", gateMsgId: string,
-                                    reason: string | null = null, prompt?: string, waits = false) {
+                                    reason: string | null = null, prompt?: string, waits = false, missing: string[] = []) {
     const intro = reason === "introduction";
     const fee = reason === "fee" || reason === "scholarship";
     const local = readStudentDetails();
+    const needsName = !fee || missing.includes("name");
+    const needsPhone = fee ? !missing.length || missing.includes("phone") : !intro;
     const showForm = () => {
       contactResentRef.current = null;
       setNamePrompt(prompt || null);
+      setContactMissing(fee ? missing : []);
       setLeadFormReason(reason);
       // A voluntary profile save completes here. Only held questions need replay: under the name question that is
       // one the student sent before giving the name (waits), never the question that has its answer already.
@@ -1017,14 +1021,14 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
       pendingActionRef.current = {};
       setShowInlineLeadForm(true);
     };
-    if (reason === "profile_phone" || (!intro && !cleanPhone(local?.phone || "")) || (!fee && !local?.name?.trim())
+    if (reason === "profile_phone" || (needsPhone && !cleanPhone(local?.phone || "")) || (needsName && !local?.name?.trim())
         || contactResentRef.current !== null) {
       showForm();
       return;
     }
     contactResentRef.current = question;
     const generation = chatGenRef.current;
-    saveStudentDetails(sessionIdRef.current, { name: fee ? undefined : local?.name, phone: intro ? undefined : local?.phone },
+    saveStudentDetails(sessionIdRef.current, { name: needsName ? local?.name : undefined, phone: needsPhone ? local?.phone : undefined },
       true, { requireConfirmation: true })
       .then(() => {
         if (generation !== chatGenRef.current) return;
@@ -1044,7 +1048,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     const card = last?.role === "assistant" && last.cards?.find(c => c.type === "contact_details_form");
     if (!card || !last || !["fee", "scholarship", "introduction"].includes(card.reason)) return;
     const question = messages.at(-2)?.content || "";
-    handleContactFormRequest(question, "button", last.id, card.reason, card.prompt, Boolean(card.held));
+    handleContactFormRequest(question, "button", last.id, card.reason, card.prompt, Boolean(card.held), card.missing);
   }
 
   async function executeSendMessage(
@@ -1316,7 +1320,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
         const contactCard = finalCards.find(c => c.type === "contact_details_form") || data.name_invitation;
         if (contactCard) {
           handleContactFormRequest(text, source, data.message_id || assistantMsgId, contactCard.reason, contactCard.prompt,
-            Boolean(contactCard.held));
+            Boolean(contactCard.held), contactCard.missing);
         } else {
           contactResentRef.current = null;
           if (feeStepOpen && !data.keep_form) {

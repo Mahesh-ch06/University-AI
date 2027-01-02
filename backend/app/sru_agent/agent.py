@@ -394,11 +394,11 @@ def _held_topic(conv_state: dict) -> str | None:
     return details_forms.fee_topic(held, conv_state, article=wording.language()[0] == "en") if held else None
 
 
-def _keep_form_open(done: dict, conv_state: dict) -> None:
+def _keep_form_open(done: dict, conv_state: dict, profile: dict) -> None:
     """The open mobile form stays on the page under this reply. It is saved with the reply, so a reload keeps it too."""
     if held := conv_state.get("gate_pending"):
         reason = "scholarship" if held == "View my scholarship" else "fee"
-        done.update(keep_form=True, _open_form=details_forms.contact_form_card(reason=reason))
+        done.update(keep_form=True, _open_form=details_forms.contact_form_card(profile, reason=reason))
 
 
 def _known_details(profile: dict, conv_state: dict, which: str | None) -> str:
@@ -564,7 +564,7 @@ async def _about_the_chat(act, message: str, session_id: str, conversation_id, p
                          cards=cards, suggestions=chips, exact_chips=True, resume=False, localised=native and not step,
                          telemetry={"detected_intent": f"CHAT_{key.upper()}", "response_mode": "deterministic"}):
         if keep_form and ev.get("type") == "done":
-            _keep_form_open(ev, conv_state)
+            _keep_form_open(ev, conv_state, profile)
         yield ev
 
 
@@ -602,7 +602,7 @@ async def _about_the_estimate(about: str, message: str, session_id: str, convers
     """A corrected score, "what changed?", "show it again" or "what if?", answered from the estimate on file.
 
     Yields nothing when there is no estimate to talk about; the message then goes on like any other. locked: no
-    mobile number on file, so a corrected score is confirmed and no result is said."""
+    name or mobile number on file, so a corrected score is confirmed and no result is said."""
     person = view.person if view else "self"
     owner = "your" if person == "self" else f"your {person.replace('_', ' ')}’s"
     program, kept = estimates.program_of(conv_state, profile), conv_state.get(estimates.KEY) or {}
@@ -618,7 +618,9 @@ async def _about_the_estimate(about: str, message: str, session_id: str, convers
         if about != estimates.CORRECTED or not (step or conv_state.get("gate_pending")):
             return
         if not step:
-            text, keep_form = "Your estimate will use this score. Add your mobile number in the form to see it.", True
+            add = {"name": "your name", "phone": "your mobile number"}
+            details = " and ".join(add[k] for k in details_forms.contact_missing(profile)).replace(" and your", " and")
+            text, keep_form = f"Your estimate will use this score. Add {details} in the form to see it.", True
     elif about == estimates.CORRECTED:
         old = estimates.before(conv_state, program, profile)
         text = old and (estimates.change(program, old, profile, owner=owner) or estimates.summary(program, profile, owner=owner))
@@ -650,7 +652,7 @@ async def _about_the_estimate(about: str, message: str, session_id: str, convers
                          sources=[] if locked else [merit._source(fees.load_data())],
                          telemetry={"detected_intent": f"ESTIMATE_{about.upper()}", "response_mode": "deterministic"}):
         if keep_form and ev.get("type") == "done":
-            _keep_form_open(ev, conv_state)
+            _keep_form_open(ev, conv_state, profile)
         yield ev
 
 
@@ -2879,9 +2881,9 @@ async def run_agent(message: str, session_id: str, conversation_id=None, **kwarg
                     # The one name question, on its own line under an answer that is already complete.
                     invitation = await interaction.settle(
                         ev, act, original, session_id, conv, resumed=fee_lock.get("resumed_question"), meaning=fee_lock.get("meaning"),
-                        held_back=bool(update or guided_card or blocked or _TURN_GAP.get() or (view and view.temporary)
-                                       or kwargs.get("reply_context") or _TONE_NOTE.get()
-                                       or any(t.get("is_action") for t in ev.get("tools_used") or [])))
+                        held_back=bool(_TURN_GAP.get() or kwargs.get("reply_context")),
+                        busy=bool(update or guided_card or blocked or (view and view.temporary) or _TONE_NOTE.get()
+                                  or any(t.get("is_action") for t in ev.get("tools_used") or [])))
                     if invitation:
                         ev["name_invitation"] = invitation
                         ev["answer"] = suggestion_policy.without_unearned_question(
@@ -3023,7 +3025,7 @@ async def _approved_reply(message: str, session_id: str, conversation_id, *, sou
         changes.update(gate_pending=None, gate_asked=False, deferred_fee=state["gate_pending"])
     await memory.update_conversation_state(session_id, conversation_id, **changes)
     if require_contact_details:   # a real exchange, but the name question waits for a later answer
-        await interaction.settle({"answer": text}, interaction.Turn(), message, session_id, conversation_id, held_back=True)
+        await interaction.settle({"answer": text}, interaction.Turn(), message, session_id, conversation_id, busy=True)
     first_token = round((time.perf_counter() - started) * 1000, 2)
     for piece in _chunks(text):
         yield {"type": "token", "delta": piece}
@@ -3062,7 +3064,7 @@ def _fee_prompt(card) -> bool:
 
 async def _fee_locked(ev: dict, message: str, session_id: str, conversation_id, *, source: str | None = None,
                       held: str | None = None, asked: str | None = None, failed: bool = False, paid: tuple = ()) -> tuple[dict, dict | None]:
-    """Withhold prices without a mobile. Only hold a question when it needs a fee lookup.
+    """Withhold prices without a name and a mobile. Only hold a question when it needs a fee lookup.
 
     held: the protected part of a mixed message (asked), whose public part ev answers."""
     cards = [c for c in ev.get("cards") or [] if isinstance(c, dict)]
@@ -3106,7 +3108,8 @@ async def _fee_locked(ev: dict, message: str, session_id: str, conversation_id, 
             ev["answer"] = public
         return ev, None
     state = await memory.get_conversation_state(session_id, conversation_id)
-    text, _ = details_forms.phone_line(held or message, {**state, "pending_estimate": None},
+    contact = await memory.get_profile(session_id)
+    text, _ = details_forms.phone_line(held or message, {**state, "pending_estimate": None}, profile=contact,
                                        english=not _TURN_LOCALIZED.get())
     keep = bool(held and public.strip())
     if keep:
@@ -3120,20 +3123,20 @@ async def _fee_locked(ev: dict, message: str, session_id: str, conversation_id, 
         log.exception("fee lock state not saved")
     form = None
     if not any(c.get("type") == details_forms.CONTACT_CARD for c in kept):
-        form = details_forms.contact_form_card(profile, reason="fee")
+        form = details_forms.contact_form_card(contact, reason="fee")
         kept.append(form)
     ev.update(answer=text, cards=kept, suggestions=ev.get("suggestions") if failed else [],
               sources=ev.get("sources") or [] if keep else [])
     if not failed:
         ev.pop("_chips_raw", None)
-    log.info("fee card withheld: no mobile number on file")
+    log.info("fee card withheld: name or mobile number missing")
     return ev, form
 
 
 _TURN_GAP = contextvars.ContextVar("sru_unresolved_before_translation", default=False)
 _TURN_LOCALIZED: contextvars.ContextVar[bool] = contextvars.ContextVar("sru_fixed_localization", default=False)
 _TURN_TRANSLATOR: contextvars.ContextVar = contextvars.ContextVar("sru_turn_translator", default=None)
-# docs/85: {"on": True} while this turn's student has no mobile number on file (set by the contact gate): fee cards
+# docs/85, docs/137: {"on": True} while this turn's student has no name or no mobile number on file (set by the contact gate): fee cards
 # are then removed from the reply, whatever path made them.
 _FEE_LOCK: contextvars.ContextVar = contextvars.ContextVar("sru_fee_lock", default=None)
 # docs/79: a calm-tone note for the model when a frustrated student used strong words beside a real concern.
@@ -3652,15 +3655,17 @@ async def _run_turn(
                     social_suggestions.attach(ev, links, requested=True)
                 yield ev
             return
-    # A typed mobile may finish a held what-if question. Resolve the held question BEFORE any
+    # A typed mobile or name may finish a held what-if question. Resolve the held question BEFORE any
     # academic sync, while the contact gate still receives the real, unmodified contact message.
     if not form and not reply_context:
         message = applicants.resume_rank(message, conv_state)
     topic = message
     held = conv_state.get("gate_pending") if require_contact_details and not form else None
-    if held and (phone := tools.find_phone(message)) and _only_contact_details(
-            message, intents.extract_name(message, bare_ok=True), phone):
-        topic = held
+    if held:
+        name, phone = intents.extract_name(message, bare_ok=True), tools.find_phone(message)
+        awaited = phone or (name and conv_state.get("gate_asked") and "name" in details_forms.contact_missing(profile))
+        if awaited and _only_contact_details(message, name, phone):
+            topic = held
     # Which campus place, and what about it: answered from that place's own facts, wherever the student is in a check.
     # The open step stays as it is and is not mentioned (docs/116).
     if not (form or reply_context or tools.find_phone(topic)):
@@ -3976,7 +3981,7 @@ async def _run_turn(
                         ) or bare_name_only
         # Entry and general questions stay anonymous. Only fee-related requests use this policy.
         guided = (not (form or reply_context or (view and view.temporary) or intents.is_callback_request(message))
-                  and not scholar and fee_coordinator.scholarship_request(message, phone_saved=bool(existing_phone)))
+                  and not scholar and fee_coordinator.scholarship_request(message, phone_saved=not details_forms.contact_required(profile)))
         ctx["guided"] = guided
         resuming_academics = (fee_journey._CONTINUE.search(message) and
                               (conv_state.get("fee_intake") or {}).get("waiting_for") not in (None, "done"))
@@ -4016,26 +4021,27 @@ async def _run_turn(
         lock = _FEE_LOCK.get()
         if lock is not None:
             lock["on"] = locked
-        if gate_answered and existing_phone:
+        if gate_answered and not locked:
             await memory.update_conversation_state(session_id, conversation_id, gate_asked=False)
 
-        if existing_phone and gate_pending and (only_details or intents.small_talk(message) == "greeting"):
-            # v4.15.0: the student was asked for their number before a request, and gave it: carry out the request
+        if not locked and gate_pending and (only_details or intents.small_talk(message) == "greeting"):
+            # v4.15.0: the student was asked for their details before a request, and gave them: carry out the request
             # they made ("what is the fee?"), instead of leaving it behind.
             conv_state["gate_pending"] = None
             await memory.update_conversation_state(session_id, conversation_id, gate_pending=None)
             ctx["profile"] = profile
             natural_name = _natural_first_name(profile, history)
             message = ctx["message"] = gate_pending
-        elif existing_phone and gate_pending:
-            # The number arrived through the contact form and the question came again with it (or the student
+        elif not locked and gate_pending:
+            # The details arrived through the contact form and the question came again with it (or the student
             # asked something new): it is answered now, so a later "hi" does not repeat the old question.
             conv_state["gate_pending"] = None
             await memory.update_conversation_state(session_id, conversation_id, gate_pending=None)
         elif locked and (fee_ask or (gate_pending and (only_details or bad_phone))):
             # Short fee buttons ("Special consideration") can look like a name.
             # Preserve the request so either a mobile or a refusal answers this form.
-            if fee_ask and not bad_phone:
+            # A name or number given for the form is never the new question, whatever the chat is about.
+            if fee_ask and not bad_phone and not (gate_pending and only_details and not details_forms.needs_phone(message)):
                 conv_state["gate_pending"] = message
                 await memory.update_conversation_state(session_id, conversation_id, gate_pending=message,
                                                        **({"study_focus": scholar.area} if scholar else {}))
@@ -4059,7 +4065,7 @@ async def _run_turn(
                 first_part = wording.line(lead[0], **lead[1]) if lead else ("", True)
                 prompt, native = details_forms.phone_line(
                     conv_state.get("gate_pending") or message, conv_state if ready else {**conv_state, "pending_estimate": None},
-                    english=not first_part[1])
+                    profile=profile, english=not first_part[1])
                 native = native and first_part[1]
                 prompt = f"{first_part[0]}\n\n{prompt}".strip()
             async for ev in _say(prompt, message, session_id, localised=native,
@@ -7599,8 +7605,8 @@ async def _run_turn(
                      **{k: intake_now[k] for k in fee_intake._ACADEMIC_FIELDS if intake_now.get(k) is not None}}
         cards[:] = details_forms.forms_for_reply(final, cards, known_now, user_message=message)
         if ctx.get("fee_phone_asked") and tools.phone_needed_for_fees(ctx):
-            # docs/85: a fee tool was held back for want of a mobile number: the contact form goes under the reply,
-            # and the question is answered once the number is added.
+            # docs/85: a fee tool was held back for want of a name or mobile number: the contact form goes under the
+            # reply, and the question is answered once they are added.
             cards[:] = [c for c in cards if not details_forms.is_fee_card(c)]
             if not any(isinstance(c, dict) and c.get("type") == details_forms.CONTACT_CARD for c in cards):
                 cards.append(details_forms.contact_form_card(ctx.get("profile") or profile, reason="fee"))

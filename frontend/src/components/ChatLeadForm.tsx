@@ -13,8 +13,10 @@ interface Props {
   prompt?: string | null;
   /** "name": Buddy's one question about the name. It never advances to a phone field and cannot be skipped. */
   mode?: "name" | "contact";
-  /** Why the server asked ("fee": a fee question waits for the number). */
+  /** Why the server asked ("fee": a fee question waits for the name and the number). */
   reason?: string | null;
+  /** What the server still needs for a fee answer: the form asks for these only. */
+  missing?: string[];
   /** Drop a held contact request. */
   onSkip?: () => void;
   /** A sentence in the name field that is no name ("my name is Asha", a call for help): the chat reads it instead. */
@@ -28,7 +30,7 @@ interface Props {
 
 export interface TypedContact { phone: string; optIn: boolean }
 
-export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "contact", reason, prompt, onSkip, onSentence, busy = false, typed, onTyped }: Props) {
+export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "contact", reason, missing, prompt, onSkip, onSentence, busy = false, typed, onTyped }: Props) {
   const { t } = useI18n();
   const saving = useRef(false);
   const existing = readStudentDetails();
@@ -36,8 +38,12 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
   const initialHasName = Boolean(initialName.length >= 2);
 
   const profilePhone = reason === "profile_phone";
-  const phoneOnly = profilePhone || reason === "fee" || reason === "scholarship";
-  const [step, setStep] = useState<1 | 2>(phoneOnly || (mode === "contact" && initialHasName) ? 2 : 1);
+  const forFees = reason === "fee" || reason === "scholarship";
+  // A fee answer needs the name and the number (SRU, 2 Jan 2027). The server says which one is missing.
+  const askName = forFees && Boolean(missing?.includes("name"));
+  const nameOnly = askName && !missing?.includes("phone");
+  const phoneOnly = profilePhone || (forFees && !askName);
+  const [step, setStep] = useState<1 | 2>(phoneOnly || (mode === "contact" && initialHasName && !askName) ? 2 : 1);
   const [name, setName] = useState(initialName);
   const [phone, setPhone] = useState(() => typed?.phone || "");
   const [optIn, setOptIn] = useState(() => typed?.optIn || false);
@@ -88,7 +94,7 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
       saving.current = false;
       setIsSubmitting(false);
     }
-    if (mode === "name") {
+    if (mode === "name" || nameOnly) {
       onComplete();
       return;
     }
@@ -155,7 +161,7 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
             </span>
             <div>
               <h2>{prompt || (mode === "name" ? t("followup.name") : t("contact.address"))}</h2>
-              {mode === "name" && <p>{t("contact.nameFirst")}</p>}
+              {(mode === "name" || askName) && <p>{t("contact.nameFirst")}</p>}
             </div>
           </div>
 
@@ -185,6 +191,13 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
           </div>
 
           {error && <p className="chat-lead-form-error" role="alert" id="chat-lead-name-error">{error}</p>}
+          {askName && onSkip && (
+            <div className="chat-lead-form-actions">
+              <button type="button" className="chat-lead-back-btn" onClick={onSkip} disabled={isSubmitting || busy}>
+                {t("followup.dismiss")}
+              </button>
+            </div>
+          )}
         </form>
       ) : (
         <form onSubmit={handleStep2Submit} className="chat-lead-step" noValidate>
@@ -194,7 +207,7 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
             </span>
             <div>
               <h2>{t("followup.mobile")}</h2>
-              {phoneOnly && <p>{t("contact.privacy")}</p>}
+              {(phoneOnly || askName) && <p>{t("contact.privacy")}</p>}
             </div>
           </div>
 
@@ -241,7 +254,7 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
                 {t("followup.dismiss")}
               </button>
             )}
-            {!phoneOnly && !initialHasName && (
+            {!phoneOnly && (askName || !initialHasName) && (
               <button
                 type="button"
                 className="chat-lead-back-btn"

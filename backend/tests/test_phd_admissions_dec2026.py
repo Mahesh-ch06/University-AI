@@ -131,7 +131,9 @@ async def test_the_fee_opens_the_mobile_form_and_is_shown_after_the_number(publi
     shown = await chat.say("What is the PhD fee?")
     assert "Ph.D. fee" in shown.text and not any(a in shown.text for a in FEE_AMOUNTS)
     assert "contact_details_form" in shown.types
-    shown = await chat.say(phone())
+    name = await chat.say(phone())
+    assert "Ph.D. fee" in name.text and not any(a in name.text for a in FEE_AMOUNTS)      # the name is still missing
+    shown = await chat.say("Asha Verma")
     assert all(a in shown.text for a in ("₹60,000", "₹35,000", "₹1,000", "₹5,000")) and "B.Tech" not in shown.text
 
 
@@ -144,11 +146,12 @@ async def test_a_question_about_both_answers_the_pay_and_holds_the_fee(public_ch
     chat = Chat()
     shown = await chat.say("What is the PhD fee and the stipend?")
     assert "₹40,000" in shown.text and "contact_details_form" in shown.types and not any(a in shown.text for a in FEE_AMOUNTS)
-    assert "₹60,000" in (await chat.say(phone())).text
+    await chat.say(phone())
+    assert "₹60,000" in (await chat.say("Asha Verma")).text
 
 
 async def test_after_skipping_the_form_the_chat_is_still_about_the_phd(public_chat):
-    chat = Chat()
+    chat = Chat(gives_name=True)
     await chat.say("PhD fees")
     shown = await chat.tap("Skip", contact_action="phone_skipped")
     assert not any(a in shown.text for a in FEE_AMOUNTS)

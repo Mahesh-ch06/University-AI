@@ -116,6 +116,8 @@ async def test_held_payment_question_resumes_after_contact_gate(chat):
     result = await chat("Can I pay my semester fees in USD?", phone=False)
     assert result["cards"] and "Indian rupees" not in result["answer"]
     result = await chat("9876543210", phone=False)
+    assert result["cards"][0]["missing"] == ["name"] and "Indian rupees" not in result["answer"]
+    result = await chat("Asha Verma", phone=False)
     assert "Indian rupees" in result["answer"] and "₹" not in result["answer"]
 
 

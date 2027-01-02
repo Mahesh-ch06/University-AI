@@ -22,7 +22,7 @@ def chat(monkeypatch):
     monkeypatch.setattr(agent, "get_client", lambda *a, **kw: model)
     async def ask(text, *, session=sid, conv="chat", phone=True, **kwargs):
         if phone and not (await memory.get_profile(session)).get("phone"):
-            await memory.update_profile(session, name="Test Parent", phone="9876543210", welcome_actions_shown=True)
+            await memory.update_profile(session, name="Asha Verma", phone="9876543210", welcome_actions_shown=True)
         events = [e async for e in agent.run_agent(text, session, conv, source=kwargs.pop("source", "typed"),
                   require_contact_details=True, client=model, **kwargs)]
         assert events[-1]["type"] == "done"
@@ -228,7 +228,8 @@ async def test_gated_preview_cannot_change_marks_on_phone_replay(chat):
     await chat(SON, phone=False)
     gate = await chat("What if he gets 98%, show his fee", phone=False)
     assert "₹" not in gate["answer"] and "contact_details_form" in str(gate.get("cards"))
-    done = await chat("9876543210", phone=False)
+    assert "₹" not in (await chat("9876543210", phone=False))["answer"]        # the name is still missing
+    done = await chat("Asha Verma", phone=False)
     assert estimate(done)["scenario"] and estimate(done)["merit_percent"] == 40
     assert (await chat.state())["applicant_details"]["percent"] == 94
 

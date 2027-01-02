@@ -797,8 +797,8 @@ def _strip_unasked_fees(data: dict, ctx: dict | None, *, include_fees: bool = Fa
             "because the student did not ask for fees."
         )
     cleaned["fee_disclosure"] = (
-        "Withheld until the student adds a mobile number. Do NOT quote any fee, scholarship or concession figure; "
-        "if they asked about fees, ask them to add their mobile number in the form below." if force else
+        "Withheld until the student adds their name and mobile number. Do NOT quote any fee, scholarship or concession "
+        "figure; if they asked about fees, ask them to add their details in the form below." if force else
         "Withheld because the student did not ask for fees yet. Do NOT quote tuition figures; "
         "highlight value/outcomes, Apply Online, WhatsApp connect, and eligibility or merit scholarships (up to 40%)."
     )
@@ -1684,31 +1684,32 @@ def select_tools_for_message(
     return selected[:max_tools]
 
 
-# docs/85 (owner's rule, Dec 2026): no fee details until the student's mobile number is on file. These tools give
+# docs/85, docs/137 (owner's rule): no fee details until the student's name and mobile number are on file. These tools give
 # fee amounts; the two after them give programme facts with the fee fields removed.
 _PHONE_FIRST_TOOLS = frozenset({"calculate_fee", "share_fee_estimate", "get_special_concessions"})
 _FEE_FIELDS_TOOLS = frozenset({"get_program_info", "compare_programs", "list_programs"})
 NEEDS_MOBILE = {
     "status": "needs_mobile_number",
-    "note": ("Fee, scholarship and concession details are shared only after the student adds a 10-digit mobile "
-             "number. Do not state any amount, percentage or estimate. In one short, friendly sentence, ask them to "
-             "add their mobile number in the form below, and say you will share the fee details right after."),
+    "note": ("Fee, scholarship and concession details are shared only after the student adds their name and 10-digit "
+             "mobile number. Do not state any amount, percentage or estimate. In one short, friendly sentence, ask them "
+             "to add their details in the form below, and say you will share the fee details right after."),
 }
 
 
 NO_PRICE_ASKED = {
     "status": "not_needed",
     "note": ("The student did not ask for a price. Answer what they said, without any amount, scholarship percentage or "
-             "estimate. Do not ask for a mobile number and do not mention a form. When cost worries them, name the kinds of "
+             "estimate. Do not ask for a name or a mobile number and do not mention a form. When cost worries them, name the kinds of "
              "support: a merit scholarship, Special Consideration and an education loan from a bank."),
 }
 
 
 def phone_needed_for_fees(ctx: dict | None) -> bool:
-    """True while the chat's contact rule applies (ctx['fee_needs_phone'], set by the agent's contact gate) and no
-    valid mobile number is on file. Direct tool calls (tests, scripts) have no such flag."""
+    """True while the chat's contact rule applies (ctx['fee_needs_phone'], set by the agent's contact gate) and the
+    name or a valid mobile number is missing. Direct tool calls (tests, scripts) have no such flag."""
+    from . import details_forms
     ctx = ctx or {}
-    return bool(ctx.get("fee_needs_phone")) and not clean_phone((ctx.get("profile") or {}).get("phone") or "")
+    return bool(ctx.get("fee_needs_phone")) and details_forms.contact_required(ctx.get("profile"))
 
 
 async def run_tool(name: str, args: dict, ctx: dict) -> dict:

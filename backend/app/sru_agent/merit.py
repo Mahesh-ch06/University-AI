@@ -121,6 +121,22 @@ _RESULT = re.compile(r"(?:i (?:got|scored|secured|have)|my (?:score|result) (?:i
                      r"(?: in (?:my )?(?:inter(?:mediate)?|class 12|12th|cbse|icse)(?: mpc| bipc)?)?[.! ]*", re.I)
 
 
+# The total of an exam is never asked for (SRU, 2 Jan 2027). Where boards differ, the percentage settles it.
+_PERCENT_REPLY = re.compile(r"(?:it(?:['’]s| is| was) |i (?:got|scored) |about |around )?(\d{1,3}(?:\.\d+)?)\s*(%|per\s?cent(?:age)?)?[.! ]*", re.I)
+
+
+def _percent_reply(message, raw):
+    """The percentage given as an answer to "What percentage is that?", else None. A bare number counts only when it
+    cannot be a total for the marks."""
+    given = _PERCENT_REPLY.fullmatch(message.strip())
+    value = float(given[1]) if given else None
+    return value if given and 0 < value <= 100 and (given[2] or value < (raw or 0)) else None
+
+
+def _ask_percent(raw, board):
+    return f"What percentage is **{raw:g} marks** in {board.upper()}?"
+
+
 def _score_turn(message, history, profile, state, step):
     if (state.get("active_level") == "pg" or state.get("fee_eval") or state.get("offer")
             or (state.get("dialogue") or {}).get("step") or profile.get("is_projected")):
@@ -129,7 +145,11 @@ def _score_turn(message, history, profile, state, step):
     program = state.get("active_program")
     if program and (program not in fees.load_data()["programs"] or fees.is_pg_program(program)):
         return
-    if isinstance(step, dict) and step.get("kind") == "score_board" and board_reply(text):
+    waiting = isinstance(step, dict) and step.get("kind") == "score_board"
+    given = _percent_reply(text, step["score"].get("raw_marks")) if waiting and step["score"].get("board_key") else None
+    if given is not None:
+        score = {k: v for k, v in step["score"].items() if k != "raw_marks"} | {"percent": given}
+    elif waiting and board_reply(text):
         # A denominator on its own establishes a percentage, never a board.
         score = step["score"]
         total = re.fullmatch(r"(?:out of |total )?(\d{2,4})[. ]*", text)
@@ -171,7 +191,7 @@ def _score_turn(message, history, profile, state, step):
         full = fee_intake.get_max_marks(board, "completed") if board in ("ts_state_board", "ap_state_board") else None
         total = score.get("max_marks") or full
         if not total:
-            return {"text": f"What was the maximum score for your **{raw:g} marks**?",
+            return {"text": _ask_percent(raw, board),
                     "next": {"kind": "score_board", "score": score}}
         if raw > total or (full and total != full):
             return {"text": "Could you check the marks and total on your final result?"}
@@ -282,7 +302,8 @@ def estimate(message, history, profile, state, view):
     full_cost = bool(_FULL_COST.fullmatch(text))
     tuition = full_cost or bool(_NET_TUITION.search(text) and not re.search(
         r"\b(?:second|2nd|third|3rd|fourth|4th|years|course total|semester|without|if|instead|or)\b", text, re.I))
-    if not tuition and not _MERIT.search(text) and not board_reply(message):
+    given = _percent_reply(message, profile.get("raw_marks")) if step == "total" else None
+    if not tuition and not _MERIT.search(text) and not board_reply(message) and given is None:
         return
     current = fee_intake.parse_details(message)
     question = text
@@ -304,6 +325,8 @@ def estimate(message, history, profile, state, view):
     if (isinstance(step, dict) and step.get("kind") == "merit_board" and person == "self"
             and step.get("program") == state.get("active_program") and current.get("board_key") and board_reply(message)):
         prior = step["score"]
+    elif given is not None:
+        current = {"percent": given}
     elif step == "total" and total_reply and profile.get("raw_marks") is not None:
         current.update(raw_marks=profile["raw_marks"], max_marks=int(total_reply[1]))
     elif not tuition and not _MERIT.search(text):
@@ -361,7 +384,7 @@ def estimate(message, history, profile, state, view):
                                 f"I need the combined result out of **{full}**."}
             total = full
         if not total:
-            return {"text": f"What was the maximum score for the **{raw:g} marks**?",
+            return {"text": _ask_percent(raw, key),
                     "next": "total", "updates": {"board_key": key, "board": key, "raw_marks": raw}}
         if raw < 0 or raw > total:
             return {"text": f"**{raw:g}** exceeds the total of **{total:g}**. Could you check the marks once?"}

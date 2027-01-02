@@ -148,7 +148,7 @@ async def test_stream_uses_the_same_answer_and_sources_for_both_surfaces(monkeyp
     monkeypatch.setattr(router, "_conversation_resolver", None)
     monkeypatch.setattr(router, "_on_turn_complete", None)
     session = uuid.uuid4().hex
-    await memory.update_profile(session, name="Test Parent", phone="9876543210", welcome_actions_shown=True)
+    await memory.update_profile(session, name="Asha Verma", phone="9876543210", welcome_actions_shown=True)
     for source, message, expected in [
         ("typed", "What is the medium of teaching? How do I get an out-pass?", ("English", "Sruniv")),
         ("button", "Check PM-Vidyalaxmi eligibility", ("merit", "bank")),

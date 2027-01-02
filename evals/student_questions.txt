@@ -1161,3 +1161,20 @@ credits ante enti?
 
 ## placement training | en | owner
 Is 75% attendance enough for placements? ~ 90
+
+## marks without a marks card | en | owner
+I got good marks in Intermediate. Can I get a scholarship?
+What marks do I need for B.Tech CSE? ~ 55
+How are the scholarships decided?
+
+## marks without a marks card 2 | en | owner
+I have 450 marks in CBSE. Can I join B.Tech ECE? ~ percentage|%
+What is the minimum percentage for BBA? ~ 50
+
+## fee before the details | en | owner
+What is the B.Tech CSE fee? ~ name and 10-digit mobile number
+What is the hostel fee?
+Why do you need my name?
+
+## fee before the details | te-Latn | owner
+CSE fee entha? ~ peru

@@ -235,6 +235,41 @@ for (const publicPrice of [false, true]) {
   });
 }
 
+for (const missing of [["name", "phone"], ["name"]]) {
+  test(`the calculator asks for what is still missing (${missing.join(" and ")}) before any fee`, async ({ page }) => {
+    const puts: any[] = [];
+    await mockApi(page, {
+      "/api/v1/agent/fee-config": async (route) => {
+        if (!puts.length) return route.fulfill({ json: { status: "needs_mobile_number", missing,
+          programs: [{ key: "btech_cse", name: "B.Tech CSE" }] } });
+        const { default: config } = await import("../src/data/feeConfig.json", { with: { type: "json" } });
+        return route.fulfill({ json: config });
+      },
+      "/api/v1/agent/profile": (route, body) => {
+        if (route.request().method() === "PUT") puts.push(body);
+        return route.fulfill({ json: { profile: {} } });
+      },
+    });
+    await openCalculator(page);
+    const open = page.getByRole("button", { name: "View calculator" });
+    await expect(page.locator("#fee-phone")).toHaveCount(missing.includes("phone") ? 1 : 0);
+    await open.click();
+    await expect(page.getByRole("alert")).toHaveText("Please enter your name.");
+    await page.getByLabel("Your name").fill("Asha Verma");
+    if (missing.includes("phone")) {
+      await open.click();
+      await expect(page.getByRole("alert")).toContainText("10-digit");
+      await page.locator("#fee-phone").fill("9876543210");
+    }
+    expect(puts).toHaveLength(0);
+    await expect(scoreInput(page)).toHaveCount(0);
+    await open.click();
+    await expect(scoreInput(page)).toBeVisible();
+    expect(puts).toHaveLength(1);
+    expect(puts[0]).toMatchObject({ name: "Asha Verma", phone: missing.includes("phone") ? "9876543210" : null });
+  });
+}
+
 test("calculating with saved details is private and only a confirmed callback posts once", async ({ page }) => {
   const posts: any[] = [];
   await page.addInitScript(() => localStorage.setItem("sru_student_lead", JSON.stringify({

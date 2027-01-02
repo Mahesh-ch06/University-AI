@@ -234,8 +234,9 @@ async def test_NAME_03_real_selections_count_and_the_branch_stays(public_chat):
     chat = Chat()
     shown = [await chat.tap(b) for b in ("Explore Programmes", "Undergraduate (UG)", "B.Tech CSE", "Placements")]
     assert (await chat.state()).get("meaningful_count") >= 3
-    assert not any(s.name_asked for s in shown[:3])
-    assert "CSE placements" in shown[-1].text
+    assert shown[2].name_asked and not any(s.name_asked for s in shown[:2])
+    await chat.give(name="Asha")
+    assert "CSE placements" in (await chat.tap("Placements")).text
 
 
 async def test_NAME_04_the_name_never_replaces_the_board_question(public_chat):
@@ -359,7 +360,7 @@ async def test_NAME_07_no_personal_question_on_the_turn_that_refuses_the_number(
     assert gate.phone_form and not AMOUNT.search(gate.text)
     no = await chat.tap("Not now", contact_action="phone_skipped")
     assert not no.name_asked and not no.cards and no.chips == ["↩️ Continue my fee estimate"]
-    assert not (await chat.say("CSE placements")).name_asked
+    assert (await chat.say("CSE placements")).name_asked          # the next answer asks (SRU, 2 Jan 2027)
 
 
 async def test_NAME_08_repeats_and_retries_do_not_count(public_chat):
@@ -411,7 +412,7 @@ async def test_FLOW_02_the_branch_of_the_recruiter_question_is_kept(public_chat)
 
 
 async def test_FLOW_03_a_repeated_question_never_drifts_to_another_subject(public_chat):
-    chat = Chat()
+    chat = Chat(gives_name=True)
     shown = [await chat.say("CSE placements") for _ in range(4)]
     assert all("CSE" in s.text or "Computer Science" in s.text for s in shown)
     assert len({s.text for s in shown}) == 4
@@ -490,7 +491,8 @@ async def test_GATE_04_the_skipped_estimate_can_be_picked_up_in_any_words(public
     chat = Chat()
     await chat.say("What are the B.Tech CSE fees?")
     await chat.tap("Not now", contact_action="phone_skipped")
-    await chat.say("Where can I play badminton?")
+    assert (await chat.say("Where can I play badminton?")).name_asked
+    await chat.give(name="Asha")
     shown = await chat.say(words)
     assert shown.phone_form and "B.Tech CSE" in shown.text
 
