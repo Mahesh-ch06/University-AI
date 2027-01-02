@@ -3558,6 +3558,16 @@ async def _run_turn(
             async for ev in _form_stays(message, session_id, conversation_id, profile, conv_state):
                 yield ev
             return
+        if held and not contact_action and details_forms.asks_for_the_same_fee(rest or message) \
+                and not interaction.asks_why_details(message) and not interaction.asks_why_number(message):
+            async for ev in _form_stays(message, session_id, conversation_id, profile, conv_state):
+                yield ev
+            return
+        if held and not contact_action and details_forms.needs_phone(rest or message) and len(fee_statements.courses_compared(held)) < 2 \
+                and (course := fees.find_program(held)) and not fees.find_program(rest or message):
+            # "What is the total fee for 4 years?" after "What is the B.Tech CSE fee?": still about B.Tech CSE
+            conv_state["active_program"] = course
+            await memory.update_conversation_state(session_id, conversation_id, active_program=course)
         if (tries or not rest) and details_forms.needs_phone(rest or message):
             no_skip = tries
             message = rest or conv_state.get("deferred_fee") or message      # "ok, give me the fee": the one they asked before

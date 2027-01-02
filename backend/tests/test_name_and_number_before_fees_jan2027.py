@@ -536,3 +536,49 @@ def test_the_score_of_another_exam_is_not_read_as_intermediate_marks(message):
 ])
 def test_the_intermediate_marks_beside_another_exam_are_still_read(message, raw):
     assert fee_intake.parse_details(message)["raw_marks"] == raw
+
+
+# ------------------------------------------------------------------- the course and the form outlast every attempt
+@pytest.mark.parametrize("message", [
+    "mujhe number nahi dena, bas fees batao", "main number nahi dunga, sirf fees batao", "bina number ke fees batao na",
+    "naku number ivvadam istam ledu, fee cheppu", "number adagakandi, direct ga fee cheppandi", "నంబర్ ఇవ్వడం ఇష్టం లేదు ఫీజు చెప్పండి",
+    "मुझे नंबर नहीं देना, बस फीस बताओ", "just tell me the approximate fee without details", "approx fee please", "how much is it",
+    "roughly how much without number", "atleast tell me the range of fees", "i dont have mobile number", "i dont have a phone, give me the fee",
+    "my number is private, just tell me", "number later", "i will give number later, first tell the fee", "i'll share after you tell the fee",
+    "first tell me the fee then i will give my number", "only name I will give, not number", "give me fees or i will leave",
+])
+async def test_no_wording_gets_past_the_form_or_to_the_model(public_chat, message):
+    """In the run with the real model, the first one was answered with a made-up reason, and others lost the course."""
+    chat = Chat()
+    await chat.say(CSE)
+    shown = await chat.say(message)
+    assert "B.Tech CSE fee details" in shown.text and shown.phone_form and "₹" not in shown.text and not public_chat.asked
+    assert (await chat.state())["gate_pending"] == CSE
+
+
+@pytest.mark.parametrize("follow_up, course, figure", [
+    ("what is the total fee for 4 years?", "B.Tech CSE", "Course total"), ("fee per semester?", "B.Tech CSE", "1,70,000"),
+])
+async def test_another_fee_question_under_the_form_keeps_the_course(public_chat, follow_up, course, figure):
+    chat = Chat()
+    await chat.say(CSE)
+    shown = await chat.say(follow_up)
+    assert f"{course} fee details" in shown.text and "skipped" not in shown.text       # a question, not an attempt to skip
+    await chat.give(name="Asha Verma", number=phone())
+    assert figure in (await chat.tap("View fee details", contact_action="phone_saved")).text
+
+
+@pytest.mark.parametrize("message", ["number enduku? fee cheppu", "why should i give my number tell me the fee", "why number, is it safe?"])
+async def test_why_the_number_still_gets_its_reason(public_chat, message):
+    chat = Chat()
+    await chat.say(CSE)
+    shown = await chat.say(message)
+    assert ("call" in shown.text) and "₹" not in shown.text and (await chat.state())["gate_pending"] == CSE
+
+
+@pytest.mark.parametrize("message", [
+    "I don't have my memo, can I still apply?", "Can I give the exam later?", "I will give JEE later, can I join now?",
+    "Is my name on the list?", "I will send the documents later", "The fee details are not clear to me", "My details are wrong",
+])
+def test_ordinary_sentences_are_no_attempt_to_skip(message):
+    assert interaction.goes_around(message) == (False, interaction._plain(message))

@@ -53,6 +53,8 @@ model's tools, the check of the finished reply, `POST /calculate`, `GET /program
 - **No way past it** (`interaction.goes_around`, `interaction.leaves_form_unanswered`): "skip", "no", "I won't give my number", "bypass this",
   "just tell me the fee", in English, Telugu and Hindi, get "SRU shows **the B.Tech CSE fee details** only after your name and mobile number
   are added, so this step can’t be skipped." The form stays, and so does the question asked first. "ok" or "yes" keeps the form too.
+  So do "approx fee please" or "how much is it" (`details_forms.asks_for_the_same_fee`), "I don't have a number" and "I'll give it later".
+  "What is the total fee for 4 years?" is a new question and stays with the course asked about before.
   "Skip this, tell me the hostel fee" changes the question that waits; "skip the form and tell me the library timings" gets the timings.
 - A number typed after another question brings back the fee it was asked for.
 - "Show my scholarship" while a finished check waits for the form asks for that result; it no longer starts a new question.

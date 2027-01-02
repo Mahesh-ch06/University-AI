@@ -145,6 +145,17 @@ _GOES_AROUND = re.compile("|".join((
     rf"(?:giv|shar|enter|provid|fill|tell|add|type|say|submit|put|disclos)(?:e|ing)?\s+(?:(?:you|u|up|in|out)\s+)?{_A_DETAIL}",
     rf"\b(?:do\s*n['’]?o?t|dnt|stop|never|no\s+need\s+to|why\s+(?:are|r)\s+(?:you|u))\s+(?:ask(?:ing)?|take|collect)\b(?:\s+(?:me|for|about))*(?:\s+{_A_DETAIL})?",
     r"\bno\s+(?:need\s+(?:of|for)\s+)?(?:(?:my|the|your)\s+)?(?:(?:mobile|phone|contact)\s+)?(?:name|number|details|form)\b(?!\s+of)",
+    # "I don't have a number", "my number is private", "I'll give it later", "first the fee, then I will give my number"
+    rf"(?:\bi\s+|\bwe\s+)?\b(?:do\s*n['’]?o?t|dnt)\s+have\s+(?:a\s+|any\s+|my\s+)?{_A_DETAIL}",
+    rf"(?:\b(?:my|the)\s+)?{_A_DETAIL}\s+(?:is|are)\s+(?:private|personal|secret|confidential)\b",
+    rf"\b(?:(?:then|and|after\s+that)\s+)?(?:i|we)(?:\s+(?:will|can|shall)|['’]?ll)\s+(?:give|share|add|enter|tell|send|provide)(?:\s+(?:you|u|it|that))*"
+    rf"(?:\s+{_A_DETAIL})?\s*(?:later|afterwards|after\b.{{0,40}}|next\s+time|tomorrow|once\b.{{0,40}})",
+    rf"\b(?:then|after\s+that)\s+(?:i|we)(?:\s+(?:will|can|shall)|['’]?ll)\s+(?:give|share|add|enter|tell|send|provide)(?:\s+(?:you|u))?\s+{_A_DETAIL}",
+    rf"(?:\b(?:my|the)\s+)?{_A_DETAIL}\s+(?:later|afterwards|tarvata|tarwata|baad\s+me(?:in)?)\b",
+    r"\bonly\s+(?:my\s+)?name\b.{0,30}\bno?t?\b\s+(?:(?:my|the)\s+)?(?:(?:mobile|phone)\s+)?number\b",
+    r"(?:\b(?:naa?ku|naa?|mee)\s+)?\b(?:name|peru|(?:mobile\s+|phone\s+)?number|details|vivaralu)(?:\s+(?:and\s+|mariyu\s+)?(?:name|peru|number))?\s+"
+    r"(?:(?:ivv|cheppa?)[ae]?(?:dam|tam|li)\s+(?:is[h]?tam\s+le\w*|kudar\w*|avasaram\s+le\w*|va+ddu)|adag(?:akandi|akamdi|aku)|le+du)\b",
+    r"(?:నాకు\s+)?(?:పేరు|(?:మొబైల్\s+|ఫోన్\s+)?(?:నంబర్|నెంబర్)|వివరాలు)\s+(?:ఇవ్వడం|చెప్పడం)\s+(?:ఇష్టం\s+లేదు|కుదరదు)",
     r"\b(?:skip|bypass|ignore)\s+(?:chey\w*|chesi\w*|chest\w*|kar\w*|kijiye|kardo)\b",
     r"(?:\b(?:naa?|mee|mera|apna)\s+)?\b(?:name|peru|naam|(?:mobile\s+|phone\s+)?number|phone|details|vivaralu)(?:\s+(?:and\s+|mariyu\s+|aur\s+)?(?:name|peru|naam|number))?\s+"
     r"(?:(?:lekunda|ivvakunda|cheppakunda|adagakunda|pettakunda)(?:ne)?|adagaku(?:ndi)?|adagoddu|adagavaddu|ivvanu|cheppanu|ivvalenu|vaddu|"
@@ -153,10 +164,12 @@ _GOES_AROUND = re.compile("|".join((
     r"(?:(?:నా|మా)\s+)?(?:పేరు|(?:మొబైల్\s+|ఫోన్\s+)?(?:నంబర్|నెంబర్)|వివరాలు)\s*(?:,|మరియు)?\s*(?:నంబర్\s+|నెంబర్\s+)?(?:లేకుండా|ఇవ్వకుండా|చెప్పకుండా|అడగకుండా|ఇవ్వను|చెప్పను|అడగ\S*|వద్దు)|(?:స్కిప్|బైపాస్)(?:\s+చే\S*)?",
     r"बिना\s+(?:नाम|(?:मोबाइल\s+|फ़?ोन\s+)?नंबर|जानकारी)(?:\s+(?:के|दिए|बताए))*|(?:नाम|नंबर|जानकारी)\s+(?:(?:के|दिए|बताए)\s+बिना|नहीं\s+(?:दूं?ग[ाी]|दूँग[ाी]|देना|बताना)|मत\s+(?:पूछ|मांग)\S*)|(?:स्किप|बायपास)(?:\s+कर\S*)?",
 )), re.I)
+# Beside a refusal these words add nothing: "main number nahi dunga, BAS fees batao" ("bas" alone can mean the bus)
+_ADDS_NOTHING = re.compile(r"\b(?:bas|main|mai|mein|nenu|bhai|bhaiya|yaar|anna|akka|am|na|interested|matrame|sirf|kevalam)\b|बस|सिर्फ|केवल|मैं|కేవలం|మాత్రమే|నేను", re.I)
 # Around it: "give me the answer or the fee". Nothing of this is a new question.
 _ONLY_ASKS = re.compile(
     r"(?:\b(?:i|we|want|wanna|need|would|like|to|know|see|get|have|can|could|will|you|u|please|pls|plz|just|directly|direct|simply|straight|only|first|now|"
-    r"quickly|fast|give|tell|show|say|send|share|open|display|me|us|the|my|this|that|these|it|its|of|for|about|and|or|so|but|then|ok|okay|no|yes|hey|hi|bro|sir|madam|buddy|sru|"
+    r"quickly|fast|approx\w*|rough(?:ly)?|around|at\s*least|range|short|briefly|give|tell|show|say|send|share|open|display|me|us|the|my|this|that|these|it|its|of|for|about|and|or|so|but|then|ok|okay|no|yes|hey|hi|bro|sir|madam|buddy|sru|"
     r"answers?|answering|reply|results?|question|fees?|price|cost|amount|details?|info|information|anyway|still|any|way|there|what|whats|what's|is|are|how|much|"
     r"cheppu|cheppandi|chupinchu|chupinchandi|ivvu|ivvandi|kavali|kaavali|naaku|naku|andi|batao|bataiye|bata|dikhao|do|dijiye|de|mujhe|chahiye|hai|ka|ki|ke|ni|entha|enta|kitn[aei]|"
     r"javab|jawab|samadhanam)\b|"
@@ -178,6 +191,8 @@ def goes_around(message: str) -> tuple[bool, str]:
         return False, text
     rest = _GOES_AROUND.sub(" ", text)
     tries = rest != text
+    if tries:
+        rest = re.sub(r"^\W*(?:i|we)\s*,", " ", _ADDS_NOTHING.sub(" ", rest), flags=re.I)
     rest = re.sub(r"\s+", " ", rest).strip(" ,.;:!-")
     rest = re.sub(r"^(?:(?:and|or|but|so|then|just|please|pls|plz)\b[\s,]*)+|(?:[\s,]*\b(?:and|or|but|so|then))+$", "", rest, flags=re.I)
     return tries, "" if not rest or _ONLY_ASKS.fullmatch(rest) else rest

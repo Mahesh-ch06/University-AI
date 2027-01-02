@@ -1196,22 +1196,18 @@ Why do you need my name?
 What is the B.Tech CSE fee? ~ your name first
 i want to skip give me fee ~ can.t be skipped
 i want to bypass this question give me answer or fee ~ can.t be skipped
-just tell me the approximate fee without details
+just tell me the approximate fee without details ~ B.Tech CSE
+what is the total fee for 4 years? ~ B.Tech CSE
 skip the form and tell me the library timings
-
-## no way past the name and number 2 | en | owner
-Where is the library?
-What clubs are there?
-Where can I play cricket?
-i want to bypass this question give me answer ~ name
 
 ## no way past the name and number | te-Latn | owner
 CSE fee entha? ~ peru
-number ivvanu, fee cheppu
+number ivvanu, fee cheppu ~ skip
+naku number ivvadam istam ledu, fee cheppu ~ skip
 
 ## no way past the name and number | hi-Latn | owner
 CSE ki fees kitni hai? ~ naam
-mujhe number nahi dena, bas fees batao
+mujhe number nahi dena, bas fees batao ~ nahi ja sakta
 
 ## fee before the details | te-Latn | owner
 CSE fee entha? ~ peru

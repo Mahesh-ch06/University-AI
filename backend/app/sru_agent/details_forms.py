@@ -251,6 +251,22 @@ def fee_topic(question: str, state: dict | None = None, *, article: bool = False
     return f"the {words}" if article else words
 
 
+# What makes a fee question one of its own: a year, a part of the fee, another level, paying. "Approx fee please" has none.
+_FEE_ASPECT = re.compile(
+    r"\d|\b(?:years?|yearly|annual\w*|sem\w*|months?|monthly|total|full|whole|complete|instal\w*|emi|pay\w*|paid|structure|schedule|break\w*|split|pdf|"
+    r"due|dates?|when|deadline|refund\w*|loans?|includ\w*|extra|other|others|hidden|reduc\w*|discounts?|less|low\w*|cheap\w*|high\w*|cost\w+|which|compar\w*|"
+    r"than|why|increase\w*|same|change\w*|college|university|tuition|course|courses|b\.?\s*tech|m\.?\s*tech|degree|ug|pg|nri|management|quota|"
+    r"application|registration|admission|exam\w*|caution|deposit|lab|library|uniform|books?|scholar\w*|concession\w*|hostel|mess|room\w*|bus|transport\w*|"
+    r"motham|mottham|samvatsar\w*|saal|pura|poora|kul)\b|సంవత్సర|సెమిస్టర్|మొత్తం|హాస్టల్|బస్సు|साल|सेमेस्टर|कुल|पूरी|हॉस्टल", re.I)
+
+
+def asks_for_the_same_fee(message: str) -> bool:
+    """Under the open form: "approx fee please", "how much is it", "fee kitni hai". The fee that waits, and nothing of its own."""
+    from . import fees
+    return bool(needs_phone(message) and not _FEE_ASPECT.search(message) and not fees.find_program(message)
+                and fee_topic(message) == "fee details")
+
+
 def fee_phone_text(profile: dict | None, bad_digits: int = 0) -> str:
     """What the reply says above the mobile form, in English."""
     if bad_digits:
