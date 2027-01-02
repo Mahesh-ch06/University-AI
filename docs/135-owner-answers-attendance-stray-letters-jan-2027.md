@@ -40,8 +40,7 @@ They are stored as facts (`fact.about.full_form`, `fact.about.sru_buddy_builders
 - The general rule still answers questions about the rule itself, two different figures, days or classes, "less than 75%", "miss 20%",
   CRT, placement, hostel, marks and the Ph.D.
 
-Open point for the university: the regulations page (02) says the Board may waive "10% to 25%", and the policy (07) and the verified
-facts (09) say 65% to 74%. The yes or no follows 07 and 09. The text of the general rule is unchanged.
+The pages used to differ on how much the Board may excuse; settled on 2 January 2027 (docs/136).
 
 ## Letters of another writing system
 

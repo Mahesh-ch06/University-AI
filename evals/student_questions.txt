@@ -1119,3 +1119,29 @@ Is Sri Rajeshwara University better than VIT?
 ## full name | te-Latn | owner
 Sri Rajeshwara University ekkada undi? ~ (?i)warangal|ananthasagar
 Sri Rajeshwara University lo average package entha? ~ 8\s*(?:–|-|to|nundi)\s*₹?10
+
+## attendance rule | en | owner
+What is the attendance rule? ~ (?s)(?=.*75%)(?=.*65%)
+Is it different for Agriculture students?
+Can I get condonation with 55% attendance? ~ 65
+What is an R grade?
+
+## attendance not asked | en | owner
+What is the exam pattern?
+ok
+How does grading work?
+What is the flexible credit system?
+What are the academic rules at SRU?
+
+## attendance not asked 2 | en | owner
+What is CGPA?
+Why should I not join SRU?
+How is college life in first year?
+What happens if I fail a subject?
+
+## attendance not asked | te-Latn | owner
+exam pattern ela untundi?
+credits ante enti?
+
+## placement training | en | owner
+Is 75% attendance enough for placements? ~ 90

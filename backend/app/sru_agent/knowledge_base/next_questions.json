@@ -93,12 +93,6 @@
    ]
   },
   {
-   "when": "\\b(?:(?<!entrance\\s)(?<!admission\\s)exams?|grad(?:es?|ing)|cgpa|credits?)\\b",
-   "ask": [
-    "attendance"
-   ]
-  },
-  {
    "when": "\\b(?:apply|application|admission\\s+process|admissions?)\\b",
    "ask": [
     "picked"
@@ -213,12 +207,6 @@
     "Exam pattern"
    ],
    "unless": "exam|grad"
-  },
-  "attendance": {
-   "chips": [
-    "Attendance rule"
-   ],
-   "unless": "attendance"
   },
   "picked": {
    "chips": [
@@ -335,13 +323,6 @@
    "te": "పరీక్షలు, గ్రేడ్‌లు ఎలా ఉంటాయో కూడా చెప్పాలా?",
    "hi-Latn": "Kya main exams aur grades ke baare mein bhi bataun?",
    "hi": "क्या मैं परीक्षा और ग्रेड के बारे में भी बताऊँ?"
-  },
-  "attendance": {
-   "en": "Would you like to know how much attendance you need as well?",
-   "te-Latn": "Entha attendance kavalo kuda cheppala?",
-   "te": "ఎంత అటెండెన్స్ కావాలో కూడా చెప్పాలా?",
-   "hi-Latn": "Kya aap yeh bhi jaanna chahenge ki kitni attendance chahiye?",
-   "hi": "क्या आप यह भी जानना चाहेंगे कि कितनी अटेंडेंस चाहिए?"
   },
   "picked": {
    "en": "Have you picked a course yet, or would you like help choosing one?",

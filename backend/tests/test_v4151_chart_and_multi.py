@@ -66,7 +66,7 @@ def test_the_model_gets_the_list_of_questions():
 
 @pytest.mark.parametrize("question,expected", [
     ("how far is the railway station", "**29 km** from Warangal Railway Station"),
-    ("what is the attendance rule", "**10% to 25%** more"),
+    ("what is the attendance rule", "can excuse up to **10%**, so **65%** is the lowest"),
     ("is wifi there in hostel", "whole campus is on Wi-Fi"),
     ("can i bring a bike", "**bicycle is fine**"),
     ("is there an atm", "Canara Bank ATM"),

@@ -476,16 +476,11 @@ def _policy_detail(text: str, previous: str) -> Reply | None:
                              f"- University category mein **{university} band**",
                              (_source(_VERIFIED, "NIRF rankings by category"),), localised=True)
             if concern:
-                rule = " ".join(quick_facts._lines(_ACADEMIC, "**Minimum Permitted Attendance**"))
-                minimum = re.search(r"minimum of (\d+%) attendance\*\* in each course", rule)
-                if not minimum:
-                    return None
-                return Reply(f"If you need a flexible timetable, SRU’s usual **{minimum[1]} attendance** "
-                             f"requirement in each course could be a drawback. SRU ranked **{engineering} "
+                return Reply(f"SRU ranked **{engineering} "
                              f"in Engineering** in NIRF {year}, but a rank tells you little about jobs in "
                              "your branch. Ask for the median salary and the share of graduates placed. "
                              "What concerns you most about joining?",
-                             (_source(_ACADEMIC, "Attendance requirements"), _source(_VERIFIED, "NIRF rankings by category")))
+                             (_source(_VERIFIED, "NIRF rankings by category"),))
             return Reply(f"SRU ranks **{engineering} in India for engineering** in NIRF {year}, a national ranking, and is in "
                          f"its **{university} band** for the University category. It isn’t placed first overall in India, so "
                          "please read any “number one” claim together with its category and year.",

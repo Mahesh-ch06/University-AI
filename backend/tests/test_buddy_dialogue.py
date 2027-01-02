@@ -287,8 +287,8 @@ def test_extra_scope_never_receives_a_generic_opinion_or_office_holder(question)
 
 async def test_broad_criticism_gets_a_real_tradeoff_and_a_followup(chat):
     answer = await chat("Why is SRU bad?")
-    assert all(term in answer["answer"] for term in ("75%", "attendance", "NIRF", "91st", "median"))
-    assert len(answer["sources"]) == 2 and not answer["cards"]
+    assert all(term in answer["answer"] for term in ("NIRF", "91st", "median")) and "attendance" not in answer["answer"]
+    assert len(answer["sources"]) == 1 and not answer["cards"]
     again = await chat("What are the downsides of SRU?")
     assert "75%" not in again["answer"] and "students placed" in again["answer"]
     assert not chat.model.calls

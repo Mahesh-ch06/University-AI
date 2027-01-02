@@ -13,11 +13,10 @@
   - The student/parent must inform the department and submit official medical certificates and hospital discharge summaries.
   - The School Dean forwards genuine cases with adequate proof to the **Condonation Board** led by the **Dean (Academics)**.
 * **Condonation Board Waiver**:
-  - The Condonation Board has the discretion to grant a **10% to 25% attendance waiver** (allowing eligible students with attendance between **65% and 74%** to be condoned).
+  - The Condonation Board has the discretion to grant an attendance waiver of **up to 10%** (allowing eligible students with attendance between **65% and 74%** to be condoned). This is the same for every school, including Agriculture (confirmed by the university, January 2027).
   - In such condoned cases, a financial penalty (condonation fee) is levied in proportion to the shortfall as specified in Annexure-I.
-  - **School of Agriculture Exception**: For students of the School of Agriculture, **only up to a 10% waiver** (minimum 65% attendance) can be considered.
 * **Hospitalization / Illness Hope (e.g. 71% attendance)**:
-  - A student who has **71% attendance** because of hospitalization for severe typhoid is **within the 10%–25% condonation waiver window** (above 65%).
+  - A student who has **71% attendance** because of hospitalization for severe typhoid is **within the 10% condonation waiver** (65% or above).
   - The student is **NOT automatically or permanently detained** if they submit their medical and hospitalization documentation to the School Dean and Dean (Academics) for Condonation Board review and pay the condonation fee upon approval.
 
 ---

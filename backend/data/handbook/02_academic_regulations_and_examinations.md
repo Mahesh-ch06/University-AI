@@ -41,9 +41,8 @@ These Academic Regulations govern all undergraduate and postgraduate academic pr
 * **Minimum Permitted Attendance**: A student must maintain a **minimum of 75% attendance** in each course without producing any proof of absence. The 25% allowed absence covers medical leave, casual absence, family emergencies, official event participation, technical/cultural fests, NSS/NCC camps, and sports.
 * **Shortage of Attendance (Condonation)**:
   - If attendance falls marginally below 75% due to severe medical reasons or other valid grounds, the case may be recommended by the School Dean with documentary evidence to the Dean (Academics).
-  - The **Condonation Board** led by Dean (Academics) may grant a **10% to 25% waiver** at its discretion.
+  - The **Condonation Board** led by Dean (Academics) may grant a waiver of **up to 10%** at its discretion, so **65% attendance** is the lowest it can accept. This is the same for every school, including Agriculture (confirmed by the university, January 2027).
   - A financial penalty (condonation fee) will be levied as prescribed in Annexure-I.
-  - **School of Agriculture Exception**: For students of the School of Agriculture, **only up to a 10% waiver** (i.e. minimum 65% attendance) is permitted under condonation board discretion.
 * **Detention in a Course**:
   - A student whose attendance in a course is below 75% (or below condoned threshold) is **detained** in that course.
   - The student is awarded an **"R" grade** (Inadequate Attendance / Detained) and will NOT be permitted to sit for the End Semester Examination.
