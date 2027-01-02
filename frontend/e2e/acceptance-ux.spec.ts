@@ -207,5 +207,7 @@ test("a step card is not followed by its own question again", async ({ page }) =
   const card = page.getByText("Have you finished Intermediate?");
   await expect(card).toBeVisible();
   await expect(question).toHaveCount(1);
-  expect((await question.boundingBox())!.y).toBeLessThan((await card.boundingBox())!.y);
+  // Both places in the same moment: the chat is still gliding, and two measurements one after the other can swap them.
+  const above = await question.evaluate((q, c) => c!.getBoundingClientRect().top - q.getBoundingClientRect().bottom, await card.elementHandle());
+  expect(above).toBeGreaterThanOrEqual(0);
 });
