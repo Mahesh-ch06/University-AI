@@ -516,3 +516,23 @@ async def test_the_scholarship_check_asks_the_percentage_first(public_chat, repl
     assert "What percentage is **450 marks**?" in (await chat.say("I have 450 marks in CBSE. Can I get a scholarship in CSE?")).text
     assert "Which subject group" in (await chat.say(reply)).text
     assert (await chat.say("MPC")).phone_form["reason"] == "scholarship"
+
+
+@pytest.mark.parametrize("message", [
+    "I scored 120 in JEE Main, can I join CSE?", "I got 110 marks in EAPCET, can I join ECE?", "I got 300 in SRSAT, can I join CSE?",
+    "I scored 450 in NEET, can I join B.Sc Agriculture?", "I have 200 rank, can I get CSE seat?", "10th lo 550 marks vachayi, CSE lo join avvacha?",
+    "I got 550 marks in 10th. Can I join CSE?", "JEE me 120 marks aaye, CSE mil sakta hai?", "My JEE Main score is 180, can I join CSE?",
+])
+def test_the_score_of_another_exam_is_not_read_as_intermediate_marks(message):
+    from app.sru_agent import admission_answers
+    assert "raw_marks" not in fee_intake.parse_details(message)
+    assert admission_answers.marks_without_total(message, {}) is None
+
+
+@pytest.mark.parametrize("message, raw", [
+    ("I got 940 marks in inter and 120 marks in JEE", 940), ("I got 120 marks in JEE and 940 marks in inter", 940),
+    ("My eapcet marks 95 and inter marks 870", 870), ("I have 450 marks in CBSE and my rank is 3000", 450),
+    ("10th lo 550 marks, inter lo 920 marks vachayi", 920), ("I scored 870 in 12th", 870), ("I got 812 marks", 812),
+])
+def test_the_intermediate_marks_beside_another_exam_are_still_read(message, raw):
+    assert fee_intake.parse_details(message)["raw_marks"] == raw

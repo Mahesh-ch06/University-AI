@@ -32,6 +32,8 @@ minimum". 450 in CBSE is 90%. The check of the model's numbers took every score 
 - `admission_answers.marks_without_total`: the minimum of the programme and one question, "What percentage is **450 marks**?", in the
   student's language. "90%", "90", "450/500", "out of 500" and "500" then get the result from the eligibility rules
   (`percent_answered`). The percentage of a son or daughter is not saved as the student's own.
+- The score of another exam ("120 in JEE Main", "EAPCET lo 110 marks", "550 marks in 10th", "200 rank") is not read as Intermediate
+  marks any more (`fee_intake._of_another_exam`).
 - The note for the model says that the percentage is unknown; before, it said never to ask for the marks again.
 - The scholarship check asks the percentage first. Before, "I have 450 marks in CBSE. Can I get a scholarship in CSE?" crashed it.
 

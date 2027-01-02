@@ -222,6 +222,18 @@ _INTERMEDIATE = re.compile(r"\binter(?:mediate)?\b|\b(?:ts|tg|ap)\s*bie\b|\bbie\
 _OTHER_BOARD = re.compile(r"\b(?:cbse|icse|isc|ib|nios|cambridge)\b|సీబీఎస్|सीबीएस", re.I)
 
 
+_ANOTHER_EXAM = (r"(?:jee(?:\s*(?:mains?|advanced))?|(?:ts|tg|ap)?\s*(?:eapcet|eamcet|apeapcet|ecet|icet|edcet|pgecet|polycet)|neet|srsat|sat|cuet|"
+                 r"bitsat|viteee|nata|gate|cat|mat|xat|10\s*th|tenth|(?:class|std)\s*(?:10|x)|10\s*(?:class|std)|ssc|sslc|matric\w*)\b")
+_EXAM_AFTER = re.compile(rf"\s*(?:(?:marks?|score|marku?lu|points?)\s*)?(?:(?:in|on|at|from|for)\s+(?:my\s+|the\s+)?{_ANOTHER_EXAM}|(?:th\s+)?rank\b)", re.I)
+_EXAM_BEFORE = re.compile(rf"\b{_ANOTHER_EXAM}\W*(?:(?:lo|la|me|mein|main|marks?|score|is|are|was|i|naaku|naku|mujhe|లో|में)\W*){{0,4}}$", re.I)
+
+
+def _of_another_exam(text: str, found: re.Match) -> bool:
+    """"120 in JEE Main", "EAPCET lo 110 marks", "550 marks in 10th", "200 rank": not the marks of Intermediate / 12th."""
+    number = next(i for i in range(1, (found.re.groups or 0) + 1) if found.group(i))
+    return bool(_EXAM_AFTER.match(text[found.end(number):]) or _EXAM_BEFORE.search(text[max(0, found.start() - 60):found.start()]))
+
+
 def certain_total(raw, words: str) -> float | None:
     """The total that marks can only be out of: more than 600 in Intermediate is out of 1,000. Everything else (450 in CBSE,
     430 in ICSE, 450 in Intermediate) stays unknown and is never guessed: "450 in CBSE" was once read as 45% (2 Jan 2027)."""
@@ -677,14 +689,14 @@ def parse_details(message: str) -> dict:
 
     # Raw 3-4 digit marks without maximum marks specified (e.g. "890 marks", "scored 430", "actually I scored 931")
     if not out.get("percent") and not out.get("raw_marks"):
-        raw_marks_m = re.search(
+        raw_marks_m = next((found for found in re.finditer(
             r"\b(?:scored|got|secured|obtained|have|actually\s+(?:i\s+)?(?:scored|got))\s*(\d{3,4})\b|"
             r"\b(\d{3,4})\s*(?:marks\b|marku?lu\b|మార్కు|मार्क्स|अंक)|"
             # "na inter marks 450" (real chats, Dec 2026); never "total marks 1000"
             r"(?<!total )(?<!out of )(?<!maximum )(?<!max )\b(?:marks?\s*(?:are|is|=|:)?\s*)(\d{3,4})\b"
             r"(?!\s*(?:ki|ku|lo|ke|mein|me)\b)",
             marks_low,
-        )
+        ) if not _of_another_exam(marks_low, found)), None)
         if raw_marks_m:
             raw_val = int(raw_marks_m.group(1) or raw_marks_m.group(2) or raw_marks_m.group(3))
             if 100 < raw_val <= 1000:
