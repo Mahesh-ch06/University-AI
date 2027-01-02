@@ -20,6 +20,12 @@ attendance unless the student asks about it.
 | The long answer on evaluation listed the rule and offered a button for it | Neither |
 | The model added the rule when a passage held it | `prompt.attendance_rule()` goes to the model with every passage or search result that holds the rule (prompt version 2027-01-02.1). It is not in the permanent instructions, which have a size limit; `prompts/system.md` v2.7 |
 
+## When it is asked in Telugu or Hindi
+
+"attendance entha kavali?" and "kitni attendance chahiye?" were answered with a request for the mobile number: "entha" and "kitni" alone
+count as asking a price. Attendance, credits, CGPA, SGPA and backlogs are now on the list of words that are not about money
+(`details_forms._NOT_MONEY`). Course, hostel and bus prices still need the number.
+
 "What is an R grade?" still says that it is given for too little attendance: that is its meaning.
 
 ## Checks

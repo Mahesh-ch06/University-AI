@@ -1139,6 +1139,12 @@ Why should I not join SRU?
 How is college life in first year?
 What happens if I fail a subject?
 
+## attendance rule | te-Latn | owner
+attendance entha kavali? ~ 75
+
+## attendance rule | hi-Latn | owner
+kitni attendance chahiye? ~ 75
+
 ## attendance not asked | te-Latn | owner
 exam pattern ela untundi?
 credits ante enti?

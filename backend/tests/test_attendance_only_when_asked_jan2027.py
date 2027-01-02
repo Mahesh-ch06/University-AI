@@ -7,7 +7,7 @@ import pytest
 
 from app.services import suggestion_service
 from app.services.prompt_service import load_prompt
-from app.sru_agent import focused_answers, followups, next_question, prompt, quick_facts, responses, tools
+from app.sru_agent import details_forms, focused_answers, followups, next_question, prompt, quick_facts, responses, tools
 
 HANDBOOK = Path(__file__).resolve().parents[1] / "data" / "handbook"
 ABOUT_IT = re.compile(r"attendance|condon|\b75\s?%|\b65\s?%", re.I)
@@ -72,6 +72,15 @@ async def test_the_rule_also_goes_with_a_search_the_model_makes(monkeypatch, tex
     monkeypatch.setattr(tools, "_knowledge_search", found)
     result = await tools.tool_search_university_info({"query": "academic rules"}, {})
     assert result["status"] == "ok" and ("NO UNASKED ATTENDANCE RULE" in result["note"]) == told
+
+
+@pytest.mark.parametrize("question,number", [
+    ("attendance entha kavali?", False), ("minimum attendance entha?", False), ("kitni attendance chahiye?", False),
+    ("How much attendance do I need?", False), ("credits entha kavali?", False), ("CGPA entha undali?", False),
+    ("CSE fee entha?", True), ("hostel entha?", True), ("entha avutundi CSE ki?", True), ("attendance and CSE fee entha?", True),
+])
+def test_how_much_attendance_is_not_a_price_question(question, number):
+    assert details_forms.needs_phone(question) is number
 
 
 def test_every_handbook_page_says_the_same():
