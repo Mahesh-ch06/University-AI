@@ -1999,7 +1999,7 @@ def _read_academic_form(form: dict, profile: dict) -> tuple[dict, list[str], str
         else:
             problems.append("enter your IB Diploma points (out of 45)")
     elif raw is None or total is None or total <= 0 or raw <= 0 or raw > total:
-        problems.append("enter your marks and the total they are out of (the marks cannot be more than the total)")
+        problems.append("check your marks (they cannot be more than the total)")
     elif total > 2000:
         problems.append("enter a valid maximum marks total up to 2000")
     else:
@@ -2335,7 +2335,7 @@ async def _eligibility_note(message: str, named_prog: str | None, conv_state: di
     return ("ELIGIBILITY ALREADY CHECKED FOR THIS MESSAGE (check_eligibility result from the 2027-28 fee card). "
             "Answer from it: give this minimum, never another figure, and never promise exceptions or a management "
             "quota below it (other SRU programmes whose minimum they meet may be suggested). If status is need_marks, "
-            "give the minimum and ask for their marks with the total (e.g. 450 out of 1000):\n" + json.dumps(keep, ensure_ascii=False, default=str)[:1500])
+            "give the minimum and ask what percentage they scored; never ask for the total or maximum marks:\n" + json.dumps(keep, ensure_ascii=False, default=str)[:1500])
 
 
 def _programme_fit_note(message: str, named_prog: str | None) -> str | None:

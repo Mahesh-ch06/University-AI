@@ -768,6 +768,11 @@ _NOT_KNOWN = re.compile(r"\b(?:don'?t\s+know|dont\s+know|not\s+sure|no\s+idea|fo
 _NONSENSE = re.compile(r"^\s*(?:abc|xyz|asdf|qwerty|nil|test|[^\w\s]+|(\w)\1{2,})\s*$", re.IGNORECASE)
 
 
+def percentage_question(raw, for_programme: str | None = None) -> str:
+    """Marks without a known total: ask for the percentage. The total of an exam is never asked for (SRU, 2 Jan 2027)."""
+    return f"Thanks! {f'For **{for_programme}**, what' if for_programme else 'What'} percentage is **{_num(raw)} marks**?"
+
+
 def _num_text(v: float) -> str:
     return str(int(v)) if float(v) == int(v) else f"{v:g}"
 
@@ -818,11 +823,10 @@ def _marks_problem(message: str, said: dict, number, known: dict, waiting: str |
             if max_m > 100 and raw > max_m and not (35 <= raw <= 100):
                 return f"**{_num_text(raw)}** is more than the maximum of {max_m} marks, so it can't be right."
             if max_m <= 100 and not is_ib and raw > 100:
-                return ("That looks like marks, not a percentage. Please enter your percentage (for example 87.5), or "
-                        "your marks with the total (for example 435 out of 500).")
+                return "That looks like marks, not a percentage. Please enter your percentage (for example 87.5)."
         elif raw > 2000:
             return (f"**{_num_text(raw)}** is more than any valid board total, so it can't be right. Please enter your "
-                    f"marks out of your board's total (for example 435 out of 500) or your percentage (for example 87%).")
+                    f"percentage (for example 87%).")
         return None
     if _NOT_KNOWN.search(low):
         return ("No problem. An approximate figure is fine for an estimate (you can correct it any time), or tap "
@@ -1037,7 +1041,7 @@ def decide(message: str, profile: dict, intake: dict | None, first_name: str | N
     waiting = state.get("waiting_for")
     if waiting == "marks_max" and not state.get("board_key") and not state.get("board"):
         # "867" with no board yet: the board says out of what, so ask the board (marks kept), step by step.
-        # (A board without a fixed total, e.g. another state's, keeps the "out of how many marks?" question.)
+        # (A board without a fixed total, e.g. another state's, keeps the question for the percentage.)
         st = {k: v for k, v in state.items() if k not in ("waiting_for", "needs_marks_confirmation")}
         st["counsellor_mode"] = True
         stepwise = _decide(message, profile, st, first_name)
@@ -1758,14 +1762,13 @@ def _decide(message: str, profile: dict, intake: dict | None, first_name: str | 
         if raw_val or pct_val:
             from . import eligibility
             if pct_val is None and not said.get("max_marks"):
-                # "230" or "I got 230 marks": the total is not known, so ask for it instead of assuming 1000.
+                # "230" or "I got 230 marks": the total is not known. Ask for the percentage, never assume 1000.
                 state["waiting_for"] = "marks_max"
                 state["pending_raw_marks"] = raw_val
                 return {
                     "action": "ask",
-                    "text": (f"Thanks! Out of how many total marks is **{raw_val}**? For example, 1000 for "
-                             f"TS / AP Intermediate, or 500 / 600 for some other boards."),
-                    "chips": [f"{raw_val} out of 1000", f"{raw_val} out of 600", f"{raw_val} out of 500"],
+                    "text": percentage_question(raw_val),
+                    "chips": [],
                     "cards": [],
                     "state": state,
                 }
@@ -1885,16 +1888,8 @@ def _decide(message: str, profile: dict, intake: dict | None, first_name: str | 
         raw_val = said.get("needs_marks_confirmation") or known.get("needs_marks_confirmation")
         state["waiting_for"] = "marks_max"
         state["pending_raw_marks"] = raw_val
-        # The total is unknown: ask for it. Never assume 1000 and never state eligibility from a guess.
-        text = (
-            f"Thanks! For **{name}**, out of how many total marks is **{_num(raw_val)}**? For example, 1000 for "
-            f"TS / AP Intermediate, or 500 / 600 for some other boards. I'll then check your eligibility and fee."
-        )
-        chips = [
-            f"{_num(raw_val)} out of 1000",
-            f"{_num(raw_val)} out of 600",
-            f"{_num(raw_val)} out of 500",
-        ]
+        # The total is unknown: ask for the percentage. Never assume 1000 and never state eligibility from a guess.
+        text, chips = percentage_question(raw_val, name), []
         board_key = _board_card_key(known.get("board"), known.get("board_label"))
         form_card = build_fee_scholarship_form_card(
             selected_program=prog_key,

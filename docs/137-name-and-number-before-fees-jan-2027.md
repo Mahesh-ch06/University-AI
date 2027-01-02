@@ -14,7 +14,8 @@ The university's request of 2 January 2027, with a screenshot of the card "Enter
 | Any reply with a word such as "marks", "percentage", "CGPA" or "rank" could bring the card, also an answer about promotion to the next year | No reply gets a marks card because of its words (`details_forms.forms_for_reply`) |
 | The card asked for the marks and the maximum marks | The maximum is never asked for |
 | "450 marks" and then "CBSE": "What was the maximum score for this exam?" | "What percentage is **450 marks** in CBSE?" A typed total ("500") still works |
-| The model could ask for marks and their total by itself | The prompt (2027-01-02.2) sends it to the guided check |
+| Older steps of the eligibility check and the fee steps: "Out of how many total marks is **890**? For example, 1000 …" with three buttons | "What percentage is **890 marks**?" (`fee_intake.percentage_question`), no buttons |
+| The model asked by itself: "What was the total maximum marks for your 12th Board exams?" The note it got said "ask for their marks with the total" | The note and the prompt (2027-01-02.3) say: ask the percentage, never the total |
 
 The guided scholarship and eligibility check keeps its own marks step, after the board. The total is already filled in there
 ("/ 1000" for Telangana Intermediate); where it is not known, the student enters the percentage only.

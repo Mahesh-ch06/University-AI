@@ -7,7 +7,8 @@ import re
 
 import pytest
 
-from app.sru_agent import affordability, agent, details_forms, fee_access, fees, intents, interaction, suggestion_policy, wording
+from app.sru_agent import (affordability, agent, details_forms, dialogue, fee_access, fee_intake, fees, intents, interaction,
+                           suggestion_policy, wording)
 from tests.journeys import Chat, phone, public_chat  # noqa: F401
 
 CSE = "What is the B.Tech CSE fee?"
@@ -235,3 +236,29 @@ def test_other_questions_are_not_read_as_why_my_name(question):
                                             ("నా పేరు వాడకండి", None), ("मेरा नाम मत लो", None), ("ఫీజు", None)])
 def test_a_name_said_in_telugu_or_hindi_script(sentence, name):
     assert intents.extract_name(sentence, bare_ok=True) == name == interaction.introduces(sentence)
+
+
+# ---- the total of an exam is asked nowhere ---------------------------------------------------------------------------
+_TOTAL = re.compile(r"how many total|total marks|maximum|out of (?:how|what)|with the total", re.I)
+
+
+@pytest.mark.parametrize("raw, answer, percent", [("890", "89%", 89.0), ("890", "89", 89.0), ("890", "890 out of 1000", 89.0), ("450", "75%", 75.0)])
+def test_marks_without_a_total_bring_the_percentage_question(raw, answer, percent):
+    intake = {"program": "btech_cse", "board": "state_board", "waiting_for": "percent", "turns": 1}
+    asked = fee_intake.decide(raw, {}, intake)
+    assert f"percentage is **{raw} marks**" in asked["text"] and not _TOTAL.search(asked["text"]) and not asked["chips"]
+    done = fee_intake.decide(answer, {}, asked["state"])
+    assert done["action"] == "calculate" and done["args"]["percent"] == percent
+
+
+def test_no_step_of_the_eligibility_check_asks_for_the_total():
+    state = {"step": "marks", "program": "btech_cse", "goal": "eligibility"}
+    asked = dialogue.decide("850", {"dialogue": state}, {})
+    assert "percentage is **850 marks**" in asked["text"] and not _TOTAL.search(asked["text"]) and not asked.get("chips")
+    assert not _TOTAL.search(dialogue._marks_question("btech_cse"))
+
+
+async def test_the_model_is_told_to_ask_for_the_percentage():
+    question = "I have 450 marks in CBSE. Can I join B.Tech ECE?"
+    note = await agent._eligibility_note(question, "btech_ece", {}, {"profile": {}, "message": question})
+    assert "ask what percentage they scored" in note and "450 out of 1000" not in note

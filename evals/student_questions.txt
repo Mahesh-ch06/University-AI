@@ -1171,6 +1171,13 @@ How are the scholarships decided?
 I have 450 marks in CBSE. Can I join B.Tech ECE? ~ percentage|%
 What is the minimum percentage for BBA? ~ 50
 
+## marks without a marks card 3 | en | owner
+My daughter got 870 marks in Intermediate. Is it enough for B.Tech CSE? ~ 55
+I got 430 in ICSE, am I eligible for BBA? ~ percentage|%
+
+## marks without a marks card | te-Latn | owner
+naaku inter lo 780 marks vachayi, CSE lo join avvacha? ~ 55
+
 ## fee before the details | en | owner
 What is the B.Tech CSE fee? ~ name and 10-digit mobile number
 What is the hostel fee?

@@ -498,8 +498,7 @@ def _marks_question(key: str) -> str:
     if fees.load_data()["programs"][key].get("level") == "pg":
         return (f"To check your {short_name(key)} eligibility, what percentage did you score (or expect) in your "
                 f"bachelor's degree?")
-    return (f"What were your Intermediate (10+2) marks? A percentage like 78%, or marks with the total like "
-            f"850 out of 1000.")
+    return "What percentage did you score in Intermediate (10+2)? For example, 78%."
 
 
 def _read_marks(message: str, state: dict) -> dict:
@@ -641,9 +640,7 @@ def _eligibility_step(key: str, message: str, state: dict, profile: dict, first_
     if marks.get("raw_only") is not None:
         raw = fee_intake._num(marks["raw_only"])
         state.update(step="total", program=key, goal="eligibility", pending_raw=marks["raw_only"])
-        return {**_ask(f"Thanks! Out of how many total marks is **{raw}**? For example, 1000 for TS / AP Intermediate, "
-                       f"or 500 / 600 for some other boards.",
-                       [f"{raw} out of 1000", f"{raw} out of 600", f"{raw} out of 500"], state),
+        return {**_ask(fee_intake.percentage_question(raw), [], state),
                 **({"profile_updates": prof_updates} if prof_updates else {})}
 
     if marks.get("percent") is None:
@@ -1260,7 +1257,7 @@ def _decide(message: str, conv_state: dict, profile: dict, name: str | None = No
         for_p = f" for {short_name(key)}" if key else ""
         if key:
             state.update(step="marks", goal="eligibility", intent="join")
-        return _ask(f"That's great{name_bit}! How did you do? Share your marks (with the total), rank or percentile, "
+        return _ask(f"That's great{name_bit}! How did you do? Share your percentage, rank or percentile, "
                     f"and I can check your eligibility and scholarship{for_p}.", [], state)
 
     if _broad_fee(message):
