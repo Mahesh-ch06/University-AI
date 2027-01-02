@@ -205,7 +205,7 @@ def test_a_fee_needs_the_number_and_the_name(monkeypatch, message, opt_in):
     replies, profile, state, saved, _ = _turns(monkeypatch, [message, PHONE, "Asha Verma"], opt_in=opt_in)
     form = next(c for c in replies[0]["cards"] if c.get("type") == "contact_details_form")
     assert form["reason"] == "fee" and form["missing"] == ["name", "phone"]
-    assert "your name and 10-digit mobile number" in replies[0]["answer"] and "₹" not in replies[0]["answer"]
+    assert "please tell me your name first" in replies[0]["answer"] and "₹" not in replies[0]["answer"]
     form = next(c for c in replies[1]["cards"] if c.get("type") == "contact_details_form")
     assert form["missing"] == ["name"] and "₹" not in str((replies[1]["answer"], replies[1]["cards"]))
     assert profile.get("phone") == PHONE and profile.get("name") == "Asha Verma"
@@ -216,7 +216,7 @@ def test_a_fee_needs_the_number_and_the_name(monkeypatch, message, opt_in):
 
 
 def test_fee_retry_and_callback_have_distinct_requirements():
-    assert "name and 10-digit mobile number" in details_forms.fee_phone_text({}, bad_digits=8)
+    assert "your name first, then your 10-digit mobile number" in details_forms.fee_phone_text({}, bad_digits=8)
     assert "name" not in details_forms.fee_phone_text({"name": "Asha"}, bad_digits=8).lower()
     assert details_forms.contact_form_card({}, reason="callback")["missing"] == ["name", "phone"]
 

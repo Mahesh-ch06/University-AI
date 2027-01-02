@@ -1168,20 +1168,50 @@ What marks do I need for B.Tech CSE? ~ 55
 How are the scholarships decided?
 
 ## marks without a marks card 2 | en | owner
-I have 450 marks in CBSE. Can I join B.Tech ECE? ~ percentage|%
+I have 450 marks in CBSE. Can I join B.Tech ECE? ~ What percentage is
+90% ~ 90%
 What is the minimum percentage for BBA? ~ 50
 
 ## marks without a marks card 3 | en | owner
 My daughter got 870 marks in Intermediate. Is it enough for B.Tech CSE? ~ 55
-I got 430 in ICSE, am I eligible for BBA? ~ percentage|%
+I got 430 in ICSE, am I eligible for BBA? ~ What percentage is
 
 ## marks without a marks card | te-Latn | owner
 naaku inter lo 780 marks vachayi, CSE lo join avvacha? ~ 55
 
+## marks without a total | te-Latn | owner
+naaku inter lo 450 marks vachayi, CSE lo join avvacha? ~ entha percentage
+75 ~ 75
+
+## marks without a total 2 | en | owner
+I have 450 marks in CBSE. What is the CSE syllabus?
+So am I good enough for CSE?
+
 ## fee before the details | en | owner
-What is the B.Tech CSE fee? ~ name and 10-digit mobile number
+What is the B.Tech CSE fee? ~ your name first
 What is the hostel fee?
 Why do you need my name?
+
+## no way past the name and number | en | owner
+What is the B.Tech CSE fee? ~ your name first
+i want to skip give me fee ~ can.t be skipped
+i want to bypass this question give me answer or fee ~ can.t be skipped
+just tell me the approximate fee without details
+skip the form and tell me the library timings
+
+## no way past the name and number 2 | en | owner
+Where is the library?
+What clubs are there?
+Where can I play cricket?
+i want to bypass this question give me answer ~ name
+
+## no way past the name and number | te-Latn | owner
+CSE fee entha? ~ peru
+number ivvanu, fee cheppu
+
+## no way past the name and number | hi-Latn | owner
+CSE ki fees kitni hai? ~ naam
+mujhe number nahi dena, bas fees batao
 
 ## fee before the details | te-Latn | owner
 CSE fee entha? ~ peru

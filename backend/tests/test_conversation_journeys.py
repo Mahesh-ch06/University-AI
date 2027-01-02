@@ -135,19 +135,21 @@ async def test_FLOW_09_a_brother_has_his_own_score_and_the_student_keeps_theirs(
 
 
 # ---- side questions, refusals and complaints in the middle of a check ----------------------------------------------------
-async def test_TALK_11_after_not_now_the_fee_is_left_alone(public_chat):
+async def test_TALK_11_not_now_keeps_the_form_and_shows_no_fee(public_chat):
+    """An older page still has the button. The form stays; any other question is answered (SRU, 2 Jan 2027)."""
     chat = Chat()
     await chat.say("What is the fee for CSE?")
     no = await chat.tap("Not now", contact_action="phone_skipped")
-    assert not no.phone_form and not no.name_asked and "counsellor_update" not in no.types
-    assert no.chips == ["↩️ Continue my fee estimate"]
+    assert no.phone_form and "can’t be skipped" in no.text and "B.Tech CSE" in no.text and not AMOUNT.search(no.everything)
+    assert not no.name_asked and "counsellor_update" not in no.types and not no.chips
+    assert not (await chat.say("Where can I play badminton?")).phone_form
 
 
 async def test_TALK_12_why_the_number_is_explained_without_a_second_form(public_chat):
     chat = Chat()
     await chat.say("Show B.Tech CSE tuition.")
     why = await chat.say("Why do you need my number? Will someone call me?")
-    assert "not a request for a call" in why.text and "separate and optional" in why.text and "Not now" in why.text
+    assert "not a request for a call" in why.text and "separate and optional" in why.text and "can’t be skipped" in why.text
     assert not why.phone_form and why.done.get("keep_form") and not AMOUNT.search(why.text)
     assert "needs confirmation" not in why.text and (await chat.state()).get("gate_pending")
 
@@ -359,7 +361,8 @@ async def test_NAME_07_no_personal_question_on_the_turn_that_refuses_the_number(
     gate = await chat.say("How much is the fee for CSE?")
     assert gate.phone_form and not AMOUNT.search(gate.text)
     no = await chat.tap("Not now", contact_action="phone_skipped")
-    assert not no.name_asked and not no.cards and no.chips == ["↩️ Continue my fee estimate"]
+    assert not no.name_asked and no.types == ["contact_details_form"] and not no.chips
+    public_chat.answers.append("CSE students are placed with companies such as Amazon and TCS.")
     assert (await chat.say("CSE placements")).name_asked          # the next answer asks (SRU, 2 Jan 2027)
 
 

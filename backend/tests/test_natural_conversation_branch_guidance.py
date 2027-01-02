@@ -77,9 +77,9 @@ async def test_acceptance_test_branch_guidance_natural_conversation():
     profile = await memory.get_profile(session_id)
     assert profile.get("raw_marks") == 850
     assert profile.get("degree_interest") == "btech"
-    # Must NOT assume board or percentage or max marks without information
+    # Must NOT assume the board. Marks above 600 in Intermediate can only be out of 1,000 (fee_intake.certain_total).
     assert profile.get("board") is None or profile.get("board") == ""
-    assert profile.get("percent") is None
+    assert profile.get("percent") == 85.0
 
     # Suggestions provide branch exploration options
     assert any("Software" in s or "CSE" in s for s in suggestions)

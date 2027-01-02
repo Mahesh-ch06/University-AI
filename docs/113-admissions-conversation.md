@@ -25,7 +25,7 @@ The following paths are relative to `/api/v1/agent`. Preserve the session and co
 | `name_saved` | Acknowledge the saved name and return to the open question. |
 | `name_skipped` | Sent by older pages only. The name is asked for again. |
 | `phone_saved` | Resolve the pending fee question or prepared estimate. |
-| `phone_skipped` | “No problem.” Keep the question; the student can return to it in any words. |
+| `phone_skipped` | Sent by older pages only. The form stays (docs/137). |
 
 Without a saved name and mobile number, `POST /calculate` returns HTTP 403 with `needs_mobile_number`, and `GET /programs` omits tuition. The chat stream filters numeric disclosures, nested cards and tool output. Translated control labels retain their canonical selection values.
 

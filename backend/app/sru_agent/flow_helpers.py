@@ -152,6 +152,8 @@ def _with_marks_form(text: str, cards: list, session_id: str = "", profile: dict
         and not re.search(r"\bmarks\b", text or "", re.I)
     ):
         return cards
+    if re.search(r"\*\*\d+(?:\.\d+)?\s+(?:marks|మార్కులు|अंक)\*\*", text or ""):      # "What percentage is **450 marks**?": typed (docs/137)
+        return cards
     if re.search(r"which\s+board|where\s+are\s+you\s+in\s+intermediate|which\s+group", text or "", re.I):
         return cards
     mx = None

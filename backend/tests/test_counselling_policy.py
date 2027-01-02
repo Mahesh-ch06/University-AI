@@ -167,12 +167,11 @@ async def test_parent_evidence_is_actually_retrieved():
     assert all(term in model.prompts[0] for term in ("CCTV", "8:30", "ambulance", "biometric"))
 
 
-async def test_declines_number_keeps_new_topics_open(chat):
+async def test_a_refused_number_keeps_the_form_and_new_topics_are_answered(chat):
     await chat("CSE fee", phone=False)
     answer = await chat("I don't want to give my mobile number.", phone=False)
-    assert not answer["cards"] and "without" in answer["answer"]
-    assert any("Continue my fee estimate" in item for item in answer["suggestions"])
-    assert not (await chat.state()).get("gate_pending")
+    assert answer["cards"][0]["type"] == "contact_details_form" and "can’t be skipped" in answer["answer"] and "₹" not in answer["answer"]
+    assert (await chat.state()).get("gate_pending") == "CSE fee"
     assert "8:00" in (await chat("Library hours?", phone=False))["answer"]
 
 

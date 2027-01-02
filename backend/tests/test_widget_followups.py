@@ -78,7 +78,7 @@ async def test_select_branch_and_keep_it_for_the_next_tap(chat, choice):
 async def test_refusing_phone_keeps_public_questions_open(chat):
     await chat("How much is the fee for ECE?")
     skip = await chat("I won’t give my number")
-    assert "without adding your details" in skip["answer"]
+    assert "can’t be skipped" in skip["answer"] and "₹" not in skip["answer"]
     nxt = await chat("Tell me about placements at SRU", "button")
     assert "contact_details_form" not in card_types(nxt)
 
@@ -112,7 +112,8 @@ def test_no_false_shortcuts_or_shared_mutation():
 @pytest.mark.parametrize("refusal", ["Skip", "No thanks", "I won’t give my number"])
 async def test_concession_button_is_a_request_not_a_name(chat, refusal):
     assert "contact_details_form" in card_types(await chat("Special consideration", "button"))
-    assert "without adding your details" in (await chat(refusal))["answer"]
+    refused = await chat(refusal)
+    assert "can’t be skipped" in refused["answer"] and "contact_details_form" in card_types(refused)
 
 
 @pytest.mark.parametrize("question,fragments", [

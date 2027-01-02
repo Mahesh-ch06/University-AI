@@ -125,6 +125,86 @@ _WHY_DETAILS = re.compile(
     rf"{_WHY}.{{0,40}}{_MINE}|{_MINE}.{{0,25}}(?:{_WHY}|\b(?:mandatory|compulsory|necessary|required)\b)|"
     rf"^\W*(?:but\s+)?(?:{_WHY}\W*(?:the\s+)?(?:name|peru|naam|పేరు|नाम)|(?:name|peru|naam|పేరు|नाम)\W*{_WHY})(?:\s+\S+){{0,2}}\W*$", re.I)
 
+# Going around the name or the number: "I want to skip, give me the fee", "bypass this question and answer", "fee without
+# number", "number ivvanu, fee cheppu". The words that do it are cut out; what is left says whether anything else was asked.
+_A_DETAIL = (r"(?:(?:this|that|these|those|your|the|all|my|our|any|some|giving|entering|name|number|and|or|&|/|,)\s+)*"
+             r"(?:questions?|forms?|steps?|cards?|box|process|verification|details?|info(?:rmation)?|names?|"
+             r"(?:(?:mobile|phone|contact|whats\s?app)\s+)?(?:numbers?|no\b)|mobile|phone|otp)\b"
+             r"(?:\s*(?:and|or|&|/|,)\s*(?:my\s+|the\s+)?(?:(?:mobile|phone|contact)\s+)?(?:names?|numbers?|details?|mobile|phone)\b)?")
+_WISH = (r"(?:(?:\bi['’]?m\b|\bi\b|\bwe\b|\bcan\b|\bcould\b|\bmay\b|\blet\s+(?:me|us)\b|\b(?:is|are)\s+there\b|\bany\s+way\b|\bhow\b|"
+         r"\bwant\b|\bwanna\b|\bwould\b|\blike\b|\bneed\b|\bprefer\b|\bhave\b|\bgoing\b|\bplan\b|\bto\b|\bjust\b|\bplease\b|\bplz\b|\bpls\b|"
+         r"\byou\b)\s+)*")
+_SPEAKS_ON = (r"(?=\W*(?:$|(?:and|then|but|so|just|now|please|pls|plz|directly|only)\b|(?:give|tell|show|say|send|share|answer|reply|"
+              r"cheppu|cheppandi|chupinchu|batao|bata|dikhao|fees?)\b))")
+_GOES_AROUND = re.compile("|".join((
+    rf"{_WISH}\b(?:skip(?:ping|ped)?|by[\s-]?pass(?:ing)?|ignore|avoid|escape|cross)\b(?:\s+{_A_DETAIL}|\s+(?:this|it|that|these)\b|{_SPEAKS_ON})",
+    rf"{_WISH}\b(?:leave|forget|remove|close|cancel|hide|stop)\b\s+(?:about\s+|asking\s+(?:me\s+)?(?:for\s+)?)?{_A_DETAIL}",
+    rf"\bwithout\s+(?:(?:giving|sharing|entering|adding|providing|telling|filling|asking|saying|putting|submitting|taking|needing|me|for|you|up|in|out)\s+)*{_A_DETAIL}",
+    rf"(?:\bi['’]?m\s+|\bi\s+|\bwe\s+)?\b(?:do\s*n['’]?o?t|dnt|wo\s*n['’]?t|will\s+not|ca\s*n['’]?t|can\s*not|would\s+not|not|never|refuse)\s+"
+    rf"(?:(?:want|wanna|like|wish|going|ready|willing|interested|comfortable|able|to|in|with)\s+)*"
+    rf"(?:giv|shar|enter|provid|fill|tell|add|type|say|submit|put|disclos)(?:e|ing)?\s+(?:(?:you|u|up|in|out)\s+)?{_A_DETAIL}",
+    rf"\b(?:do\s*n['’]?o?t|dnt|stop|never|no\s+need\s+to|why\s+(?:are|r)\s+(?:you|u))\s+(?:ask(?:ing)?|take|collect)\b(?:\s+(?:me|for|about))*(?:\s+{_A_DETAIL})?",
+    r"\bno\s+(?:need\s+(?:of|for)\s+)?(?:(?:my|the|your)\s+)?(?:(?:mobile|phone|contact)\s+)?(?:name|number|details|form)\b(?!\s+of)",
+    r"\b(?:skip|bypass|ignore)\s+(?:chey\w*|chesi\w*|chest\w*|kar\w*|kijiye|kardo)\b",
+    r"(?:\b(?:naa?|mee|mera|apna)\s+)?\b(?:name|peru|naam|(?:mobile\s+|phone\s+)?number|phone|details|vivaralu)(?:\s+(?:and\s+|mariyu\s+|aur\s+)?(?:name|peru|naam|number))?\s+"
+    r"(?:(?:lekunda|ivvakunda|cheppakunda|adagakunda|pettakunda)(?:ne)?|adagaku(?:ndi)?|adagoddu|adagavaddu|ivvanu|cheppanu|ivvalenu|vaddu|"
+    r"(?:ke\s+|diye\s+|bataye\s+)bina(?:\s+hi)?|nahi+n?\s+(?:dung[ai]|dena(?:\s+hai)?|bataung[ai]|batana(?:\s+hai)?|de\s+sakt[ai])|mat\s+(?:pu+ch\w*|poochh?\w*|ma+ngo))\b",
+    r"\bbina\s+(?:name|naam|number|phone|details)(?:\s+(?:aur\s+)?(?:number|naam))?(?:\s+(?:ke|diye|bataye))*\b",
+    r"(?:(?:నా|మా)\s+)?(?:పేరు|(?:మొబైల్\s+|ఫోన్\s+)?(?:నంబర్|నెంబర్)|వివరాలు)\s*(?:,|మరియు)?\s*(?:నంబర్\s+|నెంబర్\s+)?(?:లేకుండా|ఇవ్వకుండా|చెప్పకుండా|అడగకుండా|ఇవ్వను|చెప్పను|అడగ\S*|వద్దు)|(?:స్కిప్|బైపాస్)(?:\s+చే\S*)?",
+    r"बिना\s+(?:नाम|(?:मोबाइल\s+|फ़?ोन\s+)?नंबर|जानकारी)(?:\s+(?:के|दिए|बताए))*|(?:नाम|नंबर|जानकारी)\s+(?:(?:के|दिए|बताए)\s+बिना|नहीं\s+(?:दूं?ग[ाी]|दूँग[ाी]|देना|बताना)|मत\s+(?:पूछ|मांग)\S*)|(?:स्किप|बायपास)(?:\s+कर\S*)?",
+)), re.I)
+# Around it: "give me the answer or the fee". Nothing of this is a new question.
+_ONLY_ASKS = re.compile(
+    r"(?:\b(?:i|we|want|wanna|need|would|like|to|know|see|get|have|can|could|will|you|u|please|pls|plz|just|directly|direct|simply|straight|only|first|now|"
+    r"quickly|fast|give|tell|show|say|send|share|open|display|me|us|the|my|this|that|these|it|its|of|for|about|and|or|so|but|then|ok|okay|no|yes|hey|hi|bro|sir|madam|buddy|sru|"
+    r"answers?|answering|reply|results?|question|fees?|price|cost|amount|details?|info|information|anyway|still|any|way|there|what|whats|what's|is|are|how|much|"
+    r"cheppu|cheppandi|chupinchu|chupinchandi|ivvu|ivvandi|kavali|kaavali|naaku|naku|andi|batao|bataiye|bata|dikhao|do|dijiye|de|mujhe|chahiye|hai|ka|ki|ke|ni|entha|enta|kitn[aei]|"
+    r"javab|jawab|samadhanam)\b|"
+    r"ఫీజు\S*|చెప్పు|చెప్పండి|చూపించు|చూపించండి|నాకు|కావాలి|సమాధానం|ఇవ్వు|ఇవ్వండి|"
+    r"फ़?ीस|शुल्क|बताओ|बताइए|बता|दो|दिखाओ|मुझे|चाहिए|जवाब|की|के|का|है|[\W_])+", re.I)
+
+
+_DEMANDS = re.compile(r"\b(?:give|tell|show|say|send|share|open|display|answers?|fees?|price|cost|amount|cheppu|cheppandi|chupinchu|chupinchandi|"
+                      r"ivvu|ivvandi|batao|bataiye|bata|dikhao|javab|jawab|samadhanam)\b|ఫీజు|చెప్పు|చెప్పండి|చూపించ|సమాధానం|फ़?ीस|शुल्क|बता|दिखाओ|जवाब", re.I)
+
+
+def goes_around(message: str) -> tuple[bool, str]:
+    """(whether the message tries to get past the name or the number, what it asks besides that).
+
+    "I want to bypass this question, give me the answer or fee": (True, ""). "Skip this, tell me the hostel fee": (True,
+    "tell me the hostel fee"). "Can I skip a semester?": (False, the message). "Just give me the fee": (False, "")."""
+    text = _plain(message)
+    if len(text) > 240:          # a story or a real question, not "skip this"
+        return False, text
+    rest = _GOES_AROUND.sub(" ", text)
+    tries = rest != text
+    rest = re.sub(r"\s+", " ", rest).strip(" ,.;:!-")
+    rest = re.sub(r"^(?:(?:and|or|but|so|then|just|please|pls|plz)\b[\s,]*)+|(?:[\s,]*\b(?:and|or|but|so|then))+$", "", rest, flags=re.I)
+    return tries, "" if not rest or _ONLY_ASKS.fullmatch(rest) else rest
+
+
+def leaves_form_unanswered(message: str) -> bool:
+    """A reply to the open name or number form that gives neither and asks nothing new: "skip", "no", "I won't give my
+    name", "bypass this and give me the fee", "just tell me the answer"."""
+    text = _plain(message)
+    if not_now(text) or details_forms.declines_number(text) or details_forms.declines_details(text) \
+            or re.fullmatch(r"(?:no+|nope|never|cancel|close|stop|nahi+n?|ledu|లేదు|नहीं)[\s.!]*", text, re.I):
+        return True
+    tries, rest = goes_around(text)
+    return not rest and (tries or bool(_DEMANDS.search(text)))
+
+
+_NODS = re.compile(
+    r"(?:(?:o\s*k+(?:ay|ey|ie)?|k+|yes+|yeah|yep|yup|ya|sure|fine|alright|all\s+right|cool|hm+|please|plz|pls|done|continue|proceed|go\s+(?:on|ahead)|"
+    r"(?:show|tell|give|send)(?:\s+(?:me|it))*|sare|sari|avunu|haa+|haan?|ji|theek\s+hai|thik\s+hai|accha|achha|cheppu|cheppandi|batao|"
+    r"సరే|అవును|ఓకే|చెప్పు|చెప్పండి|हाँ|हां|जी|ठीक\s+है|अच्छा|ओके|बताओ|बताइए)[\s,.!]*){1,4}", re.I)
+
+
+def only_nods(message: str) -> bool:
+    """"ok", "yes please", "sure, tell me": to an open form that is no answer yet, and nothing new either."""
+    return bool(_NODS.fullmatch(_plain(message).strip()))
+
+
 _USE_NAME = r"(?:call(?:ing)?|us(?:e|ing)|say(?:ing)?|mention(?:ing)?|address(?:ing)?|repeat(?:ing)?|tak(?:e|ing))"
 _NO_NAME = re.compile(
     rf"\b(?:stop|do\s*n['’]?t|do\s+not|no\s+need\s+to|avoid|never)\s+{_USE_NAME}\s+(?:me\s+)?(?:(?:by|with)\s+)?my\s+name\b|"
@@ -348,8 +428,12 @@ _OWN_NAME = re.compile(
 def before_name(message: str, *, source: str | None, form: dict | None, contact_action: str | None) -> str:
     """What to say to a message that comes before the name: the phrase book's key. A question is kept and answered as
     soon as the name is there ("name_first"); "why my name?" gets its reason; "skip" and "hi" are asked again."""
-    if source != "button" and not form and not contact_action and _OWN_NAME.search(_plain(message)):
-        return "name_why"
+    if source != "button" and not form and not contact_action:
+        if _OWN_NAME.search(_plain(message)):
+            return "name_why"
+        tries, rest = goes_around(message)
+        if tries and not rest:
+            return "name_only"           # "bypass this question, give me the answer": the question before it stays the one
     kind = read(message, state={}, source=source, form=form, contact_action=contact_action).kind
     return "name_first" if kind in (ASK, CORRECTION, PURPOSE, UPSET) and not _YES_NO.fullmatch(_plain(message)) else "name_only"
 

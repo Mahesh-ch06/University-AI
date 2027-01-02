@@ -106,8 +106,9 @@ export default function ScholarshipCalculatorModal(props: Props) {
     setAttempt((a) => a + 1);
   };
   const missing = table?.missing || ["phone"];
+  // One thing at a time: the name, and the number after it (SRU, 2 Jan 2027).
   const askName = missing.includes("name");
-  const askPhone = missing.includes("phone");
+  const askPhone = !askName && missing.includes("phone");
   const unlock = async (event: React.FormEvent) => {
     event.preventDefault();
     if (askName && name.trim().length < 2) {
@@ -150,13 +151,12 @@ export default function ScholarshipCalculatorModal(props: Props) {
               <div className="calc-input-action-row">
                 {askPhone && <input type="tel" className="calc-main-input" id="fee-phone" value={phone} autoComplete="tel" inputMode="tel" placeholder="10-digit mobile number"
                   onChange={(e) => { setPhone(e.target.value); setOptIn(false); }} />}
-                <button className="calc-submit-btn" type="submit">View calculator</button>
+                <button className="calc-submit-btn" type="submit">{missing.length > 1 ? "Continue" : "View calculator"}</button>
               </div>
               {askPhone && <label className="calc-consent-label">
                 <input type="checkbox" checked={optIn} onChange={(e) => setOptIn(e.target.checked)} />
                 <span>{CONSENT_LINE} (Optional)</span>
               </label>}
-              <button type="button" className="calc-not-now-btn" onClick={props.onClose}>Not now</button>
             </> : <button type="button" className="calc-submit-btn" onClick={retry}>Retry</button>}
             {error && <p role="alert">{error}</p>}
           </div>

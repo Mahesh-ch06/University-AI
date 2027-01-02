@@ -12,11 +12,11 @@ function digitOf(char: string): string {
 /**
  * One Indian mobile number as its 10 digits, or null. The whole input is read first: a number with too many digits,
  * two numbers, or another country's number is refused and never cut to ten digits. The server has the same rule
- * (clean_phone in backend/app/sru_agent/tools.py); scripts/phoneCases.json checks both.
+ * (clean_phone in backend/app/sru_agent/tools.py); scripts/phoneCases.json checks both. "9999999999" is refused too.
  */
 export function cleanPhone(raw: string): string | null {
   const text = raw || "";
   const digits = (text.match(/\p{Nd}/gu) || []).map(digitOf).join("");
   if (/^[^\p{L}\p{N}_]*\+/u.test(text) && !digits.startsWith("91")) return null;
-  return /^(?:(?:00|0)?91)?0?([6-9]\d{9})$/.exec(digits)?.[1] ?? null;
+  return /^(?:(?:00|0)?91)?0?((?!(\d)\2{9})[6-9]\d{9})$/.exec(digits)?.[1] ?? null;
 }

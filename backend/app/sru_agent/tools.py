@@ -65,11 +65,12 @@ def clean_phone(phone: str):
     """Return a 10-digit Indian mobile number, or None if it is not valid.
 
     The whole input is read before anything is dropped, so a number with too many digits, two numbers or another
-    country's number is refused and never cut to ten digits. frontend/src/utils/studentProfile.ts has the same rule."""
+    country's number is refused and never cut to ten digits. "9999999999" is typed to get past the form and is refused too.
+    frontend/src/utils/phone.ts has the same rules."""
     digits = "".join(str(int(c)) for c in phone or "" if c.isdecimal())      # ౯౮… and ९८… are digits too
     if re.match(r"\W*\+", phone or "") and not digits.startswith("91"):
         return None
-    number = re.fullmatch(r"(?:(?:00|0)?91)?0?([6-9]\d{9})", digits)
+    number = re.fullmatch(r"(?:(?:00|0)?91)?0?((?!(\d)\2{9})[6-9]\d{9})", digits)
     return number[1] if number else None
 
 
@@ -418,8 +419,8 @@ def _student_words(ctx: dict) -> str:
 
 def _said_numbers(said: str) -> set[float]:
     """Numbers the student typed, plus the percentages they imply: "940 out of 1000" or "940/1000" also counts as
-    94, and marks out of 1000 (101-1000) also count as their percentage (v4.19, P0-2)."""
-    from .fee_intake import without_award_rates
+    94, and so does "940 in Intermediate". Marks with an unknown total ("450 in CBSE") imply no percentage."""
+    from .fee_intake import certain_total, without_award_rates
     said = without_award_rates(said or "")
     numbers = {float(n.replace(",", "")) for n in re.findall(r"\d[\d,]*(?:\.\d+)?", said)}
     for got, total in re.findall(r"(\d[\d,]*(?:\.\d+)?)\s*(?:/|out\s+of)\s*(\d[\d,]*)", said or "", re.I):
@@ -429,7 +430,7 @@ def _said_numbers(said: str) -> set[float]:
                 numbers.add(round(g / t * 100, 2))
         except ValueError:
             pass
-    numbers |= {round(n / 10, 2) for n in list(numbers) if 100 < n <= 1000}
+    numbers |= {round(n / total * 100, 2) for n in list(numbers) if (total := certain_total(n, said))}
     return numbers
 
 
@@ -1365,7 +1366,7 @@ def _obj(properties, required=()):
 
 
 _PROGRAM = {"type": "string", "description": "Course in the student's words, e.g. 'cse', 'mech', 'mba'."}
-_PERCENT = {"type": "number", "description": "10+2 / Intermediate percentage (0-100). Convert marks out of 1000 to %."}
+_PERCENT = {"type": "number", "description": "10+2 / Intermediate percentage (0-100). Convert marks only when the total was said (940/1000); never guess a total."}
 _CONSENT = {"type": "boolean", "description": "true ONLY if the student clearly agreed, in this chat, to be contacted."}
 _PHONE = {"type": "string", "description": "10-digit mobile number exactly as the student typed it, or "
           "'ON_FILE' to use the number already saved for this student (shown as 'on file')."}

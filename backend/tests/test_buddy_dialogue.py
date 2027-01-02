@@ -175,7 +175,7 @@ def test_marks_before_course_get_the_next_missing_detail(monkeypatch):
     turns, _ = _chat(monkeypatch, [BARE] * 6, [
         "My son got 670 marks in inter", "Total course cost", "My son got 84% in Inter"])
     a, b, c = [t[-1]["answer"] for t in turns]
-    assert "670" in a and "maximum" in a and "board" in a and "67%" not in a
+    assert "What percentage is **670 marks**?" in a and "maximum" not in a and "67%" not in a   # the total is never asked (docs/137)
     assert "programme" in b and "branch" in b
     assert "84%" in c and "programme" in c and "₹" not in c
 

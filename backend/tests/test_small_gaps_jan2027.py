@@ -137,7 +137,7 @@ async def test_a_student_who_is_ragged_gets_help_and_not_a_price():
     "What is the hostel fee with the ragging fine?", "What is the CSE fee with the fine for ragging?"])
 async def test_the_fine_is_shown_and_the_fee_still_waits_for_the_number(public_chat, question):
     shown = await Chat().say(question)
-    assert FINE in shown.text and "10-digit mobile number" in shown.text
+    assert FINE in shown.text and "please tell me your name first" in shown.text
     assert set(PRICE.findall(shown.text)) == {"₹25,000", "₹1,00,000"}
 
 
@@ -145,7 +145,7 @@ async def test_the_whole_chat_answers_without_the_model(public_chat):
     assert "1st floor of the SRiX Block" in (await Chat().say("Where is the placement cell?")).text
     assert (await Chat().say("Is the library open at 7 PM on Sunday?")).text.startswith("No, ")
     both = (await Chat().say("Is the library open at 7 PM on Sunday and what is the hostel fee?")).text
-    assert both.startswith("No, ") and "10-digit mobile number" in both and not PRICE.search(both)
+    assert both.startswith("No, ") and "please tell me your name first" in both and not PRICE.search(both)
 
 
 async def test_the_bus_answer_leaves_a_fine_to_its_own_answer():

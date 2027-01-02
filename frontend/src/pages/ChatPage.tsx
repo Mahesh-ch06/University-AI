@@ -29,7 +29,6 @@ import { deduplicateCards } from "../utils/deduplicateCards";
 import { forgetDismissedOffer, isOfferDismissed } from "../utils/dismissedOffer";
 import { replaceAddress } from "../utils/googleTag";
 import { clearPendingSend, keepPendingSend, unansweredSend } from "../utils/pendingSend";
-import { stripObsoleteFormPrompt } from "../utils/stripFormPrompt";
 import type { AcademicFormPayload } from "../components/Cards";
 import { WELCOME_QUICK_ACTIONS } from "../data/welcomeQuickActions";
 import {
@@ -92,7 +91,7 @@ const EDIT_BLOCKED_AFTER_ACTION =
 type ChatMessage = MessageData & { renderKey?: string };
 
 type MessageAction = {
-  contactAction?: "name_saved" | "name_skipped" | "phone_saved" | "phone_skipped";
+  contactAction?: "name_saved" | "phone_saved";
   /** the saved message this one replies to */
   replyTo?: string;
   /** the latest typed message this one replaces (Edit) */
@@ -369,30 +368,12 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   };
 
   // The server holds the next academic step or the original fee question. Never replay a tile as a new turn.
-  const submitContact = (reason: string | null, saved: boolean) => {
-    const intro = reason === "introduction";
-    const contactAction = intro ? "name_saved" : saved ? "phone_saved" : "phone_skipped";
-    const label = intro ? "Name saved" : reason === "scholarship" ? "View my scholarship" : "View fee details";
-    void executeSendMessage(saved ? label : "Not now", true, undefined, "button", { contactAction });
+  // For a fee the name comes first: with it saved, the server asks for the number, or shows the fee when it has that.
+  const submitContact = (reason: string | null, nameStep: boolean) => {
+    const contactAction = nameStep ? "name_saved" : "phone_saved";
+    const label = nameStep ? "Name saved" : reason === "scholarship" ? "View my scholarship" : "View fee details";
+    void executeSendMessage(label, true, undefined, "button", { contactAction });
   };
-  const handleLeadFormSkip = () => {
-    setShowInlineLeadForm(false);
-    setLeadFormReason(null);
-    pendingQuestionRef.current = null;
-    setPendingQuestion(null);
-    pendingActionRef.current = {};
-    const fallback = t("chat.form_dismissed");
-    setMessages((prev) => {
-      if (!prev.length) return prev;
-      const last = prev[prev.length - 1];
-      if (last.role !== "assistant") return prev;
-      const cleaned = stripObsoleteFormPrompt(last.content || "", fallback);
-      if (cleaned === last.content) return prev;
-      return [...prev.slice(0, -1), { ...last, content: cleaned }];
-    });
-    if (leadFormReason === "fee" || leadFormReason === "scholarship") submitContact(leadFormReason, false);
-  };
-
   const handleLeadFormComplete = () => {
     setShowInlineLeadForm(false);
     setLeadFormReason(null);
@@ -406,7 +387,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
     pendingQuestionRef.current = null;
     setPendingQuestion(null);
     if (leadFormReason === "fee" || leadFormReason === "scholarship" || (leadFormReason === "introduction" && !q)) {
-      submitContact(leadFormReason, true);
+      submitContact(leadFormReason, leadFormReason === "introduction" || contactMissing.includes("name"));
       return;
     }
     if (q) {
@@ -421,7 +402,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
   const contactPrompt = showInlineLeadForm ? (
     <ChatLeadForm key={`${leadFormReason || "contact"}:${contactMissing.join()}`} onComplete={handleLeadFormComplete} pendingQuestion={pendingQuestion}
       mode={leadFormReason === "introduction" ? "name" : "contact"} prompt={namePrompt}
-      reason={leadFormReason} missing={contactMissing} onSkip={nameStepOpen ? undefined : handleLeadFormSkip}
+      reason={leadFormReason} missing={contactMissing}
       onSentence={nameStepOpen ? text => void executeSendMessage(text) : undefined} busy={isLoading} typed={typedContact} onTyped={setTypedContact} />
   ) : phoneSaved ? (
     <div className="chat-lead-form" role="status">Mobile number saved.</div>
@@ -1013,22 +994,25 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
       setContactMissing(fee ? missing : []);
       setLeadFormReason(reason);
       // A voluntary profile save completes here. Only held questions need replay: under the name question that is
-      // one the student sent before giving the name (waits), never the question that has its answer already.
-      const held = reason === "profile_phone" || (intro && !waits) ? null : question;
+      // one the student sent before giving the name (waits), never the question that has its answer already. "Skip"
+      // under the name question is no question: the one sent before it still waits.
+      const held = reason === "profile_phone" ? null : intro && !waits ? (nameStepOpen ? pendingQuestionRef.current : null) : question;
       setPendingQuestion(held);
       pendingQuestionRef.current = held;
       pendingSourceRef.current = source;
       pendingActionRef.current = {};
       setShowInlineLeadForm(true);
     };
-    if (reason === "profile_phone" || (needsPhone && !cleanPhone(local?.phone || "")) || (needsName && !local?.name?.trim())
+    const nameStep = intro || (fee && needsName);             // the number is asked after it
+    const phoneHere = Boolean(cleanPhone(local?.phone || ""));
+    if (reason === "profile_phone" || (needsName && !local?.name?.trim()) || (needsPhone && !nameStep && !phoneHere)
         || contactResentRef.current !== null) {
       showForm();
       return;
     }
     contactResentRef.current = question;
     const generation = chatGenRef.current;
-    saveStudentDetails(sessionIdRef.current, { name: needsName ? local?.name : undefined, phone: needsPhone ? local?.phone : undefined },
+    saveStudentDetails(sessionIdRef.current, { name: needsName ? local?.name : undefined, phone: needsPhone && phoneHere ? local?.phone : undefined },
       true, { requireConfirmation: true })
       .then(() => {
         if (generation !== chatGenRef.current) return;
@@ -1036,7 +1020,7 @@ export default function ChatPage({ onOpenAdmin, variant = "full" }: Props) {
         if (!intro || !prompt) setMessages((prev) => prev.filter((m) => m.id !== gateMsgId));
         window.setTimeout(() => {
           if (generation !== chatGenRef.current) return;
-          if (fee || (intro && !waits)) submitContact(reason, true);
+          if (fee || (intro && !waits)) submitContact(reason, nameStep);
           else void executeSendMessage(question, true, undefined, source);
         }, 0);
       })

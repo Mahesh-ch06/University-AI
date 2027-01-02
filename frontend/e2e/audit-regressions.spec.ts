@@ -91,29 +91,14 @@ test.describe("SRU Buddy Dec 2026 Audit Regressions", () => {
     await expect(page.locator(".welcome-action-tile.dimmed")).toHaveCount(0);
   });
 
-  test("stale form prompt is surgically stripped, every offer the server sends is shown, and a declined one stays away", async ({ page }) => {
+  test("every offer the server sends is shown, and a declined one stays away", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     let turn = 0;
     await mockApi(page, {
       "/api/v1/agent/profile": (route) => route.fulfill({ json: { profile: {} } }),
       "/api/v1/agent/stream": (route, body) => {
-        if (body?.contact_action === "phone_skipped") {
-          return route.fulfill({headers: {"Content-Type": "text/event-stream"}, body: sseAnswer("You can keep exploring.")});
-        }
         turn += 1;
         const msg = String(body?.message || "").toLowerCase();
-        if (turn === 1) {
-          return route.fulfill({
-            status: 200,
-            headers: { "Content-Type": "text/event-stream" },
-            body: sseAnswer(
-              "B.Tech CSE is a four-year programme. Please add your 10-digit mobile number in the form below to unlock your fee estimate.",
-              {
-                cards: [{ type: "contact_details_form", missing: ["phone"], reason: "fee" }],
-              },
-            ),
-          });
-        }
         if (msg.includes("call me back")) {
           return route.fulfill({
             status: 200,
@@ -152,21 +137,12 @@ test.describe("SRU Buddy Dec 2026 Audit Regressions", () => {
     await page.goto("/?mode=widget");
     const input = page.getByRole("textbox", { name: /Ask anything|Ask SRU Buddy/ }).filter({ visible: true }).first();
 
-    // Turn 1: contact_details_form dismissal preserves university info and strips "in the form below"
-    await input.fill("B.Tech CSE fees");
-    await input.press("Enter");
-    await expect(page.getByText(/B\.Tech CSE is a four-year programme/)).toBeVisible();
-    await page.getByRole("button", { name: /not now/i }).first().click();
-
-    await expect(page.getByText(/B\.Tech CSE is a four-year programme/)).toBeVisible();
-    await expect(page.getByText(/in the form below/i)).toHaveCount(0);
-
     // The server decides when a call may be offered again (backend/tests/test_callback_offers.py). An offer it sends
     // belongs to the reply above it, so the page never hides one by its own count.
     const offer = page.locator(".buddy-update");
-    await input.fill("Question 2");
+    await input.fill("Question 1");
     await input.press("Enter");
-    await expect(page.getByText("Turn 2 answer.")).toBeVisible();
+    await expect(page.getByText("Turn 1 answer.")).toBeVisible();
     await expect(offer).toHaveCount(1);
     await offer.getByRole("button", { name: "Not now" }).click();
     await expect(offer).toHaveCount(0);

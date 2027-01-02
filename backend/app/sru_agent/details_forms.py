@@ -205,6 +205,24 @@ def needs_phone(message: str) -> bool:
     return bool(fee_statements.courses_compared(text))         # "Is CSE costlier than ECE?" says no word for a fee
 
 
+VIEW_RESULT = "View my scholarship"       # the finished check whose result waits for the form
+_A_RESULT = re.compile(r"\bscholar\s*ships?\b|\b(?:my|the)\s+(?:estimate|result)\b|स्कॉलरशिप|छात्रवृत्ति|స్కాలర్", re.I)
+_ANOTHER_MATTER = re.compile(
+    r"\d|\b(?:hostel|mess|rooms?|bus|transport\w*|available|types?|kinds?|list|all|any|others?|polic\w*|rules?|criteria|slabs?|renew\w*|"
+    r"keep|retain|lose|second|next|years?|cgpa|who|when|why|how|what\s+are|which|if|sports?|girls?|sibling|merit|brother|sister|"
+    r"friend|son|daughter|again|new|recalculate|calculate|check)\b", re.I)
+
+
+def asks_for_their_result(message: str, state: dict) -> bool:
+    """The scholarship check is finished and its result waits. "Show my scholarship" asks for that result, in other words
+    than the button: it is not a new question, which would leave everything they answered behind."""
+    from . import fees
+    estimate = state.get("pending_estimate") or {}
+    if not estimate or not _A_RESULT.search(message or "") or _ANOTHER_MATTER.search(message):
+        return False
+    return fees.find_program(message) in (None, (estimate.get("args") or {}).get("program"))
+
+
 def fee_topic(question: str, state: dict | None = None, *, article: bool = False) -> str:
     """What the mobile form opens: "the B.Tech CSE fee details", "the hostel fee"."""
     from . import fee_statements, fees, phd
@@ -239,19 +257,28 @@ def fee_phone_text(profile: dict | None, bad_digits: int = 0) -> str:
         wrong = ("I can see more than one number there." if bad_digits > 14 else
                  "That doesn’t look like an Indian mobile number." if bad_digits == 10 else
                  f"That number has {bad_digits} digits.")
-        what = "name and 10-digit mobile number" if "name" in contact_missing(profile) else "10-digit mobile number"
-        return f"{wrong} Please enter your {what} in the form below to continue with the fee details."
+        ask = "Please tell me your name first, then your 10-digit mobile number," if "name" in contact_missing(profile) else \
+            "Please enter your 10-digit mobile number in the form below"
+        return f"{wrong} {ask} to continue with the fee details."
     return phone_line("", profile=profile, english=True)[0]
 
 
-def phone_line(question: str, state: dict | None = None, *, profile: dict | None, english: bool = False) -> tuple[str, bool]:
-    """"To see the B.Tech CSE fee details, enter …": only what is still missing is asked for. The second value says
-    whether the sentence is already in the student's language."""
+def phone_line(question: str, state: dict | None = None, *, profile: dict | None, english: bool = False,
+               thank: str | None = None, refused: bool = False) -> tuple[str, bool]:
+    """"To see the B.Tech CSE fee details, …": one thing at a time, the name first and the number after it (SRU, 2 Jan
+    2027). thank: the name they have just given. refused: they tried to get past it, so it says that this step can't be
+    skipped. The second value says whether the sentence is already in the student's
+    language."""
     from . import wording
     in_english = english or wording.language()[0] == "en"
     missing = contact_missing(profile)
     key = {("name",): "fee_name_ask", ("phone",): "phone_ask"}.get(tuple(missing), "fee_details_ask")
-    return wording.line(key, english=english, topic=fee_topic(question, state, article=in_english))
+    topic = fee_topic(question, state, article=in_english)
+    if refused:
+        return wording.line("no_skip_name" if "name" in missing else "no_skip_phone", english=english, topic=topic)
+    if thank and key == "phone_ask":
+        return wording.line("phone_after_name", english=english, topic=topic, name=thank)
+    return wording.line(key, english=english, topic=topic)
 
 
 def safe_payload(value):

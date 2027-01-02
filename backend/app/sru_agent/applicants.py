@@ -200,7 +200,7 @@ class Turn:
                 state["preview_last"] = True
             if self.pending_rank and self.person == self.original_state.get("active_applicant", "self"):
                 state["rank_question"] = self.pending_rank
-            for k in COMMON_STATE | {"gate_pending", "gate_asked", "active_topic", "shown_chips"}:
+            for k in COMMON_STATE | {"gate_pending", "gate_asked", "deferred_fee", "active_topic", "shown_chips"}:
                 if k in self.state:
                     state[k] = self.state[k]
             if self.aside and self.named:

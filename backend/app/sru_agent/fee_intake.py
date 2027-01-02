@@ -218,6 +218,20 @@ def get_max_marks(board_key: str | None, stage_key: str | None) -> int:
     return 100
 
 
+_INTERMEDIATE = re.compile(r"\binter(?:mediate)?\b|\b(?:ts|tg|ap)\s*bie\b|\bbie\s*ap\b|ఇంటర్|इंटर", re.I)
+_OTHER_BOARD = re.compile(r"\b(?:cbse|icse|isc|ib|nios|cambridge)\b|సీబీఎస్|सीबीएस", re.I)
+
+
+def certain_total(raw, words: str) -> float | None:
+    """The total that marks can only be out of: more than 600 in Intermediate is out of 1,000. Everything else (450 in CBSE,
+    430 in ICSE, 450 in Intermediate) stays unknown and is never guessed: "450 in CBSE" was once read as 45% (2 Jan 2027)."""
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        return None
+    return 1000.0 if 600 < value <= 1000 and _INTERMEDIATE.search(words or "") and not _OTHER_BOARD.search(words or "") else None
+
+
 def infer_from_marks(known: dict) -> dict:
     """The board and study stage that marks already given settle, so neither is asked after the marks (one
     rule for every academic step, Dec 2026: "I have already entered marks, why ask if I completed 12th?").
@@ -665,7 +679,7 @@ def parse_details(message: str) -> dict:
     if not out.get("percent") and not out.get("raw_marks"):
         raw_marks_m = re.search(
             r"\b(?:scored|got|secured|obtained|have|actually\s+(?:i\s+)?(?:scored|got))\s*(\d{3,4})\b|"
-            r"\b(\d{3,4})\s*marks\b|"
+            r"\b(\d{3,4})\s*(?:marks\b|marku?lu\b|మార్కు|मार्क्स|अंक)|"
             # "na inter marks 450" (real chats, Dec 2026); never "total marks 1000"
             r"(?<!total )(?<!out of )(?<!maximum )(?<!max )\b(?:marks?\s*(?:are|is|=|:)?\s*)(\d{3,4})\b"
             r"(?!\s*(?:ki|ku|lo|ke|mein|me)\b)",
@@ -822,6 +836,8 @@ def _marks_problem(message: str, said: dict, number, known: dict, waiting: str |
                 return f"**{_num_text(raw)}** is more than the maximum of {max_m} IB points, so it can't be right."
             if max_m > 100 and raw > max_m and not (35 <= raw <= 100):
                 return f"**{_num_text(raw)}** is more than the maximum of {max_m} marks, so it can't be right."
+            if waiting == "marks_max" and (known.get("pending_raw_marks") or 0) <= raw <= 1200:
+                return None                                  # "500" after "What percentage is 450 marks?": the total
             if max_m <= 100 and not is_ib and raw > 100:
                 return "That looks like marks, not a percentage. Please enter your percentage (for example 87.5)."
         elif raw > 2000:
@@ -1450,6 +1466,14 @@ def _decide(message: str, profile: dict, intake: dict | None, first_name: str | 
         has_marks = bool(known.get("percent") is not None or known.get("raw_marks") is not None)
         has_route = bool(known.get("admission_route"))
         has_prog = bool(prog_key)
+
+        # "450 in CBSE": the board settles no total, so the percentage is asked for first. Without this the check crashed, or
+        # went on to an estimate with marks that mean nothing yet (2 Jan 2027).
+        if has_board and known.get("percent") is None and known.get("raw_marks") and not known.get("max_marks"):
+            board_total = get_max_marks(known.get("board_key"), known.get("academic_stage") or "completed")
+            if board_total <= 100 or float(known["raw_marks"]) > board_total:
+                state.update(waiting_for="marks_max", pending_raw_marks=known["raw_marks"])
+                return {"action": "ask", "text": percentage_question(known["raw_marks"]), "chips": [], "cards": [], "state": state}
 
         # Single-shot query completion: if user gave course, board and marks in a single message, don't block on stage/route
         is_single_shot = bool(said.get("program") and said.get("board") and (said.get("percent") is not None or said.get("raw_marks") is not None))

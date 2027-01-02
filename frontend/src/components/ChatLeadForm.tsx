@@ -17,8 +17,6 @@ interface Props {
   reason?: string | null;
   /** What the server still needs for a fee answer: the form asks for these only. */
   missing?: string[];
-  /** Drop a held contact request. */
-  onSkip?: () => void;
   /** A sentence in the name field that is no name ("my name is Asha", a call for help): the chat reads it instead. */
   onSentence?: (text: string) => void;
   /** A reply is on its way: what was typed stays, and nothing is submitted until it has arrived. */
@@ -30,7 +28,7 @@ interface Props {
 
 export interface TypedContact { phone: string; optIn: boolean }
 
-export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "contact", reason, missing, prompt, onSkip, onSentence, busy = false, typed, onTyped }: Props) {
+export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "contact", reason, missing, prompt, onSentence, busy = false, typed, onTyped }: Props) {
   const { t } = useI18n();
   const saving = useRef(false);
   const existing = readStudentDetails();
@@ -39,9 +37,9 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
 
   const profilePhone = reason === "profile_phone";
   const forFees = reason === "fee" || reason === "scholarship";
-  // A fee answer needs the name and the number (SRU, 2 Jan 2027). The server says which one is missing.
+  // A fee answer needs the name and the number, asked one after the other (SRU, 2 Jan 2027). While the name is missing
+  // this form asks for the name alone; with it saved, the next reply asks for the number.
   const askName = forFees && Boolean(missing?.includes("name"));
-  const nameOnly = askName && !missing?.includes("phone");
   const phoneOnly = profilePhone || (forFees && !askName);
   const [step, setStep] = useState<1 | 2>(phoneOnly || (mode === "contact" && initialHasName && !askName) ? 2 : 1);
   const [name, setName] = useState(initialName);
@@ -76,7 +74,7 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
       return;
     }
     setError(null);
-    // The name is saved straight away (docs/85): it is kept even if the number is skipped with "Not now".
+    // The name is saved straight away (docs/85): it is kept even if the number is never given.
     if (saving.current) return;
     saving.current = true;
     setIsSubmitting(true);
@@ -94,7 +92,7 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
       saving.current = false;
       setIsSubmitting(false);
     }
-    if (mode === "name" || nameOnly) {
+    if (mode === "name" || askName) {
       onComplete();
       return;
     }
@@ -191,13 +189,6 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
           </div>
 
           {error && <p className="chat-lead-form-error" role="alert" id="chat-lead-name-error">{error}</p>}
-          {askName && onSkip && (
-            <div className="chat-lead-form-actions">
-              <button type="button" className="chat-lead-back-btn" onClick={onSkip} disabled={isSubmitting || busy}>
-                {t("followup.dismiss")}
-              </button>
-            </div>
-          )}
         </form>
       ) : (
         <form onSubmit={handleStep2Submit} className="chat-lead-step" noValidate>
@@ -207,7 +198,7 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
             </span>
             <div>
               <h2>{t("followup.mobile")}</h2>
-              {(phoneOnly || askName) && <p>{t("contact.privacy")}</p>}
+              {phoneOnly && <p>{t("contact.privacy")}</p>}
             </div>
           </div>
 
@@ -249,12 +240,7 @@ export default function ChatLeadForm({ onComplete, pendingQuestion, mode = "cont
               {isSubmitting ? t("contact.saving") : profilePhone ? t("contact.saveNumber") : reason === "scholarship"
                 ? t("contact.viewScholarship") : reason === "fee" ? t("contact.viewFees") : t("home_state_form.continue")}
             </button>
-            {onSkip && (
-              <button type="button" className="chat-lead-back-btn" onClick={onSkip} disabled={isSubmitting || busy}>
-                {t("followup.dismiss")}
-              </button>
-            )}
-            {!phoneOnly && (askName || !initialHasName) && (
+            {!phoneOnly && !initialHasName && (
               <button
                 type="button"
                 className="chat-lead-back-btn"

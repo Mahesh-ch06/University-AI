@@ -144,7 +144,8 @@ async def test_decline_and_resume_all_details_together(chat):
     expect_form(await complete_check(chat), "scholarship")
     held = (await chat.state())["pending_estimate"]
     refused = await chat("Not now", phone=False, contact_action="phone_skipped", source="button")
-    assert not refused["cards"] and fee_journey.RESUME in refused["suggestions"] and "₹" not in refused["answer"]
+    expect_form(refused, "scholarship")                       # the form can't be skipped (SRU, 2 Jan 2027)
+    assert "can’t be skipped" in refused["answer"] and "₹" not in refused["answer"]
     await chat("Tell me about placements at SRU", phone=False)
     assert (await chat.state())["pending_estimate"] == held
     expect_form(await chat(fee_journey.RESUME, phone=False, source="button"), "scholarship")

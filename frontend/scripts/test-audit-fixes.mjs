@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { forgetDismissedOffer, isOfferDismissed, rememberDismissedOffer } from "../src/utils/dismissedOffer.ts";
 import { clearPendingSend, keepPendingSend, PENDING_SEND_MS, unansweredSend } from "../src/utils/pendingSend.ts";
-import { stripObsoleteFormPrompt } from "../src/utils/stripFormPrompt.ts";
 
 function makeStore() {
   const map = new Map();
@@ -46,25 +45,5 @@ clearPendingSend(store, "key-2");
 check(unansweredSend([hello], "s1", store, now)?.key === "key-1", "an older reply does not clear a newer message");
 clearPendingSend(store, "key-1");
 check(unansweredSend([hello], "s1", store, now) === null, "an answered message is forgotten");
-
-// 3. Stale form prompt stripping preserves useful university info
-const fallback = "No problem — feel free to keep asking.";
-const mixed =
-  "B.Tech CSE at SR University is a 4-year programme with 60+ recruiters. " +
-  "To see fee or scholarship details, add your 10-digit mobile number in the form below. " +
-  "You can choose **Not now** and keep chatting about eligibility or campus life.";
-const cleanedMixed = stripObsoleteFormPrompt(mixed, fallback);
-check(cleanedMixed.includes("B.Tech CSE at SR University"), "useful programme info is preserved");
-check(!/form below/i.test(cleanedMixed), "obsolete form-below sentence is removed");
-check(!/not now/i.test(cleanedMixed), "obsolete Not now sentence is removed");
-
-const gateOnly =
-  "To see fee or scholarship details, add your 10-digit mobile number in the form below. " +
-  "You can choose **Not now** and keep chatting about eligibility or campus life.";
-const cleanedGateOnly = stripObsoleteFormPrompt(gateOnly, fallback);
-check(cleanedGateOnly === fallback, "gate-only reply falls back to localized text");
-
-const normalReply = "SR University is ranked 91st in NIRF Engineering.";
-check(stripObsoleteFormPrompt(normalReply, fallback) === normalReply, "non-form reply is untouched");
 
 console.log(`audit fixes: ${passed} checks passed.`);

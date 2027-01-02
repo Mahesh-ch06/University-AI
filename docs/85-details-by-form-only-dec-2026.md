@@ -94,7 +94,7 @@ The student is no longer asked for a name or number before the first answers. Th
 | --- | --- | --- |
 | first two answers | nothing | not asked |
 | after two answers (no name saved yet) | the name only, in one small form. The question follows the topic: "I can tell you more about hostel life. What should I call you?" (docs/113) | no: the chat input stays closed until the name is given; the card comes back after a reload |
-| a question about fees, scholarships, concessions, payment or cost | the name and the 10-digit mobile number, whichever is missing | yes, "Not now"; the question is then not answered with figures |
+| a question about fees, scholarships, concessions, payment or cost | the name and the 10-digit mobile number, whichever is missing | no since 2 January 2027: "Not now" is gone, and the name comes first, then the number (docs/137) |
 
 **Rule: without a mobile number, no fee details.** Three layers enforce it:
 

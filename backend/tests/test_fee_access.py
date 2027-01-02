@@ -146,7 +146,7 @@ def test_a_fee_card_price_next_to_a_small_service_still_opens_the_form(message):
 async def test_gate01_the_name_and_the_number_with_their_purpose(public_chat):
     chat = Chat()
     shown = await chat.say("What are the B.Tech CSE fees?")
-    assert "B.Tech CSE fee" in shown.text and "your name and 10-digit mobile number" in shown.text and "skip" not in shown.text
+    assert "B.Tech CSE fee" in shown.text and "please tell me your name first" in shown.text and "skip" not in shown.text
     assert shown.phone_form["missing"] == ["name", "phone"] and shown.phone_form["reason"] == "fee"
     assert not shown.name_asked and not shown.chips
     _no_price(shown)
@@ -177,16 +177,17 @@ async def test_gate03_a_saved_number_is_reused_for_another_course(public_chat):
     assert "MBA" in shown.text and "CSE" not in shown.text and not shown.phone_form
 
 
-async def test_gate04_skip_then_side_question_then_resume(public_chat):
+async def test_gate04_no_skip_then_side_question_then_resume(public_chat):
     chat = Chat()
     await chat.say("What are the B.Tech CSE fees?")
     skipped = await chat.tap("Not now", contact_action="phone_skipped")
-    assert len(skipped.chips) == 1 and not skipped.phone_form and not skipped.name_asked
+    assert skipped.phone_form and not skipped.chips and not skipped.name_asked
+    _no_price(skipped)
     aside = await chat.say("Where can I play badminton?")
     assert "badminton" in aside.text and "fee" not in aside.text.lower() and not aside.phone_form
     assert aside.name_asked                                # the third message, also after the fee form was closed
     await chat.give(name="Asha")
-    back = await chat.tap(skipped.chips[0])
+    back = await chat.say("Continue my fee estimate")
     assert "B.Tech CSE" in back.text and back.phone_form
     assert CSE_SEMESTER in (await _save_number(chat)).text
 
@@ -288,7 +289,7 @@ async def test_the_hostel_fee_is_known_without_the_model(public_chat):
 
 
 @pytest.mark.parametrize("language,script,words", [
-    ("te", "Telu", "మొబైల్ నంబర్"), ("hi", "Deva", "मोबाइल नंबर"), ("te", "Latn", "mobile number ivvandi")])
+    ("te", "Telu", "మొబైల్ నంబర్"), ("hi", "Deva", "मोबाइल नंबर"), ("te", "Latn", "mundu mee peru cheppandi")])
 async def test_the_request_is_in_the_chosen_language(public_chat, language, script, words):
     from app.sru_agent import memory
     chat = Chat()
